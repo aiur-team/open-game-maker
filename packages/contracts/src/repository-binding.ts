@@ -38,12 +38,28 @@ export type RepositoryRebindPlan = z.infer<typeof RepositoryRebindPlanSchema>;
 export const RepositoryRebindRequestSchema = RepositoryRebindPlanSchema.extend({
   apply: z.boolean().default(false),
   expectedTarget: resolvedDaemon.optional(),
+  allowMissingAccess: z.boolean().optional(),
 });
+
+const accessState = z.enum(['ok', 'missing', 'unknown']);
+
+/** What a game's repository must give the platform. `unknown`: GitHub or the commit service did not answer. */
+export const RepositoryAccessSchema = z.strictObject({
+  /** The API's GitHub identity reads the issues. */
+  issues: accessState,
+  /** The builder bot account may push. */
+  botWrite: accessState,
+  /** The platform's GitHub App is installed on it. */
+  app: accessState,
+});
+
+export type RepositoryAccess = z.infer<typeof RepositoryAccessSchema>;
 
 export const RepositoryRebindResultSchema = resolvedDaemon.extend({
   slug: z.string().min(1).max(48),
   plan: RepositoryRebindPlanSchema,
   applied: z.boolean(),
+  access: RepositoryAccessSchema,
 });
 
 export type RepositoryRebindResult = z.infer<typeof RepositoryRebindResultSchema>;

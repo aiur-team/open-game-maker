@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
+import { editorAssetDraftKey, useChatStagings } from '../../features/build-chat/asset-draft';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
+import { MessageDraft } from '../../features/build-chat/message-draft';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { useSession } from '../../lib/api/session';
@@ -60,6 +62,13 @@ export function EditConversation({
   const { data: session } = useSession();
   const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
   const privateConversation = privateGameConversationEnabled();
+  // Something attached goes to the game's own chat, so a task open over it folds away.
+  const attached = useChatStagings(editorAssetDraftKey(gameId, branchId));
+  const attachedBefore = useRef(attached);
+  useEffect(() => {
+    if (privateConversation && attached > attachedBefore.current) onTasks?.(() => []);
+    attachedBefore.current = attached;
+  }, [privateConversation, attached, onTasks]);
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -125,26 +134,29 @@ export function EditConversation({
     );
   }
   return (
-    <Chat
-      key={`${gameId}:${branchId}`}
-      draft={{ gameId, branchId, title }}
-      job={job}
-      ticketJob={ticketJob}
-      awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
-      jobReadError={jobsError}
-      onRetryJobRead={retryJobs}
-      heading={false}
-      ticketHeaderVisible={chatOpen}
-      suspendLimitSheet={suspendEditorPortals}
-      onBack={() => {}}
-      onAdmitted={onAdmitted}
-      /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
-      onAttempt={onSent}
-      onMessages={onMessages}
-      showEditEstimate
-      composerReading={reading}
-      dictationTarget={dictationTarget}
-      conversationVoiceTarget={dictationTarget}
-    />
+    /* A message that did not go stays in the box through a reload. Without an account there is nobody to keep it for. */
+    <MessageDraft value={session?.user?.id && JSON.stringify([session.user.id, gameId, branchId])}>
+      <Chat
+        key={`${gameId}:${branchId}`}
+        draft={{ gameId, branchId, title }}
+        job={job}
+        ticketJob={ticketJob}
+        awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
+        jobReadError={jobsError}
+        onRetryJobRead={retryJobs}
+        heading={false}
+        ticketHeaderVisible={chatOpen}
+        suspendLimitSheet={suspendEditorPortals}
+        onBack={() => {}}
+        onAdmitted={onAdmitted}
+        /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
+        onAttempt={onSent}
+        onMessages={onMessages}
+        showEditEstimate
+        composerReading={reading}
+        dictationTarget={dictationTarget}
+        conversationVoiceTarget={dictationTarget}
+      />
+    </MessageDraft>
   );
 }

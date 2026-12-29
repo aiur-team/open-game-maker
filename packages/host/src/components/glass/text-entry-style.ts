@@ -35,10 +35,11 @@ export const TEXT_ENTRY_CSS = `
   box-sizing: border-box;
   container: ogm-text-entry / size;
   position: fixed;
-  /* A phone's keyboard covers part of the page. The host names the part that is left. */
+  /* A phone's keyboard covers part of the page. The host names the part that is left. The app's home-screen page can
+     end above the screen's edge: --screen-h is the whole screen then. */
   inset: var(--te-screen-top, 0px) 0 auto;
   width: 100%;
-  height: var(--te-screen-height, 100%);
+  height: var(--te-screen-height, var(--screen-h, 100%));
   max-width: none;
   max-height: none;
   overflow: hidden;

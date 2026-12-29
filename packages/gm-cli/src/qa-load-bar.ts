@@ -13,10 +13,10 @@ export type LoadBarVerdict = {
   failure?: string;
 };
 
-/** A load shorter than this may jump straight to 100 % without anyone seeing a still bar. */
+/** A bar may stand still this long in any load; nobody takes that for a stuck game. */
 export const LOAD_BAR_MIN_MOVE_MS = 2_000;
-/** The bar must first move before this share of the load has passed; moving only at the very end is a jump. */
-export const LOAD_BAR_LATEST_FIRST_MOVE = 0.9;
+/** In a longer load it may stand still for this share of the time, however far it moves before or after. */
+export const LOAD_BAR_LONGEST_STILL = 1 / 3;
 
 /**
  * Runs in the app page before its scripts: records each change of the game loading bar's percent. Scoped to the game
@@ -48,9 +48,8 @@ export function recordLoadBar(): void {
 }
 
 /**
- * A load passes when the bar showed a value between 0 and 100 before the last tenth of the load, or was over too fast
- * to judge. A bar that sits still and then jumps to the end tells the player nothing about a long load, so it fails;
- * so does a layer that leaves without a ready game frame.
+ * A load passes when the bar never stood still for long: a bar that sits at one value and then jumps to the end tells
+ * the player nothing about a long load. A layer that leaves without a ready game frame fails too.
  */
 export function judgeLoadBar(samples: readonly LoadBarSample[], minMoveMs = LOAD_BAR_MIN_MOVE_MS): LoadBarVerdict {
   const start = samples.findIndex((sample) => sample.value !== null);
@@ -74,16 +73,17 @@ export function judgeLoadBar(samples: readonly LoadBarSample[], minMoveMs = LOAD
       values,
       failure: `the loading screen closed without a ready game; the bar stopped at ${values.at(-1)} %`,
     };
-  const firstMove = shown.find((sample) => sample.value! > 0 && sample.value! < 100);
-  if (
-    durationMs < minMoveMs ||
-    (firstMove && firstMove.at - samples[start]!.at <= durationMs * LOAD_BAR_LATEST_FIRST_MOVE)
-  )
+  const stills = shown.map((sample, index) => ({
+    value: sample.value!,
+    ms: (samples[start + index + 1]?.at ?? sample.at) - sample.at,
+  }));
+  const longest = stills.reduce((worst, still) => (still.ms > worst.ms ? still : worst));
+  if (longest.ms <= Math.max(minMoveMs, durationMs * LOAD_BAR_LONGEST_STILL))
     return { verdict: 'pass', durationMs, values };
   return {
     verdict: 'fail',
     durationMs,
     values,
-    failure: `the bar did not move until the end of a ${(durationMs / 1000).toFixed(1)} s load: it showed ${values.join(' % then ')} %`,
+    failure: `the bar stood still at ${longest.value} % for ${(longest.ms / 1000).toFixed(1)} s of a ${(durationMs / 1000).toFixed(1)} s load: it showed ${values.join(' % then ')} %`,
   };
 }

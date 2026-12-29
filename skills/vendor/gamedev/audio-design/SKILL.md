@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/audio-design/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/audio-design/SKILL.md
+  modified: "true"
 name: audio-design
 description: >
   Implement game audio practice — bus/mixer architecture and gain in decibels,
@@ -116,7 +117,7 @@ export function createDuck(ctx: AudioContext, musicBus: GainNode, master: AudioN
 
 export function duckMusic(ctx: AudioContext, duck: GainNode, active: boolean): void {
   const now = ctx.currentTime;
-  const target = active ? 10 ** (-12 / 20) : 1; // -12 dB while voice plays
+  const target = active ? 0.5 : 1; // while voice plays; the depth is owned by gm-audio/references/mix-levels.md
   duck.gain.cancelScheduledValues(now);
   duck.gain.setValueAtTime(duck.gain.value, now);
   duck.gain.setTargetAtTime(target, now, active ? 0.01 : 0.12); // fast attack, ~400 ms release

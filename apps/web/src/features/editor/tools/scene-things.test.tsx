@@ -68,6 +68,37 @@ const foot = () => {
 };
 const near = ([x, y]: number[]) => [expect.closeTo(x!, 3), expect.closeTo(y!, 3)];
 
+it('moves the selected pieces by arrow keys, a cell at a time and as one step, and deletes them', async () => {
+  await open();
+  boxBoth();
+  const key = (name: string) => fireEvent.keyDown(document.body, { key: name });
+  key('ArrowRight');
+  key('ArrowRight');
+  key('ArrowDown');
+  await waitFor(() => expect(pieces()).toEqual(['crate 0,3', 'floor 3,2', 'floor 4,2']));
+  fireEvent.click(button('Undo'));
+  expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
+  boxBoth();
+  key('Delete');
+  expect(pieces()).toEqual(['crate 0,3']);
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
+});
+
+it('adds and takes away pieces, selects all of a kind, and everything but the ground', async () => {
+  await open();
+  tool('select');
+  await press([1, 1]);
+  await press([0, 3]);
+  expect(selected()).toEqual(['left', 'crate']);
+  await press([0, 3]);
+  expect(selected()).toEqual(['left']);
+  fireEvent.click(button('All 2'));
+  expect(selected()).toEqual(['left', 'right']);
+  fireEvent.keyDown(document.body, { key: 'a', metaKey: true });
+  expect(selected()).toEqual(['crate']);
+});
+
 describe('Select on an open map scene', () => {
   it('moves the piece that is dragged, as one step of the editor’s Undo', async () => {
     await open();
@@ -115,6 +146,7 @@ describe('Select on an open map scene', () => {
   it('puts the piece back when a second finger comes to move the map', async () => {
     await open();
     const [finger, second] = [pointer(canvas()), pointer(canvas(), 'touch', 2)];
+    await press([2, 1]);
     finger.down(...middle(2, 1));
     finger.move(...middle(3, 1));
     second.down(...middle(1, 2));
@@ -140,6 +172,59 @@ describe('Select on an open map scene', () => {
     await open();
     boxBoth();
     expect(selected()).toEqual(['crate']);
+  });
+});
+
+describe('a finger on an open map scene', () => {
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const finger = pointer(canvas());
+    finger.down(...middle(...from));
+    finger.move(...middle(...to));
+    finger.up(...middle(...to));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const view = () => useOpenMap.getState().map!.view;
+
+  it('looks around over a floor of tiles, and leaves the scene’s history empty', async () => {
+    stubMap({
+      packAdapter: 'smallscaleint',
+      layers: { floor: { kind: 'tiles', order: 0, tiles: tiles('ground', '1,1', '2,1') } },
+    });
+    await open();
+    const before = view();
+    await drag([2, 1], [3, 1]);
+    expect(view()).not.toEqual(before);
+    expect(Object.keys(present().layers.floor!.tiles!)).toEqual(['1,1', '2,1']);
+    expect(button('Undo')).toBeDisabled();
+  });
+
+  it('selects with a tap that shakes, and then moves what it selected', async () => {
+    await open();
+    const finger = pointer(canvas());
+    const [x, y] = middle(2, 1);
+    finger.down(x, y);
+    finger.move(x + 8, y);
+    finger.up(x + 8, y);
+    await waitFor(() => expect(selected()).toEqual(['right']));
+    const before = view();
+    await drag([2, 1], [3, 1]);
+    expect(view()).toEqual(before);
+    expect(pieces()).toContain('floor 3,1');
+  });
+
+  it('goes on moving the map after a pinch, and moves no piece', async () => {
+    await open();
+    await press([2, 1]);
+    const [finger, second] = [pointer(canvas()), pointer(canvas(), 'touch', 2)];
+    finger.down(...middle(2, 1));
+    second.down(...middle(1, 2));
+    second.up(...middle(1, 2));
+    const before = view();
+    finger.move(...middle(3, 1));
+    expect(view()).not.toEqual(before);
+    finger.up(...middle(3, 1));
+    expect(pieces()).toContain('floor 2,1');
+    expect(button('Undo')).toBeDisabled();
   });
 });
 
@@ -209,6 +294,80 @@ describe('the one selected piece of an open map scene', () => {
   });
 });
 
+const crateKinds = {
+  ...mapCategory,
+  subcategories: mapCategory.subcategories.map((chip) =>
+    chip.id === 'props'
+      ? {
+          ...chip,
+          size: [0.5, 2] as [number, number],
+          items: [
+            { id: 'crate', label: 'Crate', asset: CRATE },
+            { id: 'trap', label: 'Trapped crate', asset: CRATE },
+          ],
+        }
+      : chip,
+  ),
+} as EditorCategory;
+
+it('goes to another cell in steps, but not onto a taken one, and keeps its size', async () => {
+  await open({ categories: [crateKinds] });
+  tool('edit');
+  await press([0, 3]);
+  const x = () => screen.getByLabelText<HTMLInputElement>('Position X').value;
+  /* The same order as in the arena and on a level (properties.test.tsx). */
+  const rows = document.querySelectorAll('.ev .set > * .ogm-dev-control-label, .ev .set .axes, .ev .set .two button');
+  const names = [...rows].map((row) => row.getAttribute('aria-label') ?? row.textContent);
+  expect(names).toEqual(['Position', 'Facing', 'Size', 'Copy', 'Lock', 'Delete', 'Done']);
+  fireEvent.click(button('X more'));
+  fireEvent.click(button('Y less'));
+  expect(present().objects.crate!.pose).toMatchObject({ x: 1, y: 2 });
+  expect(x()).toBe('1');
+  fireEvent.change(screen.getByRole('slider', { name: 'Size' }), { target: { value: '2' } });
+  fireEvent.blur(screen.getByRole('slider', { name: 'Size' }));
+  expect(present().objects.crate!.props).toEqual({ thing: { size: 2 } });
+  for (let step = 0; step < 3; step += 1) fireEvent.click(button('Undo'));
+  expect(present().objects).toEqual(room.objects);
+});
+
+it('is locked by its own lock, and not by the mark a save leaves on what a person changed', async () => {
+  stubMap({ ...room, objects: { ...room.objects, right: { ...at(FLOOR, 2, 1), lockedBy: 'creator' } } });
+  await open();
+  await press([2, 1], [3, 1]);
+  expect(pieces()).toContain('floor 3,1');
+  tool('edit');
+  await press([3, 1]);
+  fireEvent.click(button('Lock'));
+  expect(present().objects.right!.props).toEqual({ thing: { locked: true } });
+  expect(button('X more')).toBeDisabled();
+  expect(button('Delete')).toBeDisabled();
+  fireEvent.click(button('Done'));
+  tool('select');
+  await press([3, 1], [3, 0]);
+  tool('trash');
+  await press([3, 1]);
+  expect(pieces()).toContain('floor 3,1');
+  /* Nor does a card take its cell. */
+  tool('select');
+  fireEvent.click(button('Rug'));
+  await press([3, 1]);
+  expect(pieces()).toContain('floor 3,1');
+});
+
+it('knows two cards of one asset apart', async () => {
+  await open({ categories: [crateKinds] });
+  fireEvent.click(button('Props'));
+  fireEvent.click(button('Trapped crate'));
+  await press([1, 2]);
+  const items = Object.values(present().objects).map(({ asset, props }) => [asset, props?.item]);
+  expect(items).toContainEqual([CRATE, 'trap']);
+  tool('edit');
+  await press([1, 2]);
+  expect(button('Name: Trapped crate')).toBeInTheDocument();
+  await press([0, 3]);
+  expect(screen.queryByRole('button', { name: 'Name: Trapped crate' })).toBeNull();
+});
+
 it('is as it was after Escape, also once the mouse is let go', async () => {
   await open();
   boxBoth();
@@ -261,7 +420,7 @@ it('keeps its handles and its card’s name in a scene of tiles, which are known
   expect(selected()).toEqual(['3,1']);
   tool('edit');
   await press([3, 1]);
-  expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Rampart');
+  expect(button('Name: Rampart 2')).toBeInTheDocument();
 });
 
 describe('the other tools on an open map scene', () => {

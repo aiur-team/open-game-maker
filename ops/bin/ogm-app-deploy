@@ -5,12 +5,13 @@
 #        ogm-app-deploy rollback
 #
 #   1. refuse unless <sha> is on origin/main, the preview's MVP check passed for it, and Railway's API contains it;
-#   2. build it in a checkout of its own ($state/checkout) with this host's inputs (apps/web/tools/deploy.sh --worker);
+#   2. build it in a checkout of its own ($state/checkout) with this host's inputs (apps/web/tools/deploy.sh --worker),
+#      and open its start page until the castle town there reports ready (load-check.sh);
 #   3. upload it as a new version, which no player can reach yet;
 #   4. check that version on its own address: the commit, the sign-in page and the games list (check-app.mjs);
 #   5. send every player to it. When the app's public address is on the Worker, check that it shows the new build.
-# A red check in step 4 changes nothing for players; in step 5 it goes back to the version before. `rollback` goes back
-# to that version too, and a second `rollback` stays there. What is live is always read from Cloudflare, so a run can be
+# A red check in step 2 or 4 changes nothing for players; in step 5 it goes back to the version before. `rollback` goes
+# back to that version too, and a second `rollback` stays there. What is live is always read from Cloudflare, so a run can be
 # repeated after it stopped anywhere. --dry-run needs no account: it runs steps 1, 2 and 4 against the local Workers
 # runtime. No command here touches the domain (docs/ops/web-deploy.md).
 #
@@ -106,6 +107,8 @@ fi
 
 "$checkout/apps/web/tools/deploy.sh" --worker "$work/site" || { say 'the build failed'; finish 1; }
 grep -Fq -- "\"$sha\"" "$work/site/ogm-build.json" || { say 'the build is not the requested commit'; finish 1; }
+"$checkout/apps/web/tools/load-check.sh" "$work/site" 9>&- ||
+  { say "the start page of $short is not ready; nothing was uploaded"; finish 1; }
 bundle=(--assets "$work/site" --var "API_ORIGIN:${api_origin%/}")
 
 # check <origin>: the QA session goes through the environment, never argv.

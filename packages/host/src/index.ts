@@ -2,6 +2,7 @@ export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Ro
 export { SceneRefusedError } from './scene-opening.js';
 export { serveAssetPort } from './asset-broker.js';
 export { navigateAssetFrame } from './asset-navigate.js';
+export { onGamesCdn } from './asset-navigate-cdn.js';
 export { createAssetClient } from './asset-client.js';
 export { createGameFrame, HostError, type GameFrame, type GameFrameOptions, type GameLoadEvent } from './frame.js';
 export type { OwnedDataFrameLaunch } from './owned-data.js';
@@ -51,6 +52,7 @@ export {
   type SdlJoystickState,
 } from './input-profile.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
+export { diamondPlaces } from './overlay-diamond.js';
 export { DPAD_ARM_PATH, DPAD_ARMS, DPAD_SIZE } from './overlay-dpad.js';
 export { controlKey } from './overlay-placement.js';
 export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextEntryOsk } from './text-entry.js';

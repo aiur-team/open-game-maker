@@ -59,7 +59,13 @@ local function touch(kind)
   return function(_, x, y) log('touch', kind, math.floor(x + 0.5), math.floor(y + 0.5)) end
 end
 love.touchpressed, love.touchmoved, love.touchreleased = touch('start'), touch('move'), touch('end')
-function love.mousepressed(_, _, _, istouch) if not istouch then log('mouse') end end
+function love.mousepressed(_, _, button, istouch)
+  if not istouch then log('mouse') end
+  if button == 2 then
+    menu = not menu
+    love.ogm.controls(menu and 'menu' or 'gameplay')
+  end
+end
 function love.update()
   local now = tostring(#love.touch.getTouches())
   for _, key in ipairs({'up', 'down', 'left', 'right', 'space', 'escape'}) do
@@ -77,7 +83,11 @@ const key = (name: string, keyCode: number, code = name) => ({ code, key: name, 
 const jump = { action: 'jump', icon: 'jump', label: 'Jump', behavior: 'hold' } as const;
 const back = { action: 'back', icon: 'back', label: 'Back', behavior: 'tap' } as const;
 
-type Game = { keys: LoveConfigV1['keys']; manifest: Pick<GameManifest, 'inputs'> & Partial<GameManifest> };
+type Game = {
+  keys: LoveConfigV1['keys'];
+  textInput?: LoveConfigV1['textInput'];
+  manifest: Pick<GameManifest, 'inputs'> & Partial<GameManifest>;
+};
 const games = {
   /** What the preset could already stage. */
   button: {
@@ -159,6 +169,44 @@ const games = {
       },
     },
   },
+  /** Declares what its one text field holds. */
+  field: {
+    keys: { jump: key(' ', 32, 'Space') },
+    textInput: { kind: 'name', maxLength: 6 },
+    manifest: { inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [jump] } } } },
+  },
+  /** Two sets whose first button is another key, so a controller shows which one it has. */
+  sets: {
+    keys: { jump: key(' ', 32, 'Space'), use: key('e', 69, 'KeyE'), back: key('Escape', 27) },
+    manifest: {
+      inputs: {
+        actions: {},
+        controls: {
+          gameplay: { layout: 'tap', buttons: [jump, back] },
+          menu: { layout: 'tap', buttons: [{ ...jump, action: 'use', icon: 'use', label: 'Use' }, back] },
+        },
+      },
+    },
+  },
+  /** A pointer for its own screen, and buttons for its menu. */
+  mouse: {
+    keys: { back: key('Escape', 27) },
+    manifest: {
+      presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'fixed' },
+      inputs: {
+        actions: { cursor: 'stick', click: 'button', context: 'button', drag: 'button', zoom: 'axis' },
+        controls: {
+          gameplay: {
+            layout: 'tap',
+            kind: 'pointer',
+            pointer: { position: 'cursor', primary: 'click', secondary: 'context', drag: 'drag', zoom: 'zoom' },
+            buttons: [],
+          },
+          menu: { layout: 'tap', buttons: [back] },
+        },
+      },
+    },
+  },
 } satisfies Record<string, Game>;
 
 let browser: Browser | undefined;
@@ -204,7 +252,7 @@ export function serveLoveGames(): void {
 }
 
 export async function stage(name: keyof typeof games): Promise<void> {
-  const { keys, manifest }: Game = games[name];
+  const { keys, manifest, textInput }: Game = games[name];
   const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
   const cwd = process.cwd();
   try {
@@ -230,7 +278,7 @@ export async function stage(name: keyof typeof games): Promise<void> {
         ],
       },
     );
-    await writeFile(join(work, 'assets', `${name}.json`), JSON.stringify({ config, manifest }));
+    await writeFile(join(work, 'assets', `${name}.json`), JSON.stringify({ config, manifest, textInput }));
   } finally {
     process.chdir(cwd);
   }

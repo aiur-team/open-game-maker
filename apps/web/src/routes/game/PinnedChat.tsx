@@ -3,7 +3,9 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { GlassOrb } from '../../components/glass';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
+import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import { EditorIcon } from '../../features/editor/shell';
+import './chat-head.css';
 
 /**
  * Editor v2's message bar, pinned under the navs. They sit above its real height, which grows with a long draft,
@@ -33,9 +35,17 @@ export function usePinnedChat(pinned: boolean, openChat: () => void) {
   };
 }
 
-/** ChatA.dc.html's head over the messages: its Minimise folds the open conversation back to the message bar. */
-export const ChatHead = ({ onMinimise }: { onMinimise(): void }) => (
+/**
+ * The head over the messages of the game's own chat: the game and whose chat it is (Conversation.dc.html), and
+ * ChatA.dc.html's Minimise, which folds the open conversation back to the message bar.
+ */
+export const ChatHead = ({ title, onMinimise }: { title?: string; onMinimise(): void }) => (
   <div className="chat-head">
+    <div className="tt">
+      <h2 className="h3">{title}</h2>
+      {/* The agent takes requests in the main version only. */}
+      {privateGameConversationEnabled() ? <p className="sub">Private chat · Main</p> : null}
+    </div>
     <GlassOrb size="sm" aria-label="Minimise" onClick={onMinimise}>
       <EditorIcon name="down" size={18} />
     </GlassOrb>

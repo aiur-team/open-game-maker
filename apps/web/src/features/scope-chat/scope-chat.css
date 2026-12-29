@@ -1,7 +1,7 @@
 /* NewGameChat.dc.html: 18-24 / glass.css: 132-140. Keep the 11 real steps of the released wizard. */
 section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   grid-template-rows: 84px minmax(0, 1fr);
-  padding-bottom: max(24px, var(--executor-chat-clearance, 0px));
+  padding-bottom: 24px;
 }
 
 .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {
@@ -166,7 +166,7 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
 @media (max-height: 540px) {
   section.new-game-screen[data-frame='canvas'][data-step='talk'] {
     grid-template-rows: 66px minmax(0, 1fr);
-    padding-bottom: max(12px, var(--executor-chat-clearance, 0px));
+    padding-bottom: 12px;
   }
 
   .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {

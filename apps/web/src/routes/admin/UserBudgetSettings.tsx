@@ -9,19 +9,14 @@ import { GlassPane } from '../../components/glass/Glass';
 export function UserBudgetSettings() {
   const users = useAllowedUsers();
   const budget = useMutation({
-    mutationFn: ({
-      user,
-      value,
-    }: {
-      user: AdminAllowedUser;
-      value: { newGames: number | null; edits: number | null };
-    }) => adminRequest(`/admin/users/${encodeURIComponent(user.email)}/weekly-budget`, { method: 'PUT', json: value }),
+    mutationFn: ({ user, value }: { user: AdminAllowedUser; value: { newGames: number | null } }) =>
+      adminRequest(`/admin/users/${encodeURIComponent(user.email)}/weekly-budget`, { method: 'PUT', json: value }),
     onSuccess: () => invalidateAdmin(adminKeys.users()),
   });
   return (
     <section>
       <GameplaySetting />
-      <h3>Weekly user budgets</h3>
+      <h3>Weekly new games</h3>
       {users.isError && <p role="alert">Couldn’t load users.</p>}
       {users.data?.users.map((user) => (
         <GlassPane className="admin-card" key={user.email}>

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { GOOGLE_CHOOSER, installAuthRoutes } from './fixtures/auth-routes';
+import { GAMES_PAGE } from './support/games-page';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -58,7 +59,7 @@ test('a signed-in creator lands on the games screen without a GitHub step', asyn
 
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   // Creators never connect GitHub: the instance operator installed the App on the instance repository once.
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
   await expect(page).not.toHaveURL(/\/connect\/github/);
 });
 
@@ -86,7 +87,7 @@ test('passkey registration makes one options and verify request per click', asyn
   expect(registration).toMatchObject({ options: 1, verify: 1 });
 
   await page.getByRole('button', { name: 'Add a passkey' }).click({ force: true });
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
   expect(registration).toMatchObject({ options: 2, verify: 2 });
 });
 
@@ -117,7 +118,7 @@ test('leaving passkey enrollment aborts an in-flight verification request', asyn
   expect(request.failure()?.errorText).toContain('ERR_ABORTED');
   await expect(page).toHaveURL(/\/$/);
   releaseVerification();
-  await expect(page).not.toHaveURL(/\/all$/);
+  await expect(page).not.toHaveURL(GAMES_PAGE);
 });
 
 test('Account refreshes the passkey list after enrollment succeeds', async ({ page, baseURL }) => {
@@ -229,5 +230,5 @@ test('says that a changed repository list is saved and leads back into the app (
   await expect(page.getByText('Your repositories are saved.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect GitHub' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
 });

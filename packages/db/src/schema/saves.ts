@@ -81,6 +81,24 @@ export const saveRevisions = sqliteTable(
   ],
 );
 
+/** Revisions kept for good, which pruning skips: an unreadable save the player started over from (#4326). */
+export const saveKeptRevisions = sqliteTable(
+  'save_kept_revisions',
+  {
+    userId: text('user_id').notNull(),
+    gameId: text('game_id').notNull(),
+    slotId: text('slot_id').notNull(),
+    revision: integer('revision').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.gameId, table.slotId, table.revision] }),
+    foreignKey({
+      columns: [table.userId, table.gameId, table.slotId, table.revision],
+      foreignColumns: [saveRevisions.userId, saveRevisions.gameId, saveRevisions.slotId, saveRevisions.revision],
+    }).onDelete('cascade'),
+  ],
+);
+
 export const playLeases = sqliteTable(
   'play_leases',
   {

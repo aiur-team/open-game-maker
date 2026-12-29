@@ -4,8 +4,13 @@ import type { SessionAnsweredCommand } from './useAnsweredReviews';
 import { commandSource } from './review-command';
 
 export function choiceLabel(choice: string): string {
-  return choice.replace(/^Picked /u, '');
+  const label = choice.replace(/^Picked /u, '');
+  // A change request has one name, its button's.
+  return label === 'Needs work' ? 'Needs changes' : label;
 }
+
+/** A change request is not a finished thing, so its badge is not green. */
+export const choiceTone = (choice: string) => (choiceLabel(choice) === 'Needs changes' ? 'wait' : 'done');
 
 // The ledger has no decision version. Pair repeated answers in order, at most once per row.
 export function pairLedgerAnswers(entries: readonly CommandReviewEntry[], answers: readonly SessionAnsweredCommand[]) {

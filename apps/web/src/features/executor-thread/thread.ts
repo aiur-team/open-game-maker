@@ -29,7 +29,7 @@ export type ThreadMessage = {
   local?: 'sending' | 'sent';
   confirmedAppSend?: boolean;
 };
-type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[] };
+type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[]; waiting?: number[] };
 export type ThreadContext = { game_id?: string; screen?: string; element?: PointedContext };
 // An element the owner pointed at from the chat bar (#2490). The crop goes with the next send as a screenshot.
 export type PointedContext = { component: string; label?: string; viewport: string; build: string };
@@ -51,6 +51,8 @@ type ThreadStore = {
   journal: ThreadMessage[];
   queued: ThreadMessage[];
   local: ThreadMessage[];
+  // Positions of the owner's messages the Executor still has to answer.
+  waiting: number[];
   after: number;
   loaded: boolean;
   open: boolean;
@@ -65,6 +67,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   journal: [],
   queued: [],
   local: [],
+  waiting: [],
   after: 0,
   loaded: false,
   open: false,
@@ -133,6 +136,7 @@ function own(creatorId: string): void {
       journal: [],
       queued: [],
       local: [],
+      waiting: [],
       after: 0,
       loaded: false,
       pointed: undefined,
@@ -159,6 +163,7 @@ export async function pull(creatorId: string, sessionId?: string): Promise<void>
         })),
       ),
       queued: page.queued,
+      waiting: page.waiting ?? [],
       local: state.local.filter((message) => !listed(message, page)),
       after: Math.max(state.after, page.next_after),
       loaded: state.loaded || page.messages.length < PAGE_LIMIT || page.next_after <= after,

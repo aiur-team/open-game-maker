@@ -16,6 +16,7 @@ import { ConfigError, loadEnv } from '@ogm/config';
 import type { WorkRunner } from '@ogm/contracts';
 
 import type { AppDeps } from '../app/types.js';
+import { deliverCardDismissals } from '../card-reviews/dismissal.js';
 import { markRunning, type LifecycleDeps } from './spend-cap.js';
 import { markJobTerminal } from './terminal.js';
 import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
@@ -116,7 +117,14 @@ export function createWorkDispatch(
         void dispatchWorkVerdicts({ db: deps.db, runner, log: input.log }).finally(() => (delivering = false));
       }, 60_000);
       verdicts.unref();
-      return () => (intake.stop(), stopPoller(), clearInterval(verdicts));
+      let dismissing = false;
+      const dismissals = setInterval(() => {
+        if (dismissing) return;
+        dismissing = true;
+        void deliverCardDismissals({ db: deps.db, runner, log: input.log }).finally(() => (dismissing = false));
+      }, 10_000);
+      dismissals.unref();
+      return () => (intake.stop(), stopPoller(), clearInterval(verdicts), clearInterval(dismissals));
     },
   };
 }

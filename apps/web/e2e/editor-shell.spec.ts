@@ -90,6 +90,8 @@ for (const size of [portrait, landscape, desktop]) {
       const button = chat.getByRole('button', { name: close, exact: true });
       const [sheet, on] = [(await chat.boundingBox())!, (await button.boundingBox())!];
       expect(sheet.width).toBe(size === portrait ? size.width : 420);
+      /* ABChat.dc.html: .chat-sheet starts 250px down. */
+      if (size === portrait && job.aiurIssueNumber === null) expect(sheet.y).toBe(250);
       expect(sheet.x + sheet.width).toBeGreaterThanOrEqual(size.width - 16);
       expect(on.x).toBeGreaterThanOrEqual(sheet.x);
       expect(on.y).toBeGreaterThanOrEqual(sheet.y);
@@ -102,11 +104,9 @@ for (const size of [portrait, landscape, desktop]) {
       expect((await log.boundingBox())!.y, 'the messages end under the header').toBeGreaterThanOrEqual(
         head.y + head.height,
       );
-      if (job.aiurIssueNumber !== null) {
-        const title = chat.locator('.ticket-chat-header').getByRole('heading');
-        await expect(title).toHaveText(task);
-        expect((await title.boundingBox())!.width, 'room for the task’s own name').toBeGreaterThanOrEqual(200);
-      }
+      const title = chat.locator('.chat-head, .ticket-chat-header').getByRole('heading');
+      await expect(title).toHaveText(job.aiurIssueNumber === null ? 'Goblin Cellar' : task);
+      expect((await title.boundingBox())!.width, 'room for the name').toBeGreaterThanOrEqual(200);
       expect(await contrast(log.getByText('4-games.png'))).toBeGreaterThanOrEqual(4.5);
 
       await button.click();
@@ -115,6 +115,47 @@ for (const size of [portrait, landscape, desktop]) {
     });
   }
 }
+
+// Kevin, 2026-12-22 (#3913): "pin message chats to the bottom in all contexts". His account also has the Executor chat,
+// and its bar stood under this one and took 80px from the game.
+test('the message bar is the only one, at the bottom, for someone who also has the Executor chat', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  /* The app asks for these messages once it knows of the Executor chat, so its bar would be there by then. */
+  const known = page.waitForResponse('**/api/v1/me/executor/thread/messages?*');
+  await openShell(page, 'Goblin Cellar', {
+    routes: async () => {
+      await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+      await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+        route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+      );
+    },
+  });
+  await known;
+  await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+  const bar = page.locator('#edit-chat aiur-composer');
+  /* The room under the box is the boards' own: V2CellarArena, V2CellarArenaLandscape and V2CellarArenaDesktop. */
+  for (const [size, room] of [
+    [portrait, 14],
+    [landscape, 10],
+    [desktop, 16],
+  ] as const) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('.game-stage').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+    await expect.poll(() => bar.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
+  }
+  /* The Executor chat itself stays within reach, in the editor's menu. It takes the keyboard, so Escape closes it, and
+     gives it back. */
+  const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+  await menuButton.click();
+  const menu = page.locator('.mf-panel:visible');
+  await menu.getByRole('button', { name: 'More' }).click();
+  await menu.getByRole('button', { name: 'Ask', exact: true }).click();
+  const thread = page.locator('.executor-thread');
+  await expect(thread.getByRole('textbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(thread).toHaveCount(0);
+  await expect(menuButton).toBeFocused();
+});
 
 test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
   await page.setViewportSize(portrait);

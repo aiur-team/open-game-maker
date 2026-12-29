@@ -8,9 +8,9 @@ Reads the cut list (references/cut-list.md) for what each shot shows and the vid
 little action, breaks Kevin's arc (premise lines over story shots first, then the key moment, stages that only rise,
 and the death with its closing line last; overlays short), has cuts the eye cannot see (two shots that look alike) or
 dead frames (a frozen or black stretch).
-Checks the rendered soundtrack for an unplanned switch, restart, or gap.
+Listens to the finished file: the song must carry on through every cut, with no jump, other song or gap.
 Writes <video>.contact.png, one still from the middle of every shot, to look at before posting.
-Needs ffmpeg and ffprobe on PATH.
+Needs ffmpeg, ffprobe and node on PATH, and @ogm/gm-verify (as capture.mjs does).
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble import frame_plan, timeline  # noqa: E402
-from trailer_music import CutError, check_music, music_plan, music_segments  # noqa: E402
+from trailer_music import CutError, check_music, listen, music_plan, music_segments, name_songs  # noqa: E402
 
 DEFAULTS = {
     "min_shots": 12,  # a 25-30 s trailer
@@ -42,6 +42,7 @@ FEATURE_WORDS = 2
 def arc_failures(shots: list[dict]) -> list[str]:
     """Kevin's arc (2026-12-17, preference trailer-arc): story shots carrying the premise, the key moment, stages
     rising from calm to the hardest, then the player's death under a closing line. Overlays stay short."""
+    shots = [s for s in shots if s.get("tags", {}).get("kind") != "choice"]  # a pick belongs to the shot after it
     kinds = [s.get("tags", {}).get("kind", "") for s in shots]
     failures = []
     opening = next((i for i, kind in enumerate(kinds) if kind != "story"), len(kinds))
@@ -71,6 +72,30 @@ def arc_failures(shots: list[dict]) -> list[str]:
         limit = LINE_WORDS if line else FEATURE_WORDS
         if len(overlay.split()) > limit:
             failures.append(f"shot {shot['id']} overlay \"{overlay}\" runs over {limit} words")
+    return failures
+
+
+def repeat_failures(plan: dict) -> list[str]:
+    """Kevin, 2026-12-29: "each scene should communicate a clear purpose", and never the same nuke twice while the game
+    has many. Every shot names its own purpose; a tag listed in `once` never shows the same value in two shots."""
+    failures, purposes = [], {}
+    seen = {key: {} for key in plan.get("once", [])}
+    for shot in plan["shots"]:
+        purpose = " ".join(shot.get("purpose", "").lower().split())
+        if not purpose:
+            failures.append(f"shot {shot['id']} has no purpose; say what a stranger knows after it, or cut it")
+        elif purpose in purposes:
+            failures.append(f"shots {purposes[purpose]} and {shot['id']} have the same purpose; keep the better one")
+        purposes.setdefault(purpose, shot["id"])
+        for key, first in seen.items():
+            value = shot.get("tags", {}).get(key)
+            for item in value if isinstance(value, list) else [value] if value else []:
+                if item in first:
+                    failures.append(f"{key} {item} is in shots {first[item]} and {shot['id']}; show another one")
+                first.setdefault(item, shot["id"])
+    for key, first in seen.items():
+        if not first:
+            failures.append(f"once lists {key}, but no shot carries that tag")
     return failures
 
 
@@ -113,6 +138,7 @@ def plan_report(plan: dict) -> tuple[dict, list[str]]:
         if missing:
             failures.append(f"inventory {key} never shown: {', '.join(missing)}")
     failures += arc_failures(shots)
+    failures += repeat_failures(plan)
     return report, failures
 
 
@@ -181,7 +207,11 @@ def main(argv: list[str]) -> int:
         times = timeline(plan)
         fps = int(plan.get("fps", 30))
         duration = round((times[-1]["start"] + times[-1]["length"]) * fps) / fps
-        music_failures = check_music(args.video, music_segments(music_plan(plan), duration))
+        tracks, base = music_plan(plan), args.cut.parent
+        segments = music_segments(tracks, duration)
+        name_songs(tracks, segments, base, duration)
+        music_failures = check_music(args.video, segments)
+        music_failures = music_failures or listen(args.video, [base / track["file"] for track in tracks])
         vreport, vfailures = video_report(args.video, plan)
     except (CutError, subprocess.CalledProcessError) as error:
         print(f"FAIL {error}", file=sys.stderr)

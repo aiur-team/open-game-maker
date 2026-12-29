@@ -19,7 +19,7 @@ import {
   authorizedReviewGame,
   isCurrentGameEditor,
 } from '../games/authorize.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
 import { bindPreview, canAccessDraft, canPlayPreview } from '../artifacts/grants.js';
@@ -109,7 +109,7 @@ export default new Hono<ApiBindings>()
       game: {
         id: game.id,
         owner:
-          principal.userId === game.ownerId &&
+          hasOwnerRights(deps, game, principal) &&
           principal.capability === 'creator' &&
           principal.platformRole !== 'qa' &&
           canEdit,

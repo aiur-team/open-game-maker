@@ -38,7 +38,7 @@ Sound evidence: `gm run` records no audio; use `gm-audio` `references/verify-and
 - A target or visual reference to match? Inventory and measure it before building, then work in rounds with `close-the-gap.md` here.
 - Check the title, main play state, first action, HUD, and any changed scene or screen.
 - Treat the sheet as the source of truth. Do not infer appearance from scene objects or source code.
-- A model looks black, flat, or wrong? Open `.claude/skills/vendor/gamedev/threejs-materials-lighting/SKILL.md`.
+- A model looks black, flat, or wrong? Open `.claude/skills/gm-three/references/materials-lighting.md`.
 - Judge asset sets together; follow the set rubric in `close-the-gap.md`.
 
 ## Matching concept art
@@ -47,7 +47,7 @@ Before building from a reference, open every reference separately at native size
 
 Build and render at the reference scale, then inspect the same crops and mark every inventory item pass or fail. Fix each failure and repeat. Post the measured inventory and item-by-item results with the review round. Never ship a noticed gap as a limitation without a card asking Kevin.
 
-On every iteration, capture a settled view with the same camera and size. Measure the concept directly: express sizes and positions as fractions of a cell. Run `gm look score <target.png> <candidate.png>` and `gm look judge <sheet.png> --rubric tiers`. Fix the highest-ranked differences and repeat. Stop when all tiers pass at 8 or more. If three iterations fail to beat the best score so far by at least the larger of 0.5 and the reported tier spread, change technique (a different renderer, library or layout, not another layer or parameter on the same one); if that stalls too, return to the best checkpoint and raise one Command with the scored sheet (Blobs #309 ran 40 trials at 4.2-5.4 and #310 58 at SSIM 0.12, 2026-11-11). Choosing the next technique is yours: if you can name a recommended option, take it and note it in the workpad (#310 raised five blocking Commands in 90 minutes, each with a sound recommendation, 2026-11-12). After judging, rerun `gm look score` to include the cached default-run `judge_spread` in its JSON; it is null until that judgment exists. The spread is the largest absolute deviation from each tier median among the sampled runs, not a guarantee for a new image. Ready posts include the score JSON and side-by-side. Do not ask the Executor or creator to judge differences the scorer can judge. Follow the look broker's consent and licence restrictions.
+On every iteration, capture a settled view with the same camera and size. Measure the concept directly: express sizes and positions as fractions of a cell. Run `gm look score <target.png> <candidate.png>` and `gm look judge <sheet.png> --rubric tiers`. Fix the highest-ranked differences and repeat. Stop when all tiers pass at 8 or more. When a round counts as stalled and what to do then: `gm-dream-loop`, step 4. After judging, rerun `gm look score` to include the cached default-run `judge_spread` in its JSON; it is null until that judgment exists. The spread is the largest absolute deviation from each tier median among the sampled runs, not a guarantee for a new image. Ready posts include the score JSON and side-by-side. Do not ask the Executor or creator to judge differences the scorer can judge. Follow the look broker's consent and licence restrictions.
 
 ## Binary visual checklist
 

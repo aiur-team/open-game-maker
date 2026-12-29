@@ -10,6 +10,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { findGame } from '../games/games.js';
 import { assertGameListable } from '../games/listing.js';
+import { mayOwnGames } from '../games/owner.js';
 import { registerExistingGame, registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { existingOperatorRegistration } from './register-identity.js';
@@ -42,14 +43,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
     if (owners.length !== 1) throw new HttpError(409, 'owner_ambiguous');
     ownerId = owners[0]!;
   }
-  // The owner must be able to edit the game: an allow-list maker or admin who has signed up (core#2272).
-  const owner = db
-    .select({ role: schema.allowedUsers.role })
-    .from(schema.user)
-    .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
-    .where(eq(schema.user.id, ownerId))
-    .get();
-  if (!owner || owner.role === 'player') throw new HttpError(409, 'owner_ambiguous');
+  if (!mayOwnGames(db, ownerId)) throw new HttpError(409, 'owner_ambiguous');
   const instance = body.repo.name.toLowerCase();
   const daemon = {
     ...body.daemon,

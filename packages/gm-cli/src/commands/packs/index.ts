@@ -5,9 +5,11 @@ import { extname, join } from 'node:path';
 import {
   buildIndex,
   buildMapIndex,
+  carryPreviewBlobs,
   coverageTable,
   loadCatalog,
   loadFamilies,
+  readPreviewBlobs,
   recompute,
   writeCatalogSnapshot,
   writeFamilies,
@@ -113,8 +115,11 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
     );
   }
   const started = Date.now();
+  // Without an import the saved index holds the only record of the thumbnails, so read it before it is replaced (#3653).
+  const previousBlobs = blobRoot ? null : await readPreviewBlobs(root);
   const index = await buildIndex(root);
   const imported = blobRoot ? await importPreviews(root, blobRoot, index) : null;
+  if (previousBlobs) carryPreviewBlobs(previousBlobs, index);
   const familyReport = flags.families === true ? recompute(index, loadFamilies()) : null;
   if (familyReport && familyReport.failures.length === 0) writeFamilies(familyReport.families);
   await writeIndex(root, index, started);

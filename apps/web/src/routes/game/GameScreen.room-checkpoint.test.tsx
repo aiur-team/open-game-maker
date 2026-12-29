@@ -35,6 +35,7 @@ it('waits for the final checkpoint before entering a newly created room', async 
   renderGame('/g/game?mode=play');
   await readyPlayFrame();
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
   await waitFor(() => expect(checkpoint).toHaveBeenCalledOnce());
   await act(async () => {});
@@ -49,6 +50,7 @@ it('keeps the created room after a failed checkpoint so the same room can be ret
   renderGame('/g/game?mode=play');
   await readyPlayFrame();
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
   await waitFor(() => expect(checkpoint).toHaveBeenCalledOnce());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Invite' })).toBeEnabled());

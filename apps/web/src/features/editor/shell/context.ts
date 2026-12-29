@@ -8,6 +8,9 @@ import type { EditorSessionState } from '../session';
 import type { SnapPrefs } from '../SnapPrefs';
 import type { EditorSize } from './size';
 
+/** Stands for a thing's id while the properties are those of several. */
+export const SEVERAL = 'several';
+
 /** A thing on the canvas: a placed arena item or a design entity, by its id. */
 export type EditorThing = { id: string; label: string };
 export type EditorLeaf = Exclude<EditorSubcategory, { kind: 'group' }>;

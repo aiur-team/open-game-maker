@@ -1,0 +1,125 @@
+import { create } from 'zustand';
+
+import type { EditorContext } from '@ogm/contracts/browser';
+
+import type { AssetBrowserItem } from '../../components/glass';
+import type { ChangeEditor } from '../editor/chat-change/apply';
+import {
+  editorAssetDraftKey,
+  readChatAssets,
+  removeChatAssets,
+  restoreChatAssets,
+  stageChatAssets,
+  type ChatAsset,
+} from './asset-draft';
+
+/** What of the editor can be taken off a message: the selection, the changes and the test fights. */
+export type ContextPart = 'selected' | 'changes' | 'play';
+export type ContextChip = {
+  part: ContextPart;
+  label: string;
+  image?: string;
+  /** The selected thing as `asset-draft` would attach it. */
+  asset?: string;
+  /** Changes when the part does. A part that was taken off is back then. */
+  state: string;
+};
+type Offer = {
+  chips: readonly ContextChip[];
+  /** The context as it is now, without some parts. */
+  read(without: ReadonlySet<ContextPart>): EditorContext;
+  /** The editor whose settings the chat can change. */
+  editor?: ChangeEditor;
+};
+type Removed = Partial<Record<ContextPart, string>>;
+
+/** How the editor of a game reaches its chat. */
+export type EditorChat = {
+  onAttachAssets?(assets: readonly AssetBrowserItem[]): void;
+  /** The chat whose messages say what is open in the editor. */
+  chatKey?: string;
+};
+export function editorChat(gameId: string, branchId: string): EditorChat {
+  const chatKey = editorAssetDraftKey(gameId, branchId);
+  return { chatKey, onAttachAssets: (assets) => stageChatAssets(chatKey, assets) };
+}
+
+const offers = create<Record<string, Offer | undefined>>()(() => ({}));
+/** The chats that send a context. The others show nothing that would stay behind. */
+const senders = create<Record<string, number | undefined>>()(() => ({}));
+const removals = create<Record<string, Removed | undefined>>()(() => ({}));
+const none: readonly ContextChip[] = [];
+const isOff = (removed: Removed | undefined, { part, state }: ContextChip) => removed?.[part] === state;
+
+/** The open editor says what a message of this chat can carry, until the returned function is called. */
+export function offerContext(key: string, offer: Offer): () => void {
+  offers.setState({ [key]: offer });
+  return () => {
+    if (offers.getState()[key] === offer) offers.setState({ [key]: undefined });
+  };
+}
+
+/** The open editor of this chat, for a change of its settings. */
+export const changeEditor = (key: string | undefined) =>
+  key === undefined ? undefined : offers.getState()[key]?.editor;
+export const useChangeEditor = (key: string | undefined) =>
+  offers((state) => (key === undefined ? undefined : state[key]?.editor));
+
+/** This chat sends the context, until the returned function is called. */
+export function sendsContext(key: string): () => void {
+  const count = (by: number) => senders.setState((state) => ({ [key]: (state[key] ?? 0) + by }));
+  count(1);
+  return () => count(-1);
+}
+
+export function useContextChips(key: string): readonly ContextChip[] {
+  const isSent = senders((state) => state[key]);
+  const chips = offers((state) => (isSent ? state[key]?.chips : undefined)) ?? none;
+  const removed = removals((state) => state[key]);
+  return chips.filter((chip) => !isOff(removed, chip));
+}
+
+/** Leaves a part out of the next message. */
+export function removeContextPart(key: string, part: ContextPart): void {
+  const chip = offers.getState()[key]?.chips.find((chip) => chip.part === part);
+  if (chip) removals.setState((state) => ({ [key]: { ...state[key], [part]: chip.state } }));
+}
+
+/**
+ * The context for the message that is sent now. Once it `goes`, what was taken off is back for the next one; `putBack` is
+ * for a message that returns to the box.
+ */
+export function takeContext(key: string | undefined): {
+  context?: EditorContext;
+  goes(): void;
+  putBack(): void;
+} {
+  const offer = key === undefined ? undefined : offers.getState()[key];
+  if (key === undefined || !offer) return { goes() {}, putBack() {} };
+  const removed = removals.getState()[key];
+  const without = new Set(offer.chips.filter((chip) => isOff(removed, chip)).map(({ part }) => part));
+  return {
+    context: offer.read(without),
+    goes: () => removals.setState({ [key]: undefined }),
+    putBack: () => removals.setState((state) => ({ [key]: { ...removed, ...state[key] } })),
+  };
+}
+
+/** Everything that waits in the box beside the words, for the message that is sent now: see `takeContext`. */
+export function takeDraft(assetKey: string | undefined, contextKey: string | undefined) {
+  const assets: readonly ChatAsset[] = assetKey === undefined ? [] : readChatAssets(assetKey);
+  const { context, goes, putBack } = takeContext(contextKey);
+  return {
+    assets,
+    context,
+    /** It leaves the box as the message does, so that no other send takes it too. */
+    goes() {
+      if (assetKey !== undefined) removeChatAssets(assetKey, assets);
+      goes();
+    },
+    putBack() {
+      if (assetKey !== undefined) restoreChatAssets(assetKey, assets);
+      putBack();
+    },
+  };
+}

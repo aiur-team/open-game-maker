@@ -11,3 +11,18 @@
   font-style: normal;
   font-weight: 600 800;
 }
+
+@font-face {
+  font-family: 'Lilita One';
+  src: url('./LilitaOne.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Luckiest Guy';
+  src: url('./LuckiestGuy.ttf') format('truetype');
+}
+
+/* The canvas's own click-through controls are not part of a design. */
+[data-proto-chrome] {
+  display: none !important;
+}

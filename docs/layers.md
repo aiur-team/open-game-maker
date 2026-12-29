@@ -1,5 +1,48 @@
 # Skill layers
 
+## Core, instance, game
+
+Everything lives in one of three places. [AGENTS.md](../AGENTS.md#where-a-new-thing-goes) has the rule that picks one.
+
+| | Core (public) | Instance (one private shared repository) | Game (one repository, or `games/<slug>`) |
+|---|---|---|---|
+| Code and tools | `packages/`, `apps/`, `services/`, `scripts/` | `packages/pack-<set>` and other `@gm/<name>` packages, `tools/` | `src/` |
+| Skills | `skills/` | `skills/gm-<name>/` | `.claude/skills/<name>/` |
+| Preferences | `preferences/`: how the product works | `preferences/`: the owner's taste for all games | `preferences/`: this game |
+| Pack notes, licences | none | `docs/packs/<pack>.md`, `licences.json` (id, maker, licence, page) | `CREDITS.md`, asset locks |
+| How a game gets it | core pin (`gm games core-pin`) | `gm games instance-pin`, `instance-update` | it is there |
+
+To add something: open a pull request in the repository the rule names, with tests that need no pack file. For a shared
+package then pin it in the game ([commands](reference/cli.md#shared-packages-of-an-instance)). When one change needs
+several places, merge core first, then the instance, then the game; each step has to work with what the next one still
+has.
+
+**Try it before merging.** In the game's folder, `gm shared link @gm/<name> --from <local checkout>` puts a local build
+of a core or instance package in place of the pinned one; run it again after each change, and `gm shared unlink` at the
+end. No commit can hold it, and until `unlink` this checkout's `gm check`, `gm publish`, `gm export` and worker uploads
+refuse ([details](reference/cli.md#try-a-local-change)).
+
+### Loading order
+
+Skills and preferences load in three layers, in this order: core, then the instance's shared repository, then the game.
+
+A later layer adds; it never replaces a skill. A skill goes by the name of its folder, and one name in two layers is an
+error that names both. A game's own skill has no `gm-` name, because the platform replaces those folders. Where two
+skills disagree, follow the later layer: it is the more specific one.
+
+A preference with the same `id` in two layers is an error too. To answer a topic differently, a later layer records its
+own `id` with the same `topic`: its entry then takes the place of the earlier one where its scope covers it. No later
+layer can speak on the topic of an entry that is `fixed` or enforced by a check, and nothing said elsewhere weakens such
+an entry.
+
+`OGM_SHARED_DIR` names the host's checkout of the shared repository's main; keep it out of agents' write access, because
+agents follow what it says. `gm skills search`, `show` and `sync`, `gm prefs list` and `check`, `gm check` and the skill
+pack of in-app agents read it. The app reads it once, so restart it after a change; when an instance skill cannot be
+loaded, its agents get core's alone and the log has `instance_skills_left_out`. Without it there is no instance layer, and
+`gm skills sync` leaves the instance skills a game already has.
+
+## Vendored skills
+
 Vendored on-demand sets include AnyMachine (`skills/vendor/anymachine/`), for custom Blender props and rigged machines, and AnyKit (`skills/vendor/anykit/`), for fal Tripo/Meshy prop kits. fal runs only on the NUC host through the `skills/gm-sprite-forge/scripts/fal3d.py` ledger.
 
 ## System planning and related work
@@ -33,7 +76,10 @@ the one index of every skill; `gm-design-loop` and roles.md link to it rather th
 owner and others link to it (hit feedback: gm-game-feel; damage indicator and low-health screen: gm-ui-hud; sound
 recipes: gm-audio; frame budget and pools: gm-performance; generation rights: gm-asset-variants Generation).
 `.claude/skills/<gm-*>` entries are symlinks into `skills/`, except the Executor-only skills (`gm-asset-intake`,
-`gm-pack-scout`, `gm-pack-watch`) and the `gm-verify` redirect. `gm-pack-watch` is the weekly owned-pack and
+`gm-pack-scout`, `gm-pack-watch`). Claude Code looks there; Codex looks in `.agents/skills`,
+which is a link to the same folder, so a new skill needs one link: `ln -s ../../skills/<name> .claude/skills/<name>`.
+`tools/skills/standard.test.ts` fails without it, and for a skill that leaves the open
+[Agent Skills standard](https://agentskills.io/specification). `gm-pack-watch` is the weekly owned-pack and
 owned-artist watch: its run keeps state in `~/.local/state/ogm/pack-watch/` and hands its review cards to a
 `build-lane:assets` ticket; `ogm-pack-watch.timer` (ops/systemd, Mondays 15:00Z) runs it through `ops/bin/ogm-pack-watch`
 (a fresh headless Codex agent, Claude if Codex fails; no report raises an attention line).

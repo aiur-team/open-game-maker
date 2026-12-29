@@ -20,7 +20,7 @@ import {
 } from '../prod-intake/limits.js';
 import { keepForStudio } from '../prod-intake/store.js';
 import { checkPlayEvents, ingestPlayEvents } from './ingest.js';
-import { queryAttempts, queryFunnel, queryOverview, queryReleases, type AnalyticsRange } from './query.js';
+import { queryAttempts, queryFrames, queryFunnel, queryOverview, queryReleases, type AnalyticsRange } from './query.js';
 
 export const prefix = '/api/v1';
 
@@ -127,6 +127,10 @@ const routes = new Hono<ApiBindings>()
   .get('/games/:gameId/analytics/releases', (c) => {
     const game = ownedGame(c);
     return c.json({ releases: queryReleases(c.get('deps').db, game.id, analyticsRange(c)) });
+  })
+  .get('/games/:gameId/analytics/frames', (c) => {
+    const game = ownedGame(c);
+    return c.json({ frames: queryFrames(c.get('deps').db, game.id, analyticsRange(c)) });
   });
 
 export default routes;

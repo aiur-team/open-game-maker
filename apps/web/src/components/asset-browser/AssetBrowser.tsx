@@ -26,11 +26,14 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
+import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection } from './use-asset-selection';
+import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
+import { useNotice } from './use-notice';
 import { useSearchText } from './use-search-text';
 
 type Props = {
@@ -52,6 +55,8 @@ type Props = {
   initialSelection?: readonly AssetBrowserItem[];
   editorKind?: BrowseParams['editorKind'];
   editorRig?: string;
+  /** A game's own names for assets, by id. */
+  names?: BrowseParams['names'];
   onPathChange?: (path: readonly string[]) => void;
   onSelectionChange?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
@@ -73,18 +78,6 @@ type Props = {
   reviewDraftKey?: string;
 };
 
-const names: Record<string, string> = {
-  visual: 'Visual',
-  audio: 'Audio',
-  animation: 'Animation',
-  pixel: 'Pixel art',
-  lowpoly: 'Low poly',
-  flat2d: '2D',
-  hd: 'HD',
-  sfx: 'SFX',
-  ui: 'UI',
-  smallscaleint: 'SSI (SmallScaleInt)',
-};
 const views = [
   ['iso', 'Isometric'],
   ['topdown', 'Top-down'],
@@ -98,7 +91,6 @@ const cameras = [
 ] as const;
 type Camera = (typeof cameras)[number][0];
 const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
-const titleOf = (id: string) => names[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 /** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
@@ -122,7 +114,7 @@ export function AssetBrowser({
   use = 'all',
   kinds,
   initialPath = emptyPath,
-  rootPath = emptyPath,
+  rootPath: homePath = emptyPath,
   starterPicks,
   initialPacks = emptyPath,
   assetTypes = emptyPath,
@@ -131,6 +123,7 @@ export function AssetBrowser({
   initialSelection = emptySelection,
   editorKind,
   editorRig,
+  names,
   onPathChange,
   onSelectionChange,
   onAttach,
@@ -149,7 +142,7 @@ export function AssetBrowser({
   const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
-  const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
+  const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
@@ -173,7 +166,7 @@ export function AssetBrowser({
       setCamera(undefined);
     }
   }
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useNotice();
   const client = useQueryClient();
   const allowlist = useAllowlist(game?.id);
   const approved = allowlist.data && browserAllowed(allowlist.data);
@@ -194,16 +187,17 @@ export function AssetBrowser({
     allowed: scope === 'allowed' ? approved : undefined,
     editorKind,
     editorRig,
+    names,
     results:
       listed || query.trim() || assetTypes.length || tag || (showAlbums && (path.length >= 3 || packs.length > 0))
         ? true
         : undefined,
   };
-  const queryKey = ['asset-browser', user, game?.id, browseInput];
+  const queryKey = ['asset-browser', user, game?.id, browseInput, homePath[0]];
   const enabled = !game || !!approved || scope === 'all';
   const result = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam, signal }) => browserPage(browseInput, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => branchPage(homePath, browseInput, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
@@ -299,12 +293,6 @@ export function AssetBrowser({
     }
   }, [result.isFetchNextPageError, result.error, client, queryId]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 2400);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   function applyToSelection(vote: AssetBrowserVote | null | undefined, note?: string) {
     if (!ratings.apply(selected, vote, note)) return false;
     // What was just allowed for a slot still has to go in it. A new game wants what is checked, so a note unchecks nothing.
@@ -326,7 +314,7 @@ export function AssetBrowser({
   });
   useEffect(() => () => leaving.current?.(), []);
   function open(next: readonly string[]) {
-    if (!rootPath.every((id, index) => next[index] === id)) return;
+    if (browserPlace(homePath, next).path !== next) return;
     if (onPathChange) onPathChange(next);
     else setPath(next);
     if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
@@ -376,7 +364,7 @@ export function AssetBrowser({
   if (sort !== 'pack') categories.sort((a, b) => (sort === 'az' ? 1 : -1) * a.label.localeCompare(b.label));
   const labels = new Map(first?.trail.map(({ id, label }) => [id, label]));
   const breadcrumbs = [
-    { id: 'assets', label: 'Assets', onClick: () => open(rootPath) },
+    { id: 'assets', label: 'Assets', onClick: () => open(homePath) },
     ...path
       .map((id, index) => ({
         id,

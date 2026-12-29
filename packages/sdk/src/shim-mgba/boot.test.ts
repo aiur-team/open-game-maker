@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { boot } from '../core/boot.js';
 import { bootMgba } from './boot.js';
 
-vi.mock('../core/boot.js', () => ({ boot: vi.fn() }));
+vi.mock('../core/boot.js', () => ({ boot: vi.fn(), OWN_ENGINE: { headless: true, ownLoop: true } }));
 vi.mock('./standalone.js', () => ({ installStandaloneHost: vi.fn() }));
 const { firstFrames } = vi.hoisted(() => ({ firstFrames: [] as Array<() => void> }));
 vi.mock('../shim-core/web/first-frame.js', () => ({

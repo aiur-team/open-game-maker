@@ -28,6 +28,8 @@ export type GameSummary = {
   releaseState?: 'released' | 'coming_soon';
   delistedAt?: string | null;
   canPlay?: boolean;
+  /** The viewer may fork this game but not play it: Fork takes Play's place. */
+  canFork?: boolean;
   canEdit?: boolean;
   canManageAccess?: boolean;
   canManageRelease?: boolean;

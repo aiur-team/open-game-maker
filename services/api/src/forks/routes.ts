@@ -13,6 +13,8 @@ import { BranchNotFound } from '../design/store.js';
 import { CapActive } from '../branches/service.js';
 import { MergeBuildMissing } from '../branches/merge.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
+import { publicResourceRoot } from '../app/browser-origins.js';
+import { forkableCards } from './forkable-cards.js';
 import { forkTree } from './fork-tree.js';
 import { ForkError, forkGame, listForks } from './service.js';
 
@@ -47,6 +49,12 @@ function errorResponse(c: Context<ApiBindings>, error: unknown): Response {
 }
 
 const routes = new Hono<ApiBindings>()
+  .get('/forkable-games', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    return c.json({ games: await forkableCards(deps, principal, publicResourceRoot(deps.config, c.req.raw)) });
+  })
   .get('/games/:gameId/forks', (c) => {
     c.header('Cache-Control', 'no-store');
     const principal = requirePrincipal(c, ['user']);

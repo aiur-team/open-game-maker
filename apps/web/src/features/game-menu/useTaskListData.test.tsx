@@ -77,10 +77,10 @@ it("reads a game's newest rounds only for its own open list", async () => {
   const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ rounds: [{ id: 'r1' }] }));
   const tasks = list();
   tasks.open('all');
-  expect(asked).not.toHaveBeenCalled();
+  expect(asked.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('review-rounds'))).toEqual([]);
   tasks.open('game');
   await vi.waitFor(() => expect(tasks.result.current.props.gameRounds).toEqual([{ id: 'r1' }]));
-  expect(String(asked.mock.calls[0]![0])).toContain('/games/g1/review-rounds');
+  expect(asked.mock.calls.some(([url]) => String(url).includes('/games/g1/review-rounds'))).toBe(true);
   asked.mockRestore();
 });
 
@@ -89,7 +89,7 @@ it('passes on that finished tasks could not be read, and reads them again on req
   past.error = true;
   const tasks = list();
   tasks.open('game');
-  expect(tasks.result.current.props).toMatchObject({ pastTasksError: true, error: false });
+  expect(tasks.result.current.props).toMatchObject({ unreadTasks: 'past tasks', error: false });
   act(() => tasks.result.current.props.onRetry());
   expect(tasks.invalidated).toHaveBeenCalledWith({ queryKey: ['completed-tickets'] });
 });

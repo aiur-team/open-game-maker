@@ -12,7 +12,7 @@ import { lib, Row, type Collection } from './shared';
 export const CHAT_COLLECTION: Collection = {
   id: 'chat',
   title: 'Chat: flat content, glass chrome',
-  rule: 'Message bubbles are flat solid fills (mine blue, theirs grey); the composer and floating buttons around them are glass.',
+  rule: 'Message bubbles are flat solid fills (mine blue, theirs grey), and the message box is as flat as every input box; the buttons in and around them are glass.',
   entries: [
     {
       id: 'glass-chat-message',
@@ -74,7 +74,7 @@ export const CHAT_COLLECTION: Collection = {
       rule: 'App conversations use AiurComposer. Tap the mic to dictate, then select Talk live for two-way voice. Send appears when a draft or file is ready.',
       importLine: lib('GlassComposerChrome'),
       exports: ['GlassComposerChrome'],
-      material: 'glass',
+      material: 'flat',
     },
     VOICE_LIVE_ENTRY,
     {

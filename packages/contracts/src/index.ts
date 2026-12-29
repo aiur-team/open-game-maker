@@ -13,6 +13,7 @@ export * from './notifications.js';
 export * from './room.js';
 export * from './net.js';
 export * from './net-events.js';
+export * from './net-waiting.js';
 export {
   BoundaryVerdict,
   CommitOp,
@@ -28,6 +29,7 @@ export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';
 export * from './assets.js';
+export * from './arena.js';
 export * from './credits.js';
 export type { InputFrame, Phase } from './room.js';
 export type { Patch } from './bridge.js';
@@ -96,3 +98,10 @@ export * from './controller.js';
 export * from './content-rule.js';
 export * from './app-abilities.js';
 export * from './short-code.js';
+export * from './short-links.js';
+export * from './frame-stats.js';
+export * from './editor-context.js';
+export * from './editor-change.js';
+export * from './chat-settings.js';
+export * from './agents.js';
+export * from './source-change.js';

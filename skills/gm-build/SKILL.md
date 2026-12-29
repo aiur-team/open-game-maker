@@ -1,6 +1,6 @@
 ---
 name: gm-build
-description: Install and build a Game Maker repo inside the network-off sandbox.
+description: Load when installing dependencies or building a Game Maker repo inside the network-off sandbox.
 ---
 
 # Build offline
@@ -25,11 +25,12 @@ numpy, Pillow, scipy and scikit-image environment on the host with `gm py setup`
 the runner if the sandbox needs a different shared path. Pass Python flags after `--`; the runner never installs packages.
 
 The sandbox has no package-registry network. Never run `npm install` or `pnpm add`, and never weaken offline or
-lockfile enforcement. If a required dependency is absent, ask an aiur native question with the package name, exact version, and reason.
-Wait for the operator to add it to the seeded store and lockfile; do not substitute an unpinned package.
+lockfile enforcement. If a required dependency is absent, write the package name, exact version, and reason
+under `Executor:` in the workpad: the Executor adds it to the seeded store and lockfile. Carry on with what does not
+need it; do not substitute an unpinned package.
 
 `ERR_PNPM_NO_OFFLINE_META` or a missing tarball means the seeded store lacks the exact locked package. Report the
-package and version from the error and ask for the store to be reseeded. Retrying with network access is not a fix.
+package and version from the error the same way, so the Executor reseeds the store. Retrying with network access is not a fix.
 
 ## Worker design environment
 

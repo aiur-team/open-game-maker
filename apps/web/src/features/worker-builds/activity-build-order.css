@@ -6,29 +6,22 @@
   min-width: 0;
   gap: 14px;
 }
+/* Two of the board's numbers (`.bo-sum`, lines 72 and 239) at the board's height, without its card (Kevin 2026-12-22,
+   issue 3913: "only total and complete", "it looks odd in a card like this"). */
 .activity-build-metrics {
-  padding: 12px 16px;
-}
-.activity-build-metrics dl {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  gap: 28px;
   margin: 0;
-  text-align: center;
+  padding-block: 12px;
 }
-.activity-build-metrics dl > div {
+.activity-build-metrics > div {
   display: grid;
-  align-content: start;
   gap: 6px;
 }
 .activity-build-metrics dd {
   grid-row: 1;
   margin: 0;
 }
-.activity-build-metrics .activity-caption {
-  display: block;
-}
-/* Wave captions are 24px tall with the cards right under them; rows repeat every 166px (`graph(112, 96, 24, 166)`). */
 .activity-build-graph {
   position: relative;
   display: grid;
@@ -38,11 +31,13 @@
   position: relative;
   min-width: 0;
 }
+/* The label starts above the first card, with room for the arrowheads under it, and is centred in its pill (Kevin
+   2026-12-22, issue 2598: "left-aligned above the first ticket and have a little bit more margin"). */
 .activity-build-wave > h3 {
   width: max-content;
   height: 24px;
-  margin: 0 0 0 66px;
-  padding: 2px 8px 2px 4px;
+  margin: 0 0 12px;
+  padding: 2px 8px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--ogm-ground-night-2) 92%, transparent);
 }
@@ -95,7 +90,6 @@
   border-color: var(--ogm-role-danger);
 }
 @media (max-width: 999px) {
-  .activity-build-metrics [data-desktop],
   .activity-build-path-desktop,
   .activity-build-legend,
   .activity-build-wave > h3 small,
@@ -114,15 +108,11 @@
   .activity-build-order {
     min-height: calc(100svh - 104px - 24px - var(--safe-t, 0px));
   }
-  .activity-build-metrics dl {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
   .activity-build-graph {
     gap: 96px;
   }
   .activity-build-wave > h3 {
     height: 20px;
-    margin: 0 0 6px 6px;
     padding: 0;
     background: none;
   }

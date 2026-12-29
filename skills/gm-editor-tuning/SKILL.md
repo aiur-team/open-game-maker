@@ -1,6 +1,6 @@
 ---
 name: gm-editor-tuning
-description: Load for gameplay tunables, editor panels, or arena placement and playtests.
+description: Load for gameplay tunables, editor categories, or arena placement and playtests.
 ---
 
 # Editor tuning
@@ -13,28 +13,24 @@ numeric literals. Pick initial values from the agreed scope; do not copy a patte
 Declare each editable value as a `ControlDecl` in `GameModule.controls`; the build emits that list as
 `manifest.controls`. Give it a stable dotted id, plain label, correct scope, design-document path, default, and a
 widget whose kind matches the value. Take slider/count ranges and steps from the pattern card that introduced the
-knob; use `gm docs pattern` to recover that card rather than inventing a wider range. The editor can empty a music or SFX slot: accept that value and play nothing (`packages/sdk/README.md`, "Editor asset slots").
+knob; use `gm docs pattern` to recover that card rather than inventing a wider range. The editor can empty a music or SFX slot: accept that value and play nothing (`packages/sdk/README.md`, "Editor asset slots"). For figures the SDK can recolour in a three.js or Phaser game, declare `look.things` (same README, "Colours of figures"); leave out figures whose colour is a rule, such as pieces that clear by colour.
 
 Adapters consume those game-owned values and `manifest.controls` as inputs when needed. Adapters never declare
 controls, own ranges, choose defaults, or hide a gameplay constant inside set-specific code.
 
-## Curate the developer panel
+## Declare the editor
 
-For each gameplay or visual change, update the game's declared controls and `manifest.editorPanels` so the creator can
-adjust the important values while playing. Put each control ID in the relevant declared panel, group related controls,
-give prefab instance-count controls a `prefab` so they remain available when empty,
-and declare transient test actions with stable IDs and labels in that panel's `actions`. Implement the matching
-`GameInstance.editorAction` hook; actions must not write to the design document. Expose only picks the game supports,
-including camera controls only when the game actually supports them. Retire stale controls and actions as features
-change; do not keep adding obsolete knobs. Test declared actions and live controls in the game.
+What the creator can edit is `manifest.editorCategories`, and the host draws it: [editor categories](references/editor-categories.md)
+says which chip fits which wish, what each needs from the game and how the arena works. A new 2D or 3D game has Level,
+Arena, Feel and Sound; extend those. With each gameplay or visual change, add its controls to a chip and retire stale
+ones. Give prefab instance-count controls a `prefab`, so they remain available when empty. Actions
+(`GameInstance.editorAction`) must not write to the design document.
 
-For positional combat testing, declare `arena.enemies` on the `arena` panel: each enemy has a stable `id`, label, and optional JSON-compatible game-owned `data`.
-Implement `GameInstance.screenToWorld` to project a normalized frame point (or return `null`), and `GameInstance.editorArena` to receive the complete layout of IDs, enemies, world positions, and opaque data; validate that data in the game.
-Implement `GameInstance.worldToScreen` for those IDs too (0..1 of the frame, `null` out of view), so the editor can select, move and delete what is placed. A placement from the asset catalogue carries its `asset` ID, and `enemy` is then the subcategory it came from. To let the creator turn things, list `rotateYaw` for their `enemy` in the manifest's `gizmos` and apply each placement's `rotationY`, in degrees.
-Show the layout on `edit`, start combat from it on `play`, restore it on `reset`, and clean up on `close`. The host retains the authored layout and restores the pre-arena serialized game state on close; when present, `canSaveNow` must allow a safe snapshot before entry. The hook is synchronous: preload assets and finish each update before returning.
-Where the creator picks a fight instead of placing one, declare a `test` chip in `manifest.editorCategories`: `items` are the enemies or bosses, `fields` their stats, "How many" included. Test then sends `editorArena` one entry with phase `play` and no `edit` before it: `enemy` is the item's `id`, `data` is its own `data` with the stats over it, and `position` is always the origin, so choose the spawn point and keep to the limits in the game. A card shows its item's `asset`, or for a file the game made itself what that was made from. Where code changes the look (a recolour, a weapon, a size), give each item a `thumbnail` as well: a picture without a background, rendered from the game's own scene and shipped under `media/`. Otherwise its cards all look the same.
-Test the hook, projection, reset, and input handoff. Holding Back/Select and Start/Menu together for one second resets a playtest; individual gamepad actions continue to reach the game.
-Arena playtests run outside multiplayer rooms; attaching a room closes the arena before the room state is applied.
+For fights, `GameInstance.editorArena` gets the whole layout with JSON-compatible `data`, which the game validates;
+`GameInstance.screenToWorld` and `GameInstance.worldToScreen` tie it to the picture (0..1 of the frame, `null` out of view).
+To have the game draw the thing the creator drags over it: [held thing](references/held-thing.md). Test the hooks,
+reset and input handoff. Holding Back/Select and Start/Menu together for one second resets a playtest. Playtests run
+outside rooms: attaching one closes the arena first.
 
 What to expose (Kevin 2026-11-04, spec v0.4):
 - Each system decides what it exposes, so the panel stays one cohesive, game-specific surface: thoughtfully
@@ -44,8 +40,8 @@ What to expose (Kevin 2026-11-04, spec v0.4):
 - Placing, moving, adding, removing and configuring elements works directly by touch and controller, not mouse drag only.
 - Overrides are keyed by stable control and object ids; after a new build, ask about an out-of-range saved value
   instead of clamping it silently.
-- Never build an agent that operates existing editor controls from natural language: voice and chat scope new features,
-  manual edits stay manual (spec v0.4).
+- The editor chat may change what the game declares, with the person's own controls and Undo (spec v0.4): give a stable
+  id, a plain label and a true range, and `look.things` for figures. The rest becomes a ticket. Build no second way in.
 
 ## Apply editor changes
 

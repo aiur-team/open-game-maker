@@ -222,14 +222,10 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
         if (!game.test && !daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
           refusal('energy_limit_reached', 0, daily.resetsAt, ['ask_admin'], 'day');
       }
-      if (!deps.plannerChild) {
+      if (!deps.plannerChild && (request.kind === 'new_game' || request.kind === 'scope')) {
         for (const at of [now, targetAt]) {
           const weekly = weeklyJobs(deps.db, actor.userId, at, deps.defaults.resetZone);
-          const remaining =
-            request.kind === 'new_game' || request.kind === 'scope'
-              ? weekly.remaining.newGames
-              : weekly.remaining.edits;
-          if (remaining === 0)
+          if (weekly.remaining.newGames === 0)
             refusal('energy_limit_reached', 0, weekly.resetsAt, ['ask_admin'], 'week', 'weekly_user');
         }
       }

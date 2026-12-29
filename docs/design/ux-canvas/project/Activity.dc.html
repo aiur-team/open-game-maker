@@ -208,7 +208,7 @@
 </div></sc-if>
 
 <sc-if value="{{listDesk}}" hint-placeholder-val="{{ false }}"><div class="v-list rows">
-<div class="lhead" aria-hidden="true"><span></span><span>#</span><span>Ticket</span><span>State</span><span>Agent</span><span>Progress</span><span>Waits on</span><span style="text-align:right">Est</span></div>
+<div class="lhead" aria-hidden="true"><span></span><span>#</span><span>Task</span><span>State</span><span>Agent</span><span>Progress</span><span>Waits on</span><span style="text-align:right">Est</span></div>
 <sc-for list="{{orderSecs}}" as="os" hint-placeholder-count="3"><div class="lsec"><span class="cap">{{os.label}}</span><span class="cnt">{{os.n}}</span></div>
 <sc-for list="{{os.items}}" as="t" hint-placeholder-count="3"><a class="{{t.lrowCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.rimStyle}}"><span><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="lth" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.lthCls}}" aria-hidden="true"></span></sc-if></span><span class="qn">{{t.qn}}</span><span class="t">{{t.name}}</span><span><span class="{{t.pillCls}}">{{t.pill}}</span></span><span class="ag" style="{{t.agStyle}}"><sc-if value="{{t.hasAgent}}" hint-placeholder-val="{{ true }}"><i>{{t.agMono}}</i></sc-if>{{t.agName}}</span><span class="pg"><span class="bar"><b style="{{t.barStyle}}"></b></span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></span><span class="s">{{t.waitTxt}}</span><span class="est">{{t.estTxt}}</span></a></sc-for>
 </sc-for>

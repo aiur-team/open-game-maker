@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { bindLookSprite } from '@gm/sdk/looks/phaser';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DIRECTIONS, createSpriteActor, facing8, type Direction } from '../src/index.js';
 import { drawSheet, fakeLoader, fakeScene, type SyntheticSheet } from './fake-scene.js';
+
+vi.mock('@gm/sdk/looks/phaser', () => ({ bindLookSprite: vi.fn() }));
 
 /** The pack's row order as measured on real sheets (E first, then clockwise on screen). */
 const MEASURED_ROWS: Direction[] = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
@@ -62,6 +65,11 @@ describe.each([128, 64])('createSpriteActor on a %i px sheet', (frame) => {
 });
 
 describe('createSpriteActor', () => {
+  it('lets the creator recolour the figure by its asset, with no line in the game', async () => {
+    const { sprite } = await actor(64, ['Walk']);
+    expect(bindLookSprite).toHaveBeenLastCalledWith(sprite, { asset: 'hero' });
+  });
+
   it('loads only the requested variant', async () => {
     const { loaded } = await actor(64, ['Walk'], 'shadowless');
     expect([...loaded.values()].map((file) => file.url)).toEqual([`${BASE}Walk_Shadowless.png`]);

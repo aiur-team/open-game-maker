@@ -72,7 +72,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
     }
     expect(rows()).toEqual({
       ...before,
-      games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0 })),
+      games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0, copy_terms: null })),
       jobs: before.jobs!.map((row) => ({ ...row, backend: null })),
     });
     // Rebuilding games drops its triggers; fork provenance must stay immutable, and child rows must not cascade away.

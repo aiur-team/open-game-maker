@@ -1,6 +1,6 @@
 ---
 name: gm-scope-options
-description: Split on 2026-12-08 into gm-new-game and gm-editor. Kept only because the New Game scope job still maps this name.
+description: Load only when the New Game scope job names it. It was split on 2026-12-08 into gm-new-game and gm-editor, so load one of those.
 ---
 
 # Split: read the skill for your job

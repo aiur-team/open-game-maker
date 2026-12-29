@@ -27,6 +27,7 @@ import { captureStamps, type LibraryStamps } from './index-stamps.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { newerEquivalent } from './index-equivalent.js';
 import { ensureIndexDirectory, lockIndex } from './index-lock.js';
+import { carryPreviewBlobs, previewBlobsOf, readPreviewBlobs } from './preview-blobs.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
 import type { CardIndex, IndexError, ResolvedCard } from './types.js';
@@ -442,14 +443,9 @@ async function examine(root: string): Promise<Examined | null> {
   return { index, identity, changed: [...changed], groups, stamps, sampledAt };
 }
 
-async function freshIndex(root: string): Promise<CardIndex | null> {
-  const examined = await examine(root);
-  return examined && examined.changed.length === 0 ? examined.index : null;
-}
-
 /** True when the index is missing, uses an older cache format, is malformed, or any card file is newer. */
 export async function isStale(root: string): Promise<boolean> {
-  return (await freshIndex(root)) === null;
+  return (await examine(root))?.changed.length !== 0;
 }
 
 /**
@@ -484,7 +480,10 @@ export async function loadIndex(root: string): Promise<CardIndex> {
       base && info && base.changed !== 'all'
         ? await refreshIndex(root, base.index, info, base.groups, base.changed, base.stamps)
         : undefined;
+    // Card files never carry the imported thumbnails, so re-read packs take them from the previous index (#3653).
+    const blobs = base ? previewBlobsOf(base.index.cards) : await readPreviewBlobs(root);
     const index = refreshed ?? (await buildIndex(root));
+    carryPreviewBlobs(blobs, index);
     try {
       // The refresh already holds the same lock as the explicit index writer.
       if (release) await publishIndex(root, index, started, refreshed ? base!.sampledAt : undefined);

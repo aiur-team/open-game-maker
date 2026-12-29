@@ -1,6 +1,6 @@
 ---
 name: gm-editor
-description: Entry skill of the editor chat and voice-edit agent. Load for any creator request about an existing game (a look, a scene, a feel note, a bug, a sound, a rule): keep it one narrow ticket, list its decisions, classify it in one line, and route it to the skills that own the rules.
+description: Entry skill of the editor chat and voice-edit agent. Load for any creator request about an existing game (a look, a scene, a feel note, a bug, a sound, a rule). Keep it one narrow ticket, list its decisions, classify it in one line, and route it to the skills that own the rules.
 ---
 
 # Editor agent
@@ -38,6 +38,7 @@ Write one workpad line: `Request: <row> — <the creator's words>`. Then load th
 | an effect or lighting | `gm-vfx`, `gm-hd2d`, `gm-performance` | a look round in the game |
 | "it's broken", "doesn't work on my phone" | `gm-repair`, `gm-qa` | the fix, proven |
 | a saved lighting panel or map-maker scene | `gm-hd2d` (creator's lighting panel) / `gm-set-<set>` (`gm scene pull`, `gm scene push`) | none: write it exactly |
+| "I want to change this myself", what the editor offers | `gm-editor-tuning` ([editor categories](../gm-editor-tuning/references/editor-categories.md)) | it works in the editor |
 | multiplayer | `gm-multiplayer-ready` | a multi-client round |
 | a platformer's movement | `gm-genre-platformer` | playable variants |
 

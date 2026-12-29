@@ -1,14 +1,15 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { skillsConfig, type GameSkills } from '@ogm/game-repo-template';
+import { readSkillAliases, skillsConfig, type GameSkills } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { rolesFor } from '../../skills/catalog.js';
 import { recordedSet } from '../../skills/game-lock.js';
+import { locateSkillPack } from '../../skills/pack.js';
 
 // Each `games/<slug>/gm.lock.json` under the instance root, with the set it records (if any).
-function instanceGames(root: string): GameSkills[] {
+export function instanceGames(root: string): GameSkills[] {
   const games = join(root, 'games');
   if (!existsSync(games)) return [];
   return readdirSync(games, { withFileTypes: true })
@@ -25,7 +26,8 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length > 0) throw new UsageError('gm skills config takes no arguments', 'gm help skills config');
-    const config = skillsConfig(rolesFor(ctx.cwd, ctx.skillsDir), instanceGames(ctx.cwd));
+    const aliases = readSkillAliases(locateSkillPack(ctx.cwd, ctx.skillsDir));
+    const config = skillsConfig(rolesFor(ctx.cwd, ctx.skillsDir), instanceGames(ctx.cwd), aliases);
     if (ctx.json) {
       ctx.out(JSON.stringify(config));
       return EXIT.ok;

@@ -61,7 +61,7 @@ easiest way to steal the screen.
   a forced close-up or a pause the player did not ask for.
 - **Post-processing:** at most one full-screen post pass at `low` tier, and every pass named in the game's tier table
   (gm-performance). Bloom, blur and depth of field go through the game's renderer pipeline (gm-hd2d for HD-2D games,
-  `vendor/threejs/threejs-postprocessing`, `vendor/phaser/filters-and-postfx`), never a second canvas per effect.
+  `gm-three/references/postprocessing.md`, `gm-phaser/references/filters-and-postfx.md`), never a second canvas per effect.
 - `PlayerSettings.reduceMotion` (via `HostApi.settings`) turns off camera-moving and full-screen pulsing effects; the
   information they carried (direction, low health) stays as a static edge mark.
 

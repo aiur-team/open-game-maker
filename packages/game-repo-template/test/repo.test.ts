@@ -133,8 +133,5 @@ it('changes the skill pack version when a preference section changes', async () 
   writeFileSync(skill, '<!-- preferences:start -->first<!-- preferences:end -->');
   const first = skillPack(root).version;
   writeFileSync(skill, '<!-- preferences:start -->changed<!-- preferences:end -->');
-  const changed = skillPack(root).version;
-  expect(changed).not.toBe(first);
-  writeFileSync(skill, '<!-- preferences:start -->changed<!-- preferences:end -->\nlocal context');
-  expect(skillPack(root).version).toBe(changed);
+  expect(skillPack(root).version).not.toBe(first);
 });

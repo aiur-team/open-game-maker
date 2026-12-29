@@ -9,10 +9,11 @@ Our existing pixel skills each own one slice; this is the order to use them in w
 (`gm-assets` first: a pack sheet, then a variant, then a clone always beat generating). Conflicts between the sources
 and how this skill resolves them: [consolidation-notes.md](references/consolidation-notes.md). Tool paths below are
 under `skills/vendor/sprite-forge/` (`$SF`); run them with `~/.local/share/ogm/forge-venv/bin/python -I` on the host
-or `gm py --`. Image generation goes only through `generate2dmedia/scripts/route_media.py` (Codex CLI fallback, no
-key, no reference needed; the broker rules of `gm-image-mock` apply to mocks that attach pack art). Before any pack
-card goes to a model as a reference, run `gm sprite-forge handoff <card-id>... --route <route>` (`mock-broker` for the
-broker) and send nothing it refuses: it checks `style-reference`, `vision-input` off the broker and `local-only`.
+or `gm py --`. Every image goes through the broker, [gm-image-mock](../gm-image-mock/SKILL.md)'s
+`request-mock.py`, which checks rights and references. It needs two pack references on every call: with no pack
+art to match, attach the two CC0 starter cards of the pack `nb3-pixel-character-craft` and say "pixel craft sample only,
+do not copy its design". Before another pack card goes along, run `gm sprite-forge handoff <card-id>... --route mock-broker`
+and send nothing it refuses.
 
 Each image generation is about 3 minutes and counts against Codex; plan the count first (master 1-2, one strip per
 direction, scene 1-2, 2 spare). Run independent generations as background commands and block on `until [ -f out ]`.
@@ -26,18 +27,25 @@ ways (label, which parts point where, forward/back). Write `recap` once and reus
 
 ## 2. Master still: one approved front view
 
-`$SF/generate2dsprite/scripts/master_still.py generate --spec spec.json --takes 2 --output-dir <new>` with
-`"finish":"pixel"`, `"facing":"front"`. Look at `takes.png`, pick by identity, nothing touching an edge, no text.
-Fix a near miss with `master_still.py edit` (one change, "Reproduce the FIRST image exactly"), never a re-roll.
-`approve` writes `master.png` on pure magenta. Do not ask the model for a pixel grid size ("32x32" is ignored); ask
+1. `$SF/generate2dsprite/scripts/master_still.py prompt --spec spec.json --output-dir <run>` with `"finish":"pixel"`,
+   `"facing":"front"` writes `<run>/prompt.txt`. Add one line that gives the attached starters their role.
+2. Send it twice, each under a name never used before (a reused name returns the old answer):
+   `python3 ../gm-image-mock/scripts/request-mock.py --prompt-file <run>/prompt.txt --out <out>/takes --name <hero>-take-1 --aspect 1:1 --ref <starter 1> --ref <starter 2>`.
+3. Pick by identity, nothing touching an edge, no text. Fix a near miss with one more call, never a re-roll: the take as
+   the first `--ref`, "Reproduce the FIRST image exactly. THE ONLY CHANGE: ...".
+4. `master_still.py approve --run <run> --still <take> --route broker --output-dir <new>` writes `master.png` on pure
+   magenta, and `master.json`.
+
+Do not ask the model for a pixel grid size ([why](../gm-sprite-animation/references/pixel-standards.md#a-pixel-grid-in-the-prompt)); ask
 for "crisp chunky pixels, limited palette, strong dark outline, 3-tone cel shading, no gradients, no blur".
 
 ## 3. Walk strips: one image per direction, master as the reference
 
 One generation per direction (down, right, up; left is the mirror of right unless the design is asymmetric in a way
-that matters, then generate it). `route_media.py image --prompt-file p.txt --reference master.png --size 1774x887`
-(2:1 gives four roomy quarters). Prompt, in order: one image at 2:1; the reference role ("FIRST image is the identity
-and style reference, same size and outline"); the style line; facing stated three ways; exactly FOUR poses, each in
+that matters, then generate it). `request-mock.py --prompt-file p.txt --out <out>/strips --name <hero>-walk-right --aspect 3:2
+--ref master.png --ref <starter 1> --ref <starter 2>` (1536x1024: four quarters of 384 px). Prompt, in order: one image
+at 3:2; the reference roles ("FIRST image is the identity and style reference, same size and outline", the starters as
+craft samples); the style line; facing stated three ways; exactly FOUR poses, each in
 its own quarter on one ground line: contact (foot A forward, body lowest), passing (legs together, highest), contact
 (foot B forward), passing; "identical head, hair, colours in all poses; only legs, arms and a 1-2 px bob change";
 opaque pixels only; text bans; flat magenta key. Four poses is a deliberate Earthbound-style sparse walk
@@ -45,8 +53,8 @@ opaque pixels only; text bans; flat magenta key. Four poses is a deliberate Eart
 
 ## 4. Slice, scale, grid
 
-Never force the model's output onto a grid: `pixel_reduce.py` refuses it ("no clean grid", score ~0.01), as it does for
-every model image. Instead:
+These strips have no clean grid, so take route 2 of
+[From a generated image to the game grid](../gm-pixel-art/references/plan-and-spec.md#from-a-generated-image-to-the-game-grid):
 
 ```
 generate2dsprite.py process --input strip.png --target asset --mode walk --rows 1 --cols 4 \

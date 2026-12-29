@@ -384,3 +384,12 @@ export const assetsSchemas = {
   'assets-lock.v1': assetsLockSchema,
   'cache-plan.v1': cachePlanSchema,
 } satisfies Record<'assets.v1' | 'assets-lock.v1' | 'cache-plan.v1', z.ZodType>;
+
+/**
+ * The kinds New Game lists in each of its steps. The catalogue's index saves the counts of these lists; after a change here,
+ * a list reads every asset until the index is built again.
+ */
+export const NEW_GAME_KINDS = {
+  visual: ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit', 'tool'],
+  sound: ['music', 'sfx'],
+} as const;

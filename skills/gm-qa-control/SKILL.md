@@ -1,6 +1,6 @@
 ---
 name: gm-qa-control
-description: Rerun a red QA check on the last known good build before blaming the game, to tell real build regressions from broken checks or a busy machine.
+description: Load when a QA check is red. Rerun it on the last known good build before blaming the game, to tell real build regressions from broken checks or a busy machine.
 ---
 
 # Control run for QA checks

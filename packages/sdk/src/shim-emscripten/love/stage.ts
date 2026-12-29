@@ -15,17 +15,23 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const sha256 = (bytes: Uint8Array) => hash('sha256', bytes, 'hex');
 
 async function bootFiles(identity: string): Promise<Record<string, string>> {
-  const [conf, main, guards, triangulate] = await Promise.all([
+  const [conf, main, guards, design, online, triangulate, volumes] = await Promise.all([
     readFile(join(here, 'ogm-boot/conf.lua'), 'utf8'),
     readFile(join(here, 'ogm-boot/main.lua'), 'utf8'),
     readFile(join(here, 'ogm-boot/guards.lua'), 'utf8'),
+    readFile(join(here, 'ogm-boot/design.lua'), 'utf8'),
+    readFile(join(here, 'ogm-boot/online.lua'), 'utf8'),
     readFile(join(here, 'ogm-boot/triangulate.lua'), 'utf8'),
+    readFile(join(here, 'ogm-boot/volumes.lua'), 'utf8'),
   ]);
   return {
     'conf.lua': conf.replace('__OGM_IDENTITY__', JSON.stringify(identity)),
     'main.lua': main,
     'ogm-boot/guards.lua': guards,
+    'ogm-boot/design.lua': design,
+    'ogm-boot/online.lua': online,
     'ogm-boot/triangulate.lua': triangulate,
+    'ogm-boot/volumes.lua': volumes,
   };
 }
 

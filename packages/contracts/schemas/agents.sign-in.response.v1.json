@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "deviceCode": {
+      "type": "string",
+      "pattern": "^ogs1\\.[A-Za-z0-9_-]{43}$"
+    },
+    "userCode": {
+      "type": "string",
+      "pattern": "^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$"
+    },
+    "verificationUri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "verificationUriComplete": {
+      "type": "string",
+      "format": "uri"
+    },
+    "expiresIn": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "interval": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "deviceCode",
+    "userCode",
+    "verificationUri",
+    "verificationUriComplete",
+    "expiresIn",
+    "interval"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/agents.sign-in.response.v1.json"
+}

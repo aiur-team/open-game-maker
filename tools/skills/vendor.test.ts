@@ -1,16 +1,20 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const vendor = join(dirname(fileURLToPath(import.meta.url)), '../../skills/vendor');
+/** The engine manuals: gm skills whose pages come from these sets, with each set's licence and changes beside them. */
+const MANUALS = {
+  'gm-phaser': { phaser: 'phaserjs/phaser', gamedev: 'gamedev-skills/awesome-gamedev-agent-skills' },
+  'gm-three': { threejs: 'CloudAI-X/threejs-skills', gamedev: 'gamedev-skills/awesome-gamedev-agent-skills' },
+} as const;
 const SETS = {
   anykit: 'MIT',
   anymachine: 'MIT',
-  phaser: 'MIT',
-  threejs: 'MIT',
   gamedev: 'Apache-2.0',
   'sprite-forge': 'MIT',
   'video-to-game': 'MIT',
@@ -40,22 +44,21 @@ const skillFiles = all.filter(
     (rel(f).split('/').length > 2 || rel(f) === 'anymachine/SKILL.md' || rel(f) === 'anykit/SKILL.md') &&
     (!rel(f).startsWith('impeccable/') || f.endsWith('/SKILL.md')),
 );
+const manualPages = Object.keys(MANUALS).flatMap((skill) => walk(join(vendor, '..', skill, 'references')));
+const withoutCode = (text: string) => text.replace(/^\s*```[\s\S]*?^\s*```/gmu, '').replace(/`[^`\n]*`/gu, '');
 const read = (path: string) => readFileSync(join(vendor, path), 'utf8');
 
 function frontMatter(file: string): Record<string, string> {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, 'utf8'));
   if (!match) return {};
-  return Object.fromEntries(
-    match[1]
-      .split('\n')
-      .map((line) => /^(\w+):\s*(.*)$/.exec(line))
-      .filter((m): m is RegExpExecArray => m !== null)
-      .map((m) => [m[1], m[2]]),
-  );
+  /* A SKILL.md holds the stamp under `metadata`, as the open standard asks; its pages hold it at the top. */
+  const { metadata, ...head } = parse(match[1]) as Record<string, unknown>;
+  const fields = { ...(metadata as Record<string, unknown> | undefined), ...head };
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, String(value)]));
 }
 
 interface Lock {
-  sets: Record<string, { sha: string; license: string; path: keyof typeof SETS }>;
+  sets: Record<string, { sha: string; license: string; path: string }>;
 }
 const lock = JSON.parse(read('skills.lock')) as Lock;
 
@@ -63,8 +66,7 @@ describe('vendored skill sets', () => {
   it('holds the expected skills per set', () => {
     const count = (set: string) =>
       skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && f.endsWith('/SKILL.md')).length;
-    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 17, 5, 0, 1, 1, 1, 1, 2, 19]);
-    expect(existsSync(join(vendor, 'threejs/threejs-react-three-fiber'))).toBe(false);
+    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 12, 5, 0, 1, 1, 1, 1, 2, 19]);
   });
 
   it('gives every file its licence, its pinned source and whether it was modified', () => {
@@ -89,8 +91,6 @@ describe('vendored skill sets', () => {
   });
 
   it('keeps each upstream licence and notice', () => {
-    expect(read('phaser/LICENSE.md')).toContain('Copyright (c) 2026 Richard Davey, Phaser Studio Inc.');
-    expect(read('threejs/LICENSE')).toContain('Copyright (c) 2026 CloudAI-X');
     expect(read('gamedev/LICENSE')).toContain('Apache License');
     expect(read('gamedev/NOTICE')).toContain('Copyright 2026 Abhishek Barali');
     expect(read('sprite-forge/LICENSE')).toContain('Copyright (c) 2026 0x0funky');
@@ -100,6 +100,9 @@ describe('vendored skill sets', () => {
     expect(read('frontend-design/LICENSE.txt')).toContain('Apache License');
     expect(read('impeccable/LICENSE')).toContain('Apache License');
     expect(read('impeccable/NOTICE')).toContain('pbakaus/impeccable');
+    /* Upstream's own NOTICE credits the source of its two platform pages; ours must pass that on. */
+    for (const credit of ['reference/ios.md', 'reference/android.md', 'ehmo/platform-design-skills', 'MIT License'])
+      expect(read('impeccable/NOTICE')).toContain(credit);
     expect(read('ce-design-iterator/LICENSE')).toContain('Copyright (c) 2025 Kieran Klaassen');
     expect(read('gamedev-craft/LICENSE')).toContain('Copyright (c) 2026 Nemanja Dragun');
   });
@@ -122,8 +125,67 @@ describe('vendored skill sets', () => {
     ]);
     for (const set of Object.values(lock.sets)) {
       expect(set.sha).toMatch(/^[0-9a-f]{40}$/);
-      expect(set.license).toBe(SETS[set.path]);
+      if (!set.path.startsWith('../')) expect(set.license).toBe(SETS[set.path as keyof typeof SETS]);
       expect(statSync(join(vendor, set.path)).isDirectory()).toBe(true);
+    }
+  });
+});
+
+describe('engine manuals', () => {
+  const skills = join(vendor, '..');
+  const pages = (skill: string) => manualPages.filter((file) => relative(skills, file).startsWith(`${skill}/`));
+  const manuals = Object.entries(MANUALS);
+
+  it('holds every page, each with its licence and pinned source, and lists the modified ones', () => {
+    expect(manuals.map(([skill]) => pages(skill).length)).toEqual([40, 17]);
+    for (const [skill, sets] of manuals)
+      for (const file of pages(skill)) {
+        const page = relative(skills, file);
+        const meta = frontMatter(file);
+        const [set, repo] = Object.entries(sets).find(([, source]) => meta.source?.startsWith(`${source}@`)) ?? [];
+        const pin = lock.sets[repo ?? ''];
+        expect(pin, page).toBeDefined();
+        expect(meta.source, page).toMatch(new RegExp(`^${repo}@${pin?.sha} \\S+\\.md$`));
+        expect(meta.license, page).toBe(pin?.license);
+        const changes = readFileSync(join(skills, skill, 'licenses', set!, 'CHANGES.md'), 'utf8');
+        const listed = changes.includes(`- ${relative(join(skills, skill), file)}:`);
+        expect(listed, page).toBe(meta.modified === 'true');
+      }
+  });
+
+  it('keeps each upstream licence and notice beside the pages', () => {
+    const text = (path: string) => readFileSync(join(skills, path), 'utf8');
+    expect(text('gm-phaser/licenses/phaser/LICENSE.md')).toContain(
+      'Copyright (c) 2026 Richard Davey, Phaser Studio Inc.',
+    );
+    expect(text('gm-three/licenses/threejs/LICENSE')).toContain('Copyright (c) 2026 CloudAI-X');
+    for (const [skill] of manuals)
+      for (const file of ['LICENSE', 'NOTICE'])
+        expect(text(`${skill}/licenses/gamedev/${file}`)).toBe(read(`gamedev/${file}`));
+  });
+
+  it('opens every page from the table, and every link on a page leads somewhere', () => {
+    for (const [skill] of manuals) {
+      const entry = readFileSync(join(skills, skill, 'SKILL.md'), 'utf8');
+      for (const file of pages(skill)) expect(entry).toContain(`](references/${basename(file)})`);
+      for (const file of [join(skills, skill, 'SKILL.md'), ...pages(skill)])
+        for (const [, target] of withoutCode(readFileSync(file, 'utf8')).matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/gu))
+          if (!/^https?:/u.test(target!))
+            expect(existsSync(join(dirname(file), target!)), `${relative(skills, file)}: ${target}`).toBe(true);
+    }
+  });
+
+  it('leads every old skill name to its page', () => {
+    const { aliases } = JSON.parse(readFileSync(join(skills, 'gm-core/references/aliases.json'), 'utf8')) as {
+      aliases: Record<string, { skill: string; page?: string }>;
+    };
+    const upstream = manualPages
+      .map((file) => ({ file: relative(skills, file), source: frontMatter(file).source! }))
+      .filter(({ source }) => source.endsWith('/SKILL.md'));
+    expect(upstream).toHaveLength(44);
+    for (const { file, source } of upstream) {
+      const { skill, page } = aliases[source.split('/').at(-2)!] ?? {};
+      expect(`${skill}/${page}`, source).toBe(file);
     }
   });
 });
@@ -217,7 +279,7 @@ describe('vendored text runs nothing', () => {
 
   it('fetches nothing from the network in code blocks', () => {
     const hits: string[] = [];
-    for (const file of skillFiles) {
+    for (const file of [...skillFiles, ...manualPages]) {
       let inCode = false;
       readFileSync(file, 'utf8')
         .split('\n')
@@ -236,10 +298,33 @@ describe('vendored text runs nothing', () => {
 
   it('has no GDScript, Python or C# left in the gamedev adaptations', () => {
     const fences = skillFiles
-      .filter((f) => rel(f).startsWith('gamedev/'))
+      .concat(manualPages)
+      .filter((f) => frontMatter(f).source?.startsWith('gamedev-skills/'))
       .flatMap((f) =>
         (readFileSync(f, 'utf8').match(/^\s*```\s*\w+/gm) ?? []).map((fence) => `${rel(f)} ${fence.trim()}`),
       );
     expect(fences.filter((f) => /```(gdscript|gd|python|py|csharp|cs|c#|js|javascript|html)$/.test(f))).toEqual([]);
+  });
+});
+
+/* Workers read the vendored text beside ours, so where a gm page owns the rule the vendored one links to it (#4683). */
+describe('vendored text against the gm skills', () => {
+  it.each([
+    ['gamedev/game-feel/references/feedback-recipes.md', 'setTintFill', 'gm-game-feel/references/feedback-tiers.md'],
+    ['gamedev/game-feel/SKILL.md', 'stopMs: 50', 'gm-game-feel/references/feedback-tiers.md'],
+    ['gamedev/platformer/SKILL.md', '0.08–0.12 s', 'gm-game-feel/references/controls-feel.md'],
+    ['gamedev/platformer/references/feel-tuning.md', '0.05–0.15 s', 'gm-game-feel/references/controls-feel.md'],
+    ['gamedev/audio-design/SKILL.md', '-12 dB', 'gm-audio/references/mix-levels.md'],
+    [
+      'gamedev/physics-tuning/references/timestep-and-ccd.md',
+      'MAX_STEPS = 5',
+      'gm-performance/references/loop-pool-warmup.md',
+    ],
+    ['gamedev/input-systems/SKILL.md', 'switch glyphs', 'gm-input/references/prompts-and-access.md'],
+    ['gamedev-craft/gamedev-craft-frame-pacing/SKILL.md', 'climb back', 'gm-performance/SKILL.md'],
+  ])('%s drops "%s" for a link to %s', (file, contradiction, owner) => {
+    expect(read(file)).not.toContain(contradiction);
+    expect(read(file)).toContain(owner);
+    expect(existsSync(join(vendor, '..', owner))).toBe(true);
   });
 });

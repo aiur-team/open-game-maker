@@ -238,6 +238,7 @@ function FontRow({
     visible ? face?.previews.source : undefined,
     fontWeightRange(face),
     fontFaceStyle(face),
+    ref,
   );
   return (
     <FontsBoardRow
@@ -245,6 +246,7 @@ function FontRow({
       name={group.family}
       sample={family === null ? 'No preview' : sample}
       sampleStyle={fontStyle(family, choice)}
+      loading={family === undefined}
       detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
       restriction={family === null ? 'Font preview unavailable' : undefined}
       selected={Boolean(selection)}

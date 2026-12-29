@@ -23,6 +23,10 @@ function lockDatabase(path: string): { path: string; fd: number } {
   return { path: canonical, fd };
 }
 
+/* A Coming soon game is closed to ordinary players on purpose: it is never opened, nor reported as unavailable. */
+const comingSoon = (row: { state: string | null; delisted: string | null }) =>
+  row.state === 'coming_soon' && !row.delisted;
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args.length !== 2 || args[0] !== '--repo' || !args[1]) throw new Error('usage: --repo <checkout>');
@@ -58,7 +62,7 @@ async function main(): Promise<void> {
       current: string | null;
     }[];
     const releaseStatus = await drain(db, 'release', rows, async (row) => {
-      if (row.slug?.startsWith('qa-')) {
+      if (row.slug?.startsWith('qa-') || comingSoon(row)) {
         process.stdout.write(`release ${row.n}: not checked (ineligible)\n`);
         return;
       }
@@ -89,27 +93,28 @@ async function main(): Promise<void> {
       )?.value ?? 0;
     const activations = db
       .prepare(
-        `select e.id as n, e.game_id as gameId, e.game_slug as slug, g.release_state as state, g.delisted_at as delisted
-      from game_health_events e left join games g on g.id = e.game_id where e.id > ? order by e.id`,
+        `select e.id as n, e.game_id as gameId, e.game_slug as slug, e.created_at as createdAt, g.release_state as state,
+        g.delisted_at as delisted from game_health_events e left join games g on g.id = e.game_id where e.id > ? order by e.id`,
       )
       .all(activationCursor) as {
       n: number;
       gameId: string;
       slug: string | null;
+      createdAt: string;
       state: string | null;
       delisted: string | null;
     }[];
     const activationStatus = await drain(db, 'activation', activations, async (activation) => {
-      if (activation.slug?.startsWith('qa-')) return;
+      if (activation.slug?.startsWith('qa-') || comingSoon(activation)) return;
       if (activation.state !== 'released' || activation.delisted) {
         if (
           !(await reportFailure(
-            `P0 game health: ${activation.gameId} became unavailable before its activation could be checked`,
+            `P0 game health: ${activation.gameId} became unavailable before its activation could be checked, or its refused publish`,
           ))
         )
           throw new Error('could not report unavailable activation');
       } else {
-        check(health, ['--repo', repo, '--game', activation.gameId], lock.fd, api);
+        check(health, ['--repo', repo, '--game', activation.gameId, '--since', activation.createdAt], lock.fd, api);
       }
     });
     if (releaseStatus === 1 || activationStatus === 1) throw new Error('health run did not finish');

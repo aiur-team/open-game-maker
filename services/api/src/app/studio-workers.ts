@@ -1,5 +1,4 @@
 import { createIntake, startFeedConsumers } from '@ogm/builder';
-import { skillPack } from '@ogm/game-repo-template';
 
 import { startAnalyticsRetention } from '../analytics/retention.js';
 import { createApplyUsage, startUsageReconciler } from '../budget/aiur-usage.js';
@@ -16,6 +15,7 @@ import { readEnergySnapshot } from '../energy/source.js';
 import { sendResourceThresholdMail } from '../energy/threshold-mail.js';
 import { executorNotifyTick } from '../executor-thread/notify-loop.js';
 import { startDraftCleanup } from '../game-drafts/cleanup.js';
+import { workerSkillPack } from '../internal/worker-skills.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { createPlannerTerminals } from '../jobs/planner-terminals.js';
 import { applyAiurEvent, applyIssueSnapshot, applyProgress, reconcileFiledTickets } from '../jobs/projection.js';
@@ -28,6 +28,7 @@ import { createWorkDispatch } from '../jobs/work-dispatch.js';
 import { getNotifyRuntime } from '../notify/routes.js';
 import { currentLiveVersion } from '../previews/live.js';
 import { startPreviewRelay } from '../previews/relay.js';
+import { startInputChecks } from '../input-checks/start.js';
 import { startProdFeed } from '../promotions/feed.js';
 import { settlePreviewDismissal } from '../previews/store.js';
 import { previewTicketVerifier } from '../previews/ticket.js';
@@ -88,7 +89,7 @@ function studioIntake(studio: Studio, seams: ReturnType<typeof createWorkDispatc
   return createIntake({
     db,
     ...seams,
-    skillPack: skillPack(),
+    skillPack: workerSkillPack(),
     plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
     failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
@@ -119,6 +120,7 @@ function studioDecisionWaits(studio: Studio) {
   const syncReviewRounds = createReviewSync({
     db,
     sqlite,
+    instanceOwnerId: deps.config.instanceOwnerId,
     publishReminder: (notification) => getNotifyRuntime(deps).deliverStored(notification),
     clientForGame: withQaAiur(db, qaAiur, reviewClientForGame(db, fleet)),
     clientForInboxSource: async (source) => {
@@ -190,6 +192,7 @@ async function startBeforeRoutes(studio: Studio) {
   const stopAppCheckQueue = startAppCheckQueue(deps);
   const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
   const stopTaskRetirements = startTaskRetirementSweep(deps);
+  const inputChecks = startInputChecks(deps);
   const prodFeed = startProdFeed(deps);
   const decisionWaits = studioDecisionWaits(studio);
   const stopBriefingPush = studioBriefingPush(studio);
@@ -203,6 +206,7 @@ async function startBeforeRoutes(studio: Studio) {
     stopAppCheckQueue,
     stopBuildSweep,
     stopTaskRetirements,
+    inputChecks,
     prodFeed,
     decisionWaits,
     stopBriefingPush,
@@ -326,6 +330,7 @@ async function startAfterRoutes(
     stop: () => {
       resourceMail.stop();
       early.prodFeed.stop();
+      early.inputChecks.stop();
       stopTracker();
       early.stopWork();
       early.stopDraftCleanup();

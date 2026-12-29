@@ -10,6 +10,7 @@
   --paper-2: var(--scene-chip-fill);
   --rule: var(--scene-chip-rule);
   position: absolute;
+  /* The edit canvas shares this layer, so GameScreen draws the library after it: else it takes every press. */
   z-index: 4;
   bottom: 0;
   left: 0;

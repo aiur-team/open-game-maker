@@ -6,7 +6,7 @@ import { MAX_MOCKUP_OPTIONS } from '../command/request.js';
 import { postChat } from '../chat/post.js';
 import { extname, relative, resolve } from 'node:path';
 import { alreadyAsked, readDecisions } from '../../ledger/decisions.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { workspaceRoot } from '../../outbox.js';
 import { settledAnswers } from '../../settled-answers.js';
 
 const AUDIO = /^(\.mp3|\.wav|\.ogg|\.oga|\.m4a)$/i;
@@ -27,7 +27,7 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length !== 1) throw new UsageError('provide a decision id', 'gm decisions raise <id>');
-    const { file } = inventoryPath(ctx.cwd);
+    const { file, folder } = inventoryPath(ctx.cwd);
     const inventory = readInventory(file);
     const entry = inventory.find((decision) => decision.id === args[0]);
     if (entry?.status === 'answered')
@@ -58,7 +58,7 @@ export const command: GmCommand = {
     const recommendationReason = recommendedOption
       ? entry.recommendation.slice(recommendedOption.label.length + 1).trim()
       : entry.why;
-    const prior = alreadyAsked(readDecisions(gameDir(ctx.cwd)), topic, entry.question);
+    const prior = alreadyAsked(readDecisions(folder), topic, entry.question);
     if (prior) {
       entry.status = 'asked';
       entry.command_id = prior.command;
@@ -166,7 +166,7 @@ export const command: GmCommand = {
       blocking: false,
     });
     if (result !== EXIT.ok) return result;
-    const commandId = alreadyAsked(readDecisions(gameDir(ctx.cwd)), topic, entry.question)?.command;
+    const commandId = alreadyAsked(readDecisions(folder), topic, entry.question)?.command;
     if (!commandId) throw new Error('raised decision is missing from the command ledger');
     entry.status = 'asked';
     entry.command_id = commandId;

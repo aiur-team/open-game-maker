@@ -53,7 +53,9 @@ let bundle: Promise<Buffer> | undefined;
 
 const fileOf = (route: Route) => new URL(route.request().url()).pathname.split('/').at(-1)!;
 
-async function routes(page: Page) {
+type Build = { drawsHeld?: boolean; rewinds?: boolean; startsAnywhere?: boolean; light?: unknown };
+
+async function routes(page: Page, { drawsHeld = false, rewinds = false, startsAnywhere = false, light }: Build) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -62,7 +64,7 @@ async function routes(page: Page) {
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: '<html><body><div id="canvas"></div><script type="module" src="./arena-game.js"></script></body></html>',
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__rewinds=${rewinds};window.__startsAnywhere=${startsAnywhere};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
@@ -117,8 +119,11 @@ async function routes(page: Page) {
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page, manifest: Record<string, unknown> = {}) =>
-  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'], ...manifest }, routes });
+export const openArena = (page: Page, manifest: Record<string, unknown> = {}, build: Build = {}) =>
+  openShell(page, 'Goblin Cellar', {
+    manifest: { capabilities: ['live-edit'], ...manifest },
+    routes: (opened) => routes(opened, build),
+  });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __arenaGame(): ArenaGameState }).__arenaGame());
@@ -137,6 +142,10 @@ export async function cell(page: Page, column: number, row: number): Promise<Poi
 }
 export const tool = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
+/** Presses a tool, unless it is chosen already: a second press on Select selects several. */
+export async function choose(page: Page, name: string): Promise<void> {
+  if ((await tool(page, name).getAttribute('aria-pressed')) !== 'true') await tool(page, name).click();
+}
 
 /** A real finger, which stays with what it came down on. */
 export async function finger(page: Page) {

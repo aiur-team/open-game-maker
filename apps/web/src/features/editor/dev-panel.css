@@ -95,13 +95,6 @@ body:has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-strip-layer > .scen
     left: calc(50% + 34px);
   }
 }
-/* Beside the lighting button, and in a row where its panel, or a chat on a phone's side, leaves no height. */
-body:has(.hd2d-toggle) .dev-panel-nav.is-tools {
-  left: calc(max(10px, var(--safe-l)) + 56px);
-}
-body:has(.hd2d-toggle) .dev-panel-nav.is-tools > .ogm-editor-picks {
-  flex-direction: row;
-}
 @media (max-height: 540px) {
   .dev-panel-nav > .editor-tool-bar {
     flex-direction: row;
@@ -113,10 +106,6 @@ body:has(.hd2d-toggle) .dev-panel-nav.is-tools > .ogm-editor-picks {
     --from: 12px;
     top: calc(var(--safe-t) + 126px);
   }
-}
-body:has(.hd2d-toggle):has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
-  --from: 12px;
-  top: calc(var(--safe-t) + 126px);
 }
 .dev-panel-host .grid-settings {
   display: grid;

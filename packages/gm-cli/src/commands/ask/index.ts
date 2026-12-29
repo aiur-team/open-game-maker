@@ -4,7 +4,7 @@ import { ulid } from 'ulid';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { alreadyAsked, appendDecision, DECISIONS_FILE, readDecisions } from '../../ledger/decisions.js';
 import { strings } from '../../ledger/provenance.js';
-import { gameDir } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { MAX_QUESTION, pair, URL_TEXT } from '../command/request.js';
 
 function text(flags: Record<string, unknown>, name: string): string {
@@ -55,7 +55,7 @@ export const command: GmCommand = {
     if (!reason || reason.length > 500)
       throw new UsageError('--reason is required, one line of at most 500 characters', 'say in one line why');
 
-    const dir = gameDir(ctx.cwd);
+    const dir = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
     const earlier = alreadyAsked(readDecisions(dir), topic, question);
     if (earlier && flags.revisit !== true)
       throw new UsageError(

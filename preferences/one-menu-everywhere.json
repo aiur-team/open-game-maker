@@ -1,0 +1,16 @@
+{
+  "id": "one-menu-everywhere",
+  "date": "2026-12-22",
+  "quote": "why does this menu differ from standard menu button menu? it shouldnt",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3827#issuecomment-7963116767",
+  "scope": "role:ui",
+  "topic": "menu-look-per-role",
+  "value": "same-menu-only-rows-differ",
+  "owner_ticket": 3827,
+  "compatible_with": ["menu-every-game", "game-menu-rows"],
+  "check": {
+    "kind": "review-only",
+    "reason": "player-menu.spec.ts compares a player's menu with a maker's. Review any new screen that opens a menu of its own."
+  },
+  "status": "active"
+}

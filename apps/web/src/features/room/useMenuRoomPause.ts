@@ -16,12 +16,15 @@ export function useMenuRoomPause({
   roomId,
   room,
   lobby,
+  playsOn = false,
 }: {
   menuOpen: boolean;
   mode: 'play' | 'edit';
   roomId?: string;
   room: Pick<RoomRuntime, 'session' | 'snapshot'>;
   lobby?: ReturnType<typeof roomLobby>;
+  /** The game's matches go on without this player, so nothing asks the room to pause. */
+  playsOn?: boolean;
 }): { request(away?: boolean): void; back(): void } {
   /* No match runs in the lobby yet, and a pause would cover every player's lobby until someone lifts it (#3370). */
   const inLobby = showsMatchLobby(room.snapshot, lobby !== undefined);
@@ -31,6 +34,7 @@ export function useMenuRoomPause({
   const liftBy = useRef(0);
   const requestPause = useCallback(
     (away = false) => {
+      if (playsOn) return;
       if (away) awayIntent.current = true;
       if (room.snapshot?.status !== 'connected' || inLobby) {
         pauseRequested.current = false;
@@ -49,7 +53,7 @@ export function useMenuRoomPause({
         if (awayIntent.current) awayRequested.current = true;
       }
     },
-    [inLobby, roomId, room.session, room.snapshot?.status, room.snapshot?.phase],
+    [inLobby, playsOn, roomId, room.session, room.snapshot?.status, room.snapshot?.phase],
   );
   /** He looks at the page again. Only his absence ends, and he may leave once more. */
   const back = useCallback(() => {

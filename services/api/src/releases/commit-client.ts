@@ -22,10 +22,18 @@ const RETRY_STATUSES = new Set([502, 503, 504]);
  * A design fold rewrites the game's design files: for Blobs (3,100 files) it ran past 30 s and committed after the API
  * had given up (og#1641, 04:53Z). A release gate reads every file through GitHub and, for a game with no committed
  * inventory, checks its vendored bytes against the host asset library (#3407). The publish CLI waits 300 s for the
- * upload, then polls the job by request id for 20 min more.
+ * upload, then polls the job by request id for 20 min more. A restore passes the same gate as a release.
  */
 const TIMEOUT_MS = 30_000;
-const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = { fold_design: 240_000, release: 20 * 60_000 };
+const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = {
+  fold_design: 240_000,
+  // A fork: brings the original's history into a new repository and checks every file there (#4714).
+  create_game: 20 * 60_000,
+  release: 20 * 60_000,
+  restore_game: 20 * 60_000,
+  // Stores and checks every file of the change; handing in the same change again finds what the first attempt made.
+  submit_change: 240_000,
+};
 /*
  * fetch's default dispatcher drops a response whose headers or body take over 300 s (UND_ERR_HEADERS_TIMEOUT), which
  * failed every Blobs publish with `fetch failed` while the service went on to tag the release (#3492). Let the longest

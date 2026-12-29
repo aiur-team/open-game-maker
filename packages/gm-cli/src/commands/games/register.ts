@@ -48,6 +48,10 @@ function registrationPort(checkout: string, repository: string): number {
   return port as number;
 }
 
+/** Told at the registration, before the first review round of the game waits for it (#4549). */
+export const repoUnreadable = (repository: string) =>
+  `warning: the API's GitHub identity (OGM_INTAKE_GITHUB_TOKEN) cannot read the issues of ${repository}; give it the repository with Issues: read and write, or review rounds of this game will wait`;
+
 export class RegistrationRejected extends CommandError {
   constructor(
     readonly status: number,
@@ -143,6 +147,7 @@ export async function runRegistration(
     throw new CommandError('registration returned invalid JSON');
   if ('descriptionCheck' in game && game.descriptionCheck === 'unchecked')
     ctx.err('warning: API could not inspect the game manifest; publish validates the description');
+  if ('repoAccess' in game && game.repoAccess === 'denied') ctx.err(repoUnreadable(`${repo[1]}/${repo[2]}`));
   if (ctx.json) printJson(ctx, game);
   else ctx.out(`registered ${args[0]} (owner: ${game.ownerId})`);
   return EXIT.ok;

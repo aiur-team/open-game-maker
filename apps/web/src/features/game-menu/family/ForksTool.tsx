@@ -8,6 +8,7 @@ import { api, apiFetch, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { useViewAs } from '../../../lib/api/view-as';
 import { useAdminMe } from '../../../routes/admin/api';
+import { forkErrorText, forkRefusalText } from './fork-refusal';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
 import {
@@ -268,13 +269,10 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
               : 'Couldn’t offer this change'}
           </p>
         ) : null}
-        {fork.isError ? (
-          <p role="alert">
-            {fork.error instanceof ApiError && fork.error.status === 422
-              ? 'This game uses assets that can’t be copied'
-              : 'Couldn’t create your fork'}
-          </p>
+        {data?.forkRefusal && !selectedFork ? (
+          <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
+        {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}
       </div>
       {data?.forkReleaseId && !selectedFork && nodes.length > 0 && (
         <div className="ft-footer">

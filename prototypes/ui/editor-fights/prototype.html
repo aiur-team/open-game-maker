@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Saved fights</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .fights .ab-track{min-height:60px;padding-left:4px}
+.ev .fights .ab-tmid{min-height:52px;justify-content:center}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=gear|name|one|ten|deleted|none. With no fight saved, Load layout is off, so an empty list never opens. */
+const FIGHTS = [
+  ['Three spears and a boss', 4], ['Fight 2', 6], ['Narrow bridge', 5], ['Only archers', 8], ['Two chiefs', 2],
+  ['Practice', 1], ['Everyone at once', 24], ['Slow start', 3], ['Big brawl', 7], ['Fight 1', 3],
+];
+const count = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+const row = ([name, things], gone) =>
+  `<div class="ab-track${gone ? ' dis' : ''}"><button class="ab-tmid"${gone ? ' disabled' : ''}><span class="ab-tname">${name}</span><span class="ab-tsub"><span>${gone ? 'Deleted' : count(things)}</span></span></button>${gone ? round('undo', `Bring ${name} back`) : round('minus', `Delete ${name}`)}</div>`;
+const album = (fights, gone) =>
+  `<div class="scr"><div class="ab fights" style="height:auto;overflow:visible"><div class="ab-albums" style="padding:0 12px"><section class="mgrp mcard ab-album" aria-label="Layouts"><div class="mpk ab-ahead"><span class="mt"><span class="h3">Layouts</span></span><span class="cnt">${fights.length - (gone === undefined ? 0 : 1)}</span>${round('close', 'Close the layouts')}</div>${fights.map((fight, i) => row(fight, i === gone)).join('')}</section></div></div></div>`;
+const naming = nameField('Layout name', LONG ? 'Drei Speere und ein Anführer' : 'Fight 3');
+/* Nothing placed: nothing to clear or save. No fight saved: nothing to load. */
+const layouts = (empty) => {
+  const off = { more: empty ? 'disabled' : '' };
+  return pair(button('Reset layout'), button('Clear all', off)) + pair(button('Load layout', off), button('Save layout', off));
+};
+const gear = (top, empty) => list(top, ...hero(), layouts(empty), saveButtons({ changed: false }));
+
+const inside = {
+  gear: () => gear('', false),
+  name: () => gear(naming, false),
+  one: () => album(FIGHTS.slice(0, 1)),
+  ten: () => album(FIGHTS),
+  deleted: () => album(FIGHTS.slice(0, 3), 1),
+  none: () => gear('', true),
+}[state] ?? (() => gear('', false));
+screen({ section: panel(panelHead({ open: 'Settings' }) + inside()) });
+</script>
+</body>
+</html>

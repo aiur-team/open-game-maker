@@ -31,6 +31,10 @@ export type Forks = {
   publicLiveReleaseId?: string | null;
   forkedFrom: { id: string; title: string } | null;
   forkReleaseId: string | null;
+  /** Why the viewer cannot fork the game now; older API deployments leave it out. */
+  forkRefusal?: string | null;
+  /** What the game's author says about copies, when that is the reason. */
+  forkTerms?: string | null;
   canOffer: boolean;
   canManageForks: boolean;
   history: ForkHistory[];
@@ -82,6 +86,8 @@ export function playerForks(data: Forks): Forks {
     canManageForks: false,
     canOffer: false,
     forkReleaseId: null,
+    forkRefusal: null,
+    forkTerms: null,
     offers: [],
     forks,
     history: data.history
@@ -105,6 +111,8 @@ export function authorizedPlayerForks(data: Forks): Forks {
     canManageForks: false,
     canOffer: false,
     forkReleaseId: null,
+    forkRefusal: null,
+    forkTerms: null,
     offers: [],
     forks: data.forks
       .map(withoutPublisherView)

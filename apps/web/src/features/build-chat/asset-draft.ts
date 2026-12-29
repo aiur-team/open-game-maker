@@ -23,11 +23,18 @@ export function useChatAssets(draftKey: string) {
   return drafts((state) => state[draftKey] ?? empty);
 }
 
+/* How often something was attached under each key, attaching the same thing again included. */
+const stagings = create<Record<string, number>>()(() => ({}));
+export function useChatStagings(draftKey: string): number {
+  return stagings((state) => state[draftKey] ?? 0);
+}
+
 export function readChatAssets(draftKey: string): readonly ChatAsset[] {
   return drafts.getState()[draftKey] ?? empty;
 }
 
 export function stageChatAssets(draftKey: string, items: readonly ChatAsset[]): void {
+  stagings.setState((state) => ({ [draftKey]: (state[draftKey] ?? 0) + 1 }));
   drafts.setState((state) => {
     const assets = new Map((state[draftKey] ?? empty).map((item) => [item.id, item]));
     for (const item of items) {
@@ -85,6 +92,22 @@ export function removeChatAssets(draftKey: string, items: readonly ChatAsset[]):
     else delete next[draftKey];
     return next;
   }, true);
+}
+
+/** Puts back what a send took along and could not deliver, unless it was attached again since. */
+export function restoreChatAssets(draftKey: string, items: readonly ChatAsset[]): void {
+  if (!items.length) return;
+  drafts.setState((state) => {
+    const now = state[draftKey] ?? empty;
+    return { [draftKey]: [...items.filter(({ id }) => !now.some((item) => item.id === id)), ...now] };
+  });
+}
+
+let owner: string | undefined;
+/** What waits belongs to whoever attached it: another account on this page starts with nothing. */
+export function claimChatAssets(viewerId: string): void {
+  if (owner !== undefined && owner !== viewerId) resetChatAssetDrafts();
+  owner = viewerId;
 }
 
 export function resetChatAssetDrafts(): void {

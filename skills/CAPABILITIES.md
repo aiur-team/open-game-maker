@@ -1,6 +1,6 @@
 # Skill capabilities
 
-Run `gm skills route "<ask>"` to suggest filing labels from the wording of the work. The installed skill pack defines
+Run `gm skills route "<ask>"` to suggest the area and up to three roles from the wording of the work. The installed skill pack defines
 the match terms and the full mandatory game skill sets. [Machine-readable routes](gm-core/references/capabilities.json),
 [ticket role table](gm-core/references/roles.md).
 
@@ -26,7 +26,7 @@ the match terms and the full mandatory game skill sets. [Machine-readable routes
 | Effects, shaders or frame rate | `role:vfx` | `gm-vfx` handles effects and `gm-performance` checks their cost. |
 | Attacks, enemies or hit feel | `role:combat` | `gm-combat` defines combat behavior and `gm-game-feel` tunes the feedback. |
 | Rules or movement | `role:gameplay` | `gm-input` handles input and `gm-game-feel` handles response and feedback. |
-| Controls, controller or remapping | `role:controls` | `gm-controls` picks a new game's controls per screen, `gm-input` declares the actions and `gamedev-craft-controls` covers focus loss, holds and conflicts. |
+| Controls, controller or remapping | `role:controls` | `gm-controls` picks one controller layout for a new game, `gm-input` declares the actions and `gamedev-craft-controls` covers focus loss, holds and conflicts. |
 | Pacing, upgrades or onboarding | `role:progression` | `gm-progression` defines the progression and `gm-editor-tuning` exposes the values to test. |
 | Rooms, shared state or netcode | `role:multiplayer` | `gm-multiplayer-ready` covers multiplayer integration and `gm-qa-multiplayer` proves a played match. |
 | Playtests and regression checks | `role:qa` | `gm-qa` covers journeys and `gm-playtest` exercises playable modes. |

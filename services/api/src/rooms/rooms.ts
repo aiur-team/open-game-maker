@@ -7,10 +7,11 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { canStartBuild } from '../artifacts/grants.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { hasPlayableBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { isHiddenFrom } from '../games/review-admin.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
@@ -68,7 +69,7 @@ export async function createRoom(
 
   const initialPhase = input.initialPhase ?? 'editing';
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
-  if (playBuild && currentPublishedBuild(deps, game.id) && !canStartBuild(deps, game, principal, playBuild))
+  if (playBuild && hasPlayableBuild(deps, game.id) && !canStartBuild(deps, game, principal, playBuild))
     throw new HttpError(409, 'room_build_unavailable');
   const maxPlayers = seatCount(input.maxPlayers);
   const requestedOptions = {
@@ -113,7 +114,7 @@ export async function createRoom(
           recordRoomEnded(deps, existing.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
         }
       }
-      await endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
+      void endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
       const created = await createRelayRoom(
         deps,
         {
@@ -234,14 +235,10 @@ export async function joinRoom(
   if (!room || room.gameId !== invitation.gameId) throw new HttpError(410, 'invite_gone');
   requireDeviceMatch(principal, room.initialPhase);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
-  if (
-    expectedPin &&
-    (room.gameId !== expectedPin.gameId ||
-      room.branchId !== expectedPin.branchId ||
-      room.buildId !== expectedPin.buildId)
-  ) {
+  // Another game's room is its own refusal: a page sends its player on to the invite only for another build (#4303).
+  if (expectedPin && room.gameId !== expectedPin.gameId) throw new HttpError(409, 'room_game_mismatch');
+  if (expectedPin && (room.branchId !== expectedPin.branchId || room.buildId !== expectedPin.buildId))
     throw new HttpError(409, 'room_pin_mismatch');
-  }
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
   if (!game) throw new HttpError(410, 'invite_gone');
   requireJoinAccess(deps, principal, game, nowMs);
@@ -257,9 +254,7 @@ export async function joinRoom(
   }
 
   deps.db.transaction((tx) => {
-    if (game.ownerId !== principal.userId && getGameAccess(tx, game.id, principal.userId) === 'hide') {
-      throw new HttpError(403, 'game_hidden');
-    }
+    if (isHiddenFrom(tx, game, principal.userId)) throw new HttpError(403, 'game_hidden');
     const fresh = tx.select().from(schema.invitations).where(eq(schema.invitations.id, invitation.id)).get();
     if (!fresh || fresh.revokedAt || Date.parse(fresh.expiresAt) <= nowMs) throw new HttpError(410, 'invite_gone');
     if (fresh.email && fresh.acceptedAt && fresh.acceptedBy !== principal.userId)
@@ -315,7 +310,7 @@ export async function freshRoomGrant(
     requireRoomOwner(room, principal);
     return grantResponse(deps, room, principal, 'owner', nowMs);
   }
-  if (getGameAccess(deps.db, room.gameId, principal.userId) === 'hide') throw new HttpError(403, 'game_hidden');
+  if (isHiddenFrom(deps.db, game, principal.userId)) throw new HttpError(403, 'game_hidden');
   const member = deps.db
     .select()
     .from(schema.roomMembers)

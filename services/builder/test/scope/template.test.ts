@@ -58,8 +58,10 @@ describe('scope ticket template', () => {
     expect(issue.body).toContain('- Game text font: Use the game text font in the agreed plan');
     expect(issue.body).toContain('gm-scope:s_88000000-0000-4000-8000-000000000001');
     expect(issue.body).toContain('## Load skills\n- gm-scope-options');
-    expect(issue.body).toContain('ask at most five questions');
-    expect(issue.body).toContain('propose 2-3 right-sized scopes from the pack catalog');
+    /* #4684: the ticket capped the conversation at five questions; the creator wants no cap and about ten takes. */
+    expect(issue.body).not.toContain('at most five questions');
+    expect(issue.body).toContain('There is no question cap');
+    expect(issue.body).toContain('about ten clearly different takes');
     expect(issue.body).toContain(
       '`.gm/scope/s_88000000-0000-4000-8000-000000000001.json` written with `gm scope done`',
     );

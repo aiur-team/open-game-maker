@@ -81,3 +81,5 @@ if openURL then
     end,
   }
 end
+
+return { openURL = openURL }

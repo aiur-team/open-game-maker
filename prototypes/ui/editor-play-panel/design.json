@@ -1,0 +1,113 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "folded",
+      "shows": "Playing, the panel folded, as it starts: one button",
+      "at": "?state=folded",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "open",
+      "shows": "Playing, the panel open, nothing changed: no Keep or Discard",
+      "at": "?state=open",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "open-end",
+      "shows": "The same panel at its end",
+      "at": "?state=open&end",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "changed",
+      "shows": "Playing, two values changed",
+      "at": "?state=changed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "held",
+      "shows": "Playing, Compare held: the saved values, in blue",
+      "at": "?state=held",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "kept",
+      "shows": "Back in Edit after changes in play: Keep or Discard above the open chip",
+      "at": "?state=kept",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "unchanged",
+      "shows": "Back in Edit with nothing changed: no row",
+      "at": "?state=unchanged",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "Long German names cut or wrapped",
+      "at": "?state=changed&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: play panel",
+  "ticket": 4430,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+  },
+  "date": "2026-12-27",
+  "version": "133c2f4c48b3"
+}

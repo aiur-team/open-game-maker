@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-audit/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-audit/SKILL.md
+  modified: "false"
 name: gamedev-craft-audit
 description: "Audit an entire game or playable build for AAA-quality polish, missing features, player friction and release readiness. Use for a current-state assessment, gap analysis or prioritized improvement roadmap, including early prototypes and projects with limited evidence."
 ---

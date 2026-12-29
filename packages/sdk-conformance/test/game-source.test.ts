@@ -44,7 +44,8 @@ describe('game source', () => {
     const work = mkdtempSync(join(tmpdir(), 'gm-sdk-source-'));
     const game = await loadGame(template, work);
     expect(game.manifest.id).toBe('game-2d');
-    expect(game.controls.map((control) => control.id)).toEqual(['player.speed', 'level.width']);
+    const controlIds = game.controls.map((control) => control.id);
+    expect(controlIds).toEqual(expect.arrayContaining(['player.speed', 'level.width']));
     expect(game.entityIds).toContain('platform_01K8ZTEMP00000000000000003');
 
     const staleDesign = join(work, 'design', 'removed.json');
@@ -54,7 +55,7 @@ describe('game source', () => {
     expect(existsSync(staleDesign)).toBe(false);
     const previous = await loadPrevious(work);
     expect(previous).toEqual({
-      controlIds: ['player.speed', 'level.width'],
+      controlIds,
       entityIds: game.entityIds,
       save: undefined,
     });

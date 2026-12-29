@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 
+import { ffmpeg } from './capture.js';
 import type { TrailerCue } from './trailer-audio.js';
 import { soundLogCues, type SoundEvent, type SoundLog } from './trailer-log.js';
+import { sha256Of, songProblem, type MusicSegment } from './trailer-music.js';
 
 export type SoundtrackOptions = { bpm?: number; musicStart?: number; musicId?: string };
 
@@ -112,6 +114,30 @@ export function soundtrackCues(
       ...(loopPoints && { loopPoints }),
     };
   });
+}
+
+/** Name the song file under the trailer; a song played from notes or layers has none, so its rendered bed is kept. */
+export function nameSong(
+  soundtrack: { source: string; bpm?: number; cues: TrailerCue[] },
+  bed: string,
+  rendered: string,
+  duration: number,
+  lockedSong?: (id: string) => string | undefined,
+): Pick<MusicSegment, 'source' | 'sha256' | 'rendered' | 'rate' | 'loop'> {
+  const { source, cues } = soundtrack;
+  const [track] = cues;
+  if (!track || cues.length > 1 || soundtrack.bpm !== undefined) {
+    ffmpeg('ffmpeg', ['-i', bed, '-c:a', 'aac', '-b:a', '160k', rendered]);
+    return { source, sha256: sha256Of(rendered), rendered: true };
+  }
+  const wrong = songProblem(track.file, duration);
+  if (wrong) throw new Error(`the soundtrack ${source} ${wrong}`);
+  return {
+    source,
+    sha256: lockedSong?.(source) ?? sha256Of(track.file),
+    ...(track.rate === undefined || track.rate === 1 ? {} : { rate: track.rate }),
+    ...(track.loopPoints ? { loop: track.loopPoints } : {}),
+  };
 }
 
 /** Round a picture cut once, from the absolute beat to the nearest video frame. */

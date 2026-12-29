@@ -23,7 +23,7 @@ user config file, see media_config.py):
      then, or when the user asks for code-drawn art.
 
 --route broker explicitly sends an image request to the host mock broker (never used by auto); it
-accepts at most 8 references and the broker's native aspect ratios. --route api or local keeps one group;
+accepts at most 4 references and the broker's native aspect ratios. --route api or local keeps one group;
 openai, gemini, xai, byteplus, fal, codex-cli, grok-cli or
 grok-acp names one route; fal:<endpoint-id> names one fal.ai model. --model picks a model (auto then
 keeps the providers that list it), --tier draft|standard|hero picks each provider's model tier,
@@ -89,7 +89,7 @@ LOCAL_CLI = {"codex-cli": "codex", "grok-cli": "grok", "grok-acp": "grok"}
 VIDEO_RESOLUTIONS = ("480p", "720p", "1080p")
 TIERS = media_providers.TIERS
 XAI_RATIOS = {"1:1": 1.0, "16:9": 16 / 9, "9:16": 9 / 16, "4:3": 4 / 3, "3:4": 3 / 4, "3:2": 3 / 2, "2:3": 2 / 3}
-BROKER_MAX_REFERENCES = 8
+BROKER_MAX_REFERENCES = 4
 BROKER_ASPECTS = {"1:1": 1.0, "4:3": 4 / 3, "3:2": 3 / 2, "16:9": 16 / 9, "9:16": 9 / 16,
                   "9:19.5": 9 / 19.5}
 SIZE = re.compile(r"auto|[1-9]\d{1,4}x[1-9]\d{1,4}")
@@ -404,7 +404,7 @@ def unsupported_broker(kind: str, candidate: Candidate, wanted: Wanted) -> str |
     if wanted.model or wanted.transparent:
         return "the mock broker does not accept a model or transparent-background option"
     if len(wanted.references) > BROKER_MAX_REFERENCES:
-        return "the mock broker accepts at most 8 reference images"
+        return "the mock broker accepts at most 4 reference images"
     size = wanted.size or "9:16"
     if size == "auto":
         return None

@@ -12,12 +12,14 @@ import { NameTaken, createBranch, getBranch } from '../branches/service.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { buildAtRevision } from '../design/snapshot.js';
 import { readChain, stableId } from '../design/store.js';
-import { findVisibleGame, gameCreatorNames, getGameAccess, type GameRow } from '../games/games.js';
+import { findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.js';
 import { sanitizeForRepo } from '../releases/changelog-policy.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { activeForkReleases } from './fork-history.js';
 import { canPlayGame, publishedFork } from './fork-tree.js';
-import { canManageForks } from './permissions.js';
+import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
+import { canManageForks, mayOfferChange } from './permissions.js';
+import { findForksGame } from './forkable.js';
 import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
@@ -101,9 +103,11 @@ function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor,
     const publicFork =
       source.visibility === 'listed' && source.releaseState === 'released' && source.delistedAt === null;
     const privateOffer =
-      source.visibility === 'private' && source.delistedAt === null && source.ownerId === row.offeredBy;
+      source.visibility === 'private' &&
+      source.delistedAt === null &&
+      userHasOwnerRights(deps.db, source, row.offeredBy);
     const shared =
-      (publicFork || privateOffer) && getGameAccess(deps.db, source.id, actor.userId) !== 'hide'
+      (publicFork || privateOffer) && !isHiddenFrom(deps.db, source, actor.userId)
         ? publishedFork(deps, source)
         : undefined;
     if (!shared) return result;
@@ -188,14 +192,14 @@ function sourceBuildForOffer(deps: AppDeps, gameId: string, buildId: string) {
   return build;
 }
 
-/** A fork's owner offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
+/** A fork's owner or an administrator offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
 export async function offerChange(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   input: { gameId: string; branchId: string; fromRev?: number; toRev?: number; title?: string; actor: Actor },
 ): Promise<ForkOffer> {
   const copy = findVisibleGame(deps.db, input.gameId, input.actor);
-  if (copy.ownerId !== input.actor.userId || !canManageForks(copy, input.actor)) throw new ForkError('not_owner', 403);
+  if (!mayOfferChange(deps.db, copy, input.actor)) throw new ForkError('not_owner', 403);
   if (copy.forkedFromGameId === null) throw new ForkError('not_a_fork', 409);
   const original = findVisibleGame(deps.db, copy.forkedFromGameId, input.actor);
   const branch = getBranch(deps.sqlite, copy.id, input.branchId);
@@ -218,9 +222,8 @@ export async function offerChange(
       if (
         current.headRev !== branch.headRev ||
         current.latestBuildId !== branch.latestBuildId ||
-        currentCopy.ownerId !== input.actor.userId ||
         currentCopy.forkedFromGameId !== original.id ||
-        !canManageForks(currentCopy, input.actor) ||
+        !mayOfferChange(deps.db, currentCopy, input.actor) ||
         currentOriginal.repoVisibility !== original.repoVisibility
       )
         throw new ForkError('offer_source_changed', 409);
@@ -279,7 +282,7 @@ export async function offerChange(
 
 /** The changes offered back to this game and not yet decided: its owner's only. */
 export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): ForkOffer[] {
-  const game = findVisibleGame(deps.db, gameId, actor);
+  const game = findForksGame(deps, gameId, actor);
   if (!isOwner(game, actor)) return [];
   const rows = deps.db
     .select()
@@ -312,10 +315,10 @@ function recheckOffer(deps: AppDeps, game: GameRow, offer: OfferRow, actor: Acto
     current.game.githubRepo !== game.githubRepo ||
     current.game.githubPath !== game.githubPath ||
     !source ||
-    source.ownerId !== offer.offeredBy ||
+    !userHasOwnerRights(deps.db, source, offer.offeredBy) ||
     source.forkedFromGameId !== game.id ||
     source.delistedAt !== null ||
-    getGameAccess(deps.db, source.id, actor.userId) === 'hide'
+    isHiddenFrom(deps.db, source, actor.userId)
   )
     throw new ForkError('offer_source_changed', 409);
   if (!offer.sourceBuildId) throw new ForkError('offer_build_missing', 409);

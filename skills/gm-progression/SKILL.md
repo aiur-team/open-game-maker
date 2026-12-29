@@ -8,6 +8,7 @@ description: Load for any ticket that builds or tunes how play moves forward ove
 Progression is the shape of play over seconds, minutes and sessions: what the player learns, feels, earns and keeps.
 Name the target feeling of each beat, build it from seeded, tunable systems, and prove the curve by measuring it. The
 scope still owns which mechanics exist; this skill decides when they arrive and how hard they push.
+Ideas to suggest: `gm skills search --kind mechanic role:progression <words>`.
 
 | Need | Skill |
 |---|---|
@@ -15,7 +16,7 @@ scope still owns which mechanics exist; this skill decides when they arrive and 
 | Attacks, enemy tells, attack tokens, hurtboxes, encounter rhythm inside a fight | `gm-combat` |
 | Critical path, gating and landmarks in space | `gm-level-design` |
 | Meters, banners, edge indicators | `gm-ui-hud`; music layers and ducking: `gm-audio` |
-| Tunables and editor panels | `gm-editor-tuning` |
+| Tunables and editor categories | `gm-editor-tuning` |
 | The playtest pass and feel checklist | `gm-playtest`; hosted build and journeys: `gm-qa` |
 | Rooms, seats and shared randomness | `gm-multiplayer-ready` |
 

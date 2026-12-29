@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 export const STAGES = [
   {
     title: 'Concepts',
-    review: 'pick or reject per concept (about ten options with images or audio)',
+    review: 'pick or reject per concept (images or audio on every option; how many: gm-design-review)',
     roles: 'role:game-design, role:audio',
   },
   {
@@ -68,8 +68,8 @@ function rows(section: Section): Row[] {
 }
 
 const isPlaceholder = (cell: string): boolean => /^`?<[^>]*>`?$/.test(cell);
-
-const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui']);
+const knownArea = /^area:(play|world|look|sound|plan|check)$/;
+const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui', 'combat']);
 
 /** Problems with a ladder plan; empty when it holds the five stages in order, each complete. */
 export function checkLadder(markdown: string): string[] {
@@ -84,7 +84,7 @@ export function checkLadder(markdown: string): string[] {
     problems.push('Features: fill in one row per feature, each with its flow node');
   let gameLabel: string | undefined;
   const validLabels = (value: string | undefined, required: string[] = []): boolean => {
-    const labels = (value ?? '').split(',').map((label) => label.trim());
+    const labels = (value ?? '').split(',').map((label) => label.trim()).filter((label) => !knownArea.test(label));
     const games = labels.filter((label) => /^game:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(label));
     const roles = labels.filter((label) => label.startsWith('role:') && knownRoles.has(label.slice(5)));
     if (games.length !== 1 || roles.length === 0 || labels.length !== games.length + roles.length ||

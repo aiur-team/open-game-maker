@@ -28,7 +28,9 @@ let muted = isStudioMuted();
 let volume = Number(readStored(VOLUME_KEY) ?? 1);
 if (!Number.isFinite(volume)) volume = 1;
 
-export const master = node(ctx.destination, muted ? 0 : volume);
+// Fades everything out before a hide suspends the context and back in after the show resumes it (#4375).
+export const output = node(ctx.destination, 1);
+export const master = node(output, muted ? 0 : volume);
 const mix = readMix();
 export const musicBus = node(master, 0.5 * mix.music);
 export const sfxBus = node(master, 0.6 * mix.effects);
@@ -149,18 +151,50 @@ ctx.addEventListener('statechange', () => {
   notify();
 });
 
-// nothing plays in a background tab
-const hide = () => {
-  stale = true;
+// nothing plays in a background tab; a bare suspend or resume stops or starts the wave mid-cycle and clicks
+const HIDE_FADE_S = 0.06;
+const SHOW_FADE_S = 0.3;
+// The fade is exponential: this long after its start it is 52 dB down.
+const HIDE_END_S = HIDE_FADE_S * 1.5;
+// A clock that stands still must not keep a hidden page's context running.
+const HIDE_LIMIT_MS = 500;
+let hiding: ReturnType<typeof setTimeout> | undefined;
+const suspend = () => {
+  clearTimeout(hiding);
   if (ctx.state !== 'running') return;
   suspending = true;
   void ctx.suspend().finally(() => (suspending = false));
 };
+const hide = () => {
+  stale = true;
+  ramp(output, 0, HIDE_FADE_S);
+  const end = ctx.currentTime + HIDE_END_S;
+  const limit = Date.now() + HIDE_LIMIT_MS;
+  // A timer alone can fire before a loaded machine has rendered the fade, so ask the audio clock (#4406).
+  const wait = () => {
+    if (ctx.currentTime < end && Date.now() < limit) hiding = setTimeout(wait, 10);
+    else suspend();
+  };
+  clearTimeout(hiding);
+  hiding = setTimeout(wait, HIDE_END_S * 1000);
+};
 const show = () => {
-  if (!document.hidden) ctx.resume().then(notify, () => {});
+  if (document.hidden) return;
+  clearTimeout(hiding);
+  // From silence when suspended: a pagehide suspends at once, with the audio clock stopped before the fade-out ran.
+  if (ctx.state !== 'running') {
+    output.gain.cancelScheduledValues(ctx.currentTime);
+    output.gain.setValueAtTime(0, ctx.currentTime);
+  }
+  output.gain.setTargetAtTime(1, ctx.currentTime, SHOW_FADE_S / 4);
+  ctx.resume().then(notify, () => {});
 };
 document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
-window.addEventListener('pagehide', hide);
+// the back/forward cache freezes timers at once, so a page being put away suspends without waiting for the fade
+window.addEventListener('pagehide', () => {
+  hide();
+  suspend();
+});
 window.addEventListener('pageshow', show);
 
 function readStored(key: string): string | null {

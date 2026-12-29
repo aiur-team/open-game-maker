@@ -10,7 +10,8 @@ import { createApp } from './app/app.js';
 import { HttpError } from './app/errors.js';
 import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
-import { identitySyncConfig, loadApiEnv } from './app/env.js';
+import { loadApiEnv } from './app/env.js';
+import { identitySyncConfig } from './app/identity-env.js';
 import { roomsConfig } from './app/rooms-env.js';
 import { createAppEvents } from './app/events.js';
 import { createRegistry } from './app/registry.js';
@@ -21,6 +22,7 @@ import type { AppDeps, LogLine } from './app/types.js';
 import { readGitVersion } from './app/version.js';
 import { parseEmailList } from './auth/access.js';
 import { loadAuthEnv } from './auth/env.js';
+import { publishesIdle } from './builds/job-lock.js';
 
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
@@ -54,11 +56,14 @@ const deps: AppDeps = {
     gamesRoot: env.OGM_GAMES_ROOT ?? join(env.OGM_DATA_DIR, '..', 'games'),
     newGameLogoWorkspace: env.OGM_NEW_GAME_LOGO_WORKSPACE,
     assetsRoot: env.OGM_ASSETS_ROOT,
+    inputCheckKeyFile: join(env.OGM_DATA_DIR, 'input-check.pem'),
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
+    newGameOwnRepository: env.OGM_NEW_GAME_OWN_REPOSITORY === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     instanceAudience: env.OGM_INSTANCE_AUDIENCE,
     allowLegacyFrameAssets: env.OGM_ENFORCE_FRAME_ASSET_AUTH !== true,
+    agentSignIn: env.OGM_AGENT_SIGN_IN === true,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,
     vapidSubject: `mailto:${env.OGM_VAPID_SUBJECT}`,
@@ -130,6 +135,7 @@ server.once('listening', logListening(server as Server, 'listening', socket));
 publicServer.once('listening', logListening(publicServer as Server, 'public_listening', publicSocket));
 process.once('SIGTERM', () => {
   void shutdown({
+    publishes: publishesIdle,
     stop: () => workers?.stop(),
     drains: () => workers?.drains() ?? {},
     servers: [publicServer as Server, server as Server],

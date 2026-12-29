@@ -281,7 +281,8 @@ function ThreadRow({ message }: { message: ThreadMessage }) {
   const actor = message.role === 'operator' ? 'creator' : message.role === 'executor' ? 'agent' : 'system';
   const pictures = message.attachments.filter((media) => media.kind !== 'audio');
   const sounds = message.attachments.filter((media) => media.kind === 'audio');
-  const waiting = message.local === 'sending' || message.delivery === 'queued';
+  const unanswered = useThreadStore((state) => message.pos != null && state.waiting.includes(message.pos));
+  const waiting = message.local === 'sending' || message.delivery === 'queued' || unanswered;
   return (
     <>
       {text ? (

@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { FfmpegMissingError, hasFfmpeg } from './capture.js';
 import type { TrailerMenus } from './trailer-menus.js';
-import { checkTrailerMusic } from './trailer-music.js';
+import { checkTrailerMusic, type FindSong } from './trailer-music.js';
 
 /** A game ships exactly one trailer, 16:9 landscape; the record beside it says which frames the capture saw in play. */
 export const TRAILER_FILE = 'trailer-landscape.mp4';
@@ -35,7 +35,7 @@ const trailerRecordSchema = z.object({
         seconds: z.number().positive(),
         frames: z.number().int().positive(),
         inPlay: z.number().int().nonnegative(),
-        kind: z.literal('story').optional(),
+        kind: z.enum(['story', 'choice']).optional(),
         overlay: z.string().trim().min(1).optional(),
       }),
     )
@@ -98,11 +98,15 @@ function hasFaststart(bytes: Buffer): boolean {
   return false;
 }
 
+/** A pick reads in a moment; what it changes is the point. */
+const CHOICE_SECONDS = 2;
+
 const words = (text: string) => text.trim().split(/\s+/u).length;
 
 /**
  * Frames outside play are allowed only in the arc's premise: story scenes from the game's intro, each carrying its
- * line, opening the trailer and filling at most half of it. Every other scene is gameplay, every frame in play.
+ * line, opening the trailer and filling at most half of it; and in choice scenes: a pick that shapes the play (a
+ * character), short and followed at once by the play it leads to. Every other scene is gameplay, every frame in play.
  */
 export function arcFailures(scenes: TrailerRecord['scenes']): string[] {
   const failures: string[] = [];
@@ -119,6 +123,11 @@ export function arcFailures(scenes: TrailerRecord['scenes']): string[] {
       if (opening !== -1 && index > opening)
         failures.push(`${name} is story after gameplay; story scenes open the trailer with the premise`);
       if (!scene.overlay) failures.push(`${name} is story without its premise line`);
+    } else if (scene.kind === 'choice') {
+      if (scene.seconds > CHOICE_SECONDS)
+        failures.push(`${name} stays on a choice for ${scene.seconds} s; cut to its effect within ${CHOICE_SECONDS} s`);
+      if (!scenes[index + 1] || scenes[index + 1]!.kind)
+        failures.push(`${name} is a choice without the play it leads to; follow it with gameplay`);
     } else if (scene.inPlay !== scene.frames)
       failures.push(
         `${name} shows a menu in ${scene.frames - scene.inPlay} of ${scene.frames} frames; trailers are gameplay only`,
@@ -131,7 +140,12 @@ export function arcFailures(scenes: TrailerRecord['scenes']): string[] {
 }
 
 /** Every reason the media directory breaks the trailer standard; empty when it passes. */
-export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprobe'): string[] {
+export function checkTrailer(
+  dir: string,
+  menus: TrailerMenus,
+  findSong: FindSong = () => undefined,
+  ffprobe = 'ffprobe',
+): string[] {
   const failures: string[] = [];
   const files = existsSync(dir) ? readdirSync(dir) : [];
   for (const file of files)
@@ -196,8 +210,10 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
     );
 
   const sha256 = createHash('sha256').update(videoBytes).digest('hex');
-  const musicFailure = checkTrailerMusic(video, sha256, Number.isFinite(pictureDuration) ? pictureDuration : duration);
-  if (musicFailure) failures.push(musicFailure);
+  if (sound)
+    failures.push(
+      ...checkTrailerMusic(video, sha256, Number.isFinite(pictureDuration) ? pictureDuration : duration, findSong),
+    );
 
   const recordPath = join(dir, TRAILER_RECORD);
   if (!existsSync(recordPath))

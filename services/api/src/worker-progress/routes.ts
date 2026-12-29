@@ -45,7 +45,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { readTicketConversation } from './ticket-conversation.js';
-import { closedOutcome, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
+import { closedOutcome, reviewTickets, ticketRepo, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -64,7 +64,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   // The QA game (#859) has no repository and no workers.
   if (isQaGame(deps.db, game.id))
     return c.json({ workers: qaWorkers(deps), daemonUnavailable: false, trackerStale: false, ...history });
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   const activeJob = deps.db
     .select({ id: schema.jobs.id })
     .from(schema.jobs)
@@ -91,13 +91,9 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   if (!snapshot.stale) retainReviewTickets(deps.db, game.id, new Set(reviewTickets(tickets, scope.slugs)));
   const runner = workReader(deps);
   if (runner) {
-    const { workers, failed } = await workRows(runner, repo, tickets, scope, { activity, stale: snapshot.stale });
-    logIncomplete(deps.log, game.id, {
-      ...(failed ? { work: failed } : {}),
-      ...(snapshot.stale ? { tracker: 'stale' } : {}),
-    });
-    const daemonUnavailable = failed > 0;
-    return c.json({ workers, daemonUnavailable, trackerStale: snapshot.stale, ...history, aiur: AIUR_OFF.source });
+    const { stale } = snapshot;
+    const { workers, failed } = await workRows(deps, runner, game.id, repo, tickets, scope, { activity, stale });
+    return c.json({ workers, daemonUnavailable: failed, trackerStale: stale, ...history, aiur: AIUR_OFF.source });
   }
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));
@@ -176,7 +172,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
 routes.post('/games/:gameId/tickets/:ticket/missing-review', async (c) => {
   const game = authorizedCreatorReviewGame(c);
   const deps = c.get('deps');
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo || !game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_scope_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
   const snapshot = await deps.registry.trackerTickets(repo, 'open');
@@ -253,7 +249,7 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
   if (isQaGame(deps.db, game.id)) return c.json({ tickets: qaCompleted(deps), stale: false });
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo) return c.json({ tickets: [], stale: false });
   if (!game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_history_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
@@ -287,7 +283,7 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
     if (!qaWorkers(deps).some((worker) => worker.ticket === ticket)) throw new HttpError(404, 'ticket_not_found');
     return { ticket, key: qaTicketChatKey(game.id, ticket), repo: null };
   }
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo || !game.slug || !deps.registry.trackerTickets || !deps.registry.ticketConversation)
     throw new HttpError(503, 'ticket_scope_unavailable');
   const read = deps.registry.ticketConversation;
@@ -413,7 +409,7 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
   const ticket = c.req.param('ticket');
   if (!/^[\w-]{1,64}$/u.test(ticket)) throw new HttpError(404, 'ticket_not_found');
   if (!isQaGame(deps.db, game.id)) {
-    const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+    const repo = ticketRepo(deps, game);
     if (!repo || !game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_scope_unavailable');
     const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
     const owned = await ownsTicket(deps, repo, scope, ticket).catch(() => {

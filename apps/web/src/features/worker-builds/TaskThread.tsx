@@ -33,7 +33,10 @@ export function TaskThread({
   const { target, creatorId, data } = thread;
   const { chat, sending, loading, failed, canReadReviews } = data;
   const messages = joinBuildChat(data.messages, rows, history.hasOlder);
-  const onRetry = (message: { text: string; id: string }) => void data.resend(message);
+  const onRetry = (message: { text: string; id: string }) => {
+    layout?.followLatest();
+    void data.resend(message);
+  };
   const line = (message: TicketMessage) => (
     <Message message={message} rows={rows} sending={sending} onRetry={onRetry} />
   );

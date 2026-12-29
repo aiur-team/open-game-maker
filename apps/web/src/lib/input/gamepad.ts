@@ -1,5 +1,5 @@
 import { profileFor, resolveConfirm, TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
-import { activeControl } from './focus-dom';
+import { activeControl, openModals } from './focus-dom';
 
 // The app's only gamepad reader. Every animation frame it hands a snapshot of each pad to onFrame subscribers (OGM-075
 // forwards them into a game) and, while no game is in play mode, turns presses into the key presses the menus already
@@ -33,6 +33,7 @@ const subscribers = new Set<(f: GamepadSnapshot) => void>();
 const pads = new Map<number, PadState>();
 const startOwners = new Set<() => boolean>();
 let playMode = false;
+const freezes = new Set<symbol>();
 
 export function onFrame(cb: (f: GamepadSnapshot) => void): () => void {
   subscribers.add(cb);
@@ -41,6 +42,13 @@ export function onFrame(cb: (f: GamepadSnapshot) => void): () => void {
 
 export function setPlayMode(on: boolean): void {
   playMode = on;
+}
+
+/** The game hears no controller while it stands still, so until the answer is called the controller is the app's. */
+export function freezePlayMode(): () => void {
+  const freeze = Symbol('freeze');
+  freezes.add(freeze);
+  return () => void freezes.delete(freeze);
 }
 
 export function menuHandledStart(deviceIndex: number): boolean {
@@ -55,6 +63,12 @@ export function registerGamepadStartOwner(isPlaying: () => boolean): () => void 
 
 export function gamepadHudDialog(): Element | null {
   return document.querySelector('[data-gamepad-escape-target] [role="dialog"]:not([inert], [inert] *)');
+}
+
+/** Whether a menu or window lies over this game. One that holds the game, such as a review of it, does not. */
+export function windowOver(game: Element): boolean {
+  const top = openModals().at(-1);
+  return gamepadHudDialog() !== null || (top !== undefined && !top.contains(game));
 }
 
 export function dispatchGamepadEscape(): boolean {
@@ -129,7 +143,8 @@ function poll(t: number, seedHeld = false): void {
       state.keyTargets.delete(index);
     }
     if (snapshot.captured || !pressed[START_BUTTON]) state.menuHandledStart = false;
-    if (!playMode) {
+    const gameHears = playMode && freezes.size === 0;
+    if (!gameHears) {
       const confirm = resolveConfirm(profileFor(pad.id ?? ''));
       for (const [i, down] of pressed.entries()) {
         const buttonKey =
@@ -159,7 +174,7 @@ function poll(t: number, seedHeld = false): void {
         } else if (ZONE_BUTTONS[i]) window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
       }
     }
-    if (playMode) state.held = {};
+    if (gameHears) state.held = {};
     else directions(snapshot, pressed, state, t, () => keyboardAction || padCaptured());
     state.buttons = pressed;
   }

@@ -17,6 +17,7 @@ describe('published play links', () => {
       'https://example.test/play/demo',
       'https://example.test/live/demo/12?scenario=yard',
       'https://example.test/g/g_1?build=build_1',
+      'https://example.test/demo/build/12bc34?scenario=yard',
     ]) {
       expect(publishedPlayLink(url)).toBe(url);
       expect(CommandRequestPayload.safeParse({ ...payload, play_url: url }).success).toBe(true);
@@ -24,6 +25,8 @@ describe('published play links', () => {
     expect(CommandRequestPayload.safeParse({ ...payload, choice_kind: 'gameplay' }).success).toBe(false);
     for (const url of [
       'https://example.test/not-a-build',
+      'https://example.test/demo/build',
+      'https://example.test/demo/join/12bc34',
       'https://trusted.example@attacker.test/play/demo',
       'http://example.test/play/demo',
     ]) {

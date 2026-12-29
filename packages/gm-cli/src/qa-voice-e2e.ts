@@ -4,7 +4,7 @@ import { qaNetworkReason } from './qa-deployment.js';
 import { openRunningTicket, openTaskMessages, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
-import { sendDictation, ticketChatPaths } from './qa-voice-send.js';
+import { sendDictation, ticketChatPaths, withVoiceSaid } from './qa-voice-send.js';
 import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
 import { replyAudio, replyFailure, waitForReply } from './qa-voice-reply.js';
 export { IPHONE_UA } from './qa-voice-recording.js';
@@ -572,7 +572,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
           detail: `the app played ${reply.played.toFixed(1)} s of a ${reply.received.toFixed(1)} s reply`,
         });
     } catch (error) {
-      await failed('two-way', error);
+      await failed('two-way', await withVoiceSaid(error, dialog, [dictationSockets.at(-1), ...liveSockets]));
     }
   } finally {
     if (callStarted !== undefined) cost.callSeconds = (Date.now() - callStarted) / 1000;

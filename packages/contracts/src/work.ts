@@ -34,6 +34,8 @@ export const WORK_EVENT_KINDS = [
   'ticket.cancel_requested',
   'message.posted',
   'message.consumed',
+  'progress.reported',
+  'progress.failed',
 ] as const;
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 

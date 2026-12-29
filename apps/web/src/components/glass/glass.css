@@ -427,7 +427,8 @@
 .ogm-glass-input.ogm-input-flat {
   border: 0;
   box-shadow: none;
-  background: var(--ogm-component-field-flat-fill);
+  /* The one field fill, which each theme sets to suit its ink (issue 3913). */
+  background: var(--ogm-component-field-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -574,12 +575,6 @@ textarea.ogm-glass-input {
   width: 22px;
   height: 22px;
   object-fit: contain;
-}
-.ogm-resource-separator {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--ogm-ink-rule);
 }
 .ogm-glass-resources.ogm-low {
   border-color: var(--ogm-role-needs-you);
@@ -973,6 +968,9 @@ textarea.ogm-glass-input {
 .ogm-progress-gas > span {
   background: var(--ogm-component-gas-gradient);
 }
+.ogm-progress-combined > span {
+  background: var(--ogm-component-resources-gradient);
+}
 .ogm-glass-meter {
   display: flex;
   flex-direction: column;
@@ -1362,15 +1360,13 @@ div.ogm-choice-picture {
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
-.ogm-glass-orb,
-.ogm-glass-select {
+.ogm-glass-orb {
   border-color: transparent;
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after,
 .ogm-work-card-illustrated::after,
 .ogm-work-card-activity::after,
 .ogm-work-card-board::after,
@@ -1402,18 +1398,18 @@ div.ogm-choice-picture {
   background: var(--ogm-role-chat);
 }
 
+/* A picker is an input box, and as flat as the others (issue 3913; SettingsModels2158.dc.html `select.input`). */
 .ogm-glass-select {
   position: relative;
   display: inline-flex;
   width: 100%;
-  border: 1px solid transparent;
+  border: 1px solid var(--ogm-ink-rule);
   border-radius: var(--ogm-radius-md);
   background: var(--ogm-component-field-fill);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select > select {
   flex: 1;
-  height: var(--ogm-pill-md);
+  height: calc(var(--ogm-pill-md) - 2px); /* with its edge, as tall as every other field */
   padding: 0 40px 0 16px;
   border: 0;
   border-radius: inherit;

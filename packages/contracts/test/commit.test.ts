@@ -5,6 +5,17 @@ import { BoundaryVerdict, CommitOp, CommitResult, GAMES_ROOT, gameFolder } from 
 
 const operations = [
   {
+    kind: 'submit_change',
+    gameId: 'g_1',
+    base: 'a'.repeat(40),
+    title: 'Open the gate',
+    description: '',
+    files: [
+      { path: 'src/main.js', content: 'dHdvCg==', mode: '100755' },
+      { path: 'src/old.js', removed: true },
+    ],
+  },
+  {
     kind: 'create_game',
     gameId: 'game-1',
     slug: 'castle-game',
@@ -19,6 +30,15 @@ const operations = [
     visibility: 'public',
     from: { gameId: 'game-1', sha: 'abc' },
   },
+  {
+    kind: 'create_game',
+    gameId: 'game-3',
+    slug: 'castle-game',
+    templateRef: 'game-2d@1',
+    visibility: 'private',
+    ownRepository: true,
+  },
+  { kind: 'archive_game_repository', gameId: 'game-3', archived: true },
   {
     kind: 'fold_design',
     gameId: 'game-1',
@@ -65,6 +85,7 @@ describe('CommitOp', () => {
       visibility: 'private',
     },
     { kind: 'push', gameId: 'game-1' },
+    { kind: 'delete_game_repository', gameId: 'game-1' },
     { kind: 'set_visibility', gameId: 'game-1', visibility: 'internal' },
   ])('refuses an invalid operation %#', (operation) => {
     expect(CommitOp.safeParse(operation).success).toBe(false);

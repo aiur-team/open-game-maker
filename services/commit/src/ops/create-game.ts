@@ -4,8 +4,10 @@ import { gameFolder } from '../paths.js';
 import { refused } from '../result.js';
 import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
-import { excludedFromCopy, gameFolderExists, readGameFolder } from './game-folder.js';
-import { createCommit, createTree, createTreeFromFiles, type TreeEntry } from './git-data.js';
+import { excludedFromCopy, gameFolderExists } from './game-folder.js';
+import { forkBuildFiles } from './fork-files.js';
+import { readForkSource } from './fork-source.js';
+import { createCommit, createTree, createTreeFromFiles, type ContentFile, type TreeEntry } from './git-data.js';
 import { instanceGameFiles } from './instance-game-files.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
@@ -145,21 +147,18 @@ async function copiedEntries(
   context: OperationContext,
   destination: GameRepository,
   folder: string,
-): Promise<CommitResult | TreeEntry[]> {
-  const source = op.from;
-  if (source === undefined) return [];
-  const sourceRepository = await context.repos.resolve(source.gameId);
+  base: string,
+): Promise<CommitResult | { entries: TreeEntry[]; buildFiles: ContentFile[] }> {
+  const source = await readForkSource(op.from!, context);
+  if ('ok' in source) return source;
+  const { repository: sourceRepository, sha, entries } = source;
   const sourceGitHub = await context.app.forOwner(sourceRepository.owner);
   const destinationGitHub = sameRepository(sourceRepository, destination)
     ? sourceGitHub
     : await context.app.forOwner(destination.owner);
-  const { entries, truncated } = await readGameFolder({
-    request: sourceGitHub.request,
-    repository: sourceRepository,
-    sha: source.sha,
-    gamePath: sourceRepository.path,
-  });
-  if (truncated) return refused('size', 'source game folder is too large to fork');
+  const shared = sameRepository(sourceRepository, destination);
+  if (!shared && sourceRepository.visibility === 'private' && destination.visibility === 'public')
+    return refused('rights', 'This game’s files are private, and its fork would be stored in a public repository.');
 
   const copied: TreeEntry[] = [];
   let totalBytes = 0;
@@ -183,7 +182,15 @@ async function copiedEntries(
       sha: await copyBlob(sourceGitHub.request, destinationGitHub.request, sourceRepository, destination, entry.sha),
     });
   }
-  return copied;
+  const buildFiles = shared
+    ? await forkBuildFiles(
+        { request: sourceGitHub.request, repository: destination, sha: base },
+        { path: sourceRepository.path, sha },
+        folder,
+        entries,
+      )
+    : [];
+  return Array.isArray(buildFiles) ? { entries: copied, buildFiles } : buildFiles;
 }
 
 async function copyBlob(
@@ -279,7 +286,7 @@ async function createGameAttempt(
   }
 
   let tree: string;
-  let updatesRootLock = false;
+  let updatesRootLock: boolean;
   if (op.from === undefined) {
     const rendered = await context.templates.render(op.templateRef, {
       gameId: op.gameId,
@@ -296,16 +303,19 @@ async function createGameAttempt(
     updatesRootLock = files.some(({ path }) => path === 'pnpm-lock.yaml');
     tree = await createTreeFromFiles(github.request, repository, files, base.data.tree.sha);
   } else {
-    const copied = await copiedEntries(op, context, repository, folder);
-    if (!Array.isArray(copied)) return copied;
-    tree = await createTree(github.request, repository, copied, base.data.tree.sha);
+    const copied = await copiedEntries(op, context, repository, folder, head.data.object.sha);
+    if (!('entries' in copied)) return copied;
+    updatesRootLock = copied.buildFiles.length > 0;
+    tree = await createTree(github.request, repository, copied.entries, base.data.tree.sha);
+    tree = await createTreeFromFiles(github.request, repository, copied.buildFiles, tree);
   }
 
   const identity = await context.app.identity();
-  const message =
+  const subject =
     op.from === undefined
-      ? `chore: add game ${op.slug}${updatesRootLock ? `\n\n${marker}` : ''}`
+      ? `chore: add game ${op.slug}`
       : `fork: ${op.from.gameId}@${op.from.sha}\n\nForked-From: ${op.from.gameId}@${op.from.sha}`;
+  const message = updatesRootLock ? `${subject}\n${op.from === undefined ? '\n' : ''}${marker}` : subject;
   const sha = await createCommit(github.request, repository, message, tree, identity, [head.data.object.sha]);
 
   const verdict = await context.gate.evaluate({

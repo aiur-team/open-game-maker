@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
@@ -25,7 +25,8 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
-import { request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
+import { publishVerdict } from '../../publish-verdict.js';
+import { playLink, request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';
@@ -56,7 +57,7 @@ import {
 } from '../../publish-cache.js';
 import { publishAssetManifests } from '../../publish-inventory.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
-import { publishSparsePaths } from '../../publish-worktree.js';
+import { assertPublishCheckout, publishSparsePaths } from '../../publish-worktree.js';
 import {
   committedOverlayDirectory,
   publishCaptureGuard,
@@ -197,7 +198,7 @@ export const command: GmCommand = {
     }
     api = api.replace(/\/+$/, '');
     const say = (line: string) => (ctx.json ? undefined : ctx.out(line));
-    const facts = await readFacts(api, token, slug, request);
+    const facts = await readFacts(api, token, slug, request, home);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
       if (ctx.json) printJson(ctx, facts);
@@ -206,7 +207,7 @@ export const command: GmCommand = {
     }
     const checkout = typeof flags.checkout === 'string' ? flags.checkout : facts.checkout;
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
-    if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
+    assertPublishCheckout(checkout);
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
     const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
@@ -835,55 +836,12 @@ export const command: GmCommand = {
         if (usedIn && assetsRoot) await saveMain(assetsRoot, usedIn, revParse('refs/remotes/origin/main'), ctx.err);
         const buildId = String(answer.buildId ?? '');
         const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
-        const play = `${env.OGM_APP_ORIGIN?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
-        if (answer.publishResult === 'pending') {
-          const result = await new Promise<{ publishResult: string; skipReason?: 'private' }>((done) => {
-            const child = spawn(
-              process.execPath,
-              [
-                join(coreRoot, 'ops/bin/ogm-qa-release-check.ts'),
-                '--repo',
-                coreRoot,
-                '--api',
-                api,
-                '--game',
-                facts.gameId,
-                '--build',
-                buildId,
-              ],
-              {
-                cwd: coreRoot,
-                env: { ...childEnv, HOME: home, OGM_INTERNAL_TOKEN: token },
-                stdio: ['ignore', 'pipe', 'pipe'],
-                timeout: 4_000_000,
-              },
-            );
-            let output = '';
-            child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-              output += chunk;
-            });
-            child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-              ctx.err(chunk.trimEnd());
-            });
-            const pending = { publishResult: 'pending' };
-            child.once('error', () => done(pending));
-            child.once('close', (code) => {
-              try {
-                const result = code === 0 ? JSON.parse(output) : null;
-                if (['published', 'skipped', 'failed'].includes(result?.publishResult)) {
-                  done({
-                    publishResult: result.publishResult,
-                    ...(result.skipReason === 'private' ? { skipReason: 'private' } : {}),
-                  });
-                } else done(pending);
-              } catch {
-                done(pending);
-              }
-            });
-          });
-          answer.publishResult = result.publishResult;
-          answer.skipReason = result.skipReason;
-        }
+        const play = playLink(env.OGM_APP_ORIGIN, facts.gameId, answer);
+        const verdict = await publishVerdict(ctx, answer, {
+          ...{ api, token, coreRoot, gameId: facts.gameId, buildId },
+          env: { ...childEnv, HOME: home, OGM_INTERNAL_TOKEN: token },
+        });
+        Object.assign(answer, verdict.answer);
         if (answer.publishResult === 'failed') {
           if (ctx.json)
             printJson(ctx, {
@@ -895,7 +853,7 @@ export const command: GmCommand = {
               jobId: answer.jobId,
               publishResult: 'failed',
             });
-          else ctx.err(`release check failed for ${facts.slug} build ${buildId}`);
+          else ctx.err(verdict.refusal(facts.slug));
           return EXIT.failed;
         }
         const awaitingRelease = answer.publishResult === 'pending';

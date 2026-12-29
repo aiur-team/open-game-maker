@@ -6,15 +6,16 @@ export type ScreenRoute = {
   element: React.ReactNode;
   chrome: 'bare' | 'app';
   auth: 'none' | 'required';
-  /** Shown while the app finds out who is signed in. Without it the page stays empty. */
+  /** Shown while the app finds out who is signed in; on the title, also while an optional session is read. */
   loading?: React.ReactNode;
   children?: { path: string; element: React.ReactNode }[];
 };
 
-/** The chat bar stays off live play, settings and the New Game Logo step (a form with its own field). */
+/** The chat bar stays off a game, playing or in its editor, settings, and the New Game steps Logo and Talk it through. */
 export function hidesChatBar(pathname: string, search: string): boolean {
-  if (gameRootMode(pathname, search) === 'play' || /^\/settings(\/|$)/.test(pathname)) return true;
-  return matchPath('/new', pathname) !== null && new URLSearchParams(search).get('step') === 'logo';
+  if (gameRootMode(pathname, search) || /^\/settings(\/|$)/.test(pathname)) return true;
+  const step = new URLSearchParams(search).get('step');
+  return matchPath('/new', pathname) !== null && (step === 'logo' || step === 'talk');
 }
 
 export function gameRootMode(pathname: string, search: string): 'edit' | 'play' | undefined {

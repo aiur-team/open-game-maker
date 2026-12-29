@@ -60,7 +60,7 @@ async function signInPage(page: Page, context: BrowserContext, stack: Stack, use
   expect(new URL(link).origin).toBe(stack.backendOrigin);
   await page.goto(link, { waitUntil: 'domcontentloaded' });
   if (!usePreviewProxy) await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+  await expect(page).toHaveURL((url) => url.origin === stack.appOrigin && url.pathname === '/all');
   const name = page.getByRole('heading', { name: 'Your name' });
   await expect(name).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Test player');
@@ -249,7 +249,7 @@ for (const usePreviewProxy of [false, true]) {
             page.getByRole('button', { name: 'Use a passkey' }).click(),
           ]);
           expect(verified.ok()).toBe(true);
-          await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+          await expect(page).toHaveURL((url) => url.origin === stack.appOrigin && url.pathname === '/all');
           await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
         }
         expect(

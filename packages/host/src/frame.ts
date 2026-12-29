@@ -1,5 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
-import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, type GameEventKind, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -75,6 +75,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   inputMapping?: Partial<RigInputMapping>;
   inputProfile?: InputProfile;
   onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
+  appHasPad?: () => boolean;
   role: () => Role;
   onReady?: (
     manifest: GameManifest,
@@ -84,12 +85,12 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
     ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
-  onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
+  onEvent?: (kind: GameEventKind, payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /** Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. */
-  onAssetProgress?: () => void;
+  /** Bytes arrived, however slowly. `opening`: how much of the runtime and the game's code is here, from 0 to 1. */
+  onAssetProgress?: (opening: number) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
@@ -253,9 +254,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         source,
         origins.appOrigin,
         ownedData,
-        () => {
+        (opening) => {
           reportAuthenticatedProgress();
-          options.onAssetProgress?.();
+          options.onAssetProgress?.(opening);
         },
         () => fail('owned-data-frame'),
       );
@@ -472,6 +473,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let activeProfile = options.inputProfile ?? profileFor('');
   let pointerPad = 0;
   const gamepads = new GamepadPoller({
+    appHasPad: options.appHasPad,
     onActivity: (at, fresh) => overlay.noteGamepadInput(at, fresh),
     onSystemButton: frameSystemButton(options, overlay, () => pointerPad),
     onConnection: (pads) => {
@@ -590,9 +592,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     inputProfile: () => activeProfile,
     overlay,
     viewport,
-    send: (type, payload) => {
-      sendTracked(type, payload);
-    },
+    send: (type, payload) => void sendTracked(type, payload),
     sendTracked,
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),

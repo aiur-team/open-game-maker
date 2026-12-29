@@ -109,7 +109,11 @@ checkout’s local Git exclusions if the upstream ignore file does not cover it.
 `gm check`, `gm build assets` and `gm publish <slug> --sha <commit> --checkout <checkout>` resolve the overlay's metadata;
 the registration and commit boundary still cover the entire repository. `gm run`, `gm live-build`, `gm verify profile`,
 `gm qa`, `gm look` and `gm images compose` work on the overlay from anywhere in the fork: default output goes to
-`ogm/shots/`, while live builds and queued captures stay in the root `.gm/`, where the host reads them. Verify publication on the private preview
+`ogm/shots/`, while live builds and queued captures stay in the root `.gm/`, where the host reads them. The `gm assets`
+lock commands and `gm sprite-forge receipt` and `handoff` also work from anywhere in the fork: they write the lock,
+inventory and `CREDITS.md` in `ogm/`, record repository-relative paths, and never move an upstream file into the blob
+store. The decision and feedback ledgers live in `ogm/design/`, and `gm decisions` uses `ogm/docs/`. `gm assets allow`
+and `scope` do not support an overlay yet. Verify publication on the private preview
 using the standalone exact-commit proof in [#2698](https://github.com/its-everdred/open-game-maker/issues/2698).
 Pin a commit that is on core main: the host must [record its own build of that core](../ops/external-game-release-proof.md#vendored-core-packages)
 before the release gate accepts the rendered archives. Leave `vendor/core.json` and `vendor/core/` exactly as rendered.

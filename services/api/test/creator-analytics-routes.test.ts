@@ -91,3 +91,81 @@ describe('creator analytics routes', () => {
     expect(forbidden.status).toBe(403);
   });
 });
+
+describe('creator analytics frame timing', () => {
+  it('stores frame timing summaries of the exact shape and sums them per build and device kind', async () => {
+    const deps = makeDeps();
+    seed(deps);
+    const { app } = await makeApp(deps);
+    const buildId = 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    const props = {
+      buckets: [100, 5, 2, 1, 0, 1],
+      worstMs: 180,
+      width: 1024,
+      height: 768,
+      dpr: 2,
+      deviceKind: 'ipad',
+      buildId,
+    };
+    const frames = (sessionId: string, extra: Record<string, unknown> = {}, eventExtra = {}) => ({
+      ...playEvent(sessionId),
+      name: 'frame_stats',
+      props: { ...props, ...extra },
+      ...eventExtra,
+    });
+    const post = (events: unknown[]) =>
+      app.request('/api/v1/games/g-analytics/play-events', {
+        method: 'POST',
+        headers: { ...asUser(player.userId), 'content-type': 'application/json' },
+        body: JSON.stringify({ events }),
+      });
+
+    const response = await post([
+      frames('s-1', { reloadedMidMatch: 1, loadRestarts: 1 }),
+      frames('s-2', { worstMs: 40, buckets: [10, 0, 0, 0, 0, 0] }),
+      frames('s-3', { email: 'player@example.test' }),
+      frames('s-4', { deviceKind: 'Kevin’s iPad' }),
+      frames('s-5', { buckets: [1, 2, 3] }),
+      frames('s-6', {}, { scope: 'free text' }),
+      { ...playEvent('s-7'), name: 'frame_stats' },
+      frames('s-8', { reloadedMidMatch: 'yes' }),
+      frames('s-9', { loadRestarts: 0 }),
+    ]);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({
+      accepted: 2,
+      rejected: 7,
+      reasons: [2, 3, 4, 5, 6, 7, 8].map((index) => ({ index, reason: 'frame_stats' })),
+    });
+    const stored = deps.db.select().from(schema.creatorFrameStats).all();
+    expect(stored.map(({ propsJson }) => Object.keys(JSON.parse(propsJson)).sort())).toEqual([
+      ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'loadRestarts', 'reloadedMidMatch', 'width', 'worstMs'],
+      ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'width', 'worstMs'],
+    ]);
+
+    const view = await app.request('/api/v1/games/g-analytics/analytics/frames?from=2026-11-01&to=2026-11-01', {
+      headers: asUser(creator.userId),
+    });
+    expect(view.status).toBe(200);
+    expect(await view.json()).toEqual({
+      frames: [
+        {
+          buildId,
+          releaseId,
+          env: 'published',
+          deviceKind: 'ipad',
+          reports: 2,
+          sessions: 2,
+          buckets: [110, 5, 2, 1, 0, 1],
+          reloads: 1,
+          loadRestarts: 1,
+          worstMs: 180,
+        },
+      ],
+    });
+    const forbidden = await app.request('/api/v1/games/g-analytics/analytics/frames', {
+      headers: asUser(player.userId),
+    });
+    expect(forbidden.status).toBe(403);
+  });
+});

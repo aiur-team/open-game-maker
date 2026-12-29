@@ -403,15 +403,15 @@ for (const viewport of [
         .toMatchObject({ verdict: 'needs_work', notes: 'Make the glow softer' });
     });
 
-    test('resource limits are visible and refuse a consuming job', async ({ page, system }) => {
+    test('resource limits are visible and refuse a new game over the weekly count', async ({ page, system }) => {
       await signIn(page, system);
       system.seedChat();
       system.exhaustWeeklyJobs();
       await page.goto('/settings', { waitUntil: 'domcontentloaded' });
       await page.getByRole('link', { name: /^Resources/ }).tap();
-      await expect(page.getByRole('region', { name: 'Minerals' })).toBeVisible();
-      await expect(page.getByText(/^Edits/)).toBeVisible();
-      await expect(page.getByText('0 / 0')).toHaveCount(2);
+      await expect(page.getByRole('region', { name: 'Minerals and Gas' })).toBeVisible();
+      await expect(page.getByText('0 / 0')).toHaveCount(1);
+      await expect(page.getByText(/^Edits/)).toHaveCount(0);
       const refusal = await page.evaluate(async () => {
         const response = await fetch('/api/v1/jobs', {
           method: 'POST',
@@ -419,7 +419,7 @@ for (const viewport of [
           body: JSON.stringify({
             gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
             branchId: 'main',
-            kind: 'feature',
+            kind: 'new_game',
             complexity: 1,
             plan: {
               title: 'Add a lantern',
@@ -765,7 +765,8 @@ for (const viewport of [
           { timeout: 120_000 },
         )
         .toBe('ready');
-      await expect(page.getByLabel('Game editor')).toBeVisible({ timeout: 120_000 });
+      const categories = page.getByRole('navigation', { name: 'Categories' });
+      await expect(categories).toBeVisible({ timeout: 120_000 });
       const gameFrame = () =>
         page
           .frames()
@@ -789,15 +790,14 @@ for (const viewport of [
           return apply.apply(this, args);
         };
       });
-      await page.getByLabel('Game editor').tap();
-      await page.getByRole('button', { name: 'Light', exact: true }).tap();
+      await categories.getByRole('button', { name: 'Level', exact: true }).tap();
+      await page.getByRole('button', { name: 'Settings', exact: true }).tap();
       await page.getByRole('button', { name: 'Night', exact: true }).tap();
       await expect
         .poll(() => system.editorTransactions(), { timeout: 30_000 })
         .toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              label: 'Changed scenery light',
               commands: expect.arrayContaining([
                 expect.objectContaining({ op: 'set', control: 'scenery.lighting', targets: 'global', value: 'night' }),
               ]),
@@ -815,7 +815,6 @@ for (const viewport of [
           };
           return { tick, mode };
         });
-      await page.getByRole('button', { name: 'Select', exact: true }).tap();
       await expect.poll(async () => (await snapshot()).mode).toBe('edit');
       const beforePlay = (await snapshot()).tick;
       await page.getByRole('button', { name: 'Play', exact: true }).tap();

@@ -1,0 +1,240 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { setPriority } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { buildDir } from '@ogm/games-host/layout';
+
+import type { AppDeps } from '../app/types.js';
+import { noteAttention } from '../builds/attention.js';
+import { ReleaseError } from '../releases/errors.js';
+import { proofOf, storeProof } from './gate.js';
+import { buildFilesHash, type InputProof } from './record.js';
+
+type Results = NonNullable<InputProof['results']>;
+/** Plays the files in `dist` and answers what it found. Tests put their own in its place. */
+export type PlayInputs = (deps: AppDeps, dist: string, out: string) => Promise<Results>;
+
+const RUN_MS = 3 * 60 * 60_000;
+/** Nothing under a dot folder is ever served. The pictures of a build that failed stay for whoever fixes it. */
+export const picturesOf = (deps: AppDeps, buildId: string) => join(deps.config.gamesRoot, '.input-checks', buildId);
+
+let playing: ChildProcess | undefined;
+/** An API that stops takes its check along; the next one starts it again. */
+export const stopPlaying = (): void => void playing?.kill();
+
+const playInBrowsers: PlayInputs = async (_deps, dist, out) => {
+  const { acquireSlot, INPUT_CHECK_RESULT } = await import('@ogm/gm-verify');
+  const slot = await acquireSlot();
+  try {
+    const runner = fileURLToPath(import.meta.resolve('@ogm/gm-verify/app-capture/input-check'));
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(process.execPath, [runner, out, JSON.stringify({ dist, software: false })], {
+        stdio: 'ignore',
+        timeout: RUN_MS,
+      });
+      playing = child;
+      // Players and the API come first.
+      if (child.pid) setPriority(child.pid, 10);
+      child.once('error', reject);
+      child.once('close', () => {
+        playing = undefined;
+        resolve();
+      });
+    });
+    return JSON.parse(await readFile(join(out, INPUT_CHECK_RESULT), 'utf8')) as Results;
+  } finally {
+    slot.release();
+  }
+};
+
+/**
+ * Plays a build and signs what happened. What is signed comes from this server's own run and nowhere else: no route
+ * takes a result. A run that did not finish, or that the host could not play, leaves no record.
+ */
+export async function runInputCheck(
+  deps: AppDeps,
+  build: { gameId: string; buildId: string },
+  play: PlayInputs = playInBrowsers,
+): Promise<'passed' | 'failed' | 'inconclusive'> {
+  const { gameId, buildId } = build;
+  const { inputVerdict, INPUT_CHECK_VERSION } = await import('@ogm/gm-verify');
+  const dist = buildDir(deps.config.gamesRoot, gameId, buildId);
+  const files = buildFilesHash(deps, gameId, buildId);
+  const out = picturesOf(deps, buildId);
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  const results = (await play(deps, dist, out)).map((result) => ({ ...result, reason: result.reason.slice(0, 400) }));
+  const verdict = inputVerdict(results);
+  if (verdict === 'inconclusive' || files !== buildFilesHash(deps, gameId, buildId)) return 'inconclusive';
+  const passed = verdict === 'pass';
+  storeProof(deps, {
+    ...{ kind: 'check', gameId, buildId, files, passed, results },
+    at: new Date().toISOString(),
+    version: INPUT_CHECK_VERSION,
+  });
+  deps.log({ event: passed ? 'input_check_passed' : 'input_check_failed', gameId, buildId });
+  if (passed) await rm(out, { recursive: true, force: true });
+  return passed ? 'passed' : 'failed';
+}
+
+/**
+ * The next build to play: first one that a release waits for, then a game's newest build, which its private players
+ * wait for, and last what is playable without a pass, so that the list of exceptions says why.
+ */
+export function nextInputCheck(deps: AppDeps, skip: ReadonlySet<string>) {
+  const rows = deps.sqlite
+    .prepare<[], { gameId: string; buildId: string; rank: number }>(
+      `SELECT gameId, buildId, MIN(rank) AS rank FROM (
+         SELECT p.game_id AS gameId, p.build_id AS buildId, 0 AS rank, b.created_at AS at FROM publish_checks p
+           JOIN builds b ON b.id = p.build_id WHERE p.publish_result = 'pending' AND b.status = 'tested' AND b.artifact = 'present'
+         UNION ALL
+         SELECT g.id, b.id, 1, b.created_at FROM games g JOIN branches br ON br.game_id = g.id AND br.name = 'main'
+           JOIN builds b ON b.id = br.latest_build_id
+           WHERE g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
+             AND (b.job_id IS NOT NULL OR g.forked_from_game_id IS NOT NULL)
+         UNION ALL
+         SELECT g.id, b.id, 2, b.created_at FROM games g JOIN releases r ON r.id = g.published_release_id
+           JOIN builds b ON b.id = r.build_id WHERE g.delisted_at IS NULL AND b.artifact = 'present'
+       ) GROUP BY buildId ORDER BY rank, MAX(at) DESC`,
+    )
+    .all();
+  return rows.find(({ buildId }) => !skip.has(buildId) && !proofOf(deps, 'check', buildId));
+}
+
+/** How long a build that the host could not play waits for the next try, and how often it is tried by itself. */
+const AGAIN_MS = 15 * 60_000;
+const TRIES = 4;
+/** A host can be busy all day. Then somebody has to know that releases wait for it. */
+const TELL_AFTER_MS = 60 * 60_000;
+
+type State = {
+  asked: Set<string>;
+  /** Why no check starts on this host now. */
+  busyHost?: string | undefined;
+  /** Since when a build waits for that, and whether somebody was told. */
+  held?: { since: number; told: boolean } | undefined;
+  /** A turn is under way; `running` is the build it plays. */
+  busy?: boolean;
+  running?: string;
+  tried: Map<string, { times: number; at: number }>;
+  /** Why the release that waited was refused all the same. */
+  refused: Map<string, string[]>;
+};
+const states = new WeakMap<AppDeps, State>();
+const stateOf = (deps: AppDeps): State => {
+  const known = states.get(deps) ?? { asked: new Set(), tried: new Map(), refused: new Map() };
+  states.set(deps, known);
+  return known;
+};
+
+/** Asks for a check of this build now, also one that failed or that the host could not play. */
+export function askInputCheck(deps: AppDeps, buildId: string): void {
+  const state = stateOf(deps);
+  state.asked.add(buildId);
+  state.tried.delete(buildId);
+}
+
+export const noteRefused = (deps: AppDeps, buildId: string, errors: string[]): void =>
+  void stateOf(deps).refused.set(buildId, errors);
+
+export function inputCheckStatus(deps: AppDeps, buildId: string) {
+  const { asked, running, tried, refused, busyHost } = stateOf(deps);
+  const waits = busyHost ? { reason: busyHost } : {};
+  if (running === buildId) return { state: 'checking' as const };
+  if (asked.has(buildId)) return { state: 'checking' as const, ...waits };
+  const proof = proofOf(deps, 'check', buildId);
+  if (proof)
+    return {
+      state: proof.passed ? ('passed' as const) : ('failed' as const),
+      results: proof.results ?? [],
+      errors: refused.get(buildId) ?? [],
+    };
+  const given = (tried.get(buildId)?.times ?? 0) >= TRIES;
+  return given ? { state: 'not_playable_here' as const } : { state: 'waiting' as const, ...waits };
+}
+
+/** Releases that still wait although their build was played: the API stopped in between, or making one threw. */
+function leftWaiting(deps: AppDeps): { gameId: string; buildId: string }[] {
+  return deps.sqlite
+    .prepare<[], { gameId: string; buildId: string }>(
+      `SELECT DISTINCT p.game_id AS gameId, p.build_id AS buildId FROM publish_checks p
+       JOIN builds b ON b.id = p.build_id WHERE p.publish_result = 'pending'`,
+    )
+    .all()
+    .filter(({ buildId }) => proofOf(deps, 'check', buildId));
+}
+
+/** One build at a time. `done` goes on with whatever waited for it. */
+export async function inputCheckTurn(...given: Parameters<typeof oneTurn>): Promise<string | undefined> {
+  const state = stateOf(given[0]);
+  if (state.busy) return undefined;
+  state.busy = true;
+  try {
+    return await oneTurn(...given);
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function oneTurn(
+  deps: AppDeps,
+  done: (gameId: string, buildId: string) => Promise<unknown>,
+  play?: PlayInputs,
+  now = Date.now(),
+  tooBusy: () => string | undefined = () => undefined,
+): Promise<string | undefined> {
+  const state = stateOf(deps);
+  for (const { gameId, buildId } of leftWaiting(deps))
+    await done(gameId, buildId).catch((error: unknown) =>
+      deps.log({ event: 'waiting_release_error', gameId, buildId, reason: (error as Error).message }),
+    );
+  const resting = new Set(
+    [...state.tried].filter(([, { times, at }]) => times >= TRIES || now - at < AGAIN_MS).map(([id]) => id),
+  );
+  state.busyHost = tooBusy();
+  if (state.busyHost) {
+    const waits = [...state.asked][0] ?? nextInputCheck(deps, resting)?.buildId;
+    state.held = waits ? (state.held ?? { since: now, told: false }) : undefined;
+    if (state.held && !state.held.told && now - state.held.since >= TELL_AFTER_MS) {
+      state.held.told = true;
+      await noteAttention(deps, `input check: build ${waits} waits for over an hour: ${state.busyHost}`);
+    }
+    return undefined;
+  }
+  state.held = undefined;
+  const [first] = state.asked;
+  const asked =
+    first &&
+    deps.sqlite
+      .prepare<[string], { gameId: string; buildId: string }>(
+        "SELECT game_id AS gameId, id AS buildId FROM builds WHERE id = ? AND status = 'tested' AND artifact = 'present'",
+      )
+      .get(first);
+  const next = asked || nextInputCheck(deps, resting);
+  if (first) state.asked.delete(first);
+  if (!next) return undefined;
+  const { buildId } = next;
+  state.running = buildId;
+  try {
+    const outcome = await runInputCheck(deps, next, play);
+    if (outcome === 'inconclusive') throw new ReleaseError('input_check_inconclusive', 409);
+    state.tried.delete(buildId);
+    /* Still "checking" until the release that waited is made, so that whoever asks gets both answers at once. */
+    await done(next.gameId, buildId);
+  } catch (error) {
+    const times = (state.tried.get(buildId)?.times ?? 0) + 1;
+    state.tried.set(buildId, { times, at: now });
+    if (times === TRIES)
+      await noteAttention(
+        deps,
+        `input check: build ${buildId} of ${next.gameId} could not be played here ${TRIES} times`,
+      );
+    deps.log({ event: 'input_check_not_played', buildId, reason: (error as Error).message.slice(0, 300) });
+    return buildId;
+  } finally {
+    delete state.running;
+  }
+  return buildId;
+}

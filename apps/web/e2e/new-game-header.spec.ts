@@ -60,6 +60,7 @@ test('Look detail does not show the studio logo or menu', async ({ page }, testI
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   const back = page.getByRole('button', { name: 'Back', exact: true });
   await expect(back).toBeVisible();
+  expect((await back.boundingBox())!.y).toBeCloseTo(12, 0);
   await attachState(page, testInfo, 'look-detail-portrait');
   await back.click();
   await expect(page.getByRole('heading', { name: 'Vibe' })).toBeVisible();

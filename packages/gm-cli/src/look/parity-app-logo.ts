@@ -6,8 +6,21 @@ export type AppFixture = {
   /** POST and GET API mocks by path; a function answers from the request's JSON body. */
   post: Record<string, Mock>;
   get?: Record<string, unknown>;
+  /** What this tab's session storage holds before the app starts. */
+  session?: Record<string, string>;
+  /** Chats by path: the messages their event stream sends once. */
+  streams?: Record<string, unknown[]>;
+  /** The page in the game's frame, for a screen that holds one. */
+  frame?: string;
+  /** How the board writes its dates, if not as in the United States. */
+  locale?: string;
   arrive(page: Page): Promise<void>;
 };
+
+/** An API answer that is one of the boards' own pictures. */
+export class BoardPicture {
+  constructor(readonly path: string) {}
+}
 
 /** NgLogo's sample state: the creator's message, then two word marks. */
 const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
@@ -59,9 +72,9 @@ const logoBoard: AppFixture = {
   },
   async arrive(page) {
     await page.getByRole('textbox', { name: 'Describe your logo' }).fill(LOGO_MESSAGE);
-    await page.getByRole('button', { name: 'Generate', exact: true }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page
-      .locator('button[aria-label="Logo option 1"][aria-pressed="true"]')
+      .locator('button[aria-label="Logo 1"][aria-pressed="true"]')
       .waitFor({ state: 'visible', timeout: 10_000 });
     await showBoardWordMarks(page);
     await page.mouse.move(0, 0);

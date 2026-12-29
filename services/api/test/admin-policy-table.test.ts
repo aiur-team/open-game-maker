@@ -81,6 +81,8 @@ const ROUTES: Row[] = [
   { method: 'GET', path: '/builds', expect: ok(200) },
   { method: 'GET', path: '/gameplay', expect: ok(200) },
   { method: 'PATCH', path: '/gameplay', body: { paidApisDuringGameplay: false }, expect: ok(200) },
+  { method: 'GET', path: '/assets', expect: ok(200) },
+  { method: 'PATCH', path: '/assets', body: { originals: 'licence' }, expect: ok(200) },
   { method: 'GET', path: '/intake', expect: ok(200) },
   { method: 'GET', path: '/mail?unopened=1', expect: ok(200) },
   { method: 'GET', path: `/mail/${X.mail}`, expect: ok(200) },
@@ -102,7 +104,7 @@ const ROUTES: Row[] = [
   {
     method: 'PUT',
     path: '/users/guest@example.com/weekly-budget',
-    body: { newGames: 2, edits: 20 },
+    body: { newGames: 2 },
     expect: ok(404, 404),
   },
   {

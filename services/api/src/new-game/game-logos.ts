@@ -6,6 +6,7 @@ import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
 import type { GameRow } from '../games/games.js';
 import type { GameMedia } from '../games/media.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { backgroundPortrait, portraitVariantId } from './background-portrait.js';
 import { backgroundFile } from './backgrounds.js';
 import { storedLogoProvenance } from './logo-provenance.js';
@@ -64,7 +65,7 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
       return undefined;
     }
     if (
-      row.ownerId !== game.ownerId ||
+      !userHasOwnerRights(deps.db, game, row.ownerId) ||
       (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
     )
       return undefined;
@@ -90,7 +91,8 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
 function gameBackground(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const id = game.newGameLogo?.background;
   const row = id ? (requests?.get(id) ?? findRequest(deps, id)) : undefined;
-  const hash = row?.kind === 'background' && row.ownerId === game.ownerId ? row.generated?.hashes[0] : undefined;
+  const hash =
+    row?.kind === 'background' && userHasOwnerRights(deps.db, game, row.ownerId) ? row.generated?.hashes[0] : undefined;
   return row && hash ? { file: backgroundFile(row.id), hash, row } : undefined;
 }
 

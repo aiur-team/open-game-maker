@@ -5,7 +5,7 @@ import { useMenuRoomPause } from './useMenuRoomPause';
 import type { RoomRuntime } from './useRoomRuntime';
 
 type Options = {
-  pause: Pick<Parameters<typeof useMenuRoomPause>[0], 'menuOpen' | 'mode' | 'lobby'>;
+  pause: Pick<Parameters<typeof useMenuRoomPause>[0], 'menuOpen' | 'mode' | 'lobby' | 'playsOn'>;
   roomId: string | undefined;
   room: Pick<RoomRuntime, 'session' | 'snapshot'>;
   /** This page was left, and its game waits until its player is back. */
@@ -28,6 +28,7 @@ export function useRoomResume(options: Options) {
     (snapshot?.matchPause !== undefined || awayHold.current);
   const { leaving } = useAwayReturn({
     room,
+    playsOn: pause.playsOn,
     isMenuOpen: () => menuOpenRef.current,
     isGone: () => awayHold.current,
     onBack: (menuStays) => {

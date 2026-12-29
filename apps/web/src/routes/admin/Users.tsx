@@ -126,7 +126,7 @@ export function UsersTable({
   busy?: boolean;
   currentEmail: string;
   budgetFailed?: boolean;
-  onSaveBudget?(user: AdminAllowedUser, budget: { newGames: number | null; edits: number | null }): void;
+  onSaveBudget?(user: AdminAllowedUser, budget: { newGames: number | null }): void;
   inviteFailed?: boolean;
   roleFailed?: boolean;
   users: AdminAllowedUser[];
@@ -142,7 +142,7 @@ export function UsersTable({
             <tr>
               <th scope="col">Email</th>
               <th scope="col">Role</th>
-              <th scope="col">Weekly budget</th>
+              <th scope="col">Weekly new games</th>
               <th scope="col">Last sign-in</th>
               <th scope="col">Actions</th>
             </tr>
@@ -168,7 +168,7 @@ export function UsersTable({
                       ))}
                     </GlassSelect>
                   </td>
-                  <td data-label="Weekly budget">
+                  <td data-label="Weekly new games">
                     <WeeklyBudget
                       key={`${user.email}:${user.role}:${JSON.stringify(user.weeklyBudget)}`}
                       user={user}

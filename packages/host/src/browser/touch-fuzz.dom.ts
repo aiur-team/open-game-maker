@@ -46,12 +46,15 @@ async function installFingerSteps(page: Page): Promise<void> {
     const steps = ((window as unknown as StepWindow).__fuzzSteps ??= {});
     const on = (kinds: string[], handler: Handler) => kinds.forEach((kind) => (steps[kind] = handler));
     const sameCluster = (layout: LayoutName, a: ButtonName, b: ButtonName) =>
-      layout !== 'pairs'
-        ? a !== b
-        : (a === 'jump' && b === 'use') ||
-          (a === 'use' && b === 'jump') ||
-          (a === 'run' && b === 'attack') ||
-          (a === 'attack' && b === 'run');
+      /* The diamond's game takes touches, so each of its buttons stands alone and a slide keeps the first. */
+      layout === 'diamond'
+        ? false
+        : layout === 'dpad'
+          ? a !== b
+          : (a === 'jump' && b === 'use') ||
+            (a === 'use' && b === 'jump') ||
+            (a === 'run' && b === 'attack') ||
+            (a === 'attack' && b === 'run');
     /* A button belongs to one finger: once two have been on it, either may be left holding nothing. */
     const share = (fingers: Map<number, DomFinger>, finger: DomFinger) => {
       const others = [...fingers.values()].filter((f) => f !== finger && f.expectedButton === finger.expectedButton);

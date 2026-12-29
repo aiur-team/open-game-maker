@@ -5,7 +5,7 @@ engine: phaser
 tokens: ~650
 tunables:
   - { name: jumpBufferMs, range: [100, 150], unit: ms, from: "snappy vs forgiving input" }
-  - { name: coyoteMs, range: [80, 120], unit: ms, from: "strict vs forgiving ledges" }
+  - { name: coyoteMs, range: [80, 130], unit: ms, from: "strict vs forgiving ledges" }
   - { name: apexSeconds, range: [0.30, 0.40], unit: s, from: "weighty vs floaty arc" }
   - { name: jumpHeightPx, range: [48, 112], unit: px, from: "scope geometry" }
   - { name: fallGravityMultiplier, range: [1.5, 2.0], unit: ratio, from: "floaty vs weighty fall" }
@@ -25,7 +25,7 @@ follows leaving a surface, and an early release cuts the rise once. Gravity and 
 import type { ActionFrame } from '@ogm/contracts';
 
 export const tunableRanges = {
-  jumpBufferMs: [100, 150], coyoteMs: [80, 120], apexSeconds: [0.3, 0.4],
+  jumpBufferMs: [100, 150], coyoteMs: [80, 130], apexSeconds: [0.3, 0.4],
   jumpHeightPx: [48, 112], fallGravityMultiplier: [1.5, 2], jumpCutMultiplier: [0.4, 0.6],
 } as const;
 export const tunables = {

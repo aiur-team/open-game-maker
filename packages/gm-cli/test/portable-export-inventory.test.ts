@@ -1,9 +1,12 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { createLibraryInventory } from '@ogm/asset-cards';
 import { expect, it } from 'vitest';
 
+import { KIT_ASSET, addKitPack } from '../../../scripts/test/kit-pack.js';
 import { gm, tempDir } from './helpers.js';
+import { git } from './publish-game-fixture.js';
 import { portableFixture } from './portable-export-fixture.js';
 
 it('exports a committed inventory and refuses changed, missing or mismatched snapshots', async () => {
@@ -26,12 +29,12 @@ it('exports a committed inventory and refuses changed, missing or mismatched sna
   expect(missing.code).toBe(1);
   expect(missing.out.join('\n')).toContain('assets.inventory.json is missing or invalid');
 
-  await writeFile(inventory, committed);
   const library = tempDir('portable-library-');
-  await writeFile(join(library, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  const changed = join(library, 'packs/uncarded/1/extracted');
-  await mkdir(changed, { recursive: true });
-  await writeFile(join(changed, 'new.txt'), 'changed host asset');
+  const used = addKitPack(library);
+  await writeFile(inventory, await createLibraryInventory(library, [], { assetIds: [KIT_ASSET] }));
+  git(cwd, 'add', 'assets.inventory.json');
+  git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-qm', 'inventory');
+  await writeFile(used, 'changed!');
   const mismatch = await check({ OGM_ASSETS_ROOT: library });
   expect(mismatch.code).toBe(1);
   expect(mismatch.out.join('\n')).toContain('asset inventory mismatch');

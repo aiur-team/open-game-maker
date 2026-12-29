@@ -75,7 +75,7 @@ included (screens, HUD, menus, forms, title/loading/end screens, towns, settings
 `lane:creative phase:mock` and follows `gm-design-loop` (mock → prototype → implement), which sets the tool for each step; sprite rebuilds and variations use `lane:clone`. Keep the `phase:*` label in sync with the
 deliverable and do not file implementation work for a creative ticket before the mock has creator approval.
 
-The general rules for cutting tickets, typing dependencies, waves and the critical path are in the `build-order` skill;
+The general rules for cutting tickets, typing dependencies, waves and the critical path are in `gm-build-order`;
 this section adds what is specific to games.
 
 ### Start from the creator's first review queue
@@ -196,17 +196,18 @@ Use the instance's Aiur Run/intake workflow for placement; OGM does not run a sc
   matching aiur feature under the game's epic and assign each stream to its lane. Continuations stay in that same
   epic and feature lane. Use GitHub native blocked-by edges for dependencies and priority labels (prototype tickets
   `priority:1`).
-- **Roles on every ticket.** Each child carries `game:<slug>` and one or more `role:*` labels chosen by its work type
-  from `../../gm-core/references/roles.md` (a HUD ticket `role:visual`, a combat ticket `role:gameplay`, a ticket that
-  does both gets both). aiur inlines each label's mandatory skills when the ticket starts, so a ticket without a role
-  starts without the skills its work needs. Before queueing, and again after filing more children, run
-  `gm plan check --tickets <file> --game <slug>` on the children you filed (each links the parent:
-  `gh issue list --state open --limit 1000 --search "#<parent> in:body" --json number,title,labels`); other games'
-  tickets are skipped, and it exits 1 naming each ticket with no game, two games, no known role or an unknown role.
-  Fix the labels, never the check. The instance's aiur config maps the labels to skills: paste `gm skills config`
-  (run from the instance root) into its `agent.skills`.
-- Build Order: the parent issue is its root; every child appears in it with the right edges and the unblocked children
-  are queued (Executor steps).
+- **An area on every ticket.** A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint.
+  The implementer decides: first, and again when the problem turns out to be another one, compare the hint with the
+  problem, then take, add or drop roles. Each child carries `game:<slug>`, its `area:<name>` and the `role:*` hints
+  you are sure of, from `../../gm-core/references/roles.md` (a HUD ticket `role:ui`, a combat ticket
+  `role:combat`; `gm skills route "<title and body>"` suggests them).
+  Before queueing, and again after filing more children, run `gm plan check --tickets <file> --game <slug>` on the
+  children you filed (each links the parent: `gh issue list --state open --limit 1000 --search "#<parent> in:body"
+  --json number,title,labels`); other games' tickets are skipped, and it exits 1 naming each ticket with no game,
+  two games, no area or role, or an unknown one. Fix the labels, never the check. The instance's aiur config maps
+  the labels to skills: paste `gm skills config` (run from the instance root) into its `agent.skills`.
+- Build Order: the parent issue is its root; every child appears in it with the right edges. When they are queued:
+  `gm-build-order`, step 4 (the commands: Executor steps).
 - Post the plan summary on the parent: architecture sketch, ticket list by lane, prototype set, and the inventory's
   counts by area with its link. The first batch of `open` decisions is the creator's first review queue.
 
@@ -216,9 +217,9 @@ Once the high-level plan and the proposed Build Order exist, do not dispatch imp
 from the general `research-spike` skill (steps 3–5: one research agent per ticket, brainstorm → plan, woven specs,
 tickets rewritten for a weaker implementer). Game specifics on top of it:
 
-- Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>` and `role:*` labels, and block their
-  implementation tickets; library and asset tickets are already research and get no extra spike.
-- Research docs go to `games/<name>/docs/research/<ticket>.md` and woven specs to `games/<name>/docs/spec/<area>.md`;
+- Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>`, `area:*` and `role:*` labels, and
+  block their implementation tickets; library and asset tickets are already research and get no extra spike.
+- Where research docs and woven specs go: `gm-research`, section 3;
   private detail stays in the game's private context and is referenced, never copied.
 - Feature tickets are deep-dived when the decision they build on exists (`prototype-ladder.md`);
   mock work is researched up front.

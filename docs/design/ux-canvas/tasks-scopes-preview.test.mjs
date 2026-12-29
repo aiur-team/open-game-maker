@@ -12,52 +12,74 @@ function press(root, group, label) {
   button.click();
 }
 
+function gameGroups(root) {
+  const groups = {};
+  let game = null;
+  for (const element of root.querySelector('[aria-label="Requests"] .line-list').children) {
+    if (element.matches('h3')) groups[(game = element.textContent.trim())] = [];
+    else groups[game].push(element.querySelector('.task-question').textContent.trim());
+  }
+  return groups;
+}
+
 it('switches between conversation, game, and all games without mixing their groups', () => {
   const root = preview('AppTaskScopes.dc.html');
-  expect(root.textContent).toContain('Earlier rounds');
+  // The scope is a board preview context now, not a switch on the creator's screen.
+  expect(root.querySelector('[aria-label="Tasks scope"]')).toBeNull();
+  expect(root.querySelector('.task-screen [aria-label="Preview context"]')).toBeNull();
+  expect(root.textContent).not.toContain('Earlier rounds');
+  const requests = root.querySelector('[aria-label="Requests"]');
+  expect(requests.querySelector('h2').textContent).toContain('Requests');
+  expect(requests.querySelector('h2 .cnt.req')?.textContent.trim()).toBe('1');
+  expect(root.querySelectorAll('[data-task-card]')).toHaveLength(1);
+  expect(root.querySelector('[aria-label="Tasks"]')).toBeNull();
+
+  // Past Requests expands the finished requests in place.
+  const past = [...requests.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Past Requests');
+  expect(past.getAttribute('aria-expanded')).toBe('false');
+  expect(root.textContent).not.toContain('Picked B');
+  past.click();
+  expect(root.querySelector('[aria-label="Requests"] .past-toggle').getAttribute('aria-expanded')).toBe('true');
   expect(root.textContent).toContain('Picked B');
   expect(root.textContent).toContain('Approved');
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(1);
 
-  press(root, 'Tasks scope', 'Dusk Helm');
-  expect(root.textContent).toContain('World');
-  expect(root.textContent).toContain('Characters');
-  expect(root.textContent).toContain('Screens');
-  expect(root.textContent).not.toContain('Earlier rounds');
+  press(root, 'Preview context', 'Dusk Helm');
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(4);
-  expect(root.querySelectorAll('[data-game-name]')).toHaveLength(0);
+  expect(root.querySelectorAll('[aria-label="Requests"] h3')).toHaveLength(0);
   const gameQuestions = [...root.querySelectorAll('.task-question')].map((item) => item.textContent.trim());
-  expect([...root.querySelector('[aria-label="World"]').querySelectorAll('.task-question')].map((item) => item.textContent.trim())).toEqual([
+  expect(gameQuestions).toEqual([
     'Which bend reads better?',
     'Is the village square busy enough?',
+    'Does the knight read at a glance?',
+    'Glossier or flatter orbs for the UI kit?',
   ]);
-  expect(root.querySelector('[aria-label="Characters"] .task-question')?.textContent.trim()).toBe('Does the knight read at a glance?');
-  expect(root.querySelector('[aria-label="Screens"] .task-question')?.textContent.trim()).toBe('Glossier or flatter orbs for the UI kit?');
+  // The game scope lists its tasks; Past Tasks expands the finished ones.
+  const tasks = root.querySelector('[aria-label="Tasks"]');
+  expect(tasks.querySelectorAll('.task-line')).toHaveLength(5);
+  expect(tasks.querySelector('[aria-label="1 request"]')).not.toBeNull();
+  expect(tasks.textContent).not.toContain('Camp tents');
+  [...tasks.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Past Tasks').click();
+  const expanded = root.querySelector('[aria-label="Tasks"]');
+  expect(expanded.textContent).toContain('Camp tents');
+  expect(expanded.querySelectorAll('.task-line .pill.done')).toHaveLength(2);
 
-  press(root, 'Tasks scope', 'All games');
-  expect(root.textContent).toContain('Looks');
-  expect(root.textContent).toContain('Play');
-  const cards = [...root.querySelectorAll('[data-task-card]')];
-  expect(cards).toHaveLength(8);
-  expect(cards.every((card) => card.querySelector('[data-game-name]')?.textContent.trim())).toBe(true);
-  const gameByQuestion = Object.fromEntries(cards.map((card) => [
-    card.querySelector('.task-question').textContent.trim(),
-    card.querySelector('[data-game-name]').textContent.trim(),
-  ]));
-  for (const question of gameQuestions) expect(gameByQuestion[question]).toBe('Dusk Helm');
-  expect(gameByQuestion['Where should the character stand beside the board?']).toBe('Blobs VS Blocks');
-  expect(gameByQuestion['Which dungeon props should we add?']).toBe('Goblin Cellar');
-  expect(gameByQuestion['Do the scoreboard initials feel quick to enter?']).toBe('Goblin Cellar');
-  expect(gameByQuestion['Quick voice chat']).toBe('Blobs VS Blocks');
-  expect(root.querySelector('[aria-label="Looks"]').textContent).toContain('Which bend reads better?');
-  expect(root.querySelector('[aria-label="Play"]').textContent).toContain('Do the scoreboard initials feel quick to enter?');
-  expect(root.querySelector('[aria-label="Play"]').textContent).toContain('Quick voice chat');
+  press(root, 'Preview context', 'All games');
+  expect(root.querySelectorAll('[data-task-card]')).toHaveLength(8);
+  expect(root.querySelector('[aria-label="Requests"] h2 .cnt.req')?.textContent.trim()).toBe('8');
+  expect(root.querySelector('[aria-label="Tasks"]')).toBeNull();
+  // All games groups the requests under each game's name.
+  expect(gameGroups(root)).toEqual({
+    'Dusk Helm': gameQuestions,
+    'Blobs VS Blocks': ['Where should the character stand beside the board?', 'Quick voice chat'],
+    'Goblin Cellar': ['Which dungeon props should we add?', 'Do the scoreboard initials feel quick to enter?'],
+  });
   expect(root.textContent).not.toContain('Earlier rounds');
 });
 
 it('shows empty, loading and recoverable error examples in the selected scope', () => {
   const root = preview('AppTaskScopes.dc.html');
-  press(root, 'Tasks scope', 'Dusk Helm');
+  press(root, 'Preview context', 'Dusk Helm');
   press(root, 'Preview state', 'Empty');
   expect(root.textContent).toContain('No tasks for Dusk Helm');
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(0);
@@ -68,20 +90,20 @@ it('shows empty, loading and recoverable error examples in the selected scope', 
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('Could not load tasks');
   [...root.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Try again').click();
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(4);
-  expect(root.querySelector('[aria-label="Tasks scope"] [aria-pressed="true"]')?.textContent.trim()).toBe('Dusk Helm');
+  expect(root.querySelector('[aria-label="Preview context"] [aria-pressed="true"]')?.textContent.trim()).toBe('Dusk Helm');
 });
 
 it('keeps the selected scope and focus when the preview layout changes', () => {
   const root = preview('AppTaskScopes.dc.html', {}, document);
-  press(root, 'Tasks scope', 'All games');
+  press(root, 'Preview context', 'All games');
   expect(document.activeElement?.textContent.trim()).toBe('All games');
   press(root, 'Preview size', 'Desktop');
   expect(root.querySelector('[data-screen-layout="desktop"]')).not.toBeNull();
-  expect(root.querySelector('[aria-label="Tasks scope"] [aria-pressed="true"]')?.textContent.trim()).toBe('All games');
+  expect(root.querySelector('[aria-label="Preview context"] [aria-pressed="true"]')?.textContent.trim()).toBe('All games');
   expect(document.activeElement?.textContent.trim()).toBe('Desktop');
   press(root, 'Preview state', 'Empty');
   expect(root.textContent).toContain('No tasks across your games');
-  press(root, 'Tasks scope', 'This chat');
+  press(root, 'Preview context', 'This chat');
   expect(root.textContent).toContain('No tasks in this chat');
   press(root, 'Preview state', 'Error');
   [...root.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Try again').click();
@@ -90,30 +112,31 @@ it('keeps the selected scope and focus when the preview layout changes', () => {
 
 it('dismisses a task across scopes and restores it with undo', () => {
   const root = preview('AppTaskScopes.dc.html', {}, document);
-  press(root, 'Tasks scope', 'Dusk Helm');
+  press(root, 'Preview context', 'Dusk Helm');
   root.querySelector('button[aria-label="Dismiss: Which bend reads better?"]').click();
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(3);
   expect(document.activeElement?.textContent.trim()).toBe('Undo');
-  press(root, 'Tasks scope', 'This chat');
+  press(root, 'Preview context', 'This chat');
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(0);
-  expect(root.textContent).toContain('Earlier rounds');
+  expect(root.textContent).toContain('No tasks in this chat');
   root.querySelector('.task-toast button').click();
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(1);
   expect(document.activeElement?.textContent.trim()).toBe('This chat');
-  press(root, 'Tasks scope', 'All games');
+  press(root, 'Preview context', 'All games');
   expect(root.querySelectorAll('[data-task-card]')).toHaveLength(8);
+  expect(root.querySelector('[aria-label="Requests"] h2 .cnt.req')?.textContent.trim()).toBe('8');
 });
 
 it('opens the selected review and returns focus to its card', () => {
   const root = preview('AppTaskScopes.dc.html', {}, document);
-  press(root, 'Tasks scope', 'All games');
+  press(root, 'Preview context', 'All games');
   const label = 'Open review: Where should the character stand beside the board?, Blobs VS Blocks, Round 2';
   root.querySelector(`button[aria-label="${label}"]`).click();
   expect(root.querySelector('.review-detail h2')?.textContent.trim()).toBe('Where should the character stand beside the board?');
   expect(root.querySelector('.review-detail .sub')?.textContent.trim()).toBe('Blobs VS Blocks · Round 2');
   expect(document.activeElement).toBe(root.querySelector('.review-detail h2'));
   root.querySelector('button[aria-label="Back to tasks"]').click();
-  expect(root.querySelector('[aria-label="Tasks scope"] [aria-pressed="true"]')?.textContent.trim()).toBe('All games');
+  expect(root.querySelector('[aria-label="Preview context"] [aria-pressed="true"]')?.textContent.trim()).toBe('All games');
   expect(document.activeElement?.getAttribute('aria-label')).toBe(label);
 });
 

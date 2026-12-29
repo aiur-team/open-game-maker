@@ -2,6 +2,7 @@ import type { GameManifest } from '@ogm/contracts';
 import Phaser from 'phaser';
 
 import { installSdkRenderLoop } from './test-loop.js';
+import { LOOKS_REGISTRY_KEY } from '../looks/phaser.js';
 import type { RenderInfo, Runtime } from '../core/runtime.js';
 
 export interface PhaserGameOptions {
@@ -49,6 +50,7 @@ export async function createPhaserGame<D, S>(
     },
     scene: options.scenes,
     backgroundColor: '#161922',
+    callbacks: { preBoot: (booting) => booting.registry.set(LOOKS_REGISTRY_KEY, runtime.looks) },
   });
 
   await waitUntilReady(game);

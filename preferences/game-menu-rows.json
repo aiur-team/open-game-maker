@@ -1,0 +1,16 @@
+{
+  "id": "game-menu-rows",
+  "date": "2026-12-22",
+  "quote": "i dont think we need versions, releases, catalogue in game mode, from games list screen settings menu. use different icons for links. use standardized colored icons for these buttons like we have in OGM settings. dont need resources, ask for a change (since we have Edit). put join and invite half and half, make sign out always last",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3827#issuecomment-7961752069",
+  "scope": "role:ui",
+  "topic": "game-menu-rows",
+  "value": "coloured-icons-join-invite-half-sign-out-last",
+  "owner_ticket": 3827,
+  "compatible_with": ["one-menu-everywhere", "preserve-functional-controls"],
+  "check": {
+    "kind": "review-only",
+    "reason": "EditMenu, LoadingMenu and StudioMenu tests hold the rows and their order. Review the icon and colour of a new row."
+  },
+  "status": "active"
+}

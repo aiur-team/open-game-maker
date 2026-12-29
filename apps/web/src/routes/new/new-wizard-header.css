@@ -85,7 +85,9 @@
 .new-game-screen:has(.new-style-detail) .new-game-head > :not(.new-head-back) {
   display: none;
 }
-.new-game-screen:has(.new-style-detail) .new-head-back {
+/* board-shell.css gives Back no height so the grid can centre it; alone in this header it needs its own. */
+.new-game-screen.cat:has(.new-style-detail) > .top > .new-head-back {
+  height: 44px;
   padding-left: 0;
 }
 .new-logo-step {

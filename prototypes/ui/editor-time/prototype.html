@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Time while playing</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* Folded: Pause beside the button that opens the panel, one press in the moment. */
+.ev .playfold{position:absolute;z-index:5;display:flex;gap:8px}
+.ev .playfold .on,.ev .time .on{background:var(--gloss),var(--ink);color:var(--dark)}
+.ev .playhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px 8px 14px;flex:none}
+.ev .playhead .t{flex:1}
+.ev .time{display:flex;align-items:center;gap:6px;padding:0 12px 8px;flex:none}
+.ev .time .seg{flex:1;padding:2px}
+.ev .time .seg button{height:44px;font-size:16px}
+.ev .go{width:100%;border:0;color:var(--ink);text-align:left;padding-right:12px}
+.ev .go .n{flex:1;width:auto}
+.ev .go svg{color:var(--muted)}
+.ev .rp>.scr:first-child{padding-top:2px}
+.ev .moments .ab-track{min-height:52px;padding:4px 6px 4px 8px}
+.ev .moments button.ab-tmid{min-height:48px;justify-content:center}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=normal|paused|quarter|folded|folded-paused|moments. Step is there only while paused; Again only where the game can. */
+const paused = ['paused', 'folded-paused'].includes(state);
+const at = wide ? 'top:84px;right:16px' : upright ? 'top:76px;right:14px' : 'top:58px;right:10px';
+const pause = (shape) => `<button class="${shape}${paused ? ' on' : ''}" aria-label="${paused ? 'Go on' : 'Pause'}" aria-pressed="${paused}">${icon(paused ? 'play' : 'pause', 20)}</button>`;
+const folded = `<div class="playfold" style="${at}">${pause('orb')}<button class="orb" aria-label="Play settings">${icon('sliders', 22)}</button></div>`;
+const speed = state === 'quarter' ? '¼' : '1';
+const time = `<div class="time" role="group" aria-label="Time">${pause('gb round')}${paused ? round('step', 'One step') : ''}<div class="seg" role="group" aria-label="Speed">${[['¼', 'Quarter speed'], ['½', 'Half speed'], ['1', 'Full speed']].map(([sign, name]) => `<button aria-pressed="${sign === speed}" aria-label="${name}">${sign}</button>`).join('')}</div>${round('again', 'Again')}</div>`;
+const [hearts, taken] = hero();
+const goTo = `<button class="ctl go"><span class="n">Go to</span>${icon('right', 18)}</button>`;
+const head = `<div class="playhead"><span class="t"></span>${round(upright ? 'down' : 'right', 'Fold the play settings')}</div>`;
+const rows = list(hearts, taken, toggle("Can't die", true, { mark: 'safe' }), toggle('Enemies still', false, { mark: 'still' }), pair(button('Spawn'), button('Clear all')), goTo);
+
+/* The moments the game names. My game leads back. */
+const MOMENTS = ['My game', 'First goblins', 'Low on hearts', 'Chief at the gate', 'Boss floor', LONG ? 'Das letzte Stockwerk oben' : 'Treasure room'];
+const moment = (name, i) => `<div class="ab-track" aria-current="${i === 1}"><button class="ab-tmid"><span class="ab-tname">${name}</span></button></div>`;
+const moments = `<div class="scr"><div class="ab moments" style="height:auto;overflow:visible"><div class="ab-albums" style="padding:0 12px"><section class="mgrp mcard ab-album" aria-label="Go to"><div class="mpk ab-ahead"><span class="mt"><span class="h3">Go to</span></span>${round('close', 'Close the list')}</div>${MOMENTS.map(moment).join('')}</section></div></div></div>`;
+screen(
+  /^folded/.test(state)
+    ? { playing: true, over: folded }
+    : { playing: true, section: panel(state === 'moments' ? moments : head + time + rows, { playing: true, label: 'Play settings' }) },
+);
+</script>
+</body>
+</html>

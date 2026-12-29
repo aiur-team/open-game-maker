@@ -3,6 +3,7 @@
 This repository is one game; its root is the game root. Start with the `gm-core` skill (provided by the platform);
 it routes to the other `gm-*` skills and carries creator preferences. Run `gm prefs list` and `gm prefs check`.
 
+{{index}}
 ## Commands
 
 CI (`ci / required`) runs exactly these:

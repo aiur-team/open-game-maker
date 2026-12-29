@@ -28,7 +28,7 @@ play, scale with quality tiers, and prove it with numbers on a stress scenario.
 ## Fixed step, interpolated render
 
 The SDK runtime already steps simulation at a fixed 60 Hz (`FixedClock`, `STEP_MS`) and clamps a long frame to 50 ms
-(at most three catch-up steps, so a stall can never spiral). Keep it that way:
+(at most three catch-up steps, so a stall can never spiral; online rooms: see the reference below). Keep it that way:
 
 1. Game rules, movement, timers, cooldowns and hit-stop run in `runtime.onStep` and count ticks, never in
    `onFrame` with `dt`. The same inputs give the same game on every device, which `gm test` and replays rely on.
@@ -109,8 +109,8 @@ system in the stress frame, then the first hitch.
 - [references/loop-pool-warmup.md](references/loop-pool-warmup.md): fixed step with interpolation, pools, warm-up code.
 - [references/webkit-iphone.md](references/webkit-iphone.md): iPhone Safari limits, memory and context loss, sources.
 - gm-hd2d (tier behaviour of lighting, blur and particles), gm-vfx (effect caps), gm-game-feel (hit-stop in ticks).
-- On demand: `vendor/threejs/threejs-performance`, `vendor/threejs/threejs-textures`, `vendor/gamedev/physics-tuning`
-  (`references/timestep-and-ccd.md`), `vendor/phaser/particles`, `vendor/phaser/groups-and-containers`.
+- On demand: `gm-three/references/performance.md`, `gm-three/references/textures.md`, `vendor/gamedev/physics-tuning`
+  (`references/timestep-and-ccd.md`), `gm-phaser/references/particles.md`, `gm-phaser/references/groups-and-containers.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

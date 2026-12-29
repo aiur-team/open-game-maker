@@ -66,9 +66,6 @@ importers:
       '@gm/host':
         specifier: workspace:*
         version: link:../../packages/host
-      '@gm/pack-smallscaleint':
-        specifier: workspace:*
-        version: link:../../packages/pack-adapters/smallscaleint
       '@gm/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -352,6 +349,9 @@ importers:
 
   packages/core-release:
     dependencies:
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -415,13 +415,16 @@ importers:
       '@ogm/core-release':
         specifier: workspace:*
         version: link:../core-release
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       liquidjs:
         specifier: 10.30.1
         version: 10.30.1
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   packages/gm-cli:
     dependencies:
@@ -437,9 +440,6 @@ importers:
       '@gm/host':
         specifier: workspace:*
         version: link:../host
-      '@gm/pack-smallscaleint':
-        specifier: workspace:*
-        version: link:../pack-adapters/smallscaleint
       '@gm/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -625,6 +625,8 @@ importers:
         specifier: 27.4.0
         version: 27.4.0(@noble/hashes@2.4.0)
 
+  packages/multiplayer: {}
+
   packages/pack-adapters/kaykit:
     dependencies:
       '@gm/sdk':
@@ -699,12 +701,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@playwright/test':
-        specifier: 1.64.1
-        version: 1.64.1
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
       phaser:
         specifier: 4.2.1
         version: 4.2.1
@@ -1013,6 +1009,9 @@ importers:
       octokit:
         specifier: 5.0.5
         version: 5.0.5
+      tar:
+        specifier: 7.5.22
+        version: 7.5.22
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1283,9 +1282,9 @@ importers:
 
   skills/gm-map-inspiration:
     devDependencies:
-      '@gm/pack-smallscaleint':
+      '@gm/sdk':
         specifier: workspace:*
-        version: link:../../packages/pack-adapters/smallscaleint
+        version: link:../../packages/sdk
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -1565,6 +1564,9 @@ importers:
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 

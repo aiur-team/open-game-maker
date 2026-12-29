@@ -19,7 +19,13 @@ import { EditorIcon } from '../../shell';
 import './sound.css';
 
 /** A track in a slot. Two slots may play the same one, so its `id` here is the row's own. */
-export type SoundRow = AssetBrowserItem & { asset: string };
+export type SoundRow = AssetBrowserItem & {
+  asset: string;
+  /** The game plays it now. */
+  live?: boolean;
+  /** The running build has no file for it. */
+  waits?: boolean;
+};
 
 type Player = { playback?: TrackPlayback; toggle(row: AssetBrowserItem): void };
 
@@ -112,7 +118,8 @@ function Track({ row, player, children }: { row: SoundRow; player: Player; child
   return (
     <GlassEditorTrack
       name={row.name}
-      current={playing}
+      current={playing || row.live}
+      dimmed={row.waits && !row.live}
       art={
         row.audio?.src ? (
           <GlassBoardButton
@@ -123,14 +130,31 @@ function Track({ row, player, children }: { row: SoundRow; player: Player; child
           >
             {art}
             <span className="pp">
-              {playing ? <CatalogueIcon name="pause" size={20} /> : <EditorIcon name="play" size={20} />}
+              {playing ? (
+                <CatalogueIcon name="pause" size={20} />
+              ) : row.live ? (
+                <span className="live" role="img" aria-label="Playing in the game">
+                  <EditorIcon name="bars" size={24} stroke={2.4} />
+                </span>
+              ) : (
+                <EditorIcon name="play" size={20} />
+              )}
             </span>
           </GlassBoardButton>
         ) : (
           <span className="ab-art">{art}</span>
         )
       }
-      action={children}
+      action={
+        <>
+          {row.waits ? (
+            <span className="wait" role="img" aria-label="In the next version">
+              <EditorIcon name="clock" size={20} />
+            </span>
+          ) : null}
+          {children}
+        </>
+      }
     >
       <TrackWaveform item={row} playback={playback} loadWaveform={catalogueWaveform} className="ab-twave" />
       <span className="ab-tsub">

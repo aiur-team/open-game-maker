@@ -190,13 +190,8 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       });
   }, [addMessage, frozen, jobId, queued, queueError, status, transport]);
 
-  // Keep stream order when multiple messages share a timestamp.
-  const orderedMessages = useMemo(
-    () => [...messages].sort((first, second) => Date.parse(first.at) - Date.parse(second.at)),
-    [messages],
-  );
-  const transcript = useMemo(() => orderedMessages.flatMap(scopeTurn), [orderedMessages]);
-  const lastActor = orderedMessages.filter((message) => message.actor !== 'system').at(-1)?.actor;
+  const transcript = useMemo(() => messages.flatMap(scopeTurn), [messages]);
+  const lastActor = messages.filter((message) => message.actor !== 'system').at(-1)?.actor;
   const thinking =
     !frozen &&
     !queueError &&

@@ -57,6 +57,22 @@ it('gives the actions without an on-screen button the free buttons, only in a se
   expect(bindControlSet({ set: menu, actions, profile: profileById('steam-deck') }).actions).toEqual(menuActions);
 });
 
+it('puts a button of the diamond where the screen shows it, whatever the declared order', () => {
+  const actions = { move: 'stick', shoot: 'button', bomb: 'button', dash: 'button', spin: 'button' } as const;
+  const buttons: HostControlSet['buttons'] = [
+    { ...button('shoot'), slot: 'bottom' },
+    { ...button('bomb'), slot: 'right' },
+    { ...button('dash') },
+    { ...button('spin'), slot: 'top' },
+  ];
+  const set: HostControlSet = { layout: 'stick', stick: 'move', buttonLayout: 'diamond', buttons };
+  const pad = { move: 'leftStick', shoot: 'south', bomb: 'east', dash: 'west', spin: 'north' };
+  expect(bindControlSet({ set, actions, profile: profileById('steam-deck') }).mapping).toEqual(pad);
+  /* A player's own choice still wins, and the button it takes is not given twice. */
+  const chosen = bindControlSet({ set, actions, profile: profileById('steam-deck'), explicit: { dash: 'east' } });
+  expect(chosen.mapping).toEqual({ ...pad, dash: 'east', bomb: 'west' });
+});
+
 it('keeps an explicit position and assigns the remaining actions without double-binding', () => {
   const bound = bindControlSet({ set: menu, actions: menuActions, profile: miyoo, explicit: { cancel: 'east' } });
   expect(bound.mapping).toEqual({ move: 'leftStick', cancel: 'east', ok: 'south' });

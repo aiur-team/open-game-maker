@@ -68,6 +68,24 @@ it('takes it at the start from the closed Menu button, where Restart leaves it, 
   expect(focusGame).toHaveBeenCalledOnce();
 });
 
+it('takes it from the closed Menu button when a window that lay over the game leaves it there', () => {
+  const menu = add('<button aria-controls="studio-menu-panel" aria-expanded="false">Menu</button>');
+  const cover = add('<section role="dialog"><button>Close</button></section>');
+  plays();
+  cover.querySelector('button')!.focus();
+  later();
+  menu.focus();
+  later();
+  expect(focusGame).not.toHaveBeenCalled();
+  cover.remove();
+  later();
+  expect(focusGame).toHaveBeenCalledOnce();
+  // Somebody who goes to the button later keeps it.
+  menu.focus();
+  later();
+  expect(focusGame).toHaveBeenCalledOnce();
+});
+
 it.each([
   ['a text field', '<input />'],
   ['the message box of the chat', '<div contenteditable="true" tabindex="0"></div>'],

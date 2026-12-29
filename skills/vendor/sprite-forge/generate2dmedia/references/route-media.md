@@ -36,7 +36,7 @@ lists providers (and, if wanted, local routes) to try before the rest, which kee
 `--route auto` (default) walks the order. `--route api` or `--route local` keeps one group;
 `openai`, `gemini`, `xai`, `byteplus`, `fal`, `codex-cli`, `grok-cli` or `grok-acp` names one route,
 and `fal:<endpoint-id>` one fal.ai model. Image-only `--route broker` explicitly sends the request
-to the host mock broker; it is never part of automatic routing, accepts at most 8 references, and
+to the host mock broker; it is never part of automatic routing, accepts at most 4 references, and
 supports native 1:1, 4:3, 3:2, 16:9, 9:16 and 9:19.5 aspects. The default square size maps to 1:1;
 `auto` maps to 9:16. The broker reports no price estimate and refuses `--budget-usd`, `--max-calls`, and a set
 `FORGE_MAX_PAID_REQUESTS` cap because it cannot enforce or record them. Every API route is checked against its model's record in
@@ -77,7 +77,7 @@ python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/run.txt 
 | Option | Meaning |
 |---|---|
 | `--prompt-file` | UTF-8 prompt the agent wrote. Local routes take the size and every instruction from it |
-| `--reference` | image: repeatable, in the order the prompt names them (broker and Codex 8, OpenAI 16, Gemini 14, BytePlus 10, xAI 5, Grok one-shot 1; fal.ai image models need at least one); video: the first frame (the approved still) |
+| `--reference` | image: repeatable, in the order the prompt names them (broker 4, Codex 8, OpenAI 16, Gemini 14, BytePlus 10, xAI 5, Grok one-shot 1; fal.ai image models need at least one); video: the first frame (the approved still) |
 | `--size` | image: `WIDTHxHEIGHT` or `auto` (default `1024x1024`); each provider gets its own form (OpenAI `size`, Gemini aspect ratio and `1K`/`2K`/`4K`, xAI aspect ratio and `1k`/`2k`, Seedream `WxH`) |
 | `--transparent` | image: a native transparent background where the model has one (OpenAI GPT Image); elsewhere a note says to key the backdrop |
 | `--last-frame` | video: pins the end frame (same canvas as the first frame) where the route can; the result says `lastFrameUsed` |

@@ -20,6 +20,28 @@ type Report = (input: {
 /** The report route caps a report's text; the description comes first so the log is what gets cut. */
 export const REPORT_TEXT_MAX = 2000;
 
+const BUG_TITLE_WORDS = 6;
+const BUG_TITLE_MAX = 60;
+
+/** A short (~6-word) title straight from the player's words, before any model or worker answers. */
+export function bugReportTitle(text: string): string {
+  const clean = text
+    .replace(/^\s*(?:bug|issue)\s*:\s*/iu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  if (!clean) return 'Bug report';
+  const first = clean.split(/[.!?\n]/u)[0]?.trim() || clean;
+  const picked = first
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, BUG_TITLE_WORDS)
+    .join(' ')
+    .replace(/[,;:\-–—]+$/u, '')
+    .trim();
+  if (!picked) return 'Bug report';
+  return picked.length <= BUG_TITLE_MAX ? picked : `${picked.slice(0, BUG_TITLE_MAX - 1).trimEnd()}…`;
+}
+
 /** Keep generated diagnostics recognizable when a long description fills the report. */
 export function boundedReportText(text: string, log: string, snapshotLink?: string): string {
   const snapshot = snapshotLink ? `Snapshot: ${snapshotLink}` : '';
@@ -35,10 +57,11 @@ export function boundedReportText(text: string, log: string, snapshotLink?: stri
 }
 
 /**
- * Files a bug from the play menu (#1326). The owner's becomes a fix request with an agent they can keep talking to:
- * its `edit:` key makes the bug the conversation's first message, and one key per bug lets a retry after a lost
- * response land on the same job. Anyone else's goes to the report route, whose repair job they cannot open, so it
- * offers no conversation. Production keeps every report and has no agents, so nobody gets a conversation there (#3723).
+ * Files a bug from the play menu (#1326). From somebody who may edit the game (#1802) it becomes a fix request with an
+ * agent they can keep talking to: its `edit:` key makes the bug the conversation's first message, and one key per bug
+ * lets a retry after a lost response land on the same job. Anyone else's goes to the report route and waits for the
+ * owner's approval, so it offers no conversation. Production keeps every report and has no agents, so nobody gets a
+ * conversation there (#3723).
  */
 export async function fileBug(
   deps: { admit: Admit; report: Report },
@@ -69,12 +92,11 @@ export async function fileBug(
   bug.signal?.throwIfAborted();
   if (target.owner && !(report && typeof report === 'object' && 'storedOnly' in report)) {
     const request = editJobRequest(target, bug.text, 'now', `edit:bug-${bug.attempt}`);
-    const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
     const result = await deps.admit({
       ...request,
       plan: {
         ...request.plan,
-        title: line.length > 120 ? `${line.slice(0, 119)}…` : line,
+        title: bugReportTitle(bug.text),
         // Two parts: the chat's first message is the player's words alone, and the log goes to it as a file.
         scope: { included: [bug.text, `${REPORT_LOG_PREFIX}${log}`.slice(0, 4000)], excluded: [] },
       },

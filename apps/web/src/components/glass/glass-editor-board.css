@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from
    docs/design/ux-canvas/project/: editor-v2.css (layout), glass.css 145-148 (.res) and 199-202 (.picks .pick).
@@ -112,12 +113,6 @@
   height: 26px;
   object-fit: contain;
 }
-.ev .res .sep {
-  width: 1px;
-  height: 18px;
-  background: var(--rule);
-  margin: 0 3px;
-}
 
 /* On a phone narrower than the boards' 390px the first row closes up, so Menu never covers Resources. */
 @container (max-width: 389px) {
@@ -130,9 +125,6 @@
   .ev .res {
     gap: 2px;
     padding: 0 8px 0 6px;
-  }
-  .ev .res .sep {
-    margin: 0 2px;
   }
 }
 
@@ -272,6 +264,11 @@
   color: var(--dark);
   box-shadow: var(--editor-art-7);
 }
+/* Folded while each tap adds or takes away (prototypes/ui/editor-select-many, "folded"). */
+.ev .orb.adding {
+  color: var(--dark);
+  background: var(--gloss), var(--ink);
+}
 .ev .tools .navx {
   width: 42px;
   height: 36px;
@@ -379,6 +376,20 @@
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
+/* While it shows, the game's touch controls end above it (packages/host overlay-style.ts). They keep the safe area. */
+.edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
+  --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
+}
+/* The game ends above it too, so the bar covers none of the game's own buttons (issue 4271), in Edit as in Play so that
+   nothing moves between them. Its touch controls stay where they were: they add the safe area themselves, and still take
+   touches only on themselves. A framed game already stands clear of the bar. */
+.edit-workspace:has(> .ogm-board.ev:not([data-framed])):has(> .library-composer) {
+  --edit-game-height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+}
+.edit-workspace:has(> .ogm-board.ev:not([data-framed])):has(> .library-composer) .game-frame {
+  height: var(--edit-game-height);
+  --ogm-controls-bottom: calc(-1 * var(--safe-b));
+}
 /* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
   --ogm-component-rim: var(--board-rim);
@@ -393,17 +404,12 @@
     --aiur-composer-text-size: 16px;
   }
 }
-/* ChatA.dc.html's .chat-head, over the messages. It starts 13px down there (.chat-grab); the handle here is 22px. */
-.edit-workspace-chat > .chat-head {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  margin-top: -9px;
-  padding: 8px 12px 8px 18px;
+/* The open conversation is ABChat.dc.html's sheet across an upright phone, 250px down it. A phone too short for that
+   keeps the height every editor chat has. Elsewhere it takes the right panel's place, on the side where a task's own
+   chat opens. */
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait']) {
+  --edit-chat-sheet: clamp(min(70cqh, 560px), 100cqh - var(--safe-t) - 250px, 640px);
 }
-
-/* The open conversation is ChatA's sheet across an upright phone. Elsewhere it takes the right panel's place, on the
-   side where a task's own chat opens. */
 .edit-workspace:has(> .ogm-board.ev) > .edit-workspace-chat:not(.library-composer, .ticket-chat) {
   width: 100%;
 }

@@ -46,8 +46,8 @@ Samples go through the media broker, the same route as image mocks:
 - Cooldowns stop chatter: per character about 4 s, per trigger about 8 s; at most
   one line at a time, a new line only interrupts for a higher priority (win, boss, death).
 - Only the local player's character speaks aloud in multiplayer by default; others are captions.
-- Duck music under every line (`gm-audio`, mix-levels: -6 dB, 150 ms down, 400–600 ms back) for exactly the clip's
-  measured length (ffprobe).
+- Duck music under every line for exactly the clip's measured length (ffprobe); depth and times are in `gm-audio`
+  [mix levels](../gm-audio/references/mix-levels.md#ducking-and-dips).
 
 ## Captions
 

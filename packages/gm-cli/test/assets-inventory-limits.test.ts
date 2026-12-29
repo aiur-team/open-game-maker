@@ -49,7 +49,7 @@ it('rejects an oversized sparse inventory before reading it', async () => {
     return original.apply(this, args);
   });
   try {
-    await expect(checkedGameInventory(game, null)).rejects.toThrow(/80 MiB/i);
+    await expect(checkedGameInventory(game, null)).rejects.toThrow(/25 MiB/i);
     expect(unboundedReads).toBe(0);
   } finally {
     spy.mockRestore();
@@ -59,7 +59,7 @@ it('rejects an oversized sparse inventory before reading it', async () => {
 it('refuses to copy an oversized sparse inventory into the trusted snapshot', () => {
   const { game } = oversizedInventory();
   const destination = tempDir('gm-inventory-stage-');
-  expect(() => stagePublishMetadata(game, destination, [LIBRARY_INVENTORY_FILE], true)).toThrow(/80 MiB/i);
+  expect(() => stagePublishMetadata(game, destination, [LIBRARY_INVENTORY_FILE], true)).toThrow(/25 MiB/i);
   expect(existsSync(join(destination, LIBRARY_INVENTORY_FILE))).toBe(false);
 });
 
@@ -81,7 +81,7 @@ it('stops at the limit when the file grows after its initial size check', async 
     return info;
   });
   try {
-    await expect(readInventoryText(path)).rejects.toThrow(/80 MiB/i);
+    await expect(readInventoryText(path)).rejects.toThrow(/25 MiB/i);
   } finally {
     spy.mockRestore();
   }
@@ -122,7 +122,7 @@ it('removes the partial copy when the source grows past the limit', () => {
   });
   syncBuiltinESMExports();
   try {
-    expect(() => stagePublishMetadata(game, destination, [LIBRARY_INVENTORY_FILE], true)).toThrow(/80 MiB/i);
+    expect(() => stagePublishMetadata(game, destination, [LIBRARY_INVENTORY_FILE], true)).toThrow(/25 MiB/i);
     expect(readdirSync(destination)).toEqual([]);
   } finally {
     spy.mockRestore();

@@ -6,13 +6,14 @@ icons it shows in its own HUD. Layout of prompts on screen (bottom centre, clear
 ## Control sets and icons
 
 - Each `inputs.controls` set lists at most five buttons in display order; each button names its `action`, an `icon`
-  from the contract's shared set, a spoken `label` and `tap` or `hold`. Put the most-used action first: the host draws it
-  largest (64 px; the rest 44 px). `inputs.touchGroups` splits gameplay buttons between the left and right edges.
+  from the contract's shared set, a spoken `label` and `tap` or `hold`. Use the standard
+  diamond, the main action at the bottom; `primary: true` draws it larger. (`inputs.touchGroups`, buttons at
+  both edges, is only read when no set is declared.)
 - Pick the icon that means the action (`attack`, `block`, `roll`, `jump`, `use`, `talk`, `cast`, `potion`, `map`,
   `inventory`, `confirm`, `back`, `left`, `right`, `swap`, `rotate-cw`, `hard-drop` ...). When none fits, use `action` and file a core
   ticket for a new shared icon; never draw one in the game.
-- Switch sets by context, not by screen only: `host.controls?.set({ layout: 'talk' })` near an NPC, back to
-  `'gameplay'` when the context ends. A set change sends `cancelPending`; release held state on it.
+- Keep one layout (`gm-controls`): near a person the same `use` button talks, so no set changes. Switch only between the
+  gameplay and the menu set. A set change sends `cancelPending`; release held state on it.
 
 ## Prompts in the game's HUD
 

@@ -1,6 +1,10 @@
 import type { AssetRequestOptions, AssetResult } from './asset-client.js';
+import type { ReportBytes } from './asset-opening.js';
 import { withoutCacheWarmup } from './frame-cache-plan.js';
 import { verifyIntegrity } from './module-source.js';
+
+/** Who hears about the bytes of a request, by its abort signal. */
+export type ProgressCallbacks = WeakMap<AbortSignal, ReportBytes>;
 
 type AssetReader = { request(path: string, options: AssetRequestOptions): Promise<AssetResult> };
 
@@ -30,7 +34,7 @@ export function createAssetFetch(
   buildId: string,
   client: AssetReader,
   otherFetch: typeof fetch = globalThis.fetch.bind(globalThis),
-  progressCallbacks?: WeakMap<AbortSignal, () => void>,
+  progressCallbacks?: ProgressCallbacks,
 ): typeof fetch {
   const root = new URL(rootUrl);
   if (
@@ -70,7 +74,7 @@ export function createAssetFetch(
           method,
           ...(range !== null ? { range } : {}),
           signal: request.signal,
-          ...(onProgress ? { onProgress, onQueueProgress: onProgress } : {}),
+          ...(onProgress ? { onProgress, onQueueProgress: () => onProgress() } : {}),
         })
         .then(resolve, reject)
         .finally(() => request.signal.removeEventListener('abort', abort));

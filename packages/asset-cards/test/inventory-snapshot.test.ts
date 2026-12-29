@@ -30,6 +30,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...original, readFile: vi.fn(original.readFile), lstat: vi.fn(original.lstat) };
 });
 
+const used = 't1:example/asset@1';
+/** The inventory of a game that uses the example pack. */
+const snapshotOf = (root: string, ...others: string[]) =>
+  createLibraryInventory(root, [], { assetIds: [used, ...others] });
+
 function library(): string {
   const root = mkdtempSync(join(tmpdir(), 'inventory-snapshot-'));
   const pack = join(root, 'packs', 'example');
@@ -50,7 +55,7 @@ function library(): string {
 describe('portable library inventory', () => {
   it('issues an immutable host proof scoped to the checked inventory checksum', async () => {
     const root = library();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     const proof = await verifyLibraryInventory(root, inventory);
     expect(isInventoryHostVerification(proof, inventory.sha256)).toBe(true);
     expect(isInventoryHostVerification(proof, hash('different'))).toBe(false);
@@ -62,7 +67,7 @@ describe('portable library inventory', () => {
   });
 
   it('finds library hashes offline and refuses a snapshot whose checksum drifted', async () => {
-    const text = await createLibraryInventory(library(), []);
+    const text = await snapshotOf(library());
     const inventory = parseLibraryInventory(text);
     expect(Buffer.from(inventory.hashes, 'base64').length).toBe(32);
     expect(inventoryMatches(inventory, new Set([hash('fixture'), hash('other')]), [])).toEqual(
@@ -76,18 +81,17 @@ describe('portable library inventory', () => {
     }).toThrow();
   });
 
-  it('rejects a pack missing from the catalogue even if it has no pack metadata', async () => {
+  it('rejects a used pack that the catalogue no longer lists', async () => {
     const root = library();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     await verifyLibraryInventory(root, inventory);
-    mkdirSync(join(root, 'packs', 'missing', '1', 'extracted'), { recursive: true });
-    writeFileSync(join(root, 'packs', 'missing', '1', 'extracted', 'new.txt'), 'not catalogued');
-    await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/inventory mismatch/i);
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+    await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/inventory mismatch.*: example$/iu);
   });
 
   it('invalidates a warm cache after a same-size nested file changes and checks again when fresh', async () => {
     const root = library();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     await verifyLibraryInventory(root, inventory);
     await verifyLibraryInventory(root, inventory, { fresh: true });
     writeFileSync(join(root, 'packs', 'example', '1', 'extracted', 'asset.txt'), 'changed');
@@ -98,7 +102,7 @@ describe('portable library inventory', () => {
 
   it('revalidates live file and directory metadata for fresh checks without rebuilding cards', async () => {
     const root = library();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     await verifyLibraryInventory(root, inventory);
     const spy = vi.mocked(fsPromises.readFile);
     spy.mockClear();
@@ -112,7 +116,7 @@ describe('portable library inventory', () => {
 
   it.each(['directory', 'file'] as const)('refuses a %s changed immediately after its first stat', async (kind) => {
     const root = library();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     const folder = join(root, 'packs', 'example', '1', 'extracted');
     const file = join(folder, 'asset.txt');
     const target = kind === 'directory' ? folder : file;
@@ -137,7 +141,6 @@ describe('portable library inventory', () => {
 });
 
 describe('packs the game does not use', () => {
-  const used = 't1:example/asset@1';
   /** A second pack whose manifest no longer fits its file, and a part-finished import beside it. */
   function withDamagedPack(): string {
     const root = library();
@@ -161,22 +164,13 @@ describe('packs the game does not use', () => {
     return root;
   }
 
-  it('does not block making the inventory, which still counts their files', async () => {
+  it('does not block making or verifying the inventory, which says nothing about their files', async () => {
     const root = withDamagedPack();
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, [], { assetIds: [used] }));
+    mkdirSync(join(root, 'packs', 'uncatalogued'));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     const hashes = new Set([hash('edited after intake'), hash('half imported')]);
-    expect(inventoryMatches(inventory, hashes)).toEqual(hashes);
-    /* Verification stays strict about the whole library, warm cache or not. */
-    await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/: damaged$/u);
-  });
-
-  it('verifies past an uncatalogued dot folder, and names any other uncatalogued folder', async () => {
-    const root = library();
-    mkdirSync(join(root, 'packs', '.other.part'));
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    expect(inventoryMatches(inventory, hashes)).toEqual(new Set());
     await expect(verifyLibraryInventory(root, inventory, { fresh: true })).resolves.toBeDefined();
-    mkdirSync(join(root, 'packs', 'omitted'));
-    await expect(verifyLibraryInventory(root, inventory, { fresh: true })).rejects.toThrow(/: omitted$/u);
   });
 
   it('names a damaged pack the game does use, even with a cached snapshot', async () => {
@@ -204,7 +198,7 @@ describe('portable inventory matching', () => {
     card.source.content_hash = `sha256:${cardOnly}`;
     writeFileSync(join(cards, 'item.card.json'), JSON.stringify(card));
     writeFileSync(join(cards, '.indexignore'), '');
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     expect(inventoryMatches(inventory, new Set([cardOnly]))).toEqual(new Set([cardOnly]));
   });
 
@@ -214,7 +208,7 @@ describe('portable inventory matching', () => {
     mkdirSync(cards, { recursive: true });
     writeFileSync(join(cards, '.indexignore'), '');
     writeFileSync(join(cards, 'bad.card.json'), JSON.stringify({ source: { files: [{ sha256: 'invalid' }] } }));
-    await expect(createLibraryInventory(root, [])).rejects.toThrow(/inventory mismatch/i);
+    await expect(snapshotOf(root)).rejects.toThrow(/inventory mismatch/i);
   });
 
   it('does not exempt Atlas IDs placed in another pack', async () => {
@@ -232,41 +226,27 @@ describe('portable inventory matching', () => {
     card.source.files[0].sha256 = `sha256:${copied}`;
     card.source.content_hash = `sha256:${copied}`;
     writeFileSync(join(cards, 'copy.card.json'), JSON.stringify(card));
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     const asset = { id, path: 'sprites/0.png', sha256: copied } as LockEntry;
     expect(inventoryMatches(inventory, new Set([copied]), [asset])).toEqual(new Set([copied]));
   });
 });
 
 describe('other library inventory sources', () => {
-  it('includes documented payload directories and detects a nested addition after caching', async () => {
+  it('includes variants of a used pack, and no folder that all packs share', async () => {
     const root = library();
-    for (const dir of ['audio-styles/moods', 'tools/tool/1', 'private/catalogue-thumbnails/taxonomy-v1']) {
+    const shared = ['audio-styles/moods', 'tools/tool/1', 'previews/aa', 'private/catalogue-thumbnails/taxonomy-v1'];
+    for (const dir of ['derived/example/red', ...shared]) {
       mkdirSync(join(root, dir), { recursive: true });
       writeFileSync(join(root, dir, 'asset.bin'), dir);
     }
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
-    const expected = new Set(
-      ['audio-styles/moods', 'tools/tool/1', 'private/catalogue-thumbnails/taxonomy-v1'].map(hash),
+    const inventory = parseLibraryInventory(await snapshotOf(root));
+    expect(inventoryMatches(inventory, new Set(['derived/example/red', ...shared].map(hash)))).toEqual(
+      new Set([hash('derived/example/red')]),
     );
-    expect(inventoryMatches(inventory, expected)).toEqual(expected);
     await verifyLibraryInventory(root, inventory);
-    writeFileSync(join(root, 'audio-styles/moods/new.mp3'), 'new montage');
+    writeFileSync(join(root, 'derived/example/red/new.bin'), 'new variant');
     await expect(verifyLibraryInventory(root, inventory, { fresh: true })).rejects.toThrow(/inventory mismatch/i);
-  });
-
-  it('tracks the blocklist feed without treating its transient cache as inventory', async () => {
-    const root = library();
-    const folder = join(root, 'private', 'blocklist');
-    mkdirSync(folder, { recursive: true });
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
-    writeFileSync(join(folder, 'cache.json'), '{"transient":true}');
-    await expect(verifyLibraryInventory(root, inventory)).resolves.toBeDefined();
-    const blocked = hash('blocklist-only');
-    writeFileSync(join(folder, 'redistribution-none.txt'), `${blocked}  14  private/file.png\n`);
-    await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/inventory mismatch/i);
-    const updated = parseLibraryInventory(await createLibraryInventory(root, []));
-    expect(inventoryMatches(updated, new Set([blocked]))).toEqual(new Set([blocked]));
   });
 
   it('does not serialize sensitive library filenames and still detects drift', async () => {
@@ -286,7 +266,7 @@ describe('other library inventory sources', () => {
       join(root, 'packs', 'example', '1', 'hash-manifest.txt'),
       `${hash('fixture')}  7  asset.txt\n${hash('private filename')}  16  ${secret}.txt\n`,
     );
-    const text = await createLibraryInventory(root, []);
+    const text = await snapshotOf(root);
     expect(text).not.toContain(secret);
     const inventory = parseLibraryInventory(text);
     await verifyLibraryInventory(root, inventory);
@@ -294,11 +274,15 @@ describe('other library inventory sources', () => {
     await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/inventory mismatch/i);
   });
 
-  it('includes hashes recorded only in a private manifest', async () => {
+  it('includes hashes recorded only in the private manifest a used pack names', async () => {
     const root = library();
     mkdirSync(join(root, 'private', 'hash-manifests'), { recursive: true });
     writeFileSync(join(root, 'private', 'hash-manifests', 'collection.txt'), `${hash('absent')}  6  old.png\n`);
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    writeFileSync(
+      join(root, 'packs', 'example', 'collection.card.json'),
+      JSON.stringify({ collection_info: { hash_manifest: 'private/hash-manifests/collection.txt' } }),
+    );
+    const inventory = parseLibraryInventory(await snapshotOf(root));
     expect(inventoryMatches(inventory, new Set([hash('absent')]))).toEqual(new Set([hash('absent')]));
   });
 });
@@ -327,14 +311,14 @@ describe('Atlas inventory matching', () => {
     writeFileSync(join(pack, '1.4m', 'hash-manifest.txt'), `${hash('atlas')}  5  rendered/0.png\n`);
     const asset = { id: `t1:${id}/sprites/0@1.4m`, path: 'sprites/0.png', sha256: hash('atlas') } as LockEntry;
     const wanted = new Set([asset.sha256]);
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root, `t1:${id}/sprites/0@1.4m`));
     expect(inventoryMatches(inventory, wanted, [asset])).toEqual(new Set());
     expect(
       libraryHashStatus(verifyInventoryHashes(inventory, wanted, new Set([5]), [asset]), asset.sha256, asset.id, 5),
     ).toBe('safe');
     writeFileSync(join(root, 'packs', 'example', '1', 'extracted', 'asset.txt'), 'atlas');
     writeFileSync(join(root, 'packs', 'example', '1', 'hash-manifest.txt'), `${hash('atlas')}  5  asset.txt\n`);
-    const duplicate = parseLibraryInventory(await createLibraryInventory(root, []));
+    const duplicate = parseLibraryInventory(await snapshotOf(root, `t1:${id}/sprites/0@1.4m`));
     expect(inventoryMatches(duplicate, wanted, [asset])).toEqual(wanted);
   });
 
@@ -359,7 +343,7 @@ describe('Atlas inventory matching', () => {
     );
     writeFileSync(join(pack, '1.4m', 'extracted', 'source.dat'), 'source');
     writeFileSync(join(pack, '1.4m', 'extracted', 'rendered', '0.png'), 'generated');
-    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    const inventory = parseLibraryInventory(await snapshotOf(root, `t1:${id}/sprites/0@1.4m`));
     const asset = { id: `t1:${id}/sprites/0@1.4m`, path: 'sprites/0.png', sha256: hash('generated') } as LockEntry;
     expect(inventoryMatches(inventory, new Set([asset.sha256]), [asset])).toEqual(new Set());
     expect(inventoryMatches(inventory, new Set([asset.sha256]), [])).toEqual(new Set([asset.sha256]));
@@ -381,6 +365,6 @@ describe('inventory source rights', () => {
   });
 
   it('reports an inventory larger than the commit boundary', () => {
-    expect(() => parseLibraryInventory(' '.repeat(80 * 1024 * 1024 + 1))).toThrow(/80 MiB/);
+    expect(() => parseLibraryInventory(' '.repeat(25 * 1024 * 1024 + 1))).toThrow(/25 MiB/);
   });
 });

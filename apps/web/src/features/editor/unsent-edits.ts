@@ -5,7 +5,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { holdToast, pushToast } from '../../lib/notify/slice';
-import type { DesignSnapshot, TransactionPostResult } from './api';
+import type { DesignSnapshot, TransactionBody, TransactionPostResult } from './api';
 import { replayChecked } from './asset-selection';
 import type { EditorSessionOptions, EditorSessionState } from './session';
 import { inverseIntent } from './session-history';
@@ -20,6 +20,9 @@ const LONGEST_PAUSE_MS = 5_000;
 const ERRORS_TO_REFUSE = 8;
 /** Signed out, not allowed any more, or the game or the branch is gone. */
 const ALL_OVER = [401, 403, 404];
+const ASSET_POST_MS = 120_000;
+
+const NOT_SAVED_YET = 'Not saved yet';
 
 /** An edit that the screen shows and the server has not confirmed. */
 export type UnsentEdit = {
@@ -38,7 +41,7 @@ export type UnsentEdit = {
 
 type Session = {
   store: StoreApi<EditorSessionState>;
-  options: Pick<EditorSessionOptions, 'api' | 'leaseToken' | 'retryDelayMs'>;
+  options: Pick<EditorSessionOptions, 'api' | 'leaseToken' | 'retryDelayMs' | 'keep'>;
   isActive(): boolean;
   /**
    * Every try names the revision the edit was made on, the newest one if none is given. Only one change can follow a
@@ -63,11 +66,15 @@ export class UnsentEdits {
   private line: UnsentEdit[] = [];
   /** The saved design, which the first edit in line was made on. */
   private saved: DesignDoc | undefined;
+  /** The revision of `saved`: what somebody else has saved after it is not on the screen. */
+  private rev = 0;
   /** Somebody else has changed the saved design. */
   private behind = false;
   /** The last revision that the stream has brought. */
   private heard = 0;
   private sending = false;
+  /** The browser has the edits in line too, for the case that this page ends. */
+  isKept = false;
   /** Tries without an answer since the last one. */
   private misses = 0;
   private listeners: ((isSettled: boolean) => void)[] = [];
@@ -87,26 +94,41 @@ export class UnsentEdits {
     return new Promise((resolve) => this.listeners.push(resolve));
   }
 
-  add(edit: UnsentEdit, saved: DesignDoc, behind = false): void {
-    if (this.line.length === 0) this.saved = saved;
+  add(edit: UnsentEdit, saved: DesignDoc, madeOn: number): void {
+    if (this.line.length === 0) {
+      this.saved = saved;
+      this.rev = madeOn;
+    }
     this.line.push(edit);
-    if (behind) this.behind = true;
+    if (madeOn < this.session.store.getState().headRev) this.behind = true;
     this.session.store.setState({ saved: 'retrying' });
+    this.keep();
     if (!this.sending) void this.send();
   }
 
   /**
-   * Editing has ended, and the edits in line are lost with it, as is one that did not get this far (`isLost`). A game
-   * that starts now must not show them.
+   * The editor closes: the edits in line wait in the browser for the next time, or else are lost with it, as is one that
+   * did not get this far (`isLost`). Once editing has ended (`isEnded`: taken over), nothing is sent afterwards.
    */
-  drop(isLost = false): void {
-    if (this.line.length > 0) {
-      const { logged } = this.line[0]!;
-      if (logged !== undefined) this.confirm(logged);
-      if (this.line.splice(0).length > 0) isLost = true;
-      this.session.store.setState({ doc: this.saved!, saved: 'saved' });
-      this.session.show(undefined, true);
+  drop(isLost = false, isEnded = false): void {
+    const { length } = this.line;
+    const { logged } = this.line[0] ?? {};
+    if (logged !== undefined) this.confirm(logged);
+    if (isEnded) this.forget();
+    else if (this.line.length > 0) this.keep();
+    if (this.line.splice(0).length > 0) {
+      if (this.isKept) {
+        /* The held notice says the same words, and would swallow this one. */
+        this.letGo();
+        pushToast(NOT_SAVED_YET);
+      } else {
+        /* A game that starts now must not show what is lost. */
+        isLost = true;
+        this.session.store.setState({ doc: this.saved!, saved: 'saved' });
+        this.session.show(undefined, true);
+      }
     }
+    if (length > 0) this.session.store.setState({ saved: 'saved' });
     if (isLost) pushToast('Not saved');
     this.behind = false;
     this.wake();
@@ -138,6 +160,17 @@ export class UnsentEdits {
     return snapshot;
   }
 
+  private keep(): void {
+    const edits = this.line.filter(({ logged }) => logged === undefined).map(withUndoCommands);
+    const { buildId } = this.session.store.getState();
+    this.isKept = this.session.options.keep?.({ rev: this.rev, buildId, edits }) ?? false;
+  }
+
+  private forget(): void {
+    this.session.options.keep?.({ rev: this.rev, buildId: '', edits: [] });
+    this.isKept = false;
+  }
+
   /** The saved design, once another tab has taken over: as soon as the server answers. */
   async newest(): Promise<DesignSnapshot | undefined> {
     for (this.misses = 0; this.session.isActive(); await this.pause()) {
@@ -157,7 +190,7 @@ export class UnsentEdits {
 
   private async send(): Promise<void> {
     this.sending = true;
-    this.letGo = sayNotSavedYet();
+    this.letGo = sayNotSavedYet(() => this.isKept);
     this.misses = 0;
     while (this.open && (this.line.length > 0 || this.behind)) {
       const isSaved = this.line[0]?.logged !== undefined;
@@ -234,18 +267,22 @@ export class UnsentEdits {
   private async catchUp(): Promise<boolean> {
     const { store, options } = this.session;
     const { getSnapshot, getTransactions } = options.api;
-    const { headRev, buildId } = store.getState();
+    const { buildId } = store.getState();
     this.behind = false;
     try {
-      const log = getTransactions ? await withDeadline(undefined, (signal) => getTransactions(headRev, signal)) : [];
-      const isSaved = log.some((transaction) => this.isFirst(transaction));
-      if (isSaved) this.confirm(headRev + 1);
-      if (isSaved && log.length === 1) return true;
+      const after = this.rev;
+      const log = getTransactions ? await withDeadline(undefined, (signal) => getTransactions(after, signal)) : [];
+      const own = log.findIndex((transaction) => this.isFirst(transaction));
+      if (own !== -1) this.confirm(log[own]!.rev);
+      if (own !== -1 && log.length === 1) return true;
       const snapshot = await withDeadline(undefined, (signal) => getSnapshot(signal));
       if (!this.open) return true;
       if (snapshot.rev < store.getState().headRev) throw new Error('This is an older design');
+      /* A change saved since the log was read is not in it, and must not be written over. */
+      if (getTransactions && snapshot.rev > after + log.length) throw new Error('This is a newer design');
       store.setState({ headRev: snapshot.rev, buildId: snapshot.buildId });
-      this.remake(snapshot.doc, [], snapshot.buildId === buildId ? 'changed' : 'rebuilt');
+      const theirs = log.filter((_, index) => index !== own).flatMap(({ patches }) => patches);
+      this.remake(snapshot.doc, [], snapshot.buildId === buildId ? 'changed' : 'rebuilt', theirs);
       return true;
     } catch (error) {
       if (isAllOver(error)) return this.refuse(this.line.length);
@@ -259,7 +296,7 @@ export class UnsentEdits {
     const first = this.line[0];
     return (
       first !== undefined &&
-      rev === this.session.store.getState().headRev + 1 &&
+      rev === this.rev + 1 &&
       leaseToken === this.session.options.leaseToken &&
       samePatches(patches, first.intent.patches)
     );
@@ -268,9 +305,11 @@ export class UnsentEdits {
   private confirm(rev: number, inverseCommands?: EditorCommand[]): true {
     const { intent, step } = this.line.shift()!;
     this.saved = intent.doc;
+    this.rev = rev;
     this.session.store.setState({ headRev: rev });
     if (step && inverseCommands) step.inverseCommands = inverseCommands;
     else if (step && intent.commands.some(({ op }) => op !== 'invoke')) this.session.cannotUndo(step);
+    this.keep();
     if (this.line.length === 0) this.session.show(intent);
     return true;
   }
@@ -281,7 +320,12 @@ export class UnsentEdits {
   }
 
   /** Makes the edits in line again on this design. Those that no longer fit leave the screen with the refused ones. */
-  private remake(design: DesignDoc, refused: UnsentEdit[], since?: 'changed' | 'rebuilt'): void {
+  private remake(
+    design: DesignDoc,
+    refused: UnsentEdit[],
+    since?: 'changed' | 'rebuilt',
+    theirs: readonly Patch[] = [],
+  ): void {
     const { store } = this.session;
     const kept: UnsentEdit[] = [];
     const lost = [...refused];
@@ -293,6 +337,7 @@ export class UnsentEdits {
         // An Undo of something older must not take back what somebody else has done since.
         if (since && undoes && !kept.some((other) => other.step === undoes)) throw new Error('The design changed');
         if (since === 'rebuilt' && edit.intent.baseValues) throw new Error('The build changed');
+        if (writesOver(edit.intent.patches, theirs)) throw new Error('Somebody else has changed this');
         edit.intent = undoes ? inverseIntent(undoes, doc) : replayChecked(edit.intent, doc);
         // A post made on the design before can no longer be saved.
         edit.answer = undefined;
@@ -305,16 +350,20 @@ export class UnsentEdits {
     }
     this.line = kept;
     this.saved = design;
+    this.rev = store.getState().headRev;
     store.setState({ doc });
+    this.keep();
     if (lost.length > 0) this.session.refused(lost);
     this.session.show(kept.at(-1)?.intent, !since);
   }
 }
 
-/** Says so until the result is called. Before the page goes away, the browser asks in its own words. */
-function sayNotSavedYet(): () => void {
-  const letGo = holdToast('Not saved yet');
-  const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+/** Says so until the result is called. The browser asks before the edits would go with the page. */
+function sayNotSavedYet(isKept: () => boolean): () => void {
+  const letGo = holdToast(NOT_SAVED_YET);
+  const ask = (event: BeforeUnloadEvent) => {
+    if (!isKept()) event.preventDefault();
+  };
   window.addEventListener('beforeunload', ask);
   return () => {
     letGo();
@@ -344,6 +393,10 @@ export function answerOf(post: Promise<TransactionPostResult>): Promise<Transact
   }));
 }
 
+/** The server copies a picked asset into the game before it saves the edit. */
+export const postAsset = (api: EditorSessionOptions['api'], body: TransactionBody) =>
+  withDeadline(undefined, (signal) => api.postTransaction(body, signal), ASSET_POST_MS);
+
 /** The answer, or nothing when it takes long. */
 export async function soon<Answer>(answer: Promise<Answer>): Promise<Answer | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -356,5 +409,15 @@ export async function soon<Answer>(answer: Promise<Answer>): Promise<Answer | un
     clearTimeout(timer);
   }
 }
+
+/** Whether these would replace something that `theirs` has changed to something else. */
+export const writesOver = (own: readonly Patch[], theirs: readonly Patch[]) =>
+  own.some((mine) =>
+    theirs.some(
+      (other) =>
+        canonical(mine) !== canonical(other) &&
+        mine.path.slice(0, other.path.length).every((part, index) => String(part) === String(other.path[index])),
+    ),
+  );
 
 export const samePatches = (left: readonly Patch[], right: readonly Patch[]) => canonical(left) === canonical(right);

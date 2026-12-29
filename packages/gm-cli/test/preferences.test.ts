@@ -121,7 +121,12 @@ it('lists only all-game and requested scope entries', async () => {
   const { command } = await import('../src/commands/prefs/list.js');
   const output: string[] = [];
   const errors: string[] = [];
-  const ctx = { json: true, out: (line: string) => output.push(line), err: (line: string) => errors.push(line) };
+  const ctx = {
+    cwd: '/',
+    json: true,
+    out: (line: string) => output.push(line),
+    err: (line: string) => errors.push(line),
+  };
   const code = await command.run(ctx as never, [], { scope: 'role:audio' });
   expect(code).toBe(0);
   expect(errors).toEqual([]);
@@ -134,7 +139,12 @@ it('lists both the single-field and keyboard visibility preferences for a game',
   const { command } = await import('../src/commands/prefs/list.js');
   const output: string[] = [];
   const errors: string[] = [];
-  const ctx = { json: true, out: (line: string) => output.push(line), err: (line: string) => errors.push(line) };
+  const ctx = {
+    cwd: '/',
+    json: true,
+    out: (line: string) => output.push(line),
+    err: (line: string) => errors.push(line),
+  };
   expect(await command.run(ctx as never, [], { scope: 'game:restorebound' })).toBe(0);
   expect(errors).toEqual([]);
   const entries = JSON.parse(output[0]!) as Preference[];

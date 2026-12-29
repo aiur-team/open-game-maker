@@ -1495,6 +1495,22 @@
                 "try": {
                   "type": "boolean",
                   "const": true
+                },
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -1585,7 +1601,49 @@
                       "rotationY": {
                         "type": "number"
                       },
-                      "data": {}
+                      "data": {},
+                      "wave": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "thing": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "tags": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "group": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "locked": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "size": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "tint": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          }
+                        },
+                        "additionalProperties": {}
+                      }
                     },
                     "required": [
                       "id",
@@ -1599,6 +1657,14 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 64
+                },
+                "test": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {}
                 }
               },
               "required": [
@@ -1856,6 +1922,104 @@
             },
             "t": {
               "type": "string",
+              "const": "editor.hold"
+            },
+            "payload": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "hold": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "end": {
+                      "type": "string",
+                      "enum": [
+                        "dropped",
+                        "cancelled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "hold",
+                    "end"
+                  ],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "hold": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "prefab": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "asset": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "check": {
+                      "type": "boolean"
+                    },
+                    "grid": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "hold",
+                    "prefab",
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "editor.track"
             },
             "payload": {
@@ -1924,6 +2088,264 @@
               "required": [
                 "mode"
               ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.test"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "values"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.time"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "rate": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 0.25
+                    },
+                    {
+                      "type": "number",
+                      "const": 0.5
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
+                },
+                "step": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                }
+              },
+              "required": [
+                "rate"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.mark"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.start"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "mark"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "at"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.lines"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -2051,6 +2473,47 @@
                     "bindings"
                   ],
                   "additionalProperties": false
+                },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
                 },
                 "cancelPending": {
                   "type": "boolean"
@@ -4620,6 +5083,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -5364,6 +5868,7 @@
                       }
                     },
                     "editorCategories": {},
+                    "editor": {},
                     "id": {
                       "type": "string",
                       "minLength": 1,
@@ -5794,6 +6299,19 @@
                             "maxLength": 32
                           }
                         },
+                        "shortcuts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
                         "touchGroups": {
                           "type": "object",
                           "properties": {
@@ -5821,6 +6339,10 @@
                             "right"
                           ],
                           "additionalProperties": false
+                        },
+                        "mouse": {
+                          "type": "string",
+                          "const": "game"
                         }
                       },
                       "required": [
@@ -6221,6 +6743,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "start": {},
                     "screens": {
                       "maxItems": 8,
                       "type": "array",
@@ -6426,6 +6949,13 @@
                             "skip",
                             "surrender"
                           ]
+                        },
+                        "whenPlayerAway": {
+                          "type": "string",
+                          "enum": [
+                            "pause",
+                            "play-on"
+                          ]
                         }
                       },
                       "required": [
@@ -6533,6 +7063,17 @@
                 },
                 "screenTracking": {
                   "type": "boolean"
+                },
+                "heldDrawing": {
+                  "type": "boolean"
+                },
+                "editor": {
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
                 }
               },
               "required": [
@@ -6665,6 +7206,47 @@
                         "bindings"
                       ],
                       "additionalProperties": false
+                    },
+                    "menuPad": {
+                      "type": "object",
+                      "properties": {
+                        "south": {
+                          "type": "boolean"
+                        },
+                        "east": {
+                          "type": "boolean"
+                        },
+                        "direction": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "left",
+                                "right"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "confirm": {
+                          "type": "string",
+                          "enum": [
+                            "south",
+                            "east"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "south",
+                        "east",
+                        "direction",
+                        "confirm"
+                      ],
+                      "additionalProperties": {}
                     },
                     "cancelPending": {
                       "type": "boolean"
@@ -7098,63 +7680,43 @@
             },
             "t": {
               "type": "string",
-              "const": "editor.picked"
+              "const": "editor.panels.set"
             },
             "payload": {
               "type": "object",
               "properties": {
-                "targets": {
+                "panels": {
+                  "maxItems": 6,
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "id": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 64
                       },
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "entity",
-                          "control",
-                          "tile"
-                        ]
+                      "visible": {
+                        "type": "boolean"
                       },
-                      "bounds": {
+                      "values": {
                         "type": "object",
-                        "properties": {
-                          "x": {
-                            "type": "number"
-                          },
-                          "y": {
-                            "type": "number"
-                          },
-                          "w": {
-                            "type": "number"
-                          },
-                          "h": {
-                            "type": "number"
-                          }
+                        "propertyNames": {
+                          "type": "string"
                         },
-                        "required": [
-                          "x",
-                          "y",
-                          "w",
-                          "h"
-                        ],
                         "additionalProperties": {}
                       }
                     },
                     "required": [
                       "id",
-                      "kind"
+                      "visible"
                     ],
                     "additionalProperties": {}
                   }
                 }
               },
               "required": [
-                "targets"
+                "panels"
               ],
               "additionalProperties": {}
             },
@@ -7256,43 +7818,79 @@
             },
             "t": {
               "type": "string",
-              "const": "editor.panels.set"
+              "const": "editor.picked"
             },
             "payload": {
               "type": "object",
               "properties": {
-                "panels": {
-                  "maxItems": 6,
+                "targets": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "id": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
+                        "minLength": 1
                       },
-                      "visible": {
-                        "type": "boolean"
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "entity",
+                          "control",
+                          "tile"
+                        ]
                       },
-                      "values": {
+                      "bounds": {
                         "type": "object",
-                        "propertyNames": {
-                          "type": "string"
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "w": {
+                            "type": "number"
+                          },
+                          "h": {
+                            "type": "number"
+                          }
                         },
+                        "required": [
+                          "x",
+                          "y",
+                          "w",
+                          "h"
+                        ],
                         "additionalProperties": {}
+                      },
+                      "prefab": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "lines": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 120
+                        }
                       }
                     },
                     "required": [
                       "id",
-                      "visible"
+                      "kind"
                     ],
                     "additionalProperties": {}
                   }
                 }
               },
               "required": [
-                "panels"
+                "targets"
               ],
               "additionalProperties": {}
             },
@@ -7546,6 +8144,77 @@
             },
             "t": {
               "type": "string",
+              "const": "editor.held"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "drawn": {
+                  "type": "boolean"
+                },
+                "position": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "drawn",
+                "position",
+                "ok"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "editor.screen"
             },
             "payload": {
@@ -7629,12 +8298,337 @@
             },
             "t": {
               "type": "string",
+              "const": "editor.playing"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "music": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "control": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "pick": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "missing": {
+                          "type": "boolean"
+                        },
+                        "vol": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "loop": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "required": [
+                        "control",
+                        "pick"
+                      ],
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "effects": {
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "control": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "pick": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "missing": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "control",
+                      "pick"
+                    ],
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              "required": [
+                "music"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.marked"
+            },
+            "payload": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "reason"
+                  ],
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.started"
+            },
+            "payload": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "reason"
+                  ],
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.linesFound"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "lines": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "speaker": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "shown": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "voiced": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "text"
+                    ],
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              "required": [
+                "lines"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "hd2d.scene"
             },
             "payload": {
               "type": "object",
               "properties": {
                 "doc": {},
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "base": {},
                 "biome": {
                   "type": "string",
                   "maxLength": 64
@@ -7723,7 +8717,12 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -8322,7 +9321,9 @@
                   "enum": [
                     "achievement",
                     "analytics",
-                    "checkpoint"
+                    "checkpoint",
+                    "gameOption",
+                    "gameOptionSaved"
                   ]
                 },
                 "payload": {}
@@ -9144,6 +10145,54 @@
               },
               "required": [
                 "ready"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.waiting"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "seats": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  }
+                }
+              },
+              "required": [
+                "seats"
               ],
               "additionalProperties": {}
             },

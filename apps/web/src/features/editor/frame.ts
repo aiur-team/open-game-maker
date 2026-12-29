@@ -1,4 +1,7 @@
 import { startupTimer } from './frame-startup-timer';
+import { frameRenderInfo } from './frame-render-info';
+import { seekFrameReplay } from './frame-replay-seek';
+import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS, loadWatchdog } from './load-watchdog';
 import {
   createGameFrame,
   parseReplay,
@@ -7,7 +10,6 @@ import {
   type GameLoadEvent,
   type ReplayRecord,
   replaySession,
-  replayInputsThrough,
   type ReplayRunnerResult,
 } from '@gm/host';
 import type {
@@ -28,18 +30,20 @@ import type {
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 import { apiUrl, frameCdn } from '../../lib/api/origin';
-import { gamepadHudDialog } from '../../lib/input/gamepad';
+import { windowOver } from '../../lib/input/gamepad';
 import { master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
-import { ROOM_REQUESTS } from '../../net/room-requests';
+import { FRAME_ROOM_MESSAGES } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
 import { appAudioOutput } from './app-audio-output';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
+import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
+import { followReports } from './frame-reports';
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
-import { declaredPanelState } from './panel-reports';
-import { ownPauseKeys } from './pause-keys';
+import type { SoundReport } from './now-playing';
+import { ownPauseKeys, pauseSignal } from './pause-keys';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
@@ -78,6 +82,8 @@ export type GameFrameState = FrameScenes & {
   /** Older builds cannot confirm a manual restore, so recovery requires a rebuilt game. */
   startupRecoveryUnavailable?: boolean;
   firstFrame?: boolean;
+  /** How much of the runtime and the game's code is here, 0 to 1, until the game reports its load. Never moves back. */
+  opening?: number;
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
@@ -86,6 +92,8 @@ export type GameFrameState = FrameScenes & {
   runOptions?: Extract<GameToHost, { t: 'host.runOptions' }>['payload'];
   /** Unset until the game reports; a game without the SDK's HD-2D never does. */
   hd2d?: Hd2dReport;
+  /** What plays in the places the creator picks sounds for. Unset for a game that doesn't tell. */
+  playing?: SoundReport;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
 };
 
@@ -111,7 +119,7 @@ export type GameFrameController = FrameControls & {
   editorAction?(id: string): void;
   /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
   loadScene?(opening: SceneOpening, signal?: AbortSignal): Promise<string | undefined>;
-  editorArena?(update: ArenaUpdate): string | undefined;
+  editorArena?(update: ArenaUpdate & { test?: Record<string, unknown> }): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
   onArenaInterrupted?(
@@ -151,7 +159,7 @@ export type GameFrameController = FrameControls & {
   onSaveWrite(callback: (save: SaveData<unknown>) => void): () => void;
   /** Observe live writes without consuming the startup replay reserved for persistence. */
   observeSaveWrite?(callback: (save: SaveData<unknown>) => void): () => void;
-  onEvent(callback: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void): () => void;
+  onEvent(callback: NonNullable<MountGameFrameOptions['onEvent']>): () => void;
   /**
    * `test.renderInfo`, or `undefined` when the game refused it (a published build answers `ok: false`) or did not answer
    * within `timeoutMs`. Read by the diagnostics overlay; nothing in the product path calls it.
@@ -173,7 +181,7 @@ export type GameFrameController = FrameControls & {
   dispose(): void;
 };
 
-export type MountGameFrameOptions = {
+export type MountGameFrameOptions = Pick<GameFrameOptions, 'onEvent'> & {
   container: HTMLElement;
   gamesOrigin: string;
   gameId: string;
@@ -220,14 +228,13 @@ export type MountGameFrameOptions = {
   create?(options: GameFrameOptions): FrameLike;
   onState?(state: GameFrameState): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
-  onEvent?(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void;
   /** A non-fatal failure inside the game frame; the game keeps running. */
   onFault?(fault: GameFault): void;
   /** Whether the embedding surface delegates Start to the frame. */
   canHandleGamepadStart?(): boolean;
   /** Pause or another host menu has taken input, including before its dialog renders. */
   isHostMenuOpen?(): boolean;
-  onPauseRequest?(): void;
+  onPauseRequest?(page?: 'more'): void;
   roomRequests?: boolean;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
@@ -264,9 +271,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const sendDesign: GameFrameController['applyDesign'] = (...design) => designs.send(...design);
   let pauseHolds = 0;
   let startupRestorePending = options.startupRestore !== undefined;
+  const pauses = pauseSignal((type) => frame.send(type, {}));
   const resumeFrame = () => {
     if (!disposed && !startupRestorePending && pauseHolds === 0 && options.canResume?.() !== false)
-      frame.send('lifecycle.resume', {});
+      pauses.send('lifecycle.resume');
   };
   let stopEntryVolume: (() => void) | undefined;
   let entryReleased = false;
@@ -280,6 +288,18 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let textEntryOpen = false;
   const loadStallTimer = startupTimer(() => textEntryOpen);
   const firstFrameTimer = startupTimer(() => textEntryOpen);
+  const loadWatch = loadWatchdog(
+    () => {
+      if (disposed || current.bridgeState === 'error') return disposed || !current.errorCode?.endsWith('-stalled');
+      if (textEntryOpen || cancelStartupRestore) return false;
+      loadStallTimer.clear();
+      firstFrameTimer.clear();
+      current = { ...current, bridgeState: 'error', error: 'load-no-progress', errorCode: 'load-no-progress' };
+      publish();
+      return true;
+    },
+    () => (current.firstFrame ? undefined : current.load?.done ? FIRST_FRAME_SILENCE_MS : LOAD_SILENCE_MS),
+  );
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
   const mountedAt = performance.now();
@@ -304,6 +324,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const handlesSystemButtons = () =>
     currentMode === 'play' && current.bridgeState !== 'error' && !options.container.closest('[inert]');
   const handlesGamepadStart = () => handlesSystemButtons() && options.canHandleGamepadStart?.() !== false;
+  const appHasPad = () => options.isHostMenuOpen?.() === true || windowOver(options.container);
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
     signOfLife();
@@ -321,6 +342,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (disposed || textEntryOpen === open) return;
     textEntryOpen = open;
     signOfLife();
+    loadWatch.progress(); // a closed prompt gets a full window again
   };
   const armFirstFrameTimer = (timeoutMs: number) => {
     firstFrameTimer.clear();
@@ -375,7 +397,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       const load = current.load ?? { phase: 'ready' as const, loaded: 0, total: 0 };
       current = { ...current, load: { ...load, done: true } };
       // Shader compilation can continue after asset loading; production has taken over 24 seconds to draw.
-      armFirstFrameTimer(60_000);
+      armFirstFrameTimer(FIRST_FRAME_SILENCE_MS);
       publish();
       options.onLoadDone?.(event.payload);
       return;
@@ -384,7 +406,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     loadObserved = true;
     firstFrameTimer.clear();
     lastLoadProgress = event.payload;
-    loadStallTimer.arm(stallLoad, 20_000);
+    loadStallTimer.arm(stallLoad, LOAD_SILENCE_MS);
     const { phase, loaded, total } = event.payload;
     current = { ...current, load: { phase, loaded, total, done: false } };
     publish();
@@ -430,8 +452,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...scenes,
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
-    armFirstFrameTimer(current.load?.done ? 60_000 : 20_000); // no load reported counts as done
+    armFirstFrameTimer(current.load?.done ? FIRST_FRAME_SILENCE_MS : LOAD_SILENCE_MS); // no load reported counts as done
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
+    loadWatch.progress(); // after the older timers, so they keep their say at the same moment
     publish();
     void switchLive();
   };
@@ -468,12 +491,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      /*
-       * The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
-       * 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
-       * have their own 20 s stall timer, so this only guards a frame that never answers.
-       */
-      readyTimeoutMs: 30_000,
+      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24), and longer on a slow line: a frame that never
+      // says hello gets the same minute as a load that reports no progress.
+      readyTimeoutMs: LOAD_SILENCE_MS,
+      appHasPad,
       onSystemButton: (button, input) => {
         if (disposed) return;
         if (button === 'pause') pauseKeys?.onStart(input);
@@ -482,11 +503,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           handlesSystemButtons() &&
           current.back?.enabled &&
           options.allowGamepadBack?.() !== false &&
-          !options.isHostMenuOpen?.() &&
-          !gamepadHudDialog()
-        ) {
+          !appHasPad()
+        )
           frame.send('navigation.back', {});
-        }
       },
       onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading, sceneTry) => {
         if (!signOfLife()) return;
@@ -587,13 +606,24 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             if (signOfLife()) finish();
           });
       },
-      onLoad: handleLoad,
-      onAssetProgress: signOfLife,
-      onSceneStartupProgress: signOfLife,
+      onLoad: (event) => {
+        handleLoad(event);
+        loadWatch.progress();
+      },
+      onAssetProgress: (opening) => {
+        if (!signOfLife()) return;
+        loadWatch.progress(); // bytes of the game's files arrived
+        if (loadObserved) return;
+        current = { ...current, opening: Math.max(opening, current.opening ?? 0) };
+        publish();
+      },
+      onSceneStartupProgress: () => {
+        if (signOfLife()) loadWatch.progress();
+      },
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
-      onFault: options.onFault,
+      onFault: pauses.faultsTo(options.onFault, () => disposed),
       onFatal: closeSceneWork,
       onError: (failure) => {
         /* The game declined an optional command and keeps running. */
@@ -621,10 +651,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
           return;
         }
-        /*
-         * Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
-         * broken frame: report it to the pause dialog and leave the game running.
-         */
+        // Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
+        // broken frame: report it to the pause dialog and leave the game running.
         if (
           failure.code === 'save_unsupported' ||
           failure.code === 'save_unavailable' ||
@@ -648,6 +676,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       },
     });
   } catch (error) {
+    loadWatch.stop();
     pauseKeys?.stop();
     entryAudio?.disconnect();
     window.removeEventListener('message', observeOrigin);
@@ -693,8 +722,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     current = { ...current, hostPauseVisible: visible };
     publish();
   });
-  const stopPauseRequest = frame.on('host.pause', () => {
-    if (!disposed) options.onPauseRequest?.();
+  const stopPauseRequest = frame.on('host.pause', ({ page }) => {
+    if (!disposed) options.onPauseRequest?.(page === 'more' ? page : undefined);
   });
   const stopRunOptions = frame.on('host.runOptions', (request) => {
     if (disposed) return;
@@ -710,36 +739,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const stopRootRequest = frame.on('host.root', () => {
     if (!disposed) options.onRootRequest?.();
   });
-  const stopHd2d = frame.on('hd2d.scene', (report) => {
+  const stopReports = followReports(frame, snapshot, (reported) => {
     if (disposed) return;
-    current = { ...current, hd2d: report };
+    current = { ...current, ...reported };
     publish();
   });
-  const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
-    if (current.manifest) {
-      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
-      publish();
-    }
-  });
-  const stopRoomMessages = (
-    [
-      ...ROOM_REQUESTS,
-      'net.input',
-      'net.snapshot',
-      'net.event',
-      'net.ready',
-      'net.room.create',
-      'net.room.join',
-      'net.room.leave',
-    ] as const
-  ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
-
+  const stopRoomMessages = FRAME_ROOM_MESSAGES.map((type) =>
+    frame.on(type, (payload) => emitRoomMessage(type, payload)),
+  );
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
   const sendSettings = () => {
     if (currentSettings) frame.setSettings(editorMusicMuted ? { ...currentSettings, musicVolume: 0 } : currentSettings);
   };
-
   return {
     state: snapshot,
     releaseEntryAudio: () => {
@@ -758,35 +770,13 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     captureDesignVersion: () => designs.sent,
     captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
-    seekReplay: async (replay, targetTick) => {
-      if (!frame.request) throw new Error('game frame does not support replay');
-      const record = parseReplay(replay);
-      if (!record.meta.replayable) throw new Error('replay is marked non-replayable');
-      if (record.meta.game !== options.gameId || record.meta.buildId !== options.buildId)
-        throw new Error('replay belongs to a different game build');
-      const keyframe =
-        [...record.keyframes].reverse().find((entry) => entry.tick <= targetTick && entry.rngState !== undefined) ??
-        record.keyframes[0];
-      if (!keyframe) throw new Error('replay has no keyframe before this tick');
-      await frame.request('test.restore', {
-        save: { saveSchemaVersion: 1, data: keyframe.state },
-        tick: keyframe.tick,
-      });
-      await frame.request('test.setSeed', {
-        seed: record.meta.seed,
-        ...(keyframe.rngState ? { state: keyframe.rngState } : {}),
-      });
-      await replayInputsThrough(record.inputs, keyframe.tick, targetTick, {
-        renderAt: async (ms) => void (await frame.request!('test.renderAt', { ms })),
-        inject: async (action) => void (await frame.request!('test.inject', action)),
-      });
-    },
+    seekReplay: (replay, targetTick) => seekFrameReplay(frame, options, replay, targetTick),
     verifyReplay: async (replay) => {
       if (!frame.request) throw new Error('game frame does not support replay');
       const record = parseReplay(replay);
       if (record.meta.game !== options.gameId || record.meta.buildId !== options.buildId)
         throw new Error('replay belongs to a different game build');
-      frame.send('lifecycle.pause', {});
+      pauses.send('lifecycle.pause');
       const request = frame.request.bind(frame);
       try {
         return await replaySession(record, {
@@ -876,7 +866,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
-      frame.send('lifecycle.pause', {});
+      pauses.send('lifecycle.pause');
     },
     resume: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'resume-requested';
@@ -885,7 +875,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     holdPause: () => {
       pauseHolds += 1;
       try {
-        frame.send('lifecycle.pause', {});
+        pauses.send('lifecycle.pause');
       } catch (error) {
         pauseHolds -= 1;
         throw error;
@@ -940,30 +930,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       if (!parsed.success || parsed.data.t === 'hello') return;
       const message = parsed.data;
       const send = frame.send as (type: Exclude<HostToGame['t'], 'hello'>, payload: unknown) => void;
-      send(message.t, message.payload);
+      pauses.relay(send, message.t, message.payload);
     },
-    netInfo: (timeoutMs = 1_000) =>
-      new Promise((resolve) => {
-        if (disposed) {
-          resolve(undefined);
-          return;
-        }
-        if (frame.request === undefined) {
-          resolve(undefined);
-          return;
-        }
-        const timer = setTimeout(() => resolve(undefined), timeoutMs);
-        void frame
-          .request('test.renderInfo', {})
-          .then((reply: unknown) => {
-            clearTimeout(timer);
-            resolve(reply);
-          })
-          .catch(() => {
-            clearTimeout(timer);
-            resolve(undefined);
-          });
-      }),
+    netInfo: (timeoutMs = 1_000) => (disposed ? Promise.resolve(undefined) : frameRenderInfo(frame, timeoutMs)),
     captureStill: async (...asked) => (disposed ? undefined : frame.captureStill?.(...asked)),
     onSaveWrite: (callback) => {
       startupWriteWindow = false;
@@ -984,13 +953,15 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.on('save.write', (save) => {
         if (currentMode === 'play') callback(save);
       }),
-    onEvent: (callback) => frame.on('event', ({ kind, payload }) => callback(kind, payload)),
+    onEvent: gameEvents(frame),
+    onPaused: pauses.on,
     dispose: () => {
       if (disposed) return;
       disposed = true;
       cancelStartupRestore?.();
       loadStallTimer.clear();
       firstFrameTimer.clear();
+      loadWatch.stop();
       pauseKeys?.stop();
       saveLoadErrors.clear();
       arenaErrors.clear();
@@ -1005,8 +976,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       closeSceneWork();
       stopBack();
       stopRootRequest();
-      stopHd2d();
-      stopEditorPanels();
+      stopReports();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
         clearTimeout(activePlacement.timer);
@@ -1024,11 +994,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
 }
 
-/*
- * On iPhone and iPad a game frame's own Web Audio stayed silent while the app's sounds played (#1636), so there the app
- * plays the game's sound itself. `?hostAudio=1|0` forces it on or off and is remembered on that device. The games host's
- * OGM_GAMES_AUDIO_OUTPUT=false turns the hand-off off everywhere without a deploy.
- */
+// On iPhone and iPad a game frame's own Web Audio stayed silent while the app's sounds played (#1636), so there the app
+// plays the game's sound itself. `?hostAudio=1|0` forces it on or off and is remembered on that device. The games host's
+// OGM_GAMES_AUDIO_OUTPUT=false turns the hand-off off everywhere without a deploy.
 export function hostOwnsGameAudio(): boolean {
   let forced = new URLSearchParams(window.location.search).get('hostAudio');
   try {

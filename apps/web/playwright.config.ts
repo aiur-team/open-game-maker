@@ -16,6 +16,8 @@ const bridgeOrigin = `http://127.0.0.1:${bridgePort}`;
 // eslint-disable-next-line no-restricted-properties
 const shardMatch = /^(\d+)\/(\d+)$/.exec(process.env.OGM_WEB_E2E_SHARD ?? '');
 // Each shard runs whole spec files, balanced by measured duration (e2e/shard-timings.json), not Playwright's count split.
+// The first shard also runs the script and system tests of `test:browser`, a minute for all three workers (#3637).
+const FIRST_SHARD_SECONDS = 180;
 const shard = shardMatch ? { current: Number(shardMatch[1]), total: Number(shardMatch[2]) } : null;
 const shardMatches = shard
   ? filePatterns(
@@ -23,6 +25,7 @@ const shardMatches = shard
         specFiles(fileURLToPath(new URL('./e2e', import.meta.url)), fileURLToPath(new URL('.', import.meta.url))),
         readTimings(fileURLToPath(new URL('./e2e/shard-timings.json', import.meta.url))),
         shard,
+        FIRST_SHARD_SECONDS,
       ),
     )
   : null;

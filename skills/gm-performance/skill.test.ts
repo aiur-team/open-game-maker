@@ -31,4 +31,11 @@ describe('gm-performance skill', () => {
     for (const match of text.matchAll(/\]\(([^)#]+\.md)(#[^)]*)?\)/g))
       expect(existsSync(resolve(ROOT, match[1]!))).toBe(true);
   }, 300_000);
+
+  it('states the catch-up cap of the SDK loop, offline and online', () => {
+    const page = readFileSync(join(ROOT, 'references/loop-pool-warmup.md'), 'utf8');
+    const clock = readFileSync(resolve(ROOT, '../../packages/sdk/src/core/clock.ts'), 'utf8');
+    expect(page).toContain('at most three steps');
+    expect(page).toContain(`${clock.match(/MAX_ONLINE_FRAME_MS = (\d+)/)![1]} ms`);
+  });
 });

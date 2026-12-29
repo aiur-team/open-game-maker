@@ -1,3 +1,4 @@
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE } from '../../games-host/src/frame-observer.js';
 import { verifyPlayToken } from './token.js';
 
 export { verifyPlayToken, type PlayClaims } from './token.js';
@@ -11,7 +12,11 @@ export type BucketObject = {
   httpMetadata?: { contentType?: string };
   text(): Promise<string>;
 };
-export type Bucket = { get(key: string, options?: { range?: Headers }): Promise<BucketObject | null> };
+export type Part = { offset: number; length: number };
+export type Bucket = {
+  get(key: string, options?: { range?: Headers | Part }): Promise<BucketObject | null>;
+  head(key: string): Promise<{ size: number } | null>;
+};
 /** Cloudflare's cache at the edge the request came to, and how to go on after the answer. */
 export type Edge = { cache: Pick<Cache, 'match' | 'put'>; waitUntil(work: Promise<unknown>): void };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
@@ -26,9 +31,12 @@ const CACHE_LIMIT = 512;
 // A build uploaded again, with a newer runtime for example, gets a new ref.
 const REF_SECONDS = 60;
 
+/** A build's file list as this Worker serves it: its bytes, the hash the app asks with, and the objects it names. */
+type List = { bytes: Uint8Array<ArrayBuffer>; hash: string; keys: ReadonlySet<string> };
+
 // Per isolate. A file list is named by its hash, so it never goes stale.
 const refs = new Map<string, { ref: BuildRef; until: number }>();
-const lists = new Map<string, ReadonlySet<string>>();
+const lists = new Map<string, List>();
 
 function remember<V>(cache: Map<string, V>, key: string, value: V): V {
   if (cache.size >= CACHE_LIMIT) cache.clear();
@@ -36,13 +44,20 @@ function remember<V>(cache: Map<string, V>, key: string, value: V): V {
   return value;
 }
 
-async function refKey(gameId: string, buildId: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(`ogm-build-ref\n${gameId}\n${buildId}`),
-  );
-  return `${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}.ref`;
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+
+const refKey = async (gameId: string, buildId: string) =>
+  `${await sha256(new TextEncoder().encode(`ogm-build-ref\n${gameId}\n${buildId}`))}.ref`;
+
+/* A published build's own files never change. The one exception is the platform's observer script, which the games host
+   puts into every frame: each build stored the one of the day it was uploaded, and every frame gets this Worker's instead,
+   so a fix to it needs no new upload (#4535). The app still checks it by its hash. */
+const observer = new TextEncoder().encode(FRAME_OBSERVER);
+let observerKey: Promise<string> | undefined;
+const currentObserver = () => (observerKey ??= sha256(observer).then((hash) => `${hash}.js`));
 
 async function loadRef(bucket: Bucket, gameId: string, buildId: string, now: number): Promise<BuildRef | null> {
   const key = await refKey(gameId, buildId);
@@ -61,14 +76,20 @@ async function loadRef(bucket: Bucket, gameId: string, buildId: string, now: num
   return remember(refs, key, { ref, until: now + REF_SECONDS }).ref;
 }
 
-/** The objects a build's file list names: the only ones its token opens. */
-async function loadKeys(bucket: Bucket, key: string): Promise<ReadonlySet<string>> {
+/** A build's file list, with the current observer in it. The objects it names are the only ones its token opens. */
+async function loadList(bucket: Bucket, key: string): Promise<List | null> {
   const cached = lists.get(key);
   if (cached) return cached;
   const object = await bucket.get(key);
-  if (!object) return new Set();
-  const { files } = JSON.parse(await object.text()) as { files: Record<string, { key: string }> };
-  return remember(lists, key, new Set(Object.values(files).map((file) => file.key)));
+  if (!object) return null;
+  const list = JSON.parse(await object.text()) as { files: Record<string, { key: string; bytes: number }> };
+  const stored = list.files[FRAME_OBSERVER_FILE];
+  if (stored) list.files[FRAME_OBSERVER_FILE] = { ...stored, key: await currentObserver(), bytes: observer.length };
+  // Written as publish writes it, so a build whose observer is the current one keeps its own hash.
+  const bytes = new TextEncoder().encode(`${JSON.stringify(list)}\n`);
+  // A frame that read the list before the Worker had the current observer still gets the build's own copy.
+  const keys = new Set([...Object.values(list.files).map((file) => file.key), ...(stored ? [stored.key] : [])]);
+  return remember(lists, key, { bytes, hash: await sha256(bytes), keys });
 }
 
 const refusal = (status: 403 | 404 | 405) =>
@@ -123,18 +144,59 @@ const fileHeaders = (cacheControl: string): Record<string, string> => ({
   'X-Content-Type-Options': 'nosniff',
 });
 
-async function serve(bucket: Bucket, key: string, head: boolean, headers: Record<string, string>): Promise<Response> {
-  const object = await bucket.get(key);
-  if (!object) return refusal(404);
+const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
+
+/** Sets the length of what `object` holds, and its place in the file when the request asked for a part. */
+function setPart(headers: Headers, object: BucketObject, asked: boolean): 200 | 206 {
+  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
+  const length = object.range?.length ?? object.size - offset;
+  headers.set('Content-Length', String(length));
+  if (!asked || !object.range) return 200;
+  headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  return 206;
+}
+
+/** The one part of a file of `size` bytes that `range` asks for, `outside` for a part past its end, or null for none. */
+function askedPart(range: string | null, size: number): Part | 'outside' | null {
+  const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
+  if (!match || (!match[1] && !match[2])) return null;
+  const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return offset > end ? 'outside' : { offset, length: end - offset + 1 };
+}
+
+/** `request`, when given, may ask for a part: a build's files are read in parts, its loading track as it plays (#4416). */
+async function serve(
+  bucket: Bucket,
+  key: string,
+  head: boolean,
+  headers: Record<string, string>,
+  request?: Request,
+): Promise<Response> {
+  const range = (!head && request?.headers.get('range')) || null;
+  // The part is checked against the length here, as games-host does, so that R2 only ever gets one it can cut.
+  const stored = range ? await bucket.head(key) : null;
+  if (range && !stored) return refusal(404);
+  const part = stored ? askedPart(range, stored.size) : null;
   const response = new Headers(headers);
+  if (request) {
+    response.set('Accept-Ranges', 'bytes');
+    response.set('Access-Control-Expose-Headers', EXPOSED);
+  }
+  if (part === 'outside') {
+    response.set('Content-Range', `bytes */${stored!.size}`);
+    return new Response(null, { status: 416, headers: response });
+  }
+  const object = await bucket.get(key, part ? { range: part } : undefined);
+  if (!object) return refusal(404);
   if (!response.has('Content-Type'))
     response.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
   // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
   if (response.get('Content-Type')!.startsWith('text/html'))
     response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
-  response.set('Content-Length', String(object.size));
+  const status = setPart(response, object, part !== null);
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: 200, headers: response });
+  return new Response(head ? null : object.body, { status, headers: response });
 }
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
@@ -143,6 +205,8 @@ const CARD_CACHE = 'private, max-age=31536000, immutable';
 const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
   ...fileHeaders('public, max-age=31536000, immutable'),
   'Accept-Ranges': 'bytes',
+  // The app reads a loading track in parts and needs the whole length from the first one (#4416).
+  'Access-Control-Expose-Headers': EXPOSED,
   ETag: `"${key.slice(0, 64)}"`,
   'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
 });
@@ -172,6 +236,7 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
     if (hit) {
       const headers = new Headers(hit.headers);
       headers.set('Cache-Control', CARD_CACHE);
+      headers.set('Access-Control-Expose-Headers', EXPOSED); // entries kept before #4416 lack it
       headers.set('X-Ogm-Edge', 'hit');
       return new Response(hit.body, { status: hit.status, headers });
     }
@@ -184,13 +249,10 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
     ...cardHeaders(key, object),
     'Cache-Control': CARD_CACHE,
   });
-  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
-  const length = object.range?.length ?? object.size - offset;
-  headers.set('Content-Length', String(length));
-  if (asked && object.range) headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  const status = setPart(headers, object, asked);
   const head = request.method === 'HEAD';
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: asked && object.range ? 206 : 200, headers });
+  return new Response(head ? null : object.body, { status, headers });
 }
 
 /**
@@ -218,14 +280,23 @@ export async function handle(
   const ref = await loadRef(env.BUCKET, gameId, buildId, nowSeconds);
   if (!ref) return refusal(404);
   if (name === 'index.html') return serve(env.BUCKET, ref.entry, head, entryHeaders(env.APP_ORIGINS));
+  const list = await loadList(env.BUCKET, ref.files);
+  if (!list) return refusal(404);
   if (name === 'files.json') {
     // The app keeps the list it read last, and asks each time whether it is still the one.
-    if (`${url.searchParams.get('have')}.json` === ref.files)
+    if (url.searchParams.get('have') === list.hash)
       return new Response(null, { status: 204, headers: fileHeaders('no-store') });
-    return serve(env.BUCKET, ref.files, head, fileHeaders('no-store'));
+    const headers = { ...fileHeaders('no-store'), 'Content-Type': 'application/json' };
+    return new Response(head ? null : list.bytes, {
+      headers: { ...headers, 'Content-Length': String(list.bytes.length) },
+    });
   }
-  if (!(await loadKeys(env.BUCKET, ref.files)).has(name)) return refusal(404);
-  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'));
+  if (!list.keys.has(name)) return refusal(404);
+  if (name === (await currentObserver())) {
+    const headers = { ...fileHeaders('private, max-age=31536000, immutable'), 'Content-Type': 'text/javascript' };
+    return new Response(head ? null : observer, { headers: { ...headers, 'Content-Length': String(observer.length) } });
+  }
+  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'), request);
 }
 
 export default {

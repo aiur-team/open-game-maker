@@ -19,7 +19,8 @@ Run `gm check` and `gm test` as specified in `verification-gates.md`, then captu
 the sheet with `gm shot --sheet shots/`. Bind local servers to `127.0.0.1`. Report iPhone Safari and sound as
 unchecked unless they were actually checked.
 
-- Run the game's whole test suite before marking ready, never a selection.
+- Run the game's whole test suite before marking ready, never a selection. A core pull request names its selection
+  instead (AGENTS.md).
 - Test controls, camera, editor operations, save and resume, migration, publish and failure behaviour, not just boot
   (spec v0.4).
 - A change players touch on a phone, and any text box, passes `gm-qa-mobile` (a real Android phone and its keyboard) first.
@@ -67,7 +68,7 @@ gates the current sheet. A missing declaration is unchecked, never a profile pas
 Posting a round for the creator (`gm review post`, playable rounds, the prototype review) is `gm-design-review`;
 the gates in `verification-gates.md` still run before shipping.
 Use phone-safe H.264 for MP4s: `-profile:v main -level:v 4.1 -r <fps>`.
-For a black, flat or incorrect model, read `vendor/gamedev/threejs-materials-lighting/SKILL.md`.
+For a black, flat or incorrect model, read `gm-three/references/materials-lighting.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

@@ -11,7 +11,7 @@ import { ids, reportsApp } from './reports-helpers.js';
 const SIG = 'c'.repeat(64);
 const input = {
   gameId: ids.game,
-  ownerId: ids.owner,
+  requesterId: ids.owner,
   reportId: 'r_70000000-0000-4000-8000-0000000000aa',
   releaseId: ids.release,
   signature: SIG,
@@ -72,16 +72,12 @@ describe('repair admission', () => {
     expect(deps.db.select().from(schema.jobs).all()).toHaveLength(0);
   });
 
-  it('returns the weekly reset when the owner has no edit Energy', async () => {
+  // #4034: edits and repairs have no weekly count, so a limit saved before that holds nothing back.
+  it('admits a repair whatever weekly edit limit the owner had', async () => {
     const { deps } = await reportsApp();
     // reportsApp signs the owner up as a maker (o@example.test).
     deps.db.insert(schema.weeklyJobBudgets).values({ email: 'o@example.test', newGames: 2, edits: 0 }).run();
-    expect(await admitRepair({ ...deps, defaults }, input)).toEqual({
-      pendingBudget: true,
-      budgetReason: 'weekly_user',
-      resetsAt: expect.any(String),
-    });
-    expect(deps.db.select().from(schema.jobs).all()).toHaveLength(0);
+    expect(await admitRepair({ ...deps, defaults }, input)).toMatchObject({ jobId: expect.any(String) });
   });
 
   // The attempt bound is what stops a crash that keeps coming back from draining the owner's allowance.

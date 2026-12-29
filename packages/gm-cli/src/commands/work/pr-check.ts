@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { gameUiPrCheck, isGameUiPath } from '../../game-ui-pr-check.js';
 import { isStandaloneGame, isUiDocumentPath } from '../../game-workspace.js';
@@ -12,7 +9,9 @@ import {
   relatedWorkProblems,
   reviewerProblems,
 } from '../../related-work-check.js';
-import { matchesWorkTicket, pullFiles, workJsonLines as lines, workRead as invoke } from '../../work-io.js';
+import { matchesWorkTicket, pullFiles, readPrBody, workJsonLines as lines, workRead as invoke } from '../../work-io.js';
+import { rolesLineProblems } from '../../roles-line-check.js';
+import { rolesFor } from '../../skills/catalog.js';
 import {
   hasLocalClosingRefs,
   linkedProofProblems,
@@ -44,12 +43,7 @@ export const command: GmCommand = {
       flags.pr < 1
     )
       throw new UsageError('--body, --base and a positive --pr are required', 'gm help work pr-check');
-    let body: string;
-    try {
-      body = await readFile(resolve(ctx.cwd, flags.body), 'utf8');
-    } catch {
-      throw new CommandError(`cannot read PR body ${flags.body}`);
-    }
+    const body = await readPrBody(ctx, flags.body);
     const root = workspaceRoot(ctx.cwd);
     const standalone = isStandaloneGame(root);
     const changed = (await invoke(ctx, 'git', ['-C', root, 'diff', '--name-only', '-z', `${flags.base}...HEAD`]))
@@ -155,6 +149,7 @@ export const command: GmCommand = {
         warnings.push(`Could not check related work: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
+    problems.push(...rolesLineProblems(body, rolesFor(root, ctx.skillsDir ?? null)));
     if (ctx.json) ctx.out(JSON.stringify({ ok: problems.length === 0, problems, warnings }));
     else {
       problems.forEach(ctx.err);

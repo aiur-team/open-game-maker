@@ -6,6 +6,7 @@ const hash = 'a'.repeat(64);
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api, apiFetch: vi.fn(), sse: vi.fn(), ApiError: class extends Error {} }));
 import { mountGameFrame } from './frame';
+import { LOAD_SILENCE_MS } from './load-watchdog';
 import { FrameSceneWork } from './frame-scenes';
 import { saveEditorScene } from './api';
 
@@ -44,7 +45,7 @@ it('keeps the frame loading while the bridge reports scene startup progress', ()
   frameOptions.onSceneStartupProgress?.();
   vi.advanceTimersByTime(15_000);
   frameOptions.onSceneStartupProgress?.();
-  vi.advanceTimersByTime(19_999);
+  vi.advanceTimersByTime(LOAD_SILENCE_MS - 1);
   expect(controller.state()).toMatchObject({ bridgeState: 'connecting', load: { loaded: 5, done: false } });
   expect(onLoadStalled).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);

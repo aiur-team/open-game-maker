@@ -10,6 +10,11 @@ export default defineConfig(config, {
       use: { ...devices['Desktop Safari'], browserName: 'webkit', launchOptions: { args: [] } },
     },
     {
+      name: 'desktop-keys',
+      testMatch: '**/play-keyboard.spec.ts',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', launchOptions: { args: [] } },
+    },
+    {
       name: 'phone',
       testMatch: '**/live-preview.spec.ts',
       grep: /phone players can tap Menu in a live review build/,
@@ -17,7 +22,7 @@ export default defineConfig(config, {
     },
     {
       name: 'phone-chat',
-      testMatch: ['**/app-switch-chat.spec.ts', '**/bug-report-chat-menu.spec.ts'],
+      testMatch: ['**/app-switch-chat.spec.ts', '**/bug-report-chat-menu.spec.ts', '**/menu-rim.spec.ts'],
       use: { ...devices['iPhone 13'], browserName: 'webkit', launchOptions: { args: [] } },
     },
   ],

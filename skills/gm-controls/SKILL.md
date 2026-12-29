@@ -1,48 +1,82 @@
 ---
 name: gm-controls
-description: Use when choosing the on-screen controls of a new game, screen by screen - D-pad or floating stick, one stick or two, which buttons and where, and which control set each menu, dialog or walking screen shows. Also when a creator says a stick or D-pad feels wrong.
+description: Use when choosing the on-screen controls of a new game - one layout for the whole game, at most one more for its menus; D-pad or floating stick, one stick or two, which buttons go where in the standard diamond. Also when a creator says a stick or D-pad feels wrong.
 ---
 
 # Choose a new game's controls
 
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check controls`, `gm docs pattern`, `gm run`.
 
-**Never change an existing game's controls unless the creator asks.** This skill picks the defaults of a new game, or of
-a new screen. `gm-input` has the action list, the manifest fields and the rules every set follows.
+**Never change an existing game's controls unless the creator asks.** This skill picks the defaults of a new game; a
+new screen in a game that has controls uses the layouts it has. `gm-input` has the action list, the manifest fields and the rules every set follows.
 
-## The one question per screen
+## One layout for the whole game
 
-Ask what the thumb does on this screen, not what kind of game it is.
+A player learns the controller once. Each new layout costs them a search, so look at the whole game before any screen.
 
-- **Quick taps that move a cursor or step a list → the D-pad** (`layout: "dpad"`). It stays in one place, so each step is
-  one tap. A floating stick is bad here: every step needs a press and a drag.
-- **A direction held for seconds → the floating stick** (`layout: "stick"`). It appears under the thumb, so the thumb
-  need not find it. A D-pad is worse here: the thumb has to land on one spot without looking.
+1. **Choose the home layout** (`gameplay`) from what the player does most in play: the left side from the table below,
+   then the buttons. Look at every other screen's needs before you settle it.
+2. **For every other screen ask: can the home layout do this well enough?** If yes, use it unchanged. A button with
+   nothing to do disappears or greys out; nothing moves.
+3. **Only where it is really bad**, declare one second layout, `menu`, and use it for every menu: title choices, bag,
+   shop, map with a cursor, settings, results, and pages that only need confirm or back. Write in one line in your notes
+   and pull request why the home layout was not good enough.
+4. **Two is the limit.** A third needs a reason the creator would accept. `none` (a title that waits for a tap, a
+   cutscene) and the same buttons rearranged for a screen size (`gameplay-small`, `-low`, `-wide`, `-tall`, `-portrait`, `-landscape`)
+   do not count.
 
-Most games have both kinds of screen, so declare a set for each and switch.
+Confirm, back and the main action keep their slots in both. (Over a second stick the host draws the diamond higher, so
+in a `two-stick` game the menu's sits lower; one more reason to reuse the home layout.) The picture may offer more than the controller: a list row,
+"next colour" or "more players" is the game's own button, tapped directly (`touchEvents: true`) and reached with the
+D-pad or stick, never one more host button.
 
-| Screen | Set |
+| What the thumb does | Best left side |
 |---|---|
-| Title that only waits for a tap | `none` |
-| Title with choices, sign-up, character creation, settings | D-pad |
-| Menu, bag, shop, list, map with a cursor, dialog with choices | D-pad |
-| Dialog that only goes on | the set that was showing, so nothing jumps |
-| Walking, driving, flying, swimming, free movement | floating stick |
-| Grid movement: one tap is one tile (puzzles, tactics, roguelikes) | D-pad |
-| Grid movement that is mostly held (long walks on tiles) | floating stick |
-| Move and aim apart (twin-stick, first person) | two sticks (`two-stick`), the second floating |
-| Runner or one-button game | `tap`, buttons only |
-| Placing or nudging an object | D-pad |
+| Holds a direction for seconds: walk, drive, fly, swim, long walks on tiles | floating stick (`stick`): it appears under the thumb, which need not find it |
+| Taps that step one tile, row or cursor: puzzles, tactics, menus, placing an object | D-pad (`dpad`): it stays put, so each step is one tap |
+| Moves and aims apart (twin-stick, first person) | `two-stick`, the second floating |
+| Never steers (runner, one-button game) | `tap`, buttons only |
 
-The D-pad has eight directions. A grid game that must not take a diagonal reads the first axis pressed.
+This is an input to the one choice, not a reason for a set per screen. A stick steps through a short menu well enough; a
+long list or a grid of items is where it is bad. A game walked on tiles can use the D-pad everywhere. A dialog keeps the
+set that was showing. The D-pad has eight directions: a grid game that must not take a diagonal reads the first axis
+pressed.
 
-## Buttons
+### Example
 
-- Two to four, in the diamond on the right (`buttonLayout: "diamond"`): the main action at the bottom, back or cancel on
-  the right, the rest left and top. More than four means that some belong in a menu.
-- Same action, same slot, in every set. Only the left side changes between screens, so the right thumb never searches.
+A top-down adventure: walk, strike, dodge, use; a title menu, a bag, a map, a results page.
+
+- Before, a set per screen: play = stick and five buttons in a block; title = two arrows in mid-screen and confirm;
+  bag = D-pad with confirm in the corner; map = D-pad with back in the corner; results = one button. Five layouts, and
+  back is never where it was.
+- After: play = stick and the diamond (strike bottom, dodge right, use left, bag top). Title, bag, map and results share
+  `menu` = D-pad, confirm bottom, back right, because the bag is a grid of 40 items and a stick overshoots. Two layouts;
+  the title's colour arrows are the game's own, tapped directly.
+
+### Menus played with the mouse
+
+Where every part of a menu can be clicked, a computer needs no on-screen controls, and a click must not bring them up.
+Show `none` there, or a set that draws nothing and keeps the controller's buttons:
+`{ "layout": "tap", "buttons": [], "padButtons": ["confirm", "map", "back"] }`. It is no further layout, and
+`gm check controls` leaves it out.
+
+- `padButtons` fill the controller's buttons in the order bottom, left, right, top, so back stands third to stay on the
+  right. An imported game can bind them by name instead (`input.gamepad`).
+- The set maps no stick. If a controller moves through the menu with the stick action, keep the `menu` set.
+- A set holds for every device, so the game picks this one only while the player uses a mouse. Touch players get the home
+  or `menu` layout as before.
+
+## Buttons: the standard diamond
+
+The right side is the diamond (`buttonLayout: "diamond"`): one button each at the bottom, right, left and top. Always
+write it: a declared set without it gets the older block of buttons.
+
+- Main action and confirm at the bottom, back or cancel on the right, the rest left and top. Name each `slot`.
+- Fit the game into those four first. More actions than four: drop one, merge by context (one "use" button that talks,
+  opens or picks up, as the moment asks), or move it to a menu. Only then add **one** extra button at `bottom-center`,
+  `mid-left` or `mid-right`.
+- Any other arrangement needs a written reason in the pull request.
 - Icons, never letters. Give each a spoken `label`.
-- A button that does nothing on a screen leaves that screen's set, or greys out if it comes back in a moment.
 
 ## The picture
 
@@ -55,12 +89,20 @@ The D-pad has eight directions. A grid game that must not take a diagonal reads 
 
 ## Keyboard and controller
 
-They read actions, so both sets use the same ones: arrows and WASD drive the stick action, and a controller's D-pad and
+They read actions, so both layouts use the same ones: arrows and WASD drive the stick action, and a controller's D-pad and
 left stick both do. Bind every button to a key and check that a menu is complete with arrows, Enter and back alone.
+
+## Mouse
+
+On a computer, a mouse press in the play area brings up the on-screen controls, and the first key or controller input
+hides them again. A game that plays with the mouse itself (click to strike, hold to walk, right button to shield) says
+`"inputs": { "mouse": "game", ... }`, and then a mouse press never shows them. Touch players keep their sticks and
+buttons. A `kind: "pointer"` set also keeps the controls away from the mouse, but it replaces the sticks for touch
+players too.
 
 ## Declare and switch
 
-`gameplay` shows until the game picks another set, so give it to the screen that is played most.
+`gameplay` shows until the game picks another set.
 
 ```json
 "controls": {
@@ -89,8 +131,11 @@ Whatever is held at the switch is let go, so a press never carries into the next
 
 ## Check
 
-1. `gm check controls`.
-2. Upright and sideways: open every screen in the table's order and look at its set. Step a list one row per tap, hold to
+1. `gm check controls --explain`: each set, and what differs from the home layout. It warns about more than two layouts, a
+   confirm, back or main action that changes place, and buttons outside the diamond. Fix each, or write down why it stays.
+2. Upright and sideways: open every screen, one after another, and watch that no button jumps. Step a list one row per tap, hold to
    repeat, walk a full circle, press a button while walking.
 3. Hold a direction while a menu opens and closes: nothing keeps moving.
-4. `gm-qa-mobile` on a real Android phone, before the first Play link.
+4. `gm qa inputs <built game dir>`: starts and plays it with touch, mouse, keyboard and controller, as every release has to
+   ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
+5. `gm-qa-mobile` on a real Android phone, before the first Play link.

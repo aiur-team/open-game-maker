@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Says one line in the coordinator's chat when a drive runs low or agent folders grow too fast (#4760). Deletes nothing.
+
+Every run (hourly) checks the free space of OGM_DISK_DRIVES against OGM_DISK_FLOOR_GB. Once a day it also measures the
+home folder on its own drive, without the asset library and published games, and compares it with the day before.
+Each message goes out at most once a day per cause. Env: OGM_DISK_DRIVES (colon separated, default /),
+OGM_DISK_FLOOR_GB (100), OGM_DISK_GROWTH_GB (20), OGM_DISK_SKIP (colon separated folders that may grow),
+OGM_DISK_SAY (command that gets the line as its last argument; without it the line is only printed), OGM_DISK_STATE.
+"""
+import glob
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser('~')
+env = os.environ.get
+STATE = env('OGM_DISK_STATE') or f'{HOME}/.local/state/ogm/disk-watch'
+FLOOR, GROWTH = float(env('OGM_DISK_FLOOR_GB', '100')), float(env('OGM_DISK_GROWTH_GB', '20'))
+SKIP = [p for p in env('OGM_DISK_SKIP', '').split(':') if p]
+DAY, now = 86400, time.time()
+failed = False
+
+
+def say(cause, text):
+    """Once a day per cause; a message that could not be delivered is tried again next hour."""
+    global failed
+    mark = f'{STATE}/said-{cause}'
+    if os.path.exists(mark) and now - os.path.getmtime(mark) < DAY - 1800:
+        return
+    print(text)
+    if env('OGM_DISK_SAY'):
+        r = subprocess.run([*shlex.split(env('OGM_DISK_SAY')), text], capture_output=True, text=True)
+        if r.returncode:
+            print(f'not delivered: {(r.stdout + r.stderr).strip()}', file=sys.stderr)
+            failed = True
+            return
+    open(mark, 'w').close()
+
+
+def measure():
+    """KB of every folder up to three levels under home, without other drives and the skipped folders."""
+    cmd = ['du', '-kx', '-d', '3', *[f'--exclude={p}' for p in SKIP], HOME]
+    out = subprocess.run(cmd, capture_output=True, text=True, errors='surrogateescape').stdout
+    sizes = {p: int(k) for k, p in (line.split('\t', 1) for line in out.splitlines() if '\t' in line)}
+    if HOME not in sizes:
+        sys.exit('du did not finish, nothing compared')
+    return sizes
+
+
+def grown(old, new):
+    """The folders that grew most, each named as deep as one folder explains most of the growth."""
+    delta = {p: k - old.get(p, 0) for p, k in new.items() if p != HOME}
+    top = []
+    for p, d in sorted(delta.items(), key=lambda x: (-x[1], -len(x[0]))):
+        related = [q for q in top if p.startswith(q + '/') or q.startswith(p + '/')]
+        deeper = any(q.startswith(p + '/') and delta[q] > 0.7 * d for q in delta)
+        if d > 0 and not related and not deeper:
+            top.append(p)
+        if len(top) == 3:
+            break
+    return ', '.join(f'{p.replace(HOME, "~", 1)} +{delta[p] / 1048576:.0f} GB' for p in top)
+
+
+os.makedirs(STATE, exist_ok=True)
+for drive in env('OGM_DISK_DRIVES', '/').split(':'):
+    # A drive that is not mounted would report the space of the drive under it.
+    if not os.path.ismount(drive):
+        say('gone' + drive.replace('/', '_'), f'Disk: {drive} is not mounted.')
+        continue
+    free = shutil.disk_usage(drive).free / 2**30
+    if free < FLOOR:
+        say('low' + drive.replace('/', '_'), f'Disk: {free:.0f} GB free on {drive}, the floor is {FLOOR:.0f} GB.')
+
+shots = sorted(glob.glob(f'{STATE}/sizes-*.tsv'))
+last = int(shots[-1].rsplit('-', 1)[1][:-4]) if shots else 0
+if now - last > DAY - 1800:
+    sizes = measure()
+    path = f'{STATE}/sizes-{int(now)}.tsv'
+    with open(path + '.part', 'w', errors='surrogateescape') as f:
+        f.writelines(f'{k}\t{p}\n' for p, k in sizes.items() if '\n' not in p)
+    os.rename(path + '.part', path)
+    if shots:
+        with open(shots[-1], errors='surrogateescape') as f:
+            before = {p: int(k) for k, p in (line.rstrip('\n').split('\t', 1) for line in f)}
+        gb, days = (sizes[HOME] - before[HOME]) / 1048576, max(1, (now - last) / DAY)
+        if gb / days > GROWTH:
+            say('growth', f'Disk: the home folder grew {gb:.0f} GB in {days:.1f} day(s) outside assets and games: '
+                          f'{grown(before, sizes)}.')
+    for old in shots[:-14]:
+        os.remove(old)
+sys.exit(1 if failed else 0)

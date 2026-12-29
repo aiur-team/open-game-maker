@@ -9,7 +9,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
-import { editorBuildUrl, sliceUrl } from '../games/editor-url.js';
+import { editorBuildUrl, longBuildLink, sliceUrl } from '../games/editor-url.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode, roundDecisions } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
@@ -40,7 +40,7 @@ export default new Hono<ApiBindings>()
     if (!isTrustedAppOrigin(deps.config, asked.origin) || asked.username || asked.password || asked.hash)
       throw new HttpError(400, 'invalid_play_url');
     /* The private preview is this app at its other address: a link stored there opens the same build. */
-    const target = new URL(`${new URL(deps.config.appOrigin).origin}${asked.pathname}${asked.search}`);
+    const target = longBuildLink(deps, game, asked.pathname + asked.search);
     const gamePath = `/g/${encodeURIComponent(game.id)}`;
     const livePrefix = game.slug ? `/live/${encodeURIComponent(game.slug)}/` : '';
     const playPath = game.slug ? `/play/${encodeURIComponent(game.slug)}` : '';

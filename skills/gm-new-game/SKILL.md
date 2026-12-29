@@ -23,6 +23,7 @@ when its row comes up instead of guessing.
 | a playable sketch of the core verb | `gm-design-loop` + `gm-playtest` |
 | what the engine, hosting and library can really do | `references/resources.md` |
 | how to ask, recommend, default and revise | `references/question-protocol.md` |
+| mechanics to offer, each with an example game | `gm skills search --kind mechanic <words>` |
 | research before scoping or planning (genre references, breaking work down) | `gm-research` |
 | turning the spec into tickets, build order, queue and tracks | `references/planning.md` |
 
@@ -50,7 +51,7 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - Talk like a friendly game designer, in short turns. Typed and spoken replies are equal; a spoken answer may be loose,
   so restate it in one line only when the meaning is genuinely ambiguous.
 - **Front-load the structural decisions; the rest arrive per stage.** Ask up front what shapes the build: core loop,
-  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-controls` picks the on-screen controls, screen by screen. Look, characters, voices and audio are
+  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-controls` picks the one on-screen controller layout. Look, characters, voices and audio are
   decided later, one stage at a time, from real media as the prototype ladder climbs
   (`references/prototype-ladder.md`); here record only the direction the player already gave and
   any hard constraints. There is no question cap; stop asking about details a sensible default covers.
@@ -121,6 +122,12 @@ A detail you did not ask because a default covers it is still the creator's to d
 spec's open questions with its default. The initial decision inventory is created in this scope job before it is
 finished; the Executor later expands it from the full plan and deep dives. Nothing you heard or assumed is decided
 silently.
+
+## Every way of playing
+
+A build that does not start and play with touch, mouse, keyboard and controller never reaches anybody but its builder.
+Put it in the acceptance criteria of the first playable ticket and of each new title or menu: the manifest's `start` and
+a pass of `gm qa inputs <built game dir>` ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
 
 ## Finish
 

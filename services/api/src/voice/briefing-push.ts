@@ -104,7 +104,7 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
       new Date(weekly.resetsAt),
     );
   }
-  const weeklyText = `Interim weekly limit remaining: ${count(weekly.newGames)} new games, ${count(weekly.edits)} edits. Resets ${resetDate} at ${localTime(weekly.resetsAt, deps.defaults.resetZone)}. `;
+  const weeklyText = `New games left this week: ${count(weekly.newGames)}. Resets ${resetDate} at ${localTime(weekly.resetsAt, deps.defaults.resetZone)}. `;
   const dailyText = status.dailyLimitActive
     ? `Remaining today: ${remainingUnits.toFixed(1)} ${unitLabel(settings.unitLabel, remainingUnits)} (${status.remainingPercent}%). Resets at ${localTime(status.resetsAt, settings.resetZone)}. `
     : '';
@@ -117,7 +117,7 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
   const sizes = status.dailyLimitActive
     ? `Rough sizes: small ≈ ${range(...small)} ${unitLabel(settings.unitLabel, small[1])}, ` +
       `medium ≈ ${range(...medium)}, large ≈ ${range(...large)}, huge ≈ ${huge}+ (low confidence).`
-    : 'The interim limit counts each new game and each edit or fix.';
+    : 'Edits and fixes have no weekly limit; only Minerals and Gas limit them.';
   return { remaining, sizes };
 }
 

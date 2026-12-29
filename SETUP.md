@@ -670,7 +670,7 @@ Check: curl --fail --silent http://127.0.0.1:40401/healthz
 
 Hand back to the human: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values.
 
-### 7.7 Set the reset zone and, if needed, a daily cost cap. Adjust interim weekly job limits per user in the admin page after sign-in.
+### 7.7 Set the reset zone and, if needed, a daily cost cap. Adjust the weekly new-game limit per user in the admin page after sign-in.
 
 Command:
 
@@ -681,7 +681,7 @@ systemctl --user restart ogm-api
 
 Writes: `~/.config/ogm/env/api.env`
 
-Check: /admin/users shows interim weekly job limits after sign-in
+Check: /admin/users shows weekly new-game limits after sign-in
 
 ### 7.8 Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof. (HAND)
 

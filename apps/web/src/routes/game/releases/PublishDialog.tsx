@@ -1,48 +1,79 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 
-import { GlassButton, GlassField, GlassTextarea } from '../../../components/glass';
+import { GlassButton, GlassField, GlassInput, GlassTextarea } from '../../../components/glass';
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
-import { publishRelease, refreshReleaseData, usePublishPreview } from './api';
-import { changelogFromText, changelogText, musicText, releaseErrorMessage } from './rules';
+import { overrideInputs, publishRelease, refreshReleaseData, usePublishPreview, type PublishPreview } from './api';
+import {
+  changelogFromText,
+  changelogText,
+  isInputRefusal,
+  isListOutdated,
+  mayOverrideInputs,
+  musicText,
+  releaseErrorMessage,
+} from './rules';
 
 export function PublishDialog({
   gameId,
   buildId,
   publicRepo,
+  asListed = false,
   onPublished,
   onClose,
 }: {
   gameId: string;
   buildId: string;
   publicRepo: boolean;
-  onPublished(): void;
+  /** Publish the design only as the list shows it: a change by somebody else brings a new list first. */
+  asListed?: boolean;
+  /** `checking`: the version comes by itself, once its release check has passed. */
+  onPublished(checking: boolean): void;
   onClose(): void;
 }) {
   const preview = usePublishPreview(gameId, buildId);
   const [text, setText] = useState('');
-  const [initialized, setInitialized] = useState(false);
+  /* The list on screen. The query may read a newer one meanwhile, which nobody has seen. */
+  const [listed, setListed] = useState<PublishPreview>();
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
+  /* Set once the server says that this person may publish without the pass. */
+  const [reason, setReason] = useState<string>();
   const changedId = useId();
+  const reasonId = useId();
 
   useEffect(() => {
-    if (initialized || preview.data === undefined) return;
+    if (listed || preview.data === undefined) return;
     setText(changelogText(preview.data.changelog));
-    setInitialized(true);
-  }, [initialized, preview.data]);
+    setListed(preview.data);
+  }, [listed, preview.data]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (preview.data === undefined || text.trim() === '') return;
+    if (listed === undefined || text.trim() === '') return;
     setBusy(true);
     setWriteError(undefined);
     try {
-      await publishRelease(gameId, buildId, changelogFromText(text, preview.data.changelog));
-      onPublished();
+      if (reason?.trim() && (await overrideInputs(gameId, buildId, reason)).released) {
+        await refreshReleaseData(gameId);
+        onPublished(false);
+        return;
+      }
+      const changelog = changelogFromText(text, listed.changelog);
+      const release = await publishRelease(gameId, buildId, changelog, asListed ? listed : undefined);
+      onPublished('state' in release);
     } catch (error) {
       const message = releaseErrorMessage(error);
-      if (error instanceof ApiError && error.status === 409) {
+      if (mayOverrideInputs(error)) setReason((current) => current ?? '');
+      if (asListed) {
+        if (isListOutdated(error)) {
+          await Promise.all([refreshReleaseData(gameId), preview.refetch()]);
+          setListed(undefined);
+        }
+        setWriteError(message);
+      } else if (isInputRefusal(error)) {
+        setWriteError(message);
+      } else if (error instanceof ApiError && error.status === 409) {
         await refreshReleaseData(gameId);
         setWriteError(`${message} Review the current release and try again.`);
       } else {
@@ -52,7 +83,7 @@ export function PublishDialog({
     }
   };
 
-  const version = preview.data?.version;
+  const version = listed?.version;
   const error = writeError ?? (preview.isError ? releaseErrorMessage(preview.error, 'Preview unavailable') : undefined);
   return (
     <VersioningDialog
@@ -67,23 +98,30 @@ export function PublishDialog({
           <GlassTextarea
             id={changedId}
             rows={8}
-            disabled={preview.data === undefined || busy}
+            disabled={listed === undefined || busy}
             value={text}
             onChange={(event) => setText(event.currentTarget.value)}
           />
         </GlassField>
-        {preview.data?.music ? <p className="release-public-note">{musicText(preview.data.music)}</p> : null}
+        {reason === undefined ? null : (
+          <GlassField id={reasonId} label="Publish without the check, because">
+            <GlassInput
+              id={reasonId}
+              value={reason}
+              minLength={10}
+              maxLength={300}
+              disabled={busy}
+              onChange={(event) => setReason(event.currentTarget.value)}
+            />
+          </GlassField>
+        )}
+        {listed?.music ? <p className="release-public-note">{musicText(listed.music)}</p> : null}
         {publicRepo ? <p className="release-public-note">These words will be public.</p> : null}
         <div className="versioning-dialog-actions">
           <GlassButton disabled={busy} onClick={onClose}>
             Cancel
           </GlassButton>
-          <GlassButton
-            tone="go"
-            size="lg"
-            type="submit"
-            disabled={preview.data === undefined || busy || text.trim() === ''}
-          >
+          <GlassButton tone="go" size="lg" type="submit" disabled={listed === undefined || busy || text.trim() === ''}>
             {busy ? 'Publishing…' : version === undefined ? 'Publish' : `Publish ${version}`}
           </GlassButton>
         </div>

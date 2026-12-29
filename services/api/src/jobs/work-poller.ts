@@ -105,12 +105,24 @@ async function pollQaPlanner(deps: WorkPollerDeps, jobId: string): Promise<void>
   });
 }
 
+const plainWords = (text: string) =>
+  text
+    .replace(/^\s*(?:bug|issue)\s*:\s*/iu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+
+/** The app names a report after its first words, so a ticket still called that has not been given a title yet. */
+const isFirstWords = (title: string, report: string) =>
+  title.trim() === 'Bug report' || plainWords(report).startsWith(plainWords(title).replace(/…$/u, ''));
+
 /** The worker of a bug report starts by summing it up in its ticket's title; the chat and the task show it too (#4106). */
 function takeReportTitle(db: Db, jobId: string, title: string | undefined): void {
   if (!title?.trim()) return;
   const job = db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
   if (!job?.idempotencyKey?.startsWith('edit:bug-')) return;
-  const plan = JSON.parse(job.plan) as { title: string };
+  const plan = JSON.parse(job.plan) as { title: string; summary: string };
+  // Filed before the helper in the chat summed it up: the ticket's older title must not replace that.
+  if (isFirstWords(title, plan.summary)) return;
   // The ticket was filed under the plan's own title, cut to 120 characters.
   if (plan.title.trim().slice(0, 120) === title.trim()) return;
   db.update(schema.jobs)

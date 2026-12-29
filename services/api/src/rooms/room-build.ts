@@ -2,7 +2,7 @@ import type { AppDeps } from '../app/types.js';
 import { buildSupersededAt, playerBuild } from '../artifacts/published.js';
 
 /** How long a room still holds a replaced build: its end may never be reported (a relay crash). `releases/gc.ts`
- * keeps the build for an open room exactly as long. */
+ * keeps the build for an open room at least as long, and through the room's first day. */
 export const ROOM_BUILD_HOLD_MS = 24 * 60 * 60_000;
 
 /**

@@ -24,6 +24,7 @@ import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { hasPendingOperatorRelease } from './publish.js';
+import { checkRebindAccess } from './repo-access.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -161,12 +162,11 @@ function targetDaemon(db: Db, slug: string, target: Plan['target']) {
   };
 }
 
-export function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
-  const { apply, expectedTarget, target: requestedTarget, ...source } = request;
-  const { gameId, expected } = source;
+function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
+  const { apply, expectedTarget, target: requestedTarget, gameId, expected } = request;
   registrationSlug(requestedTarget.repo.path, slug);
   const target = validateCheckout(requestedTarget);
-  const plan = { ...source, target };
+  const plan = { gameId, expected, target };
   return db.transaction(
     (tx) => {
       const game = tx.select().from(schema.games).where(eq(schema.games.slug, slug)).get();
@@ -239,4 +239,14 @@ export function rebindOperatorGame({ db, config }: AppDeps, slug: string, reques
     },
     { behavior: apply ? 'immediate' : 'deferred' },
   );
+}
+
+/** Checks the move, then the platform's access to its target, and only then applies it. */
+export async function rebindWithAccess(deps: AppDeps, slug: string, request: Request) {
+  const preview = rebindOperatorGame(deps, slug, { ...request, apply: false });
+  const access = await checkRebindAccess(deps, request.target.repo);
+  if (!request.apply) return { ...preview, access };
+  if (!request.allowMissingAccess && Object.values(access).includes('missing'))
+    throw new HttpError(409, 'rebind_access_missing', undefined, { access });
+  return { ...rebindOperatorGame(deps, slug, request), access };
 }

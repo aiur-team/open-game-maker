@@ -10,6 +10,7 @@ import {
 import type { PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
 import type { PlaceCard } from './cards';
+import { keepHeld } from './game-held';
 import { usePlacing } from './placing';
 import type { PlaceTarget } from './target';
 
@@ -21,7 +22,10 @@ const DRAG_PX = 6;
 const HELD_HALF = 39;
 
 /** Follows one pointer over the whole page, until it lets go or something takes it away. Returns how to stop. */
-function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PagePoint): void; cancel(): void }) {
+function follow(
+  pointerId: number,
+  on: { move(at: PagePoint): void; up(at: PagePoint): void; cancel(): void; second(): void },
+) {
   const events = new AbortController();
   const listen = <K extends keyof WindowEventMap>(
     type: K,
@@ -33,6 +37,9 @@ function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PageP
   };
   listen('pointermove', mine(on.move));
   listen('pointerup', mine(on.up));
+  listen('pointerdown', (event) => {
+    if (event.pointerId !== pointerId) on.second();
+  });
   listen('pointercancel', mine(on.cancel));
   // Captured, any element's blur would count, and a press takes the focus from another one.
   listen('blur', on.cancel, false);
@@ -136,13 +143,18 @@ export function useCardDrag(target: PlaceTarget | undefined) {
         const over = document.elementFromPoint(aim.x, aim.y);
         const { target: canvas, stage } = latest.current;
         if (!canvas || !over || !stage?.contains(over)) return cancel();
+        const release = keepHeld();
         end();
         const { card: carried } = usePlacing.getState();
         void canvas.land(aim).then((landed) => {
+          release(landed ? 'dropped' : 'cancelled');
           if (!landed && usePlacing.getState().card === carried) canvas.putDown();
         });
       },
       cancel,
+      second() {
+        if (dragged.current && latest.current.target?.draws) cancel();
+      },
     });
   };
   return {

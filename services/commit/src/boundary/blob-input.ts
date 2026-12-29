@@ -37,10 +37,11 @@ export function decodeBase64(content: string, encoding: string): Buffer {
   return Buffer.from(content.replaceAll('\n', ''), 'base64');
 }
 
-function binaryExtension(path: string): boolean {
+export function binaryExtension(path: string): boolean {
   return BINARY_EXTENSIONS.has(posix.extname(path).slice(1).toLocaleLowerCase());
 }
 
+/** Whether these bytes at this path count as a binary file. */
 export function binaryFile(path: string, content: Buffer): boolean {
   return binaryExtension(path) || content.includes(0);
 }

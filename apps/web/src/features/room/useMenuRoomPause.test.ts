@@ -12,6 +12,7 @@ type Props = {
   phase?: RoomSessionSnapshot['phase'];
   inLobby?: boolean;
   lobby?: 'app' | 'game';
+  playsOn?: boolean;
 };
 
 function setup(initial: Props) {
@@ -27,13 +28,14 @@ function setup(initial: Props) {
       ...(paused ? { matchPause: { by: 'u1' } } : {}),
     }) as unknown as RoomSessionSnapshot;
   const hook = renderHook(
-    ({ menuOpen, mode, paused, status, phase, inLobby, lobby = 'app' }: Props) =>
+    ({ menuOpen, mode, paused, status, phase, inLobby, lobby = 'app', playsOn }: Props) =>
       useMenuRoomPause({
         menuOpen,
         mode,
         roomId: 'room-1',
         room: { session, snapshot: snapshot(paused, status, phase, inLobby) },
         lobby,
+        playsOn,
       }),
     { initialProps: initial },
   );
@@ -48,6 +50,13 @@ afterEach(() => vi.useRealTimers());
 
 // The editor's menu only closes (#1326): unless it lifts the pause it asked for, every other player stays frozen.
 describe('room pause from the game menu', () => {
+  // Such a game replaces a missing player, and the others must not stand still for one who reads a menu.
+  it('never asks for a pause when the match goes on without a player', () => {
+    const { send, requestPause } = setup({ menuOpen: true, mode: 'play', paused: false, playsOn: true });
+    requestPause(true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   /*
    * The host opens the menu to invite players while the lobby is up. A pause there covers every guest's lobby with
    * the pause menu, so nobody can press Ready (#3370), and nothing lifts it in play mode. The same holds for a lobby

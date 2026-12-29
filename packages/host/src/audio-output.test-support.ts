@@ -86,15 +86,16 @@ export function loadedGame(onStart: Mock<() => void> = vi.fn()): {
   postMessage: MockInstance<Window['postMessage']>;
   app: ReturnType<typeof fakeContext>;
   stop: () => void;
+  reconnect: () => void;
   onStart: Mock<() => void>;
 } {
   const iframe = document.createElement('iframe');
   document.body.append(iframe);
   const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(() => undefined);
   const app = fakeContext();
-  const { stop } = hostAudioOutput(iframe, { context: app.context, destination: app.destination, onStart });
+  const { stop, reconnect } = hostAudioOutput(iframe, { context: app.context, destination: app.destination, onStart });
   iframe.dispatchEvent(new Event('load'));
-  return { iframe, postMessage, app, stop, onStart };
+  return { iframe, postMessage, app, stop, reconnect, onStart };
 }
 
 beforeEach(() => {

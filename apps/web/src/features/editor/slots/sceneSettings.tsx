@@ -20,6 +20,8 @@ import {
   type SceneWork,
 } from '../scenes/scene-work';
 import { TryScene } from '../scenes/TryScene';
+import { useBlank } from '../scenes/use-blank';
+import { SearchAssets } from '../SearchAssets';
 import { useEditorShell, usePanelTrail } from '../shell';
 import '../scenes/scene-panel.css';
 
@@ -38,7 +40,10 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
   const chip = scenesChip([category]);
   const name = work.settings?.name ?? scene.name ?? sceneName(scene);
   const title = sceneName(scene);
-  const refused = refusedNow(work.refused, scene, work);
+  const inPool = work.settings?.inPool ?? scene.inPool;
+  /* As in the list, one only just started needs a reason once it should be in the pool. */
+  const plain = useBlank(gameId, scene, work) && !inPool;
+  const refused = plain ? undefined : refusedNow(work.refused, scene, work);
   usePanelTrail(
     useMemo(
       () => [{ label: title, open: () => openSettings(undefined) }, { label: 'Settings' }],
@@ -66,6 +71,7 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
 
   return (
     <div className="set">
+      <SearchAssets path={[]} />
       <GlassInput
         aria-label="Scene name"
         placeholder="Scene name"
@@ -84,11 +90,7 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
             }}
           />
           <GlassDevControl label="In the pool">
-            <GlassSwitch
-              aria-label="In the pool"
-              checked={work.settings?.inPool ?? scene.inPool}
-              onCheckedChange={(inPool) => edit({ inPool })}
-            />
+            <GlassSwitch aria-label="In the pool" checked={inPool} onCheckedChange={(next) => edit({ inPool: next })} />
           </GlassDevControl>
           <output className="scene-refused">{refused === undefined ? null : draftNote(refused)}</output>
         </>

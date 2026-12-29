@@ -118,6 +118,37 @@ it.each([
   90_000,
 );
 
+it('checks an instance package against its own archive, and lets none stand in for the engine', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vendored-instance-fixture-'));
+  try {
+    const core = `vendor/core/${old.slice(0, 12)}`;
+    const instance = `vendor/instance/${next.slice(0, 12)}`;
+    for (const folder of [core, instance]) await mkdir(join(dir, folder), { recursive: true });
+    const file = `${core}/sdk.tgz`;
+    const bytes = await pack(dir, join(dir, file), '@gm/sdk', oldVersion);
+    const entry = { file, integrity: integrityOf(bytes), bytes: bytes.length, version: oldVersion };
+    const pin = { v: 1, core: { sha: old, packages: { '@gm/sdk': entry } } };
+    for (const path of ['vendor/core.json', `${core}/core.json`]) await writeJson(join(dir, path), pin);
+    const example = `${instance}/gm-pack-example.tgz`;
+    await pack(dir, join(dir, example), '@gm/pack-example', '0.0.0-instance.222222222222');
+    const lockWith = async (dependencies: Record<string, string>) => {
+      await writeGame(dir, dependencies);
+      await rm(join(dir, 'pnpm-lock.yaml'), { force: true });
+      await runPnpm(dir, ['install', '--offline', '--lockfile-only', '--store-dir', join(dir, '.store')]);
+    };
+    await lockWith({ '@gm/sdk': `file:${file}`, '@gm/pack-example': `file:${example}` });
+    await verifyStandaloneVendoredLock(dir, old);
+    await writeFile(join(dir, example), 'different bytes');
+    await expect(verifyStandaloneVendoredLock(dir, old)).rejects.toThrow('integrity does not match the bytes');
+
+    await pack(dir, join(dir, `${instance}/gm-sdk.tgz`), '@gm/sdk', '0.0.0-instance.222222222222');
+    await lockWith({ '@gm/sdk': `file:${instance}/gm-sdk.tgz` });
+    await expect(verifyStandaloneVendoredLock(dir, old)).rejects.toThrow('must point to tarballs under vendor/core/');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 90_000);
+
 it('switches prior registry aliases and verifies a frozen offline build from freshly seeded package bytes', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'registry-core-fixture-'));
   const packages = new Map<string, Buffer>();

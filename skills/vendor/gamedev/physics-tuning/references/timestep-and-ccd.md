@@ -19,12 +19,13 @@ makes the simulation consistent and far more reproducible.
 
 ## The accumulator loop (engine-neutral)
 
-Engines implement this for you; understanding it explains the settings.
+Engines implement this for you; understanding it explains the settings. In an OGM game the SDK runtime owns this loop and
+its cap (`gm-performance/references/loop-pool-warmup.md`): never write a second one.
 
 ```ts
 const PHYSICS_HZ = 60;
 const FIXED_DT = 1 / PHYSICS_HZ;
-const MAX_STEPS = 5;           // cap to avoid the "spiral of death" after a hitch
+const MAX_STEPS = 3;           // cap to avoid the "spiral of death" after a hitch
 let accumulator = 0;
 
 interface State { x: number; y: number }

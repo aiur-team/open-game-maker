@@ -9,6 +9,7 @@ import { loadFamilies } from '../src/families.js';
 const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
   ({
     id: pack,
+    title: pack,
     kind: 'model',
     type: 'monster',
     style: 'isometric-2d',

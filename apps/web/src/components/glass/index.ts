@@ -1,4 +1,4 @@
-export { GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassUserChevron, GlassUserList, GlassUserRow } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
 export { GlassRequestButton } from './GlassRequestButton';
 export {
@@ -76,6 +76,7 @@ export { GlassScrollParallax } from './GlassScrollParallax';
 export { GlassPinnedFoot, GlassPinnedNav } from './GlassPinnedNav';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
 export { GlassLoadingRows } from './GlassLoadingRows';
+export { GlassSpinner } from './GlassSpinner';
 export { GlassFontPreview, GlassFontStyles, GlassPickCapacity, GlassStepDots } from './GlassNewGame';
 export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
 export { GlassBackgroundPreview, GlassLogoLoading, GlassLogoOption, GlassLogoPreview } from './GlassLogo';

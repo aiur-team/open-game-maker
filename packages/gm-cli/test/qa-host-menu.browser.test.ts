@@ -34,3 +34,9 @@ it('checks the menu of a game that starts without a title', async () => {
   await check(false, '', undefined);
   await expect(check(true, '', undefined)).rejects.toThrow('the host menu button is missing');
 }, 60_000);
+
+it("tells the app's menu button from one the game draws", async () => {
+  const own = '<button data-action="menu" aria-label="Menu" style="position:fixed;right:0;bottom:0">≡</button>';
+  await check(false, own);
+  await expect(check(true, own)).rejects.toThrow('the host menu button is missing');
+}, 60_000);

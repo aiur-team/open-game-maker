@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GlassTaskLinks } from '../../components/glass';
+import { useShortTaskLink } from '../share/short-link';
 import type { TicketDetailView } from './TicketDetail';
-import { ticketLinkPath } from './ticket-link';
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//iu.test(url) ? url : undefined);
 
@@ -13,6 +13,7 @@ export function TaskLinks({ gameId, ticket, detail }: { gameId: string; ticket: 
     const timer = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
+  const link = useShortTaskLink(gameId, ticket);
   const pullUrl = web(detail?.pr?.url);
   return (
     <GlassTaskLinks
@@ -21,7 +22,7 @@ export function TaskLinks({ gameId, ticket, detail }: { gameId: string; ticket: 
       copied={copied}
       onCopy={() =>
         void navigator.clipboard
-          .writeText(new URL(ticketLinkPath(gameId, ticket), location.origin).href)
+          .writeText(link)
           .then(() => setCopied(true))
           .catch(() => {})
       }

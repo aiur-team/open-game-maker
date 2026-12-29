@@ -28,8 +28,9 @@ ap.add_argument('--bakeoff', default='auto', choices=['auto', 'on', 'off'],
 ap.add_argument('--no-look-log', action='store_true', help='do not update the still look gate')
 ap.add_argument('--wait', type=int, default=600, help='seconds to wait for the broker')
 a = ap.parse_args()
-if len(a.ref) > 8:
-    sys.exit('the broker sends at most 8 references; pick the 8 that matter (got %d)' % len(a.ref))
+most = 6 if a.kind == 'look' else 4  # MAX_LOOK_REFS and MAX_REFS in services/mock-broker/mock_broker.py
+if len(a.ref) > most:
+    sys.exit('the broker sends at most %d references; pick the %d that matter (got %d)' % (most, most, len(a.ref)))
 
 root = os.getcwd()
 while root != '/' and not os.path.isdir(os.path.join(root, '.git')):

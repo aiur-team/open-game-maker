@@ -9,6 +9,7 @@ import {
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
+import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
@@ -61,10 +62,10 @@ export const BoundaryVerdict = z
 export type BoundaryVerdict = z.infer<typeof BoundaryVerdict>;
 
 /*
- * One instance keeps every game in one implementation repository: `games/<slug>/` per game, `packages/<name>/` for
- * components that instance's games share. So there is no repository to create per game — `create_game` writes the
- * folder on a branch, opens a pull request and merges it as the bot. Every other operation addresses a game by its
- * registry id and the commit service resolves its folder from the API.
+ * One instance keeps its games in one implementation repository: `games/<slug>/` per game, `packages/<name>/` for
+ * components that instance's games share. `create_game` writes the folder on a branch, opens a pull request and merges
+ * it as the bot; with `ownRepository` it makes the game a private repository of its own instead (#4708). Every other
+ * operation addresses a game by its registry id and the commit service resolves its folder from the API.
  */
 export const CommitOp = z.discriminatedUnion('kind', [
   z
@@ -106,10 +107,19 @@ export const CommitOp = z.discriminatedUnion('kind', [
       slug: Slug,
       templateRef: Identifier,
       visibility: Visibility,
-      // A fork copies another game's folder instead of rendering the template.
-      from: z.object({ gameId: Identifier, sha: Sha }).strict().optional(),
+      // A fork copies another game's files instead of rendering the template. A game that needs a repository of its own
+      // gets one, named in the result (#4714). `copyAllowed` says that the terms recorded on the original allow a copy:
+      // without it the service refuses a game made elsewhere.
+      from: z
+        .object({ gameId: Identifier, sha: Sha, copyAllowed: z.literal(true).optional() })
+        .strict()
+        .optional(),
+      // The game gets a private repository of its own, named in the result, instead of a folder.
+      ownRepository: z.literal(true).optional(),
     })
     .strict(),
+  // Archives or reopens the repository `create_game` made for a game. Any other repository stays as it is.
+  z.object({ kind: z.literal('archive_game_repository'), gameId: Identifier, archived: z.boolean() }).strict(),
   z
     .object({
       kind: z.literal('fold_design'),
@@ -146,6 +156,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('restore_game'),
       gameId: Identifier,
       sha: Sha,
+      privateInstance: z.literal(true).optional(),
       hostFileGrants: z.literal(true).optional(),
     })
     .strict(),
@@ -188,6 +199,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       sha: Sha,
     })
     .strict(),
+  SubmitChangeOp,
 ]);
 
 export type CommitOp = z.infer<typeof CommitOp>;
@@ -202,9 +214,18 @@ export const CommitResult = z.discriminatedUnion('ok', [
       dislikes: AssetDislikes.optional(),
       decisions: AssetDecisions.optional(),
       scope: AssetScope.optional(),
+      // The pull request and the ticket of a `submit_change`.
+      change: z.number().int().positive().optional(),
+      ticket: z.number().int().positive().optional(),
+      // The repository a `create_game` made for the game, when it did not add a folder.
+      repository: z
+        .object({ owner: z.string().min(1), name: z.string().min(1) })
+        .strict()
+        .optional(),
     })
     .strict(),
-  z.object({ ok: z.literal(false), verdict: BoundaryVerdict }).strict(),
+  // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
+  z.object({ ok: z.literal(false), verdict: BoundaryVerdict, moved: MainMovedSchema.optional() }).strict(),
 ]);
 
 export type CommitResult = z.infer<typeof CommitResult>;

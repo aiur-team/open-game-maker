@@ -54,3 +54,21 @@ it('counts app-relayed gamepad keydowns as gamepad input and real keys as keyboa
   expect(overlay.modality.getSnapshot()).toBe('keyboard');
   overlay.dispose();
 });
+
+/* A browser may fire a timer a moment early. The buttons came back only with the next touch then. */
+it('ends the pause after a key even when its timer fires early', () => {
+  vi.useFakeTimers();
+  let clock = 0;
+  const modality = new OverlayModality(
+    () => clock,
+    () => true,
+    vi.fn(),
+    vi.fn(),
+  );
+  modality.noteOther(clock);
+  expect(modality.hidden()).toBe(true);
+  clock = 1_999.9;
+  vi.advanceTimersByTime(2_000);
+  expect(modality.hidden()).toBe(false);
+  modality.dispose();
+});

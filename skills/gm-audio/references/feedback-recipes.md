@@ -2,7 +2,7 @@
 
 Named techniques with numbers, written against `@gm/sdk/audio`. Levels and duck values come from
 [mix-levels.md](mix-levels.md). The gameplay half of each effect (hitstop frames, shake, flashes, knockback, input
-buffering) belongs to `vendor/gamedev/game-feel` and the gameplay ticket; here sound only lines up with it.
+buffering) belongs to `gm-game-feel` and `gm-combat`; here sound only lines up with it.
 
 ## Shared helpers (put them in the audio director)
 
@@ -78,11 +78,19 @@ Dip the music bus to × 0.7 (-3 dB) in 30 ms when a heavy attack's wind-up (tele
 hole; restore over 250–400 ms after contact. "Half a beat before" is 250 ms at 120 bpm, which matches typical 200–400 ms
 wind-ups. With wind-ups under 100 ms, dip on the contact frame instead. Needs a wind-up event from the gameplay code.
 
-## Low-pass when the player is hit (stand-in)
+## Low-pass when the player is hit
 
 AAA games low-pass the music to ~600–1000 Hz for 400–800 ms when the player takes a big hit, so the world goes muffled.
-The SDK has no filter on the music bus yet (wanted SDK change). Until then: duck music to × 0.4 (-8 dB) in 20 ms,
-release over 500 ms, and play a dull low thud with the hurt sound. Do not build your own filter graph around the bus.
+Use the SDK's filter and play a dull low thud with the hurt sound:
+
+```ts
+audio.musicBus.lowPass(800, 0.005); // the second value is a time constant in seconds: about 20 ms to get there
+// 400–800 ms later on the game clock, open it again over about 500 ms:
+audio.musicBus.lowPass(22_050, 0.125);
+```
+
+A trailer's mix leaves the filter out, a handheld build ignores it and the iOS relay does not carry it, so the thud has
+to work alone; judge the filter in the running game. Do not build your own filter graph around the bus.
 
 ## Pitch ladder for combos and pickups
 
@@ -145,8 +153,9 @@ Landing from a jump plays a heavier step plus a quiet body thump scaled by fall 
 
 A bed loop (10–30 s, `loopable` card or `loop_points`) on the amb bus, plus random one-shots on a presentation timer:
 torch crackle every 0.8–3 s (vol 0.2–0.4, `pitch: 0.1`, 4–6 samples), birds or drips every 3–8 s. Scale a positional
-source's volume by distance (`vol = (1 - d / radius) ** 2`, silent beyond the radius). The SDK has no stereo panning
-yet, so distance is volume only.
+source's volume by distance (`vol = (1 - d / radius) ** 2`, silent beyond the radius) and place it with
+`pan` (-1 left to 1 right) in the options of `GmAudio.play()`. Trailer capture and the iOS relay play it centred, so
+never let the side alone carry information.
 
 Sources: [Peggle 2 adaptive music](https://www.audiogang.org/peggle-2-storytelling-through-adaptive-music/),
 [Peggle Blast peg hits](https://www.audiogang.org/peggle-blast-peg-hits-and-the-music-system/),

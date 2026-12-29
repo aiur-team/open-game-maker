@@ -1,13 +1,22 @@
+import { createHash } from 'node:crypto';
+
 import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
-import { withCoreEvidence, type CoreEvidence } from '../boundary/core-pin.js';
+import { withChangedLockfile } from '../boundary/changed-lockfile.js';
 import { readFileGrants } from '../boundary/file-grants.js';
 import { withVerifiedSources } from '../boundary/verified-sources.js';
-import type { BlocklistLoader } from '../boundary/blocklist.js';
-import { evaluateBoundary } from '../boundary/evaluate.js';
 import {
+  RegistryUnavailableError,
+  withCoreEvidence,
+  withVerifiedPins,
+  type CoreEvidence,
+} from '../boundary/vendored-pins.js';
+import type { BlocklistLoader } from '../boundary/blocklist.js';
+import { evaluateBoundary, evaluateDiff } from '../boundary/evaluate.js';
+import {
+  BoundaryInputError,
   buildDiffInput,
   buildInlineDiffInput,
   buildInlineTreeInput,
@@ -16,7 +25,7 @@ import {
 } from '../boundary/inputs.js';
 import type { BoundaryGate, GateInput } from '../gate.js';
 import { allowed } from '../result.js';
-import type { GitHubApp } from '../types.js';
+import type { GitHubApp, GitHubRequest } from '../types.js';
 import type { BoundaryInput } from '../boundary/types.js';
 
 class BoundaryGateInputError extends Error {
@@ -38,6 +47,20 @@ function gateError(error: unknown): BoundaryVerdict {
   };
 }
 
+/** Everything the caller and the repository bring into a check. Facts of this host, such as asset cards, are not in it. */
+function publishKey({
+  files,
+  visibility,
+  privateInstance,
+  fileGrants,
+  blocklist,
+  profileNames,
+}: BoundaryInput): string {
+  const contents = files.map(({ path, mode, sha256 }) => [path, mode, sha256]);
+  const facts = [contents, visibility, privateInstance, fileGrants, blocklist && [...blocklist], profileNames];
+  return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+}
+
 const gatedKinds = [
   'create_game',
   'fold_design',
@@ -47,7 +70,11 @@ const gatedKinds = [
   'release',
   'restore_game',
   'set_visibility',
+  'submit_change',
 ];
+
+/** How long the release that follows a restore may take its verdict. */
+const RESTORED_MS = 10 * 60_000;
 
 export class RealBoundaryGate implements BoundaryGate {
   readonly #app: GitHubApp;
@@ -56,6 +83,8 @@ export class RealBoundaryGate implements BoundaryGate {
   readonly #assetsRoot: string | undefined;
   readonly #core: CoreEvidence;
   readonly #grantsHome: string | undefined;
+  /** What the last restore passed with, by game. */
+  readonly #restored = new Map<string, { key: string; until: number }>();
 
   constructor(
     options: {
@@ -79,6 +108,52 @@ export class RealBoundaryGate implements BoundaryGate {
     return evaluateBoundary(await withVerifiedSources(evidence, this.#assetsRoot, { requireHost }));
   }
 
+  /**
+   * A rollback restores a version and then releases it. The host check of the same files takes minutes for a large game,
+   * and twice that is longer than a browser waits, so the release takes the verdict of its restore, once.
+   */
+  async #evaluatePublish({ kind, gameId }: GateInput, checked: BoundaryInput): Promise<BoundaryVerdict> {
+    const key = publishKey(checked);
+    const restored = this.#restored.get(gameId);
+    this.#restored.delete(gameId);
+    if (kind === 'release' && restored?.key === key && restored.until > Date.now()) return allowed();
+    const verdict = await this.#evaluate(checked, true);
+    if (kind === 'restore_game' && verdict.allowed)
+      this.#restored.set(gameId, { key, until: Date.now() + RESTORED_MS });
+    return verdict;
+  }
+
+  /** A change from outside passes the check of a pull request (`BoundaryChecker`) before it becomes one. */
+  async #evaluateChange(
+    input: GateInput,
+    request: GitHubRequest,
+    lists: Pick<BoundaryInput, 'blocklist' | 'profileNames'>,
+  ): Promise<BoundaryVerdict> {
+    const { repository } = input;
+    const gamePath = required(input.gamePath, 'gamePath');
+    const changed = required(input.changed, 'changed');
+    const parentSha = required(input.parentSha, 'parentSha');
+    const refuse = (detail: string): BoundaryVerdict => ({ allowed: false, reasons: [{ code: 'path', detail }] });
+    try {
+      const built = await buildDiffInput({
+        ...{ request, repository, gamePath, changed, parentSha, ...lists },
+        prNumber: 0,
+        pull: { number: 0, headSha: required(input.sha, 'sha'), draft: false },
+        fileGrants: readFileGrants(this.#grantsHome, repository, { ...input, slug: repository.slug }),
+      });
+      const checked = await withChangedLockfile(withVerifiedPins(built.input, this.#core), {
+        ...{ request, repository, gamePath, changed },
+        baseSha: async () => parentSha,
+        registryFetch: this.#core.registryFetch,
+      });
+      return evaluateDiff(await withVerifiedSources(checked, this.#assetsRoot));
+    } catch (error) {
+      if (error instanceof BoundaryInputError) return refuse(error.message);
+      if (error instanceof RegistryUnavailableError) return refuse(`${error.message}; try again later`);
+      throw error;
+    }
+  }
+
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
     if (input.kind === 'set_visibility' && input.targetVisibility === 'private') return allowed();
     if (!gatedKinds.includes(input.kind)) return allowed();
@@ -98,6 +173,9 @@ export class RealBoundaryGate implements BoundaryGate {
       }
 
       const github = await this.#app.forOwner(input.repository.owner);
+
+      if (input.kind === 'submit_change')
+        return await this.#evaluateChange(input, github.request, { blocklist, profileNames });
 
       if (
         input.kind === 'fold_design' ||
@@ -138,10 +216,11 @@ export class RealBoundaryGate implements BoundaryGate {
         return await this.#evaluate(built.input);
       }
 
-      const sha =
-        input.kind === 'release' || input.kind === 'restore_game'
-          ? required(input.sha, 'sha')
-          : (input.sha ?? (await mainHead(github.request, input.repository)));
+      // Going back publishes a version like a release does, so it is checked the same way (#4519).
+      const publishes = input.kind === 'release' || input.kind === 'restore_game';
+      const sha = publishes
+        ? required(input.sha, 'sha')
+        : (input.sha ?? (await mainHead(github.request, input.repository)));
       const tree = await buildTreeInput({
         request: github.request,
         repository: input.repository,
@@ -151,22 +230,21 @@ export class RealBoundaryGate implements BoundaryGate {
         profileNames,
         ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
       });
-      return await this.#evaluate(
-        {
-          ...tree,
-          ...(input.kind === 'release' || input.kind === 'restore_game'
-            ? {
-                fileGrants: readFileGrants(this.#grantsHome, input.repository, {
-                  ...input,
-                  slug: input.repository.slug,
-                }),
-              }
-            : {}),
-          ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),
-          ...(input.kind === 'release' ? { reportAllFindings: true } : {}),
-        },
-        input.kind === 'release',
-      );
+      const checked: BoundaryInput = {
+        ...tree,
+        ...(publishes
+          ? {
+              fileGrants: readFileGrants(this.#grantsHome, input.repository, {
+                ...input,
+                slug: input.repository.slug,
+              }),
+            }
+          : {}),
+        ...(publishes && input.privateInstance === true ? { privateInstance: true } : {}),
+        ...(publishes ? { reportAllFindings: true } : {}),
+      };
+      if (!publishes) return await this.#evaluate(checked);
+      return await this.#evaluatePublish(input, checked);
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
       return gateError(error);

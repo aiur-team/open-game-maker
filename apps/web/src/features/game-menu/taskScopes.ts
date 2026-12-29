@@ -111,7 +111,9 @@ export function picturedTickets(
     ...groups.flatMap(({ decisions }) =>
       decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
     ),
-    ...workers.flatMap(({ ticket: key, percent }) => {
+    ...workers.flatMap(({ ticket: key, percent, listed }) => {
+      // Each picture is a read of its own. A list of all open work shows the game's cover instead.
+      if (listed) return [];
       const gameId = key.slice(0, key.lastIndexOf(':'));
       const ticket = key.slice(key.lastIndexOf(':') + 1);
       const included = everyTask || (gameId === context?.gameId && (scope === 'game' || ticket === context.ticket));

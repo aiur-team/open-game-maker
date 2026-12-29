@@ -8,6 +8,7 @@ import {
   readPreviewImage,
   resolveGamePreview,
   resolveInvitePreview,
+  resolveShortLinkPreview,
   type PreviewGuesses,
   type PreviewSurface,
 } from './preview.js';
@@ -60,6 +61,15 @@ const routes = new Hono<ApiBindings>()
       limiterFor(deps),
       c.req.raw,
     );
+    if (!preview) return previewNotFound(c);
+    c.header('cache-control', 'no-store');
+    return c.json(preview);
+  })
+  .get('/short', async (c) => {
+    // In a header for the same reason as an invite's code.
+    const deps = c.get('deps');
+    const code = c.req.header('x-ogm-preview-code');
+    const preview = await resolveShortLinkPreview(deps, code, clientIp(c.req.raw.headers), limiterFor(deps), c.req.raw);
     if (!preview) return previewNotFound(c);
     c.header('cache-control', 'no-store');
     return c.json(preview);

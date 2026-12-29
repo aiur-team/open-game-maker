@@ -25,6 +25,13 @@ export interface AppDeps {
     // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;
     prodApiUrl?: string;
+    /**
+     * The studio's public API, set on both sides: prod passes makers' requests on to it, and the studio takes prod's
+     * statements of who asks (#4734). Unset, neither does.
+     */
+    studioApiUrl?: string;
+    /** Signs those statements, on both sides, and nothing else. */
+    studioStatementKey?: string;
     // 'prod': the studio's accounts, allow list and grants are a copy of prod's; their write routes refuse.
     identitySource?: string;
     artifactProofSecret?: string;
@@ -59,10 +66,18 @@ export interface AppDeps {
     assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
+    /** Studio: the key that signs what the input check found (#4531), made on first use. */
+    inputCheckKeyFile?: string;
+    /** Prod: the public half of the studio's key; without it prod takes no version. */
+    inputCheckPublicKey?: string;
     gameReleaseCheck?: boolean;
+    // New Game makes a private repository for each new game (#4708).
+    newGameOwnRepository?: boolean;
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
     allowLegacyFrameAssets?: boolean;
+    /** Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused. */
+    agentSignIn?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
@@ -72,6 +87,8 @@ export interface AppDeps {
     gameConversationEnabled?: boolean;
     // Answered conversation turns one user may have in any 24 hours; unset is no cap.
     gameConversationDailyTurns?: number;
+    // The editor's chat may change a game's declared settings at once (#4480); unset, every request is work.
+    gameConversationChanges?: boolean;
     // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
     chatFilesEdits?: boolean;
     // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
@@ -102,6 +119,8 @@ export interface AppDeps {
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
   };
+  /** Tests that are not about the input check (#4531) put this in its place; main.ts never does. */
+  inputChecks?: { cleared(buildId: string): boolean };
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;
@@ -130,6 +149,8 @@ export type ApiBindings = {
     principal: Principal;
     requestId: string;
     agentAuthenticated: boolean;
+    /** Studio: prod's statement of who asks, which stands in for a session (#4734). */
+    statement?: import('./studio-statement.js').StudioStatement;
     /** The principal came from an asset-origin token, not a cookie. */
     assetAuthenticated?: boolean;
     /** Bearer headers for the asset token's session, for checks that re-read the session. */

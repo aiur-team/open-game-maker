@@ -1,4 +1,4 @@
-import { appendFile, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,12 +11,12 @@ import {
   type CdnTarget,
   type UpdateReport,
 } from '@ogm/asset-cdn';
-import { loadEnv } from '@ogm/config';
 import { frameFiles } from '@ogm/games-host/frame-files';
 import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { noteAttention } from './attention.js';
 import { mayUseCdn } from './cdn-games.js';
 
 export class PublishFailure extends Error {}
@@ -74,9 +74,16 @@ export async function uploadBuildObjects(
 
 /**
  * A player's device keeps each file by its hash, so a new version may cost only what changed (#4105). Every publish
- * logs what somebody who has the live version downloads, and stops when that includes a file that did not change.
+ * logs what somebody who has the live version downloads, and stops when that includes a file that did not change. Going
+ * back to an earlier version never stops for that: its build can't be made again, and a download is better than no way back.
  */
-async function checkUpdate(deps: AppDeps, files: string, gameId: string, buildId: string): Promise<void> {
+async function checkUpdate(
+  deps: AppDeps,
+  files: string,
+  gameId: string,
+  buildId: string,
+  goingBack: boolean,
+): Promise<void> {
   const live = currentPublishedBuild(deps, gameId);
   if (!live || live === buildId) return;
   const { gamesRoot } = deps.config;
@@ -95,7 +102,7 @@ async function checkUpdate(deps: AppDeps, files: string, gameId: string, buildId
   }
   const { again, ...size } = report;
   deps.log({ event: 'game_update_size', gameId, buildId, from: live, ...size, again: again.slice(0, 20) });
-  if (again.length) throw new PublishFailure('unchanged_files_downloaded_again');
+  if (again.length && !goingBack) throw new PublishFailure('unchanged_files_downloaded_again');
 }
 
 /**
@@ -108,22 +115,18 @@ export async function uploadOrServeLocally(
   files: string,
   gameId: string,
   buildId: string,
+  goingBack = false,
 ): Promise<void> {
-  await checkUpdate(deps, files, gameId, buildId);
+  await checkUpdate(deps, files, gameId, buildId, goingBack);
   if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
     await uploadBuildObjects(deps, files, gameId, buildId);
   } catch (error) {
     if (!(error instanceof CdnStoreFailure)) throw error;
     deps.log({ event: 'cdn_upload_incomplete', gameId, buildId, reason: error.message });
-    const { OGM_ASSET_CDN_ATTENTION: attention } = loadEnv('api', {
-      OGM_ASSET_CDN_ATTENTION: { kind: 'path', required: false },
-    });
-    if (!attention) return;
-    const time = new Date().toISOString().slice(11, 16);
-    const line = `- ${time}Z HS_ATTENTION asset-cdn: ${buildId} of ${gameId} is live from this host only (${error.message}); repeat its upload\n`;
-    await appendFile(attention, line, { mode: 0o600 }).catch((failure: unknown) =>
-      deps.log({ event: 'cdn_attention_failed', reason: (failure as Error).message }),
+    await noteAttention(
+      deps,
+      `asset-cdn: ${buildId} of ${gameId} is live from this host only (${error.message}); repeat its upload`,
     );
   }
 }

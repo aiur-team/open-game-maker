@@ -10,6 +10,24 @@ export const MID_STICK_CLEARANCE = STICK_TRAVEL + STICK_NUB_SIZE / 2 + 12;
 /* The shell puts its 50px Back and Menu orbs 12px below the safe top. Keep a 12px gap below those. */
 const MID_TOP_CLEARANCE = 74;
 
+/**
+ * Lays the controls over the whole frame. A shell with a bar over the frame's bottom sets `--ogm-controls-bottom` to the
+ * bar's reach above the safe area, and play's controls end above the bar. A menu's own buttons may stand right above the
+ * bar (Blobs' Ready, #4261), so a menu's controls stay where play has them.
+ */
+export function placeLayer(layer: HTMLElement, layout: string): void {
+  Object.assign(layer.style, {
+    position: 'absolute',
+    inset: layout === 'menu' ? '0' : '0 0 var(--ogm-controls-bottom, 0px)',
+    pointerEvents: 'none',
+  });
+}
+
+/** Under a shell's bar only the controls themselves take touches: the game around them stays the creator's to press. */
+export const underBar = (layer: HTMLElement): boolean =>
+  (layer.ownerDocument.defaultView?.getComputedStyle(layer).getPropertyValue('--ogm-controls-bottom').trim() ?? '') !==
+  '';
+
 export function observeClusterClear(
   primary: HTMLElement,
   mid: HTMLElement,

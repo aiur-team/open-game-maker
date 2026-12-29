@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-loading/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-loading/SKILL.md
+  modified: "false"
 name: gamedev-craft-loading
 description: "Design or diagnose game startup, first-frame delays, loading indicators, deferred content and recovery from failed asset loads."
 ---

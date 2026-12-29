@@ -6,9 +6,11 @@ order: 2
 kicker: Reference
 pair: tools
 ---
-A skill is a `SKILL.md` playbook plus its references and scripts. A ticket's `role:*` labels decide which skills are inlined before the agent reads a file; load others when their step comes up. Find one with `gm skills search <words>` and open it with `gm skills show <name>`.
+A skill is a `SKILL.md` playbook plus its references and scripts. The skills of a ticket's `role:*` labels are inlined at the start; load others when their step comes up. Find roles, skills, design concepts and game mechanics with `gm skills search <words>`, list a role's skills with `gm skills role <name>` and open a skill with `gm skills show <name>`.
 
-## Roles
+## Areas and roles
+
+A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer decides: first, and again when the problem turns out to be another one, compare the hint with the problem, then take, add or drop roles. The pull request says which in one line: `Roles: used <roles>; added <roles>; dropped <roles>`.
 
 {{roles}}
 

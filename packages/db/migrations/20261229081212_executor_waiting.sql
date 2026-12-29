@@ -1,0 +1,1 @@
+ALTER TABLE `executor_messages` ADD `waiting_since` text;

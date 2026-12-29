@@ -5,13 +5,16 @@ import { useEditorShell } from '../shell';
 import { useArenaUndo } from './arena-undo';
 import { CanvasTools } from './CanvasTools';
 import { useSelect } from './placed-things';
+import { usePlayFrom, usePlayFromEnds } from './play-from';
 
 /** The four tools' canvas in a game with things to place: over the running game, or over the open map scene. */
 export function Canvas() {
-  const { categories, category, editor, playing } = useEditorShell();
+  const shell = useEditorShell();
+  const { categories, category, editor, playing } = shell;
   const onMap = useOpenMap((open) => open.map !== undefined);
   useArenaUndo();
   useSelectionPerCategory();
+  usePlayFromEnds(usePlayFrom(shell));
   if (!categories.some(({ canvas }) => canvas) || (category?.canvas === 'scene' && !onMap)) return editor.canvas;
   return playing ? null : <CanvasTools key={category?.id} />;
 }

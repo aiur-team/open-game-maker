@@ -3,9 +3,11 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1/admin',
+  '/api/v1',
   '/api/v1/analytics',
   '/api/v1/artifacts',
   '/api/v1',
+  '/api/v1/admin/assets', // asset-originals
   '/api/v1',
   '/',
   '/auth',
@@ -17,6 +19,7 @@ export const shippedPrefixes = [
   '/api/v1/jobs',
   '/api/v1',
   '/internal',
+  '/api/v1',
   '/api/catalog',
   '/api/v1',
   '/internal',
@@ -28,21 +31,25 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1',
+  '/api/v1',
   '/api/v1/energy',
   '/internal/executor-thread',
   '/api/v1',
   '/api/v1',
+  '/internal/operator', // fork-terms
   '/api/v1',
   '/api/v1/games',
   '/api/v1/games',
   '/api/v1',
   '/api/v1', // game-creation
   '/api/v1/game-drafts',
+  '/api/v1', // game-source
   '/api/v1/admin/gameplay',
   '/api/v1',
   '/api/v1',
   '/',
   '/internal/sync', // identity-sync
+  '/', // input-checks
   '/internal',
   '/api/v1',
   '/api/v1/jobs',
@@ -63,6 +70,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/',
+  '/api/v1',
   '/api/v1',
   '/api/v1',
   '/api/v1',

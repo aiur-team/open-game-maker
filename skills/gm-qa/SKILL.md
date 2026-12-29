@@ -1,6 +1,6 @@
 ---
 name: gm-qa
-description: Use to QA a game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken": boot it on phone and desktop, play journeys with real input, play every mode with the seeded bot, play a room across devices, open the published game from the owner's tile on iPhone WebKit, look, and report pass or fail per step.
+description: Use to QA a game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken". Boot it on phone and desktop, play journeys with real input, play every mode with the seeded bot, play a room across devices, open the published game from the owner's tile on iPhone WebKit, look, and report pass or fail per step.
 ---
 
 # QA a hosted build
@@ -52,6 +52,18 @@ clip, and any `ok: false` from the game's `qa.invariants()`. A game with no `mod
 negative currency, a draft hand of distinct options; progression rules: `gm-progression`). Read `playtest.json` and
 each mode's stills; replay a failure with the same `--seed` after the fix. When to run it in a round: `gm-playtest`.
 
+## Sound interruption and two devices
+
+Both play a built game's first mode (`--mode <id>`: another) on a phone in the app, and write `shots/<check>.json`.
+
+- `gm qa sound-resume <game dir>`: stops the app's sound during play, once with the page open, as a call does, and once
+  with a trip to another app. After each, a tap in the game has to bring sound back within 2 s. A real call or Siri
+  still needs a real iPhone.
+- `gm qa two-devices <game dir>`: one account opens the game on a second device and plays there while the first is still
+  on. The second has to save, the first may send no save over its lease, and neither may show "Save failed".
+
+Exit 0 passes and 1 fails. 75 proves nothing: the game made no sound, or a device never tried to save.
+
 ## The real path
 
 "Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
@@ -63,11 +75,11 @@ same API and games host as prod), never the public Netlify app (Kevin 2026-12-14
   (`~/.config/ogm/env/qa-health-owner.env`) and fails on HTTP errors, console errors or no ready frame. A failure
   across an API restart is `inconclusive-host` (exit 75), never a game failure: check again a minute later. Run
   `--role player` too for a game they can open. A private game needs Play access first.
-- `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the production app shell at phone
+- `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the preview app's shell at phone
   portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
   never a game failure: play it again later.
 - `gm qa load-bar --game <slug> --role <role> --out <dir>` opens the game in the signed-in app in phone-size WebKit,
-  records every loading-bar value and a clip, and fails when a load over 2 s shows nothing between 0 and 100 %.
+  records every loading-bar value and a clip, and fails when the bar stands still for over 2 s and a third of the load.
 
 All three are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
 unchecked until the creator or a device run confirms them.
@@ -137,4 +149,4 @@ A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa editor`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm run`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa editor`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm qa sound-resume`, `gm qa two-devices`, `gm run`.

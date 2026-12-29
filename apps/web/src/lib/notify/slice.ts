@@ -7,6 +7,8 @@ export type Toast = {
   play?: { gameId: string; title: string };
   /** It leaves with what it says, not by itself. */
   stays?: boolean;
+  /** Buttons that each take the toast away and do one thing. */
+  choices?: Array<{ label: string; choose(): void }>;
 };
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
@@ -49,6 +51,12 @@ export function pushToast(text: string, play?: Toast['play']): void {
 export function holdToast(text: string): () => void {
   const id = nextId++;
   write({ toasts: [...read().toasts, { id, text, stays: true }] });
+  return () => dismissToast(id);
+}
+/** Stays until the player picks one of `choices`. Call the result to take it away. */
+export function askToast(text: string, choices: NonNullable<Toast['choices']>): () => void {
+  const id = nextId++;
+  write({ toasts: [...read().toasts, { id, text, stays: true, choices }] });
   return () => dismissToast(id);
 }
 export function dismissToast(id: number): void {

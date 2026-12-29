@@ -697,7 +697,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /** In the lobby `away` only makes the next match start paused, unless he is back by then: Resume, Ready, a new page. */
   private pauseMatch(client: Client, away = false): void {
-    const seat = this.isV2 ? this.seatFor(client) : undefined;
+    const seat = this.isV2 && this.pauseOnDisconnect ? this.seatFor(client) : undefined;
     if (seat === undefined || seat.forfeited) return;
     if (away) client.userData = { ...client.userData, away };
     if (isLeftBehind(client, this.clients)) return this.stopOrResumeWhenReady();

@@ -36,11 +36,15 @@ describe('a room whose end never comes (#4206)', () => {
     expect((await join(friend, await openRoom())).status).toBe(200);
     clock.ago = 25 * HOUR;
     expect((await publish(app, ids.build2)).status).toBe(201);
-    // Both builds were made before that release, so more than a day ago too.
+    // Both builds, and the room on the first, were made before that release, so more than a day ago too.
     const madeAt = (id: string, createdAt: string) =>
       deps.db.update(schema.builds).set({ createdAt }).where(eq(schema.builds.id, id)).run();
     madeAt(ids.build, ago(27 * HOUR));
     madeAt(ids.build2, ago(26 * HOUR));
+    deps.db
+      .update(schema.rooms)
+      .set({ createdAt: ago(28 * HOUR) })
+      .run();
     expect(await plays(friend, ids.build)).toEqual(refused);
     expect(buildReferences(deps, ids.build)).not.toContain('open room');
   });
@@ -52,7 +56,8 @@ describe('a room whose end never comes (#4206)', () => {
     expect(await plays(friend, ids.build)).toEqual(allowed);
     const room = { gameId: ids.game, branchId: ids.main, buildId: ids.build2, initialPhase: 'playing' as const };
     expect((await createRoom(deps, host, room, Date.now(), lostRelay)).roomId).toBe('room-2');
-    expect(await plays(friend, ids.build)).toEqual(refused);
+    // createRoom does not wait for the relay to answer about the host's old rooms.
+    await vi.waitFor(async () => expect(await plays(friend, ids.build)).toEqual(refused));
   });
 
   it('drops a removed player even when the relay cannot be reached', async () => {

@@ -288,6 +288,23 @@ it('does not play a different track when the selected audio has no accessible me
   expect(screen.queryByRole('button', { name: 'other' })).not.toBeInTheDocument();
 });
 
+it('plays the sounds of an audio collection card that has none of its own', async () => {
+  const collection = { ...item('playlist', 'music'), cardType: 'collection', previews: {} };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (!url.includes('?')) return new Response(JSON.stringify(collection));
+    const pack = new URL(url, 'https://app.test').searchParams.get('pack');
+    const assets =
+      // The pack's page can list the collection card itself; it has no sound, so it never plays or lists.
+      pack === 'pack' ? [collection, item('track-1', 'music'), item('track-2', 'music')] : [item('elsewhere', 'music')];
+    return new Response(JSON.stringify({ assets, facets: {}, nextCursor: null }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  mount('playlist');
+  expect(await screen.findByText('Tracks: track-1, track-2')).toBeInTheDocument();
+  expect(screen.queryByText('Preview unavailable')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'playlist' })).not.toBeInTheDocument();
+});
+
 it('can return to music after switching to an empty audio category', async () => {
   vi.stubGlobal(
     'fetch',

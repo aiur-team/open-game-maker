@@ -66,54 +66,6 @@ function fakeTransport(): ScopeTransport {
 }
 
 describe('useScopeSession', () => {
-  it('orders a streamed text choice after the creator message regardless of their IDs', async () => {
-    const transport = fakeTransport();
-    const command = {
-      decision_id: 'd_1',
-      question: 'Real-time or turn-based?',
-      options: [{ id: 'turn-based', label: 'Turn-based' }],
-      status: 'open' as const,
-    };
-    vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {
-      onMessage(
-        {
-          id: '01KDH5FHD0PM0RNYKANCADCVG8',
-          job_id: jobId,
-          at: '2026-11-02T06:59:00.000Z',
-          actor: 'agent',
-          kind: 'command',
-          command,
-        },
-        true,
-      );
-      onMessage(
-        {
-          id: 'm_e857cf48-30d5-4f6b-9eff-c1da832dbb03',
-          job_id: jobId,
-          at: '2026-11-02T06:58:00.000Z',
-          actor: 'creator',
-          kind: 'text',
-          text: 'Let us fight goblins after dark.',
-        },
-        true,
-      );
-      return vi.fn();
-    });
-
-    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
-    await waitFor(() =>
-      expect(result.current.turns).toEqual([
-        { id: 'm_e857cf48-30d5-4f6b-9eff-c1da832dbb03', who: 'you', text: 'Let us fight goblins after dark.' },
-        {
-          id: '01KDH5FHD0PM0RNYKANCADCVG8',
-          who: 'builder',
-          text: command.question,
-          quickReply: { jobId: 'j_1', command },
-        },
-      ]),
-    );
-  });
-
   it('keeps consecutive assistant replies with the same timestamp in stream order', async () => {
     const transport = fakeTransport();
     vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {

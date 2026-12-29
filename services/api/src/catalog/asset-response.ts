@@ -56,6 +56,7 @@ export function tileAsset(asset: CatalogAsset) {
     license: asset.license,
     rights: { uses: asset.rights.uses, attribution: asset.rights.attribution },
     usedIn: asset.usedIn,
+    ...(asset.sound ? { sound: asset.sound } : {}),
     previews: tileImage(asset) ? { thumb: tileThumbnail(asset) } : {},
   };
 }

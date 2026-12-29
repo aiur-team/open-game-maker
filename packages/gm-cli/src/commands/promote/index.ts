@@ -9,10 +9,21 @@ import { readEnvFile } from '../publish/index.js';
 // with the CDN manifest each build uploaded and HEAD-verified (#3307), and hands out what prod needs to play one: its
 // rows, its design and that manifest (#3723). Prod checks the files on the games Worker and makes the version live in one
 // step. The key `<game>:<version>:<manifestSha>` makes a retry a no-op.
+// The studio's API brings every live version to prod by itself (#4519). Without `--version` or `--rollback` this only
+// asks it to do that now and waits, so a script that promotes after a publish can't race with it.
 
 type Release = { version: string; buildId: string; notes: string; manifestSha: string | null };
 type Promotion = { version: string; manifestSha: string; notes: string };
 type Target = { version: string; manifestSha: string; notes: string };
+type Players = { state: string; version?: string; reason?: string };
+
+const NOT_LIVE: Record<string, string> = {
+  here: 'the versions of this game do not go to prod (private, coming soon, a test game, or no release that passed)',
+  held: 'prod was put back to an earlier version by hand; bring this one back with --version',
+  unknown_version: 'prod serves a version that this studio does not know; send this one with --version',
+  unreachable: 'prod does not answer',
+  files: 'its files are not on the CDN',
+};
 
 const ATTEMPTS = 3;
 
@@ -49,7 +60,7 @@ function settings(ctx: GmContext, flags: Record<string, unknown>) {
   };
 }
 
-/** Which version to promote: `--rollback` the newest promotion before the live one, else `--version` or the newest release. */
+/** Which version to promote: `--rollback` the newest promotion before the live one, else the release named by `--version`. */
 export function pickTarget(
   releases: readonly Release[],
   history: readonly Promotion[],
@@ -57,13 +68,14 @@ export function pickTarget(
 ): Target {
   if (options.rollback) {
     const live = history[0];
-    const previous = live && history.find((row) => row.manifestSha !== live.manifestSha);
+    // By version: a saved setting makes a version of the same build, with the same manifest.
+    const previous = live && history.find((row) => row.version !== live.version);
     if (!previous)
       throw new CommandError('nothing to roll back to: prod has no earlier promotion; pick one with --version');
     return previous;
   }
-  const release = options.version ? releases.find((row) => row.version === options.version) : releases[0];
-  if (!release) throw new CommandError(options.version ? `no release ${options.version}` : 'no published release');
+  const release = releases.find((row) => row.version === options.version);
+  if (!release) throw new CommandError(`no release ${options.version}`);
   if (!release.manifestSha)
     throw new CommandError(
       `release ${release.version} is not verified on the CDN; publish it with the CDN configured (gm publish)`,
@@ -77,7 +89,7 @@ export const command: GmCommand = {
   usage: '<slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]',
   example: 'promote blobs --version 1.4.0',
   flags: {
-    version: { type: 'string', help: 'release to promote (default the newest)' },
+    version: { type: 'string', help: 'release to promote (default the live one of the studio)' },
     rollback: { type: 'boolean', default: false, help: 'promote the version prod served before the live one' },
     ticket: { type: 'number', help: "the creator-edit ticket, to record the stage clock's promoted time" },
     api: { type: 'string', help: 'studio API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
@@ -92,6 +104,31 @@ export const command: GmCommand = {
     const internal = { 'x-ogm-internal': env.internalToken };
     const prodAuth = { authorization: `Bearer ${env.promotionToken}` };
     const game = `${env.studio}/internal/operator/games/${encodeURIComponent(args[0]!)}`;
+
+    const stage = async (version: string) => {
+      if (ticket === undefined) return;
+      await call(
+        `${game}/promotions/promoted`,
+        {
+          method: 'POST',
+          headers: { ...internal, 'content-type': 'application/json' },
+          body: JSON.stringify({ ticket, version }),
+        },
+        'studio stage clock',
+      );
+    };
+    if (!flags.version && !flags.rollback) {
+      const { gameId, players } = (await call(`${game}/promote`, { method: 'POST', headers: internal }, 'studio')) as {
+        gameId: string;
+        players: Players;
+      };
+      if (players.state !== 'live')
+        throw new CommandError(`not promoted: ${NOT_LIVE[players.reason ?? players.state] ?? players.state}`);
+      await stage(players.version!);
+      if (ctx.json) printJson(ctx, { gameId, liveVersion: { version: players.version } });
+      else ctx.out(`${args[0]}: prod serves ${players.version}`);
+      return EXIT.ok;
+    }
 
     const { gameId, releases } = (await call(`${game}/promotion-releases`, { headers: internal }, 'studio')) as {
       gameId: string;
@@ -131,16 +168,7 @@ export const command: GmCommand = {
       },
       'prod',
     )) as { changed: boolean; liveVersion: Promotion };
-    if (ticket !== undefined)
-      await call(
-        `${game}/promotions/promoted`,
-        {
-          method: 'POST',
-          headers: { ...internal, 'content-type': 'application/json' },
-          body: JSON.stringify({ ticket, version: target.version }),
-        },
-        'studio stage clock',
-      );
+    await stage(target.version);
     if (ctx.json) printJson(ctx, { gameId, ...result });
     else ctx.out(`${args[0]}: prod ${result.changed ? 'now serves' : 'already served'} ${result.liveVersion.version}`);
     return EXIT.ok;

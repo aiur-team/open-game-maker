@@ -196,3 +196,17 @@ it('registers an OGM overlay as a root game and validates its description', asyn
   expect((await gm([...args, '--repo-visibility', 'private'], { home, env })).code).toBe(0);
   expect(fetchMock).toHaveBeenCalledOnce();
 });
+
+// Its review rounds would wait without anybody knowing why (#4549).
+it('registers a game whose repository the API cannot read, and says what is missing', async () => {
+  const home = tempDir();
+  fixtureCheckout(home);
+  const answer = { id: 'g-fixture', ownerId: 'u-owner', repoAccess: 'denied' };
+  vi.stubGlobal('fetch', async () => Response.json(answer, { status: 201 }));
+  const registered = await gm([...registerArgs, '--repo-visibility', 'private'], {
+    home,
+    env: { OGM_INTERNAL_TOKEN: 'fixture-token-long-enough', OGM_API_PORT: '8000' },
+  });
+  expect(registered.code).toBe(0);
+  expect(registered.err).toEqual([expect.stringMatching(/cannot read the issues of example\/fixture-repo; give it/u)]);
+});

@@ -1,6 +1,6 @@
 ---
 name: gm-design-loop
-description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three-step wrapper: mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
+description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three steps are mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
 ---
 
 # gm-design-loop
@@ -25,8 +25,9 @@ verdict does live in `gm-design-review`, which every game ticket and every step 
 
 Each step uses the best tool for its job (Kevin, 2026-12-02: "mocking should always use the codex image generation
 tool, prototyping should always use claude + claude design"), except that a game screen's mock is a code artboard
-(#2060, above). No step is skipped: a prototype needs the creator's
-approved mock, an implementation needs the approved prototype. Every `lane:creative` ticket (towns, settings, UI
+(#2060, above). Only the mock may be skipped, and only when an approved
+design already covers the screen (`gm-design-mock`, step 1). Otherwise a prototype needs the creator's approved mock;
+an implementation always needs the approved prototype. Every `lane:creative` ticket (towns, settings, UI
 screens, HUD, menus, title, loading and end screens, logos, thumbnails) starts at `phase:mock`. Lessons and evidence:
 `references/lessons.md`. How the five ladder stages sit inside these steps:
 `../gm-new-game/references/prototype-ladder.md` ("Steps and activities"). Every skill, with when to load it, is in

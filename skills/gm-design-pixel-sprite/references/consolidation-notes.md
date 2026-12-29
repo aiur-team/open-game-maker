@@ -22,7 +22,8 @@ video2dsprite.
 2. **Pixel grid.** gm-sprite-animation says snap to the game grid with `pixel_reduce.py`; generate2dsprite says never
    prompt for a logical grid and the pixel look comes from the finish. In practice `pixel_reduce.py` always refuses
    model output (no clean grid). Chosen: lanczos to the cell, then palette lock with binary alpha (generate2dsprite);
-   `pixel_reduce.py` only for output known to be a nearest upscale.
+   `pixel_reduce.py` only for output known to be a nearest upscale. Settled for every skill on 2026-12-29 in gm-pixel-art's
+   plan-and-spec.md, "From a generated image to the game grid" (#4687).
 3. **"Never LANCZOS-scale a finished frame"** (pixel-standards) vs generate2dsprite's lanczos default for generated art.
    Both hold once read as: lanczos only the raw generation down to the cell, then palette-snap; never resample after.
 4. **Generated art as production.** gm-sprite-forge: "A generated 2D image is never the production sprite" (lane:clone

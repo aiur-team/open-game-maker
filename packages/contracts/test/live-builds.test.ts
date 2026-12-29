@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { SDK_PROTOCOL, gameHelloSchema, gameToHostSchema } from '../src/bridge.js';
-import { builtGameManifestSchema, gameDescriptionSchema } from '../src/game.js';
+import { builtGameManifestSchema, controlDeclSchema, editorProblems, gameDescriptionSchema } from '../src/game.js';
 import { loadJson } from './helpers.js';
 
 /*
@@ -45,6 +45,22 @@ describe('live game builds', () => {
     expect(issues(parsed)).toEqual([]);
     const description = parsed.data?.description;
     if (description !== undefined) expect(issues(gameDescriptionSchema.safeParse(description))).toEqual([]);
+  });
+
+  /*
+   * A part of the editor the host can't read is dropped without a word, and the game falls back to the old editor. A
+   * control the API can't read makes it refuse every edit of that build.
+   */
+  it.each(manifests)('the editor of $file is read whole', ({ doc }) => {
+    const { editorCategories, controls = [] } = doc as { editorCategories?: unknown; controls?: unknown[] };
+    expect(builtGameManifestSchema.parse(doc).editorCategories).toEqual(editorCategories);
+    expect(issues(controlDeclSchema.array().safeParse(controls))).toEqual([]);
+    expect(editorProblems(doc, controls).filter(({ level }) => level === 'error')).toEqual([]);
+  });
+
+  it('has the editors people use today', () => {
+    const editors = manifests.filter(({ doc }) => 'editorCategories' in (doc as object)).map(({ file }) => file);
+    expect(editors).toEqual(['blobs.json', 'dusk-helm.json', 'goblin-cellar.json', 'house-of-loki.json']);
   });
 
   /* `credits` can name real people, and this repository is public (#3833). */

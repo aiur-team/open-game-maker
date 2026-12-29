@@ -10,6 +10,7 @@ import {
 } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { MIME } from '../../packs/mime.js';
 import { repeated } from './register.js';
 
@@ -132,9 +133,11 @@ async function fromVoiceRecord(cwd: string, file: string): Promise<Partial<Audio
   };
 }
 
+/* The receipt names the file as the lock will, which on an overlay fork is from the repository root. */
 async function audioFile(cwd: string, input: string): Promise<{ path: string; sha256: string }> {
-  const root = resolve(cwd);
-  const absolute = resolve(root, input);
+  const { files, from } = assetFolders(cwd);
+  const root = resolve(files);
+  const absolute = resolve(from, input);
   const path = relative(root, absolute).replaceAll(sep, '/');
   if (!(MIME[extname(path).toLowerCase()] ?? '').startsWith('audio/')) {
     throw new UsageError(`${path} is not an audio file`, 'export the final WAV, OGG, MP3 or M4A first');

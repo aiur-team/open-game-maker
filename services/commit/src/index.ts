@@ -1,16 +1,27 @@
 import { homedir } from 'node:os';
 
 import { serve } from '@hono/node-server';
-import { GameRepoTemplateSource } from '@ogm/game-repo-template';
+import {
+  GameRepoTemplateSource,
+  newGameStarterDirectory,
+  readNewGameStarter,
+  renderNewGameRepository,
+} from '@ogm/game-repo-template';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
+import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
+import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
+import { readRepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 import { JsonlAuditWriter } from './audit.js';
 import { createGitHubApp } from './auth/app.js';
+import { accountRequest } from './auth/account-request.js';
 import { BoundaryApiClient } from './boundary/api-client.js';
 import { createBlocklistLoader } from './boundary/blocklist.js';
 import { BoundaryChecker } from './boundary/checker.js';
 import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
+import { historyCopier } from './copy-history.js';
+import { GameRepositoryRecords } from './game-repository-record.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
 import { verifiedBoundaryCheck, verifiedRepositoryResolver } from './repo-visibility.js';
@@ -48,12 +59,11 @@ async function main(): Promise<void> {
   const evidence = {
     assetsRoot: config.assetsRoot,
     corePins: corePinDirectory(homedir()),
+    instancePins: pinDirectory(INSTANCE_PIN, homedir()),
     grantsHome: homedir(),
   };
   const checker = new BoundaryChecker({ app: github, api, blocklist, ...evidence });
-  const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
-    await checker.check(request);
-  };
+  const runBoundaryCheck = (request: Parameters<BoundaryChecker['check']>[0]) => checker.check(request);
   const verifiedCheck = verifiedBoundaryCheck(runBoundaryCheck, github);
   const gameRepos = repoResolverForApi(config);
   const app = createCommitApp({
@@ -66,7 +76,16 @@ async function main(): Promise<void> {
     operations: {
       app: github,
       gate: new RealBoundaryGate({ app: github, api, blocklist, ...evidence }),
+      repoMove: (gameId, repository) => readRepoMove(homedir(), gameId, repository),
       templates: withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource()),
+      ownRepositories: {
+        records: new GameRepositoryRecords(config.dataDirectory),
+        render: async (templateRef, game) =>
+          renderNewGameRepository(await readNewGameStarter(newGameStarterDirectory(homedir(), templateRef)), game),
+        copyHistory: historyCopier({ token: (owner) => github.gitToken(owner) }),
+        asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
+        wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+      },
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,
     },

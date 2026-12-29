@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/genres/platformer/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/genres/platformer/SKILL.md
+  modified: "true"
 name: platformer
 description: >
   Build a 2D platformer: run/jump control with coyote time, jump buffering, and variable jump
@@ -51,8 +52,8 @@ Tune these by **outcome** (height in tiles, time to apex in seconds), not by raw
 | Max jump height | reach | 3–4 tiles |
 | Time to apex | "weight"/snappiness | 0.30–0.40 s |
 | Fall gravity multiplier | snappy, non-floaty fall | 1.5–2.0× rise gravity |
-| Coyote time | jump just after leaving a ledge | 0.08–0.12 s (~5–7 frames @60) |
-| Jump buffer | press just before landing still jumps | 0.10–0.15 s |
+| Coyote time | jump just after leaving a ledge | see `gm-game-feel/references/controls-feel.md` |
+| Jump buffer | press just before landing still jumps | see `gm-game-feel/references/controls-feel.md` |
 | Variable jump cut | tap = short hop, hold = full | cut upward velocity ×0.4–0.5 on release |
 | Apex hang | brief float at the top for air control | reduce gravity ×0.5 near `|vy|`<threshold |
 | Ground accel / friction | responsiveness vs. ice | reach top speed in 0.05–0.1 s |

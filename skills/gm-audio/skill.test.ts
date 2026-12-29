@@ -86,4 +86,18 @@ describe('gm-audio skill', () => {
       ),
     ).toBe(true);
   }, 300_000);
+
+  it('teaches the music filter, stems and panning the SDK has, and never says they are missing', () => {
+    const page = (name: string) =>
+      readFileSync(fileURLToPath(new URL(`./references/${name}`, import.meta.url)), 'utf8');
+    const recipes = page('feedback-recipes.md');
+    const music = page('music.md');
+    /* Typed against the SDK, so a removed option fails typecheck. */
+    const pan = 'pan' satisfies keyof NonNullable<Parameters<GmAudio['play']>[1]>;
+    expect(recipes).toContain('musicBus.lowPass(');
+    expect(recipes).toContain(`\`${pan}\``);
+    expect(music).toContain('GmAudio.musicStems(');
+    for (const text of [recipes, music])
+      expect(text).not.toMatch(/wanted SDK change|not available yet|no stereo panning/);
+  });
 });

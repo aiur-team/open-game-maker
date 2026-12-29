@@ -1,0 +1,16 @@
+{
+  "id": "every-way-of-playing",
+  "date": "2026-12-27",
+  "quote": "If any game has an on-screen UI, a mobile user should be able to click on it, and a desktop user should be able to click on it directly, or have the option of using a controller. If mobile, on-screen; if desktop, then a standard keyboard, mouse, and or a mobile controller. Ensure that that is solidified in process so that no agent is capable of skipping that step while making a new game accessible.",
+  "source": "https://github.com/aiur-team/open-game-maker/issues/4531",
+  "scope": "all",
+  "topic": "every-way-of-playing",
+  "value": "every-way-of-playing",
+  "owner_ticket": 4531,
+  "check": {
+    "kind": "rule",
+    "id": "every-way-of-playing"
+  },
+  "status": "active",
+  "fixed": true
+}

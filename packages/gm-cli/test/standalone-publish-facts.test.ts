@@ -12,10 +12,8 @@ it.each([
     servingBuild: { id: 'build_demo', gitSha: 'a'.repeat(40), releaseId: expected.servingReleaseId },
     publishedBuild: { gitSha: expected.releaseSha, releaseId: 'release_demo', gitTag: 'demo/v1' },
   };
-  const facts = await readFacts('http://127.0.0.1', 'fixture', 'demo', async () => ({
-    status: 200,
-    body: JSON.stringify(answer),
-  }));
+  const request = async () => ({ status: 200, body: JSON.stringify(answer) });
+  const facts = await readFacts('http://127.0.0.1', 'fixture', 'demo', request, '/nonexistent');
   expect(facts).toMatchObject({
     gameId: 'g_demo',
     slug: 'demo',

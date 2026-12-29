@@ -121,6 +121,13 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 | `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
 | `/card/<sha256>.<ext>` | a picture or the trailer of a game's card, in parts if asked | `private`, kept for good |
 
+A published build's files never change. The one exception is the platform's frame observer
+(`services/games-host/src/frame-observer.ts`, the script the games host puts into every frame), which stays current: in
+`files.json` the Worker points `__ogm_frame_observer_v2.js` at its own copy, under the hash of the bytes it serves, and
+nothing else in the list changes (#4535). The copy the build stored still answers, for a frame that read the list before.
+So a fix to the observer reaches every published game once the Worker of that commit is deployed, with no new upload. The
+Worker bundles that file and the two it imports, and `ogm-games-cdn-deploy` takes them from the commit too.
+
 A game's files need a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
 version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
+import { assetFolders } from '../../asset-game-paths.js';
 
 type LockEntry = { id: string; path?: string; license?: string };
 
@@ -12,7 +13,7 @@ export const command: GmCommand = {
   example: 'assets list --json',
   flags: {},
   async run(ctx) {
-    const file = join(ctx.cwd, 'assets.lock.json');
+    const file = join(assetFolders(ctx.cwd).metadata, 'assets.lock.json');
     if (!existsSync(file)) {
       ctx.err('no assets.lock.json here');
       ctx.emit('assets.list', { entries: 0 });

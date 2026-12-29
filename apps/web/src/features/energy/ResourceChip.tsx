@@ -1,17 +1,11 @@
 import { GlassResourceChip } from '../../components/glass/GlassChrome';
 import { useEnergy } from './api';
+import { combinedReading } from './resource-readings';
 
 /** Remaining provider limits; a missing or stale reading is shown as unknown. */
 export function ResourceChip({ onToggle }: { onToggle(): void }) {
   const { data } = useEnergy();
-  const remaining = (pattern: RegExp) => {
-    const values = (data?.sources ?? [])
-      .filter((source) => pattern.test(source.id) && !source.stale && source.usedPercent !== null)
-      .map((source) => source.usedPercent!);
-    return values.length ? Math.round(100 - Math.max(...values)) : null;
-  };
-  const minerals = remaining(/^(claude|codex):/);
-  const gas = remaining(/^fal$/);
+  const { minerals, gas } = combinedReading(data?.sources);
   return (
     <GlassResourceChip
       minerals={minerals}

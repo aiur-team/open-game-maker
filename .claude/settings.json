@@ -1,4 +1,16 @@
 {
+  "permissions": {
+    "deny": [
+      "mcp__claude-code-remote__create_session",
+      "mcp__claude-code-remote__archive_session",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__get_environment",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__update_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__fire_trigger"
+    ]
+  },
   "extraKnownMarketplaces": {
     "agent-sprite-forge": {
       "source": {
@@ -15,6 +27,17 @@
     "agent-sprite-forge@agent-sprite-forge": true
   },
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/roles/preload-hook.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": ".*[Aa]rtifact.*",
@@ -34,6 +57,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/design/publish-hook.mjs\"",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "gm work progress --turn-end 2>/dev/null || true",
+            "timeout": 30
           }
         ]
       }

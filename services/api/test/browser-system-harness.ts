@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { serve } from '@hono/node-server';
+import type { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
@@ -15,7 +15,7 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
-import { browserSystemProduction, closeServer } from './browser-system-production.js';
+import { browserSystemProduction, closeServer, openServer } from './browser-system-production.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
@@ -78,7 +78,7 @@ export async function startBrowserSystem(
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
-    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: options.port ?? 0 });
+    server = openServer(fetchRequest, options.port);
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
@@ -113,7 +113,7 @@ export async function startBrowserSystem(
         deps!.config.voiceWsUrl = url;
       },
       exhaustWeeklyJobs() {
-        deps!.db.insert(schema.weeklyJobBudgets).values({ email: 'player@example.test', newGames: 0, edits: 0 }).run();
+        deps!.db.insert(schema.weeklyJobBudgets).values({ email: 'player@example.test', newGames: 0 }).run();
       },
       async seedEditor(buildDirectory = editorBuildDirectory) {
         const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
@@ -196,7 +196,7 @@ export async function startBrowserSystem(
             return response.ok && ((await response.json()) as { allowed: boolean }).allowed;
           },
         });
-        gamesServer = serve({ fetch: gameHost.fetch, hostname: '127.0.0.1', port: 0 });
+        gamesServer = openServer(gameHost.fetch);
         await new Promise<void>((resolve, reject) => {
           gamesServer!.once('listening', resolve);
           gamesServer!.once('error', reject);

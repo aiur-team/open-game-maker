@@ -10,6 +10,13 @@ import { makeDeps } from './helpers.js';
 
 type Deps = ReturnType<typeof makeDeps>;
 
+/**
+ * A server of the browser tests. It never closes a connection by itself: one that was busy for a while finds its idle
+ * time over first and the request that came meanwhile second, and cuts the line (ECONNRESET) under a loaded test.
+ */
+export const openServer = (fetch: Parameters<typeof serve>[0]['fetch'], port = 0) =>
+  serve({ fetch, hostname: '127.0.0.1', port, serverOptions: { keepAliveTimeout: 0 } });
+
 export async function closeServer(server: ReturnType<typeof serve> | undefined): Promise<void> {
   if (!server?.listening) return;
   const closed = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
@@ -25,7 +32,7 @@ export const browserSystemProduction = (
   async serveProduction() {
     const { sqlite, db, config } = deps;
     const fetch = await productionFetch({ ...makeDeps(), sqlite, db, config: { ...config } });
-    const server = serve({ fetch, hostname: '127.0.0.1', port: 0 });
+    const server = openServer(fetch);
     await new Promise((resolve) => server.once('listening', resolve));
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     return { origin, close: () => closeServer(server) };

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
@@ -98,6 +98,20 @@ it('keeps the bar, switched off, where agent edits are not available', async () 
   expect(container.querySelector('aiur-composer')).toBeNull();
 });
 
+/* Conversation.dc.html */
+it.each([
+  ['the private conversation', '1', 'Goblin CellarPrivate chat · Main'],
+  ['a request that is no task yet', '0', 'Goblin Cellar'],
+])('names the game over its own chat: %s', (_, flag, head) => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', flag);
+  const conversation = { gameId: 'game', branchId: 'main', title: 'Goblin Cellar', onAdmitted: vi.fn() };
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  expect(within(sheet()).queryByRole('heading')).toBeNull();
+  fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
+  expect(within(sheet()).getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
+  expect(sheet().querySelector('.chat-head')).toHaveTextContent(head);
+});
+
 it('words the shell’s bar as the boards do', () => {
   const conversation = { gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
   render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
@@ -117,4 +131,34 @@ it.each([
   fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
   expect(sheet().classList.contains('ticket-chat')).toBe(!minimises);
   expect(screen.queryAllByRole('button', { name: 'Minimise' })).toHaveLength(minimises ? 1 : 0);
+});
+
+it('folds the open conversation back to the bar on Escape, unless a nearer layer takes the key', () => {
+  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const composer = container.querySelector('aiur-composer')!;
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).not.toHaveClass('library-composer');
+
+  /* A dialog or dictation inside the chat that used the key keeps the conversation open. */
+  const nearer = (event: Event) => event.preventDefault();
+  composer.addEventListener('keydown', nearer);
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).not.toHaveClass('library-composer');
+  composer.removeEventListener('keydown', nearer);
+  /* The message bar ends a dictation with it before the key gets any further. */
+  composer.setAttribute('data-recording', '');
+  composer.addEventListener('keydown', () => composer.removeAttribute('data-recording'), { once: true });
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).not.toHaveClass('library-composer');
+
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).toHaveClass('library-composer');
+
+  /* From the Minimise orb, which goes with the conversation, the focus lands in the message bar. */
+  fireEvent.click(composerControls(container).input);
+  const minimise = screen.getByRole('button', { name: 'Minimise' });
+  minimise.focus();
+  fireEvent.keyDown(minimise, { key: 'Escape' });
+  expect(sheet()).toHaveClass('library-composer');
+  expect(document.activeElement).toBe(composer);
 });

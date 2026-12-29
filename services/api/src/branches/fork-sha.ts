@@ -4,6 +4,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
 import { resolveSceneryCommit } from '../scenery/source.js';
 
 /**
@@ -19,11 +20,11 @@ export async function forkGitShaFor(deps: AppDeps, game: GameRow, parent: Branch
     return await resolveSceneryCommit(daemon.checkoutPath, game.githubPath, ref);
   } catch (error) {
     const fallback = parent.forkPoint?.gitSha;
-    const stderr = (error as { stderr?: Buffer | string }).stderr;
-    if (!fallback || !stderr || !String(stderr).includes('Needed a single revision'))
-      throw new HttpError(503, 'branch_source_unavailable');
+    if (!fallback || !noSuchCommit(error)) throw new HttpError(503, 'branch_source_unavailable');
     try {
-      return await resolveSceneryCommit(daemon.checkoutPath, game.githubPath, fallback);
+      const { checkoutPath } = daemon;
+      const path = game.githubPath;
+      return await atStoredCommit(deps, game, fallback, (sha) => resolveSceneryCommit(checkoutPath, path, sha));
     } catch {
       throw new HttpError(503, 'branch_source_unavailable');
     }

@@ -47,11 +47,15 @@ after that fix or from a capture build that omits them.
 
 ## Vertical layering
 
-Layering stems (drums in at combo tier 2, strings at the boss's half health) needs several looping samples started
-together with per-layer gain. The SDK's `play()` has no loop option and its song handle has no per-track gain, so
-packed-stem layering is not available yet (wanted SDK change). Until then, express intensity horizontally (combat and
-combat-high tracks of one piece, cut at the bar) and with one-shot drum layers on hits (feedback-recipes.md). For
-code-composed music, `song.json` tracks can carry the layers as separate songs swapped at the bar.
+Layer stems (drums in at combo tier 2, strings at the boss's half health) with
+`GmAudio.musicStems([{ id, gain, pan }, ...], { fade, vol, loop })`: the stems start together on the music bus, each with
+its own gain and pan. The same list again does nothing. There is no live gain per stem: a changed list or gain
+crossfades to a new set that starts from the beginning (from `loop[0]` once the intro has played), so change it where
+the loop comes round. The iOS relay and handheld builds play only the first stem: put the full bed there.
+
+Between those points, express intensity horizontally (combat and combat-high tracks of one piece, cut at the bar) and
+with one-shot drum layers on hits (feedback-recipes.md). A `song.json` handle has no per-track gain: carry its layers as
+separate songs swapped at the bar.
 
 ## Music as data
 

@@ -13,6 +13,7 @@ import { AttachThing } from './attach';
 import type { PlaceCard } from './cards';
 import { useFigure, type Figure } from './figure';
 import { useMapPresses } from './map-presses';
+import { useGameHeld } from './game-held';
 import { aimAt, emptyHand, usePlacing, type Spot } from './placing';
 import { usePlaceTarget, type PlaceTarget } from './target';
 
@@ -26,7 +27,7 @@ const ASK_MS = 33;
  */
 export function PlaceLayer() {
   const { dragging, editor, tool } = useEditorShell();
-  const { near, held, aim, spot } = usePlacing();
+  const { near, held, aim, spot, drawn } = usePlacing();
   const target = usePlaceTarget();
   const onMap = useOpenMap((open) => open.map !== undefined);
   const studio = useRef<HTMLCanvasElement>(null);
@@ -34,6 +35,7 @@ export function PlaceLayer() {
   const figure = useFigure(near ?? card, studio);
   useOpenArena();
   useSpot(target, card, aim);
+  useGameHeld(target, card);
   useMapPresses(target, onMap && card !== undefined);
   usePutDownKey(target, card !== undefined && !dragging);
   usePutDownWithCards();
@@ -45,16 +47,19 @@ export function PlaceLayer() {
       {card ? null : <AttachThing />}
       {card && target ? (
         <FocusZone id={EDITOR_FOCUS_ZONES.canvas} focusable={focusable}>
-          {dragging ? null : (
+          {dragging ? (
+            /* A second finger on the game gives the thing up, so while the game draws it, the game gets no presses. */
+            target.draws && <div className="surface" aria-hidden="true" />
+          ) : (
             /* Hand moves the picture with a card in hand, and an open map takes its own presses. */
             <Surface card={card} target={target} focusable={focusable} through={onMap || tool === 'hand'} />
           )}
           {aim && (spot || !onMap) ? (
             <Ghost aim={aim} spot={spot} painting={target.brush !== undefined}>
-              <Thing card={card} figure={figure} />
+              {drawn ? null : <Thing card={card} figure={figure} />}
             </Ghost>
           ) : null}
-          {held ? (
+          {held && !drawn ? (
             <EditorOverlay>
               <Held card={card} figure={figure} at={held} />
             </EditorOverlay>
@@ -253,6 +258,8 @@ function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, a
       for (;;) {
         const { card, aim, spot } = usePlacing.getState();
         if (!latest.current || !card || !aim) return;
+        /* A held thing that the game draws is asked about with its picture (useGameHeld). */
+        if (latest.current.draws && usePlacing.getState().held) return;
         const { contents, look } = latest.current;
         if (spot?.x === aim.x && spot.y === aim.y && spot.contents === contents) return;
         const said = await look(card, aim);

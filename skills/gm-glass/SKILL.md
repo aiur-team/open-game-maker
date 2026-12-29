@@ -1,6 +1,6 @@
 ---
 name: gm-glass
-description: Load when changing the Open Game Maker web app itself (apps/web): shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
+description: Load when changing the Open Game Maker web app itself (apps/web), its shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
 ---
 
 # OGM Glass web work
@@ -25,7 +25,7 @@ Match the artboard exactly: layout, spacing, sizes, colours, type, radii and gla
 a competing design system or change a game's own art to match app chrome.
 
 For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `audit`, `polish`,
-`layout`, `typeset`, `adapt`; gm-core sets its environment). The artboard and the creator's decisions win over its
+`layout`, `typeset`, `adapt`; `gm-build` sets its environment). The artboard and the creator's decisions win over its
 suggestions.
 
 ## Library upkeep

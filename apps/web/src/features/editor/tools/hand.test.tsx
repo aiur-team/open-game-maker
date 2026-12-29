@@ -89,13 +89,15 @@ describe('two fingers', () => {
   });
 });
 
-it('zooms with the wheel about the mouse, only with Hand', async () => {
+it('zooms with the wheel about the mouse, with every tool', async () => {
   const editor = await openTools({ size: 'desktop' });
   const wheel = () => fireEvent.wheel(editor.surface(), { clientX: 100, clientY: 44, deltaY: -400 * Math.log(2) });
-  wheel();
-  expect(useCanvasView.getState().zoom).toBe(1);
-  editor.choose('Hand');
-  wheel();
+  for (const tool of ['Select', 'Trash', 'Edit', 'Hand'] as const) {
+    useCanvasView.setState({ x: 0, y: 0, zoom: 1 });
+    editor.choose(tool);
+    wheel();
+    expect(useCanvasView.getState().zoom).toBeCloseTo(2);
+  }
   expect(useCanvasView.getState().zoom).toBeCloseTo(2);
   expect(useCanvasView.getState().x).toBeCloseTo(-100);
   editor.play(true);

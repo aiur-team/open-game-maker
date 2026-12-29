@@ -246,3 +246,14 @@ it.each(['game-2d', 'game-3d', 'game-multiplayer'])('checks the real %s scaffold
   const root = fileURLToPath(new URL(`../../../templates/${name}/`, import.meta.url));
   expect(checkControls(root)).toEqual([]);
 });
+
+it('names each control set that a game mapping the controller per set leaves out', () => {
+  const menu = { layout: 'tap', buttons: [] };
+  const sets = { ...inputs, controls: { ...inputs.controls, menu } };
+  const mapped = { move: 'leftStick', attack: 'a' };
+  expect(checkControls(game(sets))).toEqual([]);
+  expect(checkControls(game({ ...sets, externalGamepadMappings: { gameplay: mapped, menu: mapped } }))).toEqual([]);
+  expect(checkControls(game({ ...sets, externalGamepadMappings: { gameplay: mapped } }))).toEqual([
+    'inputs.externalGamepadMappings: menu has no entry, so a controller does nothing there',
+  ]);
+});

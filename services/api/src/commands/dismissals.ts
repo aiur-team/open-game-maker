@@ -15,6 +15,8 @@ export type InboxDismissal = {
   origin?: InboxSource;
   commands: { id: string; version: number; ticket: string }[];
 };
+/** The source of a dismissed review card (#3441): the work runner tells its worker, never aiur's delivery. */
+export const CARD_INBOX = 'cards';
 const prefix = 'review:inbox-dismissal:';
 const key = (id: string) => prefix + id;
 

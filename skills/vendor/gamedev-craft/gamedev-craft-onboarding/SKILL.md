@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-onboarding/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-onboarding/SKILL.md
+  modified: "false"
 name: gamedev-craft-onboarding
 description: "Design tutorials, teach a mechanic through play, or fix intrusive tips and hints that fail to help stuck players."
 ---

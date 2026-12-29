@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 import { ActivityEvent, ClientEventBatch } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { storeActivity } from '../analytics/store.js';
-import { ingestPlayEvents } from '../creator-analytics/ingest.js';
+import { deleteUserEvents, ingestPlayEvents } from '../creator-analytics/ingest.js';
 import { recordEvents } from '../telemetry/store.js';
 import { INTAKE_BYTES_PER_ACCOUNT, INTAKE_BYTES_TOTAL, INTAKE_ROW_BYTES } from './limits.js';
 
@@ -19,7 +19,7 @@ export const PAGE = 100;
 
 export const IntakeItem = z.object({
   id: z.string().min(1),
-  kind: z.enum(['play', 'activity', 'client']),
+  kind: z.enum(['play', 'activity', 'client', 'erase']),
   userId: z.string().min(1),
   gameId: z.string().nullable(),
   receivedAt: z.iso.datetime(),
@@ -29,7 +29,12 @@ export type IntakeItem = z.infer<typeof IntakeItem>;
 
 function prune(db: Db, now: Date): void {
   const cutoff = new Date(now.getTime() - KEEP_MS).toISOString();
-  db.delete(schema.prodIntake).where(lt(schema.prodIntake.receivedAt, cutoff)).run();
+  const { prodIntake } = schema;
+  // An erase waits until the studio takes it, however long; the studio's empty marker of it ages out like any other.
+  const waitingErase = and(eq(prodIntake.kind, 'erase'), ne(prodIntake.body, ''));
+  db.delete(prodIntake)
+    .where(and(lt(prodIntake.receivedAt, cutoff), not(waitingErase!)))
+    .run();
 }
 
 function waitingBytes(db: Db, userId?: string): number {
@@ -58,7 +63,11 @@ export function keepForStudio(
   if (waitingBytes(db, userId) + bytes > INTAKE_BYTES_PER_ACCOUNT || waitingBytes(db) + bytes > INTAKE_BYTES_TOTAL)
     throw new HttpError(429, 'intake_full');
   const row = { id: randomUUID(), kind, userId, gameId, receivedAt: now.toISOString(), body, bytes };
-  db.insert(schema.prodIntake).values(row).run();
+  db.transaction((tx) => {
+    // A request already past its sign-in check when the account was deleted keeps nothing behind the erase.
+    if (!tx.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.id, userId)).get()) return;
+    tx.insert(schema.prodIntake).values(row).run();
+  });
 }
 
 /** Prod: the oldest requests the studio has not taken. */
@@ -83,7 +92,15 @@ export function takenByStudio(db: Db, ids: readonly string[]): void {
 function apply(deps: AppDeps, item: IntakeItem): void {
   const events: unknown[] = JSON.parse(item.body);
   const now = new Date(item.receivedAt);
-  if (item.kind === 'play') ingestPlayEvents(deps.db, item.userId, item.gameId!, events);
+  if (item.kind === 'erase') {
+    // The account was deleted on prod: its play statistics and frame stats go, and so do the ids of its requests.
+    deleteUserEvents(deps.db, item.userId);
+    const { prodIntake } = schema;
+    deps.db
+      .delete(prodIntake)
+      .where(and(eq(prodIntake.userId, item.userId), ne(prodIntake.id, item.id)))
+      .run();
+  } else if (item.kind === 'play') ingestPlayEvents(deps.db, item.userId, item.gameId!, events);
   else if (item.kind === 'client') {
     recordEvents(deps.sqlite, { userId: item.userId, events: ClientEventBatch.parse({ events }).events, now });
   } else storeActivity(deps.db, z.array(ActivityEvent).parse(events), { kind: 'user', userId: item.userId }, now);
@@ -109,7 +126,8 @@ export function storeFromProd(deps: AppDeps, items: readonly IntakeItem[]): numb
         added += 1;
       })();
     } catch (error) {
-      if (retryable(error)) throw error;
+      // A deletion is never given up: the pull fails, loudly, until it is done.
+      if (retryable(error) || item.kind === 'erase') throw error;
       deps.log({ event: 'prod_intake_not_stored', intakeId: item.id, reason: (error as Error).message });
       mark();
     }

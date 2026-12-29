@@ -21,6 +21,7 @@ import {
 } from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
 import SceneSettings from './sceneSettings';
+import Settings from './settings';
 
 const map: EditorCategory = {
   id: 'map',
@@ -41,8 +42,9 @@ const map: EditorCategory = {
     },
   ],
 };
+const table = { asset: 't3:pack/table', pose: { x: 1, y: 1 }, layer: 'objects' };
 const doc = {
-  ...{ schemaVersion: 1 as const, game: 'game', scene: 'hall', packAdapter: 'models-3d', hd2d: {}, objects: {} },
+  ...{ schemaVersion: 1 as const, game: 'game', scene: 'hall', packAdapter: 'models-3d', hd2d: {}, objects: { table } },
   layers: { objects: { kind: 'objects' as const, order: 0 } },
 };
 let hall: ListedScene;
@@ -144,9 +146,33 @@ it('asks the game about a changed setting, and shows why it refuses the scene', 
   expect(await screen.findByText('Draft: too big for a room')).toBeVisible();
 });
 
+/* V2SceneSettings.dc.html has no line above the buttons, and V2SceneNew.dc.html calls a new scene a plain draft. */
+it('gives the reason for an empty scene only once it should be in the pool', async () => {
+  const { drawing } = sceneWork('game', 'hall');
+  const empty = { ...doc, objects: {} };
+  setSceneDrawing('game', 'hall', { ...drawing!, saved: empty, history: { ...drawing!.history, present: empty } });
+  setSceneRefused('game', 'hall', 'empty');
+  await openSettings();
+  expect(screen.queryByText('Draft: empty')).toBeNull();
+  fireEvent.click(screen.getByRole('switch', { name: 'In the pool' }));
+  expect(screen.getByText('Draft: empty')).toBeVisible();
+  setSceneDrawing('game', 'hall', drawing!);
+});
+
 it('says so when the scene is gone', async () => {
   api.mockResolvedValue({ scenes: [] });
   renderEditor({ categories: [map], slots: { sceneSettings: SceneSettings }, editorSearch: 'scene=hall' });
   fireEvent.click(button('Settings'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the scene');
+});
+
+it('offers the asset search in the header, as on the boards', async () => {
+  await openSettings();
+  expect(screen.getByRole('button', { name: 'Search assets' })).toBeVisible();
+});
+
+it('offers it in the Map’s own settings too', async () => {
+  renderEditor({ categories: [{ ...map, settings: { controls: [] } }], slots: { settings: Settings } });
+  fireEvent.click(button('Settings'));
+  expect(await screen.findByRole('button', { name: 'Search assets' })).toBeVisible();
 });

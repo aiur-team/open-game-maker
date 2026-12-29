@@ -28,6 +28,10 @@
     "./app-capture": "./dist/app-capture/runner.js",
     "./app-capture/playtest": "./dist/app-capture/playtest.js",
     "./app-capture/slow-phone": "./dist/app-capture/slow-phone.js",
+    "./app-capture/sound-resume": "./dist/app-capture/sound-resume.js",
+    "./app-capture/two-devices": "./dist/app-capture/two-devices.js",
+    "./app-capture/reach": "./dist/app-capture/reach.js",
+    "./app-capture/input-check": "./dist/app-capture/input-check.js",
     "./handheld/fake-api": {
       "types": "./dist/handheld/fake-api.d.ts",
       "default": "./dist/handheld/fake-api.js"
@@ -44,7 +48,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p scenarios/tsconfig.json && tsc -p shell/tsconfig.json && tsc -p app-capture/tsconfig.json",
     "pretest": "pnpm --filter @ogm/contracts --filter @ogm/room-protocol build && pnpm build && node scripts/emit-schema.mjs --check",
     "test": "vitest run",
-    "pretest:browser": "pnpm build",
+    "pretest:browser": "if [ -z \"$CI\" ]; then pnpm build; fi",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "lint": "eslint src scenarios shell app-capture",
     "scenario": "pnpm --filter @ogm/contracts --filter @ogm/config --filter @ogm/room-protocol --filter @ogm/iframe-bridge --filter @gm/host --filter @ogm/design-log --filter @gm/sdk --filter @ogm/rooms build && pnpm build && node scenarios/scenario.ts"

@@ -39,18 +39,36 @@ function openMenuAt(path: string) {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   const menu = screen.getByRole('dialog', { name: 'Menu' });
-  const controls = [...menu.querySelectorAll('button, a')];
-  return { menu, names: controls.map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()) };
+  return { menu, names: shown(menu) };
 }
 
-/* A player has nothing to resume or leave where no game is open, and signs out from here (#3775). */
-it.each(['/all', '/games', '/all/catalogue', '/settings/account'])(
-  'leads a player on %s to Settings and out, without the buttons of a game',
+const shown = (menu: HTMLElement) =>
+  [...menu.querySelectorAll('button, a')]
+    .filter((control) => !control.closest('[hidden]'))
+    .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim());
+
+/*
+ * Kevin, 2026-12-22, on the player's menu: "why does this menu differ from standard menu button menu? it shouldnt". On
+ * every screen a player gets the menu a maker has there, without the rows whose pages are for makers (#3968).
+ */
+it.each(['/all', '/games'])('gives a player on %s the makers’ list menu with the rows a player has', async (path) => {
+  const { menu, names } = openMenuAt(path);
+  expect(names).toEqual(['Close menu', 'Report a bug', 'Settings', 'Sign out']);
+  expect(within(menu).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  expect(within(menu).getByRole('button', { name: 'Close menu' })).toHaveFocus();
+  fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(api.signOut).toHaveBeenCalledOnce());
+});
+
+it.each(['/settings', '/settings/account', '/g/game/assets'])(
+  'gives a player on %s the makers’ panel with the rows a player has',
   async (path) => {
     const { menu, names } = openMenuAt(path);
-    expect(names).toEqual(['Close menu', 'Report a bug', 'Settings', 'Sign out']);
-    expect(within(menu).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(names).toEqual(['Close menu', 'Games', 'Sound', 'Report a bug', 'More']);
+    expect(within(menu).getByRole('link', { name: 'Games' })).toHaveAttribute('href', '/all');
     expect(within(menu).getByRole('button', { name: 'Close menu' })).toHaveFocus();
+    fireEvent.click(within(menu).getByRole('button', { name: 'More' }));
+    expect(shown(menu)).toEqual(['Back', 'Settings', 'Sign out']);
     fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(api.signOut).toHaveBeenCalledOnce());
   },

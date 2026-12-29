@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/input-systems/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/input-systems/SKILL.md
+  modified: "true"
 name: input-systems
 description: >
   Architect game input — action mapping (abstracting keys into named actions),
@@ -242,7 +243,8 @@ stays in the same place on AZERTY or Dvorak; show the label for the player's lay
   against `pad1`. Store button indices for all pads unless the game assigns pads
   to players on purpose.
 - **Not swapping prompts on device change** shows "Press Space" to a gamepad
-  player. Track the last-used device and switch glyphs.
+  player. In an OGM game show the host's glyph for the action, never a device's own
+  (`gm-input/references/prompts-and-access.md`).
 - **Ignoring accessibility**: required simultaneous presses, no remap, fixed
   sensitivity, hold-only actions. Offer remap, toggle-vs-hold, and sensitivity.
 - **Reading input in the wrong loop**: poll held state in the scene's `update` for

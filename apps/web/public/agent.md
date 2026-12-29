@@ -1,0 +1,131 @@
+# Open Game Maker, for coding agents
+
+You are an agent on a developer's own machine, and they asked you to make a game with Open Game Maker. This page is all
+you need to begin. It takes you from nothing to a running game; the skills you install then hold the detail.
+
+Open Game Maker makes games for the web. They run on phones, tablets and computers, and are played by touch, keyboard,
+mouse or controller. A game is an ordinary TypeScript repository. `gm` is the command line tool: it makes the game, carries
+the skills that say how our own agents work, and checks the result.
+
+## Install
+
+You need Node 24 or newer and git, on macOS, Linux or Windows with WSL.
+
+```sh
+npm install -g https://github.com/aiur-team/open-game-maker/releases/latest/download/gm.tgz
+```
+
+If npm may not write to its global folder, add `--prefix ~/.local` and put `~/.local/bin` on the PATH. Do not use sudo.
+
+To check the file first, download it with `SHA256SUMS` from the same release, run `sha256sum --check SHA256SUMS` (macOS:
+`shasum -a 256 --check SHA256SUMS`), then `npm install -g ./gm.tgz`. If the download answers 404, no release is out yet:
+tell the person and stop.
+
+## Start
+
+```sh
+gm start my-game               # 3D
+gm start my-game --engine 2d
+```
+
+It checks Node, makes the folder, installs the skills where Claude Code, Codex and other clients look for them, and
+prints the next steps. Follow what it prints. In a folder that already holds a game, `gm start` opens it and refreshes the
+skills. `gm help` lists the commands; `gm help <command>` shows the flags of one.
+
+The new game is a small grey scene that runs and has passing tests. It is a scaffold, not a design: keep its structure,
+replace what it shows.
+
+## Sign in
+
+You need none to read the skills or to build and play a game on this machine. For what the app does, sign in once on each
+computer; every agent and subagent there then shares it:
+
+```sh
+gm login --app <the app>   # prints a link and a code, and returns
+gm login --wait            # after you showed both to the person: waits until they approved
+gm whoami                  # whom you act for, and their games
+```
+
+The app is the address you read this page from; if that was GitHub, ask the person for the address of theirs.
+You then have exactly the rights of that person. The sign-in renews itself with use and ends after 30 days without; when
+it ended, `gm` says so and names the command that helps. `gm logout` ends it for every agent on the computer. If the app
+does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
+
+**In a cloud service** each machine is new, so the person stores the sign-in there. On a computer with `gm`, run
+`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once: the person puts `OGM_AGENT_TOKEN` (a
+secret) and `OGM_APP_ORIGIN` in the settings of the service. Best they run the second command themselves, so that the token
+is in no chat. Never write it into a file, a commit or a log. The service must allow connections to the address of the
+app, which the command names too, and for the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person
+sees and ends every sign-in in the app, in Settings > Agents.
+
+## Make a new game
+
+1. Read `AGENTS.md` in the game. It says which skill to open for what. Then read `gm-core`, the start of every job.
+2. Talk the game through with the person before you write code. `gm-new-game` leads that conversation: what they
+   imagine, the core loop, the controls, the look. Ask what only they can answer and decide the engineering yourself.
+3. Turn the result into small steps that each leave something to play: `gm-build-order`. Make the core loop playable
+   first, in plain shapes.
+4. For each step open the skill that owns the subject, build it, play it, and show the person.
+5. If you use subagents, give each one the role for its part and the skills of that role.
+
+Every job has a role, and a role names the skills to read. Find yours before you start:
+
+```sh
+gm skills route "sound effects on menu taps"   # the roles that fit an ask
+gm skills role audio                           # the skills of a role, with the file of each
+gm skills search touch controls                # roles and skills by word
+gm skills show gm-audio                        # one skill
+```
+
+When a skill speaks of the Executor, a workpad, tickets or the host, it means our studio's own set-up: do the work
+itself and skip that step.
+
+To change a game that exists, start from `gm-editor` instead of step 2.
+
+## Engines
+
+- **3D: three.js.** `--engine 3d`, the default.
+- **2D: Phaser.** `--engine 2d`, or `--engine multiplayer` for a game with rooms.
+- **Godot, another engine or an emulator: only for a game that exists already.** Such a game is a large download, starts
+  slowly on a phone, and our editor, checks and controls reach less of it. `gm-import-game` leads an import.
+
+For a new game choose three.js or Phaser even if you know another engine better.
+
+## Rules that may differ from your habits
+
+- **Controls come from the platform.** Declare actions such as `move` and `jump`; the platform supplies touch controls,
+  keys and controller buttons. Do not draw your own joystick or read keys directly. Every game must work with touch,
+  mouse, keyboard and controller. Skill: `gm-input`.
+- **Assets come through the catalogue.** Every model, sprite and sound is recorded in `assets.lock.json` with its
+  licence. Do not download files from the web into the game, and never commit files of a bought pack. The catalogue
+  cannot be reached from outside yet, so use plain shapes or art you make yourself, recorded with `gm assets register`.
+  Skill: `gm-assets`.
+- **No private data.** No real names, addresses, keys or paths of this machine in code, commits or pictures. The game
+  collects nothing about its players.
+- **The game never calls a paid service.** No API key in a game. Make text, voices and pictures while you build.
+- **Time belongs to the SDK.** Use its clock, never your own loop or `Date.now()`, so that a run can be replayed.
+- **`vendor/` is not yours.** It holds the Game Maker packages of the game.
+- **Nothing sexually explicit**, in any form.
+
+## Check your work
+
+```sh
+pnpm test
+pnpm run typecheck
+pnpm run lint
+pnpm run build
+```
+
+Then play it with `pnpm dev`, in a browser and in the size of a phone. Tests that pass do not show that it is fun or that
+it can be read on a small screen; look at it. `gm-verify` and `gm-playtest` say what to look for. `gm run`, `gm test` and
+`gm check` drive a browser: install it once with `npx playwright@1.64.1 install chromium`.
+
+## Publish
+
+Handing in a game from outside is not possible yet. Commit the game to a repository the person owns, and tell them it is
+ready to play on their machine. Never invite players, and never publish without the person's clear yes.
+
+## If something is wrong
+
+An error of `gm` ends with `Try:` and the command that helps. If that is not enough, report it at
+https://github.com/aiur-team/open-game-maker/issues, without private data.

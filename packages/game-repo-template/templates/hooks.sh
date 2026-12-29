@@ -45,19 +45,16 @@ after_create: |
           [ ! -L "$dir" ] || { echo "unsafe skill directory" >&2; exit 1; }
         done
         mkdir -p .claude/skills .codex/skills .agents/skills
-        rm -rf .claude/skills/gm-*
+        rm -rf .claude/skills/gm-* .claude/skills/vendor
+        find .claude/skills .codex/skills .agents/skills -maxdepth 1 -xtype l \( -lname '../../.claude/skills/gm-*' -o -lname '../../.claude/skills/vendor/*' -o -lname 'vendor/*' \) -delete
         tar -xzf .gm/context/skills.tgz -C .claude/skills
         for skill in .claude/skills/gm-*; do
           [ -f "$skill/SKILL.md" ] || continue
           name="${skill##*/}"
           for target in .codex/skills .agents/skills; do
-            if [ -L "$target/$name" ]; then
-              [ "$(readlink "$target/$name")" = "../../.claude/skills/$name" ] || { echo "unsafe skill discovery link" >&2; exit 1; }
-            elif [ -e "$target/$name" ]; then
-              echo "unsafe skill discovery entry" >&2; exit 1
-            else
-              ln -s "../../.claude/skills/$name" "$target/$name"
-            fi
+            [ ! -L "$target/$name" ] || { echo "unsafe skill discovery link" >&2; exit 1; }
+            [ ! -e "$target/$name" ] || { echo "unsafe skill discovery entry" >&2; exit 1; }
+            ln -s "../../.claude/skills/$name" "$target/$name"
           done
         done
       fi
@@ -278,19 +275,16 @@ before_run: |
       [ ! -L "$dir" ] || { echo "unsafe skill directory" >&2; exit 1; }
     done
     mkdir -p .claude/skills .codex/skills .agents/skills
-    rm -rf .claude/skills/gm-*
+    rm -rf .claude/skills/gm-* .claude/skills/vendor
+    find .claude/skills .codex/skills .agents/skills -maxdepth 1 -xtype l \( -lname '../../.claude/skills/gm-*' -o -lname '../../.claude/skills/vendor/*' -o -lname 'vendor/*' \) -delete
     tar -xzf $context_path/skills.tgz -C .claude/skills || exit 1
     for skill in .claude/skills/gm-*; do
       [ -f "$skill/SKILL.md" ] || continue
       name="${skill##*/}"
       for target in .codex/skills .agents/skills; do
-        if [ -L "$target/$name" ]; then
-          [ "$(readlink "$target/$name")" = "../../.claude/skills/$name" ] || { echo "unsafe skill discovery link" >&2; exit 1; }
-        elif [ -e "$target/$name" ]; then
-          echo "unsafe skill discovery entry" >&2; exit 1
-        else
-          ln -s "../../.claude/skills/$name" "$target/$name"
-        fi
+        [ ! -L "$target/$name" ] || { echo "unsafe skill discovery link" >&2; exit 1; }
+        [ ! -e "$target/$name" ] || { echo "unsafe skill discovery entry" >&2; exit 1; }
+        ln -s "../../.claude/skills/$name" "$target/$name"
       done
     done
     if [ ! -f .claude/skills/gm-release-version/SKILL.md ]; then echo "required gm-release-version skill is unavailable" >&2; exit 1; fi

@@ -21,7 +21,7 @@ On-screen controller buttons are the host's too (preference `controller-layer`):
 
 Derive the HUD from game state as a `HudModel` per player: a flat record of strings, numbers, and booleans. Every game implements `MultiplayerHooks.hud`; a single-player game returns player 0's model, and in multiplayer each model
 leaves out every other player's private fields. Render the HUD from that model each frame, not from scattered
-gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings.
+gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. The editor takes the HUD away: mark its DOM root `data-gm-hud`; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
 
 ## Layout
 
@@ -107,12 +107,12 @@ is unchecked. Never claim every device.
 ## Reference
 
 Open `.claude/skills/vendor/gamedev/game-ui-ux/SKILL.md` for anchors, focus order, and the screen stack, and
-`.claude/skills/vendor/phaser/scale-and-responsive/SKILL.md` or
-`.claude/skills/vendor/phaser/text-and-bitmaptext/SKILL.md` only for engine details. The host contract wins when a
+`.claude/skills/gm-phaser/references/scale-and-responsive.md` or
+`.claude/skills/gm-phaser/references/text-and-bitmaptext.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
 For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.
-For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (gm-core sets it up).
+For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (`gm-build` sets its environment).
 For both tools, the game's approved targets, the one-accent rule and the app's prototype palette tokens win over their suggestions. Leave the host's HUD alone.
 
 ## Other skills and tools

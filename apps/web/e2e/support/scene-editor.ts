@@ -79,6 +79,8 @@ async function sceneRoutes(models: readonly string[]) {
       ...(body ? { body } : {}),
     });
     const headers = Object.fromEntries(response.headers);
+    /* One account signs every answer: these routes' creator is the `u1` of the other mocks (mock-game-api.ts). */
+    if (headers['x-ogm-user-id']) headers['x-ogm-user-id'] = 'u1';
     return { status: response.status, headers, body: (await response.text()).replaceAll(ids.game, 'game') };
   };
 }
@@ -143,7 +145,7 @@ export async function openSceneEditor(
 
 /** A new scene of 16 by 16 cells in that editor, with the cards of Floors & walls beside it. */
 export async function openNewScene(page: Page, models: readonly string[], manifest?: Record<string, unknown>) {
-  const { call } = await openSceneEditor(page, models, manifest);
+  const { call, game } = await openSceneEditor(page, models, manifest);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('New scene').click();
   await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
@@ -153,6 +155,7 @@ export async function openNewScene(page: Page, models: readonly string[], manife
   await button('Floors & walls').click();
   return {
     call,
+    game,
     /** The middle of a cell on the page, of 128 by 64 pixels of the map. A phone shows those around 8, 8. */
     async cell(x: number, y: number): Promise<Point> {
       const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);

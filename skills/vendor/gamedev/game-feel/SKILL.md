@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/game-feel/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/game-feel/SKILL.md
+  modified: "true"
 name: game-feel
 description: >
   Add "juice" and game feel that makes actions satisfying — screen shake, hit-stop/freeze
@@ -148,9 +149,10 @@ export function pop(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprite): voi
 import Phaser from 'phaser';
 
 type Tier = 'small' | 'medium' | 'large';
+// `small` is no hit (footstep, coin, UI). Hit-stop frames per hit tier: gm-game-feel/references/feedback-tiers.md.
 const TIERS: Record<Tier, { sfx: string; trauma: number; stopMs: number; particles: number; flashMs: number }> = {
   small: { sfx: 'tick', trauma: 0.15, stopMs: 0, particles: 0, flashMs: 0 },
-  medium: { sfx: 'hit', trauma: 0.4, stopMs: 50, particles: 6, flashMs: 0 },
+  medium: { sfx: 'hit', trauma: 0.4, stopMs: 83, particles: 6, flashMs: 0 },
   large: { sfx: 'boom', trauma: 0.8, stopMs: 120, particles: 30, flashMs: 60 },
 };
 

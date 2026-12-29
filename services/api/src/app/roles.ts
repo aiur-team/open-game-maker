@@ -16,9 +16,12 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
   admin: both,
+  // Studio only: prod mounts nothing that an agent could sign in with, so it knows no agent.
+  agents: studio,
   analytics: both,
   artifacts: studio,
   'asset-allowlist': studio,
+  'asset-originals': studio,
   'asset-scope': studio,
   'asset-updates': studio,
   auth: both,
@@ -30,6 +33,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'build-chat': studio,
   'build-order': studio,
   builds: studio,
+  'card-reviews': studio,
   catalog: studio,
   commands: studio,
   'commit-boundary': studio,
@@ -41,21 +45,25 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'design-reset': studio,
   devices: both,
   'editor-library': studio,
+  'editor-saved': studio,
   energy: studio,
   'executor-replies': studio,
   'executor-thread': studio,
   'external-games': studio,
+  'fork-terms': studio,
   forks: studio,
   'game-access': both,
   'game-controls': both,
   'game-conversation': studio,
   'game-creation': studio,
   'game-drafts': studio,
+  'game-source': studio,
   gameplay: studio,
   games: both,
   github: studio,
   health: both,
   'identity-sync': both,
+  'input-checks': studio,
   internal: studio,
   invites: both,
   'job-commands': studio,
@@ -72,6 +80,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   promotions: both,
   // The studio's design routes answer the same address, from the build folders.
   'published-design': prod,
+  // Moments of the live version, kept and opened on prod at the studio's addresses (#3738).
+  'published-moments': prod,
   qa: studio,
   releases: both,
   reports: both,
@@ -81,6 +91,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   saves: both,
   scenery: studio,
   scenes: studio,
+  'short-codes': both,
   snapshots: studio,
   'supported-games': studio,
   tasks: studio,
@@ -144,6 +155,22 @@ export const byteRoutes: readonly string[] = [
 ];
 
 export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);
+
+// With OGM_STUDIO_API_URL set, prod passes every API route that it doesn't serve itself, by the tables above, on to the
+// studio for makers and administrators (#4734), except what starts with one of these:
+export const neverPassedOn: readonly string[] = [
+  // Services sign in here with secrets of their own.
+  '/api/v1/internal/',
+  '/api/v1/reports/triage/',
+  // An agent signs in on the studio and gets a session there (#4691).
+  '/api/v1/agents/',
+  '/api/v1/me/agents',
+  // Bytes, and passes to them that hold a session of the studio.
+  '/api/v1/artifacts/',
+  '/api/v1/blobs/',
+  // The studio's outbox holds sign-in links.
+  '/api/v1/admin/mail',
+];
 
 // With OGM_IDENTITY_SOURCE=prod the studio holds a copy of prod's accounts, allow list and grants (#3322), so the
 // routes that write them refuse here; the copy changes only through the sync.

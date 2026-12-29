@@ -53,6 +53,19 @@ export class CommitServiceInstallationLookup implements GitHubInstallationLookup
     return result?.available !== false;
   }
 
+  async installedOn(owner: string, name: string): Promise<boolean> {
+    const repository = [owner, name].map(encodeURIComponent).join('/');
+    const response = await this.#fetch(`${this.#baseUrl}/internal/repositories/${repository}/installation`, {
+      headers: { authorization: `Bearer ${this.#token}` },
+      // `gm games rebind` waits 20 s for the whole answer.
+      signal: AbortSignal.timeout(5_000),
+    });
+    const result = (await response.json().catch(() => null)) as { installed?: unknown } | null;
+    if (!response.ok || typeof result?.installed !== 'boolean')
+      throw new Error(`commit service refused repository lookup (${response.status})`);
+    return result.installed;
+  }
+
   async #login(response: Response): Promise<string | null> {
     if (response.status === 404) return null;
     const result = (await response.json().catch(() => null)) as { login?: unknown; error?: unknown } | null;

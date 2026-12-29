@@ -49,9 +49,43 @@ describe('gm-game-feel skill', () => {
     }
   });
 
+  it('names camera and motion techniques with numbers, and credits a source it may only link to', () => {
+    const page = readFileSync(join(ROOT, 'references/camera-and-motion.md'), 'utf8');
+    for (const heading of ['Say it with the right name', 'Camera', 'Motion', 'The usual mistakes', 'Prove it'])
+      expect(page).toContain(`## ${heading}`);
+    expect(page).toContain('https://gamedev-cheatsheet.com/');
+    for (const file of linkedFiles(page, join(ROOT, 'references'))) expect(existsSync(file), file).toBe(true);
+  });
+
   it('states feel in frames so a worker can measure it', () => {
     const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
     expect(tiers).toMatch(/\| Hit-stop \(both fighters\) \| 2-3 f \|/);
     expect(readFileSync(SKILL, 'utf8')).toContain('--record-fps 60');
+  });
+
+  it('flashes with calls Phaser 4 still has: setTintFill only logs an error', () => {
+    const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
+    expect(tiers).not.toContain('(`setTintFill`)');
+    expect(tiers).toContain('setTintMode(Phaser.TintModes.FILL)');
+  });
+
+  it('gives the movement cards ranges that reach every value in controls-feel', () => {
+    const controls = readFileSync(join(ROOT, 'references/controls-feel.md'), 'utf8');
+    const card = (name: string) =>
+      readFileSync(join(SKILLS, `gm-genre-platformer/references/cards/${name}.md`), 'utf8');
+    const range = (text: string, knob: string) =>
+      text
+        .match(new RegExp(`name: ${knob}, range: \\[([\\d.]+), ([\\d.]+)\\]`))!
+        .slice(1)
+        .map(Number);
+    const air = controls.match(/\| Air control \| [\d.]+-([\d.]+) \| .* \| ([\d.]+)-[\d.]+ \|/)!;
+    expect(range(card('run-accel-turn'), 'airControl')).toEqual([Number(air[2]), Number(air[1])]);
+    for (const [row, knob] of [
+      ['Coyote time', 'coyoteMs'],
+      ['Jump buffer', 'jumpBufferMs'],
+    ] as const) {
+      const window = controls.match(new RegExp(`\\| ${row} \\| [^|(]*\\((\\d+)-(\\d+) ms\\)`))!;
+      expect(range(card('jump-buffer-coyote'), knob), row).toEqual(window.slice(1).map(Number));
+    }
   });
 });

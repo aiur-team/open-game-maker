@@ -11,6 +11,7 @@ import { useBuilds, useVersionBranches } from '../versions/api';
 import { publishableBuild } from '../versions/rules';
 import { PublishDialog } from './PublishDialog';
 import { usePublishChecks, useReleases } from './api';
+import { playersProblem, playersStatus } from './players';
 import { RollbackDialog } from './RollbackDialog';
 import '../versions/versioning.css';
 import './releases.css';
@@ -53,9 +54,17 @@ export function ReleasesScreen() {
   const selectedId = searchParams.get('v');
   const current = rows.find(({ id }) => id === selectedId) ?? rows.find(({ name }) => name === 'main') ?? rows[0];
   const eligibleBuild = current ? publishableBuild(current, builds.data ?? []) : undefined;
-  const history = [...(releases.data ?? [])].reverse();
+  const history = [...(releases.data?.releases ?? [])].reverse();
+  const players = releases.data?.players;
   const published = history[0];
+  const status = published && playersStatus(players, published, true);
+  const problem = playersProblem(players);
   const states = releaseStates(history);
+  const tag = (release: Release) => {
+    const state = states.get(release.id);
+    const label = playersStatus(players, release, release === published)?.label;
+    return label ?? (state === 'Live' ? 'Newest' : state);
+  };
   const gamePath = `/g/${encodeURIComponent(gameId)}`;
   const returnPath = current ? `${gamePath}?v=${encodeURIComponent(current.id)}` : gamePath;
   const returnToGame = () => navigate(returnPath);
@@ -96,8 +105,11 @@ export function ReleasesScreen() {
           ) : null}
           {published ? (
             <GlassPane role="region" className="published-release" aria-label="Published release">
-              <GlassStatus tone="done">Published</GlassStatus>
+              <GlassStatus tone={status?.tone ?? 'done'}>
+                {status && status.label !== 'Live' ? status.label : 'Published'}
+              </GlassStatus>
               <h2>{published.version}</h2>
+              {problem ? <p role="status">{problem}</p> : null}
               <p>{published.changelog.summary}</p>
             </GlassPane>
           ) : null}
@@ -110,9 +122,14 @@ export function ReleasesScreen() {
                       <h2 id={`${releaseTitleId}-${release.id}`}>{release.version}</h2>
                       <p>{new Date(release.publishedAt).toLocaleDateString()}</p>
                     </div>
-                    <GlassTag>{states.get(release.id)}</GlassTag>
+                    <GlassTag>{tag(release)}</GlassTag>
                   </header>
                   <p>{release.changelog.summary}</p>
+                  {release.unchecked ? (
+                    <p>
+                      Unchecked, by {release.unchecked.by}: {release.unchecked.reason}
+                    </p>
+                  ) : null}
                   {release.changelog.items.length > 0 ? (
                     <ul>
                       {release.changelog.items.map((item, index) => (

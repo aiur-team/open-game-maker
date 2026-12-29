@@ -15,7 +15,14 @@ const buildId = 'preview-00000000-0000-4000-8000-000000000001';
 
 function renderCog(previews: unknown[], managementTools = false) {
   const fetch = vi.fn(async (input: RequestInfo | URL) =>
-    Response.json(String(input).endsWith('/games/g1/previews') ? { previews } : {}),
+    Response.json(
+      String(input).endsWith('/games/g1/previews')
+        ? { previews }
+        : /* The tiles stay behind the Versions window, and they ask who this is. */
+          String(input).endsWith('/me')
+          ? { user: { id: 'player' }, capability: 'player', platformRole: 'none' }
+          : {},
+    ),
   );
   vi.stubGlobal('fetch', fetch);
   render(

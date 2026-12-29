@@ -67,7 +67,7 @@ export function popStep(obj: THREE.Object3D, elapsed: number, dur = 0.18): void 
 
 ## 3. The rest of the feedback menu
 
-- **Flash:** tint the sprite/material white for 1–3 frames on hit (Phaser `sprite.setTintFill(0xffffff)` then `clearTint()`),
+- **Flash:** tint the sprite/material white for 1–3 frames on hit (Phaser 4: `sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)`, then `clearTint()`),
   then tween back. Cheap, hugely legible.
 - **Knockback:** apply an impulse away from the hit normal, clamped and short; let
   `physics-tuning` own stability. Pair with brief control lockout, not a long one.
@@ -75,8 +75,8 @@ export function popStep(obj: THREE.Object3D, elapsed: number, dur = 0.18): void 
   horizontal drift so stacked hits fan out.
 - **Particles:** a short burst at the contact point (sparks, dust, debris). Reuse one
   emitter and call `explode(count, x, y)` — do not create and destroy an emitter per hit.
-- **Freeze frame:** the hit-stop in the body; scale duration to importance (0.04 s light →
-  0.15 s heavy). Optionally freeze only the attacker+target, not the whole world.
+- **Freeze frame:** the hit-stop in the body; scale duration to importance (frames per tier:
+  `gm-game-feel/references/feedback-tiers.md`). Freeze the attacker and target, not the whole world.
 - **Anticipation & follow-through:** a tiny wind-up before a big action and a settle after read
   as weight; this is animation, not code (the vendored Phaser `animations` skill).
 - **Chromatic/vignette/zoom punch:** post-process nudges for big moments; keep brief.
@@ -86,11 +86,13 @@ export function popStep(obj: THREE.Object3D, elapsed: number, dur = 0.18): void 
 Define three presets and assign every juicy event to one. This is what stops a game from
 feeling either dead (under-juiced) or exhausting (everything maxed).
 
-| Tier | Trauma | Hit-stop | Particles | Extra | Example events |
-|------|:------:|:--------:|:---------:|-------|----------------|
-| small | 0.10–0.20 | none | 0–4 | tick SFX | footstep, UI hover, coin |
-| medium | 0.30–0.50 | 0.04–0.06 s | 6–12 | flash | normal hit, jump-land, pickup |
-| large | 0.70–1.00 | 0.10–0.15 s | 20–40 | flash + zoom + number | crit, boss hit, death, explosion |
+Hit-stop per tier is not in this table: `gm-game-feel/references/feedback-tiers.md` owns it.
+
+| Tier | Trauma | Particles | Extra | Example events |
+|------|:------:|:---------:|-------|----------------|
+| small | 0.10–0.20 | 0–4 | tick SFX | footstep, UI hover, coin |
+| medium | 0.30–0.50 | 6–12 | flash | normal hit, jump-land, pickup |
+| large | 0.70–1.00 | 20–40 | flash + zoom + number | crit, boss hit, death, explosion |
 
 ## 5. Accessibility (ship these toggles)
 

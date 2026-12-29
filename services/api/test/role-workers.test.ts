@@ -24,6 +24,7 @@ const studioLoops = [
   'builder/intake/file-job',
   'api/jobs/work-poller',
   'api/jobs/work-dispatch', // review verdicts
+  'api/jobs/work-dispatch', // dismissed review cards
   'api/game-drafts/cleanup',
   'api/jobs/scheduler',
   'api/jobs/planner-terminals',
@@ -31,9 +32,11 @@ const studioLoops = [
   'api/builds/app-check-queue',
   'api/builds/publish', // build sweep
   'api/review-rounds/task-retirement',
+  'api/input-checks/start',
   'api/published-design/store',
   'api/promotions/cards',
   'api/promotions/listing',
+  'api/promotions/players',
   'api/voice/briefing-push',
   // Started by the setup of route contexts that roles.ts mounts in studio only.
   'api/build-chat/progress-poller',

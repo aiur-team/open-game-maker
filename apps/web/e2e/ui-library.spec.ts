@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { GAMES_PAGE } from './support/games-page';
 
 /* The UI library catalogue (core #2422) is Kevin's and the agents' place to find shared components: admin only. */
 test.use({ serviceWorkers: 'block' });
@@ -54,5 +55,5 @@ test('keeps the catalogue behind admin access', async ({ page }) => {
 
   await page.goto('/admin/ui');
 
-  await expect(page).toHaveURL(/\/all$/, boot);
+  await expect(page).toHaveURL(GAMES_PAGE, boot);
 });

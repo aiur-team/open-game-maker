@@ -21,6 +21,32 @@ async function shownError(container: Locator): Promise<string> {
 }
 
 /**
+ * Adds what the chat showed and what the voice service sent to a step that timed out. Voice that stops by itself takes
+ * its buttons away, so the timeout alone names a hidden button and never the cause.
+ */
+export async function withVoiceSaid(
+  error: unknown,
+  container: Locator,
+  sockets: readonly (readonly string[] | undefined)[],
+): Promise<unknown> {
+  if (!(error instanceof Error) || error.name !== 'TimeoutError') return error;
+  const shown = await shownError(container);
+  const codes = sockets.flatMap((frames = []) =>
+    frames.flatMap((raw) => {
+      try {
+        const frame = JSON.parse(raw) as { type?: unknown; code?: unknown } | null;
+        return frame?.type === 'error' ? [String(frame.code)] : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const chat = shown ? `"${shown}"` : 'no error';
+  const service = codes.length ? `errors: ${codes.join(', ')}` : 'no error';
+  return new Error(`${error.message}\nthe chat showed ${chat}; the voice service sent ${service}`, { cause: error });
+}
+
+/**
  * Taps Send and returns the first POST to any of `paths`. A failed send names its status and body, or what the chat
  * showed, rather than only a response timeout (#3303: a 500 was reported as a 30 s timeout).
  */

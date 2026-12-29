@@ -258,10 +258,10 @@ export class RoomClient {
         return;
       }
     }
-    /* Accepts a protocol-1 or protocol-2 frame and hands the editor the v1 view of it. */
+    /* The v1 view of either protocol. A welcome behind the room's state is older than it: a friend may be missing. */
     const message = serverMessageV1(candidate);
     if (message === undefined) return;
-    const welcome = parsed.success && parsed.data.t === 'welcome' ? parsed.data.state : undefined;
+    const welcome = !this.welcomed && parsed.success && parsed.data.t === 'welcome' ? parsed.data.state : undefined;
     this.acceptMessage(message, true, epochOf(welcome));
     if (welcome) this.syncMatchState(welcome);
   }
@@ -309,7 +309,7 @@ export class RoomClient {
       // Once the start arrives, the game owns later match and rematch screens.
       matchLobby: { seats, running, hasStarted: running || this.store.getState().matchLobby?.hasStarted === true },
       matchPause: matchPausedBy
-        ? { by: matchPausedBy, name: matchPauseName || matchPausedBy, resumeAt: matchResumeAt ?? 0 }
+        ? this.pause.fromState(matchPausedBy, matchPauseName || matchPausedBy, matchResumeAt ?? 0)
         : undefined,
     });
     if (matchPausedBy && matchResumeAt) this.pause.schedule(matchResumeAt);

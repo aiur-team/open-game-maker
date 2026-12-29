@@ -95,13 +95,12 @@ describe('ticket roles', () => {
   });
 
   it('maps game:<slug> to gm-core and the set skill from gm.lock.json, before the roles', () => {
-    const config = skillsConfig(parseRoles('| `role:qa` | play | gm-core, gm-qa |'), [
-      { slug: 'castle', set: 'kaykit' },
-      { slug: 'bare' },
-    ]);
+    const games = [{ slug: 'castle', set: 'kaykit' }, { slug: 'bare' }];
+    const config = skillsConfig(parseRoles('| `role:qa` | play | gm-core, gm-qa |'), games);
     expect(config.by_label).toEqual({
       'game:bare': ['gm-core', 'gm-design-review'],
       'game:castle': ['gm-core', 'gm-design-review', 'gm-set-kaykit'],
+      'area:unsure': ['gm-core'],
       'role:qa': ['gm-core', 'gm-qa'],
       'phase:mock': ['gm-design-loop', 'gm-design-review', 'gm-design-mock', 'gm-image-mock'],
       'phase:prototype': ['gm-design-loop', 'gm-design-review', 'gm-design-prototype'],

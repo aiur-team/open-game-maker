@@ -59,7 +59,7 @@ export function installationRequests(options: {
    * read-only when it is public, until the token expires an hour later. So the first such answer for a repository asks
    * for a new token and repeats the request, which GitHub had refused as a whole (#3876).
    */
-  return async (installationId: number, signal?: AbortSignal): Promise<GitHubRequest> => {
+  const requests = async (installationId: number, signal?: AbortSignal): Promise<GitHubRequest> => {
     const clientFor = (token: CachedToken) => {
       const client = new Octokit({
         auth: token.token,
@@ -90,4 +90,5 @@ export function installationRequests(options: {
       }
     };
   };
+  return { requests, token: async (installationId: number) => (await tokenFor(installationId)).token };
 }

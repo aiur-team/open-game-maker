@@ -320,30 +320,6 @@ body:has(> .studio-activity-banner) .games-screen {
   scale: 0.96;
 }
 
-.studio-menu-row .room-invite-control .room-invite,
-.studio-menu-row .room-badge-wrap .room-badge {
-  width: 50px;
-  height: 50px;
-}
-
-.studio-menu-row .version-controls button {
-  width: 50px;
-  min-width: 50px;
-  height: 50px;
-  min-height: 50px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--night-3);
-  color: var(--ink);
-  box-shadow: none;
-}
-
-.studio-menu-row .version-controls {
-  display: flex;
-  gap: 8px;
-}
-
 .menu-circle[data-action-needed='true'] {
   --ring-color: var(--red-b);
 }

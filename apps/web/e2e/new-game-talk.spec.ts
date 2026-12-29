@@ -29,3 +29,29 @@ test('Talk uses one composer and offers a plan after the agent has enough inform
   expect(routes.scopeMessages).toEqual([text]);
   expect(routes.gameCreations).toBe(0);
 });
+
+// Kevin, 2026-12-22: "pin message chats to the bottom in all contexts". His account also has the Executor chat, and its
+// bar stood below this chat's own message box. NewGameChat.dc.html has one box.
+test('Talk has one message box, at the bottom, for someone who also has the Executor chat', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+    route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+  );
+  // The app asks for these messages once it knows of the Executor chat, so its bar would be there by then.
+  const known = page.waitForResponse('**/api/v1/me/executor/thread/messages?*');
+  await page.goto('/new?step=talk');
+  await known;
+  await expect(page.getByText('Three small islands will make a good first version.')).toBeVisible();
+  await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+  const box = page.locator('aiur-composer');
+  // The board leaves 24px under its last row. A low screen has half of that.
+  for (const [size, room] of [
+    [page.viewportSize()!, 24],
+    [{ width: 844, height: 390 }, 12],
+  ] as const) {
+    await page.setViewportSize(size);
+    await expect.poll(() => box.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
+  }
+});

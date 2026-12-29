@@ -3,6 +3,8 @@ import { promisify } from 'node:util';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
+import { areaText, UNSURE } from '@ogm/game-repo-template';
+
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { workspaceRoot } from '../../outbox.js';
@@ -21,6 +23,7 @@ import {
   type Pull,
   type Screen,
 } from '../../related-work.js';
+import { areasFor } from '../../skills/catalog.js';
 import { ticketFor } from '../../ticket.js';
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -299,10 +302,14 @@ async function collect(
         'In the PR, add `## UI review` with an `Impeccable:` critique line. For an approved design, also add `Design:` with its committed export path. `gm work pr-check` checks this evidence and the game UI library.',
       ]
     : [];
+  const unsure = target.labels.includes(UNSURE);
+  const areas = areasFor(ctx.cwd, ctx.skillsDir).filter(({ label }) => unsure || target.labels.includes(label));
   const related = renderRelated(target.number, items);
-  const ui = [...(library ? renderUiLibrary(library) : []), ...(library && uiReview.length ? [''] : []), ...uiReview];
+  const more = [...(library ? [renderUiLibrary(library)] : []), uiReview, ...areas.map((area) => areaText(area))]
+    .filter((block) => block.length > 0)
+    .flatMap((block, index) => (index > 0 ? ['', ...block] : block));
   if (skill !== null) {
-    write([...related, ...(related.length > 0 && ui.length > 0 ? [''] : []), ...ui]);
+    write([...related, ...(related.length > 0 && more.length > 0 ? [''] : []), ...more]);
     ctx.out(`gm context: ${items.length} related item(s) for #${ticket} written to ${relative(ctx.cwd, skill)}`);
     return EXIT.ok;
   }
@@ -310,11 +317,12 @@ async function collect(
     for (const item of items) printJson(ctx, item);
     if (library) printJson(ctx, { kind: 'ui-library', ...library });
     if (uiReview.length) printJson(ctx, { kind: 'ui-review', instructions: uiReview[2] });
+    for (const { label, roles, often } of areas) printJson(ctx, { kind: 'area', area: label, roles, often });
     return EXIT.ok;
   }
   if (related.length === 0) ctx.out(`no approved work in game:${slug} relates to #${ticket}`);
   related.forEach((line) => ctx.out(line));
-  if (ui.length > 0) ctx.out('');
-  ui.forEach((line) => ctx.out(line));
+  if (more.length > 0) ctx.out('');
+  more.forEach((line) => ctx.out(line));
   return EXIT.ok;
 }

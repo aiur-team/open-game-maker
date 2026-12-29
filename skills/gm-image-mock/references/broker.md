@@ -33,7 +33,8 @@ Exact viewport ratios come from cropping a larger plate or recomposing layers, n
 
 - Paths are workspace-relative and must resolve into the workspace, `assets-local/packs/`, `assets-local/sets/` or
   `assets-local/review/`. Everything else in the library (inspiration maps, raw drops) is refused.
-- Images only (`.png`, `.jpg`, `.jpeg`, `.webp`). The broker sends the first 8; the script refuses more.
+- Images only (`.png`, `.jpg`, `.jpeg`, `.webp`). At most 4 for an image, 6 for a look; the script and the
+  broker refuse a request with more.
 - **Rights:** a pack ref passes only when the pack's `collection.card.json` `rights.uses` (else `pack.json`
   `usage_rights.uses`) lists `style-reference`. A pack with no recorded rights is refused. Find usable refs up front with
   `gm assets search <words> --use style-reference`; `gm assets info <id>` shows a card's rights.

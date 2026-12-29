@@ -9,6 +9,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { publishCardFiles, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE } from '../../games-host/src/frame-observer.js';
 import { checkWorker } from '../tools/check-worker.mjs';
 import { startLocalGamesWorker } from './local-worker.js';
 
@@ -44,7 +45,11 @@ beforeAll(async () => {
   await writeFile(join(build, 'art.webp'), art);
   const entry = { url: 'art.webp', sourcePath: 'art.webp', sha256: sha(art), bytes: art.length };
   await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries: [entry] }));
-  const frameFiles = () => [{ path: 'index.html?frameObserver=2', bytes: Buffer.from('<title>Game</title>') }];
+  // A build published with an older observer, which the Worker replaces with its own (#4535).
+  const frameFiles = () => [
+    { path: 'index.html?frameObserver=2', bytes: Buffer.from('<title>Game</title>') },
+    { path: FRAME_OBSERVER_FILE, bytes: Buffer.from('/* an older observer */') },
+  ];
   const store = new FsCdnTarget(join(root, 'store'));
   const { manifest } = await publishBuildObjects(store, build);
   const runtimeSource = 'var OGMFrameRuntime = {};';
@@ -107,7 +112,15 @@ it('passes the check before a switch, and each fault fails it by name', async ()
   const appOrigin = 'https://app.makeopen.test';
   const check = (changes: object = {}) =>
     checkWorker({ origin: worker.origin, secret, appOrigin, builds: ['g1/b1'], fetch, ...changes });
-  expect(await check()).toEqual({ files: 4, scripts: 'not compressed' });
+  expect(await check()).toEqual({ files: 5, scripts: 'not compressed' });
+  // A Worker that serves something else as its observer.
+  const observer = `${sha(FRAME_OBSERVER)}.js`;
+  const wrongObserver = async (url: URL) => {
+    const response = await fetch(url);
+    if (!url.pathname.endsWith(observer)) return response;
+    return new Response('/* not it */', { status: response.status, headers: response.headers });
+  };
+  await expect(check({ fetch: wrongObserver })).rejects.toThrow(`${observer} is not the file it names`);
   await expect(check({ secret: 'another-secret-of-at-least-32-characters' })).rejects.toThrow('answers 403 to a token');
   await expect(check({ builds: ['g1/b2'] })).rejects.toThrow('g1/b2 is not on Cloudflare; run ogm-games-upload');
   await expect(check({ appOrigin: 'https://other.test' })).rejects.toThrow('https://other.test may not show a game');

@@ -1,4 +1,4 @@
-import { boot } from '../core/boot.js';
+import { boot, OWN_ENGINE } from '../core/boot.js';
 import type { BuildKind } from '../core/runtime.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
@@ -108,7 +108,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
         playback.setPaused(paused);
       },
     }),
-    { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, headless: true },
+    { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, ...OWN_ENGINE },
   );
   const hostMenu = runtime.host.capabilities.has('host.menuResume') && runtime.host.capabilities.has('host.pause');
   input = createHostInput(

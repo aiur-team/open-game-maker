@@ -1,0 +1,59 @@
+import { BoardPicture } from './parity-app-logo.js';
+import { fixtureFrame, fixtureStream, mockJson } from './parity-app-fixtures.js';
+
+type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
+type Page = Awaited<ReturnType<Browser['newPage']>>;
+type Route = Parameters<Parameters<Page['route']>[1]>[0];
+
+/** Answers the app's own API requests, and the game frame's on any origin; false for everything else. */
+export async function answerFixture(
+  route: Route,
+  url: URL,
+  own: boolean,
+  fixture: string,
+  mocks: Record<string, unknown>,
+  errors: Set<string>,
+): Promise<boolean> {
+  const { pathname } = url;
+  const request = route.request();
+  const method = request.method();
+  const frame = fixtureFrame(fixture);
+  if (frame && pathname.startsWith('/frame-bootstrap/docs/')) {
+    const app = new URL(request.frame().page().url()).origin;
+    await route.fulfill({ response: await route.fetch({ url: app + pathname.slice('/frame-bootstrap'.length) }) });
+    return true;
+  }
+  if (frame && (pathname.startsWith('/frame-bootstrap/') || pathname === '/town/index.html')) {
+    await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
+    return true;
+  }
+  /* A fixture names a board's picture by its own 32 characters twice, as the app takes no shorter name. */
+  const picture = /^\/(?:blobs\/sha256|api\/catalog\/blobs)\/([0-9a-f]{32})\1$/u.exec(pathname);
+  if (own && picture) {
+    await route.fulfill({ response: await route.fetch({ url: `${url.origin}/_blob/${picture[1]}` }) });
+    return true;
+  }
+  if (!own || (!pathname.startsWith('/auth/') && !pathname.startsWith('/api/'))) return false;
+  const stream = fixtureStream(fixture, url);
+  if (stream !== undefined) {
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: stream });
+  } else if (pathname === '/api/v1/telemetry/client-events' && method === 'POST') {
+    await route.fulfill({ status: 204 });
+  } else if (pathname === '/api/v1/notifications/stream') {
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
+  } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
+    /* Some screens take an answer only for the account they asked as. */
+    const user = request.headers()['x-ogm-expected-user-id'];
+    const json = mocks[`${pathname}${url.search}`] ?? mocks[pathname];
+    if (json instanceof BoardPicture)
+      await route.fulfill({ response: await route.fetch({ url: url.origin + json.path }) });
+    else if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
+    else await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
+  } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
+    await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
+  } else {
+    errors.add(`unmocked app request: ${pathname}`);
+    await route.fulfill({ status: 404, json: { error: 'unmocked' } });
+  }
+  return true;
+}

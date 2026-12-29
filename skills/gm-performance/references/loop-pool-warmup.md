@@ -3,7 +3,9 @@
 ## Fixed step with render interpolation
 
 The SDK runtime owns the loop: `FixedClock` steps at `STEP_MS` (1000/60) and the live loop clamps each real frame to
-50 ms, so at most three steps run per frame. Simulation goes in `onStep`, drawing in `onFrame`.
+50 ms, so at most three steps run per frame. In an online room the cap is 500 ms, because the other seats wait for this
+one's input, and catching up may take only half the time of the last frame.
+Simulation goes in `onStep`, drawing in `onFrame`.
 
 ```ts
 type Body = { prevX: number; prevY: number; x: number; y: number; sprite: { setPosition(x: number, y: number): void } };

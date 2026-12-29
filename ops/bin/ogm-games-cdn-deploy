@@ -146,7 +146,9 @@ bucket=$(value "$env_dir/api.env" OGM_ASSET_CDN_R2_BUCKET)
 git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
 git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "${sha:0:12} is not on origin/main"; finish 3; }
 staged "$sha" || finish 3
-git -C "$repo" archive "$sha" services/games-cdn | tar -x -C "$work" || { say 'could not read that commit'; finish 1; }
+# The Worker serves the platform's current frame observer to every build (#4535), so it bundles that one file and its two.
+git -C "$repo" archive "$sha" services/games-cdn services/games-host/src/{frame-observer,audio-output,entry-audio}.ts |
+  tar -x -C "$work" || { say 'could not read that commit'; finish 1; }
 worker=$work/services/games-cdn
 sed -i "s/set-by-ogm-games-cdn-deploy/$bucket/" "$worker/wrangler.toml"
 

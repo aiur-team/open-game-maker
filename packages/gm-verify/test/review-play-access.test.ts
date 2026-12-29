@@ -253,6 +253,29 @@ it('matches live-resolve and the resolved game ID to the selected live link', as
   access.dispose();
 });
 
+it('follows a short build link to its game', async () => {
+  for (const [denied, failure] of [
+    ['resolve/castle-game/builds/12bc34', 'access_denied'],
+    ['g-actual', 'access_denied'],
+    ['g-other', undefined],
+  ] as const) {
+    const page = new EventEmitter();
+    const access = watchReviewAccess(page as unknown as Page, `${origin}/castle-game/build/12bc34`, true);
+    const answer = (path: string, status: number, body: unknown) =>
+      page.emit('response', {
+        url: () => `${origin}/api/v1/games/${path}`,
+        request: () => ({ method: () => 'GET' }),
+        status: () => status,
+        json: async () => body,
+      });
+    if (!denied.startsWith('resolve/'))
+      answer('resolve/castle-game/builds/12bc34', 200, { gameId: 'g-actual', buildId: 'b1' });
+    answer(denied, 403, { error: 'forbidden' });
+    expect((await access.failure())?.failure).toBe(failure);
+    access.dispose();
+  }
+});
+
 it('matches a denial from the exact live-resolve request', async () => {
   const page = new EventEmitter();
   const access = watchReviewAccess(page as unknown as Page, `${origin}/live/restorebound/42`, true);

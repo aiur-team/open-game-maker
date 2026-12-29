@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · What is selected</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .axes{padding:0 4px 0 14px;gap:0}
+.ev .set .axes>.n{width:auto}
+/* The thing whose values these are stays in sight above the drawer. */
+.ev .drawer{max-height:506px}
+.ev .axes .stepper{margin-left:0}
+.ev .axes .stepper:not(:last-child){margin-right:auto}
+.ev .labels{flex-wrap:wrap;gap:6px;padding:0 6px}
+.ev .labels button{height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--rule);background:transparent;color:var(--ink-2);font:700 13px/1 var(--body);display:inline-flex;align-items:center;gap:5px}
+.ev .labels button.round{width:44px;padding:0;justify-content:center}
+.ev .labels button[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .ctl.mixed .track b,.ev .ctl.mixed .track i{display:none}
+.ev .ctl.mixed .track{background:repeating-linear-gradient(90deg,rgba(242,234,214,.3) 0 8px,transparent 8px 16px)}
+.ev .ctl.mixed>.v{width:44px}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=one|all|name|locked|several|group|wave|nothing. The same rows in the same order on arena, level and map. */
+const locked = state === 'locked';
+const off = locked ? 'disabled' : '';
+const dim = (row) => (locked ? row.replace('class="ctl', 'class="ctl off').replace(/<button(?![^>]*disabled)/g, '<button disabled') : row);
+
+const both = (all) =>
+  `<div class="seg" role="group" aria-label="Change"><button aria-pressed="${!all}">This one</button><button aria-pressed="${all}">All 12</button></div>`;
+const where = `<div class="ctl axes" role="group" aria-label="Position"><span class="n">X</span>${stepper('X', 12, off)}<span class="n">Y</span>${stepper('Y', 7, off)}</div>`;
+const raise = `<div class="ctl"><span class="n">Raise</span>${stepper('Raise', 0, off)}</div>`;
+const facing = `<div class="ctl"><span class="n">Facing</span><div class="seg" role="group" aria-label="Facing">${['N', 'E', 'S', 'W'].map((way) => `<button aria-pressed="${way === 'S'}">${way}</button>`).join('')}</div></div>`;
+const size = slider('Size', '1×', 34);
+const health = slider(LONG ? 'Lebenspunkte des Gegners' : 'Health', 6, 30, { changed: true });
+const mixed = (label) =>
+  `<div class="ctl mixed"><span class="n">${label}</span><div class="slider"><div class="track" role="slider" aria-label="${label}" aria-valuetext="Mixed" tabindex="0"><b></b><i></i></div></div><span class="v">Mixed</span></div>`;
+/* The game's own tags do something, so they carry the game's mark. */
+const mark = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" role="img" aria-label="The game’s own"><path d="M12 3l2.6 5.9 6.4.6-4.8 4.2 1.4 6.3L12 16.7 6.4 20l1.4-6.3L3 9.5l6.4-.6z"/></svg>';
+const tags = `<div class="ctl labels" role="group" aria-label="Tags"><button aria-pressed="true">${mark}${LONG ? 'Bewacht den Schlüssel' : 'Has the key'}</button><button aria-pressed="false">Gate</button><button class="round" aria-label="New tag">${icon('plus', 16, 2.4)}</button></div>`;
+const third = (label, name, more = '') => `<button class="btn ghost sm" ${more}>${icon(name, 16)}${label}</button>`;
+const actions = (more = '') =>
+  `<div class="thirds">${third('Copy', 'duplicate')}${locked ? third('Unlock', 'unlock', 'aria-pressed="true"') : third('Lock', 'lock')}${third('Delete', 'trash', off)}</div>${more}`;
+const done = wide ? '' : pair(button('Done', { tone: 'go' }));
+const wave = `<div class="ctl"><span class="n">Wave</span>${stepper('Wave', 2)}</div>`;
+
+const oneThing = (all) => [
+  both(all),
+  ...(all ? [] : [dim(where), dim(raise), dim(facing)]),
+  dim(size), health, tags, ...(all ? [] : [actions(done)]),
+];
+const boards = {
+  one: { title: 'Goblin Brute 3', rows: oneThing(false) },
+  all: { title: 'Goblin Brute 3', rows: oneThing(true) },
+  name: { naming: nameField('Name', LONG ? 'Der Wächter am großen Tor' : 'Gatekeeper'), rows: oneThing(false) },
+  locked: { title: 'Gatekeeper', rows: oneThing(false) },
+  several: { title: '3 things', rows: [pair(button('All 12'), button('Group')), mixed('Size'), health, actions(done)] },
+  group: { title: '3 things', rows: [pair(button('Ungroup')), mixed('Size'), health, actions(done)] },
+  wave: { title: 'Goblin Chief', rows: [dim(where), dim(raise), facing, wave, size, tags, actions(done)] },
+};
+const now = boards[state] ?? boards.one;
+
+/* On the game: rings, a lock, a wave's number. */
+const at = wide ? [[300, 330, 130], [520, 440, 110], [440, 230, 100]] : upright ? [[212, 150, 76], [110, 190, 66], [300, 200, 62]] : [[330, 170, 84], [200, 210, 74], [410, 90, 70]];
+const alone = [{ img: state === 'wave' ? 'goblin-chief.png' : 'goblin-brute.png', at: at[0], ring: locked ? 'locked' : true, badge: locked ? icon('lock', 14, 2.4) : state === 'wave' ? 2 : '', handles: !locked }];
+const people = state === 'nothing' ? [] : ['several', 'group'].includes(state) ? at.map((spot) => ({ img: 'goblin-brute.png', at: spot, ring: true })) : alone;
+
+/* On a phone the values take the cards' place; on a wide screen they stand under them. */
+const title = (words) => `<div class="hd"><button class="title" aria-label="Name: ${words}"><span>${words}</span>${/things/.test(words) ? '' : icon('edit', 16)}</button>${round('down', wide ? 'Close' : 'Collapse the panel')}</div>`;
+/* The title becomes the field, and goes back when it is kept or left. */
+const values = (now.naming ? `<div class="set" style="padding-bottom:8px">${now.naming}</div>` : title(now.title)) + list(...now.rows);
+const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles grid3">${goblinCards()}</div></div>`;
+/* Edit is on and nothing is selected: from here a tap picks where to play from. The list is board editor-find. */
+const nothing = `<div class="set">${pair(`<button class="btn sm">${icon('play', 18)}Play from here</button>`)}</div>`;
+const inside = state === 'nothing'
+  ? wide ? cards + `<div class="sect" style="padding-top:12px">${nothing}</div>` : panelHead({ open: 'Placed', bare: true }) + nothing
+  : wide ? cards + `<div class="sect fill">${values}</div>` : values;
+screen({ tools: !upright, hand: { tool: 'edit' }, over: people.map(placed).join(''), section: panel(inside, { width: 340 }) });
+</script>
+</body>
+</html>

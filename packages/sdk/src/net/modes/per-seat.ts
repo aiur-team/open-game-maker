@@ -10,7 +10,7 @@ import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../founda
 import { Reconstructions, type SeatState } from '../foundations/reconstructions.js';
 import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
 import { InputLead } from '../foundations/input-lead.js';
-import { InputWait, type NetWaiting } from '../foundations/input-wait.js';
+import { InputWait, playingPeers, type NetWaiting } from '../foundations/input-wait.js';
 import { captureMatch, type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
 import { publishSeatState, recoverySlice, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
@@ -53,8 +53,8 @@ export class PerSeatMode {
   private readonly lastAccepted = new Map<number, number>();
   private readonly resync = new Resync();
   private owed: { message: { scope: RecoveryScope; tick: number; seat?: number }; from?: number }[] = [];
-  private wait = new InputWait();
-  private timing: InputTiming;
+  private readonly wait = new InputWait((seats) => this.options.send('net.waiting', { seats }));
+  timing: InputTiming;
   private lead = new InputLead();
   /** The match stands only because another seat's input is missing. */
   private waiting = false;
@@ -187,7 +187,8 @@ export class PerSeatMode {
     const away = peers.filter((seat) => this.seats.some((row) => row.seat === seat && !row.connected));
     if (away.length > 0 && tick > this.boundary) return this.wait.holding(nowMs, away);
     const missing = peers.filter((seat) => !this.rings.frameFor(seat, tick));
-    if (peers.length === 0 || (missing.length === 0 && !this.lost)) return this.wait.clear();
+    this.waiting = missing.length === 0 && tick > this.boundary && this.timing.holds(tick - 1, nowMs);
+    if (peers.length === 0 || (missing.length === 0 && !this.lost)) return this.wait.clear() && !this.waiting;
     this.waiting = !this.lost;
     const overdue = this.wait.blocked(nowMs, this.lost ? peers : missing);
     if (this.lost) for (const seat of peers) this.requestRecovery('seat', 0, seat);
@@ -212,9 +213,7 @@ export class PerSeatMode {
 
   /** The other seats whose input this match waits for. A forfeited seat's last frame repeats, the same for everyone. */
   private peers(): number[] {
-    return this.seats
-      .filter((seat) => seat.seat !== this.localSeat && seat.userId !== '' && !seat.forfeited && !seat.spectator)
-      .map((seat) => seat.seat);
+    return playingPeers(this.seats, this.localSeat);
   }
 
   /** Frames per seat for this step: the local seat's own frame plus one per other seat. */
@@ -352,7 +351,7 @@ export class PerSeatMode {
     if (!this.started || this.spectator) return 1;
     const heard = (ticks: number) =>
       this.peers().every((seat) => this.rings.frameFor(seat, this.currentTick + ticks) !== undefined);
-    return Math.max(this.timing.pace, this.lead.pace(heard));
+    return this.timing.gated(Math.max(this.timing.pace, this.lead.pace(heard)), this.options.now());
   }
 
   dispose(): void {
@@ -384,7 +383,7 @@ export class PerSeatMode {
     this.lastAccepted.clear();
     this.resync.clear();
     this.owed = [];
-    this.wait = new InputWait();
+    this.wait.reset();
     this.timing = new InputTiming(this.inputDelayTicks);
     this.lead = new InputLead();
     this.waiting = false;

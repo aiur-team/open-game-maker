@@ -58,10 +58,48 @@ export async function playsOn(page: Page, ticks = 30): Promise<void> {
   await expect.poll(() => inGame(page, ({ clock }) => clock.tick)).toBeGreaterThan(tick + ticks);
 }
 
+/** What a failed test needs to say: a player who never arrives can be stuck in the page, on the line or in the room. */
+const watched = new Map<Room, (() => Promise<string>)[]>();
+
+function watch(room: Room, userId: string, page: Page): void {
+  const events: string[] = [];
+  const note = (event: string) => events.push(event.slice(0, 200));
+  page.on('websocket', (socket) => {
+    note('line opened');
+    socket.on('close', () => note('line closed')).on('socketerror', (error) => note(`line failed: ${error}`));
+  });
+  page.on('pageerror', (error) => note(`error: ${error.message}`));
+  page.on('requestfailed', (request) =>
+    note(`failed: ${new URL(request.url()).pathname} ${request.failure()?.errorText ?? ''}`),
+  );
+  watched.get(room)?.push(async () => {
+    if (page.isClosed()) return `${userId}: page closed`;
+    const text = await page
+      .locator('body')
+      .innerText({ timeout: 2_000 })
+      .catch(() => '(no answer)');
+    const shown = text.replace(/\s+/g, ' ').slice(0, 300);
+    return `${userId}: ${new URL(page.url()).pathname} shows "${shown}"; ${events.slice(-20).join(', ')}`;
+  });
+}
+
+async function describeRoom(room: Room): Promise<string> {
+  const seats = [...room.state.seats].map(
+    ({ userId, connected, forfeited }) =>
+      `${userId || '-'}${connected ? ' connected' : ''}${forfeited ? ' forfeited' : ''}`,
+  );
+  const pages = await Promise.all((watched.get(room) ?? []).map((describe) => describe()));
+  return [`room seats: ${seats.join(' | ')}; connections: ${room.clients.length}`, ...pages].join('\n');
+}
+
 /** One second stands for the time that a seat waits. The pages' own clocks jump over the two minutes. */
 export async function withRoom(
   run: (room: Room, harness: Harness) => Promise<void>,
-  { maxPlayers = 2, seatReconnectSec = 1 }: { maxPlayers?: number; seatReconnectSec?: number } = {},
+  {
+    maxPlayers = 2,
+    seatReconnectSec = 1,
+    initialPhase = 'playing',
+  }: { maxPlayers?: number; seatReconnectSec?: number; initialPhase?: 'playing' | 'editing' } = {},
 ): Promise<void> {
   const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec } });
   try {
@@ -69,19 +107,32 @@ export async function withRoom(
       ...pin,
       protocol: 2,
       mode: 'per-seat',
-      initialPhase: 'playing',
+      initialPhase,
       maxPlayers,
     });
-    await run(room, harness);
+    watched.set(room, []);
+    try {
+      await run(room, harness);
+    } catch (error) {
+      console.error(`[room test] ${await describeRoom(room)}`);
+      throw error;
+    } finally {
+      watched.delete(room);
+    }
   } finally {
     await harness.testServer.shutdown();
   }
 }
 
-/** A player's own line to the room server. Cut, it breaks without a goodbye and lets nothing through any more. */
+/**
+ * A player's own line to the room server. Cut, it breaks without a goodbye and lets nothing through any more. Stalled,
+ * it stays open and holds everything until it flows again. Slow, everything takes that much longer, still in order.
+ */
 async function openLine(port: number) {
   const sockets = new Set<Socket>();
   let broken = false;
+  let stalled = false;
+  let delayMs = 0;
   const server = createServer((page) => {
     const room = connect(port, '127.0.0.1');
     for (const [from, to] of [
@@ -90,7 +141,13 @@ async function openLine(port: number) {
     ] as const) {
       sockets.add(from);
       from.on('error', () => to.destroy()).on('close', () => (sockets.delete(from), to.destroy()));
-      from.pipe(to);
+      let lastAt = 0;
+      from.on('data', (chunk: Buffer) => {
+        // Never earlier than the chunk before it: a shorter delay must not reorder the bytes.
+        lastAt = Math.max(Date.now() + delayMs, lastAt);
+        setTimeout(() => to.writable && to.write(chunk), lastAt - Date.now());
+      });
+      if (stalled) from.pause();
     }
     if (broken) page.destroy();
   });
@@ -105,6 +162,17 @@ async function openLine(port: number) {
     restore: () => {
       broken = false;
     },
+    stall: () => {
+      stalled = true;
+      for (const socket of sockets) socket.pause();
+    },
+    flow: () => {
+      stalled = false;
+      for (const socket of sockets) socket.resume();
+    },
+    slow: (ms: number) => {
+      delayMs = ms;
+    },
     close: () => server.close(),
   };
 }
@@ -116,11 +184,13 @@ export async function openPlayer(
   room: Room,
   userId: string,
   game?: Buffer,
+  initialPhase: 'playing' | 'editing' = 'playing',
 ) {
   const line = await openLine((harness.gameServer.transport.server!.address() as AddressInfo).port);
   const context = await browser.newContext({ baseURL });
   const newPage = async () => {
     const page = await context.newPage();
+    watch(room, userId, page);
     await page.clock.install();
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page);
@@ -129,7 +199,7 @@ export async function openPlayer(
       await page.route(`**/api/v1/${path}`, async (route) => {
         if (line.isBroken()) return route.abort('internetdisconnected');
         const { grant } = await joinOptions(room, userId, userId === 'owner' ? 'owner' : 'player');
-        await route.fulfill({ json: { roomId: room.roomId, grant, pin, roomsUrl: line.url, initialPhase: 'playing' } });
+        await route.fulfill({ json: { roomId: room.roomId, grant, pin, roomsUrl: line.url, initialPhase } });
       });
     }
     return page;

@@ -1,0 +1,112 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/album-a.webp",
+    "assets/album-b.webp",
+    "assets/album-c.webp",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "volume",
+      "shows": "A song opened: its volume",
+      "at": "?state=volume",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "loop",
+      "shows": "A song that loops: two ends, one picked",
+      "at": "?state=loop",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "join",
+      "shows": "The join is playing: the end, then the start",
+      "at": "?state=join",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "playing",
+      "shows": "The song the game plays now",
+      "at": "?state=playing",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "folded",
+      "shows": "The same while the panel is folded",
+      "at": "?state=folded",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "levels",
+      "shows": "Under the last of the sound cards (Floors is above, scrolled away): a level for each group",
+      "at": "?state=levels",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "waiting",
+      "shows": "A sound picked just now, in the game from the next version",
+      "at": "?state=waiting",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "A long German name",
+      "at": "?state=volume&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: sound, tuned",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "12661ecef38d"
+}

@@ -569,45 +569,45 @@ it('rejects inline images embedded in visible SVG artwork', async () => {
 
 const realRoot = fileURLToPath(new URL('../../..', import.meta.url));
 it.skipIf(!cleanHead(realRoot))(
-  'captures the registered app route against its approved offline canvas (requires a clean checkout)',
+  'captures the registered app routes against an approved offline canvas and approved pictures (requires a clean checkout)',
   async () => {
     const root = realRoot;
     const out = mkdtempSync(join(tmpdir(), 'gm-real-app-parity-'));
     try {
       const built = await gm(['design', 'app-build'], { cwd: root });
       expect(built.code, built.err.join('\n')).toBe(0);
-      const result = await gm(['design', 'parity', '--app', '--screen', 'new-game', '--out', out], { cwd: root });
-      const report = JSON.parse(readFileSync(join(out, 'parity.json'), 'utf8'));
-      expect(result.code).toBe(report.pass ? 0 : 1);
-      expect(report.errors, result.out.join('\n')).toEqual([]);
-      expect(report).toMatchObject({
-        app: true,
-        screen: 'new-game',
+      const capture = async (screen: string) => {
+        const args = ['design', 'parity', '--app', '--screen', screen, '--out', join(out, screen)];
+        const result = await gm(args, { cwd: root });
+        const report = JSON.parse(readFileSync(join(out, screen, 'parity.json'), 'utf8'));
+        expect(result.code).toBe(report.pass ? 0 : 1);
+        expect(report.errors, result.out.join('\n')).toEqual([]);
+        expect(report).toMatchObject({ app: true, screen, dirty: false, buildVerified: true });
+        return report;
+      };
+      const digest = expect.stringMatching(/^[a-f0-9]{64}$/);
+      expect(await capture('new-game')).toMatchObject({
         route: '/new',
-        source: 'docs/design/ux-canvas/project/NgGenre.dc.html',
-        dirty: false,
-        buildVerified: true,
+        source: 'prototypes/ui/new-game/design.json',
+        notDesigned: [],
+        assets: { '/prototypes/ui/new-game/stills/genre-390x844.png': digest },
+        frames: [{ parts: { 'band 1 of 6': {}, 'band 6 of 6': {} } }, { width: 844, height: 390 }],
+      });
+      const report = await capture('new-game-logo');
+      expect(report).toMatchObject({
+        source: 'docs/design/ux-canvas/project/NgLogo.dc.html',
         notDesigned: ['844x390'],
         assets: {
-          '/docs/design/ux-canvas/project/support.js': expect.stringMatching(/^[a-f0-9]{64}$/),
-          '/docs/design/ux-canvas/project/glass.css': expect.stringMatching(/^[a-f0-9]{64}$/),
-          '/docs/design/ux-canvas/project/catalogue.css': expect.stringMatching(/^[a-f0-9]{64}$/),
-          '/apps/web/design-parity/fonts/Fredoka.ttf': expect.stringMatching(/^[a-f0-9]{64}$/),
-          '/apps/web/design-parity/fonts/Nunito.ttf': expect.stringMatching(/^[a-f0-9]{64}$/),
+          '/docs/design/ux-canvas/project/support.js': digest,
+          '/docs/design/ux-canvas/project/glass.css': digest,
+          '/docs/design/ux-canvas/project/catalogue.css': digest,
+          '/apps/web/design-parity/fonts/Fredoka.ttf': digest,
+          '/apps/web/design-parity/fonts/Nunito.ttf': digest,
         },
-        frames: [
-          {
-            width: 390,
-            height: 844,
-            parts: {
-              capacity: { expected: { w: expect.any(Number) }, actual: { w: expect.any(Number) } },
-            },
-            sheet: 'parity-new-game-390x844.png',
-          },
-        ],
+        frames: [{ width: 390, parts: { actions: { pass: true } }, sheet: 'parity-new-game-logo-390x844.png' }],
       });
-      await expect(sharp(join(out, report.frames[0].sheet)).metadata()).resolves.toMatchObject({
-        width: 780,
+      await expect(sharp(join(out, 'new-game-logo', report.frames[0].sheet)).metadata()).resolves.toMatchObject({
+        width: 1170,
         height: 874,
       });
     } finally {

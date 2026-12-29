@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
+import { useCanvasView } from '../canvas-view';
 import { useEditorShell } from './context';
 import { EditorIcon } from './icons';
 
@@ -24,16 +25,17 @@ export function ToolNav({
 }) {
   const { tool } = useEditorShell();
   const active = EDITOR_TOOLS.find(({ id }) => id === tool) ?? EDITOR_TOOLS[0];
+  const adding = useCanvasView((view) => view.adding) && active.id === 'select';
   if (collapsed)
     return (
       <GlassBoardButton
-        className="orb tools"
+        className={adding ? 'orb tools adding' : 'orb tools'}
         data-editor-nav="left"
-        aria-label={`${active.label} tool, show the tools`}
+        aria-label={`${adding ? 'Select several' : active.label} tool, show the tools`}
         aria-expanded={false}
         onClick={() => onCollapse(false)}
       >
-        <EditorIcon name={active.id} />
+        <EditorIcon name={adding ? 'several' : active.id} />
       </GlassBoardButton>
     );
   return (

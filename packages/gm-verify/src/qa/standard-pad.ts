@@ -1,5 +1,18 @@
 /** Runs in a browser realm so the host's regular GamepadPoller sees a standard physical-device snapshot. */
-export function exposeStandardPad({ buttons, axes }: { buttons: readonly number[]; axes: readonly number[] }): void {
+export function exposeStandardPad({
+  buttons,
+  axes,
+  topOnly = false,
+}: {
+  buttons: readonly number[];
+  axes: readonly number[];
+  /** A frame then reads no controller, as in a browser that does not show it to frames. */
+  topOnly?: boolean;
+}): void {
+  if (topOnly && window !== window.top) {
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [null, null, null, null] });
+    return;
+  }
   const pad = {
     id: 'QA standard gamepad',
     index: 0,

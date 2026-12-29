@@ -18,6 +18,7 @@ class TrailerEncode(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="gm-trailer-test-")
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
+        (cls.root / "gm.manifest.json").write_text("{}")
         cls.shots = []
         for i, fps in enumerate((24, 25, 30, 50, 60)):
             cls.run_ffmpeg("-f", "lavfi", "-i", f"testsrc2=size=320x180:rate={fps}:duration=2",

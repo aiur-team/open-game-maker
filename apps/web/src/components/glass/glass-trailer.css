@@ -28,6 +28,14 @@
   --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
 }
 
+/* Left of the full-screen button and level with it: clear of the picture's middle, the X and the Coming soon badge. */
+.ogm-trailer-loading {
+  position: absolute;
+  z-index: 6;
+  right: calc(10px + var(--ogm-orb-sm) + 8px);
+  bottom: calc(10px + (var(--ogm-orb-sm) - 28px) / 2);
+}
+
 .ogm-trailer-fs-trigger .icon {
   width: 18px;
   height: 18px;
@@ -44,12 +52,22 @@
     width: var(--ogm-orb-md);
     height: var(--ogm-orb-md);
   }
+
+  .games-screen .ogm-trailer-loading {
+    right: calc(14px + var(--ogm-orb-md) + 8px);
+    bottom: calc(14px + (var(--ogm-orb-md) - 28px) / 2);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 599px) {
   .games-screen .ogm-trailer-fs-trigger {
     right: max(10px, var(--safe-r));
     bottom: max(10px, var(--safe-b));
+  }
+
+  .games-screen .ogm-trailer-loading {
+    right: calc(max(10px, var(--safe-r)) + var(--ogm-orb-sm) + 8px);
+    bottom: calc(max(10px, var(--safe-b)) + (var(--ogm-orb-sm) - 28px) / 2);
   }
 }
 

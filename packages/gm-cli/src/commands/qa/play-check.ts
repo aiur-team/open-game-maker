@@ -4,11 +4,9 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { parseReplay } from '@gm/host';
-import type { ReplayRunnerResult } from '@gm/host';
+import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
-  changedShare,
   expectsHostStick,
   firstTapPath,
   frameStddev,
@@ -18,7 +16,6 @@ import {
   moveKey,
   requiredReplayFailure,
   sawFirstFrame,
-  settledBaseline,
   startsInPlay,
   updatePlayState,
   type PlayInput,
@@ -28,6 +25,8 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
+import { burst, measureInput, settledBaseline } from '../../qa-play-motion.js';
+import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -35,7 +34,7 @@ import { playContext } from '../../qa-phone-context.js';
 import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
-import { tapGameStep } from '../../qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
@@ -79,7 +78,7 @@ const SCREENS_MAX_MS = 200_000;
 
 export const command: GmCommand = {
   name: 'qa play-check',
-  summary: 'play a build in the production app shell on phone portrait and landscape',
+  summary: 'play a build in the preview app shell on phone portrait and landscape',
   usage:
     '<game id> <build id> --out <dir> [--release-check --release-rev <rev>] [--mode <id>] [--require-replay] [--web-dist <dir>] [--stall <seconds>] [--timeout 170]',
   example: 'qa play-check g_123 build_456 --out assets-local/review/app/play-check/blobs',
@@ -102,7 +101,7 @@ export const command: GmCommand = {
     const out = resolve(ctx.cwd, flags.out as string);
     rmSync(join(out, 'play-check.json'), { force: true });
     const results = [];
-    const cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number } = {
+    const cleanup: ViewportState = {
       stalled: false,
       priorGameFailure: false,
     };
@@ -145,9 +144,7 @@ export const command: GmCommand = {
       if (result === EXIT.host || cleanup.stalled) break;
     }
     mkdirSync(out, { recursive: true });
-    const failures = results.flatMap((item) =>
-      (item.failures ?? []).map((line: string) => `${item.viewport}: ${line}`),
-    );
+    const failures = results.flatMap((item) => (item.failures ?? []).map((line: string) => viewportLine(item, line)));
     const unchecked = results.flatMap((item) =>
       (item.unchecked ?? []).map((line: string) => `${item.viewport}: ${line}`),
     );
@@ -217,7 +214,7 @@ async function runViewport(
   args: string[],
   flags: Record<string, unknown>,
   viewport: { name: string; width: number; height: number },
-  cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number },
+  cleanup: ViewportState,
 ): Promise<number> {
   const [gameId, buildId] = args as [string, string];
   const releaseCheck = flags['release-check'] === true;
@@ -408,7 +405,7 @@ async function runViewport(
     bootMs: null,
     tryAgain: false,
     tapPath: manifest ? firstTapPath(manifest, flags.mode as string | undefined) : [],
-    steps: [],
+    steps: firstSteps(cleanup.earlier),
     tapPathDeclared: manifest
       ? typeof flags.mode === 'string'
         ? manifest.modes?.some((mode) => mode.id === flags.mode) === true
@@ -526,8 +523,7 @@ async function runViewport(
         else observedHostProblem ??= problem;
       });
     crashWatch = verify.watchReviewCrash(page, browser);
-    observation.peakJsHeapBytes = null;
-    observation.peakDecodedImageBytes = null;
+    observation.peakJsHeapBytes = observation.peakDecodedImageBytes = null;
     const sampleMemory = () => {
       if (memoryPending) return;
       memoryPending = verify
@@ -551,6 +547,7 @@ async function runViewport(
       title: manifest.title ?? gameId,
       doc,
       ...(designRev === undefined ? {} : { designRev }),
+      ...(cleanup.earlier ? { save: cleanup.earlier } : {}),
     });
     if (!releaseCheck)
       page.on('pageerror', (error) => {
@@ -686,22 +683,18 @@ async function runViewport(
         for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
           await keepState();
         const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
-        const { before, idle, area } = baseline;
+        const { before, idleChange, idlePeak, idleTravel } = baseline;
         writeFileSync(join(out, 'ingame.png'), before);
         observation.frameStddev = await frameStddev(before);
-        [observation.idleChange, observation.idlePeak, observation.unsettled] = [
-          baseline.idleChange,
-          baseline.idlePeak,
-          !baseline.settled,
-        ];
+        Object.assign(observation, { idleChange, idlePeak, idleTravel, unsettled: !baseline.settled });
+        observation.restless = !baseline.still;
         const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
         const dpad = stick ? await visibleControlBox(right) : null;
         const key = moveKey(manifest);
         const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
         const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
         const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
-        observation.mouseSwipe = input === 'swipe';
-        observation.syntheticTouch = input === 'stick';
+        [observation.mouseSwipe, observation.syntheticTouch] = [input === 'swipe', input === 'stick'];
         const touchTarget = dpad ? right : stick ? moveStick : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
@@ -735,9 +728,10 @@ async function runViewport(
             await page.waitForTimeout(16);
           }
         }
-        // Hold the input as long as the idle wait lasted, so both comparisons span the same time.
+        // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
         await page.waitForTimeout(input === 'key' ? 800 : 670);
-        const moved = await shot();
+        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 9))];
+        const moved = walk[0]!;
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
         else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
@@ -747,13 +741,14 @@ async function runViewport(
         observation.steps!.push(
           input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
         );
-        observation.inputChange = await changedShare(idle, moved, exclude, area);
+        const { inputChange, inputTravel } = Object.assign(observation, await measureInput(baseline, walk, exclude));
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
-          `${input}: idle ${observation.idleChange.toFixed(3)} (peak ${baseline.idlePeak.toFixed(3)}), input ${observation.inputChange.toFixed(3)}, state ${JSON.stringify(observation.stateChange ?? null)}`,
+          `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,
         );
       }
     }
+    if (viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest, observation);
     const final = await state();
     if (!updatePlayState(observation, final))
       observation.stopped ??= 'check/host problem: could not read final browser bridge state';

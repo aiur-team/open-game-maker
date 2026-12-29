@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { registerTestApi } from '../../app/testHook';
 import { ext, extLoop, extSilence, titleReady } from '../../lib/sound';
+import { appLoaded } from '../../lib/title-start';
 
 // The title scene (a port of prototypes/studio-v0/title-town.js): the castle town (public/town, built by tools/town.sh)
 // in a full-bleed frame behind the title. It exists only while the title shows; leaving removes it and silences its
@@ -19,6 +20,24 @@ type TownMessage = 'town-ready' | { sfx?: [string, number, number]; loop?: [stri
 
 let testApiRegistered = false;
 
+function PosterPicture() {
+  return (
+    <picture className="t-poster">
+      <source media="(orientation: portrait)" srcSet={`${TOWN_POSTER}-portrait.webp`} />
+      <img alt="" src={`${TOWN_POSTER}-landscape.webp`} fetchPriority="high" />
+    </picture>
+  );
+}
+
+/** The town's still, in its place on the title, until the title itself can show. */
+export function TitlePoster() {
+  return (
+    <div className="title-town" aria-hidden="true">
+      <PosterPicture />
+    </div>
+  );
+}
+
 export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [frameSrc, setFrameSrc] = useState<string>();
@@ -28,14 +47,18 @@ export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: s
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    // the town shares this page's thread: let the title music finish decoding first (at most 2.5 s)
-    void Promise.race([titleReady, new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]).then(() => {
-      if (!cancelled) setFrameSrc(src);
-    });
+    // the town shares this page's connection and thread: the app loads first, then the title music decodes (at most 2.5 s)
+    void appLoaded
+      .then(() => Promise.race([titleReady, new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]))
+      .then(() => {
+        if (cancelled) return;
+        setFrameSrc(src);
+        watchdog = setTimeout(() => {
+          if (!ready) console.warn('title town: no town-ready after 20 s; keeping the poster');
+        }, WATCHDOG_MS);
+      });
     let ready = false;
-    const watchdog = setTimeout(() => {
-      if (!ready) console.warn('title town: no town-ready after 20 s; keeping the poster');
-    }, WATCHDOG_MS);
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
     let fade: ReturnType<typeof setTimeout> | undefined;
 
     const onMessage = (e: MessageEvent<TownMessage>) => {
@@ -94,12 +117,7 @@ export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: s
   const className = ['title-town', active && 'on', active && live && 'live'].filter(Boolean).join(' ');
   return (
     <div className={className} aria-hidden="true">
-      {active && poster && (
-        <picture className="t-poster">
-          <source media="(orientation: portrait)" srcSet={`${TOWN_POSTER}-portrait.webp`} />
-          <img alt="" src={`${TOWN_POSTER}-landscape.webp`} fetchPriority="high" />
-        </picture>
-      )}
+      {active && poster && <PosterPicture />}
       {active && <iframe ref={frame} title="A castle town" tabIndex={-1} src={frameSrc} />}
     </div>
   );

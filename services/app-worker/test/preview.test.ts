@@ -110,7 +110,7 @@ it('rewrites Open Graph tags for public game links without any video tag, leavin
     res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not_found"}');
   };
 
-  for (const target of ['/g/g_pub', '/g/g_pub/play', '/play/sky-run']) {
+  for (const target of ['/g/g_pub', '/g/g_pub/play', '/play/sky-run', '/sky-run/build/12bc34']) {
     const response = await get(target, { cookie: 'ogm.session=secret' });
     expect(response.status).toBe(200);
     expect(response.body).toContain('<title>Sky Run</title>');
@@ -303,4 +303,18 @@ it('never lets a person who opens the link wait for the preview', async () => {
     'user-agent': `${browser['user-agent']} facebookexternalhit/1.1 Twitterbot/1.0`,
   });
   expect(seen).toHaveLength(1);
+});
+
+it('shows the game behind a short link, and sends its code only in a header', async () => {
+  answer = (req, res) => {
+    const known = req.url === '/api/v1/link-preview/short' && req.headers['x-ogm-preview-code'] === '12bc34';
+    res
+      .writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
+      .end(JSON.stringify(known ? { kind: 'game', title: 'Sky Run' } : { error: 'not_found' }));
+  };
+  const response = await get('/s/12bc34');
+  expect(response.headers['cache-control']).toBe('no-store');
+  expect(response.body).toContain('<title>Sky Run</title>');
+  expect(response.body).not.toContain('12bc34');
+  expect((await get('/s/00bb00')).body).toBe(APP_HTML);
 });

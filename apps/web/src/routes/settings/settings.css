@@ -234,6 +234,9 @@
 .settings-device-confirm > h2 {
   padding: 0;
 }
+.settings-device-confirm > p {
+  overflow-wrap: anywhere;
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;
@@ -393,14 +396,18 @@
 }
 .settings-resource-bar {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 40px;
+  grid-template-columns: auto minmax(0, 1fr) 40px;
   align-items: center;
   gap: 8px;
   color: var(--ogm-ink-ink-2);
   font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   font-variant-numeric: tabular-nums;
 }
-.settings-resource-bar > img {
+.settings-resource-bar > :first-child {
+  display: flex;
+  gap: 4px;
+}
+.settings-resource-bar img {
   width: 16px;
   height: 16px;
   object-fit: contain;

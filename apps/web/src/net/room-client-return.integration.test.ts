@@ -148,9 +148,15 @@ it('knows from its welcome whether the match it left still runs', async () => {
   await friend.cut();
   expect(await back()).toBe(room.state.epoch);
 
+  const leftAt = Date.now();
   await friend.cut();
-  // The host goes on without him, which he may after ten seconds.
-  await vi.waitFor(() => expect(host.store.getState().matchAway?.voters).toHaveLength(1), 5_000);
+  // The host goes on without him, which he may after ten seconds. His page can still show the first absence, and a vote
+  // about that one does not count: `opensAt` tells the two apart.
+  await vi.waitFor(() => {
+    const away = host.store.getState().matchAway;
+    expect(away?.voters).toHaveLength(1);
+    expect(away?.opensAt).toBeGreaterThanOrEqual(leftAt + 10_000);
+  }, 5_000);
   const now = Date.now.bind(Date);
   vi.spyOn(Date, 'now').mockImplementation(() => now() + 11_000);
   host.client.send({ t: 'match.away.vote', epoch: room.state.epoch, yes: true });
@@ -206,3 +212,23 @@ it('says that the room ended when it did so while the player was away', async ()
   await vi.waitFor(() => expect(host.store.getState()).toMatchObject({ status: 'rejected' }), 10_000);
   expect(host.store.getState().rejection).toEqual({ code: 'ROOM_ENDED' });
 }, 20_000);
+
+it('shows the host a friend who joined while his own join was still on its way', async () => {
+  const room = await newRoom();
+  const join = room.onJoin.bind(room) as (...args: unknown[]) => unknown;
+  let arrive!: () => void;
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  // The room prepares the host's welcome, and only then does the join reach his page.
+  room.onJoin = async (...args: unknown[]) => {
+    await join(...args);
+    if (seated(room).filter(Boolean).length === 1) await arrived;
+  };
+  const opening = openPage(room, 'host');
+  await vi.waitFor(() => expect(seated(room)).toContain('host'));
+  await openPage(room, 'friend');
+  arrive();
+  const host = await opening;
+  await vi.waitFor(() => expect(host.client.received().map(({ t }) => t)).toContain('welcome'));
+
+  expect(host.store.getState().matchLobby!.seats.map(({ userId }) => userId)).toEqual(['host', 'friend']);
+});

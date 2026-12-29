@@ -8,7 +8,7 @@ tunables:
   - { name: accelFrames, range: [3, 12], unit: frames, from: "snappy vs weighty start (Celeste about 6)" }
   - { name: stopFrames, range: [2, 10], unit: frames, from: "precise vs sliding stop" }
   - { name: turnBoost, range: [1.5, 2.5], unit: ratio, from: "drifting vs sharp turns" }
-  - { name: airControl, range: [0.5, 1.0], unit: ratio, from: "committed vs steerable jumps (Celeste 0.65)" }
+  - { name: airControl, range: [0.3, 1.0], unit: ratio, from: "committed vs steerable jumps (Celeste 0.65)" }
 license: MIT
 source: OGM gm-game-feel; frame-based acceleration after Celeste Player.cs (RunAccel, RunReduce, AirMult; NoelFB/Celeste, MIT code)
 ---
@@ -26,7 +26,7 @@ stick's target by a fixed step per frame: reaching top speed from standstill tak
 import type { ActionFrame } from '@ogm/contracts';
 
 export const tunableRanges = {
-  runSpeedPx: [60, 200], accelFrames: [3, 12], stopFrames: [2, 10], turnBoost: [1.5, 2.5], airControl: [0.5, 1],
+  runSpeedPx: [60, 200], accelFrames: [3, 12], stopFrames: [2, 10], turnBoost: [1.5, 2.5], airControl: [0.3, 1],
 } as const;
 export const tunables = {
   runSpeedPx: /* pick from the brief range */ 0, accelFrames: /* pick from the brief range */ 0,

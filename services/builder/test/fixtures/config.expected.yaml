@@ -62,19 +62,22 @@ agent:
   skills:
     preload_max_bytes: 163840
     by_label:
-      role:visual:
+      area:play:
         - gm-core
-        - impeccable
-        - gm-verify
-        - gm-pixel-art
-        - gm-ui-hud
-        - gm-image-mock
-        - gm-dream-loop
-      role:3d:
+      area:world:
         - gm-core
-        - gm-3d
-        - gm-reference-qa
-        - gm-verify
+      area:look:
+        - gm-core
+      area:sound:
+        - gm-core
+      area:plan:
+        - gm-core
+      area:check:
+        - gm-core
+      area:software:
+        - gm-core
+      area:unsure:
+        - gm-core
       role:gameplay:
         - gm-core
         - gm-input
@@ -104,6 +107,12 @@ agent:
         - gm-editor-tuning
         - gm-playtest
         - gm-qa
+      role:multiplayer:
+        - gm-core
+        - gm-multiplayer-ready
+        - gm-qa
+        - gm-qa-multiplayer
+        - gamedev-craft-coop
       role:setting:
         - gm-core
         - gm-map-inspiration
@@ -112,23 +121,26 @@ agent:
         - gm-design-loop
         - gm-verify
         - gm-image-mock
-      role:audio:
+      role:3d:
         - gm-core
-        - gm-audio
-        - gm-voiceover
-        - gamedev-craft-audio
-      role:concept:
-        - gm-core
-        - gm-design-mock
-        - gm-image-mock
-        - gm-assets
+        - gm-3d
+        - gm-reference-qa
         - gm-verify
-      role:sprite:
+      role:assets:
         - gm-core
-        - gm-sprite-animation
-        - gm-pixel-art
+        - gm-verify
         - gm-asset-variants
+        - gm-pack-adapter
+        - gm-asset-showcase
+        - gm-dream-loop
+      role:visual:
+        - gm-core
+        - impeccable
         - gm-verify
+        - gm-pixel-art
+        - gm-ui-hud
+        - gm-image-mock
+        - gm-dream-loop
       role:ui:
         - gm-core
         - gm-design-loop
@@ -146,6 +158,18 @@ agent:
         - impeccable
         - gm-ui-hud
         - gm-verify
+      role:concept:
+        - gm-core
+        - gm-design-mock
+        - gm-image-mock
+        - gm-assets
+        - gm-verify
+      role:sprite:
+        - gm-core
+        - gm-sprite-animation
+        - gm-pixel-art
+        - gm-asset-variants
+        - gm-verify
       role:vfx:
         - gm-core
         - gm-vfx
@@ -153,6 +177,19 @@ agent:
         - gm-verify
         - gamedev-craft-frame-pacing
         - gamedev-craft-loading
+      role:audio:
+        - gm-core
+        - gm-audio
+        - gm-voiceover
+        - gamedev-craft-audio
+      role:game-design:
+        - gm-core
+        - gm-research
+        - gm-new-game
+        - gm-image-mock
+      role:import-game:
+        - gm-core
+        - gm-import-game
       role:qa:
         - gm-core
         - gm-qa
@@ -160,27 +197,18 @@ agent:
         - gm-playtest
         - gamedev-craft-playtesting
         - gamedev-craft-audit
-      role:multiplayer:
+      role:app:
         - gm-core
-        - gm-multiplayer-ready
-        - gm-qa
-        - gm-qa-multiplayer
-        - gamedev-craft-coop
-      role:game-design:
+        - gm-glass
+        - impeccable
+        - gm-design-implement
+      role:service:
         - gm-core
         - gm-research
-        - gm-new-game
-        - gm-image-mock
-      role:assets:
+        - gm-qa
+      role:tooling:
         - gm-core
-        - gm-verify
-        - gm-asset-variants
-        - gm-pack-adapter
-        - gm-asset-showcase
-        - gm-dream-loop
-      role:import-game:
-        - gm-core
-        - gm-import-game
+        - gm-research
       phase:mock:
         - gm-design-loop
         - gm-design-review

@@ -54,7 +54,7 @@ export function useTicketConversationData(
           placeholder: 'Message the agent',
           jobId: target.ticket,
           voiceTarget: dictationTarget,
-          assetGame: 'source' in target ? undefined : { id: target.gameId, name: target.gameId },
+          assetGame: 'source' in target ? undefined : { id: target.gameId },
           taggedMessageLimit: 10_000,
           inlineTextAttachments: true,
           postText: post,

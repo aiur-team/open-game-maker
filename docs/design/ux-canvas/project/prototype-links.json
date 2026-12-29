@@ -201,8 +201,8 @@
    "route": "/new (players)"
   },
   {
-   "board": "ProdNgAdjust",
-   "name": "New Game 6: assets (prod asset browser)",
+   "board": "AssetBrowser",
+   "name": "New Game 6: assets",
    "group": "New Game",
    "route": "/new (adjust)"
   },
@@ -619,7 +619,7 @@
   },
   {
    "board": "TicketChat",
-   "name": "Ticket chat",
+   "name": "Task chat",
    "group": "Review & activity",
    "route": "/all/activity (ticket)"
   },
@@ -669,7 +669,7 @@
    "route": "/all/catalogue/asset/:assetId"
   },
   {
-   "board": "ProdSettings",
+   "board": "SettingsHierarchy",
    "name": "Settings",
    "group": "Settings & admin",
    "route": "/settings"
@@ -785,23 +785,12 @@
    "route": "/admin/mail/:messageId"
   },
   {
-   "board": "ProdAdminInvites",
-   "name": "Admin: invites (prod still)",
-   "group": "Settings & admin",
-   "route": "/admin/invites",
-   "gap": true,
-   "variants": {
-    "desktop": "ProdAdminInvitesDesktop"
-   }
-  },
-  {
-   "board": "ProdAdminBudgets",
-   "name": "Admin: budgets (prod still)",
+   "board": "AdminCosts",
+   "name": "Admin: costs",
    "group": "Settings & admin",
    "route": "/admin/budgets",
-   "gap": true,
    "variants": {
-    "desktop": "ProdAdminBudgetsDesktop"
+    "desktop": "AdminCostsDesktop"
    }
   },
   {
@@ -1013,17 +1002,21 @@
   "NewGameChat.html": "NewGameChat",
   "ExportMore": "AccessEntry",
   "ChatB": "ChatA",
-  "NgAdjust": "ProdNgAdjust",
+  "NgAdjust": "AssetBrowser",
   "NgAdjustPacks": "ProdNgAdjustPacks",
   "NgAdjustAssets": "ProdNgAdjustPacks",
-  "NgAdjustLandscape": "ProdNgAdjust",
-  "NgAdjustDesktop": "ProdNgAdjust",
-  "Settings": "ProdSettings",
-  "SettingsGithubOff": "ProdSettings",
+  "NgAdjustLandscape": "AssetBrowser",
+  "NgAdjustDesktop": "AssetBrowser",
+  "Settings": "SettingsHierarchy",
+  "SettingsGithubOff": "SettingsHierarchy",
   "ReportReview": "ReportReviewCard",
   "ReportReviewText": "ReportReviewCard",
   "ReportReviewLong": "ReportReviewCard",
-  "ReportReviewNext": "ReportReviewCard"
+  "ReportReviewNext": "ReportReviewCard",
+  "ProdSettings": "SettingsHierarchy",
+  "ProdAdminInvites": "UsersInvite",
+  "ProdAdminBudgets": "AdminCosts",
+  "ProdNgAdjust": "AssetBrowser"
  },
  "links": {
   "Main": [
@@ -1746,7 +1739,7 @@
    {
     "sel": "button",
     "text": "Resend",
-    "to": "ProdAdminInvites"
+    "to": "UsersInvite"
    }
   ],
   "AdminImport": [
@@ -1765,18 +1758,6 @@
   ],
   "AdminImportDone": [],
   "AdminMail": [],
-  "ProdAdminInvites": [
-   {
-    "area": "back",
-    "to": "Admin"
-   }
-  ],
-  "ProdAdminBudgets": [
-   {
-    "area": "back",
-    "to": "Admin"
-   }
-  ],
   "ProdAdminBuilds": [
    {
     "area": "back",
@@ -1845,6 +1826,28 @@
    {
     "sel": "button[aria-label=Play]",
     "to": "PlayView"
+   }
+  ],
+  "UsersInvite": [
+   {
+    "area": "back",
+    "to": "Admin"
+   }
+  ],
+  "AdminCosts": [
+   {
+    "area": "back",
+    "to": "Admin"
+   }
+  ],
+  "AssetBrowser": [
+   {
+    "area": "all",
+    "to": "NgSummary"
+   },
+   {
+    "area": "back",
+    "to": "NgPlayers"
    }
   ]
  },

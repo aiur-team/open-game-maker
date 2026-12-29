@@ -10,9 +10,13 @@
 | Ranged shot | 20-36 f aim | aim line or muzzle glow; first shot misses | reload gap |
 | Fast punish (rare) | 12-20 f | louder, unique tell; only after the player commits | — |
 
+Two rows go under the 28-frame floor, because neither asks for a reaction. The ranged aim may, since its first shot
+misses and is the warning. The fast punish answers a move the player chose (a whiffed heavy, a greedy heal): the player
+avoids it by not committing. An enemy never opens with it.
+
 Reaction to a visual cue is about 250 ms for an adult; phones add 50-100 ms of touch and display latency; children
-react slower. Never ship an ordinary attack under 28 frames of wind-up (gm-sprite-animation's tell minimum). A tell
-must read at 390x844 and in the game's palette (check the still, gm-verify).
+react slower. Never ship an attack under its row, or an ordinary one under 28 frames of wind-up
+(gm-sprite-animation's tell minimum). A tell must read at 390x844 and in the game's palette (check the still, gm-verify).
 
 ## Attack tokens
 

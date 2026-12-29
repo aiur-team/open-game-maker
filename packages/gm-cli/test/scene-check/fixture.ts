@@ -2,7 +2,7 @@ import type { PackFacts } from '../../src/scene-check/facts.js';
 import { readTiledScene } from '../../src/scene-check/read.js';
 import type { Camera, Scene } from '../../src/scene-check/model.js';
 
-/** Pack facts shaped like SmallScaleInt's measured ones: the fence and wall families draw opposite edge maps. */
+/** Pack facts shaped like an adapter's measured ones: the fence and wall families draw opposite edge maps. */
 export const pack: PackFacts = {
   set: 'test',
   tile: [128, 64],

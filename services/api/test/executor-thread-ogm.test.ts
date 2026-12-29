@@ -1,7 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
-import { NOT_DELIVERED } from '../src/executor-thread/ogm-thread.js';
+import { SAVED } from '../src/executor-thread/ogm-thread.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
 import { element, ids, inboxLines, messages, send, setup } from './executor-thread-ogm-fixture.js';
 
@@ -66,7 +66,7 @@ describe('the Executor thread while aiur is off: answers and handoffs', () => {
     expect(inboxLines(inbox)).toEqual([expect.stringMatching(/ chat 1 do Blobs first$/u)]);
   });
 
-  it('without a model, every message goes to the Executor; without an inbox the reply says it did not arrive', async () => {
+  it('without a model, every message goes to the Executor; without an inbox the reply says it is saved', async () => {
     const plain = setup();
     const { app } = await makeApp(plain.deps);
     await app.request('/api/v1/me/executor/thread/messages', send({ text: 'hi', client_request_id: 'c4' }));
@@ -76,7 +76,7 @@ describe('the Executor thread while aiur is off: answers and handoffs', () => {
     const none = setup(undefined, null);
     const { app: unwired } = await makeApp(none.deps);
     await unwired.request('/api/v1/me/executor/thread/messages', send({ text: 'hi', client_request_id: 'c5' }));
-    expect((await messages(unwired)).at(-1)?.text).toBe(NOT_DELIVERED);
+    expect((await messages(unwired)).at(-1)?.text).toBe(SAVED);
   });
 
   it('a repeated send is one message with one answer', async () => {
