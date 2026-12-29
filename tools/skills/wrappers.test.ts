@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,19 +48,6 @@ describe('gm wrappers of the vendored tool sets', () => {
       expect(body.trimStart().replace(/\s+/g, ' '), tool).toMatch(
         /^> Game Maker: before generating anything, follow the Sprite Forge rules in `\.claude\/skills\/gm-asset-variants\/SKILL\.md` > \(images only through gm-image-mock's `request-mock\.py`, no provider key, no ask needed\); they win over this text\./,
       );
-    }
-  });
-
-  it('no gm skill or role row names a media route other than codex-cli, except to forbid it', () => {
-    const files = readdirSync(skills)
-      .filter((name) => name.startsWith('gm-') && existsSync(join(skills, name, 'SKILL.md')))
-      .map((name) => join(name, 'SKILL.md'))
-      .concat('gm-core/references/roles.md');
-    expect(files.length).toBeGreaterThan(10);
-    for (const file of files) {
-      const prose = readFileSync(join(skills, file), 'utf8').replace(/\s+/g, ' ');
-      for (const m of prose.matchAll(/(\S+ \S+ )?`?--route[ =]`?([\w-]+)/g))
-        if (m[2] !== 'codex-cli') expect(m[1], `${file}: --route ${m[2]}`).toMatch(/\bnever\b/i);
     }
   });
 

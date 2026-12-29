@@ -73,6 +73,7 @@ vi.mock('./voice', () => ({
   voiceProbeFailure: (error: unknown) => ({ available: false, code: String(error) }),
   probeVoice: vi.fn().mockResolvedValue({ available: true, url: 'wss://example.test', token: 'token' }),
 }));
+vi.mock('../../routes/games/useGames', () => ({ useGames: () => ({ data: undefined }) }));
 vi.mock('../../components/asset-browser/AssetBrowser', () => ({
   AssetBrowser: ({
     game,
@@ -295,14 +296,8 @@ it('preserves the oversized tagged opening when switching from dictation to live
 
 it('opens the game drawer from the composer and can send checked assets without typed text', async () => {
   const postText = vi.fn().mockResolvedValue(undefined);
-  const { container } = render(
-    <AiurComposer
-      jobId="draft"
-      assetGame={{ id: 'forest', name: 'Forest' }}
-      attachmentsEnabled={false}
-      postText={postText}
-    />,
-  );
+  const props = { jobId: 'draft', attachmentsEnabled: false, postText };
+  const { container } = render(<AiurComposer {...props} assetGame={{ id: 'forest', name: 'Forest' }} />);
   const composer = container.querySelector('aiur-composer') as ComposerElement;
   const add = composerButton(composer, 'attach');
   await waitFor(() => expect(add).not.toHaveAttribute('hidden'));

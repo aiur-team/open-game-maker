@@ -88,7 +88,7 @@ describe('gm checkpoint alias', () => {
   });
 
   it('is left out of help', async () => {
-    const help = (await gm(['help'])).out.join('\n');
+    const help = [...(await gm(['help'])).out, ...(await gm(['help', 'studio'])).out].join('\n');
     expect(help).toContain('command request');
     expect(help).not.toContain('checkpoint');
   });

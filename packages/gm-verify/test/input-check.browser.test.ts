@@ -84,7 +84,8 @@ addEventListener('pointerdown', ({ pointerType }) => {
 let hero = 0;
 let over = false;
 const save = () => send('save.write', { saveSchemaVersion: 1, data: { over } });
-const area = () => ({ x: innerWidth * 0.1, y: innerHeight * 0.6, width: innerWidth * 0.3, height: 60 });
+/* A DOMRect, as getBoundingClientRect and canvas engines give it. */
+const area = () => new DOMRect(innerWidth * 0.1, innerHeight * 0.6, innerWidth * 0.3, 60);
 const draw = () => {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
