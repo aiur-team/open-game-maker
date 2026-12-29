@@ -8385,6 +8385,11 @@
               "type": "object",
               "properties": {
                 "doc": {},
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "base": {},
                 "biome": {
                   "type": "string",
                   "maxLength": 64
