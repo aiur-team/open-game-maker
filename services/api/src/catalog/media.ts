@@ -12,8 +12,9 @@ import {
 import { Hono } from 'hono';
 import sharp from 'sharp';
 
-import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
+import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import { requireOriginal } from '../asset-originals/policy.js';
 import type { CatalogSource } from './cache.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
 import { optimizedThumbnail, type ThumbnailSource } from './thumbnail-cache.js';
@@ -361,8 +362,10 @@ export function catalogMediaRoutes(
     const file = await resolveCatalogMediaFile(assetsRoot, catalogue, c.req.param('id'), role);
     if (!file) return c.json({ error: 'not_found' }, 404);
     const card = catalogue.snapshot?.media(c.req.param('id')) ?? catalogue.recovered.get(c.req.param('id'));
-    if (agent && (await isOriginal(assetsRoot, card, role, file)))
-      requireOriginalForAgent(c, card?.rights.redistribution);
+    // The catalogue lists no quarantined or rejected asset, so its status is not asked here. A preview is compared with
+    // the source only for an agent: a person sees both on the app's screens.
+    if ((agent || role.startsWith('source')) && (await isOriginal(assetsRoot, card, role, file)))
+      requireOriginal(c, { redistribution: card?.rights.redistribution }, true);
     return streamMedia(file, c.req.header('range'));
   });
 }

@@ -39,6 +39,7 @@ export const adminKeys = {
   settings: () => ['admin', 'settings'] as const,
   budget: () => ['admin', 'budget'] as const,
   gameplay: () => ['admin', 'gameplay'] as const,
+  assets: () => ['admin', 'assets'] as const,
   games: () => ['admin', 'games'] as const,
   mail: () => ['admin', 'mail'] as const,
   mailSession: (userId?: string, sessionId?: string) => [...adminKeys.mail(), userId, sessionId] as const,

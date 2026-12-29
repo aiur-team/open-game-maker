@@ -8,8 +8,9 @@ import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
-import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
+import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import { libraryOriginal, requireOriginal } from '../asset-originals/policy.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
@@ -23,6 +24,18 @@ import { latestSceneryEdit } from './edit-time.js';
 import { sceneCheckout } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
+
+/**
+ * What the library says today of an asset in a game's lock. The lock is a file its makers can edit, so it alone never
+ * makes a library asset free to pass on, and an asset closed after it was locked is closed here too.
+ */
+async function lockedOriginal(assetsRoot: string | undefined, { id, rights }: AssetsLock['assets'][number]) {
+  const index = assetsRoot ? await readPublishedCards(assetsRoot, { ids: [id] }) : undefined;
+  const card = index?.cards.find((candidate) => candidate.id === id);
+  if (!card) return { redistribution: id.startsWith('t3:') ? rights.redistribution : undefined };
+  const library = libraryOriginal(card, index!.collections);
+  return rights.redistribution === 'free' ? library : { ...library, redistribution: rights.redistribution };
+}
 
 export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
   function checkout(c: Parameters<typeof requirePrincipal>[0]) {
@@ -280,7 +293,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       if (!entry || entry.sha256 !== c.req.param('hash') || !path)
         throw new HttpError(404, 'scenery_asset_unavailable');
-      requireOriginalForAgent(c, entry.rights.redistribution);
+      requireOriginal(c, await lockedOriginal(assetsRoot, entry), true);
       try {
         const bytes = await readSceneryFile({
           root: bundle.root,
