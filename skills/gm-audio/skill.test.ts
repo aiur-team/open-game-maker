@@ -53,7 +53,7 @@ describe('gm-audio skill', () => {
     expect(text).toContain('vol: 0.45');
     expect(text).toContain('getTransport()');
     expect(text).toContain('`audio.relay`');
-    expect(text).toContain('sound as `unchecked`');
+    expect(text).toContain('What stays `unchecked` in the report: `gm-verify`');
     // Cue variation must never consume the simulation's random stream, or muting sound would change the game.
     expect(text).toContain("never the\nsimulation's stream");
     // Trailer capture is the only way sound reaches a review clip; it refuses other music-bus automation.
