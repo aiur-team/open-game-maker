@@ -4,13 +4,14 @@ import type { GitHubApp } from '../types.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
-import { withVerifiedPins, type CoreEvidence } from './vendored-pins.js';
+import { pinsUnrecorded, withVerifiedPins, type CoreEvidence } from './vendored-pins.js';
 import { evaluateDiff } from './evaluate.js';
 import { readFileGrants } from './file-grants.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
 import { withChangedLockfile } from './changed-lockfile.js';
 import { withVerifiedSources } from './verified-sources.js';
+import type { UnrecordedPin } from './types.js';
 import type { BoundaryCheckRequest, BoundaryGame } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
@@ -41,6 +42,7 @@ export class BoundaryChecker {
   readonly #core: CoreEvidence;
   readonly #assetsRoot: string | undefined;
   readonly #grantsHome: string | undefined;
+  readonly #unrecorded = new Map<string, UnrecordedPin[]>();
 
   constructor(
     options: {
@@ -61,9 +63,12 @@ export class BoundaryChecker {
     this.#grantsHome = options.grantsHome;
   }
 
-  async check(request: BoundaryCheckRequest): Promise<void> {
+  async check(request: BoundaryCheckRequest): Promise<'waiting' | undefined> {
+    const head = `${request.repository.owner}/${request.repository.name}@${request.pull.headSha}`;
+    const waiting = this.#unrecorded.get(head);
+    if (waiting && pinsUnrecorded(waiting, this.#core)) return 'waiting';
     const github = await this.#app.forOwner(request.repository.owner);
-    if (await this.#poster.exists(github.request, request.repository, request.pull.headSha)) return;
+    if (await this.#poster.exists(github.request, request.repository, request.pull.headSha)) return undefined;
     const changed = await pullChangedFiles(github.request, request.repository, request.pull.number);
     const game = gameForChangedFiles(changed, request.games);
     if (game === null) {
@@ -77,7 +82,7 @@ export class BoundaryChecker {
           },
         ],
       });
-      return;
+      return undefined;
     }
     const [blocklist, profileNames] = await Promise.all([this.#blocklist.load(), this.#api.piiTerms(game.gameId)]);
     const built = await buildDiffInput({
@@ -98,7 +103,7 @@ export class BoundaryChecker {
       });
       return null;
     });
-    if (!built) return;
+    if (!built) return undefined;
     built.input = withVerifiedPins(built.input, this.#core);
     built.input = await withChangedLockfile(built.input, {
       request: github.request,
@@ -115,6 +120,27 @@ export class BoundaryChecker {
       registryFetch: this.#core.registryFetch,
     });
     const verdict = evaluateDiff(await withVerifiedSources(built.input, this.#assetsRoot));
-    await this.#poster.post(github.request, request.repository, built.headSha, verdict);
+    return this.#post(github.request, request.repository, head, built, verdict);
+  }
+
+  async #post(
+    request: Parameters<BoundaryCheckPoster['post']>[0],
+    repository: BoundaryCheckRequest['repository'],
+    head: string,
+    built: Awaited<ReturnType<typeof buildDiffInput>>,
+    verdict: ReturnType<typeof evaluateDiff>,
+  ): Promise<'waiting' | undefined> {
+    const unrecorded = built.input.unrecordedPins;
+    if (!unrecorded) {
+      this.#unrecorded.delete(head);
+      await this.#poster.post(request, repository, built.headSha, verdict);
+      return undefined;
+    }
+    // Without the record the vendored files and their lock entries look foreign too, so the missing record comes first.
+    const missing = built.input.pinProblems ?? [];
+    const reasons = [...missing, ...verdict.reasons.filter((reason) => !missing.includes(reason))];
+    await this.#poster.post(request, repository, built.headSha, { ...verdict, reasons }, true);
+    this.#unrecorded.set(head, unrecorded);
+    return 'waiting';
   }
 }
