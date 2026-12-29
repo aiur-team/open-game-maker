@@ -48,7 +48,7 @@ the people who may edit it and admins get an answer.
 | Pick styles, sounds and a logo; the catalogue | `/api/catalog/…`, `/api/v1/new-game/logos…` | `catalog`, `new-game-logos` |
 | Limits and resources | `/api/v1/budget/…`, `/energy…` | `budget`, `energy` |
 | Create a game, change its title or who sees it | `POST /api/v1/games`, `/games/:id/provision`, `/games/:id/resume`, `PATCH /games/:id` | `games`, `game-creation` |
-| **Tasks:** the list and its number | `GET /api/v1/me/tasks`, `/me/commands`, `/me/core-commands`, `/me/review-games` | `tasks`, `commands` |
+| **Tasks:** the list and its number | `GET /api/v1/me/tasks`, `/me/open-work`, `/me/commands`, `/me/core-commands`, `/me/review-games` | `tasks`, `commands` |
 | A game's running work | `GET /api/v1/games/:id/{commands,workers,build-order,build-activity/…,tickets/completed}` | `commands`, `worker-progress`, `build-order`, `build-activity` |
 | Look at a result and answer | `/api/v1/games/:id/{review-rounds,previews,reviews,review-drafts}…`, `/review-play-check`, `POST …/commands/:c/answer` | `review-rounds`, `previews`, `reviews`, `commands` |
 | **Editor:** open, change and save | `/api/v1/games/:id/branches/:b/{design,lease,transactions,editor/…}`, `/editor/saved/…` | `design`, `design-reset`, `editor-saved` |
