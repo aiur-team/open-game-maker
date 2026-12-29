@@ -24,7 +24,7 @@ import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
 import { git, operatorGame, restrictedAsset, writeGame, writePublishRightsFixtures } from './publish-game-fixture.js';
-import type { ListedGame } from './publish-game-fixture.js';
+import { leftForPlayCheck, listingPlayCheck, type ListedGame } from './publish-game-fixture.js';
 
 const TOKEN = 'internal-token-for-publish-tests';
 
@@ -894,27 +894,12 @@ describe('gm publish', () => {
     uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_cache","buildId":"build_cache"}' };
 
     const first = await publish(['blobs', '--sha', staleSha, '--api', api], { home });
-    const second = await publish(['blobs', '--sha', staleSha, '--api', api], { home });
+    const second = await publish(['blobs', '--sha', staleSha, '--api', api], { home, env: listingPlayCheck(home) });
 
-    expect(first.code).toBe(0);
-    expect(second.code).toBe(0);
-    expect(first.cache).toBe('');
+    expect([first.code, second.code]).toEqual([0, 0]);
+    expect([first.cache, leftForPlayCheck(home)]).toEqual(['', '']);
     expect(second.cache.split('\n').filter(Boolean)).toEqual(['entry']);
     expect(existsSync(join(home, '.cache', 'ogm', 'publish-assets', 'blobs', 'link'))).toBe(false);
-  });
-
-  /* #4760: a release helper ends a long play check, and gm with it: 46 GB of work folders stayed behind in two days. */
-  it('has deleted its work folder, stage and archive before the play check starts', async () => {
-    const home = hostHome();
-    const seen = join(home, 'left-during-play-check');
-    const play = join(bin, 'list-publish-folder');
-    writeFileSync(play, `#!/bin/sh\nls -A "${home}/.local/state/ogm/publish" > "${seen}"\n`, { mode: 0o755 });
-    uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_clean","buildId":"build_clean"}' };
-
-    const run = await publish(['blobs', '--sha', staleSha, '--api', api], { home, env: { OGM_QA_GAME_PLAY: play } });
-
-    expect(run.code).toBe(0);
-    expect(readFileSync(seen, 'utf8')).toBe('');
   });
 
   /* #1281: the published review card plays the slice the merged PR reviewed, so its scenario rides on the build. */

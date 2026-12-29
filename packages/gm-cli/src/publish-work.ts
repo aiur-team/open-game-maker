@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 /** When a process started, so that a later process with the same number is not taken for it; '' when it is gone. */
@@ -15,7 +15,8 @@ function startOf(pid: number): string {
  * The files one publish makes in the publish folder. Whoever started a publish can end it before it deletes them, so
  * they are written down beside its scratch folder, and the next publish of the game deletes those of an ended one.
  */
-export function publishWork(root: string, slug: string, scratch: string) {
+export function publishWork(root: string, slug: string) {
+  mkdirSync(root, { recursive: true });
   for (const name of readdirSync(root)) {
     if (!name.startsWith(`${slug}.`) || !name.endsWith('.run')) continue;
     const record = join(root, name);
@@ -29,8 +30,10 @@ export function publishWork(root: string, slug: string, scratch: string) {
     for (const file of run.files) if (dirname(file) === root) rmSync(file, { recursive: true, force: true });
     rmSync(record, { force: true });
   }
+  const scratch = mkdtempSync(join(root, `${slug}.`));
   const record = join(root, `${basename(scratch)}.run`);
   const files: string[] = [];
+  let ended = false;
   const add = (file: string) => {
     files.push(file);
     writeFileSync(record, JSON.stringify({ pid: process.pid, started: startOf(process.pid), files }));
@@ -38,11 +41,15 @@ export function publishWork(root: string, slug: string, scratch: string) {
   };
   add(scratch);
   return {
+    scratch,
     add,
-    /** Deletes everything, or only forgets it when the person asked to keep it. */
-    end(keep: string[] = []) {
+    /** Deletes the files, except those a person asked to keep. False when that was done before. */
+    end(keep: string[] = []): boolean {
+      if (ended) return false;
+      ended = true;
       for (const file of files) if (!keep.includes(file)) rmSync(file, { recursive: true, force: true });
       rmSync(record, { force: true });
+      return true;
     },
   };
 }

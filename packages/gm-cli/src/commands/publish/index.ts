@@ -347,10 +347,9 @@ export const command: GmCommand = {
     const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
     const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], standalone && checkout, env, !!binding);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
-    mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
-    const scratch = mkdtempSync(join(workRoot, `${facts.slug}.`));
-    const files = publishWork(workRoot, facts.slug, scratch);
+    const files = publishWork(workRoot, facts.slug);
+    const { scratch } = files;
     const work = join(scratch, facts.slug);
     sandbox.profile = join(scratch, 'sandbox-profile');
     mkdirSync(sandbox.profile, { mode: 0o700 });
@@ -367,17 +366,12 @@ export const command: GmCommand = {
     const archive = files.add(join(workRoot, `${facts.slug}-${commit}.tgz`));
     let testArtifactSha256: string | undefined;
     let checkedSizes: string[] = [];
-    let cleaned = false;
     const cleanUp = () => {
-      if (cleaned) return;
-      cleaned = true;
+      if (!files.end(flags.keep === true ? [scratch, archive] : [])) return;
+      if (flags.keep === true) return ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
       // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
-      files.end(flags.keep === true ? [scratch, archive] : []);
-      if (flags.keep === true) ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
-      else {
-        sandbox.workspace = '';
-        git(['worktree', 'prune']);
-      }
+      sandbox.workspace = '';
+      git(['worktree', 'prune']);
     };
     try {
       const overlay = committedOverlayDirectory(
@@ -1198,8 +1192,7 @@ export const command: GmCommand = {
           else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
           return EXIT.host;
         }
-        // The play check can take an hour, and whoever started this publish may end it sooner: by then nothing here is
-        // needed, so it goes first (2-3 GB per publish stayed behind for each check that was ended).
+        // Whoever started this publish may end it during the long play check, which needs none of these files.
         cleanUp();
         const hook = join(coreRoot, 'ops/bin/ogm-qa-review-hook');
         const hookArgs = ['--game-publish', facts.slug, buildId, '--api', api, '--repo', coreRoot];
