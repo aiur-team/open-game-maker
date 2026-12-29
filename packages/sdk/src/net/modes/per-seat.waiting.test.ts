@@ -158,9 +158,10 @@ it('tells the app whom it waits for once per change, and that the wait ended', (
   controller.afterStep(1);
   expect(sent).toEqual([{ seats: [1, 2] }, { seats: [2] }, { seats: [] }]);
 
+  // A new wait is told again. A page that goes away mid-wait tells nothing: the app drops it when the frame loads again.
   expect(controller.canStep(2)).toBe(false);
   controller.dispose();
-  expect(sent.slice(3)).toEqual([{ seats: [1, 2] }, { seats: [] }]);
+  expect(sent.slice(3)).toEqual([{ seats: [1, 2] }]);
 });
 
 it('reports an offline seat without counting an input stall and returns null after end or for spectators', () => {

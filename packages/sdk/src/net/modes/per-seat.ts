@@ -358,7 +358,6 @@ export class PerSeatMode {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.wait.stepped();
     this.rings.dispose();
     this.resync.clear();
     this.pendingStates.clear();
