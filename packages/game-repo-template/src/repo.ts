@@ -48,6 +48,7 @@ export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string =
       ? [{ path: '.github/pull_request_template.md', content: readTemplate('pull_request_template.md') }]
       : []),
     { path: '.github/workflows/ci.yml', content: readTemplate('ci.yml') },
+    { path: '.github/workflows/ticket-roles.yml', content: readTemplate('ticket-roles.yml') },
     { path: 'AGENTS.md', content: fill(readTemplate('AGENTS.md'), values) },
     { path: 'CLAUDE.md', content: CLAUDE_MD },
     ...(!scaffoldPaths.has('README.md')

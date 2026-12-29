@@ -54,7 +54,7 @@
     },
     {
       "kind": "app-ui",
-      "labels": ["build-lane:web", "role:ui"],
+      "labels": ["role:app", "build-lane:web", "role:ui"],
       "match": [
         "app screen",
         "app component",
@@ -277,6 +277,70 @@
         "imported game",
         "game import",
         "gm games import"
+      ]
+    },
+    {
+      "kind": "app",
+      "labels": ["role:app"],
+      "match": [
+        "web app",
+        "editor",
+        "chat",
+        "catalogue",
+        "admin page",
+        "admin sees",
+        "usage view",
+        "usage meter",
+        "invite",
+        "invitation",
+        "release notes",
+        "tasks page",
+        "task picture",
+        "coming soon"
+      ],
+      "why": "OGM's own app, not a game: gm-glass holds its library and rules (#4682)."
+    },
+    {
+      "kind": "service",
+      "labels": ["role:service"],
+      "match": [
+        "api",
+        "server",
+        "database",
+        "migration",
+        "endpoint",
+        "backend",
+        "sign-in",
+        "job reservation",
+        "postgres",
+        "railway",
+        "cloudflare",
+        "netlify",
+        "cdn",
+        "r2",
+        "deploy",
+        "production",
+        "hosting"
+      ]
+    },
+    {
+      "kind": "tooling",
+      "labels": ["role:tooling"],
+      "match": [
+        "ci",
+        "cli",
+        "script",
+        "workflow",
+        "pull request",
+        "skill",
+        "lint",
+        "typecheck",
+        "merge queue",
+        "release gate",
+        "aiur",
+        "gm command",
+        "git hook",
+        "ticket"
       ]
     },
     {
