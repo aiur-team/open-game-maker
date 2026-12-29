@@ -118,7 +118,7 @@ if only folders; then
   for x in "${LIBS[@]}"; do [ -n "$x" ] && a+=(--library "$x"); done
   for x in ~/.config/systemd/user "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/transient" ~/.local/bin ~/.config/ogm; do a+=(--used-in "$x"); done
   FL=$LD/$D.folders-$fm.log
-  "$node" --max-old-space-size=6144 "$here/../purge/folders.ts" --mode "$fm" --home "$HOME" --saved "$SAVED" "${a[@]}" > "$FL" 2>> "$L" ||
+  timeout 2h "$node" --max-old-space-size=6144 "$here/../purge/folders.ts" --mode "$fm" --home "$HOME" --saved "$SAVED" "${a[@]}" > "$FL" 2>> "$L" ||
     say "WARN the folder rules exited $?"
   grep '^SUM' "$FL" | sed "s/^SUM/FOLDERS $fm/" >> "$L"
   say "FOLDERS list: $FL"

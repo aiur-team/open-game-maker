@@ -167,7 +167,7 @@ function secure(f: Folder, found: Found, o: Opts): string {
     }
     for (const p of found.patches) o.save.savePatch(p.ws, label, p.commit);
   }
-  return `rebuildable ${rebuildable(f.path)} MB, files ${found.files.length}, copied first ${missing.length} (${(bytes / 1e6).toFixed(1)} MB), patches ${found.patches.length}`;
+  return `rebuildable ${rebuildable(f.path)} MB by pnpm install and pnpm build, files ${found.files.length}, copied first ${missing.length} (${(bytes / 1e6).toFixed(1)} MB), patches ${found.patches.length}`;
 }
 
 /** MB in node_modules and build output, which go without a second copy because the checkout's tools write them again. */
@@ -195,7 +195,7 @@ function remove(f: Folder, found: Found, o: Opts): void {
   }
 }
 
-function one(f: Folder, o: Opts): [string, string] {
+function one(f: Folder, o: Opts, first?: Found | string): [string, string] {
   try {
     if (!lstatSync(f.path).isDirectory()) {
       const why = packed(f.path, o);
@@ -203,7 +203,8 @@ function one(f: Folder, o: Opts): [string, string] {
       if (o.run) rmSync(f.path);
       return [o.run ? 'DEL' : 'WOULD', `rebuilt by ${f.rule?.rebuiltBy}`];
     }
-    const found = find(f, o);
+    // A real run judges the folder again right before it goes; a report needs to look only once.
+    const found = o.run ? find(f, o) : (first ?? find(f, o));
     if (typeof found === 'string') return ['KEEP', found];
     const how = secure(f, found, o);
     if (o.run) remove(f, found, o);
@@ -259,9 +260,11 @@ async function main(): Promise<void> {
     (f) => (!only || only.has(f.path)) && !v['skip-rule'].includes(f.rule?.id ?? '-'),
   );
   const wanted = new Set<string>();
+  const first = new Map<string, Found | string>();
   for (const f of all.filter((x) => x.rule && lstatSync(x.path).isDirectory())) {
     try {
       const found = find(f, o);
+      first.set(f.path, found);
       if (typeof found !== 'string') for (const x of found.files) wanted.add(x.c.sha256);
     } catch {
       /* judged again below, where the reason is printed */
@@ -271,7 +274,9 @@ async function main(): Promise<void> {
   const sum = new Map<string, number>();
   for (const f of all) {
     const size = kb(f.path);
-    const [verdict, why] = f.rule ? one(f, o) : ['NORULE', 'no rule names it, so it is never deleted'];
+    const [verdict, why] = f.rule
+      ? one(f, o, first.get(f.path))
+      : ['NORULE', 'no rule names it, so it is never deleted'];
     say(`${verdict} ${size}K ${f.rule?.id ?? '-'} ${f.path} ${why}`);
     sum.set(verdict, (sum.get(verdict) ?? 0) + size);
   }
