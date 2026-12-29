@@ -64,9 +64,13 @@ export interface AppDeps {
     /** Prod: the public half of the studio's key; without it prod takes no version. */
     inputCheckPublicKey?: string;
     gameReleaseCheck?: boolean;
+    // New Game makes a private repository for each new game (#4708).
+    newGameOwnRepository?: boolean;
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
     allowLegacyFrameAssets?: boolean;
+    /** Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused. */
+    agentSignIn?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;

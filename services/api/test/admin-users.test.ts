@@ -303,7 +303,7 @@ describe('weekly user budgets', () => {
     const admin = await adminSession(made);
     const player = await signIn(made.app, outbox(made.deps), 'kim@example.com');
     const url = '/api/v1/admin/users/sam%40example.com/weekly-budget';
-    const update = { newGames: 0, edits: null };
+    const update = { newGames: 0 };
     const denied = await made.app.request(url, {
       ...body(update, { method: 'PUT' }),
       headers: { cookie: player.session },
@@ -330,7 +330,7 @@ it('prevents changing or removing the QA user while its probe is active', async 
   const begun = await made.app.request('/internal/qa/energy-budget/begin', { method: 'POST', headers: internal });
   const { id } = (await begun.json()) as { id: string };
   const budget = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test/weekly-budget', {
-    ...body({ newGames: 1, edits: 1 }, { method: 'PUT' }),
+    ...body({ newGames: 1 }, { method: 'PUT' }),
     headers: { cookie: admin, 'content-type': 'application/json' },
   });
   const remove = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test', {

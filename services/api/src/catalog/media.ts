@@ -12,7 +12,7 @@ import {
 import { Hono } from 'hono';
 import sharp from 'sharp';
 
-import { requirePrincipal } from '../app/principal.js';
+import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
@@ -274,6 +274,23 @@ export async function resolveCatalogMediaFile(
   return file;
 }
 
+/** Whether a role serves an original: a source file itself, or a preview that is no more than that file again. */
+async function isOriginal(
+  root: string,
+  card: ReturnType<CatalogSource['recovered']['get']>,
+  role: string,
+  file: MediaFile,
+): Promise<boolean> {
+  if (role === 'source' || role.startsWith('source-file-')) return true;
+  const served = await stat(file.path);
+  for (const path of [card?.sourcePath, ...(card?.sourceFiles ?? [])]) {
+    const source = await safeSourceFile(root, path, true);
+    const original = source && (await stat(source.path).catch(() => undefined));
+    if (original && original.dev === served.dev && original.ino === served.ino) return true;
+  }
+  return false;
+}
+
 /** Resolve exactly the same rights-checked preview for prewarming and live tile requests. */
 export async function tileSource(
   root: string,
@@ -304,7 +321,7 @@ export function catalogMediaRoutes(
   capability?: () => Promise<boolean>,
 ): Hono<ApiBindings> {
   return new Hono<ApiBindings>().get('/assets/:id/media/:role', async (c) => {
-    requirePrincipal(c, ['user']);
+    const { agent } = requirePrincipal(c, ['user']);
     if (!assetsRoot) return c.json({ error: 'not_found' }, 404);
     const catalogue = await index().catch(() => undefined);
     if (!catalogue) return c.json({ error: 'catalog_unavailable' }, 503);
@@ -343,6 +360,9 @@ export function catalogMediaRoutes(
     }
     const file = await resolveCatalogMediaFile(assetsRoot, catalogue, c.req.param('id'), role);
     if (!file) return c.json({ error: 'not_found' }, 404);
+    const card = catalogue.snapshot?.media(c.req.param('id')) ?? catalogue.recovered.get(c.req.param('id'));
+    if (agent && (await isOriginal(assetsRoot, card, role, file)))
+      requireOriginalForAgent(c, card?.rights.redistribution);
     return streamMedia(file, c.req.header('range'));
   });
 }

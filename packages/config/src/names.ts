@@ -159,12 +159,8 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: '~/.local/share/ogm/netlify-deploys.log (one line per production deploy; Energy counts Netlify credits)',
   },
-  {
-    name: 'OGM_VOICE_ENV_FILE',
-    unit: 'api',
-    kind: 'path',
-    doc: '~/.config/ogm/env/voice-host.env (Energy reads its ElevenLabs quota)',
-  },
+  { name: 'OGM_VOICE_ENV_FILE', unit: 'api', kind: 'path', doc: 'voice-host.env (Energy reads its ElevenLabs quota)' },
+  { name: 'OGM_OPENROUTER_ENV_FILE', unit: 'api', kind: 'path', doc: 'env file with the OpenRouter key Energy reads' },
   {
     name: 'OGM_VAPID_SUBJECT',
     unit: 'api',
@@ -308,6 +304,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
+  { name: 'OGM_AGENT_SIGN_IN', unit: 'api', kind: 'bool', doc: 'let an agent sign in as its user (default off)' },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',
     unit: 'api',
@@ -315,12 +312,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: "root of the builder agents' aiur workspaces; the build chat relay reads <ws>/.gm/outbox/*.jsonl",
   },
   { name: 'OGM_CHAT_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat aiur progress poll period (default 10000)' },
-  {
-    name: 'OGM_COMMAND_POLL_MS',
-    unit: 'api',
-    kind: 'int',
-    doc: 'build chat aiur decision poll period (default 5000)',
-  },
+  { name: 'OGM_COMMAND_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat decision poll period (default 5000)' },
   {
     name: 'OGM_DESIGN_DEFAULT_MS',
     unit: 'api',

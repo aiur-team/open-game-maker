@@ -8,7 +8,7 @@ import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
+import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
@@ -271,21 +271,16 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       const entry = bundle.lock.assets[Number(match[1])];
       const marker = `/scenery/assets/${index}/${c.req.param('hash')}/`;
-      const pathname = new URL(c.req.url).pathname;
-      const offset = pathname.indexOf(marker);
+      const rest = new URL(c.req.url).pathname.split(marker)[1];
       let path: string | undefined;
       try {
-        if (offset >= 0)
-          path = pathname
-            .slice(offset + marker.length)
-            .split('/')
-            .map(decodeURIComponent)
-            .join('/');
+        path = rest?.split('/').map(decodeURIComponent).join('/');
       } catch {
         throw new HttpError(404, 'scenery_asset_unavailable');
       }
       if (!entry || entry.sha256 !== c.req.param('hash') || !path)
         throw new HttpError(404, 'scenery_asset_unavailable');
+      requireOriginalForAgent(c, entry.rights.redistribution);
       try {
         const bytes = await readSceneryFile({
           root: bundle.root,
