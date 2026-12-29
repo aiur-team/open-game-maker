@@ -180,11 +180,22 @@ async function commitTemplate(
   return sha;
 }
 
+const running = new Map<string, Promise<CommitResult>>();
+
 /**
- * Makes a private repository for one new game (#4708). Every step first looks at what is already there, so a create that
- * stopped anywhere continues with the same repository.
+ * Makes a private repository for one new game (#4708). The API can ask again while a slow create still runs; two at once
+ * could each take a name, so the second waits for the first one's answer.
  */
-export async function createGameRepository(op: CreateOp, context: OperationContext): Promise<CommitResult> {
+export function createGameRepository(op: CreateOp, context: OperationContext): Promise<CommitResult> {
+  const current = running.get(op.gameId);
+  if (current) return current;
+  const next = makeRepository(op, context).finally(() => running.delete(op.gameId));
+  running.set(op.gameId, next);
+  return next;
+}
+
+/** Every step first looks at what is already there, so a create that stopped anywhere continues with one repository. */
+async function makeRepository(op: CreateOp, context: OperationContext): Promise<CommitResult> {
   const own = context.ownRepositories;
   if (!own) return refuse('this service cannot make game repositories');
   if (op.from) return refuse('a fork gets no repository of its own yet');
