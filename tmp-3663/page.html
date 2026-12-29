@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>running</title>
+<style>
+  body { margin: 0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  /* The same treatment as the host's loading cover: blur(18px), a small scale, a 220 ms fade. */
+  #layer { position: fixed; inset: 0; z-index: 1; overflow: hidden; transition: opacity 220ms ease-out; }
+  #layer div { position: absolute; inset: -24px; filter: blur(18px); transform: scale(1.04); }
+  #layer img { width: 100%; height: 100%; object-fit: cover; }
+  pre { position: fixed; z-index: 2; left: 8px; right: 8px; top: 60px; margin: 0; padding: 8px; background: #fff; color: #000; font: 13px monospace; white-space: pre-wrap; }
+</style>
+<canvas width="390" height="844"></canvas>
+<pre>running</pre>
+<script type="module">
+  const query = new URLSearchParams(location.search);
+  const id = query.get('id') ?? 'manual';
+  const blur = query.get('blur') !== '0'; // 0: the same picture without the filter
+  const selfTest = query.get('break') === '1'; // the page moves the unit itself: the check must report it
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, 'void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0, 1); }'],
+    [gl.FRAGMENT_SHADER, 'precision highp float; uniform sampler2D t; out vec4 o; void main() { o = texture(t, vec2(.5)); }'],
+  ]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.activeTexture(gl.TEXTURE0); // once, as a game does; nothing below sets it again
+  const colours = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+  const textures = colours.map((rgba) => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
+    return texture;
+  });
+
+  const wanted = JSON.stringify(colours);
+  const start = performance.now();
+  const seen = { frames: 0, framesUnderPicture: 0, wrongUnit: 0, wrongPixels: 0, firstWrongMs: null, before: null, last: null };
+  let shown = false;
+  let shows = 0;
+  let running = true;
+  function draw() {
+    if (!running) return;
+    textures.forEach((texture, i) => {
+      gl.scissor(i * 130, 0, 130, 844);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+    const unit = gl.getParameter(gl.ACTIVE_TEXTURE) - gl.TEXTURE0;
+    const pixels = colours.map((_, i) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(i * 130 + 65, 400, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return [...pixel];
+    });
+    seen.frames++;
+    if (shown) seen.framesUnderPicture++;
+    if (unit !== 0) seen.wrongUnit++;
+    if (JSON.stringify(pixels) !== wanted) seen.wrongPixels++;
+    if ((seen.wrongUnit || seen.wrongPixels) && seen.firstWrongMs === null) seen.firstWrongMs = Math.round(performance.now() - start);
+    seen.last = { unit, pixels };
+    if (!shows) seen.before = seen.last;
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const send = (kind, body) => fetch(`/${kind}?id=${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+  const picture = document.createElement('canvas');
+  picture.width = 1280;
+  picture.height = 720;
+  const c = picture.getContext('2d');
+  c.fillStyle = '#f80';
+  c.fillRect(0, 0, 1280, 720);
+  c.fillStyle = '#08f';
+  c.fillRect(400, 200, 400, 300);
+  const src = picture.toDataURL();
+
+  await wait(1500);
+  // Five fresh blurred pictures; each fades out like the loading screen. The last stays long enough for a screenshot.
+  for (let round = 1; round <= 5; round++) {
+    const layer = document.createElement('div');
+    layer.id = 'layer';
+    const box = document.createElement('div');
+    if (!blur) box.style.filter = 'none';
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    box.append(img);
+    layer.append(box);
+    shows++;
+    document.body.append(layer);
+    shown = true;
+    if (selfTest) gl.activeTexture(gl.TEXTURE31);
+    if (round === 5) send('mid', {});
+    await wait(round === 5 ? 5000 : 900);
+    layer.style.opacity = '0';
+    await wait(300);
+    layer.remove();
+    shown = false;
+    await wait(300);
+  }
+  await wait(1000);
+  running = false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const verdict = gl.isContextLost() ? 'LOST' : seen.wrongUnit || seen.wrongPixels ? 'FAULT' : 'OK';
+  const result = { id, verdict, blur, selfTest, shows, ...seen, glError: gl.getError(), renderer: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL), userAgent: navigator.userAgent };
+  document.title = `${verdict} unit ${seen.last.unit}`;
+  document.querySelector('pre').textContent = `${verdict}: active texture unit ${seen.before.unit} before, ${seen.last.unit} after\n${JSON.stringify(result, null, 1)}`;
+  await send('done', result);
+</script>

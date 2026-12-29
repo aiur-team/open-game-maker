@@ -1,0 +1,35 @@
+# Temporary, never merged: does Apple's Safari have the WebKit fault of #3663?
+name: tmp-3663
+on:
+  push:
+    branches: [cloud2/3663]
+    paths: ['tmp-3663/**', '.github/workflows/tmp-3663.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    working-directory: tmp-3663
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd "$(mktemp -d)" && npm init -y >/dev/null && npm i playwright@1.64.1 && npx playwright install --with-deps webkit && mv node_modules "$GITHUB_WORKSPACE/tmp-3663/"
+      - run: |
+          node server.mjs & sleep 1
+          node linux.mjs
+      - if: always()
+        run: ./save.sh linux
+  mac:
+    needs: linux
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - timeout-minutes: 20
+        run: |
+          node server.mjs & sleep 1
+          ./mac.sh
+      - if: always()
+        run: ./save.sh mac
