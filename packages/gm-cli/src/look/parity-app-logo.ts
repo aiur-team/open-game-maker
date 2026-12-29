@@ -6,6 +6,10 @@ export type AppFixture = {
   /** POST and GET API mocks by path; a function answers from the request's JSON body. */
   post: Record<string, Mock>;
   get?: Record<string, unknown>;
+  /** What this tab's session storage holds before the app starts. */
+  session?: Record<string, string>;
+  /** Chats by path: the messages their event stream sends once. */
+  streams?: Record<string, unknown[]>;
   /** The page in the game's frame, for a screen that holds one. */
   frame?: string;
   arrive(page: Page): Promise<void>;

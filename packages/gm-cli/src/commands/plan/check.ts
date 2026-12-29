@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { checkRoles, describeProblem } from '../../plan/roles.js';
-import { rolesFor } from '../../skills/catalog.js';
+import { areasFor, rolesFor } from '../../skills/catalog.js';
 import { DecisionInventory, duplicateDecisionQuestions } from '@ogm/contracts';
 import { inventoryFile, ticketDecisionIds, withSharedEntries } from '../../decision-inventory.js';
 import { workspaceRoot } from '../../outbox.js';
@@ -39,7 +39,7 @@ function readTickets(path: string, cwd: string): z.infer<typeof Tickets> {
 
 export const command: GmCommand = {
   name: 'plan check',
-  summary: 'fail any planned ticket without one game:<slug> label and a known role:* label',
+  summary: 'fail any planned ticket without one game:<slug> label and a known area:* or role:* label',
   usage: '--tickets <issues.json> [--game <slug>] [--first-playable] [--max-tickets <count>]',
   example: 'plan check --tickets issues.json --game blobs',
   flags: {
@@ -61,7 +61,7 @@ export const command: GmCommand = {
       body: ticket.body,
       labels: ticket.labels.map((label) => (typeof label === 'string' ? label : label.name)),
     }));
-    const known = rolesFor(ctx.cwd, ctx.skillsDir).map((role) => role.label);
+    const known = [...areasFor(ctx.cwd, ctx.skillsDir), ...rolesFor(ctx.cwd, ctx.skillsDir)].map(({ label }) => label);
     const report = checkRoles(tickets, known, game);
     const childCount = game
       ? tickets.filter(
@@ -132,7 +132,7 @@ export const command: GmCommand = {
         }),
       );
     else if (report.failed.length === 0 && inventoryProblems.length === 0 && !limitProblem)
-      ctx.out(`plan ok: ${report.checked} tickets carry a game and a role`);
+      ctx.out(`plan ok: ${report.checked} tickets carry a game and an area or role`);
     else
       for (const { ticket, problems } of report.failed)
         ctx.out(`#${ticket}: ${problems.map(describeProblem).join('; ')}`);

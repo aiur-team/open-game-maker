@@ -68,7 +68,7 @@ function rows(section: Section): Row[] {
 }
 
 const isPlaceholder = (cell: string): boolean => /^`?<[^>]*>`?$/.test(cell);
-
+const knownArea = /^area:(play|world|look|sound|plan|check)$/;
 const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui']);
 
 /** Problems with a ladder plan; empty when it holds the five stages in order, each complete. */
@@ -84,7 +84,7 @@ export function checkLadder(markdown: string): string[] {
     problems.push('Features: fill in one row per feature, each with its flow node');
   let gameLabel: string | undefined;
   const validLabels = (value: string | undefined, required: string[] = []): boolean => {
-    const labels = (value ?? '').split(',').map((label) => label.trim());
+    const labels = (value ?? '').split(',').map((label) => label.trim()).filter((label) => !knownArea.test(label));
     const games = labels.filter((label) => /^game:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(label));
     const roles = labels.filter((label) => label.startsWith('role:') && knownRoles.has(label.slice(5)));
     if (games.length !== 1 || roles.length === 0 || labels.length !== games.length + roles.length ||
