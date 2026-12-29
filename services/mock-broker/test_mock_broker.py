@@ -170,6 +170,17 @@ class HandleRequest(unittest.TestCase):
         self.assertIn('attach the real pack assets', done['error'])
         self.assertEqual(self.calls, [])
 
+    def test_more_refs_than_the_broker_sends_are_refused_not_dropped(self):
+        four = [ref('ok-card'), ref('ok-pack-json', 'b.png'), ref('ok-card'), ref('ok-pack-json', 'b.png')]
+        self.assertTrue(self.run_request('four', four)['ok'])
+        done = self.run_request('five', four + [ref('ok-card')])
+        self.assertFalse(done['ok'])
+        self.assertIn('at most 4 references (got 5)', done['error'])
+        self.assertEqual(len(self.calls), 1)
+        done = self.run_request('looks', [ref('ok-card')] * 7, kind='look')
+        self.assertFalse(done['ok'])
+        self.assertIn('at most 6 references (got 7)', done['error'])
+
     def test_allowed_request_generates_and_writes_the_image(self):
         done = self.run_request('good', [ref('ok-card'), ref('ok-pack-json', 'b.png')])
         self.assertTrue(done['ok'], done)
