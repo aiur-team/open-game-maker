@@ -28,7 +28,7 @@ converge before filing the stream tickets.
 
 ## 1. Concepts
 
-Review: pick or reject per concept (about ten options with images or audio)
+Review: pick or reject per concept (images or audio on every option; how many: gm-design-review)
 Roles: role:game-design, role:audio
 
 | Feature | Concepts | Ticket | Decision |
@@ -86,7 +86,7 @@ Roles: role:gameplay, role:qa
 | Loading image | <loading image ticket> | game:<slug>, role:visual | <graphics/look tickets> |
 | Trailer | <trailer ticket; made with gm-trailer> | game:<slug>, role:visual, role:audio | <gameplay tickets> |
 
-Record these as GitHub native blocked-by edges, not just prose. Refresh the affected media when the style or core gameplay changes.
+Record these as GitHub native blocked-by edges, not just prose. When to refresh them: `game-media.md`.
 
 ## Build Order
 

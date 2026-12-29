@@ -26,7 +26,9 @@ approved style and composition, including stylized art. Search the existing asse
    structural change and recheck. For example, `[6,null,null,null]`
    to `[7,5,null,null]` unlocks the second tier and counts as progress; continue comparing the first tier until it
    reaches 8, then compare the second tier. Three gains of 0.4 in the same tier total 1.2 and are not a stall;
-   if the structural change also stalls, raise a Command with the scored sheet and the remaining differences.
+   if the structural change also stalls, return to the best checkpoint and raise one Command with the scored sheet and
+   the remaining differences. A structural change is a different renderer, library or layout, not another parameter on
+   the same one; choosing it is yours: take the one you would recommend and note it in the workpad.
    After judging, rerun `gm look score` to include the cached default-run `judge_spread` in its JSON; it is null until that judgment exists. The spread is the largest absolute deviation from each tier median among the sampled runs, not a guarantee for a new image. Include the latest score JSON, judge JSON and sheet in ready evidence. Publish a sanitized copy of the score JSON
    with workspace-relative or placeholder paths; keep the original score and provenance sidecar local for the judge.
    Never claim a broker failure is a pass.

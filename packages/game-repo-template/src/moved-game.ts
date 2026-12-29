@@ -4,6 +4,7 @@ import type { PinnedManifest } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
 import { fill, readTemplate } from './files.js';
 import { INSTANCE_PIN } from './instance-pin-record.js';
+import { AGENTS_INDEX, CLAUDE_MD } from './own-game.js';
 import type { StandaloneFile } from './repo.js';
 
 type Json = Record<string, unknown>;
@@ -91,7 +92,7 @@ export function renderMovedGame(game: MovedGame): StandaloneFile[] {
   const own = manifest(game);
   const checkout = (own.scripts as Record<string, string>)['build:checkout'];
   const ci = readTemplate('standalone/ci.yml');
-  const agents = fill(readTemplate('standalone/AGENTS.md'), { slug })
+  const agents = fill(readTemplate('standalone/AGENTS.md'), { slug, index: AGENTS_INDEX })
     .replace(/^- `upstream\/` is pinned.*\n/mu, '')
     .replace('This repository is one game;', () => `This repository is one game (context: \`docs/${slug}/\`);`);
   /* A build that stages private files needs the host; `build:checkout` is the game's own build without them. */
@@ -105,6 +106,7 @@ export function renderMovedGame(game: MovedGame): StandaloneFile[] {
     { path: '.github/pull_request_template.md', content: readTemplate('pull_request_template.md') },
     { path: '.github/workflows/ci.yml', content: buildable(ci) },
     { path: 'AGENTS.md', content: buildable(agents) },
+    { path: 'CLAUDE.md', content: CLAUDE_MD },
     { path: 'RIGHTS.md', content: readTemplate('standalone/RIGHTS.md').replace(/^The fixture engine in .*\n/mu, '') },
     { path: 'eslint.config.mjs', content: readTemplate('standalone/eslint.config.mjs') },
     { path: 'scripts/bump-core.sh', content: readTemplate('standalone/scripts/bump-core.sh'), mode: '100755' },

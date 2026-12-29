@@ -1,0 +1,5 @@
+# Open Game Maker
+
+> Make web games with your own coding agent.
+
+- [Instructions for agents](/agent.md): install, start a game, engines, rules, checks

@@ -203,7 +203,8 @@ export class InputHand {
       .evaluate((_root, name) => {
         const areas = (window as unknown as { __gmHitAreas?: Record<string, () => DOMRectInit | null> }).__gmHitAreas;
         const rect = areas?.[name]?.();
-        return rect ? { ...rect, page: innerWidth } : null;
+        /* A DOMRect keeps its sides on its prototype, where a spread would not find them. */
+        return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height, page: innerWidth } : null;
       }, name);
     if (!area || !area.width || !area.height) return null;
     const scale = frame.width / area.page;

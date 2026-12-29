@@ -11,10 +11,11 @@ function pack(aliases: Record<string, unknown>): string {
   const root = tempDir('gm-alias-');
   const files = {
     'gm-core/SKILL.md': skill('gm-core'),
-    'gm-core/references/roles.md': '| `role:qa` | play | gm-core, gm-verify, gm-qa-reach |\n',
+    'gm-core/references/roles.md': '### area:qa\n\n| `role:qa` | play | gm-core, gm-verify, gm-qa-reach |\n',
     'gm-core/references/aliases.json': JSON.stringify({ v: 1, aliases }),
     'gm-qa/SKILL.md': skill('gm-qa'),
     'gm-qa/references/reach.md': '# Reach\n\nreach text\n',
+    'gm-sprite-forge/SKILL.md': skill('gm-sprite-forge'),
     'gm-check/SKILL.md': skill('gm-check'),
   };
   for (const [path, content] of Object.entries(files)) {
@@ -60,4 +61,14 @@ it('gives daemons the new names', async () => {
   const config = JSON.parse((await run(['config', '--json'])).out[0]!);
   expect(config.by_label['role:qa']).toEqual(['gm-core', 'gm-check', 'gm-qa']);
   expect(config.by_label['lane:clone']).toEqual(['gm-sprite-forge', 'gm-check']);
+});
+
+it('preloads the new skills, also for a label that roles.md does not hold', async () => {
+  const text = (await run(['preload', '--labels', 'role:qa,lane:clone'])).out.join('\n');
+  expect([...text.matchAll(/<skill name="([^"]+)"/g)].map(([, name]) => name)).toEqual([
+    'gm-core',
+    'gm-check',
+    'gm-qa',
+    'gm-sprite-forge',
+  ]);
 });

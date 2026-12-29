@@ -9,7 +9,7 @@ import { recordedSet } from '../../skills/game-lock.js';
 import { locateSkillPack } from '../../skills/pack.js';
 
 // Each `games/<slug>/gm.lock.json` under the instance root, with the set it records (if any).
-function instanceGames(root: string): GameSkills[] {
+export function instanceGames(root: string): GameSkills[] {
   const games = join(root, 'games');
   if (!existsSync(games)) return [];
   return readdirSync(games, { withFileTypes: true })
