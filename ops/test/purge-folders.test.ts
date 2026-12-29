@@ -153,6 +153,54 @@ test('worktrees go only when clean and pushed, and git forgets them', () => {
   assert.match(left, /ogm-dirty/u);
 });
 
+test('commits and edits only a checkout has are saved as a bundle and files, then it may go', () => {
+  const lane = join(cache, 'ogm-lane-7');
+  git(repo, 'worktree', 'add', '-q', '-b', 'lane', lane);
+  put(join(lane, 'a.md'), 'committed work');
+  git(lane, 'add', '.');
+  git(lane, 'commit', '-qm', 'work');
+  const head = git(lane, 'rev-parse', 'HEAD');
+  put(join(lane, 'a.md'), 'edited after');
+  put(join(lane, 'docs', 'idea.md'), 'untracked');
+  put(join(lane, 'staged.md'), 'staged text');
+  git(lane, 'add', 'staged.md');
+  put(join(lane, 'staged.md'), 'and changed again');
+  assert.match(verdict(clean('run', '--max-save-mb', '0'), 'ogm-lane-7'), /^KEEP .* not committed/u);
+  assert.match(verdict(clean('dry'), 'ogm-lane-7'), /^WOULD .* saved work 1/u);
+  assert.deepEqual(readdirSync(saved), []);
+  assert.match(verdict(clean('run'), 'ogm-lane-7'), /^DEL /u);
+  assert.equal(existsSync(lane), false);
+  const at = join(saved, readdirSync(saved)[0] as string, '.cache_ogm-lane-7');
+  // Another clone of the remote gets the commit back from the bundle alone.
+  const other = join(tmp, 'other');
+  execFileSync('git', ['clone', '-q', origin, other], { env, stdio: 'ignore' });
+  git(other, 'fetch', '-q', join(at, 'commits', 'checkout.bundle'), 'HEAD');
+  assert.equal(git(other, 'rev-parse', 'FETCH_HEAD'), head);
+  assert.equal(git(other, 'show', 'FETCH_HEAD:a.md'), 'committed work');
+  const text = (f: string): string => readFileSync(join(at, f), 'utf8');
+  assert.equal(text('files/a.md'), 'edited after');
+  assert.equal(text('files/docs/idea.md'), 'untracked');
+  assert.equal(text('files/staged.md'), 'and changed again');
+  assert.match(text('checkout.staged.patch'), /\+staged text/u);
+  assert.match(text('checkout.status.txt'), /branch lane\n.*\ncommits not on the remote 1/u);
+});
+
+test('a folder with something like a key in it is never copied', () => {
+  const fake = `gh${'p'}_${'a'.repeat(36)}`; // not a key, only the shape of one
+  put(join(cache, 'ogm-key', 'notes.txt'), `login ${fake}`);
+  put(join(cache, 'ogm-env', '.env'), 'X=1');
+  git(repo, 'worktree', 'add', '-q', '--detach', join(cache, 'ogm-commit'));
+  put(join(cache, 'ogm-commit', 'c.txt'), fake);
+  git(join(cache, 'ogm-commit'), 'add', '.');
+  git(join(cache, 'ogm-commit'), 'commit', '-qm', 'oops');
+  const log = clean('run');
+  assert.match(verdict(log, 'ogm-key'), /^KEEP .*notes\.txt may hold a key/u);
+  assert.match(verdict(log, 'ogm-env'), /^KEEP .*\.env is named like a key/u);
+  assert.match(verdict(log, 'ogm-commit'), /^KEEP .* may hold a key/u);
+  assert.equal(log.includes(fake), false);
+  assert.deepEqual(readdirSync(saved), []);
+});
+
 test('logs, scratch and build folders of a checkout need proof too; only an approved folder is judged', () => {
   const at = {
     'ogm-logs': 'logs/run.log',
@@ -186,7 +234,7 @@ test('a commit on a branch the remote has since deleted is not pushed', () => {
   git(join(cache, 'ogm-gone'), 'push', '-q', 'origin', 'gone');
   git(origin, 'branch', '-D', 'gone');
   assert.match(git(repo, 'branch', '-r'), /origin\/gone/u, 'the stale local ref is still there');
-  assert.match(verdict(clean('run'), 'ogm-gone'), /^KEEP .* not on the remote/u);
+  assert.match(verdict(clean('run', '--max-save-mb', '0'), 'ogm-gone'), /^KEEP .* not on the remote/u);
 });
 
 test('fresh, used, named and unowned folders stay', () => {

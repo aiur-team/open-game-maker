@@ -2,10 +2,10 @@
 // it, its checkouts are clean with every commit on the remote, and each other file has a proved second copy or is copied
 // to the saved-files folder and verified first. Anything else stays, with the reason. The library is never reachable.
 // usage: folders.ts --mode dry|run --home <dir> --saved <dir> --library <dir>... [--list <manifest.tsv>]...
-//        [--folder <extra pattern under home>]... [--only <file with one folder path per line>] [--skip-rule <id>]... [--repo <checkout>]... [--used-in <dir>]... [--max-save-mb <n per folder>] [--max-total-mb <n per run>]
+//        [--folder <extra pattern under home>]... [--only <file with one folder path per line>] [--missing <list to write>] [--skip-rule <id>]... [--repo <checkout>]... [--used-in <dir>]... [--max-save-mb <n per folder>] [--max-total-mb <n per run>]
 // Prints one line per folder: DEL|WOULD|KEEP|NORULE <KB> <rule> <path> <why>, then SUM lines.
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -15,6 +15,7 @@ import { refuse } from './library-guard.ts';
 import { Remotes } from './remote.ts';
 import { extra, folders, PACKED, RULES, type Folder } from './rules.ts';
 import { SaveRun } from './save.ts';
+import { secret, secretText } from './secrets.ts';
 import { git, scan, type Candidate } from './scan.ts';
 
 type Opts = {
@@ -24,6 +25,7 @@ type Opts = {
   repos: string[];
   usedIn: string[];
   maxSave: number;
+  missing?: string | undefined; // where to list the files without a second copy
   budget: number; // bytes all folders of one run may still add to the saved copies
   evidence: Evidence;
   remotes: Remotes;
@@ -33,7 +35,9 @@ type Opts = {
 type File = { c: Candidate; from: string; checkout?: string };
 /** Untracked output that the checkout's own build writes again. Logs, notes and media are never in it. */
 const BUILT = /(^|\/)(dist|\.turbo|\.vite|__pycache__)\/|\.tsbuildinfo$/u;
-type Found = { files: File[]; checkouts: string[]; patches: { ws: string; commit: string }[] };
+/** Work of a checkout that only it holds: edits (`dirty`), and refs with commits the remote does not have. */
+type Work = { ws: string; dirty: string; refs: string[]; commits: string[] };
+type Found = { files: File[]; checkouts: string[]; patches: { ws: string; commit: string }[]; work: Work[] };
 const say = (line: string): void => void process.stdout.write(`${line.replace(/[\r\n]+/gu, ' ')}\n`);
 const kb = (path: string): number =>
   Number(spawnSync('du', ['-skx', path], { encoding: 'utf8' }).stdout.split('\t')[0]) || 0;
@@ -75,26 +79,30 @@ function walk(top: string): Walk {
 function checkoutFiles(ws: string, o: Opts): Found | string {
   const status = git(ws, ['status', '--porcelain', '--untracked-files=normal']);
   if (!status.ok) return `git cannot check ${ws}`;
-  if (status.out.trim()) return `not committed in ${ws}: ${status.out.trim().split('\n').slice(0, 3).join(', ')}`;
+  if (status.out.trim() && !o.maxSave)
+    return `not committed in ${ws}: ${status.out.trim().split('\n').slice(0, 3).join(', ')}`;
   const linked = lstatSync(join(ws, '.git')).isFile();
-  const head = o.remotes.unpushed(ws, linked ? ['HEAD'] : ['HEAD', '--branches', '--tags']);
+  const refs = linked ? ['HEAD'] : ['HEAD', '--branches', '--tags'];
+  const head = o.remotes.unpushed(ws, refs);
   if (typeof head === 'string') return `${ws}: ${head}`;
-  if (head.length) return `${ws} has ${head.length} commit(s) that are not on the remote`;
+  if (head.length && !o.maxSave) return `${ws} has ${head.length} commit(s) that are not on the remote`;
   if (!linked && git(ws, ['worktree', 'list', '--porcelain']).out.split('\nworktree ').length > 1)
     return `other worktrees hang on ${ws}`;
   if (!linked && git(ws, ['stash', 'list']).out.trim()) return `${ws} has a stash`;
   // Commits a rebase or reset left behind are only in the reflog, which goes with the folder: they become patches.
   const log = git(ws, ['log', '-g', '--format=%H', 'HEAD']).out.split('\n').filter(Boolean);
-  const left = log.length ? o.remotes.unpushed(ws, [...new Set(log)]) : [];
-  if (typeof left === 'string') return `${ws}: ${left}`;
+  const reflog = log.length ? o.remotes.unpushed(ws, [...new Set(log)]) : [];
+  if (typeof reflog === 'string') return `${ws}: ${reflog}`;
+  const left = reflog.filter((c) => !head.includes(c));
   const s = scan(
     ws,
     (p) => o.hashes.of(p),
     (rel, media) => !media && BUILT.test(rel),
   );
   if ('keep' in s) return `${ws}: ${s.keep}`;
+  const work = status.out.trim() || head.length ? [{ ws, dirty: status.out, refs, commits: head }] : [];
   const files = s.candidates.map((c) => ({ c, from: ws, checkout: ws }));
-  return { files, checkouts: [ws], patches: left.map((commit) => ({ ws, commit })) };
+  return { files, checkouts: [ws], patches: left.map((commit) => ({ ws, commit })), work };
 }
 
 function find(f: Folder, o: Opts): Found | string {
@@ -107,13 +115,14 @@ function find(f: Folder, o: Opts): Found | string {
   if (idle < limit) return `changed ${idle.toFixed(1)} days ago, limit ${limit}`;
   const used = inUse(f.path) ?? mentions(f.path, o.usedIn);
   if (used) return used;
-  const out: Found = { files: [], checkouts: [], patches: [] };
+  const out: Found = { files: [], checkouts: [], patches: [], work: [] };
   for (const ws of w.checkouts) {
     const r = checkoutFiles(ws, o);
     if (typeof r === 'string') return r;
     out.files.push(...r.files);
     out.checkouts.push(ws);
     out.patches.push(...r.patches);
+    out.work.push(...r.work);
   }
   // Its pushed commit is what the program rebuilds the rest from. Without one, every file needs its own proof.
   if (f.rule?.rebuiltBy && out.checkouts.length) return { ...out, files: [] };
@@ -144,9 +153,29 @@ function packed(path: string, o: Opts): string | undefined {
   return pushed ? undefined : 'its commit is not on a known remote';
 }
 
+/** The commits as a bundle, the staged state as a diff, and a note of what the checkout looked like. */
+function saveWork(f: Folder, w: Work, label: string, o: Opts): void {
+  const name = w.ws === f.path ? 'checkout' : w.ws.slice(f.path.length + 1).replaceAll('/', '_');
+  const tips = o.remotes.tips(w.ws);
+  if (w.commits.length && Array.isArray(tips)) o.save.saveBundle(w.ws, label, name, w.refs, tips);
+  const [head, branch, url] = [
+    ['rev-parse', 'HEAD'],
+    ['branch', '--show-current'],
+    ['remote', 'get-url', 'origin'],
+  ].map((a) => git(w.ws, a).out.trim());
+  const note = `remote ${url}\nbranch ${branch || 'none'}\nHEAD ${head}\ncommits not on the remote ${w.commits.length}\n\n${w.dirty}`;
+  o.save.saveText(label, `${name}.status.txt`, w.ws, Buffer.from(note));
+  const staged = git(w.ws, ['diff', '--cached', '--binary', '--full-index']);
+  if (!staged.ok) throw new Error(`git cannot read what is staged in ${w.ws}`);
+  if (secretText(staged.out)) throw new Error(`what is staged in ${w.ws} may hold a key`);
+  if (staged.out) o.save.saveText(label, `${name}.staged.patch`, w.ws, Buffer.from(staged.out));
+}
+
 /** Copy what has no second copy yet; the reason to keep the folder when that is too much or fails. */
 function secure(f: Folder, found: Found, o: Opts): string {
   const missing = found.files.filter((x) => !o.evidence.find(x.c, x.checkout));
+  if (o.missing)
+    for (const x of missing) appendFileSync(o.missing, `${f.path}\t${x.c.bytes}\t${join(x.from, x.c.rel)}\n`);
   const bytes = missing.reduce((n, x) => n + x.c.bytes, 0);
   if (bytes > Math.min(o.maxSave, o.budget)) {
     const big = missing.sort((a, b) => b.c.bytes - a.c.bytes).slice(0, 3);
@@ -158,6 +187,17 @@ function secure(f: Folder, found: Found, o: Opts): string {
     throw new Error(
       `unproven: ${found.patches.length} commit(s) only in its reflog, such as ${found.patches[0]?.commit}`,
     );
+  for (const x of missing) {
+    const why = secret(join(x.from, x.c.rel), x.c.media);
+    if (why) throw new Error(why);
+  }
+  for (const { ws, commit } of [
+    ...found.patches,
+    ...found.work.flatMap((w) => w.commits.map((c) => ({ ws: w.ws, commit: c }))),
+  ]) {
+    const r = git(ws, ['show', '--format=%B', commit]);
+    if (!r.ok || secretText(r.out)) throw new Error(`commit ${commit} in ${ws} may hold a key`);
+  }
   o.budget -= bytes;
   const label = f.rel.replaceAll('/', '_');
   if (o.run) {
@@ -166,8 +206,9 @@ function secure(f: Folder, found: Found, o: Opts): string {
       o.evidence.add(x.c.sha256);
     }
     for (const p of found.patches) o.save.savePatch(p.ws, label, p.commit);
+    for (const w of found.work) saveWork(f, w, label, o);
   }
-  return `rebuildable ${rebuildable(f.path)} MB by pnpm install and pnpm build, files ${found.files.length}, copied first ${missing.length} (${(bytes / 1e6).toFixed(1)} MB), patches ${found.patches.length}`;
+  return `rebuildable ${rebuildable(f.path)} MB by pnpm install and pnpm build, files ${found.files.length}, copied first ${missing.length} (${(bytes / 1e6).toFixed(1)} MB), patches ${found.patches.length}, saved work ${found.work.length}`;
 }
 
 /** MB in node_modules and build output, which go without a second copy because the checkout's tools write them again. */
@@ -184,7 +225,9 @@ function remove(f: Folder, found: Found, o: Opts): void {
   for (const ws of found.checkouts)
     if (lstatSync(join(ws, '.git')).isFile()) {
       const main = Remotes.common(ws) as string;
-      const r = git(main, ['worktree', 'remove', ws]);
+      // Edits are saved and read back by now, so git may drop them; a clean checkout still goes without force.
+      const force = found.work.some((w) => w.ws === ws && w.dirty) ? ['--force'] : [];
+      const r = git(main, ['worktree', 'remove', ...force, ws]);
       if (!r.ok) throw new Error(`git worktree remove: ${r.err.split('\n')[0]}`);
     }
   if (lstatSync(f.path, { throwIfNoEntry: false })) {
@@ -230,6 +273,7 @@ async function main(): Promise<void> {
       'max-save-mb': { type: 'string', default: '200' },
       'max-total-mb': { type: 'string', default: '5000' },
       only: { type: 'string' },
+      missing: { type: 'string' },
       'skip-rule': list,
       'local-remotes': { type: 'boolean', default: false },
     },
@@ -248,6 +292,7 @@ async function main(): Promise<void> {
     libraries: [...v.library, v.saved],
     repos: v.repo,
     usedIn: v['used-in'],
+    missing: v.missing,
     maxSave: Number(v['max-save-mb']) * 1e6,
     budget: Number(v['max-total-mb']) * 1e6,
     evidence,

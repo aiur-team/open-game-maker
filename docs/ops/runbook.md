@@ -1813,15 +1813,17 @@ link, or with a mount under it is refused with a `REFUSED` line.
 #### Folders agents create
 
 Step 9 (`ops/purge/folders.ts`) judges every folder named in `ops/purge/rules.ts`, which gives each an owner and an idle
-limit. It deletes one only when nothing changed in it within the limit, no process, unit or script uses it, its checkouts
-are clean with every commit on the remote as the remote answers now, and every other file is proved: pushed git, a library
-file read again with the same sha256 (`OGM_LIBRARY_LISTS`), a saved copy, or a program that rebuilds it. Up to 200 MB per
-folder and 5 GB per run of unproved files are copied to the saved-files folder and verified first; above that the folder
-stays with the reason `unproven`. `node_modules` beside a
-`package.json` and a checkout's untracked build output need no copy; the log line says how many MB of a folder that is. Logs
-and agent scratch do need one. Worktrees go through `git worktree remove` without force. `--only <file>`
-limits a run to an approved list. A folder in `~/.cache` that no
-rule names is listed as `NORULE` and never deleted: give it a rule. Output: `<date>.folders-<mode>.log`.
+limit. It deletes one only when nothing changed in it within the limit, no process, unit or script uses it, and every file
+is proved: in a commit the remote has as it answers now, in pushed git, a library file read again with the same sha256
+(`OGM_LIBRARY_LISTS`), or a saved copy. `node_modules` beside a `package.json` and a checkout's untracked build output need
+no copy, because `pnpm install` and `pnpm build` write them again; the log says how many MB of a folder that is.
+
+What has no second copy is saved first, up to 200 MB per folder and 5 GB per run, and read back: files, uncommitted edits
+and staged changes under `<saved>/purge-folders-<UTC stamp>/<folder>/`, commits the remote lacks as `commits/*.bundle`
+(restore with `git fetch <bundle> HEAD`), commits only in a reflog as patches. Above the limit, or when a file or commit
+looks like it holds a key (`ops/purge/secrets.ts`), the folder stays with the reason. `--max-save-mb 0` saves nothing and
+keeps all of these. A folder in `~/.cache` that no rule names is listed as `NORULE` and never deleted: give it a rule.
+`--only <file>` limits a run to an approved list. Output: `<date>.folders-<mode>.log`.
 
 It only reports until `OGM_PURGE_FOLDERS=run` is set, after the creator has approved the first week's lists. More settings:
 `OGM_LIBRARY_FOLDERS`, `OGM_LIBRARY_LISTS`, `OGM_PURGE_REPOS` (checkouts whose remotes prove a file),
