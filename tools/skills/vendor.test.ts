@@ -30,6 +30,91 @@ function walk(dir: string): string[] {
 
 const all = walk(vendor);
 const rel = (file: string) => relative(vendor, file);
+/** The vendored skill files: every markdown file inside a skill directory. */
+const skillFiles = all.filter(
+  (f) =>
+    f.endsWith('.md') &&
+    (rel(f).split('/').length > 2 || rel(f) === 'anymachine/SKILL.md' || rel(f) === 'anykit/SKILL.md') &&
+    (!rel(f).startsWith('impeccable/') || f.endsWith('/SKILL.md')),
+);
+const read = (path: string) => readFileSync(join(vendor, path), 'utf8');
+
+function frontMatter(file: string): Record<string, string> {
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, 'utf8'));
+  if (!match) return {};
+  /* A SKILL.md holds the stamp under `metadata`, as the open standard asks; its pages hold it at the top. */
+  const { metadata, ...head } = parse(match[1]) as Record<string, unknown>;
+  const fields = { ...(metadata as Record<string, unknown> | undefined), ...head };
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, String(value)]));
+}
+
+interface Lock {
+  sets: Record<string, { sha: string; license: string; path: keyof typeof SETS }>;
+}
+const lock = JSON.parse(read('skills.lock')) as Lock;
+
+describe('vendored skill sets', () => {
+  it('holds the expected skills per set', () => {
+    const count = (set: string) =>
+      skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && f.endsWith('/SKILL.md')).length;
+    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 5, 2, 0, 1, 1]);
+    expect(existsSync(join(vendor, 'threejs/threejs-react-three-fiber'))).toBe(false);
+  });
+
+  it('gives every file its licence, its pinned source and whether it was modified', () => {
+    for (const file of skillFiles) {
+      const set = rel(file).split('/')[0] as keyof typeof SETS;
+      const meta = frontMatter(file);
+      const pin = Object.entries(lock.sets).find(([, s]) => s.path === set);
+      expect(meta.license, rel(file)).toBe(SETS[set]);
+      expect(meta.source, rel(file)).toMatch(new RegExp(`^${pin?.[0]}@${pin?.[1].sha} \\S+\\.md$`));
+      expect(['true', 'false'], rel(file)).toContain(meta.modified);
+      if (set === 'gamedev') expect(meta.modified, rel(file)).toBe('true');
+    }
+  });
+
+  it('lists every modified file in its set CHANGES.md', () => {
+    for (const set of Object.keys(SETS)) {
+      const changes = read(`${set}/CHANGES.md`);
+      for (const file of skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && frontMatter(f).modified === 'true')) {
+        expect(changes, rel(file)).toContain(`- ${relative(join(vendor, set), file)}:`);
+      }
+    }
+  });
+
+  it('keeps each upstream licence and notice', () => {
+    expect(read('phaser/LICENSE.md')).toContain('Copyright (c) 2026 Richard Davey, Phaser Studio Inc.');
+    expect(read('threejs/LICENSE')).toContain('Copyright (c) 2026 CloudAI-X');
+    expect(read('gamedev/LICENSE')).toContain('Apache License');
+    expect(read('gamedev/NOTICE')).toContain('Copyright 2026 Abhishek Barali');
+    expect(read('sprite-forge/LICENSE')).toContain('Copyright (c) 2026 0x0funky');
+    expect(read('video-to-game/LICENSE')).toContain('Copyright (c) 2026 Lovis Odin');
+    expect(read('anykit/LICENSE')).toContain('Copyright (c) 2026 Apekshik Panigrahi');
+    expect(read('sprite-stacking/LICENSE')).toContain('Copyright (c) 2026 Daniel White');
+    expect(read('impeccable/LICENSE')).toContain('Apache License');
+    expect(read('impeccable/NOTICE')).toContain('pbakaus/impeccable');
+  });
+
+  it('pins each set to a full commit in skills.lock', () => {
+    expect(Object.keys(lock.sets).sort()).toEqual([
+      '0x0funky/agent-sprite-forge',
+      'CloudAI-X/threejs-skills',
+      'apekshik/anykit',
+      'apekshik/anymachine',
+      'danielwh2/sprite-stacking',
+      'gamedev-skills/awesome-gamedev-agent-skills',
+      'lovisdotio/video-to-game',
+      'pbakaus/impeccable',
+      'phaserjs/phaser',
+    ]);
+    for (const set of Object.values(lock.sets)) {
+      expect(set.sha).toMatch(/^[0-9a-f]{40}$/);
+      expect(set.license).toBe(SETS[set.path]);
+      expect(statSync(join(vendor, set.path)).isDirectory()).toBe(true);
+    }
+  });
+});
+
 describe('impeccable worker launcher', () => {
   it('fails without a preinstalled engine and refuses live mode', () => {
     const launcher = join(vendor, 'impeccable/impeccable/scripts/impeccable');
