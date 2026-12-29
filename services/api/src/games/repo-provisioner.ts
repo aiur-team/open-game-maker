@@ -1,4 +1,4 @@
-import { gameFolder } from '@ogm/contracts';
+import { gameFolder, ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { RepoProvisioner } from '../app/registry.js';
 
@@ -32,8 +32,8 @@ export class NullRepoProvisioner implements RepoProvisioner {
   }
 }
 
-// A game is a folder in the instance repository, so provisioning adds `games/<slug>/` on a branch and merges it as the
-// bot — the commit service creates no repository and needs no per-creator GitHub account.
+// Provisioning adds `games/<slug>/` to the instance repository and merges it as the bot, or, with `ownRepository`, the
+// commit service makes the game a private repository. Neither needs a per-creator GitHub account.
 export class GitHubRateLimitError extends Error {}
 export class ProvisioningOutcomeUnknownError extends Error {}
 // The commit service answered and refused; its status and error code tell a retry apart from a missing permission.
@@ -79,6 +79,7 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
           slug: game.slug,
           visibility: game.visibility,
           templateRef: this.#templateRef,
+          ...(game.ownRepository ? { ownRepository: true } : {}),
         }),
         // A new vendored core set can require downloading its archives and resolving the lockfile before merge.
         signal: AbortSignal.timeout(180_000),
@@ -90,6 +91,7 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
       ok?: boolean;
       error?: unknown;
       sha?: unknown;
+      repository?: { owner?: unknown; name?: unknown };
       verdict?: { reasons?: { detail?: string }[] };
     } | null;
     if (result?.ok === false && result.verdict?.reasons?.some((reason) => reason.detail === 'github rate limited')) {
@@ -103,12 +105,14 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
     if (typeof result.sha !== 'string' || !/^[0-9a-f]{40}$/.test(result.sha)) {
       throw new ProvisioningOutcomeUnknownError('commit service returned an invalid create commit');
     }
-    const { owner, name } = this.#instanceRepo;
+    const { owner, name } = game.ownRepository ? (result.repository ?? {}) : this.#instanceRepo;
+    if (typeof owner !== 'string' || typeof name !== 'string')
+      throw new ProvisioningOutcomeUnknownError('commit service returned no game repository');
     return {
       owner,
       repo: name,
       url: `https://github.com/${owner}/${name}`,
-      path: gameFolder(game.slug),
+      path: game.ownRepository ? ROOT_GAME_PATH : gameFolder(game.slug),
       sha: result.sha,
     };
   }

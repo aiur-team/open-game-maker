@@ -2224,6 +2224,10 @@
             "sha"
           ],
           "additionalProperties": false
+        },
+        "ownRepository": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -2232,6 +2236,28 @@
         "slug",
         "templateRef",
         "visibility"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "archive_game_repository"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "archived"
       ],
       "additionalProperties": false
     },

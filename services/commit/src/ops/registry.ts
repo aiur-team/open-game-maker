@@ -4,8 +4,10 @@ import { GitHubRateLimitError } from '../github-request.js';
 import { refused } from '../result.js';
 import type { CommitOp, CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
+import { archiveGameRepository } from './archive-game-repository.js';
 import { createBranch } from './create-branch.js';
 import { createGame } from './create-game.js';
+import { createGameRepository } from './create-game-repository.js';
 import { fileIssue } from './file-issue.js';
 import { foldDesign } from './fold-design.js';
 import { lockSlotAssets } from './lock-slot-assets.js';
@@ -23,7 +25,9 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
       case 'lock_slot_assets':
         return await lockSlotAssets(op, context);
       case 'create_game':
-        return await createGame(op, context);
+        return op.ownRepository ? await createGameRepository(op, context) : await createGame(op, context);
+      case 'archive_game_repository':
+        return await archiveGameRepository(op, context);
       case 'fold_design':
         return await foldDesign(op, context);
       case 'release':
