@@ -1,3 +1,5 @@
+import { onDrawnFrame } from '../three/drawn-frame.js';
+
 type Frame = { at: number; image: ImageBitmap };
 type OnFrame = (callback: () => void) => () => void;
 type Snapshot = () => Promise<ImageBitmap | undefined>;
@@ -23,6 +25,11 @@ export function onPageFrame(callback: () => void): () => void {
     cancelAnimationFrame(request);
     drawn.disconnect();
   };
+}
+
+/** The frames to take a report's picture from: the page's for a game with its own engine, else those the SDK draws. */
+export function reportFrames(runtime: Parameters<typeof onDrawnFrame>[0], ownLoop = false): OnFrame {
+  return ownLoop ? onPageFrame : (callback) => onDrawnFrame(runtime, callback);
 }
 
 /**
