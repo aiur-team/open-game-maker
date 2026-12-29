@@ -49,6 +49,7 @@ it.each([
   ['POST', '/api/v1/voice/dictation-token'],
   ['GET', '/api/v1/admin/mail/:id'],
   ['PATCH', '/api/v1/me/devices/:deviceId'],
+  ['POST', '/api/v1/push/subscriptions'],
 ])('never opens %s %s', (method, path) => {
   expect(agentRule(method, path)).toBe('never');
 });

@@ -73,12 +73,16 @@ export function waitingSignIn(db: Db, userCode: string, nowMs = Date.now()): Age
   );
 }
 
-/** False when it is too late. */
+/** The agent then has the full time again to fetch its credential. False when it is too late. */
 export function approveSignIn(db: Db, userCode: string, userId: string, nowMs = Date.now()): boolean {
   return (
     db
       .update(schema.agentSignIns)
-      .set({ userId, approvedAt: new Date(nowMs).toISOString() })
+      .set({
+        userId,
+        approvedAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(nowMs + AGENT_SIGN_IN_TTL_SEC * 1000).toISOString(),
+      })
       .where(waiting(userCode, nowMs))
       .run().changes === 1
   );

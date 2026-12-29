@@ -87,6 +87,16 @@ describe('signing an agent in', () => {
 });
 
 describe('the limits of signing in', () => {
+  it('leaves the agent time to fetch what was approved in the last minute', async () => {
+    const { start, approve, poll } = await agentFixture();
+    const pass = clock();
+    const { userCode, deviceCode } = await start();
+    pass(9.9 * MINUTE);
+    expect((await approve(userCode)).status).toBe(204);
+    pass(MINUTE);
+    expect((await poll(deviceCode)).status).toBe(200);
+  });
+
   it('slows an agent down that asks too often', async () => {
     const { start, poll } = await agentFixture();
     const pass = clock();

@@ -95,6 +95,16 @@ describe('whose rights an agent has', () => {
     expect((await send(`/games/${OTHERS_GAME}`, headers)).status).toBe(200);
   });
 
+  it('leaves the word that an input fault may pass to the instance owner in person', async () => {
+    const { agent, deps, send, user } = await agentFixture();
+    deps.config.instanceOwnerId = user.id;
+    const { headers } = await agent();
+    const override = (who: Record<string, string>) =>
+      send(`/games/${GAME}/builds/none/input-override`, who, { reason: 'Checked by hand' });
+    expect(await errorOf(await override(user.headers))).toEqual([404, 'build_not_found']);
+    expect(await errorOf(await override(headers))).toEqual([403, 'not_allowed']);
+  });
+
   it('writes the agent’s name with each thing it does in the log, and nothing of an agent for its owner', async () => {
     const { agent, deps, send, user } = await agentFixture();
     const { agentId, headers } = await agent();

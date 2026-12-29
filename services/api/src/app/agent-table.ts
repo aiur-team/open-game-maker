@@ -1,6 +1,7 @@
 /**
  * Closed to every agent (#4691): the host's own routes, and the account itself, which stays with the person: signing in,
- * passkeys and sessions, pairing, approving and ending agents, voice tokens, and the outbox that holds sign-in links.
+ * passkeys and sessions, pairing, approving and ending agents, voice tokens, the outbox that holds sign-in links, and push
+ * subscriptions, which would go on after the agent ends.
  */
 export const neverForAgents: readonly string[] = [
   '/internal/',
@@ -13,6 +14,7 @@ export const neverForAgents: readonly string[] = [
   '/api/v1/agents/',
   '/api/v1/me/agents',
   '/api/v1/voice/',
+  '/api/v1/push/subscriptions',
   '/api/v1/admin/mail',
 ];
 
@@ -284,7 +286,6 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/notifications': 'GET',
   '/api/v1/notifications/:id/read': 'POST',
   '/api/v1/notifications/stream': 'GET',
-  '/api/v1/push/subscriptions': 'POST DELETE',
   '/api/v1/push/vapid-public-key': 'GET',
   '/api/v1/reports': 'POST GET',
   '/api/v1/reports/:id': 'GET',
