@@ -319,7 +319,7 @@ describe('gm skills search and show', () => {
   it('fails loud when nothing matches', async () => {
     const result = await gm(['skills', 'search', 'zzzqqq'], {});
     expect(result.code).toBe(1);
-    expect(result.err).toEqual(['no skill matches zzzqqq']);
+    expect(result.err).toEqual(['nothing matches zzzqqq']);
   });
 
   it('prints a skill with the role labels that inline it', async () => {
@@ -343,7 +343,7 @@ describe('gm skills search and show', () => {
       '---\nname: gm-only-here\ndescription: >\n  Use when the lighthouse\n  needs a beam.\n---\n# Here\n',
     );
     const result = await gm(['skills', 'search', 'lighthouse'], { cwd: root });
-    expect(result.out).toEqual(['gm-only-here  Use when the lighthouse needs a beam.']);
+    expect(result.out).toEqual(['gm-only-here  skill  Use when the lighthouse needs a beam.']);
     expect((await gm(['skills', 'search', 'blender'], { cwd: root })).code).toBe(1);
   });
 });

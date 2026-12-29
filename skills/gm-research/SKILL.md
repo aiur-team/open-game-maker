@@ -37,6 +37,8 @@ Never start from a list of titles you remember. Build the sample fresh each time
 5. **Ask the creator.** Show the shortlist with media and ask what they enjoy in each (`gm-design-review`,
    non-blocking, with your recommendation).
 
+To name what a game does, and find others that do it: `gm skills search --kind mechanic <words>`.
+
 References inform mechanics, feel, pacing and intent only. Never copy a game's assets, names, characters, levels or
 iconic look; the build uses owned packs and original design.
 
