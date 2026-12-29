@@ -4,6 +4,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 import { clipScores } from '../../maps/clip.js';
 import {
+  collapseVariations,
   FLOWS,
   GRIDS,
   SCALES,
@@ -40,6 +41,11 @@ export const command: GmCommand = {
     flow: { type: 'string', multiple: true, help: `layout flow (${FLOWS.join(', ')})` },
     tilesets: { type: 'boolean', default: false, help: 'only tilesets a map can be drawn with' },
     maps: { type: 'boolean', default: false, help: 'only map layouts' },
+    variations: {
+      type: 'boolean',
+      default: false,
+      help: 'list every look of a layout (day, night, snow), not only the best',
+    },
   },
   async run(ctx, args, flags) {
     const root = requireAssetsRoot(ctx);
@@ -82,14 +88,15 @@ export const command: GmCommand = {
         ctx.home,
       );
       if (scores === null || scores.size === 0) ctx.err('CLIP search unavailable; ranking by indexed text only');
-      else
+      else {
+        // A map without an embedding is unknown, not unlike the query: it gets the average.
+        const average = [...scores.values()].reduce((sum, value) => sum + value, 0) / scores.size;
         for (const match of matched) {
           const semantic = scores.get(match.row.id);
-          if (semantic !== undefined) {
-            match.semantic = semantic;
-            match.score += (semantic + 1) * 1.5;
-          }
+          if (semantic !== undefined) match.semantic = semantic;
+          match.score += ((semantic ?? average) + 1) * 1.5;
         }
+      }
     }
     matched.sort(
       (a, b) =>
@@ -97,21 +104,23 @@ export const command: GmCommand = {
         Number(b.semantic !== undefined) - Number(a.semantic !== undefined) ||
         (a.row.id < b.row.id ? -1 : 1),
     );
-    const shown = matched.slice(0, ctx.limit);
-    for (const { row } of shown) {
+    const answers =
+      flags.variations === true ? matched.map((match) => ({ ...match, others: 0 })) : collapseVariations(matched);
+    const shown = answers.slice(0, ctx.limit);
+    for (const { row, others } of shown) {
       if (ctx.json) {
-        const result = { ...row };
+        const result = { ...row, ...(others > 0 ? { other_variations: others } : {}) };
         delete result.search_text;
         printJson(ctx, result);
-      } else ctx.out(layoutLine(row));
+      } else ctx.out(layoutLine(row) + (others > 0 ? `  +${others} variations` : ''));
     }
     if (shown.length === 0 && !ctx.json) ctx.err('no matches');
     if (!ctx.json)
       ctx.err(
         facetLine(
           shown.length,
-          matched.length,
-          matched.map(({ row }) => row),
+          answers.length,
+          answers.map(({ row }) => row),
         ),
       );
     ctx.emit('maps.search', { args, rows: matched.length, built: index.built });
