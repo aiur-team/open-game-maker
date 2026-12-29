@@ -248,6 +248,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,
@@ -490,6 +491,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,
@@ -669,6 +671,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,

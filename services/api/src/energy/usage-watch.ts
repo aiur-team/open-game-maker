@@ -68,9 +68,10 @@ export function usageWatchReadings(path: string, now: Date): ProviderReading[] |
   });
 }
 
-export type HostReadingsDeps = Omit<ProviderReadingsDeps, 'elevenLabsKey' | 'falCapUsd'> & {
+export type HostReadingsDeps = Omit<ProviderReadingsDeps, 'elevenLabsKey' | 'openRouterKey' | 'falCapUsd'> & {
   usageWatch?: string;
   voiceEnvFile: string;
+  openRouterEnvFile: string;
 };
 
 // The API's provider readings. While the usage watch has readings, Codex and Claude come from it and aiur is never
@@ -80,6 +81,7 @@ export function hostProviderReadings(deps: HostReadingsDeps): ProviderReadings {
   const base = {
     ...deps,
     elevenLabsKey: () => envFileValue(deps.voiceEnvFile, 'ELEVENLABS_API_KEY'),
+    openRouterKey: () => envFileValue(deps.openRouterEnvFile, 'OPENROUTER_API_KEY'),
     falCapUsd: FAL_CAP_USD,
   };
   const aiur = providerReadings(base);

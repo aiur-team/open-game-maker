@@ -11,6 +11,17 @@ export const energyView = {
     { service: 'voice', usedPercent: null },
     { service: 'images', usedPercent: null },
   ],
+  sources: [
+    {
+      id: 'claude:week',
+      label: 'Claude',
+      usedPercent: 80,
+      resetsAt: null,
+      basis: 'reported',
+      observedAt: null,
+      stale: false,
+    },
+  ],
 };
 
 // From game select the menu opens Resources for all games (#3050).

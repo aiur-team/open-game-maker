@@ -56,40 +56,6 @@
           ],
           "additionalProperties": false
         },
-        "edits": {
-          "type": "object",
-          "properties": {
-            "limit": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "remaining": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "limit",
-            "remaining"
-          ],
-          "additionalProperties": false
-        },
         "resetsAt": {
           "type": "string",
           "format": "date-time",
@@ -98,7 +64,6 @@
       },
       "required": [
         "newGames",
-        "edits",
         "resetsAt"
       ],
       "additionalProperties": false

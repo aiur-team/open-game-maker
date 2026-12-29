@@ -66,6 +66,8 @@ export const apiEnvSpec = {
   },
   // The voice host's env file; Energy reads its ElevenLabs key to show the character quota.
   OGM_VOICE_ENV_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'voice-host.env') },
+  // The env file the mock broker reads its OpenRouter key from; Energy reads the key's spend and limit with it.
+  OGM_OPENROUTER_ENV_FILE: { kind: 'path', default: join(homedir(), '.aiur', '.env') },
   OGM_VAPID_SUBJECT: { kind: 'string' },
   OGM_VOICE_TOKEN_SECRET: { kind: 'secret', required: false },
   OGM_VOICE_WS_URL: { kind: 'string', required: false },
