@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildIndex, writeIndex } from '@ogm/asset-cards';
@@ -15,6 +15,7 @@ import { checkout, cleanupSceneRoots, setup } from '../scenes-fixture.js';
 
 const LIBRARY = fileURLToPath(new URL('../../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
+const FILE = 'Models/GLB format/character-orc.glb';
 const agent = { id: 'agt_01JF0000000000000000000000' };
 
 afterEach(cleanupSceneRoots);
@@ -22,6 +23,8 @@ afterEach(cleanupSceneRoots);
 /** A game whose lock says `locked` of a library asset, while the library's collection says `status` and `rights`. */
 async function read(options: {
   id?: string;
+  /** The file in the pack that the lock names; the orc's own file unless a case names another. */
+  path?: string;
   locked: string;
   library?: string;
   status?: string;
@@ -40,9 +43,10 @@ async function read(options: {
     rights.redistribution = options.library ?? rights.redistribution;
   writeFileSync(card, JSON.stringify(collection));
   await writeIndex(assetsRoot, await buildIndex(assetsRoot));
-  const extracted = join(assetsRoot, 'packs/kenney-mini-dungeon/2.0/extracted');
-  mkdirSync(extracted, { recursive: true });
-  writeFileSync(join(extracted, 'orc.glb'), 'orc');
+  const path = options.path ?? FILE;
+  const file = join(assetsRoot, 'packs/kenney-mini-dungeon/2.0/extracted', path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, 'orc');
 
   const { root, game } = checkout();
   const lockFile = join(game, 'assets.lock.json');
@@ -50,7 +54,7 @@ async function read(options: {
   const sha256 = createHash('sha256').update('orc').digest('hex');
   const rights = { uses: ['in-game'], audience: 'private', redistribution: options.locked, attribution: null };
   const id = options.id ?? ORC;
-  lock.assets = [{ id, path: 'orc.glb', source: 'library', sha256, license: 'x', rights, added: '2026-11-01' }];
+  lock.assets = [{ id, path, source: 'library', sha256, license: 'x', rights, added: '2026-11-01' }];
   writeFileSync(lockFile, JSON.stringify(lock));
   const deps = setup(root);
   setOriginalsSetting(deps.db, options.setting);
@@ -64,7 +68,7 @@ async function read(options: {
   }));
   const app = createApp(deps);
   app.route(prefix, sceneryRoutes(assetsRoot));
-  const response = await app.request(`/api/v1/games/${ids.game}/scenery/assets/0/${sha256}/orc.glb`);
+  const response = await app.request(`/api/v1/games/${ids.game}/scenery/assets/0/${sha256}/${encodeURI(path)}`);
   return [response.status, response.ok ? await response.text() : ((await response.json()) as { error: string }).error];
 }
 
@@ -79,8 +83,14 @@ describe('a library original in the editor', { timeout: 60_000 }, () => {
     const refused = [403, 'asset_original_restricted'];
     expect(await read({ locked: 'free', library: 'in-build', setting: 'licence', by: 'agent' })).toEqual(refused);
     expect(await read({ locked: 'in-build', library: 'free', setting: 'licence', by: 'agent' })).toEqual(refused);
+  });
+
+  it('is closed when the lock names a file that is not the asset’s own, or an asset the library does not know', async () => {
     const id = 't1:kenney-mini-dungeon/not-in-the-library@2.0';
-    expect(await read({ id, locked: 'free', setting: 'licence', by: 'agent' })).toEqual(refused);
+    for (const lie of [{ path: 'Models/GLB format/another.glb' }, { id }, { id, status: 'quarantined' }])
+      for (const setting of ['licence', 'members'] as const)
+        for (const by of ['person', 'agent'] as const)
+          expect(await read({ ...lie, locked: 'free', setting, by })).toEqual([403, 'asset_closed']);
   });
 
   it('is there for a person with either setting, and for an agent when the licence or the setting lets it', async () => {

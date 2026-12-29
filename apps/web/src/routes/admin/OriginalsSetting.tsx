@@ -27,7 +27,10 @@ export function OriginalsSetting() {
         disabled={save.isPending}
         onChange={(event) => save.mutate(event.target.checked ? 'members' : 'licence')}
       />
-      <p>When off, only files whose licence lets them be passed on can be downloaded.</p>
+      <p>
+        When off, agents and downloads get only files whose licence lets them be passed on. The editor and the catalogue
+        still show makers the others.
+      </p>
       {save.isError && <p role="alert">Change could not be saved. Try again.</p>}
     </GlassPane>
   );
