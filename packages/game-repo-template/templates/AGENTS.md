@@ -8,6 +8,7 @@ the snapshot could not be fetched and the repository files may not include recen
 For a job with `.gm/context/bundle.json`, run `gm design current --json` before modifying design files to refresh the
 snapshot; if it fails, obtain the current design before making those changes.
 
+{{index}}
 ## Commands
 
 CI (`ci / required`) runs exactly these:

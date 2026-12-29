@@ -4,6 +4,8 @@ export { derivativeFailures, derivativeSourceIds, rightsEscalate, type Derivativ
 
 export { renderDaemonFiles, sparsePaths, type DaemonFiles, type DaemonFilesContext } from './daemon-files.js';
 export { renderInstanceTemplate, type InstanceTemplate } from './instance.js';
+export type { PinnedManifest } from './core-pin.js';
+export { AGENTS_INDEX, CLAUDE_MD, renderOwnGame, type OwnGame } from './own-game.js';
 export { renderMovedGame, type MovedGame } from './moved-game.js';
 export { DAEMON_LABEL_SUFFIXES, LABELS, isDaemonLabel, STATE_SUFFIXES, type TemplateLabel } from './labels.js';
 export {

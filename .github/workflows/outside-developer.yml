@@ -1,0 +1,38 @@
+name: outside developer
+
+# The way in for people without a studio: install gm.tgz on a machine with only Node and git, make a game, play it.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/outside-developer.yml'
+      - '.github/scripts/clean-machine.sh'
+      - 'packages/**'
+      - 'services/commit/**'
+      - 'skills/**'
+      - 'templates/**'
+      - 'preferences/**'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outside-developer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-machine:
+    name: clean machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter '@ogm/gm-cli...' run build
+      - run: node packages/core-release/dist/bin.js files --root . --out release
+      - run: .github/scripts/clean-machine.sh release 3d 2d multiplayer

@@ -34,9 +34,9 @@ async function gmLines(gm: GmRun, argv: string[]): Promise<string[]> {
   return lines;
 }
 
-/** Command names and summaries listed by `gm help`. */
+/** Command names and summaries listed by `gm help` and `gm help studio`. */
 export async function gmCommands(gm: GmRun): Promise<{ name: string; summary: string }[]> {
-  return (await gmLines(gm, ['help']))
+  return [...(await gmLines(gm, ['help'])), ...(await gmLines(gm, ['help', 'studio']))]
     .map((line) => /^ {2}(\S.*?) {2,}(.*)$/.exec(line))
     .filter((match): match is RegExpExecArray => match !== null)
     .map(([, name = '', summary = '']) => ({ name, summary }));

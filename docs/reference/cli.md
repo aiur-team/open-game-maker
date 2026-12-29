@@ -1,7 +1,17 @@
 # `gm` command reference
 
-`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the installed command
-list and `gm help <command>` for flags.
+`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the commands a
+developer uses, `gm help studio` for the rest, and `gm help <command>` for flags.
+
+## Start a game on your own machine
+
+```text
+gm start [<folder>] [--engine 3d|2d|multiplayer]
+```
+
+For a developer without a studio. It needs the [released `gm`](../ops/core-packages.md#the-install-file-works-before-npm-does),
+which carries the packages a game installs. It makes the game as a repository of its own, or opens the one that is there,
+installs the skills and prints the next steps. `gm help` lists what such a developer uses; `gm help studio` lists the rest.
 
 ## Initialize an instance repository
 
@@ -22,7 +32,7 @@ gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id> [--
 
 Run the command inside an initialized instance repository. It creates `games/<slug>/`, gives the game a unique
 `@game/<slug>` workspace package name, copies the scaffold-only engine template, records the creation choices in
-`gm.lock.json` and writes `AGENTS.md`. Skills are supplied by the platform to workers. It does not install
+`gm.lock.json` and writes `AGENTS.md` and a `CLAUDE.md` that imports it. Skills are supplied by the platform to workers. It does not install
 packages or add game entities. Install afterward from the instance repository with `pnpm install --offline`; that
 refreshes the instance `pnpm-lock.yaml`, so commit the result because CI installs with `--frozen-lockfile`.
 
