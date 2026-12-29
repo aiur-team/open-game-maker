@@ -13,6 +13,9 @@ import type {
 
 import { ResourcesScreen } from './ResourcesScreen';
 
+const account = vi.hoisted(() => ({ role: 'none' as 'admin' | 'none' }));
+vi.mock('../../lib/api/capability', () => ({ useCapability: () => ({ data: { platformRole: account.role } }) }));
+
 const period = {
   startsAt: '2026-12-14T08:00:00.000Z',
   resetsAt: '2026-12-21T08:00:00.000Z',
@@ -136,6 +139,7 @@ function LocationProbe() {
 type Context = Parameters<typeof ResourcesScreen>[0];
 
 function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>, energy: EnergyView = view) {
+  account.role = shown === 'admin' ? 'admin' : 'none';
   const props: Context = typeof shown === 'string' ? { context: shown } : shown;
   const replies: Record<string, unknown> = {
     '/energy': energy,
@@ -162,12 +166,12 @@ describe('Resources by context (#3050)', () => {
   it('opens from game select with the shared cards and every game, then one game split into its tasks', async () => {
     open('games');
     expect(screen.getByText('All games')).toBeVisible();
-    // The cards carry % left, the reset and its period from the reading that sets the figure.
-    const minerals = await screen.findByRole('region', { name: 'Minerals' });
-    expect(minerals).toHaveTextContent('62%left');
-    expect(minerals).toHaveTextContent('Weekly');
-    expect(minerals).toHaveTextContent(/Resets .*17/);
-    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent('40%left');
+    // One card combines Minerals and Gas, and gives each one's share, reset and period.
+    const both = await screen.findByRole('region', { name: 'Minerals and Gas' });
+    expect(both).toHaveTextContent('51%left');
+    expect(both).toHaveTextContent(/Minerals 62% · resets .*17.* · Weekly/);
+    expect(both).toHaveTextContent('Gas 40%');
+    expect(both).not.toHaveTextContent('$');
 
     const row = await screen.findByRole('button', { name: /Goblin Cellar/ });
     expect(row).toHaveTextContent('1 working · 1 shipped');
@@ -199,7 +203,7 @@ describe('Resources by context (#3050)', () => {
     open({ context: 'editor', game: { id: 'g_cellar', title: 'Goblin Cellar' }, back });
     expect(await screen.findByText('This game, this period')).toBeVisible();
     expect(screen.getByText('Goblin Cellar')).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Minerals' })).toHaveTextContent('62%left');
+    expect(screen.getByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('Minerals 62%');
     expect(screen.getByText('This game, this period').parentElement).toHaveTextContent('17.7%');
     expect(screen.getByRole('region', { name: 'Working now' })).toHaveTextContent('Torch light flicker');
     expect(screen.queryByText('Dusk Helm')).toBeNull();
@@ -214,7 +218,7 @@ describe('Resources by context (#3050)', () => {
     const fiveHour = { ...view.sources![0]!, id: 'claude:five_hour', usedPercent: 90 };
     open('games', { ...view, sources: [fiveHour, ...view.sources!] });
     // The card shows the tightest window; the rows are this week's use, so they follow the weekly 38%.
-    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('10%left');
+    expect(await screen.findByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('Minerals 10%');
     expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
   });
 
@@ -222,7 +226,7 @@ describe('Resources by context (#3050)', () => {
     const legacy: Partial<EnergyView> = { ...view };
     delete legacy.sources;
     open('games', legacy as EnergyView);
-    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('—');
+    expect(await screen.findByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('—');
     expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toBeVisible();
   });
 
@@ -230,7 +234,7 @@ describe('Resources by context (#3050)', () => {
     open('admin');
     expect(screen.getByText('Admin · all players')).toBeVisible();
     // Admins see the Gas ledger's dollars under its card; members never fetch them.
-    expect(await screen.findByText('$2.00 of $5.00 left')).toBeVisible();
+    expect(await screen.findByText(/\$2\.00 of \$5\.00 left/)).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: /Kevin/ }));
     const kevin = screen.getByRole('region', { name: 'Kevin' });
     expect(within(kevin).getByText('Games, this period')).toBeVisible();

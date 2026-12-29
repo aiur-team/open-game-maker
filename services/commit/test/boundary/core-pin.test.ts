@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import { BoundaryChecker } from '../../src/boundary/checker.js';
+import { runBoundaryPoll, SeenPullHeads } from '../../src/boundary/poller.js';
 import { withVerifiedPins } from '../../src/boundary/vendored-pins.js';
 import { checkLocalBoundary } from '../../src/boundary/local.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
@@ -369,5 +370,78 @@ it('refuses a vendored core in a service write, which carries no host evidence',
     code: 'rights',
     path: 'vendor/core.json',
     detail: 'the vendored core was not verified by the host',
+  });
+});
+
+describe('a core update opened before the host recorded that core', () => {
+  /** One service watching one open pull request; GitHub shows the check that was posted last. */
+  function watched(
+    game: Game,
+    base: string,
+    posted: { conclusion: string; output: { title: string; summary: string; text: string } }[],
+  ) {
+    const { headSha, request: read, calls } = committedPullRequest(game.checkout, base, 'HEAD');
+    const request = (async (route: string, parameters: Record<string, unknown>) => {
+      if (route.endsWith('/pulls')) return { data: [{ number: 1, draft: false, head: { sha: headSha } }] };
+      if (route.startsWith('GET') && route.endsWith('/check-runs'))
+        return {
+          data: { check_runs: posted.slice(-1).map((run) => ({ ...run, name: 'ogm/boundary', status: 'completed' })) },
+        };
+      if (route.startsWith('POST') && route.endsWith('/check-runs')) posted.push(parameters as never);
+      return read(route, parameters);
+    }) as typeof read;
+    const services = game.services(request);
+    const checker = new BoundaryChecker(services);
+    const seen = new SeenPullHeads();
+    const log = vi.fn();
+    const active = [{ gameId: 'g_alpha', owner: 'owner', name: 'repo', visibility: 'private' as const, path: '' }];
+    const poll = async () => {
+      await runBoundaryPoll({
+        api: { activeRepositories: async () => active },
+        app: services.app,
+        check: (checked) => checker.check(checked),
+        log,
+        seen,
+      });
+      expect(log).not.toHaveBeenCalled();
+    };
+    return { poll, calls };
+  }
+
+  it('is refused with that reason first, and passes by itself once the host has the record', async () => {
+    const game = standalone('overlay');
+    const base = game.commit();
+    game.install(core);
+    const posted: Parameters<typeof watched>[2] = [];
+    const { poll, calls } = watched(game, base, posted);
+    await poll();
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ conclusion: 'failure', output: { title: expect.stringMatching(/^Waiting/u) } });
+    expect(posted[0]!.output.summary.split('\n')[0]).toContain('gm games core-pin');
+
+    const spent = calls.length;
+    await poll();
+    expect([posted.length, calls.length]).toEqual([1, spent]);
+
+    game.record(core);
+    await poll();
+    await poll();
+    expect(posted.map(({ conclusion }) => conclusion)).toEqual(['failure', 'success']);
+  });
+
+  it('stays refused when its archives differ from the recorded build', async () => {
+    const game = standalone('overlay');
+    const base = game.commit();
+    game.install(core);
+    game.write(sdk.path, oneByteOff(sdk.content));
+    game.commit();
+    const posted: Parameters<typeof watched>[2] = [];
+    const { poll } = watched(game, base, posted);
+    await poll();
+    game.record(core);
+    await poll();
+    await poll();
+    expect(posted.map(({ conclusion }) => conclusion)).toEqual(['failure', 'failure']);
+    expect(posted[1]!.output.text).toMatch(/does not match the host build/u);
   });
 });

@@ -445,12 +445,12 @@ steps:
         check: curl --fail --silent http://127.0.0.1:40401/healthz
         cites: [services/voice-host/README.md, .env.example]
       - kind: run
-        text: Set the reset zone and, if needed, a daily cost cap. Adjust interim weekly job limits per user in the admin page after sign-in.
+        text: Set the reset zone and, if needed, a daily cost cap. Adjust the weekly new-game limit per user in the admin page after sign-in.
         command: |-
           # Set OGM_RESET_ZONE_DEFAULT in api.env. Optionally set OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD to enforce a daily cap.
           systemctl --user restart ogm-api
         writes: [~/.config/ogm/env/api.env]
-        check: /admin/users shows interim weekly job limits after sign-in
+        check: /admin/users shows weekly new-game limits after sign-in
         cites: [.env.example, docs/ops/runbook.md]
       - kind: hand
         text: Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof.

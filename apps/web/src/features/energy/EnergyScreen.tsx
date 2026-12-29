@@ -5,7 +5,17 @@ import { GlassPane, GlassProgress, GlassRow, GlassSegmented } from '../../compon
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
 import { SettingsPage } from '../../routes/settings/SettingsPage';
 import { useEnergy, useSetPreference } from './api';
-import { isEstimatedRemaining, remainingPercent, resourceReadings, type Resource } from './resource-readings';
+import { useResourceDollars } from './resource-dollars';
+import {
+  BOTH,
+  bindingReading,
+  combinedReading,
+  isEstimatedRemaining,
+  providerReadings,
+  RESOURCE_NAMES,
+  resourceReadings,
+  type Resource,
+} from './resource-readings';
 import './energy.css';
 
 const PREFERENCES: { value: EnergyPreference; label: string }[] = [
@@ -16,10 +26,11 @@ const PREFERENCES: { value: EnergyPreference; label: string }[] = [
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-/** What is left to build with: the two balances, this week's jobs, the paid services and how hard to spend. */
+/** What is left to build with: Minerals and Gas together, this week's new games, the paid services and how hard to spend. */
 export function EnergyScreen() {
   const energy = useEnergy();
   const setPreference = useSetPreference();
+  const dollars = useResourceDollars();
   const view = energy.data;
 
   return (
@@ -35,35 +46,34 @@ export function EnergyScreen() {
       ) : view ? (
         <>
           <div className="settings-column">
-            <div className="resource-tiles">
-              <Balance resource="minerals" view={view} />
-              <Balance resource="gas" view={view} />
-            </div>
+            <Balance view={view} gasDollars={dollars.gas} />
             {view.weeklyJobs && (
               <div className="settings-group">
-                <Jobs label="New games" icon="plus" jobs={view.weeklyJobs} kind="newGames" />
-                <Jobs label="Edits" icon="edit" jobs={view.weeklyJobs} kind="edits" />
+                <NewGames jobs={view.weeklyJobs} />
               </div>
             )}
           </div>
           <div className="settings-column">
             <div className="settings-group">
-              {view.services.map(({ service, usedPercent }) => {
-                const name = service === 'voice' ? 'Voice' : 'Images';
-                const left = usedPercent === null ? null : Math.round(100 - usedPercent);
-                return (
-                  <GlassRow className="settings-row" key={service}>
-                    <span className={`settings-icon resource-icon-${service}`}>
-                      <Icon name={service === 'voice' ? 'mic' : 'layers'} />
-                    </span>
-                    <span className="settings-grow">
-                      {name}
-                      {left !== null && <GlassProgress label={`${name} remaining`} value={left} />}
-                    </span>
-                    <span className="resource-amount">{left === null ? 'Unknown' : `${left}%`}</span>
-                  </GlassRow>
-                );
-              })}
+              {view.services.map(({ service, usedPercent }) => (
+                <Service
+                  key={service}
+                  id={service}
+                  name={service === 'voice' ? 'Voice' : 'Images'}
+                  icon={service === 'voice' ? 'mic' : 'layers'}
+                  left={usedPercent === null ? null : Math.round(100 - usedPercent)}
+                />
+              ))}
+              {providerReadings(view.sources).map(({ id, name, left }) => (
+                <Service
+                  key={id}
+                  id={id}
+                  name={name}
+                  icon={id === 'openrouter' ? 'agent' : 'mic'}
+                  left={left}
+                  dollars={id === 'openrouter' ? dollars.openrouter : null}
+                />
+              ))}
             </div>
             <GlassRow className="settings-row resource-quality">
               Build quality
@@ -82,50 +92,83 @@ export function EnergyScreen() {
   );
 }
 
-function Balance({ resource, view }: { resource: Resource; view: EnergyView }) {
-  const name = resource === 'minerals' ? 'Minerals' : 'Gas';
-  const readings = resourceReadings(view.sources ?? [], resource);
-  const left = remainingPercent(readings);
-  // The reset belongs to the reading that sets the figure.
-  const resets = readings.find((source) => left !== null && Math.round(100 - (source.usedPercent ?? 0)) === left);
-  const detail = [
-    resets?.resetsAt ? `resets ${day(resets.resetsAt)}` : '',
-    isEstimatedRemaining(readings, left) ? 'estimate' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+function Service({
+  id,
+  name,
+  icon,
+  left,
+  dollars = null,
+}: {
+  id: string;
+  name: string;
+  icon: string;
+  left: number | null;
+  dollars?: string | null;
+}) {
   return (
-    <GlassPane role="region" className="resource-tile" aria-label={name}>
-      <span className="resource-tile-name">
-        <img src={`/resources/${resource}.svg`} width="28" height="28" alt="" />
+    <GlassRow className="settings-row">
+      <span className={`settings-icon resource-icon-${id}`}>
+        <Icon name={icon} />
+      </span>
+      <span className="settings-grow">
         {name}
+        {left !== null && <GlassProgress label={`${name} remaining`} value={left} />}
+        {dollars && <small>{dollars}</small>}
+      </span>
+      <span className="resource-amount">{left === null ? 'Unknown' : `${left}%`}</span>
+    </GlassRow>
+  );
+}
+
+function Balance({ view, gasDollars }: { view: EnergyView; gasDollars: string | null }) {
+  const { minerals, gas, left, known } = combinedReading(view.sources);
+  return (
+    <GlassPane role="region" className="resource-tile" aria-label={BOTH}>
+      <span className="resource-tile-name">
+        <img src="/resources/minerals.svg" width="28" height="28" alt="" />
+        <img src="/resources/gas.svg" width="28" height="28" alt="" />
+        {BOTH}
       </span>
       <strong>{left === null ? 'Unknown' : `${left}%`}</strong>
-      {left !== null && <GlassProgress label={`${name} remaining`} value={left} tone={resource} />}
-      {detail && <small>{detail}</small>}
+      {left !== null && <GlassProgress label={`${known} remaining`} value={left} tone="combined" />}
+      {left !== null && <Share resource="minerals" view={view} left={minerals} />}
+      {left !== null && <Share resource="gas" view={view} left={gas} dollars={gasDollars} />}
     </GlassPane>
   );
 }
 
-function Jobs({
-  label,
-  icon,
-  jobs,
-  kind,
+/** One resource's part of the combined figure, with the reset of the reading that sets it. */
+function Share({
+  resource,
+  view,
+  left,
+  dollars = null,
 }: {
-  label: string;
-  icon: string;
-  jobs: NonNullable<EnergyView['weeklyJobs']>;
-  kind: 'newGames' | 'edits';
+  resource: Resource;
+  view: EnergyView;
+  left: number | null;
+  dollars?: string | null;
 }) {
-  const { limit, remaining } = jobs[kind];
+  const readings = resourceReadings(view.sources ?? [], resource);
+  const resetsAt = bindingReading(readings, left)?.resetsAt;
+  const detail = [
+    `${RESOURCE_NAMES[resource]} ${left === null ? 'unknown' : `${left}%`}`,
+    resetsAt ? `resets ${day(resetsAt)}` : '',
+    isEstimatedRemaining(readings, left) ? 'estimate' : '',
+    dollars ?? '',
+  ];
+  return <small>{detail.filter(Boolean).join(' · ')}</small>;
+}
+
+function NewGames({ jobs }: { jobs: NonNullable<EnergyView['weeklyJobs']> }) {
+  const { limit, remaining } = jobs.newGames;
   return (
     <GlassRow className="settings-row">
-      <span className={`settings-icon resource-icon-${kind}`}>
-        <Icon name={icon} />
+      <span className="settings-icon resource-icon-newGames">
+        <Icon name="plus" />
       </span>
       <span className="settings-grow">
-        {label}
+        New games
         {limit !== null && <small>resets {day(jobs.resetsAt)}</small>}
       </span>
       <span className="resource-amount">{limit === null ? 'Unlimited' : `${remaining} / ${limit}`}</span>

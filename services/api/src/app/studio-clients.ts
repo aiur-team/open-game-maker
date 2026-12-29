@@ -68,6 +68,7 @@ export function connectStudio(deps: AppDeps, env: StudioEnv) {
   deps.registry.energyReadings = hostProviderReadings({
     aiur: coreAiur,
     voiceEnvFile: env.OGM_VOICE_ENV_FILE,
+    openRouterEnvFile: env.OGM_OPENROUTER_ENV_FILE,
     falLedger: env.OGM_FAL_LEDGER,
   });
   deps.registry.energyNetlifyLog = env.OGM_NETLIFY_DEPLOY_LOG;

@@ -122,7 +122,7 @@ describe('planner child admission', () => {
     deps.sqlite.close();
   });
 
-  it('admits a New Game child when the tester has no edit quota', async () => {
+  it('admits a New Game child when the tester has no new games left', async () => {
     const deps = worked();
     const date = new Date();
     const user = {
@@ -138,16 +138,16 @@ describe('planner child admission', () => {
       .insert(schema.allowedUsers)
       .values({ email: user.email, role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
       .run();
-    deps.db.insert(schema.weeklyJobBudgets).values({ email: user.email.toLowerCase(), newGames: 2, edits: 0 }).run();
+    deps.db.insert(schema.weeklyJobBudgets).values({ email: user.email.toLowerCase(), newGames: 0 }).run();
     insertJob(deps, { id: parentId, kind: 'new_game', state: 'running', aiurIssueNumber: 42 });
     const result = await admitPlannerChild(deps, parentId, child, BASE);
     expect(result.jobId).toBeTruthy();
     deps.db
       .update(schema.weeklyJobBudgets)
-      .set({ edits: 3 })
+      .set({ newGames: 3 })
       .where(eq(schema.weeklyJobBudgets.email, user.email.toLowerCase()))
       .run();
-    expect(weeklyJobs(deps.db, ids.creator, new Date(), deps.config.resetZoneDefault).remaining.edits).toBe(3);
+    expect(weeklyJobs(deps.db, ids.creator, new Date(), deps.config.resetZoneDefault).remaining.newGames).toBe(3);
     deps.sqlite.close();
   });
 

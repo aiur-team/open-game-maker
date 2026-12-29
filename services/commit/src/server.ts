@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 
 import type { AuditEntry, AuditWriter } from './audit.js';
+import { gameIdOf, repoNameFor } from './audit-target.js';
 import type { ActiveRepository } from './boundary/api-client.js';
 import type { BoundaryCheck } from './boundary/poller.js';
 import { registerInstallationRoutes } from './auth/installation-routes.js';
@@ -33,22 +34,9 @@ type ServerDependencies = {
   };
 };
 
-function gameIdOf(op: CommitOp): string {
-  if (op.kind === 'file_issue') return op.gameId ?? 'platform';
-  return op.gameId;
-}
-
 function describeFailure(error: unknown): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   return text.length > 500 ? `${text.slice(0, 500)}…` : text;
-}
-
-async function repoNameFor(op: CommitOp, context: OperationContext): Promise<string> {
-  if (op.kind === 'file_issue' && op.gameId === undefined) {
-    return `${context.platformIssueRepo.owner}/${context.platformIssueRepo.name}`;
-  }
-  const repo = await context.repos.resolve(gameIdOf(op));
-  return `${repo.owner}/${repo.name}`;
 }
 
 function memoizedRepos(source: RepositoryResolver): RepositoryResolver {
@@ -190,7 +178,7 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
         at: (dependencies.now ?? (() => new Date()))().toISOString(),
         op: parsed.data.kind,
         gameId: gameIdOf(parsed.data),
-        repo: await repoNameFor(parsed.data, operationContext).catch(() => 'unresolved'),
+        repo: await repoNameFor(parsed.data, operationContext, result).catch(() => 'unresolved'),
         result: failure === undefined ? (result?.ok === true ? 'allowed' : 'refused') : 'error',
         ...(result?.ok === true ? { sha: result.sha } : {}),
         ...(result?.ok === false ? { verdict: result.verdict } : {}),

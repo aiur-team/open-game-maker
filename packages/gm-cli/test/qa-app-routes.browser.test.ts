@@ -13,8 +13,7 @@ const requests: Record<AppRoute, string[]> = {
 };
 const content: Record<AppRoute, string> = {
   activity: '<main class="activity-content"><div class="ogm-glass-empty-state">Nothing running</div></main>',
-  energy:
-    '<main><div role="region" aria-label="Minerals">Minerals</div><div role="region" aria-label="Gas">Gas</div></main>',
+  energy: '<main><div role="region" aria-label="Minerals and Gas">Minerals and Gas</div></main>',
   review: '<main class="review-screen-body"><p class="review-screen-state" role="status">No reviews</p></main>',
 };
 const paths: Record<AppRoute, string> = {
@@ -209,7 +208,7 @@ describe('the post-deploy screen checks', () => {
   });
   it.each([
     ['activity', '.activity-table-ticket'],
-    ['energy', '[aria-label="Minerals"]'],
+    ['energy', '[aria-label^="Minerals"]'],
     ['review', '.review-deck'],
   ] as const)('does not pass a blank %s screen, and names the content it waited for', async (screen, wanted) => {
     const [failure, ...others] = await run(screen, 'blank');
