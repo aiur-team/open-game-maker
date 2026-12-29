@@ -5,20 +5,40 @@ import { ScreenshotTimeout } from './still';
 
 export const FRAME = '.game-frame iframe';
 /* What the app draws over the game moves by itself (a notice leaves, a stick springs back), so it is no answer. */
-const HIDE_APP = '.ogm-glass-toast, [data-action], [data-stick], [data-ogm-stick-zone] { opacity: 0 !important; }';
+const APP = '.ogm-glass-toast, [data-action], [data-stick], [data-ogm-stick-zone]';
 
-/** Average brightness per cell. `reader` is a page of its own, so measuring takes no time from the game. */
+/**
+ * Average brightness per cell. `reader` is a page of its own, so measuring takes no time from the game. A cell under the
+ * app's controls is NaN, which no comparison counts as changed. Hiding them with a stylesheet for each picture instead
+ * made headless WebKit (WPE) lose the page within minutes in a heavy game, every time; without it, about half the time.
+ */
 export async function sampleGrid(page: Page, reader: Page, screenshotTimeout: number): Promise<Grid> {
+  const covered = await page.evaluate(
+    ({ frame, app }) => {
+      const game = document.querySelector(frame)?.getBoundingClientRect();
+      if (!game) return [];
+      return [...document.querySelectorAll(app)]
+        .map((element) => element.getBoundingClientRect())
+        .filter(({ width, height }) => width > 0 && height > 0)
+        .map(({ left, top, right, bottom }) => ({
+          left: left - game.left,
+          top: top - game.top,
+          right: right - game.left,
+          bottom: bottom - game.top,
+        }));
+    },
+    { frame: FRAME, app: APP },
+  );
   const png = await page
     .locator(FRAME)
-    .screenshot({ scale: 'css', timeout: screenshotTimeout, style: HIDE_APP })
+    .screenshot({ scale: 'css', timeout: screenshotTimeout })
     .catch((error: unknown) => {
       if (error instanceof errors.TimeoutError)
         throw new ScreenshotTimeout(`screenshot timed out after ${screenshotTimeout / 1000} seconds`);
       throw error;
     });
   return reader.evaluate(
-    async ({ image, cellPx }) => {
+    async ({ image, cellPx, covered }) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
       const { width, height } = bitmap;
       const context = new OffscreenCanvas(width, height).getContext('2d') as OffscreenCanvasRenderingContext2D;
@@ -34,8 +54,14 @@ export async function sampleGrid(page: Page, reader: Page, screenshotTimeout: nu
           sums[cell]! += 0.2126 * data[at]! + 0.7152 * data[at + 1]! + 0.0722 * data[at + 2]!;
           counts[cell]! += 1;
         }
-      return sums.map((sum, cell) => sum / counts[cell]!);
+      const under = (cell: number) => {
+        const [left, top] = [(cell % columns) * cellPx, Math.floor(cell / columns) * cellPx];
+        return covered.some(
+          (box) => left < box.right && left + cellPx > box.left && top < box.bottom && top + cellPx > box.top,
+        );
+      };
+      return sums.map((sum, cell) => (under(cell) ? Number.NaN : sum / counts[cell]!));
     },
-    { image: png.toString('base64'), cellPx: CELL_PX },
+    { image: png.toString('base64'), cellPx: CELL_PX, covered },
   );
 }

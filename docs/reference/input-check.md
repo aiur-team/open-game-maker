@@ -25,6 +25,12 @@ round may be as short as four seconds; then one control has to answer in four ro
 
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing.
 
+Whether a press changed the game is judged from photographs of the game's frame. The squares under the app's own controls
+and notices do not count, as those move by themselves. The page is never changed to take a photograph.
+
+Headless WebKit on the tablet case can still lose the page after a few minutes in a heavy game. That ends the case as
+inconclusive ("the browser crashed"), never as a pass: run it again.
+
 Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
 core). `--out` holds a picture of the title, the
 started game, and the moment it failed.
