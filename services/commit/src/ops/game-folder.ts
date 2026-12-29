@@ -67,3 +67,10 @@ export async function gameFolderExists(options: {
   const { entries } = await readGameFolder(options);
   return entries.length > 0;
 }
+
+/** The files that differ between two states of a game's folder. */
+export function changedPaths(before: FolderEntry[], after: FolderEntry[]): string[] {
+  const facts = (entries: FolderEntry[]) => new Map(entries.map(({ path, mode, sha }) => [path, `${mode} ${sha}`]));
+  const [from, to] = [facts(before), facts(after)];
+  return [...new Set([...from.keys(), ...to.keys()])].filter((path) => from.get(path) !== to.get(path)).sort();
+}

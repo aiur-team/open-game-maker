@@ -32,7 +32,11 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   const ask = async (method: string, path: string, fixture: string, mocks: Record<string, unknown> = {}) => {
     const answers: unknown[] = [];
     const route = {
-      request: () => ({ method: () => method, postDataJSON: () => ({}) }),
+      request: () => ({
+        method: () => method,
+        headers: () => ({ 'x-ogm-expected-user-id': 'u1' }),
+        postDataJSON: () => ({}),
+      }),
       fetch: async ({ url }: { url: string }) => url,
       fulfill: async (answer: unknown) => void answers.push(answer),
     } as unknown as Route;
@@ -43,6 +47,12 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   const id = '61ce756c37a2d33cfa09b46f8efab54c';
   expect(await ask('GET', `/blobs/sha256/${id}${id}`, 'activity')).toEqual({
     response: `http://127.0.0.1/_blob/${id}`,
+  });
+  expect(await ask('GET', `/api/catalog/blobs/${id}${id}`, 'allowed-assets')).toEqual({
+    response: `http://127.0.0.1/_blob/${id}`,
+  });
+  expect(await ask('GET', '/api/v1/source', 'source', { '/api/v1/source': {} })).toMatchObject({
+    headers: { 'x-ogm-user-id': 'u1' },
   });
   expect(await ask('PUT', '/api/v1/draft', 'review', { 'POST /api/v1/draft': { saved: true } })).toEqual({
     status: 200,

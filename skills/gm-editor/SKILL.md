@@ -1,6 +1,6 @@
 ---
 name: gm-editor
-description: Entry skill of the editor chat and voice-edit agent. Load for any creator request about an existing game (a look, a scene, a feel note, a bug, a sound, a rule): keep it one narrow ticket, list its decisions, classify it in one line, and route it to the skills that own the rules.
+description: Entry skill of the editor chat and voice-edit agent. Load for any creator request about an existing game (a look, a scene, a feel note, a bug, a sound, a rule). Keep it one narrow ticket, list its decisions, classify it in one line, and route it to the skills that own the rules.
 ---
 
 # Editor agent

@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/phaser-core/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/phaser-core/SKILL.md
+  modified: "true"
 name: phaser-core
 description: >
   Set up and debug a Phaser 4 game: the Game config, the Scene lifecycle

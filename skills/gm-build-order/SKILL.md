@@ -1,6 +1,6 @@
 ---
 name: gm-build-order
-description: Use for '/gm-build-order', "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order: the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
+description: Use for '/gm-build-order', "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order, with the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
 ---
 
 # gm-build-order

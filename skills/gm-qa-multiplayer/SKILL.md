@@ -1,6 +1,6 @@
 ---
 name: gm-qa-multiplayer
-description: Play and verify a real two-account multiplayer match, including crossed game state and a side-by-side recording.
+description: Load when a multiplayer game or change needs proof. Play and verify a real two-account multiplayer match, including crossed game state and a side-by-side recording.
 ---
 
 # Multiplayer match QA

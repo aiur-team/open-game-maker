@@ -1,6 +1,6 @@
 ---
 name: gm-qa-reach
-description: Play a built game in the app shell with the keyboard alone, then touch alone, to find screens where no input does anything.
+description: Load when a screen, menu or control changed. Play a built game in the app shell with the keyboard alone, then touch alone, to find screens where no input does anything.
 ---
 
 # Can the game be played with the keyboard alone, and with touch alone?
