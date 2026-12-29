@@ -36,6 +36,14 @@ export function userHasOwnerRights(db: Db, game: Owned, userId: string): boolean
   return game.ownerId === userId || (accountRoleForUser(db, userId) === 'admin' && !isQaUser(db, userId));
 }
 
+/** Whether a stored account may edit the game as the allow list and its access list stand now: an Edit grant counts for a maker. */
+export function userMayEdit(db: Db, game: Owned & { id: string }, userId: string): boolean {
+  return (
+    userHasOwnerRights(db, game, userId) ||
+    (accountRoleForUser(db, userId) === 'maker' && getGameAccess(db, game.id, userId) === 'edit')
+  );
+}
+
 /**
  * Who is told that a game's reviews wait: its owner, and the instance owner while they are an administrator, because
  * only they can answer a review Command. Other administrators find the cards without a notification for every game.

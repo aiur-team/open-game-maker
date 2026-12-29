@@ -89,7 +89,7 @@ function earlierRepairs(deps: AdmissionDeps, input: RepairInput, key: string): n
     .all().length;
 }
 
-// Whoever files or approves the report (the owner or an administrator) pays, inside their own allowance; a refusal never spends.
+// Whoever files or approves the report (the owner, an editor or an administrator) pays, inside their own allowance; a refusal never spends.
 // A signature gets at most REPAIR_ATTEMPTS repair jobs; after that the report is stored for the owner.
 export async function admitRepair(deps: AdmissionDeps, input: RepairInput): Promise<RepairOutcome> {
   const idempotencyKey = input.previousJobId
