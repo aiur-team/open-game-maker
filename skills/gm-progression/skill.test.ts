@@ -58,4 +58,13 @@ describe('gm-progression skill', () => {
     for (const owner of ['`gm-game-feel`', '`gm-combat`', '`gm-playtest`', '`gm-qa`']) expect(text).toContain(owner);
     expect(text).not.toMatch(/maxHitStopMs|maxTrauma|hurtbox \d|wind-up \d/i);
   });
+
+  it('owns the health-bias numbers and sends the low-health screen to its owner', () => {
+    const difficulty = readFileSync(join(ROOT, 'references/difficulty.md'), 'utf8');
+    expect(difficulty).not.toMatch(/numbers live\s+in `gm-combat`/);
+    expect(difficulty).toContain('gm docs pattern last-stand-grace');
+    const row = readFileSync(join(ROOT, 'references/pacing.md'), 'utf8').match(/^\| low health .*$/m)?.[0];
+    expect(row).toContain('`gm-ui-hud`');
+    expect(row).not.toContain('`gm-game-feel`');
+  });
 });

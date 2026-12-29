@@ -17,7 +17,7 @@ import {
 } from './parity-design.js';
 import { blobType } from './parity-design-blobs.js';
 import { answerFixture } from './parity-app-answer.js';
-import { appMocks, arriveAt, fixtureFrame, fixtureHead } from './parity-app-fixtures.js';
+import { appMocks, arriveAt, fixtureFrame, fixtureHead, openTab } from './parity-app-fixtures.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -171,7 +171,7 @@ export async function captureApp(
       errors.add('app websocket blocked');
       socket.close();
     });
-    const page = await context.newPage();
+    const page = await openTab(context, fixture);
     const pending: Promise<void>[] = [];
     const finishRequests = trackAppRequests(page, errors, fixtureFrame(fixture));
     page.on('pageerror', (error) => errors.add(`app error: ${error.message}`));

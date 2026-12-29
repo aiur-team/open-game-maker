@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import type { JobPlan, Reservation } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, notInArray, type SQL } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
@@ -37,6 +37,23 @@ export function hasPendingOperatorRelease(db: Db, scope: SQL): boolean {
       )
       .get() !== undefined
   );
+}
+
+/** Refuses while an operator publish or its release is open for the games in `scope`. */
+export function refuseWhilePublishing(db: Db, scope: SQL): void {
+  const publishing = db
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
+    .where(
+      and(
+        scope,
+        eq(schema.jobs.creatorId, PUBLISH_ACTOR),
+        notInArray(schema.jobs.state, ['done', 'failed', 'cancelled']),
+      ),
+    )
+    .get();
+  if (publishing || hasPendingOperatorRelease(db, scope)) throw new HttpError(409, 'publish_binding_in_use');
 }
 
 export type PublishResult =
