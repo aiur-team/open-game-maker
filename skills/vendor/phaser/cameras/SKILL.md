@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/cameras/SKILL.md
-modified: false
+metadata:
+  source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/cameras/SKILL.md
+  modified: "false"
 name: cameras
 description: "Use this skill when working with cameras in Phaser 4. Covers camera effects (shake, fade, flash, pan, zoom), following sprites, scroll, bounds, viewports, multiple cameras, and minimap. Triggers on: camera, viewport, scroll, zoom, follow, shake, fade."
 ---

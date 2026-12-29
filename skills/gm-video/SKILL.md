@@ -1,6 +1,6 @@
 ---
 name: gm-video
-description: Render a short deterministic video locally from HTML, CSS, and rights-cleared media.
+description: Load when a title card, trailer beat or motion graphic is needed. Render a short deterministic video locally from HTML, CSS, and rights-cleared media.
 ---
 
 # Game Maker video

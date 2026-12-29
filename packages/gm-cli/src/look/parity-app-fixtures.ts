@@ -3,6 +3,8 @@ import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 import { ADMIN_FIXTURES } from './parity-app-admin.js';
+import { ASSET_FIXTURES } from './parity-app-assets.js';
+import { LIBRARY_FIXTURES } from './parity-app-library.js';
 import { WORK_FIXTURES } from './parity-app-work.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -14,6 +16,8 @@ const FIXTURES: Record<string, AppFixture> = {
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,
   ...ADMIN_FIXTURES,
+  ...LIBRARY_FIXTURES,
+  ...ASSET_FIXTURES,
 };
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
@@ -168,6 +172,8 @@ export function fixtureHead(fixture: string): string {
 
 /** What the game's frame shows; a screen without a game asks for none. */
 export const fixtureFrame = (fixture: string): string | undefined => fixtureOf(fixture)?.frame;
+
+export const fixtureLocale = (fixture: string): string => fixtureOf(fixture)?.locale ?? 'en-US';
 
 /** A new tab whose session storage is filled before the app starts. */
 export async function openTab(context: { newPage(): Promise<Page> }, fixture: string): Promise<Page> {

@@ -76,7 +76,10 @@ the one index of every skill; `gm-design-loop` and roles.md link to it rather th
 owner and others link to it (hit feedback: gm-game-feel; damage indicator and low-health screen: gm-ui-hud; sound
 recipes: gm-audio; frame budget and pools: gm-performance; generation rights: gm-asset-variants Generation).
 `.claude/skills/<gm-*>` entries are symlinks into `skills/`, except the Executor-only skills (`gm-asset-intake`,
-`gm-pack-scout`, `gm-pack-watch`) and the `gm-verify` redirect. `gm-pack-watch` is the weekly owned-pack and
+`gm-pack-scout`, `gm-pack-watch`). Claude Code looks there; Codex looks in `.agents/skills`,
+which is a link to the same folder, so a new skill needs one link: `ln -s ../../skills/<name> .claude/skills/<name>`.
+`tools/skills/standard.test.ts` fails without it, and for a skill that leaves the open
+[Agent Skills standard](https://agentskills.io/specification). `gm-pack-watch` is the weekly owned-pack and
 owned-artist watch: its run keeps state in `~/.local/state/ogm/pack-watch/` and hands its review cards to a
 `build-lane:assets` ticket; `ogm-pack-watch.timer` (ops/systemd, Mondays 15:00Z) runs it through `ops/bin/ogm-pack-watch`
 (a fresh headless Codex agent, Claude if Codex fails; no report raises an attention line).

@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-playtesting/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-playtesting/SKILL.md
+  modified: "false"
 name: gamedev-craft-playtesting
 description: "Set up reproducible playtests, debug controls, safe feedback reports or area-level drop-off analysis for a game build."
 ---

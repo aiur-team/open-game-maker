@@ -32,7 +32,11 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   const ask = async (method: string, path: string, fixture: string, mocks: Record<string, unknown> = {}) => {
     const answers: unknown[] = [];
     const route = {
-      request: () => ({ method: () => method, postDataJSON: () => ({}) }),
+      request: () => ({
+        method: () => method,
+        headers: () => ({ 'x-ogm-expected-user-id': 'u1' }),
+        postDataJSON: () => ({}),
+      }),
       fetch: async ({ url }: { url: string }) => url,
       fulfill: async (answer: unknown) => void answers.push(answer),
     } as unknown as Route;
@@ -44,6 +48,12 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   expect(await ask('GET', `/blobs/sha256/${id}${id}`, 'activity')).toEqual({
     response: `http://127.0.0.1/_blob/${id}`,
   });
+  expect(await ask('GET', `/api/catalog/blobs/${id}${id}`, 'allowed-assets')).toEqual({
+    response: `http://127.0.0.1/_blob/${id}`,
+  });
+  expect(await ask('GET', '/api/v1/source', 'source', { '/api/v1/source': {} })).toMatchObject({
+    headers: { 'x-ogm-user-id': 'u1' },
+  });
   expect(await ask('PUT', '/api/v1/draft', 'review', { 'POST /api/v1/draft': { saved: true } })).toEqual({
     status: 200,
     json: { saved: true },
@@ -52,6 +62,11 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   expect(await ask('GET', '/api/v1/admin/mail?unopened=1', 'admin-mail', mail)).toMatchObject({ json: 'unopened' });
   expect(await ask('GET', '/api/v1/admin/mail?page=2', 'admin-mail', mail)).toMatchObject({ json: 'all' });
   expect(await ask('GET', '/town/index.html', 'title')).toMatchObject({ status: 200, contentType: 'text/html' });
+  const file = { '/api/catalog/media/file': new Uint8Array([1, 2]) };
+  expect(await ask('GET', '/api/catalog/media/file', 'asset-model', file)).toEqual({
+    status: 200,
+    body: Buffer.from([1, 2]),
+  });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });
   expect([...errors]).toEqual(['unmocked app request: /api/v1/draft']);

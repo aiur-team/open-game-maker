@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-encounters/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-encounters/SKILL.md
+  modified: "false"
 name: gamedev-craft-encounters
 description: "Design or rebalance enemy packs, bosses and timed hazards when attacks feel unfair, encounters end before enemies act or patterns force long waits."
 ---
