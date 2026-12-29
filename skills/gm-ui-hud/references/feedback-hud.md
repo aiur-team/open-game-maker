@@ -2,8 +2,9 @@
 
 On-screen feedback for hits, danger, pickups and upgrades. This file is the one home of what the HUD draws: the
 damage arc, low-health screen treatment, banners, floating numbers and the combo counter. Feel (hit-stop, flash on
-the struck sprite, knockback, shake, coyote time, buffers) is gm-game-feel's; combat fairness (low-health grace,
-telegraphs) is gm-combat's; heartbeat, low-pass and ducking are gm-audio's; particles and sparks are gm-vfx's.
+the struck sprite, knockback, shake, coyote time, buffers) is gm-game-feel's; low-health grace is
+gm-progression's; telegraphs are gm-combat's; heartbeat, low-pass and ducking are gm-audio's;
+particles and sparks are gm-vfx's.
 Add only feedback the scope names ("No obvious extras"); these are patterns and starting values, not features.
 
 Values below are starting points from shipped games; put them in `src/tunables.ts`, pick from the range by the brief's

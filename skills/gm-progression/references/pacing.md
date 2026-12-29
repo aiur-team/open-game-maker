@@ -56,7 +56,7 @@ Progression decides when pressure rises and falls; other skills render it. Fire 
 | build up | ambience thickens, spawns at screen edge | `gm-audio`, `gm-combat` |
 | peak | music layer or drum layer added at combo or intensity thresholds | `gm-audio`, `gm-game-feel` |
 | hit taken | edge indicator on the side it came from, brief low-pass | `gm-ui-hud`, `gm-audio` |
-| low health | desaturate and heartbeat, removed when health recovers | `gm-game-feel` |
+| low health | desaturate and heartbeat, removed when health recovers | `gm-ui-hud` (screen), `gm-audio` (heartbeat) |
 | breather | layers drop out, pickups drift in, no new threats | `gm-audio` |
 | reward | effect on the spot plus a small corner banner | `gm-ui-hud`, `gm-vfx` |
 

@@ -30,8 +30,9 @@ Expose the dial the creator would recognise as one control (`gm-editor-tuning`) 
 
 ## Safety nets
 
-The combat-facing models (hidden rank, opt-in god mode, encounter assist, last sliver, mercy) and their numbers live
-in `gm-combat` `references/player-bias.md`; the cards are `adaptive-assist` and `last-stand-grace`. Beyond combat:
+The numbers for hidden rank and encounter assist are in `gm docs pattern adaptive-assist`, those for the last sliver and
+mercy in `gm docs pattern last-stand-grace`. Hitbox bias and first-shot misses are in `gm-combat`
+`references/player-bias.md`. Beyond combat:
 
 - **Perceived odds:** players expect stated odds to favour them. Sid Meier (GDC 2010, "The Psychology of Game
   Design") changed Civilization Revolution's combat after players with 3:1 odds felt cheated by a loss. Shown
