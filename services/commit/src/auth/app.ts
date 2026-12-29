@@ -7,7 +7,7 @@ import { withSafeGitHubRequests } from '../github-request.js';
 import type { AuthenticatedGitHub, GitHubApp, GitHubIdentity, GitHubInstallations, GitHubRequest } from '../types.js';
 import { installationLookups } from './installation-lookup.js';
 import { installationRequests } from './installation-token.js';
-import { installationForUser, type Installation } from './installation-user.js';
+import { installationForUser, userTokenFor, type Installation } from './installation-user.js';
 import { readPrivateKey } from './private-key.js';
 
 type Clock = () => number;
@@ -48,7 +48,13 @@ export type GitHubAppConfig = {
   log?: (entry: Record<string, unknown>) => void;
 };
 
-export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubApp & GitHubInstallations> {
+export async function createGitHubApp(config: GitHubAppConfig): Promise<
+  GitHubApp &
+    GitHubInstallations & {
+      /** For git itself, as the App: a push brings a history, which the REST API can't. */
+      gitToken(owner: string): Promise<string>;
+    }
+> {
   const privateKey = await readPrivateKey(config.privateKeyPath);
   const cooldown = { until: 0 };
   const installationCooldowns = new Map<number, { until: number }>();
@@ -82,7 +88,11 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     cooldown,
   );
   const installations = new Map<string, CachedInstallation>();
-  const installationRequest = installationRequests({ auth, fetch: boundedFetch, now });
+  const { requests: installationRequest, token: installationToken } = installationRequests({
+    auth,
+    fetch: boundedFetch,
+    now,
+  });
   let identityValue: GitHubIdentity | undefined;
 
   async function installationFor(owner: string, signal?: AbortSignal): Promise<CachedInstallation> {
@@ -113,25 +123,6 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     return resolved;
   }
 
-  /*
-   * A user access token minted from the code GitHub appended to the App's setup URL. The code is single use and
-   * short lived, so a second exchange for the same code answers an `error` field rather than a token.
-   */
-  async function userTokenFor(code: string): Promise<string | null> {
-    if (oauth === null) throw new GitHubOAuthNotConfiguredError();
-    const response = await boundedFetch('https://github.com/login/oauth/access_token', {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ client_id: oauth.clientId, client_secret: oauth.clientSecret, code }),
-    });
-    if (!response.ok) throw new Error(`GitHub OAuth code exchange failed (${response.status})`);
-    const body = (await response.json().catch(() => null)) as { access_token?: unknown; error?: unknown } | null;
-    if (typeof body?.access_token === 'string' && body.access_token.length > 0) return body.access_token;
-    // A spent or forged code is a refusal, not an outage: GitHub answers with an `error` field, never a 5xx.
-    if (typeof body?.error === 'string') return null;
-    throw new Error('GitHub OAuth code exchange returned no token');
-  }
-
   return {
     async forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub> {
       const installation = await installationFor(owner, signal);
@@ -146,6 +137,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
         request: withSafeGitHubRequests(request, undefined, undefined, config.log, installationCooldown),
       };
     },
+    gitToken: async (owner) => installationToken((await installationFor(owner)).id),
     async identity(): Promise<GitHubIdentity> {
       if (identityValue !== undefined) return identityValue;
       const response = await appRequest<{ slug: string }>('GET /app');
@@ -164,7 +156,8 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
      * Knowing an installation id proves nothing on its own, so a creator cannot claim someone else's account.
      */
     async installationLoginForUser(installationId: number, code: string): Promise<string | null> {
-      const token = await userTokenFor(code);
+      if (oauth === null) throw new GitHubOAuthNotConfiguredError();
+      const token = await userTokenFor(boundedFetch, oauth, code);
       if (token === null) return null;
       const installation = await installationForUser(boundedFetch, token, installationId);
       const login = installation?.account?.login;

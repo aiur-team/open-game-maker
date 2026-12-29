@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { newGameAssets } from './parity-app-new-assets.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -92,6 +93,7 @@ const talk: Partial<AppFixture> = {
 
 /** The steps of New Game that have a board, except Genre (compared with pictures) and Logo (its own file). */
 export const NEW_GAME_FIXTURES: Record<string, AppFixture> = {
+  ...newGameAssets(LOOKS),
   'new-game-vibe': step('.new-game-head', { vibe: { picks: ['cozy', 'epic'] } }, picked('Cozy', 'Epic')),
   'new-game-look': step('.new-game-head', { family: { picks: ['isometric-2d'] } }, picked('Isometric')),
   'new-game-world': step('.new-game-head', { world: { picks: ['dungeon', 'forest'] } }, picked('Dungeon', 'Forest')),

@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { planFixtures } from './parity-app-plan.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -239,6 +240,7 @@ const signedOut = {
 
 /** The title, an invite, and what happens to a game: its versions, its questions and the work on it. */
 export const WORK_FIXTURES: Record<string, AppFixture> = {
+  ...planFixtures(activity),
   versions: {
     head: 'button[aria-label="Dusk Helm settings"]',
     post: {},
@@ -252,6 +254,10 @@ export const WORK_FIXTURES: Record<string, AppFixture> = {
       const live = page.locator('.mf-versions-list .mf-version', { hasText: 'v3.0.0' });
       await live.locator('button').first().click(timeout);
       await page.getByText('Added the boss arena').waitFor(timeout);
+      // On a low screen the click scrolls the window; the boards show its top.
+      await page.locator('.mf-versions-window').evaluate((panel) => {
+        for (const box of [panel, ...panel.querySelectorAll('*')]) box.scrollTop = 0;
+      });
       await rest(page);
     },
   },

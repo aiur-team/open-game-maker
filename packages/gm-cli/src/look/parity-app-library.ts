@@ -113,14 +113,20 @@ const games = [
   played('restore', 'RestoreBound', '69e3afe35eab1b5605d85af54f18df5c', share(5.1, 5), working(1), 1),
   played('dusk', 'Dusk Helm', 'c06c61714c81b8dc8a6611767731baa6', share(4.2, 24.5), [], 2),
 ];
+const spentOn: [string, number, number][] = [
+  ['Goblin Cellar', 12.2, 16],
+  ['Dusk Helm', 4.2, 24.5],
+  ['Blobs VS Blocks', 6, 4],
+  ['RestoreBound', 5.1, 2.5],
+];
 const spender = (id: string, name: string, amounts: object, counts: number[]) => ({
   id,
   name,
   ...amounts,
   games: counts.map((count, index) => ({
     id: `${id}${index}`,
-    title: 'A game',
-    ...share(1, 1),
+    title: spentOn[index]![0],
+    ...share(spentOn[index]![1], spentOn[index]![2]),
     active: [],
     previous: shipped(count),
   })),

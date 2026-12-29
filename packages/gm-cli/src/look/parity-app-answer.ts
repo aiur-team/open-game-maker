@@ -1,3 +1,4 @@
+import { BoardPicture } from './parity-app-logo.js';
 import { fixtureFrame, fixtureStream, mockJson } from './parity-app-fixtures.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -17,6 +18,11 @@ export async function answerFixture(
   const request = route.request();
   const method = request.method();
   const frame = fixtureFrame(fixture);
+  if (frame && pathname.startsWith('/frame-bootstrap/docs/')) {
+    const app = new URL(request.frame().page().url()).origin;
+    await route.fulfill({ response: await route.fetch({ url: app + pathname.slice('/frame-bootstrap'.length) }) });
+    return true;
+  }
   if (frame && (pathname.startsWith('/frame-bootstrap/') || pathname === '/town/index.html')) {
     await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
     return true;
@@ -35,14 +41,13 @@ export async function answerFixture(
     await route.fulfill({ status: 204 });
   } else if (pathname === '/api/v1/notifications/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
-  } else if (pathname.startsWith('/api/v1/artifacts/media/') && typeof mocks[pathname] === 'string') {
-    /* A picture of the game's build, which the mock names among the boards' own. */
-    await route.fulfill({ response: await route.fetch({ url: `${url.origin}${mocks[pathname]}` }) });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
     /* Some screens take an answer only for the account they asked as. */
     const user = request.headers()['x-ogm-expected-user-id'];
     const json = mocks[`${pathname}${url.search}`] ?? mocks[pathname];
-    if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
+    if (json instanceof BoardPicture)
+      await route.fulfill({ response: await route.fetch({ url: url.origin + json.path }) });
+    else if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
     else await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });

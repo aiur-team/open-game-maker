@@ -228,9 +228,12 @@ jobs:
         run: |
           corepack enable || npm i -g pnpm@10.33.0
           pnpm install --frozen-lockfile
+          # Beside the build, which takes longer: one after the other they cost about 35 seconds more.
+          bash .github/scripts/browser-deps.sh packages/gm-verify chromium &
+          browser=$!
           pnpm --filter @ogm/gm-cli exec tsc -b
           node packages/gm-cli/dist/index.js design app-build
-          bash .github/scripts/browser-deps.sh packages/gm-verify chromium
+          wait "$browser"
       - name: Compare the touched screens with their designs
         if: ${{ env.SCREENS != '[]' }}
         run: |

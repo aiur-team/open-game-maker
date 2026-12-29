@@ -269,7 +269,9 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
               : 'Couldn’t offer this change'}
           </p>
         ) : null}
-        {data?.forkRefusal && !selectedFork ? <p className="mf-note">{forkRefusalText(data.forkRefusal)}</p> : null}
+        {data?.forkRefusal && !selectedFork ? (
+          <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
+        ) : null}
         {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}
       </div>
       {data?.forkReleaseId && !selectedFork && nodes.length > 0 && (

@@ -259,7 +259,7 @@ describe('create_game', () => {
           slug: 'castle-game',
           templateRef: 'default',
           visibility: 'private',
-          from: { gameId: 'game-1', sha: 'source-commit' },
+          from: { gameId: 'game-1', sha: 'source-commit', copyAllowed: true },
         },
         contextWith(request, {
           repos: {

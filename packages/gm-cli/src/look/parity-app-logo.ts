@@ -17,6 +17,11 @@ export type AppFixture = {
   arrive(page: Page): Promise<void>;
 };
 
+/** An API answer that is one of the boards' own pictures. */
+export class BoardPicture {
+  constructor(readonly path: string) {}
+}
+
 /** NgLogo's sample state: the creator's message, then two word marks. */
 const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
 /**
