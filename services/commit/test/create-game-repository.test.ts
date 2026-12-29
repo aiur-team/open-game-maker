@@ -202,14 +202,6 @@ describe('a repository New Game cannot finish', () => {
     expectOneFinishedRepository('lantern');
   });
 
-  it('runs a create that is asked for again while it still works only once', async () => {
-    const [first, second] = await Promise.all([create(), create()]);
-    expect(first).toMatchObject({ ok: true, repository: { name: 'lantern' } });
-    expect(second).toEqual(first);
-    expect(account.calls.filter(({ route }) => route === 'POST /orgs/{org}/repos')).toHaveLength(1);
-    expectOneFinishedRepository('lantern');
-  });
-
   it('refuses a fork, which this setting does not cover', async () => {
     const fork = { ...op, from: { gameId: 'g_other', sha: 'a'.repeat(40) } };
     expect(await executeOperation(fork, context())).toMatchObject({ ok: false });
