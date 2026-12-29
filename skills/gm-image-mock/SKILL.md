@@ -66,7 +66,7 @@ The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprit
 ## Make one image
 
 1. **Read what is settled.** `gm context <ticket>` (approved work to extend), `gm design current --json` (the
-   creator's latest design), `docs/<slug>/decisions.json`, the feedback ledger `design/feedback.json` (never break or
+   creator's latest design), the [decision inventory](../gm-core/references/decision-inventory.md), the feedback ledger `design/feedback.json` (never break or
    repeat a rejected rule; `gm options check` the set), the concept art and the last approved round. An approved design
    exists? Mock with it attached, never off-design (`gm-design-mock`).
 2. **Write the art brief once per round** (`references/art-brief.md`): the ten axes (shape, silhouette, value, colour

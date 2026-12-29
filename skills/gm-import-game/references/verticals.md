@@ -63,7 +63,7 @@ source is our house rule: miss it only with a reason in the hand-back.
     "next" looks like one that cannot walk.
   - Hold a direction while a menu opens, while the game pauses and while the app goes to the background: nothing keeps
     moving afterwards.
-  - Text entry opens the phone's keyboard: `gm-qa-mobile`.
+  - Text entry opens the phone's keyboard: [a real Android phone](../../gm-qa/references/android.md).
 - **Hand back** the table of actions, with key, controller button and on-screen button.
 
 ## Menus and game UI (`menus`)
@@ -95,7 +95,7 @@ source is our house rule: miss it only with a reason in the hand-back.
 
 ## Online play (`online`)
 
-- **Load** `gm-multiplayer-ready`, then `gm-qa-multiplayer`. **Read** the plan's answer 9 and
+- **Load** `gm-multiplayer-ready`, then [two accounts](../../gm-qa/references/two-accounts.md). **Read** the plan's answer 9 and
   [platform rules](../../gm-multiplayer-ready/references/platform-rules.md).
 - **First:** does core connect this engine family to rooms? Its reference page (the table in [port-plan.md](port-plan.md))
   says so under "Playing online". Without that the external adapter refuses a manifest with `net` ("requires a
@@ -134,7 +134,7 @@ source is our house rule: miss it only with a reason in the hand-back.
 
 ## Performance, memory and long walks (`performance`)
 
-- **Load** `gm-performance`, then `gm-qa-slow-phone`. **Read** the plan's answers 10 and 11.
+- **Load** `gm-performance`, then [the first download](../../gm-qa/references/first-download.md). **Read** the plan's answers 10 and 11.
 - **Answer:** What does the game do in every picture that it could do once? What does it load when the player goes somewhere
   new? What does the original do on another thread, and who does it here? What stays in memory after he has left?
 - **Check:**

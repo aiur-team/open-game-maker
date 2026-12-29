@@ -1,14 +1,14 @@
 ---
 name: gm-build-order
-description: Use for '/gm-build-order', "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order: the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
+description: Use for '/gm-build-order', '/build-order', "break this into tickets", "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order: the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
 ---
 
 # gm-build-order
 
-A wrapper. The method is [`build-order`](../build-order/SKILL.md), which aiur v1 keeps as its base; read it first and
-follow it. aiur v1 (branch `v1` of `aiur-team/aiur`, component `group-build-order`, there called `/aiur-build-order`)
-adds the planner and two steps. This page adds those and OGM's rules, nothing else. When v1 ships its own `SKILL.md`,
-load that instead of `build-order` and shorten this page.
+Read [the method](references/method.md) first and follow it. aiur v1 (branch `v1` of `aiur-team/aiur`, component
+`group-build-order`, there called `/aiur-build-order`) keeps it as its base and adds the planner and two steps. This
+page adds those and OGM's rules, nothing else. When v1 ships its own `SKILL.md`, load that instead of the method and
+shorten this page.
 
 ## 1. Prove the risky part first (v1)
 
@@ -27,7 +27,7 @@ how the game is now, how it should be, and how that is checked by playing.
 
 ## 3. Check the graph with v1's planner
 
-Write the pack as [planning-pack](../build-order/references/planning-pack.md) describes, then:
+Write the pack as [planning-pack](references/planning-pack.md) describes, then:
 
 ```sh
 node .claude/skills/gm-build-order/scripts/order.mjs <pack>/graph.json
@@ -44,8 +44,8 @@ then run it again. Put its output and the planner's commit into `validation.md`.
 - What only one game needs goes to that game's repository; what any game can use goes to core. Never name a private
   game, person or player in a public repository.
 - One epic, tickets as native sub-issues, native blocked-by links for `depends_on`. Labels: `game:<slug>` and `role:*`
-  from [roles](../gm-core/references/roles.md), and a priority. Creator edits and labels: see "File it in aiur" in
-  [planning](../gm-new-game/references/planning.md#file-it-in-aiur).
+  from [roles](../gm-core/references/roles.md), and a priority. What each ticket body
+  holds, the label check and the place in the queue: [filing](references/filing.md).
 - Run `gm plan check --tickets <file> --game <slug>` on a game's tickets. File them without queueing; they start when the
   creator has seen the order, or already said that work may begin. A finished New Game conversation is that word: its
   unblocked children are queued at once.

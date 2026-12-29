@@ -1,12 +1,7 @@
----
-name: gm-video
-description: Render a short deterministic video locally from HTML, CSS, and rights-cleared media.
----
+# Title cards and motion graphics, rendered locally
 
-# Game Maker video
-
-Use this for a short title card, trailer beat, explainer, or motion graphic. Use `gm-asset-showcase` for an asset-set
-reel and `gm-verify` for game evidence; this skill does not replace either one.
+Open for a short title card, trailer beat, explainer, or motion graphic. Use `gm-asset-showcase` for an asset-set
+reel and `gm-verify` for game evidence.
 
 ## Keep the render local
 
@@ -32,7 +27,7 @@ beside the local evidence, not in the game package, unless the ticket explicitly
 
 Inspect the result with FFprobe. Require a non-zero expected duration, H.264 video, the intended dimensions, and
 `yuv420p` pixels. Parse the top-level MP4 atoms and require `moov` before `mdat`; a filename or FFmpeg flag is not
-proof. Re-encode locally with `-movflags +faststart` when the renderer does not meet the gate. Load `gm-verify` and
+proof. Re-encode locally with `gm-verify`'s phone-safe flags when the renderer does not meet the gate. Load `gm-verify` and
 look at representative frames for clipping, blank frames, unreadable text, and unintended seams.
 
 ## Worked example
@@ -40,7 +35,3 @@ look at representative frames for clipping, blank frames, unreadable text, and u
 The local example is a three-second 640x360 “LOCAL / NO CLOUD” title card rendered with HyperFrames 0.9.8 to
 `assets-local/sets/examples/gm-video/video.mp4`. It uses only HTML, CSS, and system fonts. FFprobe and atom inspection are
 the acceptance evidence; the MP4 is ignored and never committed.
-
-## Other skills and tools
-This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

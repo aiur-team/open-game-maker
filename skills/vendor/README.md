@@ -14,7 +14,6 @@ Reference skills for Phaser 4.2 and three.js r186, and three art and design tool
   a spinnable fake-3D slice strip, with its slicer, viewer and self-check.
 - `impeccable/`: Impeccable frontend design skill (`pbakaus/impeccable` 4.9.2, Apache-2.0).
 - `frontend-design/`: Anthropic's frontend-design skill (`anthropics/claude-plugins-official` 1.1.1, Apache-2.0).
-- `everdred/`: Kevin's general planning skills `research-spike` and `build-order` (`its-everdred/skills`, MIT), unmodified; `gm-research` layers OGM's research rules on top.
 - `gamedev-craft/`: the 19 GameDev Craft skills (`ndragun92/gamedev-craft`, MIT), unmodified; `gm-core/references/roles.md`
   inlines ten of them by role and recommends `shipping` and `vertical-slice`.
 - `ce-design-iterator/`: compound-engineering's design-iterator agent (`EveryInc/compound-engineering-plugin` 2.68.1, MIT),

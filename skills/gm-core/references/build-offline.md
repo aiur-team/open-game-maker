@@ -1,9 +1,6 @@
----
-name: gm-build
-description: Install and build a Game Maker repo inside the network-off sandbox.
----
-
 # Build offline
+
+Open to install or build a Game Maker repository inside the network-off sandbox, and when a package is missing there.
 
 1. From the instance repository root, run `pnpm install --offline`. After `gm new` this refreshes `pnpm-lock.yaml`, so
    commit the change; later installs add `--frozen-lockfile`.
@@ -35,6 +32,3 @@ package and version from the error the same way, so the Executor reseeds the sto
 ## Worker design environment
 
 Set `IMPECCABLE_BIN=$HOME/.impeccable/bin/0.1.25/impeccable` and `DO_NOT_TRACK=1` in the worker environment. The vendored launcher never downloads; if the binary is unavailable, follow its degraded guidance and continue. When the pinned engine version changes, the Executor provisions the matching engine on the host.
-
-## Other skills and tools
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build`, `gm build assets`, `gm new`, `gm py`, `gm py setup`.

@@ -1,19 +1,14 @@
 ---
 license: MIT
 source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba build-order/SKILL.md
-modified: false
-name: build-order
-description: Use for '/build-order', "break this into tickets", "make a build order", "decompose this feature", or when a plan (from ce-plan or research-spike) must become parallel, worker-ready tickets. Tool-agnostic: produces ticket contracts and a typed dependency graph leveled into waves with a critical path, validates it, and files it in whatever tracker the project uses. Tracker-specific skills (for example aiur-build for aiur) layer their features on top of this one.
+modified: true
 ---
 
 # Build order
 
 Turns an approved plan into tickets that many agents can execute in parallel without stepping on each other. Input: a
-requirements doc and a `ce-plan` plan (or run `research-spike` first). Output: a **planning pack** (see
-`references/planning-pack.md`) and, optionally, the tickets filed in the project's tracker.
-
-If the project runs a tracker with its own build-order skill (aiur: `aiur-build`), load that skill too: it adds the
-tracker's formats, promotion and Executor hand-off on top of these rules.
+requirements doc and a `ce-plan` plan (or run [the spike](../../gm-research/references/spike.md) first). Output: a
+**planning pack** (see [planning-pack.md](planning-pack.md)) and, optionally, the tickets filed in the project's tracker.
 
 ## 1. Cut tickets at real boundaries
 
@@ -60,8 +55,7 @@ backlog from useful observations.
 
 ## 5. File it
 
-File tickets with their dependencies in the project's tracker (native blocked-by where supported), a feature or epic per
-lane, priority for the first playable or shippable slice, and the capstone. Record ticket numbers back into the pack.
+How OGM files tickets: [gm-build-order](../SKILL.md#4-file-it-the-ogm-way). Record ticket numbers back into the pack.
 
 ## 6. Review view
 

@@ -135,7 +135,7 @@ order before finishing the scope ticket:
 
 1. Write the spec using `references/spec-template.md` and preserve the decision log, open questions and defaults.
    Encode the agreed scope (included and excluded lists, acceptance criteria) in `.gm/scope/<session-id>.json`.
-2. Create the first `docs/<slug>/decisions.json` inventory from the form choices, private scope conversation,
+2. Create the first decision inventory from the form choices, private scope conversation,
    transcript and attachments, spec decision log, and open questions. Keep raw player words and transcripts in private
    storage; `sources` must be privacy-safe summaries. Include at least 15 distinct player-facing decisions spanning at
    least five areas. Include every important open choice and every settled choice as `answered`.

@@ -7,7 +7,7 @@ type Bot = {
   stacksOf(board: Board): number[][];
 };
 const bot = (await import(
-  new URL('../../../skills/gm-qa-multiplayer/journeys/pairs-bot.mjs', import.meta.url).href
+  new URL('../../../skills/gm-qa/journeys/two-accounts/pairs-bot.mjs', import.meta.url).href
 )) as Bot;
 
 /** Rows as a player sees them, top first. The game's cells start at the bottom row, under two hidden ones. */

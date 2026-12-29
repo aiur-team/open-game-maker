@@ -24,14 +24,14 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 **An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
 give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
-DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
+DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in [build-offline.md](references/build-offline.md).
 
 ## Product guardrails
 Generic core, games supply data; stylised web games; nothing sexually explicit, ever; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
 
 ## Build loop
 For a new external import, load [gm-import-game](../gm-import-game/SKILL.md). For adapter work, follow the [external adapter guide](../gm-input/references/external-game-adapter.md). Before building any core or game ticket, run `gm work search <ticket topic>` from the relevant repository. Read matching tickets, open/recent PRs and tracked package, service, and skill paths. Reuse or extend a fit, and record why none apply in the workpad. If no Aiur feature matches, use ticket and path matches too; do not treat that as an empty result.<br>
-**Ask, don't assume.** Never wait: product choices are raised non-blocking while the recommendation ships; engineering is decided, never asked. Before deciding anything a player would notice, ask with `gm decide`: a 2-5 word `--topic`, options showing the thing itself (`--media`, `--audio`, or `--playable` with `--preview`), and `--recommend` with a `--reason`; related questions share a topic, `--decision <id>` names the inventory entry it asks, and `design/decisions.json` and answered inventory entries refuse repeats unless reopened with `--revisit`. Engineering and operations questions never go to the creator: decide or tell the Executor. **You think of the decisions; the creator makes them:** `docs/<slug>/decisions.json` lists every product decision and tickets name ids under `## Creator decisions` (`references/decision-inventory.md`). When a round is due, what it shows, how to post it (`gm decisions raise`, `gm review post`), why it never blocks and what each verdict does: `gm-design-review`, loaded on every game ticket.
+**Ask, don't assume.** Never wait: product choices are raised non-blocking while the recommendation ships; engineering is decided, never asked. Before deciding anything a player would notice, ask with `gm decide`: a 2-5 word `--topic`, options showing the thing itself (`--media`, `--audio`, or `--playable` with `--preview`), and `--recommend` with a `--reason`; related questions share a topic, `--decision <id>` names the inventory entry it asks, and `design/decisions.json` and answered inventory entries refuse repeats unless reopened with `--revisit`. Engineering and operations questions never go to the creator: decide or tell the Executor. **You think of the decisions; the creator makes them:** the inventory lists every product decision and tickets name ids under `## Creator decisions` (`references/decision-inventory.md`). When a round is due, what it shows, how to post it (`gm decisions raise`, `gm review post`), why it never blocks and what each verdict does: `gm-design-review`, loaded on every game ticket.
 A playable build that changes what the creator can do or see is delivered only with its prototype review (`gm-design-review`). After each `gm run`, send one still or clip via `gm chat post`. Verify the running build against the brief and design using `gm check`, `gm test` and `gm run`. Inspect the evidence, attach it to the PR checklist, and fix failures.
 
 **Progress.** At the start, after each clear step and at least every 10 minutes: `gm work progress <owner/name>#<n> <percent> "<reason>"`, counting steps left until live (untested ≤50, in review ≤80, 100 only live; down is fine, say why): [progress.md](references/progress.md). **App messages.** A launch or `--resume` note naming `gm work messages <owner/name>#<n>` means the creator sent this ticket messages from the app: run it on the host, treat each message as creator input to the ticket, and carry on. If it fails, record that in the workpad as a blocker for the Executor; do not guess the message.
@@ -66,10 +66,10 @@ for the catalogue, generation, verification and host workflows. Images go throug
 |---|---|
 | gm-new-game | Entry skill of the New Game chat agent: the design conversation, first decisions, scope, then tickets, build order and queue (`references/planning.md`, also for tester planners and the Executor). |
 | gm-editor | Entry skill of the editor chat and voice-edit agent: classify one creator request in an existing game and route it. |
-| gm-research | Before scoping a new game, system, setting or redesign, or researching a ticket before building: finding and studying successful games in the genre, OGM inputs, where findings go (wraps research-spike). |
+| gm-research | Before scoping a new game, system, setting or redesign, or researching a ticket before building: finding and studying successful games in the genre, OGM inputs, where findings go (its spike page: one deep dive per ticket). |
 | gm-improve-game | Making a playable game more satisfying, immersive or rewarding as a whole: play it, research, prototypes compared by playing, a build order. |
-| gm-build-order | Turning a plan, a research project or a list of improvements into ordered tickets: wraps build-order and aiur v1's planner. |
-| gm-core | Starting or resuming any Game Maker build. Your `role:*` labels inlined the rest (`references/roles.md`); this table is the one index of every skill: open any row when its step comes up, or find more with `gm skills search <words>`, `gm skills show <name>`. |
+| gm-build-order | Turning a plan, a research project or a list of improvements into ordered tickets: the method, aiur v1's planner, filing. |
+| gm-core | Starting or resuming any Game Maker build; installing or building in the network-off sandbox ([build-offline.md](references/build-offline.md)). Your `role:*` labels inlined the rest (`references/roles.md`); this table is the one index of every skill: open any row when its step comes up, or find more with `gm skills search <words>`, `gm skills show <name>`. |
 | gm-assets | Selecting and recording assets for a game or scene. |
 | gm-asset-showcase | Building or verifying a pre-rendered asset-set showcase for the style picker or a review reel. |
 | gm-map-inspiration | Building the first map, a level, dungeon, world layout, or terrain: search the map library first. |
@@ -78,25 +78,17 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-sprite-forge | `lane:clone`, sprites that must match a pack exactly, 3D-to-2D sheets, base bodies and gear layers. |
 | gm-sprite-animation | Any 2D sprite or animation: frame counts and timing, attacks and hit reactions on sprites, pixel standards, sheet export. |
 | gm-pixel-art | Pixel-art craft for any pixel scene, setting, screen or sprite: laws, plan and frame spec, light, ramps, depth planes, motion, look rounds. |
-| gm-trailer | Making or refreshing a game's gameplay trailer: inventory, shot list on the music, capture, self-check. |
-| gm-video | Rendering a short deterministic title card, trailer beat, or motion graphic locally. |
+| gm-trailer | Making or refreshing a game's gameplay trailer: inventory, shot list on the music, capture, self-check. Also a short title card, trailer beat or motion graphic rendered locally. |
 | gm-voiceover | Voice samples and lines: voice options, generation, captions. |
 | gm-hd2d | Turning on HD-2D lighting, focus or particles, or editing an HD-2D scene document. |
 | gm-vfx | Any visual effect, screen effect or post pass: fire, torch, cast, hit, aura; which SDK effect system to use. |
 | gm-performance | Frame rate, hitches, pools, quality tiers, warm-up, fixed step, iPhone Safari limits. |
-| gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work. |
+| gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work, and comparing a 3D asset to its reference before review. |
 | gm-dream-loop | Matching a game render to approved concept art. |
-| gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
-| gm-build | Installing or building in the network-off sandbox. |
 | gm-import-game | Bringing an existing game into OGM: research, first playable version, then one specialist per vertical (screen, controls, menus, online, saves, speed, …). |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
-| gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
-| gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
-| gm-qa-mobile | Typing and on-screen controls on a real Android phone, before a change players touch on a phone is done. |
-| gm-qa-control | Rerunning a red QA check on the last good build before blaming the game. |
-| gm-qa-slow-phone | Checking that a title does not wait for sounds, music or video, and counting its first download, before a change adds files to the first screen. |
-| gm-qa-reach | Playing a built game with the keyboard alone, then touch alone, to catch screens where no input answers. |
+| gm-qa | QA-ing a build like a player: phone and desktop, journeys, every mode, a real Android phone, two-account matches, one input alone, the first download, and rerunning a red check on the last good build. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
 | gm-game-feel | Hit feedback, juice and controls feel: hit-stop, flash, shake, knockback, haptics, by tier. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
@@ -110,7 +102,6 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-multiplayer-ready | Structuring player state or building multiplayer. |
 | gm-image-mock | Making any one generated image: broker, art brief, aspect sets, critique. |
 | gm-design-pixel-sprite | A new pixel-art character sheet with walk cycle from words, no pack to clone: one pipeline over gm-pixel-art, gm-sprite-animation and gm-sprite-forge. |
-| gm-scope-options | Redirect only (split 2026-12-08): New Game → gm-new-game; an edit → gm-editor. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
 | gm-bake-off | Any bake-off or multi-arm comparison: the arm record (model, labelled tools, time, tokens, cost), the budget and the one card (`gm bakeoff table`). |

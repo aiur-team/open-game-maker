@@ -304,7 +304,7 @@ describe('gm skills search and show', () => {
   it('finds on-demand skills by words, name hits first', async () => {
     const result = await gm(['skills', 'search', 'audio', '--limit', '100'], {});
     expect(result.code).toBe(0);
-    const names = result.out.map((line) => line.split('  ')[0]!);
+    const names = result.out.map((line) => line.split('  ')[0]!).filter((name) => !name.includes(' '));
     expect(names).toContain('gm-audio');
     const firstDescriptionOnly = names.findIndex((name) => !name.includes('audio'));
     expect(firstDescriptionOnly).toBeGreaterThan(names.indexOf('gm-audio'));

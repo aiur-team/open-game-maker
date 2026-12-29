@@ -13,7 +13,7 @@ creator round), `gm-verify` (before showing anything), `gm-playtest` (before any
 ## Recover the source of truth
 
 Read the ticket, the Agent Workpad, `gm.lock.json` (template, family, set, point of view), the game's
-`docs/<slug>/decisions.json`, `gm context` (approved work to build on) and the game's, packs' and tools' context docs
+decision inventory, `gm context` (approved work to build on) and the game's, packs' and tools' context docs
 (gm-core, Context docs; the ticket's `Context:` line) before proposing anything. The creator's
 own words are the quality bar: never replace a specific request with a generic interpretation. Run
 `gm prefs list --scope game:<slug>` and cite entries by id.
@@ -50,9 +50,9 @@ round and deliver the playable change (open question for the creator: intake cla
 ## List the feature's decisions
 
 A feature added to an existing game holds creator decisions too (which enemy, what the chest drops, where the
-button sits). Before building, add each one to the game's inventory, `docs/<slug>/decisions.json`, with options,
+button sits). Before building, add each one to the game's inventory, with options,
 media or a real pack lineup, a recommendation and its sources, and list the ids under `## Creator decisions` in the
-ticket body. Product only, fine-grained. Format and how they are raised: `../gm-core/references/decision-inventory.md`.
+ticket body. Product only, fine-grained. Where it is, its format and how they are raised: `../gm-core/references/decision-inventory.md`.
 
 ## Ask only what changes the build
 

@@ -1,8 +1,3 @@
----
-name: gm-qa-multiplayer
-description: Play and verify a real two-account multiplayer match, including crossed game state and a side-by-side recording.
----
-
 # Multiplayer match QA
 
 Run on the PC against a local app or the tailnet preview. Never open `weaver.makeopen.games`, `makeopen.games`, or any
@@ -14,10 +9,10 @@ origin; transfer them securely to this PC. Do not create accounts.
 
 ```sh
 gm qa multiplayer --origin <local-or-tailnet-origin> --game blobs \
-  --journey skills/gm-qa-multiplayer/journeys/blobs-menu.mjs --rematch --reload --out shots/qa
+  --journey skills/gm-qa/journeys/two-accounts/blobs-menu.mjs --rematch --reload --out shots/qa
 ```
 
-In a game checkout, run `gm skills sync` and use `.claude/skills/gm-qa-multiplayer/journeys/` instead.
+In a game checkout, run `gm skills sync` and use `.claude/skills/gm-qa/journeys/two-accounts/` instead.
 The role table updates generated game-daemon configuration; the Executor refreshes existing daemon configs.
 
 - `--rematch` plays a second match in the same room, for the other side to win.
@@ -46,7 +41,7 @@ One account holds one seat, so each machine plays its own accounts, up to four p
 in a private file, opens one browser per account, joins, readies up, plays its own bots and writes its own report:
 
 ```sh
-gm qa multiplayer --origin <tailnet-origin> --game blobs --journey skills/gm-qa-multiplayer/journeys/blobs-menu.mjs \
+gm qa multiplayer --origin <tailnet-origin> --game blobs --journey skills/gm-qa/journeys/two-accounts/blobs-menu.mjs \
   --join --roles admin,qa --players 4 --room-file ~/.config/ogm/qa/room-code --out shots/qa
 ```
 
@@ -67,7 +62,3 @@ sentences) fails the match, and `facts` (measurements) goes to the report: never
 Export `enter` and `start` when players join through the game's own menus, and `rematch` to leave the end screens for the
 next lobby. The Blobs journeys observe the game's actual `net.state` bridge messages and read incoming or landed garbage
 from the published seat snapshot; they do not change game state or require test hooks.
-
-## Other skills and tools
-Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm qa multiplayer`.

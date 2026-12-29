@@ -10,7 +10,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:visual` | art style, palette, key art and the finish of a whole picture | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
-| `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
+| `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-verify |
 | `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
 | `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
@@ -23,7 +23,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
 | `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify, gamedev-craft-frame-pacing, gamedev-craft-loading |
 | `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
-| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
+| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gamedev-craft-coop |
 | `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
 | `role:import-game` | existing games brought into OGM: research, first playable version, one specialist per vertical | gm-core, gm-import-game |

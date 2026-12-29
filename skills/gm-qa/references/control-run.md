@@ -1,8 +1,3 @@
----
-name: gm-qa-control
-description: Rerun a red QA check on the last known good build before blaming the game, to tell real build regressions from broken checks or a busy machine.
----
-
 # Control run for QA checks
 
 A check that fails on the last known good build too is not proof the new build broke. Wrap any QA check with `gm qa control` so a red run is checked against the last good build before blaming the game.
@@ -44,6 +39,3 @@ gm qa control --build <new> --good <good> --bad <known-broken> -- <check with {b
 - If both `--build` and `--good` share a real fault, the result is `inconclusive` (exit `75`) too, so a person still reads both logs.
 - Without `--bad`, a check that always exits `0` will still report `pass`.
 - A check must accept a build path or URL through `{build}` and exit `0` only on pass, `75` on host trouble, or `3` / `124` on timeout.
-
-Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

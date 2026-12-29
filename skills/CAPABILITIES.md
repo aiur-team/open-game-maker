@@ -20,7 +20,7 @@ the match terms and the full mandatory game skill sets. [Machine-readable routes
 | Ask | Filing label | Main skills and why |
 | --- | --- | --- |
 | Sprite sheet or cycle | `role:sprite` | `gm-sprite-animation` handles frames and timing. `gm-pixel-art` and `gm-asset-variants` handle finish and variants. |
-| Model, rig or 3D scene | `role:3d` | `gm-3d` builds the scene or asset and `gm-reference-qa` checks it against the reference. |
+| Model, rig or 3D scene | `role:3d` | `gm-3d` builds the scene or asset and its page `reference-qa.md` checks it against the reference. |
 | Layout, map or environment | `role:setting` | `gm-map-inspiration` finds existing layouts. `gm-level-design` and `gm-assets` use them to build the setting. |
 | Sound, music or voice | `role:audio` | `gm-audio` handles sound and mix. `gm-voiceover` handles speech. |
 | Effects, shaders or frame rate | `role:vfx` | `gm-vfx` handles effects and `gm-performance` checks their cost. |
@@ -28,7 +28,7 @@ the match terms and the full mandatory game skill sets. [Machine-readable routes
 | Rules or movement | `role:gameplay` | `gm-input` handles input and `gm-game-feel` handles response and feedback. |
 | Controls, controller or remapping | `role:controls` | `gm-controls` picks one controller layout for a new game, `gm-input` declares the actions and `gamedev-craft-controls` covers focus loss, holds and conflicts. |
 | Pacing, upgrades or onboarding | `role:progression` | `gm-progression` defines the progression and `gm-editor-tuning` exposes the values to test. |
-| Rooms, shared state or netcode | `role:multiplayer` | `gm-multiplayer-ready` covers multiplayer integration and `gm-qa-multiplayer` proves a played match. |
+| Rooms, shared state or netcode | `role:multiplayer` | `gm-multiplayer-ready` covers multiplayer integration and `gm-qa` (page `two-accounts.md`) proves a played match. |
 | Playtests and regression checks | `role:qa` | `gm-qa` covers journeys and `gm-playtest` exercises playable modes. |
 | Packs, adapters or variants | `role:assets` | `gm-pack-adapter` covers imports and `gm-asset-variants` adapts assets. |
 | New game scope, flow or plan | `role:game-design` | `gm-new-game` covers the game plan and `gm-research` checks references. |

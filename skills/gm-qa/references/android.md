@@ -1,8 +1,3 @@
----
-name: gm-qa-mobile
-description: Check typing and on-screen controls on a real Android phone (emulator, Chrome, Google's keyboard) before calling a game or app change done that players touch on a phone. Always for anything players type.
----
-
 # Phone checks on a real Android
 
 Browser phone emulation has no on-screen keyboard. This runs a real Android 16 phone, headless, and taps it like a finger.
@@ -12,7 +7,7 @@ It runs on the host that holds the QA sign-in, with `/dev/kvm`, `ffmpeg`, `curl`
 Executor to run it.
 
 ```bash
-qa="node skills/gm-qa-mobile/scripts/qa-mobile.mjs"
+qa="node skills/gm-qa/scripts/qa-mobile.mjs"
 $qa setup                  # once: 2.3 GB from Google, checksums verified, 12 GB of disk
 $qa start                  # 1 to 7 minutes, by how busy the host is
 $qa run goblin-cellar      # the whole walk, upright and sideways, 10 to 20 minutes
@@ -22,7 +17,7 @@ $qa stop                   # always, when done
 ## The walk
 
 `run <game>` signs in a QA account, opens the game by its slug on the QA app address and prints one line per check, with its
-screenshot: `pass`, `fail` or `inconclusive`. It exits 0 when all pass, 1 on a failure and 2 when something was not proved.
+screenshot: `pass`, `fail` or `inconclusive`. Exit codes: [gm-qa](../SKILL.md#exit-codes).
 
 - **Typing:** the keyboard opens on a tap, the box stays in sight above it, a mistake can be deleted and corrected, a
   suggestion replaces the word, Back and a tap open the keyboard again, Enter hands the text to the game.
@@ -59,6 +54,3 @@ keyboard, so it proves nothing. Tap a box where a player would, in its middle: t
   press with 300 ms before you call it a fault.
 - It takes up to 6 GB in `ogm-heavy.slice` and does not start with less than 13 GB available, so that 8 GB stay free.
 - One phone at a time, for one check at a time.
-
-Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

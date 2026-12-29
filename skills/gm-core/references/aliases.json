@@ -1,4 +1,16 @@
 {
   "v": 1,
-  "aliases": {}
+  "aliases": {
+    "build-order": { "skill": "gm-build-order", "page": "references/method.md" },
+    "gm-build": { "skill": "gm-core", "page": "references/build-offline.md" },
+    "gm-qa-control": { "skill": "gm-qa", "page": "references/control-run.md" },
+    "gm-qa-mobile": { "skill": "gm-qa", "page": "references/android.md" },
+    "gm-qa-multiplayer": { "skill": "gm-qa", "page": "references/two-accounts.md" },
+    "gm-qa-reach": { "skill": "gm-qa", "page": "references/one-input.md" },
+    "gm-qa-slow-phone": { "skill": "gm-qa", "page": "references/first-download.md" },
+    "gm-reference-qa": { "skill": "gm-3d", "page": "references/reference-qa.md" },
+    "gm-scope-options": { "skill": "gm-new-game" },
+    "gm-video": { "skill": "gm-trailer", "page": "references/title-cards.md" },
+    "research-spike": { "skill": "gm-research", "page": "references/spike.md" }
+  }
 }

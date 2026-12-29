@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks a game on a real Android phone. See ../SKILL.md.
+// Checks a game on a real Android phone. See ../references/android.md.
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

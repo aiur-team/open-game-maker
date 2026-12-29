@@ -1,9 +1,7 @@
 ---
 license: MIT
 source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba research-spike/SKILL.md
-modified: false
-name: research-spike
-description: Use for '/research-spike', "spike this", "research every ticket", or before implementing any multi-ticket project. Runs the compound-engineering brainstorm → plan loop to settle scope with the user (asking clarifications one at a time), hands the plan to a build-order skill to produce tickets, then runs a full brainstorm → plan deep dive on every ticket in parallel research agents and weaves the results into specs that weaker implementation agents can follow. Domain-free; other skills (such as a game or product planner) call it for their domain.
+modified: true
 ---
 
 # Research spike
@@ -24,9 +22,8 @@ Arguments: a request in plain words, or `tickets:<list or build-order root>` to 
 
 ## 2. Build order
 
-Load `build-order` with the plan: it cuts worker-ready tickets, builds the typed graph, computes waves and the critical
-path, and files them. A tracker-specific layer (aiur: `aiur-build`) or a domain planner (for example a new-game
-planner) adds its own rules on top.
+Load [gm-build-order](../../gm-build-order/SKILL.md) with the plan: it cuts worker-ready tickets, builds and checks the
+typed graph, and files them.
 
 ## 3. Deep-dive every ticket, in parallel
 
@@ -36,14 +33,14 @@ Unasked, before any implementation is dispatched:
    that block their implementation tickets). Skip tickets that are themselves research.
 2. Each research agent runs `ce-brainstorm` (no user questions: record them with a recommended default) then `ce-plan`
    on its ticket, reading the requirements doc, the code and data it touches, and its neighbours' contracts. It writes
-   `docs/research/<ticket>.md` with the sections in `references/research-doc.md`.
+   its research doc (where: [gm-research](../SKILL.md), section 3) with the sections in [research-doc.md](research-doc.md).
 3. Give each agent only the skills its ticket needs (a design ticket gets design skills, a data ticket gets testing
    skills); point to the rest by name.
 
 ## 4. Weave
 
 When a lane's research lands: reconcile contradictions across tickets (shared names, contracts, data formats), write
-`docs/spec/<area>.md` as the final design for that area, and rewrite each implementation ticket to point at its research
+the spec of each area as its final design, and rewrite each implementation ticket to point at its research
 doc and spec section, with acceptance as checkable items. Questions the research raised go to the user one at a time
 with a recommendation; they never block unrelated tickets.
 

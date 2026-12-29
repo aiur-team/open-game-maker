@@ -1,4 +1,4 @@
-// A real Android phone (emulator, Chrome, Google's keyboard), driven through adb and DevTools. See ../SKILL.md.
+// A real Android phone (emulator, Chrome, Google's keyboard), driven through adb and DevTools. See ../references/android.md.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

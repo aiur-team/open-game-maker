@@ -73,7 +73,6 @@ agent:
       role:3d:
         - gm-core
         - gm-3d
-        - gm-reference-qa
         - gm-verify
       role:gameplay:
         - gm-core
@@ -164,7 +163,6 @@ agent:
         - gm-core
         - gm-multiplayer-ready
         - gm-qa
-        - gm-qa-multiplayer
         - gamedev-craft-coop
       role:game-design:
         - gm-core

@@ -1,8 +1,3 @@
----
-name: gm-qa-reach
-description: Play a built game in the app shell with the keyboard alone, then touch alone, to find screens where no input does anything.
----
-
 # Can the game be played with the keyboard alone, and with touch alone?
 
 `gm qa playtest` uses the keys or the on-screen controls, never both, and leaves out Confirm and Back. `gm qa reach`
@@ -45,7 +40,4 @@ That list is a hint, not a failure: an input may have had nothing to do on the s
 - A screen that reacts but cannot be left. The run goes on until its time is over.
 - A dead screen whose picture keeps changing for good by itself, such as a long scene or a slow pan.
 - A fault behind a screen the run did not reach in its time: start there with `--scenario`.
-- Typing on a phone's own keyboard: that is `gm-qa-mobile`.
-
-Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).
+- Typing on a phone's own keyboard: [android.md](android.md).

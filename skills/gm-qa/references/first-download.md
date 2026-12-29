@@ -1,8 +1,3 @@
----
-name: gm-qa-slow-phone
-description: Check that a built game's title does not wait for sounds, music or video on a slow phone, and count what it downloads first. Use before a change that adds files, sounds or art to the first screen, and when a first visit feels slow.
----
-
 # Slow-phone download check
 
 A slow first visit costs players before they see the game. The clock check (`ogm-qa-phone-performance`) varies with the
@@ -65,9 +60,3 @@ about 10 s. The check waits its turn for a browser slot, so it is safe next to o
 - The estimate is a model from bytes and file count. Compare estimates with each other, not with a stopwatch.
 - It does not see processor work after the download (parsing, decoding, the first frame). The clock check does.
 - Other-screen-size detection uses tiers in the asset manifest and names such as `desktop` or `2048w`.
-
-## Other skills and tools
-
-Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool:
-[Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm qa slow-phone`.

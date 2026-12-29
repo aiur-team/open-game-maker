@@ -1,10 +1,7 @@
----
-name: gm-reference-qa
-description: Load after a 3D asset, rig, animation or look-development milestone, before it goes to review - to compare the model (in Blender and in the game) against its reference (concept art, pack original, approved mock or earlier approved round) and report specific, ranked defects with evidence and a ship / ship with notes / no-ship verdict.
-license: MIT
----
-
 # Reference QA
+
+Open after a model, rig, animation or look round, before it goes to review: compare it (in Blender and in the game) with
+its reference, and report ranked defects with evidence and a verdict: ship, ship with notes or no-ship.
 
 Adapted from `arjun988/blender-skills` QA Review, commit `904f095d8f36a6e72adaebb08d07f884a074743d` (MIT). Numeric
 tolerances adapted from `majidmanzarpour/blender-game-skills` (blender-image-to-3d gates).
@@ -75,7 +72,3 @@ Write the defect precisely: "the left pauldron clips the neck at frame 12 of Att
 Fix the worst problem first, re-capture the same views and re-measure. Never claim a visual pass without opening the
 new evidence. Keep licensed assets local, and follow the mock broker's reference policy for anything that goes to
 image generation.
-
-## Other skills and tools
-This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm run`, `gm shot`.
