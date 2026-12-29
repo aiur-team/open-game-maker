@@ -5,7 +5,6 @@ export { envelope, inputFrameSchema, type Envelope, type GameEventKind, type Inp
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
-import { hd2dReportSchema } from './hd2d-report.js';
 import { REPORT_CAPTURE_MAX_CHARS, REPORT_STILL_OFFSETS_MS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
 export { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from './reports.js';
@@ -93,8 +92,6 @@ export const hostToGameSchema = z
         mode: z.enum(['play', 'edit', 'test']),
         build: z.enum(['draft', 'test', 'published']),
         startupHold: z.boolean().optional(),
-        /** The editor may ask for a `fresh` still. Never in private play. */
-        freshStills: z.boolean().optional(),
         playerIndex: z
           .number()
           .int()
@@ -112,14 +109,7 @@ export const hostToGameSchema = z
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
-    envelope(
-      'capture.still',
-      z.looseObject({
-        offsetMs: z.literal(REPORT_STILL_OFFSETS_MS),
-        /** With 0: the game as it is now, not the newest picture kept, which can be five seconds old. */
-        fresh: z.boolean().optional(),
-      }),
-    ),
+    envelope('capture.still', z.looseObject({ offsetMs: z.literal(REPORT_STILL_OFFSETS_MS) })),
     envelope('lifecycle.dispose', empty),
     envelope('net.room.detached', empty),
     envelope(
@@ -326,7 +316,6 @@ export const gameToHostSchema = z
         reportCaptureAsync: z.boolean().optional(),
         /** The oldest `capture.still` offset this build answers; builds without it stop at 10 s. */
         reportStillMaxMs: z.number().int().nonnegative().optional(),
-        freshStills: z.boolean().optional(),
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
@@ -389,7 +378,18 @@ export const gameToHostSchema = z
       }),
     ),
     ...gameToEditor,
-    envelope('hd2d.scene', hd2dReportSchema),
+    /**
+     * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
+     * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.
+     */
+    envelope(
+      'hd2d.scene',
+      z.looseObject({
+        doc: z.unknown(),
+        biome: z.string().max(64).optional(),
+        weather: z.string().max(64).optional(),
+      }),
+    ),
     /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
     envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
     /** Ask the host to open its pause menu. */

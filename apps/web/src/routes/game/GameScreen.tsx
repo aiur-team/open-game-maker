@@ -1708,10 +1708,7 @@ export function GameScreen({
     return captures;
   }, []);
   const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
-  const captureLook = useCallback(
-    async (fresh?: boolean) => (await frameRef.current?.captureStill(0, undefined, fresh))?.image,
-    [],
-  );
+  const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],

@@ -60,9 +60,6 @@
                 "startupHold": {
                   "type": "boolean"
                 },
-                "freshStills": {
-                  "type": "boolean"
-                },
                 "playerIndex": {
                   "type": "integer",
                   "minimum": 0,
@@ -393,9 +390,6 @@
                     10000,
                     15000
                   ]
-                },
-                "fresh": {
-                  "type": "boolean"
                 }
               },
               "required": [
@@ -6970,9 +6964,6 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
-                "freshStills": {
-                  "type": "boolean"
-                },
                 "manualAutoSave": {
                   "type": "boolean"
                 },
@@ -8394,11 +8385,6 @@
               "type": "object",
               "properties": {
                 "doc": {},
-                "id": {
-                  "type": "string",
-                  "maxLength": 64
-                },
-                "base": {},
                 "biome": {
                   "type": "string",
                   "maxLength": 64
