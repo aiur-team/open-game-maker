@@ -9,7 +9,7 @@ import type { GitHubRequest, Repository } from '../types.js';
 import { fetchBlob } from './blob-input.js';
 import { verifiedLockfileMetadata } from './lockfile-metadata.js';
 import { dependencyLockPath, readCommitTree, type TreeEntry } from './overlay.js';
-import type { BoundaryFile, BoundaryInput, BoundaryReason, BoundaryRule } from './types.js';
+import type { BoundaryFile, BoundaryInput, BoundaryReason, BoundaryRule, UnrecordedPin } from './types.js';
 
 type Layout = Pick<BoundaryInput, 'gamePath' | 'ogmDir'>;
 
@@ -76,6 +76,7 @@ export async function changedPinFiles(
 
 type Pins = {
   problems: BoundaryReason[];
+  unrecorded: UnrecordedPin[];
   files: Map<string, string>;
   archives: Map<string, { integrity: string; name: string | undefined }>;
 };
@@ -102,6 +103,7 @@ function comparePin(kind: PinKind, input: BoundaryInput, directory: string | und
   }
   const pin = files.find(({ path }) => path === kind.path);
   const record = directory && pin ? readPinRecord(kind, directory, pin.sha256) : null;
+  if (directory && pin && !record) pins.unrecorded.push({ name: kind.name, sha256: pin.sha256 });
   const problem = record ? pinProblem(kind, record, files) : UNRECORDED[kind.name];
   if (!record || problem) {
     refuse(problem ?? UNRECORDED[kind.name]);
@@ -117,14 +119,24 @@ function comparePin(kind: PinKind, input: BoundaryInput, directory: string | und
 
 /** Compare every vendored package with this host's own build of the pinned commit. */
 export function withVerifiedPins(input: BoundaryInput, evidence: CoreEvidence): BoundaryInput {
-  const pins: Pins = { problems: [], files: new Map(), archives: new Map() };
+  const pins: Pins = { problems: [], unrecorded: [], files: new Map(), archives: new Map() };
   comparePin(CORE_PIN, input, evidence.corePins, pins);
   comparePin(INSTANCE_PIN, input, evidence.instancePins, pins);
   return {
     ...input,
     ...(pins.problems.length ? { pinProblems: pins.problems } : {}),
+    ...(pins.unrecorded.length ? { unrecordedPins: pins.unrecorded } : {}),
     ...(pins.files.size ? { verifiedPinFiles: pins.files, pinnedArchives: pins.archives } : {}),
   };
+}
+
+/** Whether this host still has no record of one of these pins. */
+export function pinsUnrecorded(pins: UnrecordedPin[], evidence: CoreEvidence): boolean {
+  return pins.some(({ name, sha256 }) =>
+    name === 'core'
+      ? readPinRecord(CORE_PIN, evidence.corePins!, sha256) === null
+      : readPinRecord(INSTANCE_PIN, evidence.instancePins!, sha256) === null,
+  );
 }
 
 /** Whether these exact bytes at this path equal the host's own build. */
