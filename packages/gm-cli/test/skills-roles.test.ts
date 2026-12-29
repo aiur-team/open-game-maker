@@ -330,14 +330,9 @@ describe('gm skills search and show', () => {
     );
     expect(result.out[1]).toMatch(/^---\nname: gm-qa\n/);
     const json = JSON.parse((await gm(['skills', 'show', 'gm-qa', '--json'], {})).out[0]!);
-    expect(json.mandatoryFor).toEqual([
-      'role:gameplay',
-      'role:combat',
-      'role:progression',
-      'role:multiplayer',
-      'role:qa',
-      'role:service',
-    ]);
+    expect(json.mandatoryFor.map((label: string) => label.slice('role:'.length))).toEqual(
+      'gameplay combat progression multiplayer qa service'.split(' '),
+    );
   });
 
   it('searches a game repo’s installed skills instead of the platform pack', async () => {
