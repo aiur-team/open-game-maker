@@ -16,7 +16,6 @@ export const BudgetStatus = z.object({
   weeklyJobs: z
     .object({
       newGames: z.number().int().nonnegative().nullable(),
-      edits: z.number().int().nonnegative().nullable(),
       resetsAt: IsoTime,
     })
     .optional(),

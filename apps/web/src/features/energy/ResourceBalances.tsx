@@ -1,72 +1,73 @@
-import type { ReactNode } from 'react';
 import type { EnergySource } from '@ogm/contracts/browser';
-import { useEnergy, useEnergyAdmin } from './api';
-import { amount } from './EnergyAdmin';
+import { useEnergy } from './api';
+import { useResourceDollars } from './resource-dollars';
 import { periodText, resetText } from './resource-format';
-import { remainingPercent, resourceReadings, type Resource } from './resource-readings';
+import {
+  BOTH,
+  bindingReading,
+  combinedReading,
+  providerReadings,
+  RESOURCE_NAMES,
+  resourceReadings,
+  type Resource,
+} from './resource-readings';
 import { RESOURCE_ICONS } from './ResourceRows';
 
-/** The two cards every context opens with (Resources.dc.html:27-40): % left, the reset and its period. */
-export function ResourceBalances({ admin = false }: { admin?: boolean }) {
+/**
+ * The card every context opens with (the board's card, Resources.dc.html:27-40): Minerals and Gas as one meter (#4035),
+ * each one's share, reset and period, and what is left at the other paid services. Dollars are for admins only.
+ */
+export function ResourceBalances() {
   const { data } = useEnergy();
+  const dollars = useResourceDollars();
   // Nothing until the readings arrive: a loading card must not read as an unknown balance.
   if (!data) return null;
-  // Bundles written before #1217 carry no sources (EnergyWindows reads them the same way).
+  // Bundles written before #1217 carry no sources.
   const sources = data.sources ?? [];
+  const { minerals, gas, left } = combinedReading(sources);
   return (
     <div className="rs-top">
-      <Balance resource="minerals" sources={sources} />
-      <Balance resource="gas" sources={sources}>
-        {admin && <GasDollars />}
-      </Balance>
+      <div role="region" aria-label={BOTH} className="pane rs-card">
+        <div className="hd">
+          <img src={RESOURCE_ICONS.minerals} alt="" />
+          <img src={RESOURCE_ICONS.gas} alt="" />
+          <span className="h3">{BOTH}</span>
+        </div>
+        <div className="rs-pct">
+          <b>{left === null ? '—' : `${left}%`}</b>
+          <span className="sub">left</span>
+        </div>
+        <div className="bar">
+          <b style={{ width: `${left ?? 0}%` }} />
+        </div>
+        <div className="rs-reset">
+          <Share resource="minerals" sources={sources} left={minerals} />
+          <Share resource="gas" sources={sources} left={gas} dollars={dollars.gas} />
+          {providerReadings(sources).map(({ id, name, left }) => (
+            <span key={id}>{line(name, left, id === 'openrouter' ? dollars.openrouter : null)}</span>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-// Admins only: the fal ledger's dollars left (the board's "$2.00 of $5.00 left").
-function GasDollars() {
-  const { data } = useEnergyAdmin();
-  const fal = data?.resources.find(({ id }) => id === 'fal/ledger');
-  if (!fal || fal.left === null || fal.limit === null) return null;
-  return <span>{`${amount(fal.left, 'usd')} of ${amount(fal.limit, 'usd')} left`}</span>;
-}
+const line = (name: string, left: number | null, ...details: (string | null | undefined)[]) =>
+  [`${name} ${left === null ? 'unknown' : `${left}%`}`, ...details].filter(Boolean).join(' · ');
 
-function Balance({
+function Share({
   resource,
   sources,
-  children,
+  left,
+  dollars,
 }: {
   resource: Resource;
   sources: EnergySource[];
-  children?: ReactNode;
+  left: number | null;
+  dollars?: string | null;
 }) {
-  const name = resource === 'minerals' ? 'Minerals' : 'Gas';
-  const readings = resourceReadings(sources, resource);
-  const left = remainingPercent(readings);
   // The reset and period belong to the reading that sets the figure.
-  const binding = readings.find(
-    ({ usedPercent, stale, basis }) =>
-      left !== null && usedPercent !== null && !stale && basis !== 'unknown' && Math.round(100 - usedPercent) === left,
-  );
-  const period = binding ? periodText(binding) : null;
-  return (
-    <div role="region" aria-label={name} className={`pane rs-card ${resource === 'minerals' ? 'min' : 'gas'}`}>
-      <div className="hd">
-        <img src={RESOURCE_ICONS[resource]} alt="" />
-        <span className="h3">{name}</span>
-      </div>
-      <div className="rs-pct">
-        <b>{left === null ? '—' : `${left}%`}</b>
-        <span className="sub">left</span>
-      </div>
-      <div className="bar">
-        <b style={{ width: `${left ?? 0}%` }} />
-      </div>
-      <div className="rs-reset">
-        {binding?.resetsAt && `Resets ${resetText(binding.resetsAt)}`}
-        {period && <span>{period}</span>}
-        {children}
-      </div>
-    </div>
-  );
+  const binding = bindingReading(resourceReadings(sources, resource), left);
+  const reset = binding?.resetsAt ? `resets ${resetText(binding.resetsAt)}` : null;
+  return <div>{line(RESOURCE_NAMES[resource], left, reset, binding && periodText(binding), dollars)}</div>;
 }

@@ -358,7 +358,7 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   value: number;
   label: string;
   as?: 'div' | 'span';
-  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas' | 'waiting';
+  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas' | 'combined' | 'waiting';
   size?: 'md' | 'lg';
 };
 export function GlassProgress({
