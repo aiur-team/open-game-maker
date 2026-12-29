@@ -78,7 +78,7 @@ const SCREENS_MAX_MS = 200_000;
 
 export const command: GmCommand = {
   name: 'qa play-check',
-  summary: 'play a build in the production app shell on phone portrait and landscape',
+  summary: 'play a build in the preview app shell on phone portrait and landscape',
   usage:
     '<game id> <build id> --out <dir> [--release-check --release-rev <rev>] [--mode <id>] [--require-replay] [--web-dist <dir>] [--stall <seconds>] [--timeout 170]',
   example: 'qa play-check g_123 build_456 --out assets-local/review/app/play-check/blobs',

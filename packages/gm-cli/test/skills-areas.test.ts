@@ -80,7 +80,7 @@ describe('areas in roles.md', () => {
 
   it('puts every role in one area, and an area loads gm-core only', () => {
     expect(areas.map(({ label }) => label)).toEqual(
-      ['play', 'world', 'look', 'sound', 'plan', 'check'].map((name) => `area:${name}`),
+      ['play', 'world', 'look', 'sound', 'plan', 'check', 'software'].map((name) => `area:${name}`),
     );
     const grouped = areas.flatMap(({ roles }) => roles.map(({ label }) => label));
     expect(grouped.sort()).toEqual(
@@ -88,7 +88,7 @@ describe('areas in roles.md', () => {
         .map(({ label }) => label)
         .sort(),
     );
-    expect(grouped).toHaveLength(18);
+    expect(grouped).toHaveLength(21);
     const { by_label: byLabel } = skillsConfig(readRoles(SKILLS));
     for (const { label } of areas) expect(byLabel[label]).toEqual(['gm-core']);
   });

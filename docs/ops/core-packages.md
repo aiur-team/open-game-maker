@@ -15,7 +15,9 @@ all. The releases are public packages under one npm org scope.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Release workflow | `.github/workflows/publish-core-packages.yml` | `workflow_dispatch` only. Takes the registry URL and scope as inputs and **defaults to a dry run**. |
+| Release workflow | `.github/workflows/publish-core-packages.yml` | `workflow_dispatch` only. Takes the registry URL and scope as inputs and **defaults to a dry run**. With `files` it creates a GitHub release instead. |
+| Install file | `packages/core-release` (`core-release files`) | Packs `gm` and everything it needs into `gm.tgz`, with `SHA256SUMS`. |
+| Clean machine | `.github/scripts/clean-machine.sh` | A container with only Node and git installs that file, runs `gm start` and does what it prints. |
 | Release tool | `packages/core-release` | Stages and packs the core dependency closure, leaves first, and publishes it. `--dry-run` unless `--apply`. |
 | Switch tool | `packages/core-release` (`core-release switch`) | Plans the move of an instance repository from vendored tarballs to registry versions and records the released version set. Dry run by default. |
 | Diagnosis tool | `packages/core-release` (`core-release diagnose`) | Read-only report of what would stop a game install in an instance or standalone game repository; exits 1 on an error. |
@@ -24,18 +26,36 @@ all. The releases are public packages under one npm org scope.
 
 The closure comes from the workspace graph, not a hand-written list: the roots in `packages/core-release/src/roots.ts`
 (`@gm/sdk`, `@ogm/contracts`, and the three `@gm/pack-*` adapters `gm new --set` can pin) plus everything they import.
-Today that is six packages in this order:
+Today that is seven packages in this order:
 
 1. `@ogm/contracts`
 2. `@ogm/iframe-bridge`
 3. `@gm/sdk`
 4. `@gm/pack-kaykit`, `@gm/pack-limezu-modern`, `@gm/pack-smallscaleint`
+5. `gm`, the command line tool: one package that bundles the other workspace packages it imports, the skills, the
+   templates and the packages a new game vendors
 
 Each release version is `<the package's manifest version>-core.<first 12 characters of the core commit>`, for example
 `0.0.0-core.3cef9ec65caa`. The core commit is the same pin an instance repository keeps in `vendor/core.json`
 (`core.sha`), the file `services/core-bump` reads. So one pin produces exactly one set of versions, a new pin produces
 new versions, and an old version stays installable. A version that already exists is never overwritten: a re-run skips a
 package whose published bytes match and stops on one whose bytes differ.
+
+## The install file: works before npm does
+
+Outside developers install `gm` from a GitHub release of this repository, which needs no npm account:
+
+```sh
+npm install -g https://github.com/aiur-team/open-game-maker/releases/latest/download/gm.tgz
+```
+
+To release it, run "publish core packages" on `main` with `files` checked. The run builds the commit, proves the file on
+a clean machine and creates the release `gm-<core sha, 12 characters>` with `gm.tgz` and `SHA256SUMS`. A release is never
+overwritten. With `core_sha` set the release does not become the latest one.
+
+The same package goes to npm as `@open-game-maker/gm`; once npm is on,
+`npm install -g @open-game-maker/gm@core` gives the same version. A game made with it holds its core packages in
+`vendor/core/`, each checked against its checksum, so it installs without npm knowing our scope and without a checkout.
 
 ## Open Games typecheck in core CI
 
@@ -87,6 +107,29 @@ keep importing `@gm/sdk` because the switch writes an `npm:` alias in the game's
 
 ## Steps to unblock
 
+### The one approval
+
+Everything else is prepared; the owner signs in to npm once and gives the go. npm accepts a trusted publisher only for a
+package that exists, so the first release comes from the owner's machine and every later one from the workflow, with no
+token anywhere. After creating the `open-game-maker` org (step 1), in a clean checkout of `main` with npm 11.15 or newer:
+
+```sh
+pnpm install --frozen-lockfile && pnpm -r --if-present run build
+npm login
+repo=aiur-team/open-game-maker
+node packages/core-release/dist/bin.js publish --root . --repository "https://github.com/$repo" --apply
+for name in contracts iframe-bridge sdk pack-kaykit pack-limezu-modern pack-smallscaleint gm; do
+  npm trust github "@open-game-maker/$name" --repo "$repo" --file publish-core-packages.yml --allow-publish --yes
+  sleep 2
+done
+```
+
+Run the same `publish` line with `--dry-run` first to see the plan. A run that stops half way can be repeated: a version
+that is already there with the same bytes is skipped. Then do step 4 within two days, for a newer commit, so that the
+trusted publishers do not expire. The steps below say the same in detail, for the website instead of the command line.
+
+### In detail
+
 Only Kevin does these. No agent creates the org, the trusted publisher or a token, and none of this is committed.
 
 1. **Create the npm org** on [npmjs.com](https://www.npmjs.com) → your avatar → Organizations → Create organization,
@@ -106,8 +149,8 @@ Only Kevin does these. No agent creates the org, the trusted publisher or a toke
    later version comes from the workflow with no token.
 
    npm does **not** validate the configuration when you save it; a wrong repository or filename only shows up at publish
-   time. Each package needs its own entry, so this is six entries today: `sdk`, `contracts`, `iframe-bridge`,
-   `pack-kaykit`, `pack-limezu-modern`, `pack-smallscaleint`.
+   time. Each package needs its own entry, so this is seven entries today: `sdk`, `contracts`,
+   `iframe-bridge`, `pack-kaykit`, `pack-limezu-modern`, `pack-smallscaleint`, `gm`.
 
    A new trusted publisher must complete its first successful publish within **2 days** or it expires and cannot be
    edited — delete it and create a new one.

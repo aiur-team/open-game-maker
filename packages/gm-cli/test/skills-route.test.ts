@@ -23,7 +23,7 @@ it('prints the default UI labels for newly covered asks', async () => {
 
   const app = await gm(['skills', 'route', 'Improve the app component']);
   expect(app.code).toBe(0);
-  expect(app.out[0]).toBe('area:look build-lane:web role:ui');
+  expect(app.out[0]).toBe('area:software role:app build-lane:web role:ui');
 });
 
 it.each([
@@ -72,6 +72,7 @@ describe('gm skills route', () => {
     expect(labelsFor("Account screen with role and 'View the app as' from the approved design")).toEqual([
       'role:ui',
       'role:design',
+      'role:app',
       'build-lane:web',
     ]);
   });
@@ -91,12 +92,12 @@ describe('gm skills route', () => {
   it.each(['app component', 'app components', 'app page', 'app panel', 'app dashboard'])(
     'routes an %s to the app and UI skills',
     (ask) => {
-      expect(labelsFor(`Improve the ${ask}`)).toEqual(['build-lane:web', 'role:ui']);
+      expect(labelsFor(`Improve the ${ask}`)).toEqual(['role:app', 'build-lane:web', 'role:ui']);
     },
   );
 
   it('routes an app inventory screen to the app skills as well as UI', () => {
-    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'build-lane:web']);
+    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'role:app', 'build-lane:web']);
   });
 
   it('does not route a game web component to the app skills', () => {
