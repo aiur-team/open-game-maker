@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { envFileValue } from './env-file.js';
 import {
-  envFileValue,
   FAL_CAP_USD,
   providerReadings,
   type ProviderReading,

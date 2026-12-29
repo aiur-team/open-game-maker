@@ -60,13 +60,9 @@ export const apiEnvSpec = {
   // The host-wide fal ledger that skills/gm-sprite-forge/scripts/fal3d.py books every call in (#1217).
   OGM_FAL_LEDGER: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'fal-ledger.json') },
   // One line per production Netlify deploy, appended by apps/web/tools/deploy.sh; Energy counts its credits.
-  OGM_NETLIFY_DEPLOY_LOG: {
-    kind: 'path',
-    default: join(homedir(), '.local', 'share', 'ogm', 'netlify-deploys.log'),
-  },
-  // The voice host's env file; Energy reads its ElevenLabs key to show the character quota.
+  OGM_NETLIFY_DEPLOY_LOG: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'netlify-deploys.log') },
+  // The voice host's and the mock broker's env files; Energy reads their ElevenLabs and OpenRouter keys to show usage.
   OGM_VOICE_ENV_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'voice-host.env') },
-  // The env file the mock broker reads its OpenRouter key from; Energy reads the key's spend and limit with it.
   OGM_OPENROUTER_ENV_FILE: { kind: 'path', default: join(homedir(), '.aiur', '.env') },
   OGM_VAPID_SUBJECT: { kind: 'string' },
   OGM_VOICE_TOKEN_SECRET: { kind: 'secret', required: false },

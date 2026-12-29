@@ -159,18 +159,8 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: '~/.local/share/ogm/netlify-deploys.log (one line per production deploy; Energy counts Netlify credits)',
   },
-  {
-    name: 'OGM_VOICE_ENV_FILE',
-    unit: 'api',
-    kind: 'path',
-    doc: '~/.config/ogm/env/voice-host.env (Energy reads its ElevenLabs quota)',
-  },
-  {
-    name: 'OGM_OPENROUTER_ENV_FILE',
-    unit: 'api',
-    kind: 'path',
-    doc: "~/.aiur/.env (Energy reads the OpenRouter key's spend and limit)",
-  },
+  { name: 'OGM_VOICE_ENV_FILE', unit: 'api', kind: 'path', doc: 'voice-host.env (Energy reads its ElevenLabs quota)' },
+  { name: 'OGM_OPENROUTER_ENV_FILE', unit: 'api', kind: 'path', doc: 'env file with the OpenRouter key Energy reads' },
   {
     name: 'OGM_VAPID_SUBJECT',
     unit: 'api',

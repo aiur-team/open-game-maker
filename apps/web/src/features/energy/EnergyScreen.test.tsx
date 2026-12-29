@@ -127,6 +127,9 @@ describe('EnergyScreen', () => {
     expect(assign).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
     assign.mockRestore();
   });
+});
+
+describe('what is left', () => {
   it('shows one meter for Minerals and Gas together, halfway between the two', async () => {
     serve('none', { ...baseView, sources });
     const both = await screen.findByRole('region', { name: 'Minerals and Gas' });

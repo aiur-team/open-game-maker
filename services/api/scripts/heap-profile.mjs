@@ -187,7 +187,6 @@ const env = {
   OGM_FAL_LEDGER: join(dirs.home, 'fal.json'),
   OGM_NETLIFY_DEPLOY_LOG: join(dirs.home, 'deploy.log'),
   OGM_VOICE_ENV_FILE: join(dirs.home, 'voice.env'),
-  OGM_OPENROUTER_ENV_FILE: join(dirs.home, 'openrouter.env'),
 };
 await writeFile(
   'replay-config.json',
