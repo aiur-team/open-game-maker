@@ -22,7 +22,7 @@ export async function answerFixture(
     return true;
   }
   /* A fixture names a board's picture by its own 32 characters twice, as the app takes no shorter name. */
-  const picture = /^\/blobs\/sha256\/([0-9a-f]{32})\1$/u.exec(pathname);
+  const picture = /^\/(?:blobs\/sha256|api\/catalog\/blobs)\/([0-9a-f]{32})\1$/u.exec(pathname);
   if (own && picture) {
     await route.fulfill({ response: await route.fetch({ url: `${url.origin}/_blob/${picture[1]}` }) });
     return true;
@@ -36,7 +36,10 @@ export async function answerFixture(
   } else if (pathname === '/api/v1/notifications/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
-    await route.fulfill({ status: 200, json: mocks[`${pathname}${url.search}`] ?? mocks[pathname] });
+    /* Some screens take an answer only for the account they asked as. */
+    const user = request.headers()['x-ogm-expected-user-id'];
+    const json = mocks[`${pathname}${url.search}`] ?? mocks[pathname];
+    await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {
