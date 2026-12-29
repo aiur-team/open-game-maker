@@ -12,7 +12,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { originalsSetting, sourceOriginals } from '../asset-originals/policy.js';
+import { sourceOriginals } from '../asset-originals/policy.js';
 import { authorizedCreatorReviewGame } from '../games/authorize.js';
 import { fileGrantFlag } from '../games/file-grants.js';
 import { CommitUnavailable, HttpCommitClient } from '../releases/commit-client.js';
@@ -42,7 +42,7 @@ const routes = new Hono<ApiBindings>()
     /* Nobody would read the archive, and it holds one of few places until it is read. */
     if (c.req.method === 'HEAD') return c.body(null, 200);
     const deps = c.get('deps');
-    const archive = await readSource(deps, game.id, sourceOriginals(originalsSetting(deps.db), c.get('principal')));
+    const archive = await readSource(deps, game.id, sourceOriginals(c.get('principal')));
     return c.body(archive, 200, { 'content-type': 'application/gzip', 'cache-control': 'private, no-store' });
   })
   .post(
