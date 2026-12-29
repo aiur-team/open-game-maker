@@ -552,6 +552,7 @@ gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
+gm work progress [<owner/name>#<issue>] --turn-end [--agent <name>]
 gm executor waiting | answer <number> "<text>" | status "<text>" [--api <url>] [--json]
 ```
 
@@ -596,6 +597,11 @@ The comment and the note carry only the message keys: the creator's words stay i
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
 decide whether a ticket still needs a run.
+`gm work progress --turn-end` is an agent's `Stop` hook: it reads the hook's event and, when the agent has not reported
+for ten minutes on an open ticket that isn't on hold or waiting for the creator, answers with the question
+([when and how](../../skills/gm-core/references/progress.md)). The ticket is the one named, else the number in the
+branch. An agent that then ends its turn without a number is listed by `gm work progress --missing`. It never fails or
+holds a turn twice.
 `gm executor waiting` prints the owner's Executor messages that still need an answer, each with its number.
 `gm executor answer <number> "<text>"` puts the answer in the same chat, and `gm executor status "<text>"` replaces the
 note on what is being worked on, which the chat answers from. It reads `api.env` like `gm work messages`.
