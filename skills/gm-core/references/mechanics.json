@@ -1,0 +1,3517 @@
+{
+  "about": "Game mechanics by name, with one example game each. Names, families and examples from \"500 game mechanics to mix and match\" by David Norman (https://davidnorman.dev/game-mixer/), adapted from Game Mechanic Compendium by James West Jr. (https://compendium.tallmove.com/, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The full card with rule, steps and design question: https://davidnorman.dev/game-mixer/?card=<id>. Changed here: tags, roles and our own lines added.",
+  "families": [
+    "Time & action structure",
+    "Space & position",
+    "Action resolution",
+    "Chance & risk",
+    "Resource management",
+    "Progression & capability",
+    "Information & hidden state",
+    "Interaction & exchange",
+    "Puzzle & pattern",
+    "Narrative & choice"
+  ],
+  "mechanics": [
+    {
+      "id": "001",
+      "name": "Selective rewind",
+      "family": 1,
+      "game": "Braid",
+      "source": "https://www.gamesradar.com/braid-walkthrough/3/"
+    },
+    {
+      "id": "002",
+      "name": "Limited rewind",
+      "family": 1,
+      "game": "Prince of Persia: The Sands of Time",
+      "source": "https://www.mogelpower.de/manuals/Prince_of_Persia_The_Sands_of_Time_Englisch_Manual.pdf#page=4"
+    },
+    {
+      "id": "003",
+      "name": "Undo and redo",
+      "family": 1,
+      "game": "Catrap",
+      "source": "https://www.destructoid.com/why-catrap-is-the-coolest-puzzle-game-youve-never-played/"
+    },
+    {
+      "id": "004",
+      "name": "Rewind the scenery",
+      "family": 1,
+      "game": "Blinx: The Time Sweeper",
+      "source": "https://ogxbox.co.uk/media/com_eshop/attachments/Blinx_The_Time_Sweeper_Strategy_Guide_2004.pdf#page=35"
+    },
+    {
+      "id": "005",
+      "name": "Stillness stops time",
+      "family": 1,
+      "game": "Shadwen",
+      "source": "https://www.indiedb.com/games/shadwen"
+    },
+    {
+      "id": "006",
+      "name": "Four-minute rescue",
+      "family": 1,
+      "game": "Ghost Trick: Phantom Detective",
+      "source": "https://news.capcomusa.com/lets/browse/tgs-2010-ghost-trick"
+    },
+    {
+      "id": "007",
+      "name": "Blink to advance",
+      "family": 1,
+      "game": "Before Your Eyes",
+      "source": "https://www.gamesradar.com/have-you-tried-blinking-your-way-through-the-poignantly-moving-before-your-eyes/"
+    },
+    {
+      "id": "008",
+      "name": "Self-made traffic",
+      "family": 1,
+      "game": "Does not Commute",
+      "source": "https://www.gamepressure.com/games/does-not-commute/z04219"
+    },
+    {
+      "id": "009",
+      "name": "Loop automation",
+      "family": 1,
+      "game": "The Last Clockwinder",
+      "source": "https://store.steampowered.com/app/1755100/The_Last_Clockwinder"
+    },
+    {
+      "id": "010",
+      "name": "Timed duplication",
+      "family": 1,
+      "game": "Project Temporality",
+      "source": "https://www.indiedb.com/games/project-temporality"
+    },
+    {
+      "id": "011",
+      "name": "Rescue a replay",
+      "family": 1,
+      "game": "Super Time Force",
+      "source": "https://worthplaying.com/article/2014/5/28/reviews/92455-xbox-one-review-super-time-force/"
+    },
+    {
+      "id": "012",
+      "name": "Actions after death",
+      "family": 1,
+      "game": "Lemnis Gate",
+      "source": "https://store.steampowered.com/news/posts/?enddate=1622646054&feed=steam_community_announcements"
+    },
+    {
+      "id": "013",
+      "name": "Branching timelines",
+      "family": 1,
+      "game": "5D Chess With Multiverse Time Travel",
+      "source": "https://store.steampowered.com/app/1349230/5D_Chess_With_Multiverse_Time_Travel/"
+    },
+    {
+      "id": "014",
+      "name": "Borrow from a branch",
+      "family": 1,
+      "game": "Radiant Historia",
+      "source": "https://compendium.tallmove.com/mechanics/branch-flowcharts"
+    },
+    {
+      "id": "015",
+      "name": "Learn the loop",
+      "family": 1,
+      "game": "Outer Wilds",
+      "source": "https://compendium.tallmove.com/mechanics/time-loops"
+    },
+    {
+      "id": "016",
+      "name": "Sell a checkpoint",
+      "family": 1,
+      "game": "Shovel Knight",
+      "source": "https://compendium.tallmove.com/mechanics/checkpoints"
+    },
+    {
+      "id": "017",
+      "name": "Drain insurance",
+      "family": 1,
+      "game": "Pokémon Pinball: Ruby & Sapphire",
+      "source": "https://compendium.tallmove.com/mechanics/ball-save"
+    },
+    {
+      "id": "018",
+      "name": "Time slots",
+      "family": 1,
+      "game": "DEATHLOOP",
+      "source": "https://bethesda.net/en-US/news/deathloop-extended-gameplay"
+    },
+    {
+      "id": "019",
+      "name": "Faster time at home",
+      "family": 1,
+      "game": "The Longing",
+      "source": "https://www.wired.com/story/the-longing-game-review/"
+    },
+    {
+      "id": "020",
+      "name": "Pin to pause",
+      "family": 1,
+      "game": "Invisible, Inc.",
+      "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=305961756"
+    },
+    {
+      "id": "021",
+      "name": "Monday visitors",
+      "family": 1,
+      "game": "Pokémon Gold and Silver",
+      "source": "https://compendium.tallmove.com/mechanics/appointment-mechanics"
+    },
+    {
+      "id": "022",
+      "name": "Reinforcement fuel",
+      "family": 1,
+      "game": "EVE Online",
+      "source": "https://compendium.tallmove.com/mechanics/vulnerability-windows"
+    },
+    {
+      "id": "023",
+      "name": "Rising scrap quota",
+      "family": 1,
+      "game": "Lethal Company",
+      "source": "https://compendium.tallmove.com/mechanics/escalating-quotas"
+    },
+    {
+      "id": "024",
+      "name": "Win by the clock",
+      "family": 1,
+      "game": "Street Fighter II",
+      "source": "https://compendium.tallmove.com/mechanics/game-clocks"
+    },
+    {
+      "id": "025",
+      "name": "Overtime fuse",
+      "family": 1,
+      "game": "Overwatch",
+      "source": "https://compendium.tallmove.com/mechanics/contested-overtime"
+    },
+    {
+      "id": "026",
+      "name": "Tactical digging",
+      "family": 1,
+      "game": "Crypt of the NecroDancer",
+      "source": "https://steamcommunity.com/app/247080/discussions/0/617329920703740431/"
+    },
+    {
+      "id": "027",
+      "name": "Movable copy effect",
+      "family": 1,
+      "game": "Balatro",
+      "source": "https://www.pcgamer.com/balatro-tips/"
+    },
+    {
+      "id": "028",
+      "name": "Shared action budget",
+      "family": 1,
+      "game": "Fallout",
+      "source": "https://compendium.tallmove.com/mechanics/action-points"
+    },
+    {
+      "id": "029",
+      "name": "Small squad advantage",
+      "family": 1,
+      "game": "The Banner Saga",
+      "source": "https://compendium.tallmove.com/mechanics/alternating-activation"
+    },
+    {
+      "id": "030",
+      "name": "Draw for orders",
+      "family": 1,
+      "game": "Bolt Action",
+      "source": "https://compendium.tallmove.com/mechanics/chit-pull-activation"
+    },
+    {
+      "id": "031",
+      "name": "Last in, first shot",
+      "family": 1,
+      "game": "Star Wars: X-Wing Miniatures Game",
+      "source": "https://compendium.tallmove.com/mechanics/initiative-order"
+    },
+    {
+      "id": "032",
+      "name": "Simultaneous orders",
+      "family": 1,
+      "game": "Frozen Synapse",
+      "source": "https://compendium.tallmove.com/mechanics/simultaneous-action-selection"
+    },
+    {
+      "id": "033",
+      "name": "Rear ambush",
+      "family": 1,
+      "game": "EarthBound",
+      "source": "https://compendium.tallmove.com/mechanics/surprise-rounds"
+    },
+    {
+      "id": "034",
+      "name": "Hold for movement",
+      "family": 1,
+      "game": "XCOM: Enemy Unknown",
+      "source": "https://compendium.tallmove.com/mechanics/interrupts-and-reactions"
+    },
+    {
+      "id": "035",
+      "name": "Attack permits",
+      "family": 1,
+      "game": "Doom (2016)",
+      "source": "https://compendium.tallmove.com/mechanics/attack-tokens"
+    },
+    {
+      "id": "036",
+      "name": "Half-price weakness",
+      "family": 1,
+      "game": "Shin Megami Tensei III: Nocturne",
+      "source": "https://compendium.tallmove.com/mechanics/extra-turns"
+    },
+    {
+      "id": "037",
+      "name": "Force a swap",
+      "family": 1,
+      "game": "Dragon Ball FighterZ",
+      "source": "https://compendium.tallmove.com/mechanics/character-switching"
+    },
+    {
+      "id": "038",
+      "name": "Separate cooldowns",
+      "family": 1,
+      "game": "League of Legends",
+      "source": "https://compendium.tallmove.com/mechanics/cooldowns"
+    },
+    {
+      "id": "039",
+      "name": "Plant and fire",
+      "family": 1,
+      "game": "Archero",
+      "source": "https://compendium.tallmove.com/mechanics/automatic-attacks"
+    },
+    {
+      "id": "040",
+      "name": "Threat countdown",
+      "family": 1,
+      "game": "Virtua Cop",
+      "source": "https://compendium.tallmove.com/mechanics/target-windows"
+    },
+    {
+      "id": "041",
+      "name": "One-word orders",
+      "family": 1,
+      "game": "WarioWare, Inc.: Mega Microgame$!",
+      "source": "https://compendium.tallmove.com/mechanics/microgames"
+    },
+    {
+      "id": "042",
+      "name": "Rush the ticket",
+      "family": 1,
+      "game": "Overcooked",
+      "source": "https://compendium.tallmove.com/mechanics/order-queues"
+    },
+    {
+      "id": "043",
+      "name": "Priority tactics",
+      "family": 1,
+      "game": "Final Fantasy XII",
+      "source": "https://compendium.tallmove.com/mechanics/condition-action-rules"
+    },
+    {
+      "id": "044",
+      "name": "Battery dispatch",
+      "family": 1,
+      "game": "Oxygen Not Included",
+      "source": "https://compendium.tallmove.com/mechanics/circuit-logic"
+    },
+    {
+      "id": "045",
+      "name": "Mark work for later",
+      "family": 1,
+      "game": "Dwarf Fortress",
+      "source": "https://compendium.tallmove.com/mechanics/task-designation"
+    },
+    {
+      "id": "046",
+      "name": "Skip a mission",
+      "family": 1,
+      "game": "Darkest Dungeon",
+      "source": "https://compendium.tallmove.com/mechanics/downtime-phases"
+    },
+    {
+      "id": "047",
+      "name": "Choose for everyone",
+      "family": 1,
+      "game": "Puerto Rico",
+      "source": "https://compendium.tallmove.com/mechanics/role-selection"
+    },
+    {
+      "id": "048",
+      "name": "Ride a gear",
+      "family": 1,
+      "game": "Tzolk'in: The Mayan Calendar",
+      "source": "https://compendium.tallmove.com/mechanics/rondel"
+    },
+    {
+      "id": "049",
+      "name": "Last player moves",
+      "family": 1,
+      "game": "Patchwork",
+      "source": "https://compendium.tallmove.com/mechanics/time-track"
+    },
+    {
+      "id": "050",
+      "name": "Feed the workforce",
+      "family": 1,
+      "game": "Agricola",
+      "source": "https://compendium.tallmove.com/mechanics/worker-placement"
+    },
+    {
+      "id": "051",
+      "name": "Ride the replay",
+      "family": 2,
+      "game": "CloneUp – Stack Yourself",
+      "source": "https://www.indiedb.com/news/cloneup-devlog-keys-doors-and-copies-of-you"
+    },
+    {
+      "id": "052",
+      "name": "Gravity flip",
+      "family": 2,
+      "game": "VVVVVV",
+      "source": "https://www.nintendoworldreport.com/review/28821/vvvvvv-nintendo-3ds"
+    },
+    {
+      "id": "053",
+      "name": "Tail support",
+      "family": 2,
+      "game": "Snakebird",
+      "source": "https://thinkygames.com/games/snakebird/"
+    },
+    {
+      "id": "054",
+      "name": "Two-way grapple",
+      "family": 2,
+      "game": "He Who Watches",
+      "source": "https://store.steampowered.com/app/1070500/He_Who_Watches/"
+    },
+    {
+      "id": "055",
+      "name": "Rest on a giant",
+      "family": 2,
+      "game": "Shadow of the Colossus",
+      "source": "https://compendium.tallmove.com/mechanics/free-climbing"
+    },
+    {
+      "id": "056",
+      "name": "Bomb ladder",
+      "family": 2,
+      "game": "Super Metroid",
+      "source": "https://compendium.tallmove.com/mechanics/sequence-breaking"
+    },
+    {
+      "id": "057",
+      "name": "Photo cutouts",
+      "family": 2,
+      "game": "Viewfinder",
+      "source": "https://www.gameshub.com/news/reviews/viewfinder-review-ps5-2623953/"
+    },
+    {
+      "id": "058",
+      "name": "Portal momentum",
+      "family": 2,
+      "game": "Portal",
+      "source": "https://theportalwiki.com/wiki/Flinging"
+    },
+    {
+      "id": "059",
+      "name": "Forced perspective",
+      "family": 2,
+      "game": "Superliminal",
+      "source": "https://gamingrespawn.com/reviews/51590/superliminal-review/"
+    },
+    {
+      "id": "060",
+      "name": "Enterable crates",
+      "family": 2,
+      "game": "Patrick’s Parabox",
+      "source": "https://www.superjumpmagazine.com/draft-patricks-parabox-recursive-puzzles/"
+    },
+    {
+      "id": "061",
+      "name": "Nested worlds",
+      "family": 2,
+      "game": "Cocoon",
+      "source": "https://www.gamesradar.com/cocoon-review/"
+    },
+    {
+      "id": "062",
+      "name": "Rotating gaps",
+      "family": 2,
+      "game": "Fez",
+      "source": "https://www.pcgamer.com/fez-review/"
+    },
+    {
+      "id": "063",
+      "name": "Linked panels",
+      "family": 2,
+      "game": "Gorogoa",
+      "source": "https://gameranx.com/features/id/133341/article/gorogoa-walkthrough-chapter-1-bowl-complete-puzzle-guide/"
+    },
+    {
+      "id": "064",
+      "name": "Size gates",
+      "family": 2,
+      "game": "Gateways",
+      "source": "https://www.igdb.com/games/braid/similar"
+    },
+    {
+      "id": "065",
+      "name": "Shadow walking",
+      "family": 2,
+      "game": "Contrast",
+      "source": "https://www.igdb.com/games/contrast"
+    },
+    {
+      "id": "066",
+      "name": "Rotate the world",
+      "family": 2,
+      "game": "And Yet It Moves",
+      "source": "https://www.igdb.com/games/braid/similar"
+    },
+    {
+      "id": "067",
+      "name": "Bottomless drop",
+      "family": 2,
+      "game": "Spelunky 2",
+      "source": "https://compendium.tallmove.com/mechanics/wraparound-playfield"
+    },
+    {
+      "id": "068",
+      "name": "Drifting salvage",
+      "family": 2,
+      "game": "Hardspace: Shipbreaker",
+      "source": "https://compendium.tallmove.com/mechanics/inertial-movement"
+    },
+    {
+      "id": "069",
+      "name": "Draft to pass",
+      "family": 2,
+      "game": "Mario Kart Wii",
+      "source": "https://compendium.tallmove.com/mechanics/slipstream"
+    },
+    {
+      "id": "070",
+      "name": "Brake to the mark",
+      "family": 2,
+      "game": "Densha de Go!",
+      "source": "https://compendium.tallmove.com/mechanics/precision-stops"
+    },
+    {
+      "id": "071",
+      "name": "Dig yourself in",
+      "family": 2,
+      "game": "Spintires",
+      "source": "https://compendium.tallmove.com/mechanics/bogging"
+    },
+    {
+      "id": "072",
+      "name": "Dam the river",
+      "family": 2,
+      "game": "From Dust",
+      "source": "https://compendium.tallmove.com/mechanics/terrain-shaping"
+    },
+    {
+      "id": "073",
+      "name": "Swimmable paint",
+      "family": 2,
+      "game": "Splatoon 3",
+      "source": "https://splatoon.nintendo.com/en/gameplay/"
+    },
+    {
+      "id": "074",
+      "name": "Break formation",
+      "family": 2,
+      "game": "Apex Legends",
+      "source": "https://compendium.tallmove.com/mechanics/drop-in-deployment"
+    },
+    {
+      "id": "075",
+      "name": "Bypass the lobby",
+      "family": 2,
+      "game": "Hitman 3",
+      "source": "https://compendium.tallmove.com/mechanics/alternate-routes"
+    },
+    {
+      "id": "076",
+      "name": "Living barricade",
+      "family": 2,
+      "game": "Lemmings",
+      "source": "https://www.digitpress.com/library/manuals/nes/Lemmings.pdf#page=12"
+    },
+    {
+      "id": "077",
+      "name": "Inventory positioning",
+      "family": 2,
+      "game": "Backpack Hero",
+      "source": "https://store.steampowered.com/app/1970580/Backpack_Hero/"
+    },
+    {
+      "id": "078",
+      "name": "Symbol interactions",
+      "family": 2,
+      "game": "Luck be a Landlord",
+      "source": "https://thefridge-reviews.com/2024/12/luck-be-a-landlord/"
+    },
+    {
+      "id": "079",
+      "name": "Flower radius",
+      "family": 2,
+      "game": "Stardew Valley",
+      "source": "https://compendium.tallmove.com/mechanics/adjacency-bonuses"
+    },
+    {
+      "id": "080",
+      "name": "Pylon blackout",
+      "family": 2,
+      "game": "StarCraft",
+      "source": "https://compendium.tallmove.com/mechanics/build-radius"
+    },
+    {
+      "id": "081",
+      "name": "Heat without stacking",
+      "family": 2,
+      "game": "Frostpunk",
+      "source": "https://compendium.tallmove.com/mechanics/service-coverage"
+    },
+    {
+      "id": "082",
+      "name": "Cut the railway",
+      "family": 2,
+      "game": "Unity of Command",
+      "source": "https://compendium.tallmove.com/mechanics/supply-lines"
+    },
+    {
+      "id": "083",
+      "name": "Build the maze",
+      "family": 2,
+      "game": "Desktop Tower Defense",
+      "source": "https://compendium.tallmove.com/mechanics/tower-defence"
+    },
+    {
+      "id": "084",
+      "name": "Shrinking refuge",
+      "family": 2,
+      "game": "Fortnite",
+      "source": "https://compendium.tallmove.com/mechanics/shrinking-play-area"
+    },
+    {
+      "id": "085",
+      "name": "Slow capture",
+      "family": 2,
+      "game": "Qix",
+      "source": "https://www.digitpress.com/library/manuals/atari5200/qix.pdf#page=5"
+    },
+    {
+      "id": "086",
+      "name": "Bait the hazard",
+      "family": 2,
+      "game": "Spelunky",
+      "source": "https://www.pocketgamer.com/spelunky/spelunky-survival-guide-top-ps-vita-tips-for-new-explorers/"
+    },
+    {
+      "id": "087",
+      "name": "Enemy crossfire",
+      "family": 2,
+      "game": "Into the Breach",
+      "source": "https://www.pcgamer.com/into-the-breach-tips/"
+    },
+    {
+      "id": "088",
+      "name": "Lethal recall",
+      "family": 2,
+      "game": "Titan Souls",
+      "source": "https://seancleaver.net/2015/03/16/titan-souls-hands-on-preview/"
+    },
+    {
+      "id": "089",
+      "name": "Quiet footing",
+      "family": 2,
+      "game": "Thief: The Dark Project",
+      "source": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/211600/manuals/Thief%20the%20dark%20project%20manual.pdf?t=1780863623#page=22"
+    },
+    {
+      "id": "090",
+      "name": "Cargo disguise",
+      "family": 2,
+      "game": "Metal Gear Solid",
+      "source": "https://samurai-gamers.com/metal-gear-solid/main-story-walkthrough-2/"
+    },
+    {
+      "id": "091",
+      "name": "Predictive pursuit",
+      "family": 2,
+      "game": "Pac-Man",
+      "source": "https://phil.rodgers.ai/pacmandossier/"
+    },
+    {
+      "id": "092",
+      "name": "Block the flank",
+      "family": 2,
+      "game": "Battle for Wesnoth",
+      "source": "https://compendium.tallmove.com/mechanics/zone-of-control"
+    },
+    {
+      "id": "093",
+      "name": "Face the threat",
+      "family": 2,
+      "game": "Final Fantasy Tactics",
+      "source": "https://compendium.tallmove.com/mechanics/unit-facing"
+    },
+    {
+      "id": "094",
+      "name": "Formation skills",
+      "family": 2,
+      "game": "Darkest Dungeon",
+      "source": "https://compendium.tallmove.com/mechanics/party-rows"
+    },
+    {
+      "id": "095",
+      "name": "Duck to reload",
+      "family": 2,
+      "game": "Time Crisis",
+      "source": "https://compendium.tallmove.com/mechanics/cover-systems"
+    },
+    {
+      "id": "096",
+      "name": "Fight across planes",
+      "family": 2,
+      "game": "Fatal Fury: King of Fighters",
+      "source": "https://compendium.tallmove.com/mechanics/depth-alignment"
+    },
+    {
+      "id": "097",
+      "name": "Ride the objective",
+      "family": 2,
+      "game": "Splatoon",
+      "source": "https://compendium.tallmove.com/mechanics/payload-escort"
+    },
+    {
+      "id": "098",
+      "name": "Win two fronts",
+      "family": 2,
+      "game": "Marvel Snap",
+      "source": "https://compendium.tallmove.com/mechanics/area-control"
+    },
+    {
+      "id": "099",
+      "name": "Topple the barracks",
+      "family": 2,
+      "game": "Dota 2",
+      "source": "https://compendium.tallmove.com/mechanics/lane-pushing"
+    },
+    {
+      "id": "100",
+      "name": "Ring for rescue",
+      "family": 2,
+      "game": "ARC Raiders",
+      "source": "https://compendium.tallmove.com/mechanics/extraction-points"
+    },
+    {
+      "id": "101",
+      "name": "Manual footwork",
+      "family": 3,
+      "game": "Baby Steps",
+      "source": "https://store.steampowered.com/app/1281040/Baby_Steps/"
+    },
+    {
+      "id": "102",
+      "name": "Steer the swing",
+      "family": 3,
+      "game": "Normal Golf Game",
+      "source": "https://store.steampowered.com/app/3510740/Normal_Golf_Game/"
+    },
+    {
+      "id": "103",
+      "name": "Midair flip reset",
+      "family": 3,
+      "game": "Rocket League",
+      "source": "https://dignitas.gg/articles/blogs/Unknown/13282/your-second-flip-a-rocket-league-guide-to-using-your-second-flip-effectively"
+    },
+    {
+      "id": "104",
+      "name": "Near-miss streak",
+      "family": 3,
+      "game": "Crazy Taxi",
+      "source": "https://www.digitpress.com/library/manuals/dreamcast/crazy_taxi.pdf#page=11"
+    },
+    {
+      "id": "105",
+      "name": "Arm to racket",
+      "family": 3,
+      "game": "Wii Sports",
+      "source": "https://compendium.tallmove.com/mechanics/dexterity"
+    },
+    {
+      "id": "106",
+      "name": "Brace for impact",
+      "family": 3,
+      "game": "Ring Fit Adventure",
+      "source": "https://compendium.tallmove.com/mechanics/exertion-input"
+    },
+    {
+      "id": "107",
+      "name": "Correct the dancer",
+      "family": 3,
+      "game": "Dance Central",
+      "source": "https://compendium.tallmove.com/mechanics/move-imitation"
+    },
+    {
+      "id": "108",
+      "name": "Octave forgiveness",
+      "family": 3,
+      "game": "SingStar",
+      "source": "https://compendium.tallmove.com/mechanics/pitch-matching"
+    },
+    {
+      "id": "109",
+      "name": "Call and response",
+      "family": 3,
+      "game": "PaRappa the Rapper",
+      "source": "https://compendium.tallmove.com/mechanics/rhythm-action"
+    },
+    {
+      "id": "110",
+      "name": "Name a trick",
+      "family": 3,
+      "game": "Nintendogs",
+      "source": "https://compendium.tallmove.com/mechanics/voice-commands"
+    },
+    {
+      "id": "111",
+      "name": "Guess the verb",
+      "family": 3,
+      "game": "The Secret of Monkey Island",
+      "source": "https://compendium.tallmove.com/mechanics/verb-commands"
+    },
+    {
+      "id": "112",
+      "name": "Type to target",
+      "family": 3,
+      "game": "ZType",
+      "source": "https://compendium.tallmove.com/mechanics/typed-targeting"
+    },
+    {
+      "id": "113",
+      "name": "Paint a volley",
+      "family": 3,
+      "game": "Rez",
+      "source": "https://compendium.tallmove.com/mechanics/lock-on-targeting"
+    },
+    {
+      "id": "114",
+      "name": "Trace the recoil",
+      "family": 3,
+      "game": "Counter-Strike 2",
+      "source": "https://compendium.tallmove.com/mechanics/aim-and-recoil"
+    },
+    {
+      "id": "115",
+      "name": "Thread the blade",
+      "family": 3,
+      "game": "Fruit Ninja",
+      "source": "https://compendium.tallmove.com/mechanics/no-shoot-targets"
+    },
+    {
+      "id": "116",
+      "name": "Draw a hinge",
+      "family": 3,
+      "game": "Crayon Physics Deluxe",
+      "source": "https://compendium.tallmove.com/mechanics/drawn-objects"
+    },
+    {
+      "id": "117",
+      "name": "Spell shorthand",
+      "family": 3,
+      "game": "Arx Fatalis",
+      "source": "https://compendium.tallmove.com/mechanics/gesture-casting"
+    },
+    {
+      "id": "118",
+      "name": "Feel the lock",
+      "family": 3,
+      "game": "Fallout 3",
+      "source": "https://compendium.tallmove.com/mechanics/lock-bypass"
+    },
+    {
+      "id": "119",
+      "name": "Track the fish",
+      "family": 3,
+      "game": "Stardew Valley",
+      "source": "https://compendium.tallmove.com/mechanics/fishing-minigames"
+    },
+    {
+      "id": "120",
+      "name": "Cold start",
+      "family": 3,
+      "game": "Steel Battalion",
+      "source": "https://compendium.tallmove.com/mechanics/operating-procedures"
+    },
+    {
+      "id": "121",
+      "name": "Cutscene reflex",
+      "family": 3,
+      "game": "The Quarry",
+      "source": "https://compendium.tallmove.com/mechanics/quick-time-events"
+    },
+    {
+      "id": "122",
+      "name": "Stop at center",
+      "family": 3,
+      "game": "Undertale",
+      "source": "https://compendium.tallmove.com/mechanics/swing-meters"
+    },
+    {
+      "id": "123",
+      "name": "Perfect splash",
+      "family": 3,
+      "game": "Super Mario RPG",
+      "source": "https://compendium.tallmove.com/mechanics/timed-hits"
+    },
+    {
+      "id": "124",
+      "name": "Nail bounce",
+      "family": 3,
+      "game": "Hollow Knight",
+      "source": "https://compendium.tallmove.com/mechanics/stomp-attacks"
+    },
+    {
+      "id": "125",
+      "name": "Tilt lockout",
+      "family": 3,
+      "game": "Video Pinball (Atari 2600)",
+      "source": "https://compendium.tallmove.com/mechanics/tilt-penalties"
+    },
+    {
+      "id": "126",
+      "name": "Placement rules",
+      "family": 3,
+      "game": "Unpacking",
+      "source": "https://www.gamedeveloper.com/design/intimacy-from-the-inanimate-in-house-moving-puzzler-unpacking"
+    },
+    {
+      "id": "127",
+      "name": "Editable win condition",
+      "family": 3,
+      "game": "Baba Is You",
+      "source": "https://store.steampowered.com/news/posts/?appids=736260&enddate=1553720517"
+    },
+    {
+      "id": "128",
+      "name": "Light and shadow",
+      "family": 3,
+      "game": "Of Light & Shadow",
+      "source": "https://www.indiedb.com/games/of-light-shadow"
+    },
+    {
+      "id": "129",
+      "name": "Spells on impact",
+      "family": 3,
+      "game": "Noita",
+      "source": "https://noita.wiki.gg/wiki/Guide%3A_Wand_Mechanics"
+    },
+    {
+      "id": "130",
+      "name": "Cursed loot",
+      "family": 3,
+      "game": "Dead Cells",
+      "source": "https://steamcommunity.com/sharedfiles/filedetails/?id=973253526"
+    },
+    {
+      "id": "131",
+      "name": "Lineup replacement",
+      "family": 3,
+      "game": "Super Auto Pets",
+      "source": "https://compendium.tallmove.com/mechanics/auto-battles"
+    },
+    {
+      "id": "132",
+      "name": "Botched retreat",
+      "family": 3,
+      "game": "Octopath Traveler",
+      "source": "https://compendium.tallmove.com/mechanics/battle-escape"
+    },
+    {
+      "id": "133",
+      "name": "Lower your shield",
+      "family": 3,
+      "game": "Dark Souls",
+      "source": "https://compendium.tallmove.com/mechanics/combat-stamina"
+    },
+    {
+      "id": "134",
+      "name": "Match the range",
+      "family": 3,
+      "game": "Battle for Wesnoth",
+      "source": "https://compendium.tallmove.com/mechanics/counterattacks"
+    },
+    {
+      "id": "135",
+      "name": "Speed to critical",
+      "family": 3,
+      "game": "Pokémon Red and Green",
+      "source": "https://compendium.tallmove.com/mechanics/critical-hits"
+    },
+    {
+      "id": "136",
+      "name": "Pick your blocker",
+      "family": 3,
+      "game": "Legends of Runeterra",
+      "source": "https://compendium.tallmove.com/mechanics/declared-blocking"
+    },
+    {
+      "id": "137",
+      "name": "Weapon mishap",
+      "family": 3,
+      "game": "Fallout",
+      "source": "https://compendium.tallmove.com/mechanics/degrees-of-success"
+    },
+    {
+      "id": "138",
+      "name": "Help after failure",
+      "family": 3,
+      "game": "Disco Elysium",
+      "source": "https://compendium.tallmove.com/mechanics/fail-forward"
+    },
+    {
+      "id": "139",
+      "name": "Reflected team damage",
+      "family": 3,
+      "game": "Tom Clancy's Rainbow Six Siege",
+      "source": "https://compendium.tallmove.com/mechanics/friendly-fire"
+    },
+    {
+      "id": "140",
+      "name": "Guard high or low",
+      "family": 3,
+      "game": "Tekken 8",
+      "source": "https://compendium.tallmove.com/mechanics/guarding-and-mix-ups"
+    },
+    {
+      "id": "141",
+      "name": "Blind by beheading",
+      "family": 3,
+      "game": "Eternal Darkness: Sanity's Requiem",
+      "source": "https://compendium.tallmove.com/mechanics/hit-location"
+    },
+    {
+      "id": "142",
+      "name": "Follow the launch",
+      "family": 3,
+      "game": "Devil May Cry",
+      "source": "https://compendium.tallmove.com/mechanics/juggling"
+    },
+    {
+      "id": "143",
+      "name": "Emergency decoy",
+      "family": 3,
+      "game": "Battlefield 2042",
+      "source": "https://compendium.tallmove.com/mechanics/missile-countermeasures"
+    },
+    {
+      "id": "144",
+      "name": "Panic fire",
+      "family": 3,
+      "game": "X-COM: UFO Defense",
+      "source": "https://compendium.tallmove.com/mechanics/morale-and-rout"
+    },
+    {
+      "id": "145",
+      "name": "Break their posture",
+      "family": 3,
+      "game": "Sekiro: Shadows Die Twice",
+      "source": "https://compendium.tallmove.com/mechanics/parry-and-dodge"
+    },
+    {
+      "id": "146",
+      "name": "Shoot the mount",
+      "family": 3,
+      "game": "Crossout",
+      "source": "https://compendium.tallmove.com/mechanics/part-detachment"
+    },
+    {
+      "id": "147",
+      "name": "Race a story clock",
+      "family": 3,
+      "game": "Citizen Sleeper",
+      "source": "https://compendium.tallmove.com/mechanics/clocks"
+    },
+    {
+      "id": "148",
+      "name": "Burn the evidence",
+      "family": 3,
+      "game": "Resident Evil (2002)",
+      "source": "https://compendium.tallmove.com/mechanics/reviving-enemies"
+    },
+    {
+      "id": "149",
+      "name": "Shoot a contradiction",
+      "family": 3,
+      "game": "Danganronpa: Trigger Happy Havoc",
+      "source": "https://compendium.tallmove.com/mechanics/social-conflict"
+    },
+    {
+      "id": "150",
+      "name": "Interrupt with a shield",
+      "family": 3,
+      "game": "God of War Ragnarök",
+      "source": "https://compendium.tallmove.com/mechanics/unblockable-attacks"
+    },
+    {
+      "id": "151",
+      "name": "Modular gun drops",
+      "family": 4,
+      "game": "Borderlands",
+      "source": "https://www.sknr.net/2009/09/18/borderlands-interview/"
+    },
+    {
+      "id": "152",
+      "name": "Random payment",
+      "family": 4,
+      "game": "Risk of Rain 2",
+      "source": "https://riskofrain2.wiki.gg/wiki/3D_Printers"
+    },
+    {
+      "id": "153",
+      "name": "Guaranteed category",
+      "family": 4,
+      "game": "Overwatch · Summer Games 2016",
+      "source": "https://overwatch.blizzard.com/en-us/news/20216482/"
+    },
+    {
+      "id": "154",
+      "name": "Duplicate protection",
+      "family": 4,
+      "game": "Hearthstone · Patch 17.0",
+      "source": "https://hearthstone.blizzard.com/en-us/news/23357896/ashes-of-outland-patch-17-0-march-26"
+    },
+    {
+      "id": "155",
+      "name": "Single-stat reroll",
+      "family": 4,
+      "game": "Diablo III",
+      "source": "https://news.blizzard.com/en-us/article/11337855/reaper-of-soulstm-first-look-the-mystic"
+    },
+    {
+      "id": "156",
+      "name": "Guided randomness",
+      "family": 4,
+      "game": "Hades",
+      "source": "https://hades.wiki.gg/wiki/Hades%3AZeus"
+    },
+    {
+      "id": "157",
+      "name": "Targeted drops",
+      "family": 4,
+      "game": "Monster Hunter: World",
+      "source": "https://mhworld.kiranico.com/en/items/lPROo/rathian-plate"
+    },
+    {
+      "id": "158",
+      "name": "Catch-up odds",
+      "family": 4,
+      "game": "Mario Kart 8 · Wii U v4.1",
+      "source": "https://www.mariowiki.com/Mario_Kart_8_item_probability_distributions"
+    },
+    {
+      "id": "159",
+      "name": "Crate and key",
+      "family": 4,
+      "game": "Team Fortress 2 (Mann-Conomy Update)",
+      "source": "https://compendium.tallmove.com/mechanics/loot-boxes"
+    },
+    {
+      "id": "160",
+      "name": "Pack credit",
+      "family": 4,
+      "game": "Pokémon Trading Card Game Pocket",
+      "source": "https://compendium.tallmove.com/mechanics/draw-tokens"
+    },
+    {
+      "id": "161",
+      "name": "Guaranteed rarity",
+      "family": 4,
+      "game": "Genshin Impact",
+      "source": "https://compendium.tallmove.com/mechanics/pseudo-random-distribution"
+    },
+    {
+      "id": "162",
+      "name": "Rising stun chance",
+      "family": 4,
+      "game": "Dota 2",
+      "source": "https://compendium.tallmove.com/mechanics/pseudo-random-distribution"
+    },
+    {
+      "id": "163",
+      "name": "Bag draw",
+      "family": 4,
+      "game": "The New Tetris",
+      "source": "https://compendium.tallmove.com/mechanics/pseudo-random-distribution"
+    },
+    {
+      "id": "164",
+      "name": "Repeat suppression",
+      "family": 4,
+      "game": "Tetris (NES)",
+      "source": "https://compendium.tallmove.com/mechanics/pseudo-random-distribution"
+    },
+    {
+      "id": "165",
+      "name": "Opening hand swap",
+      "family": 4,
+      "game": "Hearthstone",
+      "source": "https://compendium.tallmove.com/mechanics/rerolls"
+    },
+    {
+      "id": "166",
+      "name": "Rising refresh cost",
+      "family": 4,
+      "game": "Balatro",
+      "source": "https://compendium.tallmove.com/mechanics/rerolls"
+    },
+    {
+      "id": "167",
+      "name": "Level-up reroll",
+      "family": 4,
+      "game": "Vampire Survivors",
+      "source": "https://compendium.tallmove.com/mechanics/rerolls"
+    },
+    {
+      "id": "168",
+      "name": "Boss loot table",
+      "family": 4,
+      "game": "World of Warcraft",
+      "source": "https://compendium.tallmove.com/mechanics/loot-tables"
+    },
+    {
+      "id": "169",
+      "name": "Rare stat floor",
+      "family": 4,
+      "game": "Temtem",
+      "source": "https://compendium.tallmove.com/mechanics/rare-variants"
+    },
+    {
+      "id": "170",
+      "name": "Alternate element",
+      "family": 4,
+      "game": "Cassette Beasts",
+      "source": "https://compendium.tallmove.com/mechanics/rare-variants"
+    },
+    {
+      "id": "171",
+      "name": "Research improves odds",
+      "family": 4,
+      "game": "Pokémon Legends: Arceus",
+      "source": "https://compendium.tallmove.com/mechanics/rare-variants"
+    },
+    {
+      "id": "172",
+      "name": "Daily luck",
+      "family": 4,
+      "game": "Stardew Valley",
+      "source": "https://compendium.tallmove.com/mechanics/daily-luck"
+    },
+    {
+      "id": "173",
+      "name": "Spell on hit",
+      "family": 4,
+      "game": "EverQuest",
+      "source": "https://compendium.tallmove.com/mechanics/procs"
+    },
+    {
+      "id": "174",
+      "name": "Chain reactions",
+      "family": 4,
+      "game": "Risk of Rain 2",
+      "source": "https://compendium.tallmove.com/mechanics/procs"
+    },
+    {
+      "id": "175",
+      "name": "Cross-world loot",
+      "family": 4,
+      "game": "Archipelago (multiworld randomizer)",
+      "source": "https://compendium.tallmove.com/mechanics/item-randomizers"
+    },
+    {
+      "id": "176",
+      "name": "Campfire gamble",
+      "family": 4,
+      "game": "Inscryption",
+      "source": "https://progameguides.com/inscryption/how-do-campfires-work-in-inscryption/"
+    },
+    {
+      "id": "177",
+      "name": "Dice splitting",
+      "family": 4,
+      "game": "Dicey Dungeons",
+      "source": "https://wiki.diceydungeons.com/doku.php?id=equipment%3Alockpick"
+    },
+    {
+      "id": "178",
+      "name": "Final upgrade",
+      "family": 4,
+      "game": "Path of Exile",
+      "source": "https://poedb.tw/us/Vaal_Orb"
+    },
+    {
+      "id": "179",
+      "name": "Push your luck",
+      "family": 4,
+      "game": "Mr Magpie’s Harmless Card Game",
+      "source": "https://store.steampowered.com/app/3616280/Mr_Magpies_Harmless_Card_Game/"
+    },
+    {
+      "id": "180",
+      "name": "Advantage",
+      "family": 4,
+      "game": "Baldur's Gate 3",
+      "source": "https://compendium.tallmove.com/mechanics/advantage-disadvantage"
+    },
+    {
+      "id": "181",
+      "name": "Raise or fold",
+      "family": 4,
+      "game": "Poker Night at the Inventory",
+      "source": "https://compendium.tallmove.com/mechanics/betting"
+    },
+    {
+      "id": "182",
+      "name": "Glitched dice",
+      "family": 4,
+      "game": "Citizen Sleeper 2: Starward Vector",
+      "source": "https://compendium.tallmove.com/mechanics/dice-placement"
+    },
+    {
+      "id": "183",
+      "name": "Critical pair",
+      "family": 4,
+      "game": "Blades in the Dark",
+      "source": "https://compendium.tallmove.com/mechanics/dice-pool"
+    },
+    {
+      "id": "184",
+      "name": "Neglected buildings",
+      "family": 4,
+      "game": "Caesar III",
+      "source": "https://compendium.tallmove.com/mechanics/disasters"
+    },
+    {
+      "id": "185",
+      "name": "Double or retreat",
+      "family": 4,
+      "game": "Marvel Snap",
+      "source": "https://compendium.tallmove.com/mechanics/doubling-cube"
+    },
+    {
+      "id": "186",
+      "name": "Terrain encounter rate",
+      "family": 4,
+      "game": "Dragon Quest",
+      "source": "https://compendium.tallmove.com/mechanics/random-encounters"
+    },
+    {
+      "id": "187",
+      "name": "Real match upgrades",
+      "family": 4,
+      "game": "EA Sports FC 25",
+      "source": "https://compendium.tallmove.com/mechanics/fantasy-scoring"
+    },
+    {
+      "id": "188",
+      "name": "Bullet grazing",
+      "family": 4,
+      "game": "Deltarune",
+      "source": "https://compendium.tallmove.com/mechanics/grazing"
+    },
+    {
+      "id": "189",
+      "name": "Reserve piece",
+      "family": 4,
+      "game": "Tetris DS",
+      "source": "https://compendium.tallmove.com/mechanics/hold-piece"
+    },
+    {
+      "id": "190",
+      "name": "Pre-game mortality",
+      "family": 4,
+      "game": "Traveller",
+      "source": "https://compendium.tallmove.com/mechanics/lifepath"
+    },
+    {
+      "id": "191",
+      "name": "Attack modifier deck",
+      "family": 4,
+      "game": "Gloomhaven",
+      "source": "https://compendium.tallmove.com/mechanics/modifier-decks"
+    },
+    {
+      "id": "192",
+      "name": "Passing fuse",
+      "family": 4,
+      "game": "Super Mario World 2: Yoshi's Island",
+      "source": "https://compendium.tallmove.com/mechanics/passing-timers"
+    },
+    {
+      "id": "193",
+      "name": "Guaranteed route",
+      "family": 4,
+      "game": "Spelunky",
+      "source": "https://compendium.tallmove.com/mechanics/procedural-generation"
+    },
+    {
+      "id": "194",
+      "name": "Safe pocket",
+      "family": 4,
+      "game": "ARC Raiders",
+      "source": "https://compendium.tallmove.com/mechanics/push-your-luck"
+    },
+    {
+      "id": "195",
+      "name": "Local species pool",
+      "family": 4,
+      "game": "Pokémon Red and Green",
+      "source": "https://compendium.tallmove.com/mechanics/random-tables"
+    },
+    {
+      "id": "196",
+      "name": "Forced movement",
+      "family": 4,
+      "game": "Mario Party",
+      "source": "https://compendium.tallmove.com/mechanics/roll-and-move"
+    },
+    {
+      "id": "197",
+      "name": "Escalating strikes",
+      "family": 4,
+      "game": "Keep Talking and Nobody Explodes",
+      "source": "https://compendium.tallmove.com/mechanics/strike-limits"
+    },
+    {
+      "id": "198",
+      "name": "Contested airdrop",
+      "family": 4,
+      "game": "PlayerUnknown's Battlegrounds",
+      "source": "https://compendium.tallmove.com/mechanics/supply-drops"
+    },
+    {
+      "id": "199",
+      "name": "Returning threats",
+      "family": 4,
+      "game": "Pandemic",
+      "source": "https://compendium.tallmove.com/mechanics/threat-reshuffles"
+    },
+    {
+      "id": "200",
+      "name": "Factory accidents",
+      "family": 4,
+      "game": "Anno 1800",
+      "source": "https://compendium.tallmove.com/mechanics/disasters"
+    },
+    {
+      "id": "201",
+      "name": "Grip and reach",
+      "family": 5,
+      "game": "Snake Pass",
+      "source": "https://www.unrealengine.com/developer-interviews/play-spyro-with-proper-reptile-physics-in-snake-pass?lang=en-US"
+    },
+    {
+      "id": "202",
+      "name": "Frozen stamina",
+      "family": 5,
+      "game": "A Short Hike",
+      "source": "https://www.psu.com/reviews/a-short-hike-review-ps4-river-deep-mountain-hike"
+    },
+    {
+      "id": "203",
+      "name": "Stomp to reload",
+      "family": 5,
+      "game": "Downwell",
+      "source": "https://www.levelwinner.com/downwell-tips-cheats-guide-to-collect-more-gems-and-survive-longer/"
+    },
+    {
+      "id": "204",
+      "name": "Explosive reload",
+      "family": 5,
+      "game": "Borderlands 2",
+      "source": "https://primagames.com/eguides/borderlands-2-game-of-the-year-eguide/claptraps-guide-to-minioning/gunplay-on-pandora"
+    },
+    {
+      "id": "205",
+      "name": "Risk in the dark",
+      "family": 5,
+      "game": "Darkest Dungeon",
+      "source": "https://darkestdungeon.wiki.gg/wiki/Light"
+    },
+    {
+      "id": "206",
+      "name": "One-item rescue",
+      "family": 5,
+      "game": "Dave the Diver",
+      "source": "https://www.trueachievements.com/a606658/saved-dave-achievement"
+    },
+    {
+      "id": "207",
+      "name": "One shot in play",
+      "family": 5,
+      "game": "Space Invaders",
+      "source": "https://compendium.tallmove.com/mechanics/shots-in-flight"
+    },
+    {
+      "id": "208",
+      "name": "Reflected fire",
+      "family": 5,
+      "game": "Giga Wing",
+      "source": "https://compendium.tallmove.com/mechanics/bullet-cancelling"
+    },
+    {
+      "id": "209",
+      "name": "Impact spill",
+      "family": 5,
+      "game": "Sonic the Hedgehog",
+      "source": "https://compendium.tallmove.com/mechanics/scatter-on-hit"
+    },
+    {
+      "id": "210",
+      "name": "Counterattack healing",
+      "family": 5,
+      "game": "Bloodborne",
+      "source": "https://compendium.tallmove.com/mechanics/recoverable-health"
+    },
+    {
+      "id": "211",
+      "name": "Last charge recovery",
+      "family": 5,
+      "game": "Lies of P",
+      "source": "https://compendium.tallmove.com/mechanics/healing-charges"
+    },
+    {
+      "id": "212",
+      "name": "Pay with heart slots",
+      "family": 5,
+      "game": "The Binding of Isaac",
+      "source": "https://compendium.tallmove.com/mechanics/life-payment"
+    },
+    {
+      "id": "213",
+      "name": "Sanity loss",
+      "family": 5,
+      "game": "Eternal Darkness: Sanity's Requiem",
+      "source": "https://compendium.tallmove.com/mechanics/sanity"
+    },
+    {
+      "id": "214",
+      "name": "Reroll reserve",
+      "family": 5,
+      "game": "Baldur's Gate 3",
+      "source": "https://compendium.tallmove.com/mechanics/metacurrency"
+    },
+    {
+      "id": "215",
+      "name": "Limited discards",
+      "family": 5,
+      "game": "Balatro",
+      "source": "https://compendium.tallmove.com/mechanics/hand-management"
+    },
+    {
+      "id": "216",
+      "name": "Supply die",
+      "family": 5,
+      "game": "The Black Hack",
+      "source": "https://compendium.tallmove.com/mechanics/usage-dice"
+    },
+    {
+      "id": "217",
+      "name": "Cargo balance",
+      "family": 5,
+      "game": "Death Stranding",
+      "source": "https://compendium.tallmove.com/mechanics/inventory-encumbrance"
+    },
+    {
+      "id": "218",
+      "name": "Food spoilage",
+      "family": 5,
+      "game": "Don't Starve",
+      "source": "https://compendium.tallmove.com/mechanics/food-spoilage"
+    },
+    {
+      "id": "219",
+      "name": "Borrowed loadout",
+      "family": 5,
+      "game": "Escape from Tarkov",
+      "source": "https://compendium.tallmove.com/mechanics/free-loadouts"
+    },
+    {
+      "id": "220",
+      "name": "Pickup rollover",
+      "family": 5,
+      "game": "Brotato",
+      "source": "https://compendium.tallmove.com/mechanics/experience-pickups"
+    },
+    {
+      "id": "221",
+      "name": "Contested bounty",
+      "family": 5,
+      "game": "Deadlock",
+      "source": "https://compendium.tallmove.com/mechanics/last-hitting"
+    },
+    {
+      "id": "222",
+      "name": "Power routing",
+      "family": 5,
+      "game": "FTL: Faster Than Light",
+      "source": "https://compendium.tallmove.com/mechanics/power-distribution"
+    },
+    {
+      "id": "223",
+      "name": "Stage separation",
+      "family": 5,
+      "game": "Kerbal Space Program",
+      "source": "https://compendium.tallmove.com/mechanics/stage-separation"
+    },
+    {
+      "id": "224",
+      "name": "Risk earns boost",
+      "family": 5,
+      "game": "Burnout 3: Takedown",
+      "source": "https://compendium.tallmove.com/mechanics/risk-earned-boost"
+    },
+    {
+      "id": "225",
+      "name": "Tire wear",
+      "family": 5,
+      "game": "Gran Turismo 7",
+      "source": "https://compendium.tallmove.com/mechanics/pit-stops"
+    },
+    {
+      "id": "226",
+      "name": "Banked progress",
+      "family": 5,
+      "game": "The Legend of Zelda: Majora’s Mask 3D",
+      "source": "https://www.nintendolife.com/news/2015/02/guide_getting_started_and_collecting_all_masks_in_the_legend_of_zelda_majoras_mask_3d"
+    },
+    {
+      "id": "227",
+      "name": "Speed versus accuracy",
+      "family": 5,
+      "game": "Papers, Please",
+      "source": "https://gameinformer.com/games/papers_please/b/pc/archive/2013/08/16/papers-please-game-informer-review"
+    },
+    {
+      "id": "228",
+      "name": "Pollution feeds raids",
+      "family": 5,
+      "game": "Factorio",
+      "source": "https://wiki.factorio.com/Pollution"
+    },
+    {
+      "id": "229",
+      "name": "Reserved shop stock",
+      "family": 5,
+      "game": "Super Auto Pets",
+      "source": "https://compendium.tallmove.com/mechanics/between-round-shops"
+    },
+    {
+      "id": "230",
+      "name": "Rising unit costs",
+      "family": 5,
+      "game": "Cookie Clicker",
+      "source": "https://compendium.tallmove.com/mechanics/escalating-costs"
+    },
+    {
+      "id": "231",
+      "name": "Empire sprawl",
+      "family": 5,
+      "game": "Stellaris",
+      "source": "https://compendium.tallmove.com/mechanics/expansion-penalties"
+    },
+    {
+      "id": "232",
+      "name": "Capped rent",
+      "family": 5,
+      "game": "Assassin's Creed II",
+      "source": "https://compendium.tallmove.com/mechanics/income"
+    },
+    {
+      "id": "233",
+      "name": "Animal friendship",
+      "family": 5,
+      "game": "Stardew Valley",
+      "source": "https://compendium.tallmove.com/mechanics/livestock-care"
+    },
+    {
+      "id": "234",
+      "name": "Debt unlocks",
+      "family": 5,
+      "game": "Animal Crossing",
+      "source": "https://compendium.tallmove.com/mechanics/loans-and-debt"
+    },
+    {
+      "id": "235",
+      "name": "Losing streak income",
+      "family": 5,
+      "game": "Teamfight Tactics",
+      "source": "https://compendium.tallmove.com/mechanics/loss-bonus"
+    },
+    {
+      "id": "236",
+      "name": "Live market pricing",
+      "family": 5,
+      "game": "Offworld Trading Company",
+      "source": "https://compendium.tallmove.com/mechanics/markets"
+    },
+    {
+      "id": "237",
+      "name": "Stacking needs",
+      "family": 5,
+      "game": "RimWorld",
+      "source": "https://compendium.tallmove.com/mechanics/needs-and-moods"
+    },
+    {
+      "id": "238",
+      "name": "Expiring contracts",
+      "family": 5,
+      "game": "Football Manager 2024",
+      "source": "https://compendium.tallmove.com/mechanics/player-contracts"
+    },
+    {
+      "id": "239",
+      "name": "Linked admission fees",
+      "family": 5,
+      "game": "RollerCoaster Tycoon",
+      "source": "https://compendium.tallmove.com/mechanics/price-setting"
+    },
+    {
+      "id": "240",
+      "name": "Rescue quota",
+      "family": 5,
+      "game": "World of Goo",
+      "source": "https://compendium.tallmove.com/mechanics/rescue-quotas"
+    },
+    {
+      "id": "241",
+      "name": "Spell savings",
+      "family": 5,
+      "game": "Legends of Runeterra",
+      "source": "https://compendium.tallmove.com/mechanics/resource-cards"
+    },
+    {
+      "id": "242",
+      "name": "Alternate recipes",
+      "family": 5,
+      "game": "Satisfactory",
+      "source": "https://compendium.tallmove.com/mechanics/resource-conversion"
+    },
+    {
+      "id": "243",
+      "name": "Tool-gated mining",
+      "family": 5,
+      "game": "Valheim",
+      "source": "https://compendium.tallmove.com/mechanics/resource-gathering"
+    },
+    {
+      "id": "244",
+      "name": "Majority takeover",
+      "family": 5,
+      "game": "Railroad Tycoon",
+      "source": "https://compendium.tallmove.com/mechanics/stock-holding"
+    },
+    {
+      "id": "245",
+      "name": "Structural decay",
+      "family": 5,
+      "game": "Rust",
+      "source": "https://compendium.tallmove.com/mechanics/structure-decay"
+    },
+    {
+      "id": "246",
+      "name": "Tax tradeoff",
+      "family": 5,
+      "game": "Manor Lords",
+      "source": "https://compendium.tallmove.com/mechanics/tax-rates"
+    },
+    {
+      "id": "247",
+      "name": "Production queue",
+      "family": 5,
+      "game": "Total Annihilation",
+      "source": "https://compendium.tallmove.com/mechanics/unit-production"
+    },
+    {
+      "id": "248",
+      "name": "Workforce upkeep",
+      "family": 5,
+      "game": "Against the Storm",
+      "source": "https://compendium.tallmove.com/mechanics/upkeep"
+    },
+    {
+      "id": "249",
+      "name": "Walking as fuel",
+      "family": 5,
+      "game": "Pikmin Bloom",
+      "source": "https://compendium.tallmove.com/mechanics/walked-distance"
+    },
+    {
+      "id": "250",
+      "name": "Terrain yields",
+      "family": 5,
+      "game": "M.U.L.E.",
+      "source": "https://compendium.tallmove.com/mechanics/worked-tiles"
+    },
+    {
+      "id": "251",
+      "name": "Aging on revival",
+      "family": 6,
+      "game": "Sifu",
+      "source": "https://blog.playstation.com/2021/11/18/how-sifus-death-and-aging-system-functions/"
+    },
+    {
+      "id": "252",
+      "name": "Growth by collection",
+      "family": 6,
+      "game": "Katamari Damacy Reroll",
+      "source": "https://cogconnected.com/review/katamari-damacy-reroll-review-2/"
+    },
+    {
+      "id": "253",
+      "name": "Weapon evolution",
+      "family": 6,
+      "game": "Vampire Survivors",
+      "source": "https://www.pcgamer.com/vampire-survivors-evolve-weapons-evolutions-guide/"
+    },
+    {
+      "id": "254",
+      "name": "Skip a reward",
+      "family": 6,
+      "game": "Slay the Spire",
+      "source": "https://www.pcgamer.com/slay-the-spire-is-one-of-2018s-most-satisfying-games-and-it-isnt-even-finished/"
+    },
+    {
+      "id": "255",
+      "name": "Malfunction bonus",
+      "family": 6,
+      "game": "Returnal",
+      "source": "https://blog.playstation.com/2021/04/28/returnal-survival-guide-housemarques-gameplay-tips-for-atropos/"
+    },
+    {
+      "id": "256",
+      "name": "Starting stat budget",
+      "family": 6,
+      "game": "Fallout",
+      "source": "https://compendium.tallmove.com/mechanics/point-buy"
+    },
+    {
+      "id": "257",
+      "name": "Capacity pickups",
+      "family": 6,
+      "game": "Super Metroid",
+      "source": "https://compendium.tallmove.com/mechanics/capacity-upgrades"
+    },
+    {
+      "id": "258",
+      "name": "Charm budget",
+      "family": 6,
+      "game": "Hollow Knight",
+      "source": "https://compendium.tallmove.com/mechanics/equipment-loadouts"
+    },
+    {
+      "id": "259",
+      "name": "Move replacement",
+      "family": 6,
+      "game": "Pokémon Red and Green",
+      "source": "https://compendium.tallmove.com/mechanics/move-slots"
+    },
+    {
+      "id": "260",
+      "name": "Borrowed abilities",
+      "family": 6,
+      "game": "Final Fantasy V",
+      "source": "https://compendium.tallmove.com/mechanics/multiclassing"
+    },
+    {
+      "id": "261",
+      "name": "Linked sockets",
+      "family": 6,
+      "game": "Final Fantasy VII",
+      "source": "https://compendium.tallmove.com/mechanics/socketing"
+    },
+    {
+      "id": "262",
+      "name": "Branching talents",
+      "family": 6,
+      "game": "Dota 2",
+      "source": "https://compendium.tallmove.com/mechanics/skill-trees"
+    },
+    {
+      "id": "263",
+      "name": "Duplicate fusion",
+      "family": 6,
+      "game": "Fire Emblem Heroes",
+      "source": "https://compendium.tallmove.com/mechanics/duplicate-ranks"
+    },
+    {
+      "id": "264",
+      "name": "Item transmutation",
+      "family": 6,
+      "game": "Diablo II",
+      "source": "https://compendium.tallmove.com/mechanics/item-modification"
+    },
+    {
+      "id": "265",
+      "name": "Cursed equipment",
+      "family": 6,
+      "game": "Brogue",
+      "source": "https://compendium.tallmove.com/mechanics/cursed-items"
+    },
+    {
+      "id": "266",
+      "name": "Power meter",
+      "family": 6,
+      "game": "Gradius",
+      "source": "https://compendium.tallmove.com/mechanics/power-up-gauge"
+    },
+    {
+      "id": "267",
+      "name": "Weapon weaknesses",
+      "family": 6,
+      "game": "Mega Man 2",
+      "source": "https://compendium.tallmove.com/mechanics/damage-types"
+    },
+    {
+      "id": "268",
+      "name": "Pre-hunt meals",
+      "family": 6,
+      "game": "Monster Hunter Rise",
+      "source": "https://compendium.tallmove.com/mechanics/prepared-meals"
+    },
+    {
+      "id": "269",
+      "name": "Delayed blessing",
+      "family": 6,
+      "game": "Hades",
+      "source": "https://compendium.tallmove.com/mechanics/devils-bargains"
+    },
+    {
+      "id": "270",
+      "name": "Revival by kill",
+      "family": 6,
+      "game": "Borderlands 2",
+      "source": "https://compendium.tallmove.com/mechanics/downed-state"
+    },
+    {
+      "id": "271",
+      "name": "Trait by diet",
+      "family": 6,
+      "game": "NetHack",
+      "source": "https://compendium.tallmove.com/mechanics/corpse-intrinsics"
+    },
+    {
+      "id": "272",
+      "name": "Wild companion",
+      "family": 6,
+      "game": "Minecraft",
+      "source": "https://compendium.tallmove.com/mechanics/creature-taming"
+    },
+    {
+      "id": "273",
+      "name": "Habit training",
+      "family": 6,
+      "game": "Black & White",
+      "source": "https://compendium.tallmove.com/mechanics/behaviour-training"
+    },
+    {
+      "id": "274",
+      "name": "Care shapes growth",
+      "family": 6,
+      "game": "Sonic Adventure 2",
+      "source": "https://compendium.tallmove.com/mechanics/care-shaped-growth"
+    },
+    {
+      "id": "275",
+      "name": "Adaptive practice",
+      "family": 6,
+      "game": "Rocksmith",
+      "source": "https://compendium.tallmove.com/mechanics/adaptive-drills"
+    },
+    {
+      "id": "276",
+      "name": "Delegated quests",
+      "family": 6,
+      "game": "The Forgotten City",
+      "source": "https://www.gamedeveloper.com/design/delving-into-the-narrative-structure-of-the-forgotten-city"
+    },
+    {
+      "id": "277",
+      "name": "Moving checkpoint",
+      "family": 6,
+      "game": "Minit",
+      "source": "https://gamesbeat.com/minit-turns-you-into-a-classic-adventurer-60-seconds-at-a-time/"
+    },
+    {
+      "id": "278",
+      "name": "Clean to unlock",
+      "family": 6,
+      "game": "PowerWash Simulator 2",
+      "source": "https://store.steampowered.com/app/2968420/PowerWash_Simulator_2/"
+    },
+    {
+      "id": "279",
+      "name": "Rebuild the board",
+      "family": 6,
+      "game": "Pegfinity",
+      "source": "https://store.steampowered.com/app/3947040/Pegfinity/"
+    },
+    {
+      "id": "280",
+      "name": "Restoration endgame",
+      "family": 6,
+      "game": "Terra Nil",
+      "source": "https://store.steampowered.com/app/1593030/Terra_Nil/"
+    },
+    {
+      "id": "281",
+      "name": "Paired building sets",
+      "family": 6,
+      "game": "Combolands: Roguelike Citybuilder",
+      "source": "https://store.steampowered.com/app/4075620/Combolands_Roguelike_Citybuilder/"
+    },
+    {
+      "id": "282",
+      "name": "Promote your killer",
+      "family": 6,
+      "game": "Middle-earth: Shadow of Mordor",
+      "source": "https://www.feralinteractive.com/en/manuals/shadowofmordor/latest/linux/"
+    },
+    {
+      "id": "283",
+      "name": "Gold recovery",
+      "family": 6,
+      "game": "Shovel Knight",
+      "source": "https://compendium.tallmove.com/mechanics/death-penalty"
+    },
+    {
+      "id": "284",
+      "name": "Inherited upgrades",
+      "family": 6,
+      "game": "Rogue Legacy",
+      "source": "https://compendium.tallmove.com/mechanics/roguelike-meta-progression"
+    },
+    {
+      "id": "285",
+      "name": "Prestige reset",
+      "family": 6,
+      "game": "Cookie Clicker",
+      "source": "https://compendium.tallmove.com/mechanics/prestige-resets"
+    },
+    {
+      "id": "286",
+      "name": "Achievement unlocks",
+      "family": 6,
+      "game": "Vampire Survivors",
+      "source": "https://compendium.tallmove.com/mechanics/achievements"
+    },
+    {
+      "id": "287",
+      "name": "Automated collection",
+      "family": 6,
+      "game": "AdVenture Capitalist",
+      "source": "https://compendium.tallmove.com/mechanics/automation-unlocks"
+    },
+    {
+      "id": "288",
+      "name": "Crafting stations",
+      "family": 6,
+      "game": "Valheim",
+      "source": "https://compendium.tallmove.com/mechanics/base-building"
+    },
+    {
+      "id": "289",
+      "name": "Age advancement",
+      "family": 6,
+      "game": "Age of Empires IV",
+      "source": "https://compendium.tallmove.com/mechanics/tier-advancement"
+    },
+    {
+      "id": "290",
+      "name": "Permanent laws",
+      "family": 6,
+      "game": "Frostpunk",
+      "source": "https://compendium.tallmove.com/mechanics/governing-policies"
+    },
+    {
+      "id": "291",
+      "name": "Chained production",
+      "family": 6,
+      "game": "Wingspan",
+      "source": "https://compendium.tallmove.com/mechanics/engine-building"
+    },
+    {
+      "id": "292",
+      "name": "Growth ceiling",
+      "family": 6,
+      "game": "Football Manager 2024",
+      "source": "https://compendium.tallmove.com/mechanics/development-curves"
+    },
+    {
+      "id": "293",
+      "name": "Shared experience",
+      "family": 6,
+      "game": "Warcraft III: Reign of Chaos",
+      "source": "https://compendium.tallmove.com/mechanics/experience-levels"
+    },
+    {
+      "id": "294",
+      "name": "Power milestones",
+      "family": 6,
+      "game": "Clicker Heroes",
+      "source": "https://compendium.tallmove.com/mechanics/ownership-milestones"
+    },
+    {
+      "id": "295",
+      "name": "Hot streak",
+      "family": 6,
+      "game": "NBA Jam",
+      "source": "https://compendium.tallmove.com/mechanics/kill-streaks"
+    },
+    {
+      "id": "296",
+      "name": "Battle scars",
+      "family": 6,
+      "game": "XCOM 2: War of the Chosen",
+      "source": "https://compendium.tallmove.com/mechanics/generated-traits"
+    },
+    {
+      "id": "297",
+      "name": "Permanent casualties",
+      "family": 6,
+      "game": "XCOM: Enemy Unknown",
+      "source": "https://compendium.tallmove.com/mechanics/permadeath"
+    },
+    {
+      "id": "298",
+      "name": "Lasting chaos",
+      "family": 6,
+      "game": "Dishonored",
+      "source": "https://compendium.tallmove.com/mechanics/playstyle-ratings"
+    },
+    {
+      "id": "299",
+      "name": "Star gates",
+      "family": 6,
+      "game": "Overcooked",
+      "source": "https://compendium.tallmove.com/mechanics/medal-thresholds"
+    },
+    {
+      "id": "300",
+      "name": "Island rating",
+      "family": 6,
+      "game": "Animal Crossing: New Horizons",
+      "source": "https://compendium.tallmove.com/mechanics/operation-ratings"
+    },
+    {
+      "id": "301",
+      "name": "Patrol preview",
+      "family": 7,
+      "game": "Timelie",
+      "source": "https://store.steampowered.com/app/1150950/Timelie"
+    },
+    {
+      "id": "302",
+      "name": "Ghost scouting",
+      "family": 7,
+      "game": "Phantom Abyss",
+      "source": "https://store.steampowered.com/app/989440/Phantom_Abyss/"
+    },
+    {
+      "id": "303",
+      "name": "Rest to chart",
+      "family": 7,
+      "game": "Hollow Knight",
+      "source": "https://compendium.tallmove.com/mechanics/auto-mapping"
+    },
+    {
+      "id": "304",
+      "name": "Terrain concealment",
+      "family": 7,
+      "game": "Advance Wars",
+      "source": "https://compendium.tallmove.com/mechanics/fog-of-war"
+    },
+    {
+      "id": "305",
+      "name": "Crouch zones",
+      "family": 7,
+      "game": "Desperados III",
+      "source": "https://compendium.tallmove.com/mechanics/vision-cones"
+    },
+    {
+      "id": "306",
+      "name": "Hunter hints",
+      "family": 7,
+      "game": "Alien: Isolation",
+      "source": "https://www.gamedeveloper.com/design/revisiting-the-ai-of-alien-isolation"
+    },
+    {
+      "id": "307",
+      "name": "Risky echolocation",
+      "family": 7,
+      "game": "Stifled",
+      "source": "https://www.indiedb.com/games/stifled"
+    },
+    {
+      "id": "308",
+      "name": "Proximity warning",
+      "family": 7,
+      "game": "Nintendo Land",
+      "source": "https://www.digitalspy.com/videogames/wii-u/a438589/nintendo-land-review-wii-u-a-great-showcase-of-the-new-console/"
+    },
+    {
+      "id": "309",
+      "name": "Observation lock",
+      "family": 7,
+      "game": "Outer Wilds",
+      "source": "https://gameranx.com/features/id/265050/article/outer-wilds-how-to-find-the-quantum-moon-secret-spoiler-location/"
+    },
+    {
+      "id": "310",
+      "name": "Watchful gaze",
+      "family": 7,
+      "game": "Super Mario Bros. 3",
+      "source": "https://compendium.tallmove.com/mechanics/unseen-acts"
+    },
+    {
+      "id": "311",
+      "name": "Pack preview",
+      "family": 7,
+      "game": "FIFA 21",
+      "source": "https://www.pcgamer.com/you-can-now-see-inside-some-fifa-loot-boxes-before-you-buy/"
+    },
+    {
+      "id": "312",
+      "name": "Next piece preview",
+      "family": 7,
+      "game": "Dr. Mario",
+      "source": "https://compendium.tallmove.com/mechanics/piece-preview"
+    },
+    {
+      "id": "313",
+      "name": "Last shell count",
+      "family": 7,
+      "game": "Buckshot Roulette",
+      "source": "https://compendium.tallmove.com/mechanics/memory"
+    },
+    {
+      "id": "314",
+      "name": "Trade sight for power",
+      "family": 7,
+      "game": "Slay the Spire",
+      "source": "https://compendium.tallmove.com/mechanics/telegraphed-intents"
+    },
+    {
+      "id": "315",
+      "name": "Attack forecast",
+      "family": 7,
+      "game": "Triangle Strategy",
+      "source": "https://compendium.tallmove.com/mechanics/outcome-previews"
+    },
+    {
+      "id": "316",
+      "name": "Price as a clue",
+      "family": 7,
+      "game": "NetHack",
+      "source": "https://compendium.tallmove.com/mechanics/item-identification"
+    },
+    {
+      "id": "317",
+      "name": "Hidden potential",
+      "family": 7,
+      "game": "Pokémon Black and White",
+      "source": "https://compendium.tallmove.com/mechanics/individual-values"
+    },
+    {
+      "id": "318",
+      "name": "Expiring price bets",
+      "family": 7,
+      "game": "Animal Crossing: New Horizons",
+      "source": "https://compendium.tallmove.com/mechanics/price-patterns"
+    },
+    {
+      "id": "319",
+      "name": "Capped search results",
+      "family": 7,
+      "game": "Her Story",
+      "source": "https://www.bfi.org.uk/features/her-story-10-years"
+    },
+    {
+      "id": "320",
+      "name": "Provisional subtitles",
+      "family": 7,
+      "game": "Chants of Sennaar",
+      "source": "https://adventuregamehotspot.com/review/672/chants-of-sennaar"
+    },
+    {
+      "id": "321",
+      "name": "Batched confirmation",
+      "family": 7,
+      "game": "Return of the Obra Dinn",
+      "source": "https://intermittentmechanism.blog/2020/09/25/return-of-the-obra-dinn-commentary-and-critique/"
+    },
+    {
+      "id": "322",
+      "name": "Shuffled culprit",
+      "family": 7,
+      "game": "Sleuth",
+      "source": "https://compendium.tallmove.com/mechanics/generated-mysteries"
+    },
+    {
+      "id": "323",
+      "name": "Earn the walkthrough",
+      "family": 7,
+      "game": "Machinarium",
+      "source": "https://compendium.tallmove.com/mechanics/hint-systems"
+    },
+    {
+      "id": "324",
+      "name": "Hardware loophole",
+      "family": 7,
+      "game": "Metal Gear Solid",
+      "source": "https://compendium.tallmove.com/mechanics/fourth-wall-intrusion"
+    },
+    {
+      "id": "325",
+      "name": "Perishable leads",
+      "family": 7,
+      "game": "Pentiment",
+      "source": "https://compendium.tallmove.com/mechanics/lead-following"
+    },
+    {
+      "id": "326",
+      "name": "Copycat enemies",
+      "family": 7,
+      "game": "ECHO",
+      "source": "https://www.pcgamer.com/echo-is-a-third-person-sci-fi-action-puzzler-with-evil-clones/"
+    },
+    {
+      "id": "327",
+      "name": "Split-screen tracking",
+      "family": 7,
+      "game": "Screencheat",
+      "source": "https://blog.playstation.com/2015/04/16/second-person-shooter-screencheat-coming-to-ps4"
+    },
+    {
+      "id": "328",
+      "name": "Spoken tell",
+      "family": 7,
+      "game": "SpyParty",
+      "source": "https://www.techspot.com/news/74780-spy-party-early-access-review.html"
+    },
+    {
+      "id": "329",
+      "name": "Disguise permissions",
+      "family": 7,
+      "game": "Deceive Inc.",
+      "source": "https://compendium.tallmove.com/mechanics/crowd-blending"
+    },
+    {
+      "id": "330",
+      "name": "Weather masks footsteps",
+      "family": 7,
+      "game": "Hunt: Showdown",
+      "source": "https://compendium.tallmove.com/mechanics/movement-noise"
+    },
+    {
+      "id": "331",
+      "name": "Marked cargo",
+      "family": 7,
+      "game": "Sea of Thieves",
+      "source": "https://compendium.tallmove.com/mechanics/marked-carriers"
+    },
+    {
+      "id": "332",
+      "name": "Face-down trap",
+      "family": 7,
+      "game": "Hearthstone",
+      "source": "https://compendium.tallmove.com/mechanics/hidden-piece-identity"
+    },
+    {
+      "id": "333",
+      "name": "Hidden tally",
+      "family": 7,
+      "game": "Small World 2",
+      "source": "https://compendium.tallmove.com/mechanics/hidden-scoring"
+    },
+    {
+      "id": "334",
+      "name": "Private team goals",
+      "family": 7,
+      "game": "Gloomhaven (digital)",
+      "source": "https://compendium.tallmove.com/mechanics/secret-objectives"
+    },
+    {
+      "id": "335",
+      "name": "Sabotage from within",
+      "family": 7,
+      "game": "Project Winter",
+      "source": "https://compendium.tallmove.com/mechanics/traitor"
+    },
+    {
+      "id": "336",
+      "name": "Insight and persuasion",
+      "family": 7,
+      "game": "Gnosia",
+      "source": "https://www.rpgfan.com/review/gnosia-2/"
+    },
+    {
+      "id": "337",
+      "name": "Visible proof",
+      "family": 7,
+      "game": "Among Us",
+      "source": "https://www.innersloth.com/fixes-in-among-us-2019-2-13/amp/"
+    },
+    {
+      "id": "338",
+      "name": "Expiring leverage",
+      "family": 7,
+      "game": "Crusader Kings III",
+      "source": "https://www.gameshedge.com/crusaders-3-schemes-and-hooks-guide/"
+    },
+    {
+      "id": "339",
+      "name": "Call a bluff",
+      "family": 7,
+      "game": "Liar's Bar",
+      "source": "https://compendium.tallmove.com/mechanics/bluff-and-challenge"
+    },
+    {
+      "id": "340",
+      "name": "Secret play calls",
+      "family": 7,
+      "game": "Tecmo Bowl",
+      "source": "https://compendium.tallmove.com/mechanics/play-calling"
+    },
+    {
+      "id": "341",
+      "name": "Outward hands",
+      "family": 7,
+      "game": "Hanabi",
+      "source": "https://compendium.tallmove.com/mechanics/outward-facing-hands"
+    },
+    {
+      "id": "342",
+      "name": "One clue per mission",
+      "family": 7,
+      "game": "The Crew",
+      "source": "https://compendium.tallmove.com/mechanics/limited-communication"
+    },
+    {
+      "id": "343",
+      "name": "Shared association",
+      "family": 7,
+      "game": "Codenames",
+      "source": "https://compendium.tallmove.com/mechanics/clue-giving"
+    },
+    {
+      "id": "344",
+      "name": "Ambiguous labels",
+      "family": 7,
+      "game": "Keep Talking and Nobody Explodes",
+      "source": "https://bombmanual.com/print/KeepTalkingAndNobodyExplodes-BombDefusalManual-v1.pdf#page=9"
+    },
+    {
+      "id": "345",
+      "name": "Crossed controls",
+      "family": 7,
+      "game": "Spaceteam",
+      "source": "https://play.google.com/store/apps/details?id=com.sleepingbeastgames.spaceteam"
+    },
+    {
+      "id": "346",
+      "name": "Split evidence",
+      "family": 7,
+      "game": "Operation: Tango",
+      "source": "https://www.gamepressure.com/editorials/reviews/operation-tango-review-a-stylish-spy-co-op/zb41f"
+    },
+    {
+      "id": "347",
+      "name": "Remote instructions",
+      "family": 7,
+      "game": "We Were Here",
+      "source": "https://steamcommunity.com/app/582500/discussions/0/133256758580098855/"
+    },
+    {
+      "id": "348",
+      "name": "Claim by ping",
+      "family": 7,
+      "game": "Apex Legends",
+      "source": "https://compendium.tallmove.com/mechanics/map-markers"
+    },
+    {
+      "id": "349",
+      "name": "Radio slot cost",
+      "family": 7,
+      "game": "Lethal Company",
+      "source": "https://compendium.tallmove.com/mechanics/proximity-chat"
+    },
+    {
+      "id": "350",
+      "name": "Silent placement",
+      "family": 7,
+      "game": "Sky Team",
+      "source": "https://compendium.tallmove.com/mechanics/limited-communication"
+    },
+    {
+      "id": "351",
+      "name": "Shared shop stock",
+      "family": 8,
+      "game": "Teamfight Tactics",
+      "source": "https://mobalytics.gg/tft/guides/tft-beginners-guide"
+    },
+    {
+      "id": "352",
+      "name": "Trade on trust",
+      "family": 8,
+      "game": "Neptune’s Pride",
+      "source": "https://triton.ironhelmet.com/help/trade"
+    },
+    {
+      "id": "353",
+      "name": "Diplomatic gifts",
+      "family": 8,
+      "game": "Solium Infernum (2009)",
+      "source": "https://www.gamedeveloper.com/game-platforms/analysis-how-i-solium-infernum-i-raises-hell"
+    },
+    {
+      "id": "354",
+      "name": "Fragile truce",
+      "family": 8,
+      "game": "ARC Raiders",
+      "source": "https://compendium.tallmove.com/mechanics/alliances"
+    },
+    {
+      "id": "355",
+      "name": "Grounds for war",
+      "family": 8,
+      "game": "Civilization VI",
+      "source": "https://compendium.tallmove.com/mechanics/casus-belli"
+    },
+    {
+      "id": "356",
+      "name": "Security by district",
+      "family": 8,
+      "game": "EVE Online",
+      "source": "https://compendium.tallmove.com/mechanics/security-zones"
+    },
+    {
+      "id": "357",
+      "name": "Shared treasury",
+      "family": 8,
+      "game": "New World",
+      "source": "https://compendium.tallmove.com/mechanics/shared-holdings"
+    },
+    {
+      "id": "358",
+      "name": "Collective loss",
+      "family": 8,
+      "game": "CO2",
+      "source": "https://compendium.tallmove.com/mechanics/semi-cooperative"
+    },
+    {
+      "id": "359",
+      "name": "Secret split",
+      "family": 8,
+      "game": "Split or Steal",
+      "source": "https://compendium.tallmove.com/mechanics/cooperate-or-defect"
+    },
+    {
+      "id": "360",
+      "name": "Bundle bargaining",
+      "family": 8,
+      "game": "Chinatown",
+      "source": "https://compendium.tallmove.com/mechanics/deal-making"
+    },
+    {
+      "id": "361",
+      "name": "Taxed auction",
+      "family": 8,
+      "game": "EA Sports FC 24",
+      "source": "https://compendium.tallmove.com/mechanics/auction-bidding"
+    },
+    {
+      "id": "362",
+      "name": "Ammunition as money",
+      "family": 8,
+      "game": "Metro 2033",
+      "source": "https://compendium.tallmove.com/mechanics/commodity-currency"
+    },
+    {
+      "id": "363",
+      "name": "Trade evolution",
+      "family": 8,
+      "game": "Pokémon Red and Green",
+      "source": "https://compendium.tallmove.com/mechanics/trading"
+    },
+    {
+      "id": "364",
+      "name": "Distance premium",
+      "family": 8,
+      "game": "Pokémon GO",
+      "source": "https://compendium.tallmove.com/mechanics/trading"
+    },
+    {
+      "id": "365",
+      "name": "Donation reward",
+      "family": 8,
+      "game": "Clash of Clans",
+      "source": "https://compendium.tallmove.com/mechanics/gifting"
+    },
+    {
+      "id": "366",
+      "name": "Loan with a lesson",
+      "family": 8,
+      "game": "Dragon's Dogma",
+      "source": "https://compendium.tallmove.com/mechanics/borrowed-units"
+    },
+    {
+      "id": "367",
+      "name": "Priority loot rolls",
+      "family": 8,
+      "game": "World of Warcraft: Dragonflight",
+      "source": "https://compendium.tallmove.com/mechanics/loot-distribution"
+    },
+    {
+      "id": "368",
+      "name": "Split and bluff",
+      "family": 8,
+      "game": "Agent Avenue",
+      "source": "https://compendium.tallmove.com/mechanics/divide-and-choose"
+    },
+    {
+      "id": "369",
+      "name": "Pick and pass",
+      "family": 8,
+      "game": "Sushi Go!",
+      "source": "https://compendium.tallmove.com/mechanics/drafting"
+    },
+    {
+      "id": "370",
+      "name": "Steal from a set",
+      "family": 8,
+      "game": "Scout",
+      "source": "https://compendium.tallmove.com/mechanics/climbing-play"
+    },
+    {
+      "id": "371",
+      "name": "Match the month",
+      "family": 8,
+      "game": "Like a Dragon: Infinite Wealth",
+      "source": "https://compendium.tallmove.com/mechanics/fishing-captures"
+    },
+    {
+      "id": "372",
+      "name": "Predict the tricks",
+      "family": 8,
+      "game": "Wizard",
+      "source": "https://compendium.tallmove.com/mechanics/contract-bidding"
+    },
+    {
+      "id": "373",
+      "name": "Assign a trick",
+      "family": 8,
+      "game": "The Crew: Mission Deep Sea",
+      "source": "https://compendium.tallmove.com/mechanics/trick-taking"
+    },
+    {
+      "id": "374",
+      "name": "Race to build",
+      "family": 8,
+      "game": "Civilization",
+      "source": "https://compendium.tallmove.com/mechanics/first-claim-bonuses"
+    },
+    {
+      "id": "375",
+      "name": "Tie spares the accused",
+      "family": 8,
+      "game": "Among Us",
+      "source": "https://compendium.tallmove.com/mechanics/voting"
+    },
+    {
+      "id": "376",
+      "name": "Player-written decoys",
+      "family": 8,
+      "game": "Fibbage",
+      "source": "https://www.jackboxgames.com/games/fibbage"
+    },
+    {
+      "id": "377",
+      "name": "Crowd controller",
+      "family": 8,
+      "game": "Twitch Plays Pokémon",
+      "source": "https://compendium.tallmove.com/mechanics/audience-participation"
+    },
+    {
+      "id": "378",
+      "name": "Healing messages",
+      "family": 8,
+      "game": "Elden Ring",
+      "source": "https://compendium.tallmove.com/mechanics/asynchronous-messages"
+    },
+    {
+      "id": "379",
+      "name": "Posthumous recovery",
+      "family": 8,
+      "game": "ZombiU",
+      "source": "https://compendium.tallmove.com/mechanics/bones-levels"
+    },
+    {
+      "id": "380",
+      "name": "Race your mistakes",
+      "family": 8,
+      "game": "TypeRacer",
+      "source": "https://compendium.tallmove.com/mechanics/ghost-data"
+    },
+    {
+      "id": "381",
+      "name": "Public initials",
+      "family": 8,
+      "game": "Asteroids",
+      "source": "https://compendium.tallmove.com/mechanics/high-score-tables"
+    },
+    {
+      "id": "382",
+      "name": "Compare solutions",
+      "family": 8,
+      "game": "Opus Magnum",
+      "source": "https://compendium.tallmove.com/mechanics/solution-histograms"
+    },
+    {
+      "id": "383",
+      "name": "Performance rating",
+      "family": 8,
+      "game": "iRacing",
+      "source": "https://compendium.tallmove.com/mechanics/rating-and-matchmaking"
+    },
+    {
+      "id": "384",
+      "name": "Seeded knockout",
+      "family": 8,
+      "game": "Trackmania",
+      "source": "https://compendium.tallmove.com/mechanics/tournament-formats"
+    },
+    {
+      "id": "385",
+      "name": "Role matching",
+      "family": 8,
+      "game": "Final Fantasy XIV: A Realm Reborn",
+      "source": "https://compendium.tallmove.com/mechanics/group-finder"
+    },
+    {
+      "id": "386",
+      "name": "Coin entry",
+      "family": 8,
+      "game": "Gauntlet",
+      "source": "https://compendium.tallmove.com/mechanics/join-in-play"
+    },
+    {
+      "id": "387",
+      "name": "Bot substitution",
+      "family": 8,
+      "game": "Left 4 Dead",
+      "source": "https://compendium.tallmove.com/mechanics/join-in-play"
+    },
+    {
+      "id": "388",
+      "name": "Boss summons",
+      "family": 8,
+      "game": "Dark Souls",
+      "source": "https://compendium.tallmove.com/mechanics/summon-signs"
+    },
+    {
+      "id": "389",
+      "name": "Campaign invasion",
+      "family": 8,
+      "game": "Watch Dogs",
+      "source": "https://compendium.tallmove.com/mechanics/player-invasions"
+    },
+    {
+      "id": "390",
+      "name": "Kitchen fire",
+      "family": 8,
+      "game": "Overcooked",
+      "source": "https://compendium.tallmove.com/mechanics/cooperative-play"
+    },
+    {
+      "id": "391",
+      "name": "Pair abilities",
+      "family": 8,
+      "game": "Marvel Rivals",
+      "source": "https://compendium.tallmove.com/mechanics/team-play"
+    },
+    {
+      "id": "392",
+      "name": "Recover a teammate",
+      "family": 8,
+      "game": "Fortnite",
+      "source": "https://compendium.tallmove.com/mechanics/team-play"
+    },
+    {
+      "id": "393",
+      "name": "Continuous possession",
+      "family": 8,
+      "game": "Rematch",
+      "source": "https://compendium.tallmove.com/mechanics/ball-possession"
+    },
+    {
+      "id": "394",
+      "name": "Appeal at a cost",
+      "family": 8,
+      "game": "Madden NFL 2002",
+      "source": "https://compendium.tallmove.com/mechanics/review-challenges"
+    },
+    {
+      "id": "395",
+      "name": "Burdened carrier",
+      "family": 8,
+      "game": "Team Fortress 2",
+      "source": "https://compendium.tallmove.com/mechanics/capture-the-flag"
+    },
+    {
+      "id": "396",
+      "name": "Catch and switch",
+      "family": 8,
+      "game": "Pac-Man Vs.",
+      "source": "https://compendium.tallmove.com/mechanics/one-versus-many"
+    },
+    {
+      "id": "397",
+      "name": "Infect the opposition",
+      "family": 8,
+      "game": "Halo 3",
+      "source": "https://compendium.tallmove.com/mechanics/side-conversion"
+    },
+    {
+      "id": "398",
+      "name": "Knockout bonuses",
+      "family": 8,
+      "game": "Tetris 99",
+      "source": "https://compendium.tallmove.com/mechanics/player-elimination"
+    },
+    {
+      "id": "399",
+      "name": "Counter a chain",
+      "family": 8,
+      "game": "Puyo Puyo Tsu",
+      "source": "https://compendium.tallmove.com/mechanics/garbage-attacks"
+    },
+    {
+      "id": "400",
+      "name": "Homing attack",
+      "family": 8,
+      "game": "Mario Kart World",
+      "source": "https://compendium.tallmove.com/mechanics/take-that"
+    },
+    {
+      "id": "401",
+      "name": "Preemptive sabotage",
+      "family": 9,
+      "game": "The Sexy Brutale",
+      "source": "https://www.gameskinny.com/tips/the-sexy-brutale-walkthrough-how-to-solve-the-murder-of-reginald-sixpence/"
+    },
+    {
+      "id": "402",
+      "name": "Sentence building",
+      "family": 9,
+      "game": "The Case of the Golden Idol",
+      "source": "https://www.pcgamer.com/the-case-of-the-golden-idol-review/"
+    },
+    {
+      "id": "403",
+      "name": "Fingerprint matching",
+      "family": 9,
+      "game": "Shadows of Doubt",
+      "source": "https://www.pcgamer.com/games/sim/shadows-of-doubt-review/"
+    },
+    {
+      "id": "404",
+      "name": "Alias search",
+      "family": 9,
+      "game": "The Roottrees are Dead",
+      "source": "https://www.pcgamer.com/games/puzzle/the-roottrees-are-dead-review/"
+    },
+    {
+      "id": "405",
+      "name": "Anomaly detection",
+      "family": 9,
+      "game": "The Exit 8",
+      "source": "https://store.steampowered.com/app/2653790/The_Exit_8/?l=english"
+    },
+    {
+      "id": "406",
+      "name": "Precision repairs",
+      "family": 9,
+      "game": "Sniper Dan",
+      "source": "https://store.steampowered.com/app/2841650/Sniper_Dan/"
+    },
+    {
+      "id": "407",
+      "name": "Plant identification",
+      "family": 9,
+      "game": "Strange Horticulture",
+      "source": "https://store.steampowered.com/app/1574580/Strange_Horticulture/"
+    },
+    {
+      "id": "408",
+      "name": "Private disproof",
+      "family": 9,
+      "game": "Cluedo",
+      "source": "https://compendium.tallmove.com/mechanics/deduction"
+    },
+    {
+      "id": "409",
+      "name": "Evidence rationing",
+      "family": 9,
+      "game": "Phasmophobia",
+      "source": "https://compendium.tallmove.com/mechanics/deduction"
+    },
+    {
+      "id": "410",
+      "name": "Error bands",
+      "family": 9,
+      "game": "Duck Detective: The Secret Salami",
+      "source": "https://compendium.tallmove.com/mechanics/solution-sheets"
+    },
+    {
+      "id": "411",
+      "name": "Search penalty",
+      "family": 9,
+      "game": "Mystery Case Files: Huntsville",
+      "source": "https://compendium.tallmove.com/mechanics/pattern-recognition"
+    },
+    {
+      "id": "412",
+      "name": "Nested mechanisms",
+      "family": 9,
+      "game": "The Room",
+      "source": "https://compendium.tallmove.com/mechanics/escape-room-puzzles"
+    },
+    {
+      "id": "413",
+      "name": "Retire a key",
+      "family": 9,
+      "game": "Resident Evil",
+      "source": "https://compendium.tallmove.com/mechanics/lock-and-key"
+    },
+    {
+      "id": "414",
+      "name": "Two-part permission",
+      "family": 9,
+      "game": "Pokémon Red and Green",
+      "source": "https://compendium.tallmove.com/mechanics/lock-and-key"
+    },
+    {
+      "id": "415",
+      "name": "Color filters",
+      "family": 9,
+      "game": "The Swapper",
+      "source": "https://www.nintendolife.com/reviews/wiiu-eshop/swapper"
+    },
+    {
+      "id": "416",
+      "name": "Words reshape terrain",
+      "family": 9,
+      "game": "Rita",
+      "source": "https://store.steampowered.com/app/2984850/Rita/"
+    },
+    {
+      "id": "417",
+      "name": "Letter feedback",
+      "family": 9,
+      "game": "Wordle",
+      "source": "https://compendium.tallmove.com/mechanics/deduction"
+    },
+    {
+      "id": "418",
+      "name": "Burning letters",
+      "family": 9,
+      "game": "Bookworm",
+      "source": "https://compendium.tallmove.com/mechanics/word-building"
+    },
+    {
+      "id": "419",
+      "name": "Cancel shared words",
+      "family": 9,
+      "game": "Boggle",
+      "source": "https://compendium.tallmove.com/mechanics/word-building"
+    },
+    {
+      "id": "420",
+      "name": "Rule by example",
+      "family": 9,
+      "game": "The Witness",
+      "source": "https://compendium.tallmove.com/mechanics/constraint-logic-puzzles"
+    },
+    {
+      "id": "421",
+      "name": "Intersecting runs",
+      "family": 9,
+      "game": "Mario's Picross",
+      "source": "https://compendium.tallmove.com/mechanics/constraint-logic-puzzles"
+    },
+    {
+      "id": "422",
+      "name": "Regional quotas",
+      "family": 9,
+      "game": "Queens",
+      "source": "https://compendium.tallmove.com/mechanics/constraint-logic-puzzles"
+    },
+    {
+      "id": "423",
+      "name": "All alike or different",
+      "family": 9,
+      "game": "Set",
+      "source": "https://compendium.tallmove.com/mechanics/pattern-recognition"
+    },
+    {
+      "id": "424",
+      "name": "Eat by rule",
+      "family": 9,
+      "game": "Number Munchers",
+      "source": "https://compendium.tallmove.com/mechanics/timed-calculations"
+    },
+    {
+      "id": "425",
+      "name": "Subtract by striking",
+      "family": 9,
+      "game": "Big Brain Academy: Brain vs. Brain",
+      "source": "https://compendium.tallmove.com/mechanics/timed-calculations"
+    },
+    {
+      "id": "426",
+      "name": "Draw a usable floor",
+      "family": 9,
+      "game": "Sokogram",
+      "source": "https://store.steampowered.com/app/4054100/Sokogram/"
+    },
+    {
+      "id": "427",
+      "name": "Circuit optimization",
+      "family": 9,
+      "game": "Logic Arrows",
+      "source": "https://store.steampowered.com/app/4210250/Logic_Arrows/"
+    },
+    {
+      "id": "428",
+      "name": "Single script swarm",
+      "family": 9,
+      "game": "7 Billion Humans",
+      "source": "https://compendium.tallmove.com/mechanics/instruction-programs"
+    },
+    {
+      "id": "429",
+      "name": "Reusable commands",
+      "family": 9,
+      "game": "Lightbot",
+      "source": "https://compendium.tallmove.com/mechanics/instruction-programs"
+    },
+    {
+      "id": "430",
+      "name": "Collision-free loops",
+      "family": 9,
+      "game": "SpaceChem",
+      "source": "https://compendium.tallmove.com/mechanics/instruction-programs"
+    },
+    {
+      "id": "431",
+      "name": "First failure marker",
+      "family": 9,
+      "game": "Poly Bridge 2",
+      "source": "https://compendium.tallmove.com/mechanics/load-testing"
+    },
+    {
+      "id": "432",
+      "name": "Linked contraptions",
+      "family": 9,
+      "game": "The Incredible Machine",
+      "source": "https://compendium.tallmove.com/mechanics/physics-puzzles"
+    },
+    {
+      "id": "433",
+      "name": "Recover a shot",
+      "family": 9,
+      "game": "Peggle",
+      "source": "https://compendium.tallmove.com/mechanics/physics-puzzles"
+    },
+    {
+      "id": "434",
+      "name": "Selective collision",
+      "family": 9,
+      "game": "Fantastic Contraption",
+      "source": "https://compendium.tallmove.com/mechanics/physics-puzzles"
+    },
+    {
+      "id": "435",
+      "name": "Structural collapse",
+      "family": 9,
+      "game": "Angry Birds",
+      "source": "https://compendium.tallmove.com/mechanics/physics-puzzles"
+    },
+    {
+      "id": "436",
+      "name": "Push without pulling",
+      "family": 9,
+      "game": "Sokoban",
+      "source": "https://compendium.tallmove.com/mechanics/sliding-block-puzzles"
+    },
+    {
+      "id": "437",
+      "name": "Oriented bridges",
+      "family": 9,
+      "game": "A Monster’s Expedition",
+      "source": "https://gamecritics.com/sparky-clarkson/a-monsters-expedition-through-puzzling-exhibitions-review/"
+    },
+    {
+      "id": "438",
+      "name": "Cook each face once",
+      "family": 9,
+      "game": "Stephen’s Sausage Roll",
+      "source": "https://gameinformer.com/games/stephens_sausage_roll/b/pc/archive/2016/05/02/stephens-sausage-roll-game-informer-review"
+    },
+    {
+      "id": "439",
+      "name": "Rewire the exits",
+      "family": 9,
+      "game": "The Pedestrian",
+      "source": "https://www.bit-tech.net/reviews/the-pedestrian-review/1/"
+    },
+    {
+      "id": "440",
+      "name": "Match or cancel",
+      "family": 9,
+      "game": "Bejeweled",
+      "source": "https://compendium.tallmove.com/mechanics/match-three"
+    },
+    {
+      "id": "441",
+      "name": "Falling cascade",
+      "family": 9,
+      "game": "Panel de Pon",
+      "source": "https://compendium.tallmove.com/mechanics/match-three"
+    },
+    {
+      "id": "442",
+      "name": "Combat by matching",
+      "family": 9,
+      "game": "Puzzle Quest",
+      "source": "https://compendium.tallmove.com/mechanics/match-three"
+    },
+    {
+      "id": "443",
+      "name": "Oversized matches",
+      "family": 9,
+      "game": "Candy Crush Saga",
+      "source": "https://compendium.tallmove.com/mechanics/match-three"
+    },
+    {
+      "id": "444",
+      "name": "Simultaneous clears",
+      "family": 9,
+      "game": "Tetris (NES)",
+      "source": "https://compendium.tallmove.com/mechanics/pattern-building"
+    },
+    {
+      "id": "445",
+      "name": "Open foundations",
+      "family": 9,
+      "game": "NERTS! Online",
+      "source": "https://compendium.tallmove.com/mechanics/foundation-building"
+    },
+    {
+      "id": "446",
+      "name": "Rising expeditions",
+      "family": 9,
+      "game": "Lost Cities",
+      "source": "https://compendium.tallmove.com/mechanics/ascending-sequences"
+    },
+    {
+      "id": "447",
+      "name": "Bonus chains",
+      "family": 9,
+      "game": "Ganz schön clever",
+      "source": "https://compendium.tallmove.com/mechanics/roll-and-write"
+    },
+    {
+      "id": "448",
+      "name": "Bundle rewards",
+      "family": 9,
+      "game": "Stardew Valley",
+      "source": "https://compendium.tallmove.com/mechanics/set-collection"
+    },
+    {
+      "id": "449",
+      "name": "Furniture sets",
+      "family": 9,
+      "game": "Animal Crossing",
+      "source": "https://compendium.tallmove.com/mechanics/set-collection"
+    },
+    {
+      "id": "450",
+      "name": "Buy with letters",
+      "family": 9,
+      "game": "Paperback",
+      "source": "https://compendium.tallmove.com/mechanics/word-building"
+    },
+    {
+      "id": "451",
+      "name": "Hidden keywords",
+      "family": 10,
+      "game": "Ultima IV",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "452",
+      "name": "Tone selection",
+      "family": 10,
+      "game": "Murder on the Zinderneuf",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "453",
+      "name": "Timed replies",
+      "family": 10,
+      "game": "Sakura Wars",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "454",
+      "name": "Stat-gated speech",
+      "family": 10,
+      "game": "Fallout",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "455",
+      "name": "Intent wheel",
+      "family": 10,
+      "game": "Mass Effect",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "456",
+      "name": "Evidence challenge",
+      "family": 10,
+      "game": "L.A. Noire",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "457",
+      "name": "Optional questions",
+      "family": 10,
+      "game": "Cyberpunk 2077",
+      "source": "https://compendium.tallmove.com/mechanics/branching-dialogue"
+    },
+    {
+      "id": "458",
+      "name": "A secret virtue test",
+      "family": 10,
+      "game": "Ultima IV",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "459",
+      "name": "Moral landscape",
+      "family": 10,
+      "game": "Black & White",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "460",
+      "name": "Alignment costs",
+      "family": 10,
+      "game": "Knights of the Old Republic",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "461",
+      "name": "Visible character change",
+      "family": 10,
+      "game": "Fable",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "462",
+      "name": "Local consequences",
+      "family": 10,
+      "game": "Demon’s Souls",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "463",
+      "name": "Honor discounts",
+      "family": 10,
+      "game": "Red Dead Redemption",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "464",
+      "name": "Rival allegiances",
+      "family": 10,
+      "game": "Sid Meier’s Pirates!",
+      "source": "https://compendium.tallmove.com/mechanics/reputation-factions"
+    },
+    {
+      "id": "465",
+      "name": "Mixed reputation",
+      "family": 10,
+      "game": "Fallout: New Vegas",
+      "source": "https://compendium.tallmove.com/mechanics/reputation-factions"
+    },
+    {
+      "id": "466",
+      "name": "Territory access",
+      "family": 10,
+      "game": "Star Wars Outlaws",
+      "source": "https://compendium.tallmove.com/mechanics/reputation-factions"
+    },
+    {
+      "id": "467",
+      "name": "Neglected relationships",
+      "family": 10,
+      "game": "Tokimeki Memorial",
+      "source": "https://compendium.tallmove.com/mechanics/relationship-systems"
+    },
+    {
+      "id": "468",
+      "name": "Calendar friendships",
+      "family": 10,
+      "game": "Persona 3",
+      "source": "https://compendium.tallmove.com/mechanics/relationship-systems"
+    },
+    {
+      "id": "469",
+      "name": "Shared rituals",
+      "family": 10,
+      "game": "Hades II",
+      "source": "https://compendium.tallmove.com/mechanics/relationship-systems"
+    },
+    {
+      "id": "470",
+      "name": "Friend to companion",
+      "family": 10,
+      "game": "Rune Factory 5",
+      "source": "https://compendium.tallmove.com/mechanics/relationship-systems"
+    },
+    {
+      "id": "471",
+      "name": "Personal agendas",
+      "family": 10,
+      "game": "Fog of Love",
+      "source": "https://compendium.tallmove.com/mechanics/relationship-systems"
+    },
+    {
+      "id": "472",
+      "name": "Opposed traits",
+      "family": 10,
+      "game": "Pendragon",
+      "source": "https://compendium.tallmove.com/mechanics/morality-systems"
+    },
+    {
+      "id": "473",
+      "name": "Competing promises",
+      "family": 10,
+      "game": "Burning Wheel",
+      "source": "https://compendium.tallmove.com/mechanics/player-authored-goals"
+    },
+    {
+      "id": "474",
+      "name": "Retire a motive",
+      "family": 10,
+      "game": "The Shadow of Yesterday",
+      "source": "https://compendium.tallmove.com/mechanics/player-authored-goals"
+    },
+    {
+      "id": "475",
+      "name": "Opening crisis",
+      "family": 10,
+      "game": "Sorcerer",
+      "source": "https://compendium.tallmove.com/mechanics/player-authored-goals"
+    },
+    {
+      "id": "476",
+      "name": "Story rewind",
+      "family": 10,
+      "game": "The Last Express",
+      "source": "https://www.gamedeveloper.com/design/game-design-theory-practice-second-edition-interview-with-jordan-mechner-"
+    },
+    {
+      "id": "477",
+      "name": "Surviving cast",
+      "family": 10,
+      "game": "Until Dawn",
+      "source": "https://www.playstation.com/en-us/games/until-dawn/"
+    },
+    {
+      "id": "478",
+      "name": "Failure branch",
+      "family": 10,
+      "game": "Wing Commander",
+      "source": "https://compendium.tallmove.com/mechanics/scenario-trees"
+    },
+    {
+      "id": "479",
+      "name": "Rescue detour",
+      "family": 10,
+      "game": "The House of the Dead",
+      "source": "https://compendium.tallmove.com/mechanics/scenario-trees"
+    },
+    {
+      "id": "480",
+      "name": "Hidden route",
+      "family": 10,
+      "game": "Star Fox 64",
+      "source": "https://compendium.tallmove.com/mechanics/scenario-trees"
+    },
+    {
+      "id": "481",
+      "name": "Changing antagonist",
+      "family": 10,
+      "game": "Slay the Princess",
+      "source": "https://compendium.tallmove.com/mechanics/route-locks"
+    },
+    {
+      "id": "482",
+      "name": "Poem as a choice",
+      "family": 10,
+      "game": "Doki Doki Literature Club!",
+      "source": "https://compendium.tallmove.com/mechanics/route-locks"
+    },
+    {
+      "id": "483",
+      "name": "Campaign commitment",
+      "family": 10,
+      "game": "Fire Emblem: Three Houses",
+      "source": "https://compendium.tallmove.com/mechanics/route-locks"
+    },
+    {
+      "id": "484",
+      "name": "Sequential routes",
+      "family": 10,
+      "game": "Fate/stay night",
+      "source": "https://compendium.tallmove.com/mechanics/route-locks"
+    },
+    {
+      "id": "485",
+      "name": "Collected endings",
+      "family": 10,
+      "game": "Clannad",
+      "source": "https://compendium.tallmove.com/mechanics/route-locks"
+    },
+    {
+      "id": "486",
+      "name": "Mercy route",
+      "family": 10,
+      "game": "Undertale",
+      "source": "https://compendium.tallmove.com/mechanics/multiple-endings"
+    },
+    {
+      "id": "487",
+      "name": "Early final battle",
+      "family": 10,
+      "game": "Chrono Trigger",
+      "source": "https://compendium.tallmove.com/mechanics/multiple-endings"
+    },
+    {
+      "id": "488",
+      "name": "Timed epilogue",
+      "family": 10,
+      "game": "Castlevania II",
+      "source": "https://compendium.tallmove.com/mechanics/multiple-endings"
+    },
+    {
+      "id": "489",
+      "name": "Side quest fallout",
+      "family": 10,
+      "game": "The Witcher 3: Wild Hunt",
+      "source": "https://compendium.tallmove.com/mechanics/quests"
+    },
+    {
+      "id": "490",
+      "name": "Verdict as ending",
+      "family": 10,
+      "game": "Paradise Killer",
+      "source": "https://compendium.tallmove.com/mechanics/multiple-endings"
+    },
+    {
+      "id": "491",
+      "name": "A remembered reset",
+      "family": 10,
+      "game": "Undertale",
+      "source": "https://compendium.tallmove.com/mechanics/save-awareness"
+    },
+    {
+      "id": "492",
+      "name": "Cross-game memory",
+      "family": 10,
+      "game": "Metal Gear Solid",
+      "source": "https://compendium.tallmove.com/mechanics/save-awareness"
+    },
+    {
+      "id": "493",
+      "name": "Inherited save",
+      "family": 10,
+      "game": "Inscryption",
+      "source": "https://compendium.tallmove.com/mechanics/save-awareness"
+    },
+    {
+      "id": "494",
+      "name": "Save sacrifice",
+      "family": 10,
+      "game": "NieR: Automata",
+      "source": "https://compendium.tallmove.com/mechanics/save-awareness"
+    },
+    {
+      "id": "495",
+      "name": "Simulated prehistory",
+      "family": 10,
+      "game": "Dwarf Fortress",
+      "source": "https://compendium.tallmove.com/mechanics/generated-histories"
+    },
+    {
+      "id": "496",
+      "name": "History in artifacts",
+      "family": 10,
+      "game": "Caves of Qud",
+      "source": "https://compendium.tallmove.com/mechanics/generated-histories"
+    },
+    {
+      "id": "497",
+      "name": "Returning heroes",
+      "family": 10,
+      "game": "Wildermyth",
+      "source": "https://compendium.tallmove.com/mechanics/legacy-campaign"
+    },
+    {
+      "id": "498",
+      "name": "Retroactive preparation",
+      "family": 10,
+      "game": "Blades in the Dark",
+      "source": "https://compendium.tallmove.com/mechanics/flashbacks"
+    },
+    {
+      "id": "499",
+      "name": "Split authorship",
+      "family": 10,
+      "game": "Fiasco",
+      "source": "https://compendium.tallmove.com/mechanics/scene-framing"
+    },
+    {
+      "id": "500",
+      "name": "Narrator takeover",
+      "family": 10,
+      "game": "Once Upon a Time",
+      "source": "https://compendium.tallmove.com/mechanics/shared-narration"
+    }
+  ]
+}
