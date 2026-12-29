@@ -9,6 +9,9 @@
   #layer { position: fixed; inset: 0; z-index: 1; overflow: hidden; transition: opacity 220ms ease-out; }
   #layer div { position: absolute; inset: -24px; filter: blur(18px); transform: scale(1.04); }
   #layer img { width: 100%; height: 100%; object-fit: cover; }
+  .ticket #layer { transition: none; }
+  .ticket #layer div { inset: 0; filter: none; transform: none; }
+  .ticket #layer img { filter: blur(18px); object-fit: fill; }
   pre { position: fixed; z-index: 2; left: 8px; right: 8px; top: 60px; margin: 0; padding: 8px; background: #fff; color: #000; font: 13px monospace; white-space: pre-wrap; }
 </style>
 <canvas width="390" height="844"></canvas>
@@ -18,6 +21,11 @@
   const id = query.get('id') ?? 'manual';
   const blur = query.get('blur') !== '0'; // 0: the same picture without the filter
   const selfTest = query.get('break') === '1'; // the page moves the unit itself: the check must report it
+  const ticketLayer = query.get('layer') === 'ticket'; // the filter on the picture itself, no scale and no fade
+  const slowRead = query.get('read') === 'slow'; // look twice a second instead of in every frame
+  const hold = Number(query.get('hold') ?? 5000);
+  let nextRead = 0;
+  if (ticketLayer) document.documentElement.classList.add('ticket');
   const gl = document.querySelector('canvas').getContext('webgl2');
   const program = gl.createProgram();
   for (const [type, source] of [
@@ -55,6 +63,8 @@
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
+    if (slowRead && performance.now() < nextRead) return void requestAnimationFrame(draw);
+    nextRead = performance.now() + 500;
     const unit = gl.getParameter(gl.ACTIVE_TEXTURE) - gl.TEXTURE0;
     const pixels = colours.map((_, i) => {
       const pixel = new Uint8Array(4);
@@ -90,8 +100,8 @@
     const layer = document.createElement('div');
     layer.id = 'layer';
     const box = document.createElement('div');
-    if (!blur) box.style.filter = 'none';
     const img = new Image();
+    if (!blur) box.style.filter = img.style.filter = 'none';
     img.src = src;
     await img.decode();
     box.append(img);
@@ -101,7 +111,7 @@
     shown = true;
     if (selfTest) gl.activeTexture(gl.TEXTURE31);
     if (round === 5) send('mid', {});
-    await wait(round === 5 ? 5000 : 900);
+    await wait(round === 5 ? hold : 900);
     layer.style.opacity = '0';
     await wait(300);
     layer.remove();

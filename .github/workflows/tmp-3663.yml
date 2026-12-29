@@ -10,26 +10,22 @@ defaults:
   run:
     working-directory: tmp-3663
 jobs:
-  linux:
+  variant:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ticket-page, path: ticket.html }
+          - { name: ticketlayer-frame, path: '?layer=ticket' }
+          - { name: ticketlayer-slow, path: '?layer=ticket&read=slow' }
+          - { name: hostlayer-slow, path: '?read=slow' }
     steps:
       - uses: actions/checkout@v4
       - run: cd "$(mktemp -d)" && npm init -y >/dev/null && npm i playwright@1.64.1 && npx playwright install --with-deps webkit && mv node_modules "$GITHUB_WORKSPACE/tmp-3663/"
       - run: |
           node server.mjs & sleep 1
-          node linux.mjs
+          node variants.mjs ${{ matrix.name }} '${{ matrix.path }}' | tee results/v-${{ matrix.name }}.txt
       - if: always()
-        run: ./save.sh linux
-  mac:
-    needs: linux
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - timeout-minutes: 20
-        run: |
-          node server.mjs & sleep 1
-          ./mac.sh
-      - if: always()
-        run: ./save.sh mac
+        run: ./save.sh ${{ matrix.name }}
