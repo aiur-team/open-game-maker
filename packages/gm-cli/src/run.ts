@@ -8,7 +8,7 @@ import { EXIT, isExpected, UsageError, type GmContext } from './command.js';
 import { findAssetsRoot } from './context.js';
 import { makeEmitter } from './events.js';
 import { parseFlags } from './flags.js';
-import { commandHelp, groupHelp, listHelp } from './help.js';
+import { commandHelp, groupHelp, listHelp, studioHelp } from './help.js';
 import { indexedMatch } from './command-index.js';
 import { loadCommands, match } from './registry.js';
 
@@ -57,8 +57,9 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
   try {
     if (argv.length === 0 || argv[0] === 'help' || argv[0] === '--help') {
       const target = argv[0] === 'help' ? argv.slice(1) : [];
-      if (target.length === 0) {
-        listHelp(registry!).forEach(out);
+      const list = target.length === 0 ? listHelp : target.join(' ') === 'studio' ? studioHelp : null;
+      if (list) {
+        list(registry!).forEach(out);
         return EXIT.ok;
       }
       const found = match(registry!, target);

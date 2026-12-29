@@ -2,13 +2,51 @@ import type { GmCommand } from './command.js';
 import { SHARED_FLAGS } from './flags.js';
 import type { Registry } from './registry.js';
 
+/** What a developer with a game folder and no studio uses, in the order they need it. The rest is the studio's. */
+const DEVELOPER = [
+  'start',
+  'run',
+  'test',
+  'check',
+  'check controls',
+  'check audio',
+  'check port',
+  'shot',
+  'sim',
+  'skills list',
+  'skills search',
+  'skills show',
+  'skills sync',
+  'docs pattern',
+  'prefs list',
+  'assets search',
+  'assets info',
+  'assets use',
+  'assets register',
+  'assets list',
+];
+
+const rows = (registry: Registry, names: string[]) => {
+  const width = Math.max(0, ...names.map((name) => name.length));
+  return names.map((name) => `  ${name.padEnd(width)}  ${registry.get(name)?.summary ?? ''}`);
+};
+
 export function listHelp(registry: Registry): string[] {
-  const names = [...registry.keys()].filter((name) => !registry.get(name)?.hidden).sort();
-  const width = Math.max(...names.map((name) => name.length));
   return [
     'usage: gm <command> [args] [--json] [--limit N] [--fields a,b]',
-    ...names.map((name) => `  ${name.padEnd(width)}  ${registry.get(name)?.summary ?? ''}`),
-    'gm help <command> for flags',
+    ...rows(
+      registry,
+      DEVELOPER.filter((name) => registry.has(name)),
+    ),
+    'gm help <command> for flags; gm help studio for the commands that run a studio',
+  ];
+}
+
+export function studioHelp(registry: Registry): string[] {
+  const names = [...registry.keys()].filter((name) => !registry.get(name)?.hidden && !DEVELOPER.includes(name));
+  return [
+    'usage: gm <command> [args], on the host or in the repositories of a studio',
+    ...rows(registry, names.sort()),
   ];
 }
 
