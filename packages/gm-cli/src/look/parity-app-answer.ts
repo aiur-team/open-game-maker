@@ -39,7 +39,8 @@ export async function answerFixture(
     /* Some screens take an answer only for the account they asked as. */
     const user = request.headers()['x-ogm-expected-user-id'];
     const json = mocks[`${pathname}${url.search}`] ?? mocks[pathname];
-    await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
+    if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
+    else await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {
