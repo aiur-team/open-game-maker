@@ -25,7 +25,7 @@ Match the artboard exactly: layout, spacing, sizes, colours, type, radii and gla
 a competing design system or change a game's own art to match app chrome.
 
 For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `audit`, `polish`,
-`layout`, `typeset`, `adapt`; `gm-build` sets its environment). The artboard and the creator's decisions win over its
+`layout`, `typeset`, `adapt`; `gm-core` ([build-offline.md](../gm-core/references/build-offline.md)) sets its environment). The artboard and the creator's decisions win over its
 suggestions.
 
 ## Library upkeep

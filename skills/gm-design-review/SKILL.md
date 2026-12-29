@@ -20,7 +20,7 @@ what OGM puts in it.
   `../gm-core/references/decision-inventory.md`.
 - **Never for engineering.** Engines, libraries, file layout, tooling, budgets, CI, retries and host steps are yours,
   or the Executor's (`Executor:` in the workpad). Only what a player would notice goes to the creator, and every such
-  choice does: never settle one silently. Before asking anything, read the game's `docs/<slug>/decisions.json` on
+  choice does: never settle one silently. Before asking anything, read the game's [decision inventory](../gm-core/references/decision-inventory.md) on
   `origin/main` (and `git grep` its tests) for an answer already given; never ask the same question twice. This holds
   for rounds from non-game tickets too: a music-library ticket re-asked Goblin Cellar's cellar music after Kevin had
   picked Cluster B and Silencia (2026-12-06: "again i already code our goblin cellar songs... we have a big duplicate

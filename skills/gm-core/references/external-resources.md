@@ -29,7 +29,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
   `<app-host>/catalogue?kind=<kind>&q=<words>`.
 - **Generation** uses gm-image-mock's broker (`scripts/request-mock.py`) for every generated image,
   gm-sprite-forge and its agent-sprite-forge skills (`generate2dsprite`, `video2dsprite`, `codeart2d`) for sprites,
-  gm-voiceover for voice and gm-video for video.
+  gm-voiceover for voice and gm-trailer for video.
 - **Verification and review** use `gm check`, `gm test`, `gm run`, `gm shot`, `gm look`, `gm verify`, `gm qa`,
   `gm perf`, `gm trailer`, `gm live-build` and `gm review post`.
 - **Skill scripts** live under `skills/<skill>/scripts/`. The references under `vendor/` include `threejs`, `phaser`,
@@ -92,7 +92,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ### Video and trailers
 
-- **Skills:** gm-video, gm-trailer, gm-asset-showcase.
+- **Skills:** gm-trailer, gm-asset-showcase.
 - **Reach for:** HyperFrames with ffmpeg for scripted compositions, gm-trailer's assembly scripts for gameplay cuts, and Unreal / Unity / Blender on the PC render studio for pack trailers. Use motion-skills or animate for beat timing and CCapture.js for canvas frame capture. Remotion, Motion Canvas and Manim are references for composition techniques.
 - **Cost and rights:** HyperFrames and ffmpeg render locally with rights-cleared inputs. Check the terms of the footage, music, fonts and pack assets. Remotion is source-available under eligibility-based terms. Grok video uses a paid provider and needs Kevin's OK.
 
@@ -104,7 +104,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ### QA and capture
 
-- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-qa-mobile, gm-qa-control, gm-qa-slow-phone, gm-qa-reach, gm-playtest, gm-reference-qa, gm-performance.
+- **Skills:** gm-verify, gm-qa, gm-playtest, gm-3d, gm-performance.
 - **Reach for:** Playwright through `gm qa drive` for a solo journey, `gm qa reach` for keyboard-only and touch-only input checks, or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
 
@@ -361,7 +361,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Mixamo](https://www.mixamo.com) — Auto-rigger and widest free humanoid animation clip set · free, royalty-free; no redistribution or ML training · **in-use** · 2026-10-21 · used by gm-3d
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary2.html) — Humanoid locomotion, sword, roll, spell clips · CC0 · **in-use** · 2026-11-24 · used by gm-3d
 - [Unreal Engine (Movie Render Queue)](https://www.unrealengine.com) — Headless pack stills and trailers on PC render studio · ? · **in-use** · 2026-12-02 · used by gm-3d
-- [HyperFrames](https://github.com/heygen-com/hyperframes) — Deterministic HTML/CSS to video renderer; set `HYPERFRAMES_NO_TELEMETRY=1` · Apache-2.0 · **in-use** · 2026-11-03 · used by gm-video
+- [HyperFrames](https://github.com/heygen-com/hyperframes) — Deterministic HTML/CSS to video renderer; set `HYPERFRAMES_NO_TELEMETRY=1` · Apache-2.0 · **in-use** · 2026-11-03 · used by gm-trailer
 - [anime.js](https://github.com/juliangarnier/anime) — DOM, SVG and JS animation engine: timelines, stagger, SVG draw/morph (v5, 2026-12-01) · MIT · **in-bake-off** · 2026-12-15 · ethanm876 thread; #3135
 - [animate (cth9191)](https://github.com/cth9191/animate) — Procedural animation timed to music beats, for trailers · MIT · **available** · 2026-12-14
 - [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) — Builds store screenshots end to end; thumbnails and marketing shots · MIT · **available** · 2026-12-14
@@ -475,7 +475,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [compound-engineering design-iterator](https://github.com/EveryInc/compound-engineering-plugin) — Design-iterator agent made a skill (capture and compare loop) · MIT · **in-use** · 2026-12-05 · used by ce-design-iterator
 - develop-web-game skill — Web game dev/test skill that gm-verify builds on · ? · **in-use** · 2026-10-21 · used by gm-verify
 - [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · used by skills/vendor/gamedev-craft, role:controls, role:ui, role:qa, role:multiplayer, role:vfx, role:audio (#3436)
-- [its-everdred/skills (research-spike, build-order)](https://github.com/its-everdred/skills) — Kevin's general planning skills research-spike and build-order · MIT · **in-use** · 2026-12-08 · used by gm-research
+- [its-everdred/skills](https://github.com/its-everdred/skills) — Kevin's general planning skills, kept as pages · MIT · **in-use** · 2026-12-08 · used by gm-research, gm-build-order
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) — Design-workflow skill: critique, audit, adapt · Apache-2.0 · **in-use** · 2026-10-21 · used by skills/vendor/impeccable, role:visual
 - [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, skills/vendor/phaser
 - pixabay-music skill (host `~/.claude/skills/pixabay-music`) — Machine-level skill to find Pixabay music for games · ? · **in-use** · 2026-12-08
@@ -484,7 +484,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [video-to-game](https://github.com/lovisdotio/video-to-game) — Gameplay clip study and side-by-side compare scripts; fal asset guide · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk) — MCP SDK; optional transport exposing game manifest as tools · MIT · **available** · 2026-10-21
 - [openai/plugins game-studio](https://github.com/openai/plugins) — 9 web game skills: HUD budgets, playtest checklist, asset pipeline · MIT (declared in plugin.json; no LICENSE file) · **available** · 2026-10-24 · used by gm-verify, gm-ui-hud, gm-input, gm-pack-import
-- [android-emulator-skill](https://github.com/fluxxion82/android-emulator-skill) — adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard · MIT · **reference-only** · 2026-12-23 · read for gm-qa-mobile (v0.10.0, 036a8f9)
+- [android-emulator-skill](https://github.com/fluxxion82/android-emulator-skill) — adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard · MIT · **reference-only** · 2026-12-23 · read for gm-qa (v0.10.0, 036a8f9)
 - [blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills) — Blender game-asset skills: gated phases, round-trip checks · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [blender-skill (6xvl)](https://github.com/6xvl/blender-skill) — Blender agent skill: FBX and weight-painting traps · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [claude-dev-suite vfx-2d skill](https://skills.lc/claude-dev-suite/claude-dev-suite/claude-dev-suite-claude-dev-suite-skills-gamedev-2d-art-vfx-2d-skill-md) — Community 2D VFX skill; frame counts used as cross-check · ? · **reference-only** · 2026-12-02 · used by gm-vfx

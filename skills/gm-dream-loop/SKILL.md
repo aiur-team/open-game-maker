@@ -31,7 +31,7 @@ approved style and composition, including stylized art. Search the existing asse
    the same one; choosing it is yours: take the one you would recommend and note it in the workpad.
    After judging, rerun `gm look score` to include the cached default-run `judge_spread` in its JSON; it is null until that judgment exists. The spread is the largest absolute deviation from each tier median among the sampled runs, not a guarantee for a new image. Include the latest score JSON, judge JSON and sheet in ready evidence. Publish a sanitized copy of the score JSON
    with workspace-relative or placeholder paths; keep the original score and provenance sidecar local for the judge.
-   Never claim a broker failure is a pass.
+   Never claim a broker failure is a pass, and never ask the Executor or creator to judge differences the scorer can judge.
 
 The upstream reference is `NousResearch/hermes-agent`, `optional-skills/creative/dream-loop`, commit
 `78abaafcccec20a546c94e8734a70e38c08a6a69`; its MIT license is included alongside this file.

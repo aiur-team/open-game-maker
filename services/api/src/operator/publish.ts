@@ -87,7 +87,7 @@ export function createPublishJob(
     tickets: [
       {
         key: 'P1',
-        skills: ['gm-build'],
+        skills: ['gm-core'],
         dependsOn: [],
         acceptanceCriteria: ['the staged build is served from the game page'],
       },

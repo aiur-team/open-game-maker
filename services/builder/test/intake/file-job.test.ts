@@ -57,7 +57,7 @@ function seed(db: Db, twoTickets = false, kind: 'feature' | 'scope' = 'feature')
               tickets: [
                 {
                   key: 'scope',
-                  skills: ['gm-scope-options'],
+                  skills: ['gm-new-game'],
                   dependsOn: [],
                   acceptanceCriteria: ['agree the scope'],
                 },
@@ -618,7 +618,7 @@ describe('fileJob', () => {
     const issue = vi.mocked(input.issues.create).mock.calls[0]?.[1];
     expect(issue?.body).toContain('gm-ticket:scope');
     expect(issue?.body).toContain('gm-scope:s_88000000-0000-4000-8000-000000000001');
-    expect(issue?.body).toContain('## Load skills\n- gm-scope-options');
+    expect(issue?.body).toContain('## Load skills\n- gm-new-game');
     expect(input.calls).toEqual([
       'ensure:feature:gm-j_1',
       'ensure:castle-run:todo',

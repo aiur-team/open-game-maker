@@ -65,5 +65,3 @@ decision inventory (`gm decisions answer`).
 - Music changes land on the bar; loops have no click at the seam.
 - Mute and the volume sliders work; sound returns after a hidden tab or a phone call.
 - Through the 300 Hz high-pass, hits still have weight.
-
-Always list iPhone Safari and sound as `unchecked` unless an operator listened on that hardware.

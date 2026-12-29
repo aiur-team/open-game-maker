@@ -31,7 +31,7 @@ Recommended: a
   "A", "B", "C" when the media says the rest. The creator answers by swipe or thumbs, so the choice must be obvious
   from the media.
 - Options must differ in what the player experiences, not only in names or colours. Label anything made up or
-  approximated as "mock-up". Samples: an asset lineup (`gm assets sheet`), a still or clip (`gm shot`, `gm-video`), a
+  approximated as "mock-up". Samples: an asset lineup (`gm assets sheet`), a still or clip (`gm shot`, `gm-trailer`), a
   library music or sound clip, a tiny playable sketch.
 - Always name the recommended option; the reason goes in the Command record, not on screen.
 

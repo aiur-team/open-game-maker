@@ -315,8 +315,8 @@ describe('gm qa control usage', () => {
   });
 });
 
-describe('gm-qa-control skill', () => {
-  const skillPath = fileURLToPath(new URL('../../../skills/gm-qa-control/SKILL.md', import.meta.url));
+describe('gm-qa control run page', () => {
+  const skillPath = fileURLToPath(new URL('../../../skills/gm-qa/references/control-run.md', import.meta.url));
 
   it('stays under 100 lines and names only registered gm commands', async () => {
     const text = readFileSync(skillPath, 'utf8');

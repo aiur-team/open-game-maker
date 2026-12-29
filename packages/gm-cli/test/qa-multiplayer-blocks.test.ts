@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 it('chooses a vertical line piece to clear two rows on the real Blocks board shape', async () => {
-  const path = new URL('../../../skills/gm-qa-multiplayer/journeys/blocks-bot.mjs', import.meta.url).href;
+  const path = new URL('../../../skills/gm-qa/journeys/two-accounts/blocks-bot.mjs', import.meta.url).href;
   const { blocksTarget, shape } = (await import(path)) as {
     blocksTarget(board: unknown): { orientation: number; x: number } | null;
     shape(id: number, orientation: number): number[][];

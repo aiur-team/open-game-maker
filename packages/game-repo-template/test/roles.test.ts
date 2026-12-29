@@ -24,7 +24,7 @@ describe('ticket roles', () => {
         'gm-image-mock',
         'gm-dream-loop',
       ],
-      'role:3d': ['gm-core', 'gm-3d', 'gm-reference-qa', 'gm-verify'],
+      'role:3d': ['gm-core', 'gm-3d', 'gm-verify'],
       'role:gameplay': [
         'gm-core',
         'gm-input',

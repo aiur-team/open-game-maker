@@ -32,7 +32,7 @@ Often with: `role:ui`, `role:vfx`, `role:audio`, `role:3d`
 | `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
 | `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
-| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
+| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gamedev-craft-coop |
 
 ### area:world
 
@@ -41,7 +41,7 @@ Often with: `role:visual`, `role:sprite`, `role:vfx`, `role:gameplay`
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
-| `role:3d` | models, rigs, clips, 3D scenes, cameras and assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
+| `role:3d` | models, rigs, clips, 3D scenes, cameras and assets | gm-core, gm-3d, gm-verify |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
 
 ### area:look
