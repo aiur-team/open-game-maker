@@ -220,6 +220,13 @@ describe("a game's own prompt that names a button", () => {
     expect(await verdict({ controls: { 'move.right': nothing, a: next(2), b: skip }, ...more })).toMatch(/^pass: a/u);
   });
 
+  /* A controller has fifteen controls to go through, and no time to come round to the one that answered. */
+  it('goes on in a prompt with the button that answered, before all the others', async () => {
+    const dead = Array.from({ length: 14 }, (_, index) => [`button ${index}`, nothing] as const);
+    const controls = { ...Object.fromEntries(dead.slice(0, 4)), south: next(2), ...Object.fromEntries(dead.slice(4)) };
+    expect(await verdict({ controls })).toBe('pass: south');
+  });
+
   it.each(games.filter(([, { runs }]) => !runs))('"A: FIGHT" is play in %s', async (_where, more) => {
     expect(await verdict({ controls: { 'move.right': nothing, a: fight }, ...more })).toMatch(/^pass: a/u);
     expect(await verdict({ controls: { 'move.right': nothing, a: strike }, ...more })).toMatch(/^pass: a/u);

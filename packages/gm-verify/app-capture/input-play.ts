@@ -433,7 +433,9 @@ export class InputPlay {
       const before = this.#pressed;
       const moved = this.#brief ? undefined : await search.sweep(tries, (control) => this.#pressSeen(control));
       if (moved) return moved.map(({ name }) => name).join(' and ');
-      for (const control of tries) {
+      /* A prompt asks for its button again, and may take no other: that one goes on before the rest. */
+      const queue = [...tries];
+      for (let control = queue.shift(); control; control = queue.shift()) {
         const changed = await this.#trial(control);
         if (changed !== undefined) {
           this.#pressed += 1;
@@ -447,6 +449,7 @@ export class InputPlay {
             if (this.#brief && (await this.#answersAgain(control)) && (await this.#inFreshRound(control)))
               return control.name;
             if (!this.#brief) counted.push(control.name);
+            if (!this.#brief && this.#plays.has(control.name)) queue.unshift(control);
           }
           if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
         }
