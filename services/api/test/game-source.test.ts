@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setOriginalsSetting } from '../src/asset-originals/policy.js';
 import { agentFixture, EMAIL, errorOf, GAME, OTHERS_GAME } from './agents.fixture.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -95,6 +96,13 @@ describe('the source', () => {
       `/internal/games/${GAME}/source?originals=free`,
       `/internal/games/${GAME}/source?originals=all`,
     ]);
+  });
+
+  it('goes out with originals to an agent where the instance gives them to its members', async () => {
+    const { agent, deps, send, calls } = await fixture();
+    setOriginalsSetting(deps.db, 'members');
+    await send(`/games/${GAME}/source`, (await agent()).headers);
+    expect(calls.map(({ path }) => path)).toEqual([`/internal/games/${GAME}/source?originals=all`]);
   });
 
   it('does not prepare an archive that nobody reads', async () => {

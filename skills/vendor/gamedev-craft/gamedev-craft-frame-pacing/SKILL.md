@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-frame-pacing/SKILL.md
-modified: true
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-frame-pacing/SKILL.md
+  modified: "true"
 name: gamedev-craft-frame-pacing
 description: "Investigate game stutter, first-use hitches, frame-time spikes, refresh-rate pacing or adaptive graphics quality using comparable captures."
 ---

@@ -133,8 +133,8 @@ function managedTreeMatches(source: string, installed: string): boolean {
   return walkFiles(source).every((path) => installedHash(installed, path) === fileSha256(join(source, path)));
 }
 
-// `.claude/skills` holds gm skills at the top level already; a vendored skill sits under `vendor/<set>/`, so it also
-// gets a flat `.claude/skills/<name>` link that top-level skill indexes can list.
+// `.claude/skills` holds the gm skills themselves. A link there was made by an earlier sync, which listed each vendored
+// skill beside them; it is only ever removed.
 const LINK_PARENTS = ['.codex', '.agents', '.claude'] as const;
 
 function linksInto(parentName: string, skill: DiscoverySkill): boolean {
@@ -306,20 +306,8 @@ function installLinks(
       const path = join(parent, skill.name);
       const canonical = join(repoDir, '.claude', 'skills', skill.target);
       const expected = slash(relative(parent, canonical));
-      let exists = lstatExists(path);
+      const exists = lstatExists(path);
       if (exists && lstatSync(path).isSymbolicLink() && readlinkSync(path) === expected && existsSync(path)) continue;
-      // A skill the pack moved (say, to another vendor set) keeps its name: retarget the link this tool made for it.
-      const previous = oldSkills.find(({ name }) => name === skill.name);
-      if (
-        exists &&
-        previous &&
-        previous.target !== skill.target &&
-        lstatSync(path).isSymbolicLink() &&
-        readlinkSync(path) === slash(relative(parent, join(repoDir, '.claude', 'skills', previous.target)))
-      ) {
-        rmSync(path, { force: true });
-        exists = false;
-      }
       if (
         exists &&
         !lstatSync(path).isSymbolicLink() &&

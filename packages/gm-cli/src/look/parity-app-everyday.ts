@@ -104,6 +104,17 @@ const gamePage = (title: string): AppFixture => ({
   },
 });
 
+const settingsGet = {
+  // SettingsHierarchy.dc.html shows an admin with no paired device.
+  '/api/v1/me': { user: { id: 'u1' }, platformRole: 'admin', capability: 'creator' },
+  '/api/v1/me/devices': { devices: [] },
+  // Agents cannot sign in here (#4691), so the page has no row for them, like the board.
+  '/api/v1/me/agents': {},
+  '/api/v1/me/review-games': { games: [] },
+  '/api/v1/energy/agent-defaults': { source: 'off', value: null, options: null },
+  '/api/v1/energy': { level: 'limited', preference: 'balanced', windows: [], services: [], sources: [GAS] },
+};
+
 /** The screens people see most: signing in, all games, one game, the menu while playing and Settings. */
 export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
   'sign-in': {
@@ -128,18 +139,33 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
   settings: {
     head: '.settings-screen',
     post: {},
-    get: {
-      // SettingsHierarchy.dc.html shows an admin with no paired device.
-      '/api/v1/me': { user: { id: 'u1' }, platformRole: 'admin', capability: 'creator' },
-      '/api/v1/me/devices': { devices: [] },
-      // Agents cannot sign in here (#4691), so the page has no row for them, like the board.
-      '/api/v1/me/agents': {},
-      '/api/v1/me/review-games': { games: [] },
-      '/api/v1/energy/agent-defaults': { source: 'off', value: null, options: null },
-      '/api/v1/energy': { level: 'limited', preference: 'balanced', windows: [], services: [], sources: [GAS] },
-    },
+    get: settingsGet,
     async arrive(page) {
       await page.getByText('None paired').waitFor(timeout);
+      await rest(page);
+    },
+  },
+  account: {
+    head: '.account-screen',
+    post: {},
+    get: {
+      ...settingsGet,
+      '/auth/passkey/list-user-passkeys': [{ id: 'p1', userId: 'u1', name: 'This phone' }],
+      '/api/v1/me': { ...settingsGet['/api/v1/me'], name: 'Kim' },
+      '/api/v1/github/connection': { connected: false },
+    },
+    async arrive(page) {
+      await page.getByText('This phone').waitFor(timeout);
+      await page.getByRole('button', { name: 'Game maker' }).click(timeout);
+      await rest(page);
+    },
+  },
+  devices: {
+    head: '.settings-screen',
+    post: {},
+    get: settingsGet,
+    async arrive(page) {
+      await page.getByText('No paired devices').waitFor(timeout);
       await rest(page);
     },
   },

@@ -131,7 +131,7 @@ describe('gm skills role', () => {
     const result = await gm(['skills', 'role', 'combat']);
     expect(result.code).toBe(0);
     expect(result.out[0]).toMatch(/^role:combat {2}area:play {2}attacks/u);
-    expect(result.out.slice(1).map((line) => line.split('  ')[0])).toEqual(
+    expect(result.out.slice(1, -1).map((line) => line.split('  ')[0])).toEqual(
       readRoles(SKILLS).find(({ label }) => label === 'role:combat')!.skills,
     );
     expect(result.out[1]).toBe(`gm-core  ${join(SKILLS, 'gm-core/SKILL.md')}`);
@@ -166,7 +166,7 @@ describe('gm skills search with roles', () => {
     writeFileSync(join(root, 'skills/gm-core/SKILL.md'), '---\nname: gm-core\ndescription: lighthouse\n---\n');
     symlinkSync('../../skills/gm-core', join(root, '.claude/skills/gm-core'));
     const result = await gm(['skills', 'search', 'lighthouse'], { cwd: root });
-    expect(result.out).toEqual(['gm-core  lighthouse']);
+    expect(result.out).toEqual(['gm-core  skill  lighthouse']);
   });
 
   it('works in this repository', async () => {

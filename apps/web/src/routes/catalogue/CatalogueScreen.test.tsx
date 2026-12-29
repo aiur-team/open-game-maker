@@ -141,6 +141,20 @@ it('loads sound effects directly when an older link names an album without a cat
   ).toHaveAttribute('aria-current', 'page');
 });
 
+it('opens every effect from an older effects link, whatever kind their cards have', async () => {
+  const requests: object[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      requests.push(JSON.parse(String(init?.body)) as object);
+      return page();
+    }),
+  );
+  renderAt('/all/catalogue?kind=effect');
+  await waitFor(() => expect(requests).toContainEqual({ path: ['vfx'] }));
+});
+
 it('uses the type filter without treating it as a genre on an older music link', async () => {
   const requests: object[] = [];
   const track = { ...asset('loop', 'Music Loop'), kind: 'music', pack: { id: 'loops', title: 'Loops' } };

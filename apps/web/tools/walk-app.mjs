@@ -203,6 +203,7 @@ async function walkScreens(page, { origin, gate, list, out, waitMs, say }) {
 /** What the app asks for only after a game, the editor or an admin page has started. */
 const LATER = ({ id } = {}) => [
   '/api/v1/admin/gameplay',
+  '/api/v1/admin/assets',
   ...(id ? ['saves', 'editor/fallback', 'scenery/source'].map((what) => `/api/v1/games/${id}/${what}`) : []),
 ];
 

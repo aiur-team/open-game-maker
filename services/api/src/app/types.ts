@@ -25,6 +25,13 @@ export interface AppDeps {
     // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;
     prodApiUrl?: string;
+    /**
+     * The studio's public API, set on both sides: prod passes makers' requests on to it, and the studio takes prod's
+     * statements of who asks (#4734). Unset, neither does.
+     */
+    studioApiUrl?: string;
+    /** Signs those statements, on both sides, and nothing else. */
+    studioStatementKey?: string;
     // 'prod': the studio's accounts, allow list and grants are a copy of prod's; their write routes refuse.
     identitySource?: string;
     artifactProofSecret?: string;
@@ -142,6 +149,8 @@ export type ApiBindings = {
     principal: Principal;
     requestId: string;
     agentAuthenticated: boolean;
+    /** Studio: prod's statement of who asks, which stands in for a session (#4734). */
+    statement?: import('./studio-statement.js').StudioStatement;
     /** The principal came from an asset-origin token, not a cookie. */
     assetAuthenticated?: boolean;
     /** Bearer headers for the asset token's session, for checks that re-read the session. */

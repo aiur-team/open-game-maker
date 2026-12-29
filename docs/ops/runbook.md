@@ -1003,6 +1003,8 @@ Set it up once, when the API runs on Railway:
 2. In `api.env`: `OGM_PROD_API_URL=http://127.0.0.1:14300`, `OGM_IDENTITY_SOURCE=prod` and an `OGM_PROMOTION_TOKEN`, which
    `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
 
+With `OGM_STUDIO_API_URL` and `OGM_STUDIO_STATEMENT_KEY` too, makers can [edit on the public address](which-server-answers.md#makers-on-the-public-address).
+
 From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
 "coming soon". A new game shows up with its first version there. `game_listing_not_sent` in the studio's log says why a
 list did not arrive.
@@ -1183,6 +1185,14 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    Pictures and traces of a step that did not pass are in `~/.local/state/ogm/qa/blobs-online/`; the traces hold
    session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
    looks into a fault on a machine too slow for the real run; no hook passes either.
+
+   `ops/bin/ogm-qa-short.ts --app <address> [--sha <commit>]` is the short check of a version: sign in, open every
+   released game, write a save and read it back, two players join a room and start a match. It is meant to take about
+   five minutes and stops after ten. It runs on any machine with a built checkout, Playwright's browsers and the QA
+   session files; its header lists them. It answers passed (exit 0), failed (1) or inconclusive (75): a machine that is
+   too slow or too busy, a missing session or an app that does not answer is never a failure. The save goes into slot 3
+   of the QA maker's own game, and each run spends one of an account's ten room invitations a day. Nothing runs it yet
+   (#4132); the long checks stay with the hooks and `ogm-qa-mvp`.
 
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,

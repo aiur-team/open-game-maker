@@ -8,6 +8,7 @@ description: Load for any ticket that builds or tunes how play moves forward ove
 Progression is the shape of play over seconds, minutes and sessions: what the player learns, feels, earns and keeps.
 Name the target feeling of each beat, build it from seeded, tunable systems, and prove the curve by measuring it. The
 scope still owns which mechanics exist; this skill decides when they arrive and how hard they push.
+Ideas to suggest: `gm skills search --kind mechanic role:progression <words>`.
 
 | Need | Skill |
 |---|---|

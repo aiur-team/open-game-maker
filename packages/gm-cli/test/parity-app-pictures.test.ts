@@ -8,7 +8,7 @@ import { serveApp } from '../src/look/parity-app-serve.js';
 type Route = Parameters<typeof answerFixture>[0];
 const root = resolve(import.meta.dirname, '../../..');
 
-it("serves the boards' own pictures, also for the town that only the host has", async () => {
+it("serves the boards' own pictures, also for the town and the paper that only the host has", async () => {
   const dist = mkdtempSync(join(tmpdir(), 'ogm-parity-pictures-'));
   writeFileSync(join(dist, 'index.html'), '<!doctype html>');
   const app = await serveApp(root, dist, '/');
@@ -19,6 +19,8 @@ it("serves the boards' own pictures, also for the town that only the host has", 
     };
     expect(await type('/town/models/bake/poster-portrait.webp')).toMatch(/^200/);
     expect(await type('/docs/design/ux-canvas/project/previews/goblin-cellar-logo.webp')).toMatch(/^200 image\//);
+    expect(await type('/proto/demo/assets/img/paper-bg.png')).toMatch(/^200/);
+    expect(await type('/docs/design/ux-canvas/project/assets/ev2/floor.png')).toMatch(/^200 image\//);
     expect(await type('/docs/design/ux-canvas/project/Main.dc.html')).toMatch(/^404/);
     expect(await type('/town/index.html')).toMatch(/^404/);
   } finally {
@@ -27,7 +29,7 @@ it("serves the boards' own pictures, also for the town that only the host has", 
   }
 });
 
-it('answers a picture by its id, a saved draft and the town, and nothing it was not given', async () => {
+it('answers a picture by its id, one of a build, a saved draft and the town, and nothing it was not given', async () => {
   const errors = new Set<string>();
   const ask = async (method: string, path: string, fixture: string, mocks: Record<string, unknown> = {}) => {
     const answers: unknown[] = [];
@@ -58,10 +60,19 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
     status: 200,
     json: { saved: true },
   });
+  const tile = '/api/v1/artifacts/media/d/g/b/media/map.jpg';
+  expect(await ask('GET', tile, 'editor-scenes', { [tile]: '/docs/map.jpg' })).toEqual({
+    response: 'http://127.0.0.1/docs/map.jpg',
+  });
   const mail = { '/api/v1/admin/mail': 'all', '/api/v1/admin/mail?unopened=1': 'unopened' };
   expect(await ask('GET', '/api/v1/admin/mail?unopened=1', 'admin-mail', mail)).toMatchObject({ json: 'unopened' });
   expect(await ask('GET', '/api/v1/admin/mail?page=2', 'admin-mail', mail)).toMatchObject({ json: 'all' });
   expect(await ask('GET', '/town/index.html', 'title')).toMatchObject({ status: 200, contentType: 'text/html' });
+  const file = { '/api/catalog/media/file': new Uint8Array([1, 2]) };
+  expect(await ask('GET', '/api/catalog/media/file', 'asset-model', file)).toEqual({
+    status: 200,
+    body: Buffer.from([1, 2]),
+  });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });
   expect([...errors]).toEqual(['unmocked app request: /api/v1/draft']);

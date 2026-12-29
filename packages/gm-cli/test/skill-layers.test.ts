@@ -20,6 +20,8 @@ const pack = () =>
     'gm-core/SKILL.md': skill('gm-core', 'lantern light'),
     'gm-core/references/roles.md': '| `role:qa` | play | gm-core |\n',
     'gm-core/references/capabilities.json': '{"v":1,"kinds":[]}\n',
+    'gm-core/references/concepts.json': '{"concepts":[]}\n',
+    'gm-core/references/mechanics.json': '{"families":[],"mechanics":[]}\n',
     'gm-set-kaykit/SKILL.md': skill('gm-set-kaykit', 'a set'),
     'vendor/set/cameras/SKILL.md': skill('cameras', 'views'),
     'vendor/skills.lock': '{"v":1,"sets":{}}\n',

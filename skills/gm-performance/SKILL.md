@@ -109,8 +109,8 @@ system in the stress frame, then the first hitch.
 - [references/loop-pool-warmup.md](references/loop-pool-warmup.md): fixed step with interpolation, pools, warm-up code.
 - [references/webkit-iphone.md](references/webkit-iphone.md): iPhone Safari limits, memory and context loss, sources.
 - gm-hd2d (tier behaviour of lighting, blur and particles), gm-vfx (effect caps), gm-game-feel (hit-stop in ticks).
-- On demand: `vendor/threejs/threejs-performance`, `vendor/threejs/threejs-textures`, `vendor/gamedev/physics-tuning`
-  (`references/timestep-and-ccd.md`), `vendor/phaser/particles`, `vendor/phaser/groups-and-containers`.
+- On demand: `gm-three/references/performance.md`, `gm-three/references/textures.md`, `vendor/gamedev/physics-tuning`
+  (`references/timestep-and-ccd.md`), `gm-phaser/references/particles.md`, `gm-phaser/references/groups-and-containers.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

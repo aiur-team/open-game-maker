@@ -5,7 +5,7 @@ description: OGM's research skill, layered on research-spike. Load before scopin
 
 # gm-research
 
-Run `research-spike` (vendored at `../research-spike/SKILL.md`; for its build step load
+Run `research-spike` (vendored at `../vendor/everdred/research-spike/SKILL.md`; for its build step load
 [gm-build-order](../gm-build-order/SKILL.md), OGM's layer over the `build-order` it names). This skill adds only what
 is specific to games and to OGM. If `ce-brainstorm` or `ce-plan` is not installed, do their steps inline: list facts and open questions, then write the plan with units, dependencies and risks.
 
@@ -37,12 +37,14 @@ Never start from a list of titles you remember. Build the sample fresh each time
 5. **Ask the creator.** Show the shortlist with media and ask what they enjoy in each (`gm-design-review`,
    non-blocking, with your recommendation).
 
+To name what a game does, and find others that do it: `gm skills search --kind mechanic <words>`.
+
 References inform mechanics, feel, pacing and intent only. Never copy a game's assets, names, characters, levels or
 iconic look; the build uses owned packs and original design.
 
 ## 3. Write it down where workers can read it
 
-- Research docs: `games/<slug>/docs/research/<ticket>.md` (shape: `../research-spike/references/research-doc.md`);
+- Research docs: `games/<slug>/docs/research/<ticket>.md` (shape: `../vendor/everdred/research-spike/references/research-doc.md`);
   woven specs: `games/<slug>/docs/spec/<area>.md`. Media to `assets-local/research/<topic>/`, never only a scratchpad.
 - Each claim says where it came from: a link, a review quote, a still, a file path. Label each item decided,
   proposed default, open or pending evidence.

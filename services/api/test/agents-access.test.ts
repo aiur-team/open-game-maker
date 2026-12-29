@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
+import { setOriginalsSetting } from '../src/asset-originals/policy.js';
 import { catalogMediaRoutes } from '../src/catalog/media.js';
 import type { CatalogSource } from '../src/catalog/cache.js';
 import type { ApiBindings } from '../src/app/types.js';
@@ -247,6 +248,9 @@ describe('original files', () => {
     expect(await read('thumb')).toBe(200);
     agent = false;
     expect(await read('source')).toBe(200);
+    agent = true;
+    setOriginalsSetting(deps.db, 'members');
+    for (const role of ['source', 'source-file-0', 'sheet']) expect(await read(role)).toBe(200);
   });
 
   it.each([
@@ -280,5 +284,7 @@ describe('original files', () => {
     const index = lock.assets.findIndex(({ id }) => id === added.id);
     const url = `/api/v1/games/${ids.game}/scenery/assets/${index}/${sha256}/arch.glb`;
     expect((await app.request(url)).status).toBe(status);
+    setOriginalsSetting(deps.db, 'members');
+    expect((await app.request(url)).status).toBe(200);
   });
 });

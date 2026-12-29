@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-director/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-director/SKILL.md
+  modified: "false"
 name: gamedev-craft-director
 description: "Direct a game development milestone across art, design and engineering. Use to coordinate Codex and Claude Code, plan or delegate visual and nonvisual work, review specialist results and decide which change to integrate next. For diagnosis alone, prefer a game audit."
 ---

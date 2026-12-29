@@ -11,9 +11,10 @@ fixture and offline resources are reproducible.
 Every address of the app is in `screens.json`: as the `route` of a screen, under `waiting` with the boards it still has
 to be tied to (also when another of its boards is tied already), or under `none` with the reason it has no design. A
 test of the web app compares the three with the router, so a new page has to say which one it is. Move an address from
-`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/`: `parity-app-everyday.ts`, `parity-app-new-game.ts` or
+`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/`: `parity-app-editor.ts`, `parity-app-everyday.ts`, `parity-app-new-game.ts` or
 `parity-app-work.ts`) and one part per thing a person would notice. One entry has one board, so a landscape or
 desktop board gets its own entry. A board is compared at the size it was drawn for.
+When a board draws several pages side by side, `page` is the selector of the one to compare.
 
 `known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
 difference (black where they are the same). It is the check's own sheet, `parity-<screen>-<size>.png`, saved as WebP.

@@ -58,7 +58,7 @@ describe('local media and 3D skills', () => {
     expect(text).toContain('ogm-heavy.slice');
     expect(text).toContain('check_glb.py');
     expect(text).toContain('gm-reference-qa');
-    expect(text).toContain('vendor/threejs');
+    expect(text).toContain('gm-three/references/animation.md');
     expect(text).toContain('MCP');
     expect(text).toContain('assets-local/sets/examples/gm-3d/turntable.mp4');
   });

@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-shipping/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-shipping/SKILL.md
+  modified: "false"
 name: gamedev-craft-shipping
 description: "Plan scoped game production work, independent feature review, decision records and player-facing release notes. Use when preparing a milestone or handing a feature across contributors."
 ---

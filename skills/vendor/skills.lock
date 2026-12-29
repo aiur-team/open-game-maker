@@ -5,12 +5,12 @@
     "phaserjs/phaser": {
       "sha": "f84916099a9fac952679fc71a978fea2e60eafcb",
       "license": "MIT",
-      "path": "phaser"
+      "path": "../gm-phaser"
     },
     "CloudAI-X/threejs-skills": {
       "sha": "0e181866f095b5f06d005133876e926515390d95",
       "license": "MIT",
-      "path": "threejs"
+      "path": "../gm-three"
     },
     "gamedev-skills/awesome-gamedev-agent-skills": {
       "sha": "184b72be02884f782a0058f2eeae2ce4277453e4",

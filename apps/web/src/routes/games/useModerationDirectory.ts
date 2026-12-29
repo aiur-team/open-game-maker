@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { ApiError } from '../../lib/api/client';
+import { ApiError, studioAway } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { adminKeys, adminRequest } from '../admin/api';
 import { untilAnswered } from '../admin/last-answer';
@@ -86,7 +86,7 @@ export function useModerationDirectory(
     library,
     publishedVersion: staffGames?.find((game) => game.id === selectedId)?.publishedVersion,
     directoryFailed: Boolean(scope && directory.isError && !denied && !unavailable),
-    directoryUnavailable: unavailable,
+    studioAway: studioAway(directory.error),
     retryDirectory: directory.refetch,
   };
 }

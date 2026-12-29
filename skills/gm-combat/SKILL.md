@@ -8,6 +8,7 @@ description: Load for any ticket that builds or tunes fighting - player attacks,
 Combat is frame data plus fairness plus feedback. Write every move as frames, make every enemy attack readable before
 it lands, bias close calls toward the player, and prove it by counting frames. Hit feedback (hit-stop, flash, shake,
 sound layers) and movement feel are in `gm-game-feel`; the scope still owns which moves, enemies and rules exist.
+Ideas to suggest for them: `gm skills search --kind mechanic role:combat <words>`.
 
 ## Translate the note first
 

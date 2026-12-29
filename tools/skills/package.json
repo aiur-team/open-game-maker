@@ -13,7 +13,7 @@
     "pretest": "pnpm --filter @ogm/config build",
     "test": "vitest run --exclude 'dist/**'",
     "lint": "eslint .",
-    "check-api-names": "tsx check-api-names.ts ../../skills/vendor",
+    "check-api-names": "tsx check-api-names.ts ../../skills",
     "preeval": "pnpm --filter @gm/sdk build && pnpm --filter @ogm/gm-cli build",
     "eval": "tsx eval.ts"
   },
@@ -23,6 +23,7 @@
     "three": "0.186.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "yaml": "2.9.1"
   }
 }

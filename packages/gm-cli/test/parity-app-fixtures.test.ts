@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { gameManifestSchema } from '@ogm/contracts/game';
+import { SceneDocSchema } from '@ogm/contracts';
+import { EDITOR_FIXTURES, EDITOR_MANIFEST } from '../src/look/parity-app-editor.js';
 import { appMocks, fixtureStream } from '../src/look/parity-app-fixtures.js';
 import { LOGO_FIXTURES } from '../src/look/parity-app-logo.js';
 
@@ -59,4 +62,15 @@ it('sends a chat once, and nothing again to a reader that comes back', () => {
   expect(stream(0)?.match(/^data: /gm)).toHaveLength(3);
   expect(stream(3)).toBe('retry: 60000\n\n');
   expect(fixtureStream('new-game-vibe', new URL('http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat'))).toBeUndefined();
+});
+
+it("opens the editor's stand-in game and its scenes in today's editor, not in the one for older games", () => {
+  /* The app drops categories it can't read and opens the older editor. */
+  expect(gameManifestSchema.safeParse(EDITOR_MANIFEST).error).toBeUndefined();
+  for (const [name, { get = {} }] of Object.entries(EDITOR_FIXTURES)) {
+    const saved = Object.entries(get).filter(([path]) => /\/editor\/scenes\/./.test(path));
+    expect(saved, name).toHaveLength(3);
+    for (const [path, scene] of saved)
+      expect(SceneDocSchema.safeParse((scene as { doc: unknown }).doc).error, path).toBeUndefined();
+  }
 });

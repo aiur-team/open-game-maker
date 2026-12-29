@@ -1,6 +1,6 @@
 ---
 name: gm-build
-description: Install and build a Game Maker repo inside the network-off sandbox.
+description: Load when installing dependencies or building a Game Maker repo inside the network-off sandbox.
 ---
 
 # Build offline

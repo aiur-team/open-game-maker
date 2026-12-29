@@ -6,7 +6,7 @@ order: 2
 kicker: Reference
 pair: tools
 ---
-A skill is a `SKILL.md` playbook plus its references and scripts. The skills of a ticket's `role:*` labels are inlined at the start; load others when their step comes up. Find roles and skills with `gm skills search <words>`, list a role's skills with `gm skills role <name>` and open a skill with `gm skills show <name>`.
+A skill is a `SKILL.md` playbook plus its references and scripts. The skills of a ticket's `role:*` labels are inlined at the start; load others when their step comes up. Find roles, skills, design concepts and game mechanics with `gm skills search <words>`, list a role's skills with `gm skills role <name>` and open a skill with `gm skills show <name>`.
 
 ## Areas and roles
 

@@ -1,11 +1,11 @@
 ---
 name: gm-build-order
-description: Use for '/gm-build-order', "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order: the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
+description: Use for '/gm-build-order', "make a build order of these improvements", or when a plan, research project or list of improvements for a game or for OGM must become ordered, worker-ready tickets. OGM's wrapper around aiur v1's build order, with the shared build-order method, v1's planner for waves, critical path, conflicts and cycles, and OGM's filing rules.
 ---
 
 # gm-build-order
 
-A wrapper. The method is [`build-order`](../build-order/SKILL.md), which aiur v1 keeps as its base; read it first and
+A wrapper. The method is [`build-order`](../vendor/everdred/build-order/SKILL.md), which aiur v1 keeps as its base; read it first and
 follow it. aiur v1 (branch `v1` of `aiur-team/aiur`, component `group-build-order`, there called `/aiur-build-order`)
 adds the planner and two steps. This page adds those and OGM's rules, nothing else. When v1 ships its own `SKILL.md`,
 load that instead of `build-order` and shorten this page.
@@ -24,10 +24,11 @@ blockers. Merge tickets that can't be checked apart. One ticket at the end check
 For improvements to a game, order by what a player notices per unit of work, with the risky proof and the shared pieces
 first. A ticket that removes something counts like one that adds something. Every ticket names the moment it improves,
 how the game is now, how it should be, and how that is checked by playing.
+Name a new mechanic as `gm skills search --kind mechanic <words>` does; its roles are the ticket's first hints.
 
 ## 3. Check the graph with v1's planner
 
-Write the pack as [planning-pack](../build-order/references/planning-pack.md) describes, then:
+Write the pack as [planning-pack](../vendor/everdred/build-order/references/planning-pack.md) describes, then:
 
 ```sh
 node .claude/skills/gm-build-order/scripts/order.mjs <pack>/graph.json

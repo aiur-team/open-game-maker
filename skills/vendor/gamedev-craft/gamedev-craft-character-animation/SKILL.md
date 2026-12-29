@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-character-animation/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-character-animation/SKILL.md
+  modified: "false"
 name: gamedev-craft-character-animation
 description: "Plan character art and rigging, prevent foot sliding, synchronize contact sounds or make an idle or action readable at gameplay scale."
 ---

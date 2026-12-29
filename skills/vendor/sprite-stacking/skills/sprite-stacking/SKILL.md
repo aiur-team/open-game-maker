@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: danielwh2/sprite-stacking@6fecdfd0d6e5a0595f979550e05f4b1fcde550fe skills/sprite-stacking/SKILL.md
-modified: false
+metadata:
+  source: danielwh2/sprite-stacking@6fecdfd0d6e5a0595f979550e05f4b1fcde550fe skills/sprite-stacking/SKILL.md
+  modified: "false"
 name: sprite-stacking
 description: Makes fake-3D rotatable pixel art with sprite stacking. Turns four orthographic views (top, side, front, back) into a visual-hull carved slice strip, checks it, and renders a crisp turntable for web Canvas, Godot, Unity or Phaser. Use when someone asks to "make a rotatable pixel art car", "sprite stacking", "fake 3D pixel art", "pixel art turntable", "stacked slices", "voxel-style 2D sprite", or wants a top-down vehicle, prop, tree or building that turns without drawing every angle.
 ---

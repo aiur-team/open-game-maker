@@ -1,6 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
-import type { Principal, SourceOriginals } from '@ogm/contracts';
+import type { Principal } from '@ogm/contracts';
 
 import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
@@ -10,6 +10,7 @@ import { isAgentRoute, isQaPreviewRead } from './agent-routes.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { requireCommandOwner } from '../commands/owner.js';
+import { passesToStudio } from './studio-pass.js';
 import { assetTokenPrincipal, isAssetOriginRequest } from '../artifacts/asset-token.js';
 
 type ServiceName = Extract<Principal, { kind: 'service' }>['service'];
@@ -77,7 +78,10 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
       const ownerGuardedCommands =
-        c.req.method === 'GET' && ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
+        /* What prod passes on, the studio judges: it knows the owner of the instance. */
+        !passesToStudio(deps.config) &&
+        c.req.method === 'GET' &&
+        ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
       if (ownerGuardedCommands) requireCommandOwner(c);
       else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
       if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');
@@ -144,29 +148,18 @@ export function requirePrincipal<K extends Exclude<Principal['kind'], 'anonymous
 }
 
 /**
- * Routes for people who make games: makers, maintainers and admins. An invited editor is a maker, because an account that
- * becomes a player loses its edit access (auth/allow-list.ts).
+ * People who make games: makers, maintainers and admins. An invited editor is a maker, because an account that becomes a
+ * player loses its edit access (auth/allow-list.ts).
  */
+export const isMaker = ({ capability, platformRole }: Extract<Principal, { kind: 'user' }>): boolean =>
+  capability === 'creator' || platformRole === 'admin' || platformRole === 'maintainer';
+
+/** Routes for people who make games. */
 export function makersOnly(): MiddlewareHandler<ApiBindings> {
   return async (c, next) => {
     if (c.req.method !== 'OPTIONS') {
-      const { capability, platformRole } = requirePrincipal(c, ['user']);
-      if (capability !== 'creator' && platformRole !== 'admin' && platformRole !== 'maintainer')
-        throw new HttpError(403, 'forbidden');
+      if (!isMaker(requirePrincipal(c, ['user']))) throw new HttpError(403, 'forbidden');
     }
     await next();
   };
-}
-
-/**
- * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
- * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
- */
-export function originalsFor(principal: Principal): SourceOriginals {
-  return principal.kind === 'user' && principal.agent ? 'free' : 'all';
-}
-
-export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
-  if (originalsFor(c.get('principal')) === 'free' && redistribution !== 'free')
-    throw new HttpError(403, 'asset_original_restricted');
 }
