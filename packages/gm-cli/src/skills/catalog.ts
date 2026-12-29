@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
-import { readRoles, type Role } from '@ogm/game-repo-template';
+import { readAreas, readCapabilities, readRoles, routeAsk, type Area, type Role } from '@ogm/game-repo-template';
 import { possibleSkillNames } from '@ogm/game-repo-template/instance-skills';
 
 import { UsageError, type GmContext } from '../command.js';
@@ -12,9 +12,19 @@ import { coreSkillNames, sharedSkillNames } from './source.js';
 
 export type SkillEntry = { name: string; description: string; file: string };
 
-/** A game repo's installed `.claude/skills` when it has one, else the platform skill pack. */
+/** A core checkout installs nothing: its `.claude/skills/gm-core` links to the `skills/` folder beside it. */
+function linkedPack(root: string): string | null {
+  const core = join(root, 'gm-core');
+  return lstatSync(core, { throwIfNoEntry: false })?.isSymbolicLink() && existsSync(core)
+    ? dirname(realpathSync(core))
+    : null;
+}
+
+/** A game repo's installed `.claude/skills` when it has one, a core checkout's own pack, else the platform's. */
 export function catalogRoot(cwd: string, skillsDir: string | null): string {
   const installed = join(cwd, INSTALLED);
+  const linked = linkedPack(installed);
+  if (linked) return linked;
   return existsSync(installed) ? installed : locateSkillPack(cwd, skillsDir);
 }
 
@@ -24,6 +34,11 @@ export function catalogRoot(cwd: string, skillsDir: string | null): string {
  */
 export function rolesFor(cwd: string, skillsDir: string | null): Role[] {
   return readRoles(locateSkillPack(cwd, skillsDir));
+}
+
+/** The areas of the same table. */
+export function areasFor(cwd: string, skillsDir: string | null): Area[] {
+  return readAreas(locateSkillPack(cwd, skillsDir));
 }
 
 function skillFiles(dir: string): string[] {
@@ -85,7 +100,9 @@ export function layeredCatalog(ctx: GmContext): SkillEntry[] {
   const game = enclosingGame(cwd);
   const own = game ? [...new Set([cwd, game])].flatMap(ownSkills) : [];
   const shared = sharedFolder(ctx, 'skills');
-  if (own.length === 0 && shared === null && !existsSync(root)) return readCatalog(catalogRoot(cwd, ctx.skillsDir));
+  const linked = linkedPack(root) !== null;
+  if (own.length === 0 && shared === null && (linked || !existsSync(root)))
+    return readCatalog(catalogRoot(cwd, ctx.skillsDir));
 
   const pack = locateSkillPack(cwd, ctx.skillsDir);
   const taken = new Map([...coreSkillNames(pack)].map((name) => [name, "core's"]));
@@ -103,7 +120,7 @@ export function layeredCatalog(ctx: GmContext): SkillEntry[] {
     taken.set(name, "the game's");
   }
   /* A game that only holds its own skills reads core's from the platform. */
-  const installed = existsSync(root) && (own.length === 0 || existsSync(join(root, 'gm-core')));
+  const installed = !linked && existsSync(root) && (own.length === 0 || existsSync(join(root, 'gm-core')));
   const core = (installed ? readCatalog(root) : readCatalog(pack)).filter(
     ({ file }) => !own.some(({ folder }) => file.startsWith(folder + sep)) && !isVendoredCopy(root, dirname(file)),
   );
@@ -116,19 +133,33 @@ export function layeredCatalog(ctx: GmContext): SkillEntry[] {
   ];
 }
 
+type Named = { name: string; description: string };
+
+function wordScore(entry: Named, words: string[]): number {
+  const terms = words.map((word) => word.toLowerCase()).filter((word) => word !== '');
+  const name = entry.name.toLowerCase();
+  const description = entry.description.toLowerCase();
+  return terms.reduce((sum, term) => sum + (name.includes(term) ? 2 : 0) + (description.includes(term) ? 1 : 0), 0);
+}
+
+/** Roles that fit the words: by name and work like a skill, and by the words creators use (capabilities.json). */
+export function searchRoles(ctx: Pick<GmContext, 'cwd' | 'skillsDir'>, words: string[]): Named[] {
+  const routes = routeAsk(words.join(' '), readCapabilities(locateSkillPack(ctx.cwd, ctx.skillsDir)));
+  return rolesFor(ctx.cwd, ctx.skillsDir)
+    .map(({ label, work, area }) => {
+      const entry = { name: label, description: area ? `${work} (${area})` : work };
+      const asked = routes.filter(({ labels }) => labels.includes(label)).flatMap(({ hits }) => hits);
+      return { entry, score: wordScore({ name: label, description: work }, words) + 2 * asked.length };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ entry }) => entry);
+}
+
 /** Skills naming any of the words, most hits first; a hit in the name counts twice. */
 export function searchCatalog(entries: SkillEntry[], words: string[]): SkillEntry[] {
-  const terms = words.map((word) => word.toLowerCase()).filter((word) => word !== '');
-  const scored = entries.map((entry) => {
-    const name = entry.name.toLowerCase();
-    const description = entry.description.toLowerCase();
-    const score = terms.reduce(
-      (sum, term) => sum + (name.includes(term) ? 2 : 0) + (description.includes(term) ? 1 : 0),
-      0,
-    );
-    return { entry, score };
-  });
-  return scored
+  return entries
+    .map((entry) => ({ entry, score: wordScore(entry, words) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
     .map(({ entry }) => entry);
