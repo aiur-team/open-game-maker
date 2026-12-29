@@ -15,7 +15,7 @@ describe('the table of old skill names', () => {
       'gm-verify': { skill: 'gm-check' },
     });
     const roles = parseRoles('| `role:qa` | play | gm-core, gm-qa, gm-qa-reach |', aliases);
-    expect(roles).toEqual([{ label: 'role:qa', skills: ['gm-core', 'gm-qa'] }]);
+    expect(roles).toMatchObject([{ label: 'role:qa', skills: ['gm-core', 'gm-qa'] }]);
     expect(skillsConfig(roles, [], aliases).by_label['lane:clone']).toEqual(['gm-sprite-forge', 'gm-check']);
   });
 

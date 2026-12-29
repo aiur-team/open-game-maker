@@ -1,11 +1,12 @@
 import { openTaskMessages } from '../qa-review-checks.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
+import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 
-const FIXTURES: Record<string, AppFixture> = { ...LOGO_FIXTURES, ...EVERYDAY_FIXTURES };
+const FIXTURES: Record<string, AppFixture> = { ...LOGO_FIXTURES, ...EVERYDAY_FIXTURES, ...NEW_GAME_FIXTURES };
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
 /** GET responses (or `POST <path>`) every closed app fixture serves: a signed-in creator with nothing in flight. */
@@ -149,6 +150,27 @@ export function fixtureHead(fixture: string): string {
 
 /** What the game's frame shows; a screen without a game asks for none. */
 export const fixtureFrame = (fixture: string): string | undefined => fixtureOf(fixture)?.frame;
+
+/** A new tab whose session storage is filled before the app starts. */
+export async function openTab(context: { newPage(): Promise<Page> }, fixture: string): Promise<Page> {
+  const page = await context.newPage();
+  await page.addInitScript(
+    (entries) => {
+      if (window === window.top) for (const [key, value] of entries) sessionStorage.setItem(key, value);
+    },
+    Object.entries(fixtureOf(fixture)?.session ?? {}),
+  );
+  return page;
+}
+
+/** A chat's event stream: every message once, then nothing new for a reader that comes back. */
+export function fixtureStream(fixture: string, url: URL): string | undefined {
+  const messages = fixtureOf(fixture)?.streams?.[url.pathname];
+  if (!messages) return undefined;
+  const since = Number(url.searchParams.get('since') ?? 0);
+  const rows = messages.map((message, index) => `id: ${index + 1}\ndata: ${JSON.stringify(message)}\n\n`);
+  return `retry: 60000\n\n${rows.slice(since).join('')}`;
+}
 
 /** The steps from the loaded route to the board's state. */
 export async function arriveAt(fixture: string, page: Page): Promise<void> {

@@ -22,12 +22,16 @@ export {
   type TemplateFile,
 } from './repo.js';
 export {
+  areaText,
   gameLabelSkills,
+  parseAreas,
   parseRoles,
   PRELOAD_MAX_BYTES,
+  readAreas,
   readRoles,
   ROLES_PATH,
   skillsConfig,
+  type Area,
   type GameSkills,
   type Role,
   type SkillsConfig,
@@ -50,6 +54,8 @@ export {
   readCapabilities,
   routeAsk,
   routeLabels,
+  suggestLabels,
+  type Route,
 } from './skill-routing.js';
 
 // OGM-035's `TemplateSource` for `game-<engine>@1` refs.
