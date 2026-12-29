@@ -5,9 +5,9 @@ description: OGM's research skill, layered on research-spike. Load before scopin
 
 # gm-research
 
-Run `research-spike` (vendored at `../research-spike/SKILL.md`; its build step is `../build-order/SKILL.md`). This
-skill adds only what is specific to games and to OGM. If `ce-brainstorm` or `ce-plan` is not installed, do their steps
-inline: list facts and open questions, then write the plan with units, dependencies and risks.
+Run `research-spike` (vendored at `../research-spike/SKILL.md`; for its build step load
+[gm-build-order](../gm-build-order/SKILL.md), OGM's layer over the `build-order` it names). This skill adds only what
+is specific to games and to OGM. If `ce-brainstorm` or `ce-plan` is not installed, do their steps inline: list facts and open questions, then write the plan with units, dependencies and risks.
 
 ## 1. Read what OGM already knows
 
@@ -51,7 +51,8 @@ iconic look; the build uses owned packs and original design.
 
 ## 4. Break the work down
 
-The breakdown rules live in `gm-new-game`'s `references/planning.md` (systems as epics and aiur features, one lane per stream, the
+Load [gm-build-order](../gm-build-order/SKILL.md): it cuts, checks and files the tickets. What a whole new game adds is
+in `gm-new-game`'s `references/planning.md` (systems as epics and aiur features, one lane per stream, the
 convergent "<system> prototype", the fidelity ladder, flow diagram first, native blocked-by edges). Ticket labels
 and the skills they load come from `../gm-core/references/roles.md`: tag every ticket `game:<slug>`, its `role:*`
 labels and its phase, and point to that table instead of listing skills. Give it a `Context:` line (gm-core, Context

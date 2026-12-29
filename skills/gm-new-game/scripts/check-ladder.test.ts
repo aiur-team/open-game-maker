@@ -69,6 +69,13 @@ describe('check-ladder', () => {
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
   });
 
+  /* #4684: planning files combat as role:combat, so the ladder check must know that role. */
+  it('accepts a feature that also carries role:combat', () => {
+    const combat = BLOBS.replace(/(\| chains +\|[^|]*\| game:blobs)/, '$1, role:combat');
+    expect(combat).not.toBe(BLOBS);
+    expect(checkLadder(combat)).toEqual([]);
+  });
+
   it('rejects a ticket shared by two features', () => {
     const shared = BLOBS.replaceAll('Chains: Blobs', 'Play screen: Blobs');
     expect(checkLadder(shared)).toContain('Features: each feature needs its own ticket');
@@ -108,11 +115,11 @@ describe('check-ladder', () => {
 
   it('fails a stage whose review Command or roles are changed or dropped', () => {
     const oldConceptReview = BLOBS.replace(
-      'pick or reject per concept (about ten options with images or audio)',
+      'pick or reject per concept (images or audio on every option; how many: gm-design-review)',
       'pick or reject per concept (A/B/C with images and audio)',
     );
     expect(checkLadder(oldConceptReview)).toContain(
-      '1. Concepts: Review line must read "Review: pick or reject per concept (about ten options with images or audio)"',
+      '1. Concepts: Review line must read "Review: pick or reject per concept (images or audio on every option; how many: gm-design-review)"',
     );
     const vague = BLOBS.replace('Review: pick per clip (phone-ready MP4)', 'Review: TBD');
     expect(checkLadder(vague)).toEqual([

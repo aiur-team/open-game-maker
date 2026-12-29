@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 export const STAGES = [
   {
     title: 'Concepts',
-    review: 'pick or reject per concept (about ten options with images or audio)',
+    review: 'pick or reject per concept (images or audio on every option; how many: gm-design-review)',
     roles: 'role:game-design, role:audio',
   },
   {
@@ -69,7 +69,7 @@ function rows(section: Section): Row[] {
 
 const isPlaceholder = (cell: string): boolean => /^`?<[^>]*>`?$/.test(cell);
 
-const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui']);
+const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui', 'combat']);
 
 /** Problems with a ladder plan; empty when it holds the five stages in order, each complete. */
 export function checkLadder(markdown: string): string[] {

@@ -47,7 +47,8 @@ then run it again. Put its output and the planner's commit into `validation.md`.
   from [roles](../gm-core/references/roles.md), and a priority. Creator edits and labels: see "File it in aiur" in
   [planning](../gm-new-game/references/planning.md#file-it-in-aiur).
 - Run `gm plan check --tickets <file> --game <slug>` on a game's tickets. File them without queueing; they start when the
-  creator has seen the order, or already said that work may begin.
+  creator has seen the order, or already said that work may begin. A finished New Game conversation is that word: its
+  unblocked children are queued at once.
 - Write the ticket numbers back into the pack. Report the waves, the critical path, what comes first and why, and the
   open decisions. A taste question gets a recommendation and never blocks other tickets.
 - Without tickets (the creator only wants the plan): stop after step 3 and hand over the pack.
