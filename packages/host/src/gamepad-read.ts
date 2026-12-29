@@ -18,7 +18,6 @@ export function readGamepadBinding(
   kind: ActionKinds[string],
   blocked: ReadonlySet<PhysicalBinding> | undefined,
   mappedBindings: ReadonlySet<GamepadBinding>,
-  externalMapping: boolean,
 ): ActionValue {
   if (isExternalAxis(binding)) {
     return blocked?.has(binding) || blocked?.has(EXTERNAL_AXES[binding].stick) ? 0 : readAxis(pad, binding);
@@ -27,7 +26,7 @@ export function readGamepadBinding(
     const analogBlocked =
       blocked?.has(binding) || blocked?.has(`${binding}X`) || (kind !== 'axis' && blocked?.has(`${binding}Y`));
     let vector = analogBlocked ? { x: 0, y: 0 } : { x: readAxis(pad, `${binding}X`), y: readAxis(pad, `${binding}Y`) };
-    if (binding === 'leftStick' && !externalMapping && !mappedBindings.has('dpad')) {
+    if (binding === 'leftStick' && !mappedBindings.has('dpad')) {
       const dpad = normalizeDiagonal(directionalVector(pad, DPAD_BUTTONS, blocked, mappedBindings));
       if (Math.hypot(dpad.x, dpad.y) > Math.hypot(vector.x, vector.y)) vector = dpad;
     }
@@ -53,7 +52,7 @@ export function readMenuPad(
   confirm: MenuPad['confirm'],
 ): MenuPad | undefined {
   const read = (binding: PollBinding, kind: ActionKinds[string]) =>
-    readGamepadBinding(pad, binding, kind, blocked, NOTHING_MAPPED, false);
+    readGamepadBinding(pad, binding, kind, blocked, NOTHING_MAPPED);
   const south = read('south', 'button') === true;
   const east = read('east', 'button') === true;
   const stick = read('leftStick', 'stick');

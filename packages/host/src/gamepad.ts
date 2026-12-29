@@ -507,7 +507,7 @@ export class GamepadPoller {
     kind: ActionKinds[string],
     blocked?: ReadonlySet<PhysicalBinding>,
   ): ActionValue {
-    return readGamepadBinding(pad, binding, kind, blocked, this.mappedBindings, this.externalMapping);
+    return readGamepadBinding(pad, binding, kind, blocked, this.mappedBindings);
   }
 
   private hasButtonInput(pad: StandardPad): boolean {
