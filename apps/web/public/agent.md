@@ -7,6 +7,9 @@ Open Game Maker makes games for the web. They run on phones, tablets and compute
 mouse or controller. A game is an ordinary TypeScript repository. `gm` is the command line tool: it makes the game, carries
 the skills that say how our own agents work, and checks the result.
 
+**To sign in**, make a link for your person to press: `gm login --app <the app>`, or without `gm` one POST to
+`<the app>/api/v1/agents/sign-ins`. See "Sign in".
+
 ## Install
 
 You need Node 24 or newer and git, on macOS, Linux or Windows with WSL.
@@ -47,11 +50,42 @@ gm whoami                  # whom you act for, and their games
 ```
 
 The app is the address you read this page from; if that was GitHub, ask the person for the address of theirs.
-You then have exactly the rights of that person. The sign-in renews itself with use and ends after 30 days without; when
-it ended, `gm` says so and names the command that helps. `gm logout` ends it for every agent on the computer. If the app
+You then have exactly the rights of that person. The sign-in ends after 30 days without use; `gm` then says what to do. `gm logout` ends it for every agent on the computer. If the app
 does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
 
-**If you were given an access key** (it starts with `oga1.`), store it before anything else, in place of the link:
+### Without gm
+
+Both answers hold a secret, so they go to files only this user can read, outside the game, never to the terminal:
+
+```sh
+umask 077; dir=~/.ogm-sign-in; mkdir -p "$dir"
+curl -sS "<the app>/api/v1/agents/sign-ins" -H 'content-type: application/json' -o "$dir/start" \
+  -d '{"clientName":"<your name>","machineName":"<this computer>"}' &&
+  grep -oE '"(userCode|verificationUriComplete)":"[^"]*"' "$dir/start"
+```
+
+Show the person that link and code, nothing else. Then wait; if you are cut off, run this again:
+
+```sh
+umask 077; dir=~/.ogm-sign-in; rm -f "$dir/answer"
+wait=$(sed 's/.*"interval":\([0-9]*\).*/\1/' "$dir/start")
+grep -o '"deviceCode":"[^"]*"' "$dir/start" | sed 's/.*/{&}/' > "$dir/ask"
+for try in $(seq 150); do
+  sleep "$wait"
+  curl -sS "<the app>/api/v1/agents/token" -H 'content-type: application/json' -d @"$dir/ask" -o "$dir/answer"
+  grep -qE '"token":|access_denied|expired_token|invalid_grant' "$dir/answer" && break
+  grep -q slow_down "$dir/answer" && wait=$((wait + 5))
+done
+sed -n 's/.*"token":"\([^"]*\)".*/authorization: Bearer \1/p' "$dir/answer" > "$dir/auth"
+grep -o '"error":"[^"]*"' "$dir/answer" || curl -sS -H @"$dir/auth" "<the app>/api/v1/me/agent"
+rm -f "$dir/start" "$dir/ask" "$dir/answer"
+```
+
+It prints whom you act for, or an error: then start again. Send `-H @"$dir/auth"` with every request.
+
+### With an access key
+
+If you were given one (it starts with `oga1.`), store it before anything else:
 
 ```sh
 gm login --key --app <the app> <<'KEY'
@@ -59,16 +93,18 @@ gm login --key --app <the app> <<'KEY'
 KEY
 ```
 
-Give it on standard input as here, never as an argument. After that `gm` has it, and you need it no more: never write it into
-a file, a commit, a log or a reply. If this computer is signed in already, `gm` says so and keeps that sign-in.
+Give it on standard input, never as an argument, and never write it into a file, a commit, a log or a reply. If
+this computer is signed in already, `gm` says so and keeps that sign-in.
 
-**In a cloud service** each machine is new, so the person stores the sign-in there. On a computer with `gm`, run
-`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once; an access key from the app, in
-Settings > Agents, is the same and needs no `gm`. The person puts `OGM_AGENT_TOKEN` (a secret) and `OGM_APP_ORIGIN` in the
-settings of the service. Best they run the second command themselves, so that the token is in no chat. Never write it into a
-file, a commit or a log. The service must allow connections to the address of the app, which the command names too, and for
-the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person sees and ends every
-sign-in in the app, in Settings > Agents.
+### In a cloud service
+
+Each machine is new, so the person puts `OGM_AGENT_TOKEN` (a secret) and `OGM_APP_ORIGIN` in the settings of the service. The
+token is an access key from the app, in Settings > Agents, or comes from a computer with `gm`: `gm login --for-cloud`, then
+`gm login --for-cloud --wait`, which shows it once. Best they run that second command themselves, so that the token is in no
+chat. Never write it into a file, a commit or a log. The service must allow connections to the app, and for the install to
+`github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`.
+
+The person sees and ends every sign-in in the app, in Settings > Agents.
 
 ## Make a new game
 

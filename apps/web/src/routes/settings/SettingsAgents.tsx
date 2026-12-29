@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
-import { AGENT_KEY_PLACE, type AgentListResponse, type AgentSummary } from '@ogm/contracts/agents';
+import type { AgentListResponse, AgentSummary } from '@ogm/contracts/agents';
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
@@ -41,7 +41,7 @@ export function SettingsAgentsRow() {
   );
 }
 
-const isKey = (agent: AgentSummary) => agent.machineName === AGENT_KEY_PLACE;
+const isKey = (agent: AgentSummary) => agent.kind === 'key';
 
 export function SettingsAgents() {
   const { agents, queryKey } = useAgents();
@@ -97,7 +97,7 @@ export function SettingsAgents() {
                 <span className="settings-grow">
                   <span>{agent.clientName}</span>
                   <small>
-                    {agent.machineName}
+                    {isKey(agent) ? 'Access key' : `Signed in on ${agent.machineName}`}
                     {' · '}
                     <time dateTime={agent.lastSeenAt}>{lastSeen(agent.lastSeenAt)}</time>
                   </small>

@@ -2,7 +2,6 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 import {
   AGENT_IDLE_DAYS,
-  AGENT_KEY_PLACE,
   AGENT_SIGN_IN_TTL_SEC,
   AGENT_TOKEN_PREFIX,
   AGENT_USER_CODE_ALPHABET,
@@ -69,6 +68,7 @@ export function waitingSignIn(db: Db, userCode: string, nowMs = Date.now()): Age
       userCode: row.userCode,
       clientName: row.clientName,
       machineName: row.machineName,
+      createdAt: row.createdAt,
       expiresAt: row.expiresAt,
     }
   );
@@ -99,11 +99,11 @@ export function refuseSignIn(db: Db, userCode: string, nowMs = Date.now()): bool
   );
 }
 
-type NewAgent = Pick<AgentRow, 'userId' | 'clientName' | 'machineName'>;
+type NewAgent = Pick<AgentRow, 'userId' | 'clientName' | 'machineName' | 'kind'>;
 
 /** The one place that makes a credential; it is returned here once, and only its hash is kept. */
 function insertAgent(tx: Pick<Db, 'insert'>, agent: NewAgent, nowMs: number): AgentTokenResponse {
-  const { userId, clientName, machineName } = agent;
+  const { userId, clientName, machineName, kind } = agent;
   const now = new Date(nowMs);
   const at = now.toISOString();
   const agentId = stableId('agt', now);
@@ -119,6 +119,7 @@ function insertAgent(tx: Pick<Db, 'insert'>, agent: NewAgent, nowMs: number): Ag
       userId,
       clientName,
       machineName,
+      kind,
       tokenHash: hash(token),
       sessionId,
       createdAt: at,
@@ -130,7 +131,7 @@ function insertAgent(tx: Pick<Db, 'insert'>, agent: NewAgent, nowMs: number): Ag
 
 /** An access key (#4768): an agent that its person makes in the app, without a sign-in to approve. */
 export const createKey = (db: Db, userId: string, name: string, nowMs = Date.now()): AgentTokenResponse =>
-  db.transaction((tx) => insertAgent(tx, { userId, clientName: name, machineName: AGENT_KEY_PLACE }, nowMs), {
+  db.transaction((tx) => insertAgent(tx, { userId, clientName: name, machineName: 'Access key', kind: 'key' }, nowMs), {
     behavior: 'immediate',
   });
 
@@ -161,7 +162,7 @@ export function exchangeDeviceCode(
       if (!row.approvedAt || !row.userId) return { error: 'authorization_pending' };
 
       change({ consumedAt: at });
-      return insertAgent(tx, { ...row, userId: row.userId }, nowMs);
+      return insertAgent(tx, { ...row, userId: row.userId, kind: 'sign-in' }, nowMs);
     },
     { behavior: 'immediate' },
   );
@@ -243,6 +244,7 @@ export function agentsForUser(db: Db, userId: string, nowMs = Date.now()): Agent
       agentId: agent.id,
       clientName: agent.clientName,
       machineName: agent.machineName,
+      kind: agent.kind,
       createdAt: agent.createdAt,
       lastSeenAt: agent.lastSeenAt,
       expiresAt: expiry(agent),

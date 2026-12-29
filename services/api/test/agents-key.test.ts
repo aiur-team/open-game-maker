@@ -1,4 +1,4 @@
-import { AgentListResponseSchema, AgentTokenResponseSchema } from '@ogm/contracts/agents';
+import { AgentListResponseSchema, AgentTokenResponseSchema, type AgentSignInResponse } from '@ogm/contracts/agents';
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -33,9 +33,7 @@ it('gives the person a key that is an agent like any other: listed, their rights
   expect(await (await send('/me/agent', headers)).json()).toMatchObject({ agentId, role: 'maker' });
 
   const list = await (await send('/me/agents', user.headers)).json();
-  expect(AgentListResponseSchema.parse(list).agents).toMatchObject([
-    { agentId, clientName: 'My agent', machineName: 'Access key' },
-  ]);
+  expect(AgentListResponseSchema.parse(list).agents).toMatchObject([{ agentId, clientName: 'My agent', kind: 'key' }]);
   expect(await (await send('/me/agents', other.headers)).json()).toEqual({ agents: [] });
   // Shown once: the server keeps a hash, and neither the list nor the log holds the key.
   const kept = [
@@ -48,6 +46,24 @@ it('gives the person a key that is an agent like any other: listed, their rights
 
   expect((await send(`/me/agents/${agentId}`, user.headers, undefined, 'DELETE')).status).toBe(204);
   expect(await errorOf(await send('/me/agent', headers))).toEqual([401, 'agent_credential_invalid']);
+});
+
+it('never lists a link sign-in as a key, whatever the agent calls itself', async () => {
+  const { send, approve, poll, user, key } = await fixture();
+  const names = { clientName: 'Access key', machineName: 'Access key' };
+  const started = (await (await send('/agents/sign-ins', {}, names)).json()) as AgentSignInResponse;
+  await approve(started.userCode);
+  const signedIn = AgentTokenResponseSchema.parse(await (await poll(started.deviceCode)).json());
+  const made = await key();
+  const { agents } = AgentListResponseSchema.parse(await (await send('/me/agents', user.headers)).json());
+  expect(new Map(agents.map(({ agentId, kind }) => [agentId, kind]))).toEqual(
+    new Map([
+      [signedIn.agentId, 'sign-in'],
+      [made.agentId, 'key'],
+    ]),
+  );
+  // Nor may an agent say what it is.
+  expect((await send('/agents/sign-ins', {}, { ...names, kind: 'key' })).status).toBe(400);
 });
 
 it('ends a key after 30 days without use', async () => {

@@ -97,6 +97,16 @@ describe('the limits of signing in', () => {
     expect((await poll(deviceCode)).status).toBe(200);
   });
 
+  it('tells the approval page when the request started, not when the page was opened', async () => {
+    const { start, send, user } = await agentFixture();
+    const pass = clock();
+    const createdAt = new Date().toISOString();
+    const { userCode } = await start();
+    pass(3 * MINUTE);
+    const shown = await send(`/agents/sign-ins/${userCode}`, user.headers);
+    expect(AgentSignInDetailsSchema.parse(await shown.json()).createdAt).toBe(createdAt);
+  });
+
   it('slows an agent down that asks too often', async () => {
     const { start, poll } = await agentFixture();
     const pass = clock();

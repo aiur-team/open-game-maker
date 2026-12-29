@@ -178,3 +178,46 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
   await press(page, B);
   await expect(dialog).toHaveCount(0);
 });
+
+const AGENT = {
+  agentId: 'agt_01JF0000000000000000000000',
+  clientName: 'Night builder',
+  machineName: 'Access key',
+  kind: 'key',
+  createdAt: '2026-12-29T12:00:00.000Z',
+  lastSeenAt: '2026-12-29T12:00:00.000Z',
+  expiresAt: '2027-01-28T12:00:00.000Z',
+};
+
+// #4768: the approval page says when the agent asked, and Settings says what each credential is.
+test('a request shows its age, and a link sign-in never looks like a key', async ({ page, isMobile }, testInfo) => {
+  const posing = {
+    ...AGENT,
+    agentId: 'agt_01JF0000000000000000000001',
+    clientName: 'Access key',
+    machineName: 'Access key, the computer that has a very long name of its own',
+    kind: 'sign-in',
+  };
+  await page.route('**/api/v1/me/agents', (route) => route.fulfill({ json: { agents: [AGENT, posing] } }));
+  await page.route('**/api/v1/agents/sign-ins/BCDF-GHJK', (route) =>
+    route.fulfill({
+      json: {
+        userCode: 'BCDF-GHJK',
+        clientName: 'Claude Code',
+        machineName: 'Desk PC',
+        createdAt: new Date(Date.now() - 3.2 * 60_000).toISOString(),
+        expiresAt: new Date(Date.now() + 6.8 * 60_000).toISOString(),
+      },
+    }),
+  );
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  const shot = (name: string) => artifactShot(page, { path: testInfo.outputPath(`${name}.png`) });
+  await page.goto('/connect/agent?code=BCDF-GHJK');
+  await expect(page.getByText('3 minutes ago')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await shot('approve');
+  await page.goto('/settings/agents');
+  await expect(page.getByText(/^Access key · Last seen/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Signed in on Access key, the computer/)).toBeInViewport({ ratio: 1 });
+  await shot('agents-kinds');
+});

@@ -62,9 +62,8 @@ export const AgentTokenResponseSchema = z.strictObject({
 
 /**
  * An access key is the same credential, made by the person in the app and pasted to an agent (#4768). `clientName` is the
- * name that the person gave it; this stands where a sign-in names its computer.
+ * name that the person gave it.
  */
-export const AGENT_KEY_PLACE = 'Access key';
 export const AgentKeyRequestSchema = z.strictObject({ name: ReportedNameSchema });
 
 /** The `error` of a 400 from the poll. Only the first two mean that the agent asks again. */
@@ -87,12 +86,16 @@ export const AgentSignInDetailsSchema = z.strictObject({
   userCode: AgentUserCodeSchema,
   clientName: ReportedNameSchema,
   machineName: ReportedNameSchema,
+  /** When the agent asked: a request that is not from just now is one that the person did not start. */
+  createdAt: IsoTime,
   expiresAt: IsoTime,
 });
 export const AgentSummarySchema = z.strictObject({
   agentId: AgentIdSchema,
   clientName: ReportedNameSchema,
   machineName: ReportedNameSchema,
+  /** Set by the server. The names are the agent's own words and say nothing about this. */
+  kind: z.enum(['sign-in', 'key']),
   createdAt: IsoTime,
   lastSeenAt: IsoTime,
   expiresAt: IsoTime,
