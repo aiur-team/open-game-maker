@@ -60,7 +60,7 @@ beforeEach(() => {
   writeFileSync(join(lib, 'big.glb'), Buffer.alloc(1 << 20, 7));
   writeFileSync(
     join(bin, 'gh'),
-    `#!/usr/bin/env bash\nif [[ $4 == its-everdred/open-game-maker ]]; then echo "101 CLOSED \${GH_LABELS:-}"; else echo "1 OPEN "; fi\n`,
+    `#!/usr/bin/env bash\nif [[ $4 == aiur-team/open-game-maker ]]; then echo "101 CLOSED \${GH_LABELS:-}"; else echo "1 OPEN "; fi\n`,
   );
   chmodSync(join(bin, 'gh'), 0o755);
 });
