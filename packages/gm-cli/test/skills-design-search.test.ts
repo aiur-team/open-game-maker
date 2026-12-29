@@ -121,7 +121,7 @@ describe('gm skills search', () => {
   it('says what each line is, roles and skills first, and never more than five mechanics', async () => {
     const lines = await search('enemy');
     const shown = kinds(lines);
-    const order = ['role', 'skill', 'concept', 'mechanic'];
+    const order = ['role', 'skill', 'concept', 'mechanic', 'page'];
     expect(new Set(shown)).toEqual(new Set(order));
     expect(shown).toEqual([...shown].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
     expect(shown.filter((kind) => kind === 'mechanic')).toHaveLength(5);
@@ -134,7 +134,7 @@ describe('gm skills search', () => {
     expect(shown.filter((kind) => kind === 'mechanic')).toHaveLength(3);
   });
 
-  it.each(['role', 'skill', 'concept', 'mechanic'])('narrows to --kind %s', async (kind) => {
+  it.each(['role', 'skill', 'concept', 'mechanic', 'page'])('narrows to --kind %s', async (kind) => {
     const shown = kinds(await search('time', 'enemy', '--kind', kind));
     expect(shown.length).toBeGreaterThan(0);
     expect(new Set(shown)).toEqual(new Set([kind]));
@@ -143,7 +143,7 @@ describe('gm skills search', () => {
   it('refuses another kind', async () => {
     const result = await gm(['skills', 'search', 'enemy', '--kind', 'asset']);
     expect(result.code).toBe(2);
-    expect(result.err.join('\n')).toContain('role, skill, concept or mechanic');
+    expect(result.err.join('\n')).toContain('role, skill, concept, mechanic or page');
   });
 
   it('gives a mechanic with its line, example, roles and card, and a concept with the file and heading to read', async () => {

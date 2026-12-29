@@ -27,6 +27,8 @@ const RETRY_STATUSES = new Set([502, 503, 504]);
 const TIMEOUT_MS = 30_000;
 const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = {
   fold_design: 240_000,
+  // A fork: brings the original's history into a new repository and checks every file there (#4714).
+  create_game: 20 * 60_000,
   release: 20 * 60_000,
   restore_game: 20 * 60_000,
   // Stores and checks every file of the change; handing in the same change again finds what the first attempt made.

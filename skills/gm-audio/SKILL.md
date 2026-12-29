@@ -134,13 +134,11 @@ Full steps in [verify-and-review.md](references/verify-and-review.md).
    `trailer-landscape.mp4` (`--portrait`: `trailer-portrait.mp4`, 9:16, for phone review); measure it (ffmpeg
    `ebur128`): the mix sits at -18 LUFS ±2 integrated with true peak at or below -1 dBTP. Pick options go to the creator with `gm decide --audio <id>=<file>`, about ten per pick (preference
    `review-option-count`). Card titles name the game, slot and what the pick replaces (`gm-design-review`).
-5. Meters and automation do not prove audible output. Always list iPhone Safari and sound as `unchecked` unless an
-   operator actually listened on that hardware (`gm-verify` owns the report format).
+5. Meters and automation do not prove audible output. What stays `unchecked` in the report: `gm-verify`.
 
 ## Reference
 
-`vendor/gamedev/audio-design` for general mix and variation practice, `gm-phaser/references/audio-and-sound.md` only for engine
-facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
+`gm-phaser/references/audio-and-sound.md` only for engine facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
 Gameplay timing (hitstop frames, shake, flashes): `gm-game-feel`. Trailer cuts on the beat: `gm-trailer`.
 A trailer's audio is asked about only after he has seen the finished cut (preference `trailer-audio-after-cut`).
 

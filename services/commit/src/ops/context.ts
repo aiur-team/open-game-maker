@@ -1,5 +1,6 @@
 import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
+import type { CopyHistory } from '../copy-history.js';
 import type { GameRepositoryRecords } from '../game-repository-record.js';
 import type { BoundaryGate } from '../gate.js';
 import type { TemplateLabel, TemplateSource } from '../template-source.js';
@@ -10,13 +11,15 @@ export type RepositoryResolver = {
   resolve(gameId: string): Promise<GameRepository>;
 };
 
-/** What making a repository for one new game needs beside the App (#4708). */
+/** What making a repository for one new game or fork needs beside the App (#4708, #4714). */
 export type OwnRepositories = {
   records: GameRepositoryRecords;
   render(
     templateRef: string,
     game: { slug: string; repo: string },
   ): Promise<{ files: RepositoryFile[]; labels: TemplateLabel[] }>;
+  /** Brings the original's commits into the repository of a fork. */
+  copyHistory: CopyHistory;
   /** A personal account's own credential. GitHub lets no App installation create a repository there. */
   asUser?: GitHubRequest | undefined;
   wait(milliseconds: number): Promise<void>;

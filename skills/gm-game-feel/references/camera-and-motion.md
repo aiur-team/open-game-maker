@@ -24,18 +24,18 @@ different result every time; "deadzone 0.25 of the screen, look-ahead 1.5 tiles"
 
 1. **Follow the game position, then add effects.** Keep one stable follow position. Shake, zoom punch and look-ahead
    are offsets on top; adding shake to the follow position makes the camera wander off.
-2. **Deadzone:** the camera stays still while the player is inside the box, and moves by exactly the amount the player
+2. **Deadzone:** 25-30 % of the screen wide; in a side view 50-60 % high, so a hop stays inside. The camera stays still
+   while the player is inside the box, and moves by exactly the amount the player
    goes past its edge. Smooth the target that comes out, not the player's position, or the view trembles at the edge.
 3. **Bounds last:** clamp to the level after deadzone, look-ahead and smoothing. A level smaller than the screen is
    centred.
 4. **Vertical:** follow a jump late or only after landing on a new height. A camera that goes along with each hop is a
-   failed check (`gm-genre-platformer`).
+   failed check ([platformer](platformer.md)).
 5. **Pixel art:** round the drawn camera position to whole art pixels, never the stored one.
 6. Aiming, spawning and collision read the follow position, never the shaken one.
 
 In Phaser, the `side` preset in `@gm/sdk/camera` already sets a deadzone (30 % by 60 %) and a smooth follow. The
-platformer card is `gm docs pattern deadzone-camera`, and the engine detail, 3D cameras included, is in
-`vendor/gamedev/camera-systems`. A fixed-screen game (a puzzle, an arena) needs none of this.
+card is `gm docs pattern deadzone-camera`; 3D cameras, split screen and group framing are in [3D cameras](camera-3d.md). A fixed-screen game (a puzzle, an arena) needs none of this.
 
 ## Motion
 
@@ -43,11 +43,14 @@ platformer card is `gm docs pattern deadzone-camera`, and the engine detail, 3D 
   stays the same. For a target that keeps moving use smoothing or acceleration.
 - **Which curve:** arriving things ease out, leaving things ease in, things that travel across ease in and out. Linear
   is for conveyors, timers and progress bars. No overshoot on a value with a limit (health bar, opacity).
+- **Phaser's names:** something pops in `Back.easeOut`; a lively landing `Bounce.easeOut` or `Elastic.easeOut`, rarely;
+  settles `Cubic.easeOut`; winds up `Cubic.easeIn`; goes from A to B `Sine.easeInOut`. three.js has no tweens: write the
+  curve by hand, and use `MathUtils.damp` to follow something.
 - **Smoothing that is the same at every frame rate:** `value += (target - value) * (1 - exp(-k * dt))`. A bare
   `value += (target - value) * 0.1` once per drawn frame is twice as fast at 120 Hz. In the fixed step it is fine.
 - **Squash and stretch keeps the area:** the other axis gets `1 / scale`. Pivot at the feet, or the character sinks into
   the floor. The picture changes, the collision body does not. For pixel art prefer drawn squash frames: scaling
-  breaks the pixels (`gm-sprite-animation`).
+  breaks the pixels (`gm-sprite`).
 - **Anticipation costs response.** Wind-ups belong to enemies and heavy moves. The player's own jump and quick attack
   start on the tick of the press.
 - With reduce motion: no squash, no overshoot, no look-ahead swing; the deadzone stays.

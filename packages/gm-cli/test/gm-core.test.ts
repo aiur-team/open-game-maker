@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 const SKILLS = fileURLToPath(new URL('../../../skills/', import.meta.url));
 
-function lines(name: string): string[] {
-  return readFileSync(`${SKILLS}/${name}/SKILL.md`, 'utf8').trimEnd().split('\n');
+function lines(name: string, page = 'SKILL.md'): string[] {
+  return readFileSync(`${SKILLS}/${name}/${page}`, 'utf8').trimEnd().split('\n');
 }
 
 describe('gm skill pack', () => {
@@ -20,7 +20,7 @@ describe('gm skill pack', () => {
     expect(Buffer.byteLength(text)).toBeLessThan(36_000);
     expect(core.length).toBeLessThanOrEqual(
       130,
-    ); /* 12-29: +gm-phaser, +gm-three (#4686); 12-24: +gm-qa-control, +gm-qa-slow-phone, +gm-qa-reach, +gm-controls; 12-23: +gm-qa-mobile; 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
+    ); /* 12-29: +gm-phaser, +gm-three (#4686); 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
     expect(text).toContain('](references/creator-preferences.md)');
     for (const name of firstParty) expect(text).toContain(`| ${name} |`);
     for (const activity of [
@@ -61,8 +61,8 @@ describe('gm skill pack', () => {
     expect(text).not.toMatch(/assets-local|scripts\/assets|meta-improve|claude\.ai|vendor\/sprite-forge|landing-page/i);
   });
 
-  it('keeps gm-build short and makes offline installation the only install path', () => {
-    const build = lines('gm-build');
+  it('keeps the offline build page short and makes offline installation the only install path', () => {
+    const build = lines('gm-core', 'references/build-offline.md');
     const text = build.join('\n');
 
     expect(build.length).toBeLessThanOrEqual(60);

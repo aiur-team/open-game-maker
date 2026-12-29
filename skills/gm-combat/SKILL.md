@@ -58,7 +58,7 @@ Fetch `gm docs pattern hurt-iframes` for the hurt state, i-frames, flicker and k
 ## Animation and timing
 
 - Frame data drives the animation, not the reverse: startup ends on the clip's contact frame, recovery covers the
-  follow-through. Mapping sheets onto frame data is gm-sprite-animation ("Sync frames to frame data"); 3D clips use
+  follow-through. Mapping sheets onto frame data is gm-sprite ("Sync frames to frame data"); 3D clips use
   the `contact-frame` card (`gm docs pattern contact-frame`).
 - A one-shot clip (swing, punch, hit) plays once and holds; slow clips with a rate for big creatures; crossfade about
   0.3 s between moves.
@@ -87,7 +87,7 @@ crowd rules: [encounters](references/encounters.md). Controls are host-drawn: de
 ## Tunables and the editor
 
 All frame data, windows, damage and AI timings live in `src/tunables.ts` and become one editor panel per system
-(gm-editor-tuning). Store seconds or frames consistently and label units. One working example: Open-Games
+(gm-tunables). Store seconds or frames consistently and label units. One working example: Open-Games
 `games/dusk-helm/src/tunables.ts` and `features/arena/tuning.ts` (its tuned values are in `docs/dusk-helm/CONTEXT.md`).
 
 ## Verify by frames

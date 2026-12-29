@@ -1,7 +1,16 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
-import { readAreas, readCapabilities, readRoles, routeAsk, type Area, type Role } from '@ogm/game-repo-template';
+import {
+  currentLabels,
+  readAreas,
+  readCapabilities,
+  readLabelAliases,
+  readRoles,
+  routeAsk,
+  type Area,
+  type Role,
+} from '@ogm/game-repo-template';
 import { possibleSkillNames } from '@ogm/game-repo-template/instance-skills';
 
 import { UsageError, type GmContext } from '../command.js';
@@ -40,6 +49,11 @@ export function rolesFor(cwd: string, skillsDir: string | null): Role[] {
 /** The areas of the same table. */
 export function areasFor(cwd: string, skillsDir: string | null): Area[] {
   return readAreas(locateSkillPack(cwd, skillsDir));
+}
+
+/** A ticket's labels by today's names: open tickets keep the ones they were filed with. */
+export function labelsFor(cwd: string, skillsDir: string | null, labels: readonly string[]): string[] {
+  return currentLabels(labels, readLabelAliases(locateSkillPack(cwd, skillsDir)));
 }
 
 function skillFiles(dir: string): string[] {

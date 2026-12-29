@@ -41,6 +41,7 @@ it('lets a UI ticket with no mock or design claim through untouched', { timeout:
     ['role:ui'],
     ['role:ui', 'phase:prototype'],
     ['role:design'],
+    ['role:visual', 'phase:build'],
     ['role:gameplay', 'phase:build'],
   ]) {
     const result = await gate(root, labels, 'Make the HUD readable.');
@@ -74,7 +75,8 @@ it(
   async () => {
     const { root, commit } = repo();
     const body = 'Design: https://claude.ai/design/p/abc\nExport: `games/blobs/design/versus-play/index.html`.';
-    expect((await gate(root, ['role:ui', 'phase:build'], body)).code).toBe(1);
+    for (const role of ['role:ui', 'role:design'])
+      expect((await gate(root, [role, 'phase:build'], body)).code, role).toBe(1);
     commit({ 'games/blobs/design/versus-play/index.html': '<div data-part="board"></div>' });
     const result = await gate(root, ['role:ui', 'phase:build'], body);
     expect(result.code).toBe(0);

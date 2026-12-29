@@ -14,8 +14,8 @@ it('redirects the mapped verify skill and keeps the three mapped files below the
   ];
   expect(read(mapped[2]!)).toContain('skills/gm-verify/SKILL.md');
   expect(mapped.reduce((bytes, path) => bytes + readFileSync(`${ROOT}/${path}`).length, 0)).toBeLessThanOrEqual(32768);
-  expect(read('skills/gm-verify/SKILL.md')).toContain('open every reference separately');
-  expect(read('skills/gm-verify/SKILL.md')).toContain(
+  expect(read('skills/gm-verify/close-the-gap.md')).toContain('open every reference separately');
+  expect(read('skills/gm-verify/close-the-gap.md')).toContain(
     'Preserve explicitly requested changes and functional requirements',
   );
 });
@@ -56,7 +56,7 @@ it('caps mockups at three options while voice samples stay at about ten', () => 
 });
 
 it('includes provenance for every option in both scope-choice commands', () => {
-  /* The bounded choice moved from gm-scope-options to the New Game entry skill (2026-12-08). */
+  /* The bounded choice lives in the New Game entry skill (2026-12-08). */
   const scope = read('skills/gm-new-game/SKILL.md');
   expect(scope).toContain('offer about ten clearly different takes');
   for (const id of 'abcdefgh')

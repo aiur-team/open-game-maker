@@ -70,7 +70,7 @@ merged; people try them through its preview link. What wins ships later, through
 Load `gm-core`, `gm-research` (what OGM already knows, decided items, how to study other games) and `gm-playtest`.
 Play the real build in the app: a newcomer's first ten minutes, a full session of every mode, and a stretch far into the
 game, by touch at phone and tablet size and with keyboard, mouse and controller
-(emulated where there is no device: `gm-qa-reach`, `gm-qa-mobile`). Record video with sound. Write one page: what the game is, for whom, its loops,
+(emulated where there is no device: `gm-qa`, pages `one-input.md` and `android.md`). Record video with sound. Write one page: what the game is, for whom, its loops,
 its look and sound, what the creator has decided, and **what must not change**. Every agent gets this page.
 
 Beside it write `moments.md`, one row per interaction and per emotional moment, from tapping Play to coming back the
@@ -102,9 +102,9 @@ top three to five, write at least three directions that differ in kind, not in a
 Say what each does to its neighbours: a louder hit makes the next one quieter.
 For a direction that changes a rule, look through `gm skills search --kind mechanic <words>` first.
 
-Build each as a playable variant behind a scenario or URL knob on the same build (`gm-editor-tuning`), with the current
+Build each as a playable variant behind a scenario or URL knob on the same build (`gm-tunables`), with the current
 version as one of the variants. Load the skill of what you touch: `gm-game-feel`, `gm-audio`, `gm-vfx`,
-`gm-sprite-animation`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-controls`, `gm-performance`. Agents who edit the
+`gm-sprite`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-input`, `gm-performance`. Agents who edit the
 same files share one worker.
 
 ### 4. Compare by playing

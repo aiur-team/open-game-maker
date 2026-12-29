@@ -18,10 +18,11 @@ i-frames, cancels, player bias) live in `gm-combat`; this skill owns the feedbac
 | slippery, sluggish, stiff | ground acceleration and deceleration, turn boost, air control | [controls feel](references/controls-feel.md) |
 | missed my jump, ate my input | coyote time, input buffer, corner correction | [controls feel](references/controls-feel.md) |
 | dizzy or twitchy camera, can't see ahead | camera deadzone, look-ahead, exponential smoothing | [camera and motion](references/camera-and-motion.md) |
+| 3D camera goes through walls, split screen, everybody in one picture | orbit with a wall check, one rig per player, group framing | [3D cameras](references/camera-3d.md) |
+| platformer, side-scroller, jump-and-run | cards, jump arc, corner correction, moving and one-way platforms | [platformer](references/platformer.md) |
 | robotic, stiff, lands like cardboard | easing, squash and stretch, anticipation | [camera and motion](references/camera-and-motion.md) |
 | it is built, but still feels wrong | the usual mistakes, technique by technique | [camera and motion](references/camera-and-motion.md#the-usual-mistakes) |
 | boring pickups, flat combos | rising pickup pitch, combo tier VFX and drum layers | [feedback tiers](references/feedback-tiers.md) |
-| Flat combo callouts in Blobs Versus | Keep one inked hit counter through the chain. Grow its number to a cap. Keep the thick progress bar visible and show partial fill below the trash threshold. | 2026-12-16, card `pr-look-core-3183-combo-r3`. [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · [Creator feedback](https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7786262600) |
 | too much, nauseous, noisy | lower tier assignment, shorter shake, fewer channels | [feedback tiers](references/feedback-tiers.md) |
 
 Ask the creator only what a player would notice (gm-design-review); pick the knob yourself.
@@ -84,8 +85,8 @@ and how to measure frame time live in [gm-performance](../gm-performance/SKILL.m
 
 ## Tunables and the editor
 
-Every feel value lives in `src/tunables.ts` and is a control in the editor (gm-editor-tuning): one panel per system,
-ranges from the card, tuned by outcome (`gm-editor-tuning/references/tune-by-outcome.md`). Dusk Helm's
+Every feel value lives in `src/tunables.ts` and is a control in the editor (gm-tunables): one panel per system,
+ranges from the card, tuned by outcome (`gm-tunables/references/tune-by-outcome.md`). Dusk Helm's
 `features/arena/tuning.ts` in Open-Games is a working example of a complete combat panel.
 
 ## Verify by frames, not adjectives
@@ -110,8 +111,11 @@ ranges from the card, tuned by outcome (`gm-editor-tuning/references/tune-by-out
 - [Feedback tiers](references/feedback-tiers.md): per-tier numbers for every channel, sound layering, sources.
 - [Controls feel](references/controls-feel.md): acceleration, turning, jump arc, forgiveness windows, sources.
 - [Camera and motion](references/camera-and-motion.md): the right name for a feel note, camera, easing, the usual mistakes.
-- Engine detail on demand: `vendor/gamedev/game-feel` (trauma math, easing), `gm-phaser/references/tweens.md`,
-  `gm-phaser/references/cameras.md`, `gm-phaser/references/physics-arcade.md`, `vendor/gamedev/physics-tuning`.
+- [3D cameras](references/camera-3d.md): SDK rigs, third and first person, groups, split screen, cuts.
+- [Platformer](references/platformer.md): build route, cards, jump arc, corner correction, platforms.
+- Bodies that pass through walls or tremble: gm-performance [physics](../gm-performance/references/physics.md). A gap that
+  can't be jumped: gm-level-design [jump reach](../gm-level-design/references/jump-reach.md).
+- Engine detail on demand: `gm-phaser/references/tweens.md`, `gm-phaser/references/cameras.md`, `gm-phaser/references/physics-arcade.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).

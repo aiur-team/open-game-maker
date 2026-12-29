@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { areaText, type Area, type SkillsConfig } from './roles.js';
+import { currentLabels, type LabelAliases } from './skill-aliases.js';
 import { UNSURE } from './ticket-labels.js';
 
 /** An answer to say to whoever asked, not a fault. */
@@ -12,6 +13,8 @@ export type Preload = {
   /** The ticket the labels are from. It also carries labels that say nothing about skills. */
   ticket?: number;
   config: SkillsConfig;
+  /** Where labels that went lead. */
+  old?: LabelAliases;
   areas: Area[];
   /** Where a skill's SKILL.md is, and how to name that file to the reader. */
   find(skill: string): { file: string; shown: string } | undefined;
@@ -27,7 +30,8 @@ const FIND_MORE = [
   '`Roles: used <roles>; added <roles>; dropped <roles>`.',
 ];
 
-function checked({ labels, ticket, config, areas }: Preload): { known: string[]; shown: Area[] } {
+function checked({ labels: given, old = {}, ticket, config, areas }: Preload): { known: string[]; shown: Area[] } {
+  const labels = currentLabels(given, old);
   const isKnown = (label: string) => Object.hasOwn(config.by_label, label);
   const unknown = labels.filter((label) => !isKnown(label) && (ticket === undefined || /^(?:area|role):/.test(label)));
   const who = ticket === undefined ? 'these labels' : `#${ticket}`;

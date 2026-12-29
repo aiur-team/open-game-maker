@@ -4,9 +4,13 @@
 # A closed ticket's workspace is deleted only after every file git does not vouch for is found in pushed git, the asset
 # library or a saved copy, or copied to the saved-files folder and verified, and its local-only commits are saved as
 # patches (ops/purge/cli.ts, #3526). Never touches: packs/sets/assets-local, repos, live or open-ticket workspaces,
-# Zomboid, the store-browser profile, git worktrees. Log: ~/.local/state/ogm/purge/<date>.<mode>.log, last line TOTAL.
+# Zomboid, the store-browser profile. Every delete and move first asks ops/purge/library-guard.ts, which refuses anything
+# in, above or linked to the asset library (#4760). Log: ~/.local/state/ogm/purge/<date>.<mode>.log, last line TOTAL.
+# Step 9 cleans the folders agents create (ops/purge/rules.ts). It only reports until OGM_PURGE_FOLDERS=run.
 # Env: OGM_PURGE_WS_ROOT, OGM_PURGE_LOG_DIR, OGM_PURGE_SAVED, OGM_ASSET_LIBRARY, OGM_PURGE_MAX_SAVE_GB, OGM_PURGE_ONLY
-# (=workspaces runs step 2 alone), NOARC (no archiving).
+# (=workspaces runs step 2 alone), NOARC (no archiving), OGM_LIBRARY_FOLDERS (more library folders, colon separated),
+# OGM_LIBRARY_LISTS (their checksum lists), OGM_PURGE_REPOS (checkouts whose remotes prove a file),
+# OGM_PURGE_FOLDER_PATTERNS (more folders to clean, such as .cache/name-*).
 set -u
 MODE=${1:-dry}
 case $MODE in dry | run) ;; *) echo "usage: ogm-purge [dry|run]" >&2; exit 64 ;; esac
@@ -20,8 +24,11 @@ D=$(date -u +%Y%m%d); L=$LD/$D.$MODE.log
 mkdir -p "$LD"; : > "$L"
 say(){ echo "$*" >> "$L"; }
 kb(){ du -sk --one-file-system "$1" 2>/dev/null | cut -f1; }
-del(){ local k; k=$(kb "$1"); say "DEL ${k:-0}K $2 $1"; [ "$MODE" = run ] && rm -rf --one-file-system "$1"; }
-arc(){ local k; k=$(kb "$1"); say "ARC ${k:-0}K $3 $1 -> $AR/$2/"; [ "$MODE" = run ] && mkdir -p "$AR/$2" && mv "$1" "$AR/$2/"; }
+IFS=: read -r -a LIBS <<< "$LIB:${OGM_LIBRARY_FOLDERS:-}"
+node=$(type -P node) || { echo "ogm-purge: no node, so nothing can be checked against the library" >&2; exit 1; }
+safe(){ local why; why=$("$node" "$here/../purge/library-guard.ts" "$(realpath -s "$1")" "${LIBS[@]}" 2>&1) && return 0; say "REFUSED $1 $why"; return 1; }
+del(){ local k; safe "$1" || return 0; k=$(kb "$1"); say "DEL ${k:-0}K $2 $1"; [ "$MODE" = run ] && rm -rf --one-file-system "$1"; }
+arc(){ local k; safe "$1" || return 0; k=$(kb "$1"); say "ARC ${k:-0}K $3 $1 -> $AR/$2/"; [ "$MODE" = run ] && mkdir -p "$AR/$2" && mv "$1" "$AR/$2/"; }
 arcok(){ [ -z "${NOARC:-}" ]; }
 only(){ [ -z "${OGM_PURGE_ONLY:-}" ] || [ "$OGM_PURGE_ONLY" = "$1" ]; }
 [ -n "$LIB" ] || say "WARN no asset library found: library copies are not counted as saved"
@@ -35,7 +42,8 @@ fi
 # 3. Stale tmp (untouched 24 h) in open ones.
 if only workspaces; then
   for repo in open-games open-game-maker; do
-    st=$(timeout 120 gh issue list -R "its-everdred/$repo" --state all --limit 3000 --json number,state,labels \
+    case $repo in open-game-maker) slug=${OGM_PURGE_CORE_REPO:-aiur-team/open-game-maker} ;; *) slug=its-everdred/$repo ;; esac
+    st=$(timeout 300 gh issue list -R "$slug" --state all --limit 20000 --json number,state,labels \
          -q '.[]|"\(.number) \(.state) \([.labels[].name]|join(","))"' 2>/dev/null)
     [ -z "$st" ] && { say "SKIP $repo workspaces: gh listing failed"; continue; }
     closed=()
@@ -98,6 +106,22 @@ fi
 # 8. Package caches (Sundays): npm verify + pnpm store prune (both safe: they keep what lockfiles reference).
 if only package-caches && [ "$MODE" = run ] && [ "$(date +%u)" = 7 ]; then
   npm cache verify >> "$L" 2>&1; pnpm store prune >> "$L" 2>&1
+fi
+
+# 9. The folders agents create: worktrees, build copies, test output, publish staging. Reports only until the creator has
+# said yes to the rules (OGM_PURGE_FOLDERS=run). Its log is its own file, so TOTAL below stays what was really deleted.
+if only folders; then
+  fm=dry; [ "$MODE" = run ] && [ "${OGM_PURGE_FOLDERS:-dry}" = run ] && fm=run
+  a=(); IFS=: read -r -a more <<< "${OGM_LIBRARY_LISTS:-}"; for x in "${more[@]}"; do [ -n "$x" ] && a+=(--list "$x"); done
+  IFS=: read -r -a more <<< "${OGM_PURGE_REPOS:-}"; for x in "${more[@]}"; do [ -n "$x" ] && a+=(--repo "$x"); done
+  IFS=: read -r -a more <<< "${OGM_PURGE_FOLDER_PATTERNS:-}"; for x in "${more[@]}"; do [ -n "$x" ] && a+=(--folder "$x"); done
+  for x in "${LIBS[@]}"; do [ -n "$x" ] && a+=(--library "$x"); done
+  for x in ~/.config/systemd/user "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/transient" ~/.local/bin ~/.config/ogm; do a+=(--used-in "$x"); done
+  FL=$LD/$D.folders-$fm.log
+  timeout 2h "$node" --max-old-space-size=6144 "$here/../purge/folders.ts" --mode "$fm" --home "$HOME" --saved "$SAVED" "${a[@]}" > "$FL" 2>> "$L" ||
+    say "WARN the folder rules exited $?"
+  grep '^SUM' "$FL" | sed "s/^SUM/FOLDERS $fm/" >> "$L"
+  say "FOLDERS list: $FL"
 fi
 
 awk '/^DEL/{d+=$2+0} /^ARC/{a+=$2+0} END{printf "TOTAL deleted %.1f GB, archived %.1f GB\n", d/1048576, a/1048576}' "$L" >> "$L"

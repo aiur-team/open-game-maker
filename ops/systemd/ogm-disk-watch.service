@@ -1,0 +1,14 @@
+# OGM disk watch. Install: docs/ops/runbook.md "Disk watch". Reports only.
+[Unit]
+Description=OGM disk watch (free space and daily growth)
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+OOMScoreAdjust=800
+Nice=19
+IOSchedulingClass=idle
+EnvironmentFile=-%h/.config/ogm/env/disk-watch.env
+ExecStart=@REPO@/ops/bin/ogm-disk-watch
+TimeoutStartSec=3h
+NoNewPrivileges=yes

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 /* Plain scripts without types; the checks below pin what each one must answer. */
-const script = (name: string) => new URL(`../../skills/gm-qa-mobile/scripts/${name}`, import.meta.url).href;
+const script = (name: string) => new URL(`../../skills/gm-qa/scripts/${name}`, import.meta.url).href;
 const { keyboardIn, placesOf } = await import(script('phone.mjs'));
 const { exitCode, judgeChange } = await import(script('walk.mjs'));
 
@@ -19,7 +19,7 @@ const screen = [
   node('key_pos_ime_action', 'Done', '[608,1409][716,1504]'),
 ].join('');
 
-describe('gm-qa-mobile', () => {
+describe('gm-qa Android scripts', () => {
   it('taps keys where the keyboard shows them, whatever their case, and never another app', () => {
     const [letter, erase, enter] = placesOf(keyboardIn(screen), ['j', 'delete', 'enter']);
     expect([letter.x, letter.y]).toEqual([500, 1257]);

@@ -37,6 +37,7 @@ export const shippedPrefixes = [
   '/internal/executor-thread',
   '/api/v1',
   '/api/v1',
+  '/internal/operator', // fork-terms
   '/api/v1',
   '/api/v1/games',
   '/api/v1/games',

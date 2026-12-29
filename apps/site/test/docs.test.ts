@@ -91,10 +91,10 @@ it('includes runtime and package skills in the generated index', async () => {
 
 it('keeps unquoted skill names intact when adapting role table prose', () => {
   const roles = rolesReference(fileURLToPath(new URL('../../../skills/gm-core/references/roles.md', import.meta.url)));
-  expect(roles).toContain('asset adapters, variants and showcases');
-  expect(roles).toContain('gm-pack-adapter');
+  expect(roles).toContain('varying assets, and asset adapters');
+  expect(roles).toContain('gm-asset-variants');
   expect(roles.match(/^\*\*`area:/gmu)).toHaveLength(7);
-  expect(roles.match(/^\| `role:/gmu)).toHaveLength(21);
+  expect(roles.match(/^\| `role:/gmu)).toHaveLength(19);
   expect(roles).not.toContain('gm-asset-adapter');
 });
 

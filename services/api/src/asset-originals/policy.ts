@@ -71,7 +71,10 @@ export function requireOriginal(c: Context<ApiBindings>, asset: OriginalAsset, o
   if (refusal) throw new HttpError(403, refusal);
 }
 
-/** Which originals a game's source holds for whoever may edit the game (#4695): a person has them all, as in the editor. */
-export function sourceOriginals(setting: OriginalsSetting, principal: Principal): SourceOriginals {
-  return setting === 'licence' && principal.kind === 'user' && principal.agent ? 'free' : 'all';
+/**
+ * Which originals the archive of a game's source holds (#4695): a person has them all, as in the editor. For an agent it
+ * is the free ones under either setting, because the commit service that packs it cannot see which are quarantined.
+ */
+export function sourceOriginals(principal: Principal): SourceOriginals {
+  return principal.kind === 'user' && principal.agent ? 'free' : 'all';
 }

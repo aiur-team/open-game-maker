@@ -1816,8 +1816,42 @@ The log lists `SAVE <bytes> <file>`, `PATCH <workspace> <commit>`, then `OK` or 
 Settings (in `~/.config/ogm/env/purge.env`): `OGM_PURGE_SAVED` (default `~/.local/state/ogm/cleanup-saved`),
 `OGM_ASSET_LIBRARY` (default the repo's resolved `assets-local`; set it when the library moves), `OGM_PURGE_MAX_SAVE_GB`.
 
+Before any delete or move, `ops/purge/library-guard.ts` compares where the files really lie (drive and place on it, from
+the mount table) with `OGM_ASSET_LIBRARY` and `OGM_LIBRARY_FOLDERS`. A path in the library, above it, reached through a
+link, or with a mount under it is refused with a `REFUSED` line.
+
+#### Folders agents create
+
+Step 9 (`ops/purge/folders.ts`) judges every folder named in `ops/purge/rules.ts`, which gives each an owner and an idle
+limit. It deletes one only when nothing changed in it within the limit, no process, unit or script uses it, and every file
+is proved: in a commit the remote has as it answers now, in pushed git, a library file read again with the same sha256
+(`OGM_LIBRARY_LISTS`), or a saved copy. `node_modules` beside a `package.json` and a checkout's untracked build output need
+no copy, because `pnpm install` and `pnpm build` write them again; the log says how many MB of a folder that is.
+
+What has no second copy is saved first, up to 200 MB per folder and 5 GB per run, and read back: files, uncommitted edits
+and staged changes under `<saved>/purge-folders-<UTC stamp>/<folder>/`, commits the remote lacks as `commits/*.bundle`
+(restore with `git fetch <bundle> HEAD`), commits only in a reflog as patches. Above the limit, or when a file or commit
+looks like it holds a key (`ops/purge/secrets.ts`), the folder stays with the reason. `--max-save-mb 0` saves nothing and
+keeps all of these. A folder in `~/.cache` that no rule names is listed as `NORULE` and never deleted: give it a rule.
+`--only <file>` limits a run to an approved list. Output: `<date>.folders-<mode>.log`.
+
+It only reports until `OGM_PURGE_FOLDERS=run` is set, after the creator has approved the first week's lists. More settings:
+`OGM_LIBRARY_FOLDERS`, `OGM_LIBRARY_LISTS`, `OGM_PURGE_REPOS` (checkouts whose remotes prove a file),
+`OGM_PURGE_FOLDER_PATTERNS` (more folders to clean, for names that do not belong in this repository), colon separated.
+Published builds are left to the API's own collection; review media is part of the library, so nothing here deletes it.
+Do not enable `ogm-retention`'s `--apply`: its review rule would.
+
 Install on the NUC only: run `ops/bin/ogm-purge dry`, read the log, then run `ops/bin/ogm-host-setup.sh` (it replaces the
 hand-made `ogm-purge.service`) and `systemctl --user enable --now ogm-purge.timer`. Tests: `ops/test/purge.sh`.
+
+### Disk watch
+
+`ops/bin/ogm-disk-watch` runs hourly and sends one line to the coordinator's chat when a drive in `OGM_DISK_DRIVES` has less
+than `OGM_DISK_FLOOR_GB` (100) free or is not mounted. Once a day it measures the home folder without `OGM_DISK_SKIP` (the
+library and published games) and says which folders grew when the total rose by more than `OGM_DISK_GROWTH_GB` (20) a day.
+Each cause is said at most once a day. Set `OGM_DISK_SAY` to the command that delivers the line in
+`~/.config/ogm/env/disk-watch.env`, run `ops/bin/ogm-host-setup.sh`, then `systemctl --user enable --now
+ogm-disk-watch.timer`. Test: `ops/test/disk-watch.sh`.
 
 ### Set the initial creator names
 
