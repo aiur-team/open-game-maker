@@ -16,6 +16,7 @@ import {
   readPrivateGameConversation,
   readProxyOrigins,
   readPublicAppOrigin,
+  readSiteOrigin,
 } from '../tools/games-origin.mjs';
 
 async function envDir(contents?: string, rooms?: string, api?: string, games?: string): Promise<string> {
@@ -231,6 +232,20 @@ describe('games Worker origin', () => {
       const bad = await envDir(`${app}VITE_GAMES_CDN_ORIGIN=${value}\n`);
       expect(() => readGamesCdnOrigin(bad)).toThrow('VITE_GAMES_CDN_ORIGIN');
     }
+  });
+});
+
+describe('public site origin', () => {
+  it('is optional, is a bare https origin, and reaches the app build', async () => {
+    expect(readSiteOrigin(await envDir(''))).toBe('');
+    expect(readSiteOrigin(await envDir('VITE_SITE_ORIGIN=https://site.example.test/\n'))).toBe(
+      'https://site.example.test',
+    );
+    const bad = await envDir('VITE_SITE_ORIGIN=https://site.example.test/agent\n');
+    expect(() => readSiteOrigin(bad)).toThrow('VITE_SITE_ORIGIN');
+    const script = readFileSync(fileURLToPath(new URL('../tools/deploy.sh', import.meta.url)), 'utf8');
+    expect(script).toContain('SITE_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --site-origin)"');
+    expect(script).toContain('VITE_SITE_ORIGIN="$SITE_ORIGIN"');
   });
 });
 

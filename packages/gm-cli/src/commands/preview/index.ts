@@ -120,7 +120,7 @@ export const command: GmCommand = {
         ...(script.includes('--mode') ? [] : ['--mode=published']),
       ];
       const dist = game === root ? join(scratch, 'dist') : join(game, 'dist');
-      const childEnv: Record<string, string | undefined> = { ...ctx.env, NODE_ENV: 'production' };
+      const childEnv: NodeJS.ProcessEnv = { ...ctx.env, NODE_ENV: 'production', OGM_AGENT_TOKEN: undefined };
       if (game === root) {
         childEnv.OGM_ASSETS_ROOT = ctx.assetsRoot ?? undefined;
         childEnv.OGM_BLOB_ROOT = ctx.blobRoot ?? undefined;

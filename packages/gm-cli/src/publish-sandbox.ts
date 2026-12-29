@@ -84,6 +84,7 @@ export function publishChildEnv(
 ): Record<string, string | undefined> {
   const child: Record<string, string | undefined> = { ...env, GIT_TERMINAL_PROMPT: '0' };
   delete child.OGM_INTERNAL_TOKEN;
+  delete child.OGM_AGENT_TOKEN;
   delete child.OGM_PUBLISH_STAGED_ASSETS;
   return child;
 }

@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GameTrailer } from './GameTrailer';
 import { musicBus } from '../../lib/sound/context';
@@ -286,4 +286,41 @@ it('clears a closed trailer selection before the next trailer mounts', () => {
   second.unmount();
   vi.advanceTimersByTime(800);
   vi.useRealTimers();
+});
+
+// Kevin 2026-12-29: "it's unclear when a trailer is loading". The mark follows the video's own state.
+function loadingTrailer(url: string) {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const view = render(<GameTrailer game={{ ...mergeShowcase([])[0]!, trailerUrl: url }} />);
+  const video = view.container.querySelector('video')!;
+  const change = (event: string, state: { paused?: boolean; readyState?: number; error?: object | null }) => {
+    for (const [key, value] of Object.entries(state)) Object.defineProperty(video, key, { value, configurable: true });
+    act(() => void video.dispatchEvent(new Event(event)));
+  };
+  return { change };
+}
+const spinner = () => screen.queryByRole('status', { name: 'Loading trailer' });
+
+it('shows a spinner while the trailer loads, and again when it stops for more', () => {
+  const { change } = loadingTrailer('/loading.mp4');
+  // Until the browser lets it play, it stays paused: only the picture shows.
+  change('loadstart', { paused: true, readyState: 0 });
+  expect(spinner()).toBeNull();
+  change('play', { paused: false, readyState: 0 });
+  expect(spinner()).not.toBeNull();
+  change('playing', { readyState: 4 });
+  expect(spinner()).toBeNull();
+  change('waiting', { readyState: 2 });
+  expect(spinner()).not.toBeNull();
+  change('playing', { readyState: 3 });
+  expect(spinner()).toBeNull();
+});
+
+it('drops the spinner when the trailer fails', () => {
+  const { change } = loadingTrailer('/broken.mp4');
+  change('play', { paused: false, readyState: 0 });
+  expect(spinner()).not.toBeNull();
+  change('error', { error: { code: 4 } });
+  expect(spinner()).toBeNull();
 });

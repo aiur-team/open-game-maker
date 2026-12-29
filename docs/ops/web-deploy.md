@@ -58,8 +58,10 @@ ops/bin/ogm-app-deploy rollback
 
 - It refuses a commit that is not on `main`, whose preview has no green MVP report, or that is newer than the API on
   Railway.
-- It builds the commit in its own checkout, uploads it as a version nobody gets yet, and checks that version on its own
-  address: the commit, the sign-in page and the games list. A red check changes nothing for players.
+- It builds the commit in its own checkout and opens its start page there until the castle town reports ready, as the
+  Netlify deploy does ([the wait](self-host.md)). If it never does, nothing is uploaded.
+- It uploads the build as a version nobody gets yet, and checks that version on its own address: the commit, the sign-in
+  page and the games list. A red check changes nothing for players.
 - Then every player gets the version. Once the app's address is on the Worker, the command also waits until that address
   shows the new commit, and goes back by itself if it does not.
 - `rollback` goes back to the version that the live one replaced. Running it twice does not go back further. For an older

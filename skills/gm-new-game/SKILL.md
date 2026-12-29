@@ -23,6 +23,7 @@ when its row comes up instead of guessing.
 | a playable sketch of the core verb | `gm-design-loop` + `gm-playtest` |
 | what the engine, hosting and library can really do | `references/resources.md` |
 | how to ask, recommend, default and revise | `references/question-protocol.md` |
+| mechanics to offer, each with an example game | `gm skills search --kind mechanic <words>` |
 | research before scoping or planning (genre references, breaking work down) | `gm-research` |
 | turning the spec into tickets, build order, queue and tracks | `references/planning.md` |
 

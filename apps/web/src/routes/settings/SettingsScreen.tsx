@@ -13,6 +13,7 @@ import { SettingsResources } from './SettingsResources';
 import { SettingsAgentsRow } from './SettingsAgents';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsDevicesRow } from './SettingsDevices';
+import { SettingsExternalAgents } from './SettingsExternalAgents';
 import { SettingsPage } from './SettingsPage';
 
 export function SettingsScreen() {
@@ -51,6 +52,7 @@ export function SettingsScreen() {
           <SettingsResources />
           <SettingsDevicesRow />
           <SettingsAgentsRow />
+          <SettingsExternalAgents />
         </div>
         <AgentDefaults />
       </div>

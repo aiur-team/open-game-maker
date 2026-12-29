@@ -44,11 +44,11 @@ describe('Netlify static configuration', () => {
   });
 
   it('keeps load evidence outside the temporary deploy payload', () => {
-    const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
+    const check = readFileSync(resolve(process.cwd(), 'tools/load-check.sh'), 'utf8');
 
-    expect(deploy).toContain('record_dir="$(mktemp -d)"');
-    expect(deploy).not.toContain('record_dir="$DEPLOY_DIR');
-    expect(deploy).not.toContain('>"$DEPLOY_DIR/preview.log"');
+    expect(check).toContain('record_dir="$(mktemp -d)"');
+    expect(check).not.toContain('record_dir="$site');
+    expect(check).not.toContain('>"$site/preview.log"');
   });
 
   it('selects the web project without a Netlify monorepo prompt', () => {
@@ -119,8 +119,7 @@ describe('Netlify static configuration', () => {
   it('fails the load check when town-ready never arrives', () => {
     const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
 
-    expect(deploy).toContain(`grep ' msg town-ready$' "$load_log"`);
-    expect(deploy).toContain('if [[ -z "$town_ready" ]]; then');
+    expect(deploy).toContain('load_check() { "$ROOT/apps/web/tools/load-check.sh" "$DEPLOY_DIR"; }');
     expect(deploy).toContain('deploy: load check failed; refusing to deploy');
     expect(deploy).toContain("report_attention 'the load check on the uploaded payload failed");
   });
@@ -147,9 +146,9 @@ describe('Netlify static configuration', () => {
   });
 
   it('gives the load check a configurable 240-second readiness window', () => {
-    const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
+    const check = readFileSync(resolve(process.cwd(), 'tools/load-check.sh'), 'utf8');
 
-    expect(deploy).toContain('"$record_dir" http://127.0.0.1:43171/ "${OGM_DEPLOY_LOAD_SECONDS:-240}"');
+    expect(check).toContain('"$record_dir" "$origin/" "${OGM_DEPLOY_LOAD_SECONDS:-240}"');
   });
 
   it('bundles the copied timeline in the public town payload', () => {

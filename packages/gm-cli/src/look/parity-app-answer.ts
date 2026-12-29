@@ -35,6 +35,9 @@ export async function answerFixture(
     await route.fulfill({ status: 204 });
   } else if (pathname === '/api/v1/notifications/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
+  } else if (pathname.startsWith('/api/v1/artifacts/media/') && typeof mocks[pathname] === 'string') {
+    /* A picture of the game's build, which the mock names among the boards' own. */
+    await route.fulfill({ response: await route.fetch({ url: `${url.origin}${mocks[pathname]}` }) });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
     /* Some screens take an answer only for the account they asked as. */
     const user = request.headers()['x-ogm-expected-user-id'];

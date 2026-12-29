@@ -1,6 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
-import type { Principal, SourceOriginals } from '@ogm/contracts';
+import type { Principal } from '@ogm/contracts';
 
 import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
@@ -148,29 +148,18 @@ export function requirePrincipal<K extends Exclude<Principal['kind'], 'anonymous
 }
 
 /**
- * Routes for people who make games: makers, maintainers and admins. An invited editor is a maker, because an account that
- * becomes a player loses its edit access (auth/allow-list.ts).
+ * People who make games: makers, maintainers and admins. An invited editor is a maker, because an account that becomes a
+ * player loses its edit access (auth/allow-list.ts).
  */
+export const isMaker = ({ capability, platformRole }: Extract<Principal, { kind: 'user' }>): boolean =>
+  capability === 'creator' || platformRole === 'admin' || platformRole === 'maintainer';
+
+/** Routes for people who make games. */
 export function makersOnly(): MiddlewareHandler<ApiBindings> {
   return async (c, next) => {
     if (c.req.method !== 'OPTIONS') {
-      const { capability, platformRole } = requirePrincipal(c, ['user']);
-      if (capability !== 'creator' && platformRole !== 'admin' && platformRole !== 'maintainer')
-        throw new HttpError(403, 'forbidden');
+      if (!isMaker(requirePrincipal(c, ['user']))) throw new HttpError(403, 'forbidden');
     }
     await next();
   };
-}
-
-/**
- * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
- * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
- */
-export function originalsFor(principal: Principal): SourceOriginals {
-  return principal.kind === 'user' && principal.agent ? 'free' : 'all';
-}
-
-export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
-  if (originalsFor(c.get('principal')) === 'free' && redistribution !== 'free')
-    throw new HttpError(403, 'asset_original_restricted');
 }

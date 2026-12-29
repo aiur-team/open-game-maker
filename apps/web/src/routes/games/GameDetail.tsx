@@ -217,12 +217,16 @@ export function GameDetail({
             <h1>{game.title}</h1>
           )}
           {/* Kevin 2026-12-23: no creator line; the version is a small tag right of the title. */}
-          {meta && <GlassTag className="games-version-pill">{meta}</GlassTag>}
-          {stats.plays && (
-            <GlassTag className="games-plays-pill">
-              <Icon name="play" />
-              {stats.plays} plays
-            </GlassTag>
+          {(meta || stats.plays) && (
+            <span className="games-title-tags">
+              {meta && <GlassTag className="games-version-pill">{meta}</GlassTag>}
+              {stats.plays && (
+                <GlassTag className="games-plays-pill">
+                  <Icon name="play" />
+                  {stats.plays} plays
+                </GlassTag>
+              )}
+            </span>
           )}
         </div>
         {description && <p className="games-tagline">{description}</p>}

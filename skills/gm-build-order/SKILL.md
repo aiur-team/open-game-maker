@@ -24,6 +24,7 @@ blockers. Merge tickets that can't be checked apart. One ticket at the end check
 For improvements to a game, order by what a player notices per unit of work, with the risky proof and the shared pieces
 first. A ticket that removes something counts like one that adds something. Every ticket names the moment it improves,
 how the game is now, how it should be, and how that is checked by playing.
+Name a new mechanic as `gm skills search --kind mechanic <words>` does; its roles are the ticket's first hints.
 
 ## 3. Check the graph with v1's planner
 

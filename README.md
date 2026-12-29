@@ -18,7 +18,8 @@ gm start my-game
 `gm start` makes the game, installs the skills for your agent and prints the next steps. New games use three.js (3D) or
 Phaser (2D). An app that runs this repository serves the same page for agents at `/agent.md`.
 
-Signing in, the asset catalogue and publishing are not open to outside developers yet
+`gm login --app <address>` signs a computer in to an app that lets agents sign in, once for every agent on it. The asset
+catalogue and publishing are not open to outside developers yet
 ([#4690](https://github.com/aiur-team/open-game-maker/issues/4690)).
 
 ## Run a studio

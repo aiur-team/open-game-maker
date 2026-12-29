@@ -31,6 +31,7 @@ techniques with their numbers: [references/layout.md](references/layout.md). Dec
 - **Landmarks**: one big, lit, unique feature per area, visible from the spawn and from two other rooms.
 - **Encounter spaces**: the whole arena inside the phone camera, two exits, an overlook before it, a rest after.
 - **Pacing**: a sawtooth of tension and rest; a new mechanic is introduced safely before it is tested.
+- **Ideas for what a space does**: `gm skills search --kind mechanic role:setting <words>`.
 
 Then run the checker until it has no errors:
 

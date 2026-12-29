@@ -49,4 +49,10 @@ export const OGM_WEB_ORIGIN_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'games Worker that serves published games to the Cloudflare app; empty keeps them on VITE_GAMES_ORIGIN',
   },
+  {
+    name: 'VITE_SITE_ORIGIN',
+    unit: 'web',
+    kind: 'url',
+    doc: "the public site's https origin, whose /agent address Settings shows; empty shows the app's own /agent.md",
+  },
 ];

@@ -2115,6 +2115,193 @@
       ],
       "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 open", "390x844 another"]
     },
+    "editor-scenes": {
+      "source": "docs/design/ux-canvas/project/V2ScenePool.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=crypt",
+      "fixture": "editor-scenes",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/editor/scenes/", "apps/web/src/features/editor/slots/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "mode": {
+          "design": ".ctop .seg.mode",
+          "live": ".ctop .seg.mode"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".catnav"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".drawer"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ab-crumbs"
+        },
+        "chips": {
+          "design": ".chiprow",
+          "live": ".chiprow"
+        },
+        "pool": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead"
+        },
+        "scene-picture": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-art",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-art"
+        },
+        "scene-name": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tname",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tname"
+        },
+        "scene-note": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tsub",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tsub"
+        },
+        "remove": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .gb.round",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .gb.round"
+        },
+        "refused-picture": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-art",
+          "live": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-art"
+        },
+        "refused-note": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-tsub",
+          "live": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-tsub"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".set .two"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 drawer",
+        "390x844 path",
+        "390x844 pool",
+        "390x844 scene-picture",
+        "390x844 scene-name",
+        "390x844 scene-note",
+        "390x844 remove",
+        "390x844 refused-picture",
+        "390x844 refused-note"
+      ]
+    },
+    "editor-scene-settings": {
+      "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=crypt",
+      "fixture": "editor-scene-settings",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/editor/scenes/", "apps/web/src/features/editor/slots/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "mode": {
+          "design": ".ctop .seg.mode",
+          "live": ".ctop .seg.mode"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".catnav"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".drawer"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ab-crumbs"
+        },
+        "chips": {
+          "design": ".chiprow",
+          "live": ".chiprow"
+        },
+        "name": {
+          "design": ".set input[aria-label='Scene name']",
+          "live": ".set input[aria-label='Scene name']"
+        },
+        "type": {
+          "design": ".set > .ctl:nth-of-type(1)",
+          "live": ".set > .ogm-dev-control:nth-of-type(1)"
+        },
+        "theme": {
+          "design": ".set > .ctl:nth-of-type(2)",
+          "live": ".set > .ogm-dev-control:nth-of-type(2)"
+        },
+        "floors": {
+          "design": ".set > .ctl:nth-of-type(3)",
+          "live": ".set > .ogm-dev-control:nth-of-type(3)"
+        },
+        "how-often": {
+          "design": ".set > .ctl:nth-of-type(4)",
+          "live": ".set > .ogm-dev-control:nth-of-type(4)"
+        },
+        "in-the-pool": {
+          "design": ".set > .ctl:nth-of-type(5)",
+          "live": ".set > .ogm-dev-control:nth-of-type(5)"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".set .two"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 drawer",
+        "390x844 path",
+        "390x844 type",
+        "390x844 theme",
+        "390x844 floors",
+        "390x844 how-often"
+      ]
+    },
     "admin-resources": {
       "source": "docs/design/ux-canvas/project/ResourcesAdmin.dc.html",
       "route": "/admin/resources",

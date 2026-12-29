@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { renderOwnGame, type PinnedManifest } from '@ogm/game-repo-template';
 
+import { signedInApp } from './account/store.js';
 import { EXIT, UsageError, type GmContext } from './command.js';
 import { command as syncSkills } from './commands/skills/sync.js';
 import { isEmptyDirectory } from './filesystem.js';
@@ -156,7 +157,12 @@ export async function startGame(
   ctx.out(
     `skills: installed for Claude Code, Codex and clients that read .agents/skills; found here: ${clients.join(', ') || 'neither Claude Code nor Codex'}`,
   );
-  ctx.out('sign-in: there is none yet; making and playing a game on this machine needs none');
+  const app = signedInApp(ctx);
+  ctx.out(
+    app
+      ? `sign-in: this computer is signed in at ${app}`
+      : 'sign-in: none; making and playing a game on this machine needs none, the app needs gm login',
+  );
   ctx.out('next:');
   if (!onPath(ctx, 'pnpm')) ctx.out(`  npm install -g ${PNPM}`);
   if (folder) ctx.out(`  cd ${folder}`);
