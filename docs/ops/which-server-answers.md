@@ -15,6 +15,11 @@ answers. Moving players there is a step somebody takes, never automatic: the app
 another. This repository has no command for that yet (#3308). Only a game's files fall back by themselves: when the games
 Worker doesn't have a file or doesn't answer, the app asks the home server.
 
+**One small question goes to the home server from a player's app:** when a game takes more than three seconds to load,
+`local-network.ts` asks the games host of `VITE_GAMES_ORIGIN` for `/healthz`, to tell whether the browser holds back a
+private address. Nothing waits for the answer. With the home server off, the game loads as before and no sentence appears,
+unless this person has blocked the local network in the browser.
+
 `services/api/src/app/roles.ts` decides which role serves a request, and `services/api/test/api-roles.test.ts` checks it.
 In the tables, `:id` is a game.
 
