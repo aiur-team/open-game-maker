@@ -1,25 +1,25 @@
-import { readCapabilities, routeAsk, routeLabels } from '@ogm/game-repo-template';
+import { readCapabilities, readRoles, routeAsk, suggestLabels } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { locateSkillPack } from '../../skills/pack.js';
 
 export const command: GmCommand = {
   name: 'skills route',
-  summary:
-    'name the role labels an ask needs, from the capability table, so its skills load without anyone remembering',
+  summary: 'name the area an ask belongs to and up to three roles that fit, with the words that matched',
   usage: '<ask text…>',
   example: 'skills route "Blobs: sound effects on menu taps"',
   flags: {},
   async run(ctx, args) {
     if (args.length === 0) throw new UsageError('gm skills route needs the ask text', 'gm help skills route');
-    const routes = routeAsk(args.join(' '), readCapabilities(locateSkillPack(ctx.cwd, ctx.skillsDir)));
-    if (routes.length === 0) {
-      ctx.err('no kind of work matched: pick role labels from gm-core/references/roles.md');
+    const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
+    const matched = routeAsk(args.join(' '), readCapabilities(pack));
+    if (matched.length === 0) {
+      ctx.err('no kind of work matched: pick an area from gm-core/references/roles.md');
       return EXIT.failed;
     }
-    const labels = routeLabels(routes);
+    const { area, labels, routes } = suggestLabels(matched, readRoles(pack));
     if (ctx.json) {
-      ctx.out(JSON.stringify({ labels, routes }));
+      ctx.out(JSON.stringify({ area, labels, routes }));
       return EXIT.ok;
     }
     ctx.out(labels.join(' '));

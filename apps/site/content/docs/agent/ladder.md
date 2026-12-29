@@ -20,7 +20,7 @@ The current rung: `phase:mock`, `phase:prototype`, `phase:build` or `phase:polis
 - `lane:creative`: towns, settings, UI screens, HUD, menus, title and end screens, logos. Starts at `phase:mock`; game screens use code artboards, while scenes and moods can use image mocks.
 - `lane:clone`: rebuilds and variations of an existing asset's style. No reinterpretation (`gm-sprite-forge`).
 
-## role:*
+## area:* and role:*
 
 {{roles}}
 

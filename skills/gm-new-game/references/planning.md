@@ -194,8 +194,8 @@ Once the high-level plan and the proposed Build Order exist, do not dispatch imp
 from [the spike](../../gm-research/references/spike.md) (steps 3–5: one research agent per ticket, brainstorm → plan, woven specs,
 tickets rewritten for a weaker implementer). Game specifics on top of it:
 
-- Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>` and `role:*` labels, and block their
-  implementation tickets; library and asset tickets are already research and get no extra spike.
+- Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>`, `area:*` and `role:*` labels, and
+  block their implementation tickets; library and asset tickets are already research and get no extra spike.
 - Where research docs and woven specs go: `gm-research`, section 3;
   private detail stays in the game's private context and is referenced, never copied.
 - Feature tickets are deep-dived when the decision they build on exists (`prototype-ladder.md`);

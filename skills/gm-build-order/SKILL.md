@@ -43,9 +43,11 @@ then run it again. Put its output and the planner's commit into `validation.md`.
 - Search open and closed work first and extend it: `gh issue list --state all --search`.
 - What only one game needs goes to that game's repository; what any game can use goes to core. Never name a private
   game, person or player in a public repository.
-- One epic, tickets as native sub-issues, native blocked-by links for `depends_on`. Labels: `game:<slug>` and `role:*`
-  from [roles](../gm-core/references/roles.md), and a priority. What each ticket body
-  holds, the label check and the place in the queue: [filing](references/filing.md).
+- One epic, tickets as native sub-issues, native blocked-by links for `depends_on`. Labels: `game:<slug>`,
+  `area:<name>` and `role:*` hints from [roles](../gm-core/references/roles.md), and a priority. A ticket needs an
+  area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer decides: first, and again when
+  the problem turns out to be another one, compare the hint with the problem, then take, add or drop roles. What
+  each ticket body holds, the label check and the place in the queue: [filing](references/filing.md).
 - Run `gm plan check --tickets <file> --game <slug>` on a game's tickets. File them without queueing; they start when the
   creator has seen the order, or already said that work may begin. A finished New Game conversation is that word: its
   unblocked children are queued at once.

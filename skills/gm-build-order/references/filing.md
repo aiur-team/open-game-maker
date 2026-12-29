@@ -12,15 +12,16 @@ Use the instance's Aiur Run/intake workflow for placement; OGM does not run a sc
   matching aiur feature under the game's epic and assign each stream to its lane. Continuations stay in that same
   epic and feature lane. Use GitHub native blocked-by edges for dependencies and priority labels (prototype tickets
   `priority:1`).
-- **Roles on every ticket.** Each child carries `game:<slug>` and one or more `role:*` labels chosen by its work type
-  from [roles](../../gm-core/references/roles.md) (a HUD ticket `role:ui`, a combat ticket `role:combat`, a ticket that
-  does both gets both). aiur inlines each label's mandatory skills when the ticket starts, so a ticket without a role
-  starts without the skills its work needs. Before queueing, and again after filing more children, run
-  `gm plan check --tickets <file> --game <slug>` on the children you filed (each links the parent:
-  `gh issue list --state open --limit 1000 --search "#<parent> in:body" --json number,title,labels`); other games'
-  tickets are skipped, and it exits 1 naming each ticket with no game, two games, no known role or an unknown role.
-  Fix the labels, never the check. The instance's aiur config maps the labels to skills: paste `gm skills config`
-  (run from the instance root) into its `agent.skills`.
+- **An area on every ticket.** A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint.
+  The implementer decides: first, and again when the problem turns out to be another one, compare the hint with the
+  problem, then take, add or drop roles. Each child carries `game:<slug>`, its `area:<name>` and the `role:*` hints
+  you are sure of, from [roles](../../gm-core/references/roles.md) (a HUD ticket `role:ui`, a combat ticket
+  `role:combat`; `gm skills route "<title and body>"` suggests them).
+  Before queueing, and again after filing more children, run `gm plan check --tickets <file> --game <slug>` on the
+  children you filed (each links the parent: `gh issue list --state open --limit 1000 --search "#<parent> in:body"
+  --json number,title,labels`); other games' tickets are skipped, and it exits 1 naming each ticket with no game,
+  two games, no area or role, or an unknown one. Fix the labels, never the check. The instance's aiur config maps
+  the labels to skills: paste `gm skills config` (run from the instance root) into its `agent.skills`.
 - Build Order: the parent issue is its root; every child appears in it with the right edges. When they are queued:
   [step 4](../SKILL.md#4-file-it-the-ogm-way) (the commands: "Executor steps" in
   [planning](../../gm-new-game/references/planning.md#executor-steps)).

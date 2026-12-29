@@ -51,12 +51,14 @@ iconic look; the build uses owned packs and original design.
 
 ## 4. Break the work down
 
-Load [gm-build-order](../gm-build-order/SKILL.md): it cuts, checks and files the tickets. What a whole new game adds is
-in `gm-new-game`'s `references/planning.md` (systems as epics and aiur features, one lane per stream, the
-convergent "<system> prototype", the fidelity ladder, flow diagram first, native blocked-by edges). Ticket labels
-and the skills they load come from `../gm-core/references/roles.md`: tag every ticket `game:<slug>`, its `role:*`
-labels and its phase, and point to that table instead of listing skills. Give it a `Context:` line (gm-core, Context
-docs). Never close a researched ticket.
+Load [gm-build-order](../gm-build-order/SKILL.md): it cuts, checks and files the tickets. What a whole new game adds
+is in `gm-new-game`'s `references/planning.md` (systems as epics and aiur features, one lane
+per stream, the convergent "<system> prototype", the fidelity ladder, flow diagram first, native blocked-by edges).
+Ticket labels and the skills they load come from `../gm-core/references/roles.md`: tag every ticket `game:<slug>`,
+`area:<name>`, the `role:*` hints you are sure of and its phase, and point to those tables instead of listing
+skills. A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer
+decides: first, and again when the problem turns out to be another one, compare the hint with the problem, then
+take, add or drop roles. Give it a `Context:` line (gm-core, Context docs). Never close a researched ticket.
 
 ## 5. Implementing agents research too
 

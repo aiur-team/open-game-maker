@@ -1,10 +1,11 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { layeredCatalog, searchCatalog } from '../../skills/catalog.js';
+import { layeredCatalog, searchCatalog, searchRoles } from '../../skills/catalog.js';
 import { searchPages } from '../../skills/pages.js';
 
 export const command: GmCommand = {
   name: 'skills search',
-  summary: 'find on-demand skills by words in their name or description, and their pages by title and headings',
+  summary:
+    'find roles, skills and skill pages by words in their name, description or headings, or by the words a creator uses',
   usage: '<words…>',
   example: 'skills search camera shake',
   flags: {},
@@ -12,7 +13,7 @@ export const command: GmCommand = {
     if (args.length === 0) throw new UsageError('gm skills search needs at least one word', 'gm help skills search');
     const catalog = layeredCatalog(ctx);
     const skills = searchCatalog(catalog, args).map(({ name, description }) => ({ name, description }));
-    const hits = [...skills, ...searchPages(catalog, args)];
+    const hits = [...searchRoles(ctx, args), ...skills, ...searchPages(catalog, args)];
     if (hits.length === 0) {
       ctx.err(`no skill matches ${args.join(' ')}`);
       return EXIT.failed;

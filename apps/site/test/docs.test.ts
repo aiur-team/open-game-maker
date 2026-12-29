@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { run } from '@ogm/gm-cli';
 import { describe, expect, it } from 'vitest';
-import { cliReference, firstTable, generatedSections, gmCommands, type GmRun } from '../src/docs/generate.js';
+import { cliReference, generatedSections, gmCommands, rolesReference, type GmRun } from '../src/docs/generate.js';
 import { checkPages, fillGenerated, HUMAN_WORD_BUDGET, loadPages, parsePage, wordCount } from '../src/docs/pages.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -89,9 +89,11 @@ it('includes runtime and package skills in the generated index', async () => {
 });
 
 it('keeps unquoted skill names intact when adapting role table prose', () => {
-  const roles = firstTable(fileURLToPath(new URL('../../../skills/gm-core/references/roles.md', import.meta.url)));
+  const roles = rolesReference(fileURLToPath(new URL('../../../skills/gm-core/references/roles.md', import.meta.url)));
   expect(roles).toContain('asset adapters, variants and showcases');
   expect(roles).toContain('gm-pack-adapter');
+  expect(roles.match(/^\*\*`area:/gmu)).toHaveLength(6);
+  expect(roles.match(/^\| `role:/gmu)).toHaveLength(18);
   expect(roles).not.toContain('gm-asset-adapter');
 });
 

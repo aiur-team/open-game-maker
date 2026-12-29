@@ -242,7 +242,8 @@ stays in the same place on AZERTY or Dvorak; show the label for the player's lay
   against `pad1`. Store button indices for all pads unless the game assigns pads
   to players on purpose.
 - **Not swapping prompts on device change** shows "Press Space" to a gamepad
-  player. Track the last-used device and switch glyphs.
+  player. In an OGM game show the host's glyph for the action, never a device's own
+  (`gm-input/references/prompts-and-access.md`).
 - **Ignoring accessibility**: required simultaneous presses, no remap, fixed
   sensitivity, hold-only actions. Offer remap, toggle-vs-hold, and sensitivity.
 - **Reading input in the wrong loop**: poll held state in the scene's `update` for

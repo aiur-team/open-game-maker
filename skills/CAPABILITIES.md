@@ -1,6 +1,6 @@
 # Skill capabilities
 
-Run `gm skills route "<ask>"` to suggest filing labels from the wording of the work. The installed skill pack defines
+Run `gm skills route "<ask>"` to suggest the area and up to three roles from the wording of the work. The installed skill pack defines
 the match terms and the full mandatory game skill sets. [Machine-readable routes](gm-core/references/capabilities.json),
 [ticket role table](gm-core/references/roles.md).
 

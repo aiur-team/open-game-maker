@@ -100,13 +100,13 @@ describe('five-stage prototype ladder', () => {
 /* #656, Kevin 2026-11-08: roles assign the mandatory skills aiur inlines per ticket, so the planner stamps a game and a
    role on every ticket and the plan check refuses one without. */
 describe('ticket roles', () => {
-  it('makes the planner stamp game and role labels from roles.md and run the plan check before queueing', () => {
+  it('makes the planner stamp game, area and role labels from roles.md and run the plan check before queueing', () => {
     expect(read('./references/planning.md')).toContain('](../../gm-build-order/references/filing.md)');
     const plan = read('../gm-build-order/references/filing.md');
-    expect(plan).toContain('**Roles on every ticket.**');
+    expect(plan).toContain('**An area on every ticket.**');
     expect(plan).toContain('](../../gm-core/references/roles.md)');
     expect(plan).toContain('`gm plan check --tickets <file> --game <slug>`');
-    expect(read('./references/planning.md')).toContain('`game:<slug>` and `role:*` labels');
+    expect(read('./references/planning.md')).toContain('`game:<slug>`, `area:*` and `role:*` labels');
     expect(read('../gm-core/references/roles.md')).toContain('`game:<slug>` maps to `gm-core`, `gm-design-review`');
   });
 
