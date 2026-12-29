@@ -49,7 +49,7 @@ async function typeText(page: Page, game: GameFrame, text: string, timeout: numb
 }
 
 /** Holds the on-screen button of one declared action, whatever its label says. */
-async function pressAction(page: Page, action: string, timeout: number): Promise<void> {
+export async function pressAction(page: Page, action: string, timeout: number): Promise<void> {
   const button = page
     .locator(`button[data-action=${JSON.stringify(action)}]:not([aria-disabled="true"])`)
     .filter({ visible: true })

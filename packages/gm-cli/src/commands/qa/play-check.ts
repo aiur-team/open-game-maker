@@ -27,6 +27,7 @@ import {
 import { ownControls } from '../../qa-play-controls.js';
 import { burst, measureInput, settledBaseline } from '../../qa-play-motion.js';
 import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
+import { pressOnBeforeVerdict } from '../../qa-play-prompt.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -660,92 +661,115 @@ async function runViewport(
         return box;
       };
       const moveStick = page.locator('[data-stick="move"]').first();
-      const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
+      const firstStick = canTryInput
+        ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick)
+        : null;
       if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        const exclude = await ownControls(page, frame);
-        /* The game's own state, the shell's newest replay keyframe: what a key changed that idling never does (#2143). */
-        const gameState = () =>
-          page
-            .evaluate(async () => {
-              const host = window as unknown as {
-                __ogmHost?: { game?: { captureReplay?: () => Promise<{ keyframes?: StateSample[] } | undefined> } };
-              };
-              const frame = (await host.__ogmHost?.game?.captureReplay?.())?.keyframes?.at(-1);
-              return frame && typeof frame.tick === 'number' ? { tick: frame.tick, state: frame.state } : null;
-            })
-            .catch(() => null);
-        const idleStates: StateSample[] = [];
-        const keepState = async () => {
-          const sample = await gameState();
-          if (sample) idleStates.push(sample);
-        };
-        for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
+        const tryInput = async (stick: typeof firstStick) => {
+          const exclude = await ownControls(page, frame);
+          /* The game's own state, the shell's newest replay keyframe: what a key changed that idling never does (#2143). */
+          const gameState = () =>
+            page
+              .evaluate(async () => {
+                const host = window as unknown as {
+                  __ogmHost?: { game?: { captureReplay?: () => Promise<{ keyframes?: StateSample[] } | undefined> } };
+                };
+                const frame = (await host.__ogmHost?.game?.captureReplay?.())?.keyframes?.at(-1);
+                return frame && typeof frame.tick === 'number' ? { tick: frame.tick, state: frame.state } : null;
+              })
+              .catch(() => null);
+          const idleStates: StateSample[] = [];
+          const keepState = async () => {
+            const sample = await gameState();
+            if (sample) idleStates.push(sample);
+          };
+          for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
+            await keepState();
+          const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
+          const { before, idleChange, idlePeak, idleTravel } = baseline;
+          writeFileSync(join(out, 'ingame.png'), before);
+          observation.frameStddev = await frameStddev(before);
+          Object.assign(observation, { idleChange, idlePeak, idleTravel, unsettled: !baseline.settled });
+          observation.restless = !baseline.still;
+          const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
+          const dpad = stick ? await visibleControlBox(right) : null;
+          const key = moveKey(manifest);
+          const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
+          const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
+          const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
+          [observation.mouseSwipe, observation.syntheticTouch] = [input === 'swipe', input === 'stick'];
+          const touchTarget = dpad ? right : stick ? moveStick : null;
           await keepState();
-        const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
-        const { before, idleChange, idlePeak, idleTravel } = baseline;
-        writeFileSync(join(out, 'ingame.png'), before);
-        observation.frameStddev = await frameStddev(before);
-        Object.assign(observation, { idleChange, idlePeak, idleTravel, unsettled: !baseline.settled });
-        observation.restless = !baseline.still;
-        const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
-        const dpad = stick ? await visibleControlBox(right) : null;
-        const key = moveKey(manifest);
-        const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
-        const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
-        const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
-        [observation.mouseSwipe, observation.syntheticTouch] = [input === 'swipe', input === 'stick'];
-        const touchTarget = dpad ? right : stick ? moveStick : null;
-        await keepState();
-        if (input === 'key') await page.keyboard.down(key!);
-        else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });
-        else {
-          const from = dpad
-            ? { x: dpad.x + dpad.width / 2, y: dpad.y + dpad.height / 2 }
-            : stick
-              ? { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 }
-              : { x: frame.x + frame.width / 2 - 40, y: frame.y + frame.height / 2 };
-          if (touchTarget)
-            await touchTarget.dispatchEvent('pointerdown', {
-              pointerId: 1,
-              pointerType: 'touch',
-              clientX: from.x,
-              clientY: from.y,
-            });
+          if (input === 'key') await page.keyboard.down(key!);
+          else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });
           else {
-            await page.mouse.move(from.x, from.y);
-            await page.mouse.down();
-          }
-          for (let step = 1; !dpad && step <= 8; step += 1) {
+            const from = dpad
+              ? { x: dpad.x + dpad.width / 2, y: dpad.y + dpad.height / 2 }
+              : stick
+                ? { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 }
+                : { x: frame.x + frame.width / 2 - 40, y: frame.y + frame.height / 2 };
             if (touchTarget)
-              await touchTarget.dispatchEvent('pointermove', {
+              await touchTarget.dispatchEvent('pointerdown', {
                 pointerId: 1,
                 pointerType: 'touch',
-                clientX: from.x + step * 10,
+                clientX: from.x,
                 clientY: from.y,
               });
-            else await page.mouse.move(from.x + step * 10, from.y);
-            await page.waitForTimeout(16);
+            else {
+              await page.mouse.move(from.x, from.y);
+              await page.mouse.down();
+            }
+            for (let step = 1; !dpad && step <= 8; step += 1) {
+              if (touchTarget)
+                await touchTarget.dispatchEvent('pointermove', {
+                  pointerId: 1,
+                  pointerType: 'touch',
+                  clientX: from.x + step * 10,
+                  clientY: from.y,
+                });
+              else await page.mouse.move(from.x + step * 10, from.y);
+              await page.waitForTimeout(16);
+            }
           }
+          // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
+          await page.waitForTimeout(input === 'key' ? 800 : 670);
+          const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 9))];
+          const moved = walk[0]!;
+          const afterState = await gameState();
+          if (input === 'key') await page.keyboard.up(key!);
+          else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
+          else if (input === 'swipe') await page.mouse.up();
+          writeFileSync(join(out, 'input.png'), moved);
+          observation.input = input;
+          observation.steps!.push(
+            input === 'key'
+              ? `hold ${key} 800 ms`
+              : input === 'tap'
+                ? 'tap gameplay'
+                : `${dpad ? 'd-pad' : input} right`,
+          );
+          const { inputChange, inputTravel } = Object.assign(observation, await measureInput(baseline, walk, exclude));
+          observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
+          progress(
+            `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,
+          );
+        };
+        const [from] = [Date.now(), await tryInput(firstStick)];
+        if (firstStick) {
+          const took = Date.now() - from;
+          const seen = {
+            ...{ page, shot, progress, exclude: () => ownControls(page, frame), inPlay: () => moveStick.isVisible() },
+            stills: ['ingame.png', 'input.png'].map((name) => join(out, name)),
+            /* One more try, and what the check still does after it. */
+            hasTime: () => deadline - walkMs - Date.now() > 2 * took + 30_000,
+          };
+          const again = async () => {
+            const stick = await visibleControlBox(moveStick);
+            if (stick) await tryInput(stick);
+          };
+          await pressOnBeforeVerdict(seen, observation, releaseCheck, again);
         }
-        // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
-        await page.waitForTimeout(input === 'key' ? 800 : 670);
-        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 9))];
-        const moved = walk[0]!;
-        const afterState = await gameState();
-        if (input === 'key') await page.keyboard.up(key!);
-        else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
-        else if (input === 'swipe') await page.mouse.up();
-        writeFileSync(join(out, 'input.png'), moved);
-        observation.input = input;
-        observation.steps!.push(
-          input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
-        );
-        const { inputChange, inputTravel } = Object.assign(observation, await measureInput(baseline, walk, exclude));
-        observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
-        progress(
-          `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,
-        );
       }
     }
     if (viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest, observation);
