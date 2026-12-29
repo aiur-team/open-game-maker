@@ -39,10 +39,10 @@ import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
 import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
+import { followReports } from './frame-reports';
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
-import { afterReport, type SoundReport } from './now-playing';
-import { declaredPanelState } from './panel-reports';
+import type { SoundReport } from './now-playing';
 import { ownPauseKeys, pauseSignal } from './pause-keys';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
@@ -739,21 +739,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const stopRootRequest = frame.on('host.root', () => {
     if (!disposed) options.onRootRequest?.();
   });
-  const stopHd2d = frame.on('hd2d.scene', (report) => {
+  const stopReports = followReports(frame, snapshot, (reported) => {
     if (disposed) return;
-    current = { ...current, hd2d: report };
+    current = { ...current, ...reported };
     publish();
-  });
-  const stopPlaying = frame.on('editor.playing', (playing) => {
-    if (disposed) return;
-    current = { ...current, playing: afterReport(current.playing, playing) };
-    publish();
-  });
-  const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
-    if (current.manifest) {
-      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
-      publish();
-    }
   });
   const stopRoomMessages = FRAME_ROOM_MESSAGES.map((type) =>
     frame.on(type, (payload) => emitRoomMessage(type, payload)),
@@ -987,9 +976,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       closeSceneWork();
       stopBack();
       stopRootRequest();
-      stopHd2d();
-      stopPlaying();
-      stopEditorPanels();
+      stopReports();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
         clearTimeout(activePlacement.timer);

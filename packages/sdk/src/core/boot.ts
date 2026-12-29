@@ -14,7 +14,7 @@ import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
-import { applyHd2d, linkedHd2d, watchHd2d } from './hd2d-link.js';
+import { applyHd2d, reportHd2d } from './hd2d-link.js';
 import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
@@ -499,18 +499,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       });
       runtime.addCleanup(() => cancelAnimationFrame(paintFrame));
     }
-    /* The editor's HD-2D tool reads what the scene renders. A slider drag changes it many times a frame: one report each. */
-    let hd2dReport = false;
-    const reportHd2d = () => {
-      if (hd2dReport) return;
-      hd2dReport = true;
-      queueMicrotask(() => {
-        hd2dReport = false;
-        if (runtimeState.current === runtime) send('hd2d.scene', linkedHd2d()?.state() ?? { doc: null });
-      });
-    };
-    runtime.addCleanup(watchHd2d(reportHd2d));
-    if (linkedHd2d()) reportHd2d();
+    runtime.addCleanup(reportHd2d(send, () => runtimeState.current === runtime));
     if (runtime.mode === 'edit') tellPlaying(runtime);
     for (const envelope of queued.splice(0)) dispatchRuntime(envelope);
     const trailerCapture =
