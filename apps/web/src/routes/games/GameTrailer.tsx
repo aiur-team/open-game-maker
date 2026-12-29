@@ -1,9 +1,28 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { GlassTrailer } from '../../components/glass';
 import { apiResourceUrl } from '../../lib/api/origin';
 import { onChange, status } from '../../lib/sound';
 import { playTrailer, stopTrailers, syncTrailerSound, trailerVideo } from './trailerVideo';
 import type { GameSummary } from './types';
+
+const loadingEvents = ['play', 'waiting', 'playing', 'canplay', 'pause', 'error', 'emptied'];
+
+/** Whether the video is trying to play and has no next frame yet. One that may not play by itself stays paused. */
+function useTrailerLoading(video: HTMLVideoElement | null): boolean {
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      for (const name of loadingEvents) video?.addEventListener(name, changed);
+      return () => {
+        for (const name of loadingEvents) video?.removeEventListener(name, changed);
+      };
+    },
+    [video],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => video !== null && !video.paused && !video.error && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA,
+  );
+}
 
 export function GameTrailer({ game, transparentPoster = false }: { game: GameSummary; transparentPoster?: boolean }) {
   const sound = useSyncExternalStore(onChange, status);
@@ -17,6 +36,8 @@ export function GameTrailer({ game, transparentPoster = false }: { game: GameSum
     trailerUrl ? { url: trailerUrl, video: trailerVideo(trailerUrl) } : null,
   );
   const video = trailerUrl ? (resolved?.url === trailerUrl ? resolved.video : trailerVideo(trailerUrl)) : null;
+
+  const loading = useTrailerLoading(video);
 
   useEffect(() => {
     if (!video) return;
@@ -51,6 +72,7 @@ export function GameTrailer({ game, transparentPoster = false }: { game: GameSum
       video={video}
       label={`${title} trailer`}
       hostClassName="game-trailer"
+      loading={loading}
       onBeforeFullscreen={(element) => {
         syncTrailerSound(element, status() === 'off');
       }}

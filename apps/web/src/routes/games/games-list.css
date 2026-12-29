@@ -200,8 +200,9 @@
 
 .games-screen .games-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   min-width: 0;
 }
 
@@ -212,7 +213,8 @@
 
 .games-screen .games-detail-logo {
   display: block;
-  width: min(100%, 12rem);
+  width: 12rem;
+  max-width: 100%;
   height: 3rem;
   object-fit: contain;
   object-position: left center;
@@ -236,11 +238,9 @@
 
 .games-screen .games-spotlight h1 {
   margin: 0;
-  overflow: hidden;
   color: var(--ink);
   font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .games-screen .games-tagline {
@@ -533,11 +533,7 @@
   }
 
   .games-screen .games-spotlight h1 {
-    display: -webkit-box;
     font-size: calc(22px * var(--ogm-text-scale, 1));
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 
   .games-screen .games-tagline {
