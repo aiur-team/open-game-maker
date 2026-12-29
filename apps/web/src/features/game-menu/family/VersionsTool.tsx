@@ -34,6 +34,10 @@ import './versions-tool.css';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
+/** A version that the owner let out without a passed input check says so. */
+const versionDetail = ({ publishedAt, unchecked }: Release) =>
+  unchecked ? `${day(publishedAt)} · Unchecked, by ${unchecked.by}: ${unchecked.reason}` : day(publishedAt);
+
 type Visibility = 'private' | 'soon' | 'live';
 const VISIBILITY: { value: Visibility; icon: string; label: string; change: object }[] = [
   {
@@ -168,7 +172,7 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
           <VersionRow
             key={release.id}
             name={`v${release.version}`}
-            detail={(index === 0 && playersProblem(players)) || day(release.publishedAt)}
+            detail={(index === 0 && playersProblem(players)) || versionDetail(release)}
             status={playersStatus(players, release, index === 0)}
             play={`${gamePath}?build=${encodeURIComponent(release.buildId)}`}
             open={open === release.id}

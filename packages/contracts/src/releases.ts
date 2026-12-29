@@ -80,6 +80,8 @@ export const ReleaseSchema = z.looseObject({
   changelog: z.looseObject({ summary: z.string(), items: z.array(ChangeNoteSchema) }),
   publishedBy: StableIdSchema,
   publishedAt: IsoTimeSchema,
+  /** The owner let it go out without a passed input check (#4531). */
+  unchecked: z.looseObject({ by: z.string(), reason: z.string(), at: IsoTimeSchema }).optional(),
 });
 export type Release = z.infer<typeof ReleaseSchema>;
 

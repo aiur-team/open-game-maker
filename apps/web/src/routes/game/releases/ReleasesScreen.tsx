@@ -125,6 +125,11 @@ export function ReleasesScreen() {
                     <GlassTag>{tag(release)}</GlassTag>
                   </header>
                   <p>{release.changelog.summary}</p>
+                  {release.unchecked ? (
+                    <p>
+                      Unchecked, by {release.unchecked.by}: {release.unchecked.reason}
+                    </p>
+                  ) : null}
                   {release.changelog.items.length > 0 ? (
                     <ul>
                       {release.changelog.items.map((item, index) => (

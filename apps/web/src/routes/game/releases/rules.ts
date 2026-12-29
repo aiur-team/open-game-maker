@@ -75,6 +75,9 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
       pointer_moved: 'Another version went live meanwhile.',
       build_superseded: 'There is a newer version of the game. Open the editor again, then save.',
       release_check_required: 'Being checked. Publish it again once the check has passed.',
+      input_check_required:
+        'Being played with touch, mouse, keyboard and controller. Publish it again once it has passed.',
+      input_check_failed: `Not everybody could play this version${faults(error.body)}`,
       release_check_failed: 'This version failed its check, so it can’t go live.',
       artifact_missing: 'The files of this version are gone, so it can’t go live again.',
       build_too_old: 'This version is too old to go live again.',
@@ -88,6 +91,23 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
   const { error: code, rule } = (error.body ?? {}) as { error?: unknown; rule?: unknown };
   const detail = [rule, code].find((text) => typeof text === 'string');
   return detail ? `${fallback}: ${String(detail).replaceAll('_', ' ')}.` : fallback;
+}
+
+/** The first ways of playing that failed. */
+function faults(body: object): string {
+  const { faults } = body as { faults?: string[] };
+  return faults?.length ? `: ${faults.slice(0, 2).join('. ')}.` : '.';
+}
+
+/** Whether the build has not passed its input check, which looking at the live release again would not change. */
+export function isInputRefusal(error: unknown): boolean {
+  const code = error instanceof ApiError && (error.body as { error?: unknown } | null)?.error;
+  return typeof code === 'string' && code.startsWith('input_check_');
+}
+
+/** Whether the server lets this person, the instance's owner, publish without a passed input check (#4531). */
+export function mayOverrideInputs(error: unknown): boolean {
+  return error instanceof ApiError && (error.body as { mayOverride?: unknown } | null)?.mayOverride === true;
 }
 
 /** Why the release gate, or the check of the assets' rights, refused a version. */

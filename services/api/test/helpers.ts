@@ -92,6 +92,8 @@ export function makeDeps(): AppDeps & { lines: LogLine[] } {
       publicOrigin: 'https://api.example.test:8443',
     }),
     events: createAppEvents(log),
+    /* Every other test is about something else than the input check (#4531); input-checks.test.ts removes this. */
+    inputChecks: { cleared: () => true },
     registry: createRegistry(),
     aiurClientForGame: async () => {
       throw new Error('test aiur client not configured');

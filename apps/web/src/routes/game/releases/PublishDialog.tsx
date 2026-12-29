@@ -1,10 +1,18 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 
-import { GlassButton, GlassField, GlassTextarea } from '../../../components/glass';
+import { GlassButton, GlassField, GlassInput, GlassTextarea } from '../../../components/glass';
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
-import { publishRelease, refreshReleaseData, usePublishPreview, type PublishPreview } from './api';
-import { changelogFromText, changelogText, isListOutdated, musicText, releaseErrorMessage } from './rules';
+import { overrideInputs, publishRelease, refreshReleaseData, usePublishPreview, type PublishPreview } from './api';
+import {
+  changelogFromText,
+  changelogText,
+  isInputRefusal,
+  isListOutdated,
+  mayOverrideInputs,
+  musicText,
+  releaseErrorMessage,
+} from './rules';
 
 export function PublishDialog({
   gameId,
@@ -29,7 +37,10 @@ export function PublishDialog({
   const [listed, setListed] = useState<PublishPreview>();
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
+  /* Set once the server says that this person may publish without the pass. */
+  const [reason, setReason] = useState<string>();
   const changedId = useId();
+  const reasonId = useId();
 
   useEffect(() => {
     if (listed || preview.data === undefined) return;
@@ -43,16 +54,24 @@ export function PublishDialog({
     setBusy(true);
     setWriteError(undefined);
     try {
+      if (reason?.trim() && (await overrideInputs(gameId, buildId, reason)).released) {
+        await refreshReleaseData(gameId);
+        onPublished(false);
+        return;
+      }
       const changelog = changelogFromText(text, listed.changelog);
       const release = await publishRelease(gameId, buildId, changelog, asListed ? listed : undefined);
       onPublished('state' in release);
     } catch (error) {
       const message = releaseErrorMessage(error);
+      if (mayOverrideInputs(error)) setReason((current) => current ?? '');
       if (asListed) {
         if (isListOutdated(error)) {
           await Promise.all([refreshReleaseData(gameId), preview.refetch()]);
           setListed(undefined);
         }
+        setWriteError(message);
+      } else if (isInputRefusal(error)) {
         setWriteError(message);
       } else if (error instanceof ApiError && error.status === 409) {
         await refreshReleaseData(gameId);
@@ -84,6 +103,18 @@ export function PublishDialog({
             onChange={(event) => setText(event.currentTarget.value)}
           />
         </GlassField>
+        {reason === undefined ? null : (
+          <GlassField id={reasonId} label="Publish without the check, because">
+            <GlassInput
+              id={reasonId}
+              value={reason}
+              minLength={10}
+              maxLength={300}
+              disabled={busy}
+              onChange={(event) => setReason(event.currentTarget.value)}
+            />
+          </GlassField>
+        )}
         {listed?.music ? <p className="release-public-note">{musicText(listed.music)}</p> : null}
         {publicRepo ? <p className="release-public-note">These words will be public.</p> : null}
         <div className="versioning-dialog-actions">

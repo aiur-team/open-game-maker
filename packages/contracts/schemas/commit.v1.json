@@ -2337,6 +2337,10 @@
           "type": "string",
           "minLength": 1
         },
+        "privateInstance": {
+          "type": "boolean",
+          "const": true
+        },
         "hostFileGrants": {
           "type": "boolean",
           "const": true

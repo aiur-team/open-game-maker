@@ -23,7 +23,7 @@ type Game = {
   roundMs: number;
   /** How long the next round takes to start. */
   restartMs: number;
-  /** Cells the live control changes for good with each press; 0 for dead controls. */
+  /** Cells the live control changes for good with each press, each time to another picture; 0 for dead controls. */
   answer: number;
   /** How long the rounds after the first last: the way back into play may press the controls, as it fights. */
   laterRoundMs?: number;
@@ -54,7 +54,7 @@ function fakePlayer(seed: number, game: Game) {
   const press = async (atLeast?: number) => {
     await wait(Math.max(atLeast ?? 0, 200));
     if (game.answer && clock < roundEnd) {
-      for (let i = 0; i < game.answer; i += 1) grid[i] = (grid[i]! + 128) % 256;
+      for (let i = 0; i < game.answer; i += 1) grid[i] = (grid[i]! + 90) % 256;
     }
     return true;
   };
@@ -66,7 +66,10 @@ function fakePlayer(seed: number, game: Game) {
   return {
     item: { id: 'touch-phone-chromium', way: 'touch', browser: 'chromium', width: 390, height: 844 },
     plan: {},
-    page: { waitForTimeout: wait, evaluate: async () => undefined },
+    page: {
+      waitForTimeout: wait,
+      evaluate: async (ask: unknown) => (String(ask).includes('ControlSets') ? ['gameplay'] : undefined),
+    },
     hand: { tries, closers: () => [] },
     titleSet: 'gameplay',
     async watch(ms: number) {

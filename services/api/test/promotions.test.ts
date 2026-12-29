@@ -288,6 +288,44 @@ describe('game version promotion refusals', () => {
     expect(prod.sqlite.prepare('SELECT count(*) FROM builds').pluck().get()).toBe(1);
   });
 
+  /* `gm promote` with an older copy of the tool or the studio sends no proof; anybody else cannot make one (#4531). */
+  it('takes a version only with the studio’s own proof that people can play exactly this build', async () => {
+    const { prod, v1, v2, send, bundleOf, promote, history } = await world();
+    const bundle = await bundleOf(v2);
+    const other = (await bundleOf(v1)).inputCheck!;
+    const { body, signature } = bundle.inputCheck!;
+    const edited = { body: body.replace('today', 'later'), signature };
+    for (const inputCheck of [undefined, other, edited]) {
+      const refused = await send(v2, { ...bundle, inputCheck });
+      expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([
+        409,
+        'input_check_required',
+      ]);
+    }
+    const key = prod.config.inputCheckPublicKey;
+    delete prod.config.inputCheckPublicKey;
+    expect((await promote(v2)).status).toBe(503);
+    prod.config.inputCheckPublicKey = key;
+    expect(await history()).toEqual([]);
+    expect((await promote(v2)).status).toBe(201);
+  });
+
+  it('takes a build that it served before without a proof, so that players can always go back', async () => {
+    const { v1, v2, send, bundleOf, promote } = await world();
+    expect((await promote(v1)).status).toBe(201);
+    expect((await promote(v2)).status).toBe(201);
+    const again = { ...(await bundleOf(v1)), inputCheck: undefined };
+    const release = {
+      ...again.release,
+      id: `${again.release.id.slice(0, -1)}9`,
+      version: '9.0.0',
+      seq: 9,
+      gitTag: 'v9',
+    };
+    const back = await send({ ...v1, version: '9.0.0' }, { ...again, release });
+    expect(back.status).toBe(201);
+  });
+
   it('refuses a stranger, a bundle about something else, a changed manifest and a version it never served', async () => {
     const { v1, v2, send, bundleOf, history } = await world();
     const bundle = await bundleOf(v1);

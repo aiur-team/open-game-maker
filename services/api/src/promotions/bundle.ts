@@ -12,6 +12,8 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import type { GameRow } from '../games/games.js';
 import { PublishedCard, storeCard } from '../games/published-card.js';
+import { clearance } from '../input-checks/gate.js';
+import { filesHash, readStudioProof, SignedInputProof } from '../input-checks/record.js';
 import { keepReplacedDesign } from '../published-design/kept.js';
 import { releaseDesign } from '../published-design/store.js';
 import { cardOf } from './cards.js';
@@ -40,6 +42,8 @@ export const PromotionBundle = z.object({
   /** The build's CDN manifest, byte for byte. */
   manifest: z.string().min(2),
   card: PublishedCard.optional(),
+  /** The studio's signed word that people may play this build (#4531). */
+  inputCheck: SignedInputProof.optional(),
 });
 export type PromotionBundle = z.infer<typeof PromotionBundle>;
 
@@ -82,7 +86,12 @@ export async function readBundle(
     .get();
   const all = new Map([...used, ...(main ? [main] : [])].map((branch) => [branch.id, branch]));
   const card = await cardOf(deps, game.id, build.id);
-  return { game, branches: [...all.values()], build, snapshot, release, design, manifest, ...(card ? { card } : {}) };
+  const inputCheck = clearance(deps, build.id)?.signed;
+  return {
+    ...{ game, branches: [...all.values()], build, snapshot, release, design, manifest },
+    ...(card ? { card } : {}),
+    ...(inputCheck ? { inputCheck } : {}),
+  };
 }
 
 /** The bundle must be about one game, one build and one version, or prod would point at something else. */
@@ -99,6 +108,17 @@ export function bundleFits(bundle: PromotionBundle, gameId: string, version: str
     build.status === 'tested' &&
     branchIds.has(build.branchId) &&
     branchIds.has(snapshot.branchId)
+  );
+}
+
+/** Prod: the studio's own word, for exactly these files, that people may play this build. */
+export function bundleCleared(publicKey: string, bundle: PromotionBundle): boolean {
+  const proof = readStudioProof(publicKey, bundle.inputCheck);
+  return (
+    proof?.passed === true &&
+    proof.gameId === bundle.game.id &&
+    proof.buildId === bundle.build.id &&
+    proof.files === filesHash(bundle.manifest)
   );
 }
 

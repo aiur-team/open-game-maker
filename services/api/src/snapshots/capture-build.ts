@@ -44,7 +44,7 @@ export async function capturePlayableBuild(
   const source = getDesignRuntime(deps).source;
   const design = playableReleaseId
     ? await publishedSnapshot(deps, source, gameId, buildId)
-    : await snapshotAt(deps.sqlite, source, main.id);
+    : await snapshotAt(deps.sqlite, source, main.id, current.rev);
   if (
     design.buildId !== buildId ||
     currentPublishedBuild(deps, gameId) !== buildId ||

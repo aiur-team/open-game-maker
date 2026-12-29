@@ -24,6 +24,12 @@ button is not on the screen, as for a player who never opened the game, since th
 round may be as short as four seconds; while the last round was that short, one control has to answer four times in a
 row, each time more than the most that eight waits of the same length changed.
 
+A game may show the controls of play on its own pause menu too. So a button that changes much of the picture (3% or more)
+is pressed again: when that brings the old picture back, does nothing more, or the game stands still behind it, the
+button opened a screen and proves nothing, and the reason names it (`"look (KeyP)" only opened a screen`). In rounds of a
+few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than 3% of the
+picture is not told from play: name another control set for it.
+
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
 in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more.
 
@@ -81,3 +87,37 @@ these pairs, because only a person can judge them.
 
 `"playArea": { "directToPlay": true }`. Then the first picture has to be play: moving changes at least a twentieth of it, and
 no start button is on it.
+
+## Nobody else plays a build before it passed
+
+The API asks for the proof wherever a build becomes playable for anybody but its builder: every release (published in the
+app, by `gm publish`, as a saved design, by a backfill or a roll back), a private game's newest build, and in production
+each version that `gm promote` or the studio brings. There is no setting that turns it off.
+
+- **The API plays the build itself**, from the files it serves, and signs what it found with a key that only it holds
+  (`input-check.pem` in its data folder). No route takes a result, so there is none to send. A proof names its build and
+  its files: for another build, after an edit, or from another key, it counts as none.
+- **By itself:** a new build is played as soon as it is uploaded; `gm publish` waits and prints what failed. A release
+  that waited is made when the build passed. Until then a private game's players keep the build before it, and the maker
+  has the new one.
+- **To look at a refusal:** `gm qa inputs --game <slug> --build <id>`, on the API's host, plays the build again and prints
+  each way of playing with its reason. What the last check found, inconclusive ones included, is in
+  `.input-checks/<build>` in the games folder: `inputs.json` and a picture of the moment it failed.
+- **When the host could not play it** (inconclusive), nothing opens and nothing counts as failed. The API tries again
+  every quarter of an hour, four times, then writes a line for the operator and waits to be asked.
+- **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
+  stopped, whatever a later check said.
+- **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an
+  editor can open any tested build before that, at `/g/<game id>?build=<build id>&mode=play` on the app's preview.
+- **What people could play before this existed** goes on, and can be gone back to. `gm qa inputs --exceptions` lists the
+  games still on such a build, since when, and what would fail today. A game leaves the list with its next version.
+- **The owner of the instance**, and nobody else, may publish a build that did not pass: the publish dialog asks them for
+  a reason. Their name and the reason stay on the version.
+- **Not covered:** a build's preview (`gm preview`). Whoever may play the game can open it, as decided on 2026-12-17, and it
+  stays open until its review is answered or a newer preview takes its place.
+
+### Production
+
+Set `OGM_INPUT_CHECK_PUBLIC_KEY` on the production API to the key that `gm qa inputs --exceptions` prints on the studio.
+Without it production takes no new version (`input_check_not_configured`) and goes on serving what it has. A studio that
+takes over, or a restored database, needs the same `input-check.pem`: without it no record counts and nothing is released.

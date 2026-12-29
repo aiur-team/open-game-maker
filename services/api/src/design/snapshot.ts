@@ -25,6 +25,19 @@ export function buildAtRevision(chain: ReturnType<typeof readChain>, revision: n
   return buildId;
 }
 
+/** The builds a branch had, newest first, each with the last revision that was made on it. */
+export function buildHistory(sqlite: Sqlite, branchId: string): { buildId: string; rev: number }[] {
+  const leaf = readChain(sqlite, branchId).at(-1);
+  if (!leaf?.branch.latestBuildId) return [];
+  const history = [{ buildId: leaf.branch.latestBuildId, rev: leaf.branch.headRev }];
+  for (const transaction of [...leaf.txs].sort((left, right) => right.rev - left.rev)) {
+    const switched = buildSwitchFrom(transaction);
+    if (switched && switched.from !== EMPTY_BUILD_ID)
+      history.push({ buildId: switched.from, rev: transaction.rev - 1 });
+  }
+  return history;
+}
+
 export async function snapshotAt(
   sqlite: Sqlite,
   source: BaseDocSource,

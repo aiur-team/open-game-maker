@@ -90,6 +90,51 @@ describe('PublishDialog', () => {
   });
 });
 
+describe('a build that did not pass its input check', () => {
+  const open = (mayOverride: boolean) => {
+    const sent: { path: string; body: { reason?: string } }[] = [];
+    let overridden = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request, init?: RequestInit) => {
+        const path = input.toString();
+        if (path.includes('publish-preview'))
+          return Promise.resolve(json({ version: '3.0.0', changelog: { summary: 'Updates', items: [] } }));
+        sent.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as { reason?: string } });
+        if (path.endsWith('/input-override')) {
+          overridden = true;
+          return Promise.resolve(json({ released: false }, 201));
+        }
+        const refusal = { error: 'input_check_failed', faults: ['mouse: "New Game" is still there'], mayOverride };
+        return Promise.resolve(overridden ? json({ id: 'release_new' }) : json(refusal, 409));
+      }),
+    );
+    const published = vi.fn();
+    renderDialog({ publicRepo: false, onPublished: published });
+    return { sent, published };
+  };
+  const press = async () => fireEvent.click(await screen.findByRole('button', { name: 'Publish 3.0.0' }));
+
+  it('says what failed, and offers a maker no way around it', async () => {
+    open(false);
+    await press();
+    expect(await screen.findByRole('alert')).toHaveTextContent('mouse: "New Game" is still there');
+    expect(screen.queryByRole('textbox', { name: /without the check/u })).toBeNull();
+  });
+
+  it('lets the owner publish it with a reason', async () => {
+    const { sent, published } = open(true);
+    await press();
+    fireEvent.change(await screen.findByRole('textbox', { name: /without the check/u }), {
+      target: { value: 'The family plays it tonight' },
+    });
+    await press();
+    await waitFor(() => expect(published).toHaveBeenCalled());
+    const override = sent.find(({ path }) => path.endsWith('/builds/build_one/input-override'));
+    expect(override?.body.reason).toBe('The family plays it tonight');
+  });
+});
+
 describe('Save as default in the PublishDialog', () => {
   it('publishes what its list shows, and shows a new list when somebody changed the game meanwhile', async () => {
     const lists = [

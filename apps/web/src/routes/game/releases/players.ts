@@ -6,7 +6,7 @@ export type PlayersVersion = {
   version?: string;
   /** `held`: somebody went back from it on the players' server. `here`: this game's versions stay on this server. */
   state: 'live' | 'saving' | 'retrying' | 'held' | 'here';
-  reason?: 'unreachable' | 'files' | 'refused' | 'unknown_version';
+  reason?: 'unreachable' | 'files' | 'refused' | 'unknown_version' | 'unchecked';
 };
 
 type Status = { tone: 'done' | 'work' | 'wait'; label: string };
@@ -29,6 +29,7 @@ const PROBLEMS: Record<NonNullable<PlayersVersion['reason']>, string> = {
   unreachable: 'The players’ server doesn’t answer. Trying again.',
   files: 'Some files didn’t arrive. Trying again.',
   refused: 'The players’ server refused it. Trying again.',
+  unchecked: 'Held: it has not passed the check with touch, mouse, keyboard and controller.',
   unknown_version: 'Players have a version that is unknown here.',
 };
 

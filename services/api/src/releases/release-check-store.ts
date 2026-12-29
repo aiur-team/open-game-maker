@@ -9,6 +9,14 @@ const passedRevisionPrefix = 'game-release-check-rev:';
 const refusedPromotionPrefix = 'game-release-promotion-refused:';
 export const releaseCheckActor = 'u_00000000000000000000000000';
 
+/** What another look can change: the release goes on waiting. */
+export const ASK_AGAIN = new Set([
+  'design_superseded',
+  'release_check_required',
+  'release_policy_changed',
+  'input_check_required',
+]);
+
 type ReleaseCheck = 'pending' | 'passed' | 'failed';
 
 export function releaseCheck(deps: AppDeps, buildId: string): ReleaseCheck | undefined {

@@ -25,7 +25,7 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { bridgeReady, waitForGameShown } from './game-shown';
-import { controlSet, controlSets, InputHand, pointer, watchControlSet } from './input-hands';
+import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
 import { GameFault, InputPlay } from './input-play';
 import { openShell } from './open-shell';
 
@@ -70,9 +70,6 @@ const {
 const buildJson = (name: string): unknown => JSON.parse(readFileSync(resolve(dist, name), 'utf8'));
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 const screenshotTimeout = software ? 30_000 : 15_000;
-
-/** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
-const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
 class Player {
   constructor(

@@ -9,6 +9,7 @@ import { ReleaseError } from './errors.js';
 import { requireGameBranch, requireMainBuild } from './preview.js';
 import { withPublishLock } from './publish-lock.js';
 import {
+  ASK_AGAIN,
   canAutomaticallyPublish,
   candidateRevisionFailed,
   failedCandidateRevisionPrefix,
@@ -397,11 +398,7 @@ export async function applyReleaseCheck(
         return { publishResult: 'published', buildId, releaseId: nowLive.id };
       }
     }
-    if (
-      error instanceof ReleaseError &&
-      ['design_superseded', 'release_check_required', 'release_policy_changed'].includes(error.code)
-    )
-      return { publishResult: 'pending', buildId };
+    if (error instanceof ReleaseError && ASK_AGAIN.has(error.code)) return { publishResult: 'pending', buildId };
     if (error instanceof ReleaseError && error.code === 'release_check_failed')
       return rejectRelease(deps, runtime, game, build, { designRev });
     if (
