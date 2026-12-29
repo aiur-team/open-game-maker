@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/threejs-scene-setup/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/threejs-scene-setup/SKILL.md
+  modified: "true"
 name: threejs-scene-setup
 description: >
   Stand up a three.js scene: Vite imports and the three/addons path, the

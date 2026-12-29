@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/render-textures/SKILL.md
-modified: false
+metadata:
+  source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/render-textures/SKILL.md
+  modified: "false"
 name: render-textures
 description: "Use this skill when using RenderTexture or DynamicTexture in Phaser 4. Covers drawing game objects to textures, dynamic texture creation, snapshot/screenshot, stamps, and off-screen rendering. Triggers on: RenderTexture, DynamicTexture, snapshot, draw to texture, stamp."
 ---

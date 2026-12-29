@@ -1,9 +1,11 @@
 ---
 license: MIT
-source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba build-order/SKILL.md
-modified: false
+metadata:
+  source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba build-order/SKILL.md
+  modified: "false"
 name: build-order
-description: Use for '/build-order', "break this into tickets", "make a build order", "decompose this feature", or when a plan (from ce-plan or research-spike) must become parallel, worker-ready tickets. Tool-agnostic: produces ticket contracts and a typed dependency graph leveled into waves with a critical path, validates it, and files it in whatever tracker the project uses. Tracker-specific skills (for example aiur-build for aiur) layer their features on top of this one.
+description: >-
+  Use for '/build-order', "break this into tickets", "make a build order", "decompose this feature", or when a plan (from ce-plan or research-spike) must become parallel, worker-ready tickets. Tool-agnostic: produces ticket contracts and a typed dependency graph leveled into waves with a critical path, validates it, and files it in whatever tracker the project uses. Tracker-specific skills (for example aiur-build for aiur) layer their features on top of this one.
 ---
 
 # Build order

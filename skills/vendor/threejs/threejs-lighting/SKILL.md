@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-lighting/SKILL.md
-modified: false
+metadata:
+  source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-lighting/SKILL.md
+  modified: "false"
 name: threejs-lighting
 description: "Light types and physical units, shadow maps, HDR environment lighting, light probes, and lighting performance, on WebGL or with WebGPU and TSL. Use when adding or tuning lights, fixing shadow acne, setting up image-based lighting, or dimming an environment map."
 ---

@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: anthropics/claude-plugins-official@30202c767cfaf325212b3921ab484f83adaec850 plugins/frontend-design/skills/frontend-design/SKILL.md
-modified: true
+metadata:
+  source: anthropics/claude-plugins-official@30202c767cfaf325212b3921ab484f83adaec850 plugins/frontend-design/skills/frontend-design/SKILL.md
+  modified: "true"
 name: frontend-design
 description: Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.
 ---

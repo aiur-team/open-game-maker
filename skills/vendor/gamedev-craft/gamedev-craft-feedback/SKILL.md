@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-feedback/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-feedback/SKILL.md
+  modified: "false"
 name: gamedev-craft-feedback
 description: "Design game hit feedback, low-resource warnings, attention cues and reduced-effects behavior. Use for late alarms, flicker, sensory overload or unclear consequences."
 ---

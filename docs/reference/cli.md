@@ -926,7 +926,8 @@ and the vendored engine references under `.claude/skills/`. With no recorded set
 earlier stay ([order and clashes](../layers.md#core-instance-game)).
 Workspace-only package metadata, TypeScript config, and skill tests stay in the platform repository. Relative links
 in `.codex/skills/` and `.agents/skills/` make the same skills discoverable to each worker; filesystems without symlink
-support receive copies and record `"linkMode": "copy"` in `skills.lock`.
+support receive copies and record `"linkMode": "copy"` in `skills.lock`. Claude Code reads `.claude/skills/` and Codex
+`.agents/skills/`; Codex also reads `.codex/skills/` in a project it trusts, and lists each skill once.
 
 The command preserves an installed file whose hash no longer matches the previous lock. Use `--check` to report any
 missing, outdated, or locally edited file without writing; it exits 1 when drift exists. `--force` refreshes locally

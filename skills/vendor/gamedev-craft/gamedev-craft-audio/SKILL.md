@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-audio/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-audio/SKILL.md
+  modified: "false"
 name: gamedev-craft-audio
 description: "Design a game mix, choose music, distinguish warning and reward sounds, or check audio attribution and streamer credits."
 ---
