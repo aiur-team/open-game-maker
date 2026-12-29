@@ -99,6 +99,7 @@ describe('provider readings with the usage watch', () => {
     const readings = hostProviderReadings({
       aiur,
       voiceEnvFile: join(tmpdir(), 'no-such-voice.env'),
+      openRouterEnvFile: join(tmpdir(), 'no-such-openrouter.env'),
       falLedger: ledger(),
       usageWatch: stateFile(state),
       fetcher,
@@ -125,6 +126,7 @@ describe('provider readings with the usage watch', () => {
     const readings = hostProviderReadings({
       aiur,
       voiceEnvFile: join(tmpdir(), 'no-such-voice.env'),
+      openRouterEnvFile: join(tmpdir(), 'no-such-openrouter.env'),
       falLedger: ledger(),
       usageWatch: stateFile({ 'login-a': state['login-a'] }),
       fetcher: vi.fn<typeof fetch>(),
@@ -141,6 +143,7 @@ describe('provider readings with the usage watch', () => {
     const readings = hostProviderReadings({
       aiur,
       voiceEnvFile: join(tmpdir(), 'no-such-voice.env'),
+      openRouterEnvFile: join(tmpdir(), 'no-such-openrouter.env'),
       falLedger: ledger(),
       usageWatch: join(tmpdir(), 'no-such-usage-watch.json'),
       fetcher,

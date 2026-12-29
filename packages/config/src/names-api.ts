@@ -101,4 +101,10 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: "studio: the games Worker, which serves the pictures and trailers of the games list (unset: this host's games origin)",
   },
+  {
+    name: 'OGM_NEW_GAME_OWN_REPOSITORY',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'New Game makes a private repository for each new game (default false: a folder in the instance repository)',
+  },
 ];

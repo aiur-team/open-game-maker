@@ -5,6 +5,7 @@ import { identityEnvSpec, validateIdentityEnv } from './identity-env.js';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
+import { newGameEnvSpec } from './new-game-env.js';
 import { roomsEnvSpec } from './rooms-env.js';
 
 const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -45,9 +46,7 @@ export const apiEnvSpec = {
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_COMMIT_INTERNAL_URL: { kind: 'url' },
   OGM_COMMIT_SERVICE_TOKEN: { kind: 'secret' },
-  OGM_GAME_TEMPLATE_REF: { kind: 'string', default: 'game-2d@1' },
-  // The one implementation repository this instance keeps its games in, as `owner/repository`.
-  OGM_INSTANCE_REPO: { kind: 'string' },
+  ...newGameEnvSpec,
   OGM_QA_AIUR_RELEASE_DIR: { kind: 'path', required: false },
   OGM_INSTANCE_OWNER_ID: { kind: 'string', required: false },
   OGM_BUILDER_BOT_TOKEN: { kind: 'secret' },
@@ -60,8 +59,8 @@ export const apiEnvSpec = {
   OGM_FAL_LEDGER: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'fal-ledger.json') },
   // One line per production Netlify deploy, appended by apps/web/tools/deploy.sh; Energy counts its credits.
   OGM_NETLIFY_DEPLOY_LOG: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'netlify-deploys.log') },
-  // The voice host's env file; Energy reads its ElevenLabs key to show the character quota.
   OGM_VOICE_ENV_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'voice-host.env') },
+  OGM_OPENROUTER_ENV_FILE: { kind: 'path', default: join(homedir(), '.aiur', '.env') },
   OGM_VAPID_SUBJECT: { kind: 'string' },
   OGM_VOICE_TOKEN_SECRET: { kind: 'secret', required: false },
   OGM_VOICE_WS_URL: { kind: 'string', required: false },

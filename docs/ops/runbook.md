@@ -1084,19 +1084,21 @@ are separate settings. The result shows the game link and the saved daemon detai
 Use **Admin → Mail** to read outbox messages visible to your account. **Unopened** filters the list. Open a message
 to read its recipient, sent and opened times, and body. **Mark opened** updates its status.
 
-## Check interim weekly limits on prod
+## Check the weekly new-game limit on prod
 
-Admin > Users sets each account’s weekly new-game and edit limits; a blank limit is unlimited. Defaults are two new
-games and twenty edits per week, with admins unlimited unless explicitly configured. The reset is Monday in the configured
-reset zone. Explicit daily and overall build-budget caps still apply; scope starts are limited separately to ten per hour.
-Settings shows reported coding-provider windows as Minerals and paid-API readings as Gas; estimates are labelled.
-Actual paid spend remains unknown when the upstream data cannot distinguish billed API use from subscriptions.
+Admin > Users sets each account’s weekly new-game limit; a blank limit is unlimited. The default is two new games per
+week, with admins unlimited unless explicitly configured. Edits have no weekly limit: only Minerals and Gas limit them.
+The reset is Monday in the configured reset zone. Explicit daily and overall build-budget caps still apply; scope starts
+are limited separately to ten per hour. Settings shows Minerals (reported coding-provider windows) and Gas (paid-API
+readings) as one meter, halfway between the two shares left; estimates are labelled. Admins also see Gas and OpenRouter
+in dollars. OpenRouter is read with the `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` when aiur reports nothing.
 The API checks resource readings every minute and emails allowed administrators and configured maintainers at 95% use,
 once per resource and reset period; unavailable or stale readings do not trigger mail.
 
-`ops/bin/qa-energy-budget` signs the dedicated creator in afresh and sets the dedicated QA account's weekly limits to zero and verifies the draft, job and report routes return the personal interim-limit
-refusal and reset. Its fence prevents dispatch even if a limit check fails. The command restores the prior QA budget and
-removes its probe report. If the command is interrupted, run `ops/bin/qa-energy-budget --recover` before the next check.
+`ops/bin/qa-energy-budget` signs the dedicated creator in afresh, sets the dedicated QA account's weekly new games to zero
+and verifies the draft and job routes return the personal weekly-limit refusal and reset. Its fence prevents dispatch even
+if a limit check fails. The command restores the prior QA budget. If the command is interrupted, run
+`ops/bin/qa-energy-budget --recover` before the next check.
 
 ## Check the review deck on prod
 

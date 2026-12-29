@@ -15,7 +15,7 @@ import {
 import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import { findGame } from '../games/games.js';
-import { userHasOwnerRights } from '../games/review-admin.js';
+import { userMayEdit } from '../games/review-admin.js';
 import { findReport } from './store.js';
 
 // One message per report, even if approval or recovery is retried after a lost response.
@@ -32,7 +32,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
     if (
       report.approval !== null ||
       !job ||
-      !userHasOwnerRights(deps.db, game, report.reporterId) ||
+      !userMayEdit(deps.db, game, report.reporterId) ||
       job.creatorId !== report.reporterId ||
       job.gameId !== game.id ||
       job.kind !== 'feature' ||

@@ -114,7 +114,9 @@ it('exposes resource amounts and activity progress to assistive technology', () 
       <GlassActivityRow title="Forest road" detail="Placing trees" progress={55} state="work" status="Working" />
     </>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Minerals 62%, Gas 40%' }));
+  const resources = screen.getByRole('button', { name: 'Minerals 62%, Gas 40%' });
+  expect(resources).toHaveTextContent('mineralgas51');
+  fireEvent.click(resources);
   expect(open).toHaveBeenCalledOnce();
   expect(screen.getByRole('button', { name: '3 agents working' })).toBeVisible();
   expect(screen.getByRole('progressbar', { name: 'Forest road progress' })).toHaveAttribute('aria-valuenow', '55');
@@ -172,10 +174,12 @@ it('exposes resource meter details and toast status', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Forest road is ready');
 }, 30_000);
 
-it('shows an unknown resource reading as a dash, never as zero', () => {
+it('shows the known resource when the other is unknown, a dash when both are, and never zero', () => {
+  render(<GlassResourceChip minerals={null} gas={null} mineralIcon={<span />} gasIcon={<span />} />);
+  expect(screen.getByRole('button', { name: 'Minerals unknown, Gas unknown' })).toHaveTextContent('–');
   render(<GlassResourceChip minerals={null} gas={40} mineralIcon={<span />} gasIcon={<span />} />);
   const chip = screen.getByRole('button', { name: 'Minerals unknown, Gas 40%' });
-  expect(chip).toHaveTextContent('–40');
+  expect(chip).toHaveTextContent(/^40$/);
   expect(chip).not.toHaveClass('ogm-out');
 });
 

@@ -1,5 +1,6 @@
 """Exercise continuous soundtrack assembly and the discontinuity check with real FFmpeg renders."""
 import array
+import hashlib
 import json
 import math
 import shutil
@@ -22,6 +23,7 @@ class TrailerMusic(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="trailer-music-")
         cls.addClassCleanup(tmp.cleanup)
         cls.root = Path(tmp.name)
+        (cls.root / "gm.manifest.json").write_text("{}")
         for i, hue in enumerate((0, 120)):
             cls.ffmpeg("-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=2.1",
                        "-vf", f"hue=h={hue}", "-c:v", "libx264", f"take{i}.mp4")
@@ -100,14 +102,53 @@ class TrailerMusic(unittest.TestCase):
         self.ffmpeg("-i", picture, "-i", "score.wav", "-filter_complex",
                     "[1:a]atrim=duration=2,asplit[a][b];[a][b]concat=n=2:v=0:a=1[audio]",
                     "-map", "0:v", "-map", "[audio]", "-c:v", "copy", "-c:a", "aac", restarted)
-        segments = [{"source": "score.wav", "start": 0, "end": 2, "sourceStart": 0, "bpm": 120, "phraseBeats": 16},
-                    {"source": "score.wav", "start": 2, "end": 4, "sourceStart": 0, "bpm": 120, "phraseBeats": 16}]
+        song = hashlib.sha256((self.root / "score.wav").read_bytes()).hexdigest()
+        segments = [{"source": "score.wav", "sha256": song, "start": 0, "end": 2, "sourceStart": 0, "bpm": 120, "phraseBeats": 16},
+                    {"source": "score.wav", "sha256": song, "start": 2, "end": 4, "sourceStart": 0, "bpm": 120, "phraseBeats": 16}]
         restarted.with_suffix(".music.json").write_text(json.dumps(music_record(restarted, segments)))
         result = self.check(plan, restarted)
         samples = self.samples(restarted)
         self.assertGreater(self.amplitude(samples, 441, 3.1, 3.3), 0.08)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("music discontinuity", result.stderr)
+
+    def test_selfcheck_hears_a_restart_that_the_record_does_not_admit(self):
+        # a rising tone sounds like itself at one place only
+        self.ffmpeg("-f", "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*(300*t+60*t*t)):d=6", "rising.wav")
+        plan = self.plan([{"file": "rising.wav", "bpm": 120, "beats": 8}])
+        out = self.root / "honest.mp4"
+        assemble(plan, self.root, out)
+        self.assertEqual(self.check(plan, out).returncode, 0)
+        restarted = self.root / "unadmitted.mp4"
+        self.ffmpeg("-i", out, "-i", "rising.wav", "-filter_complex",
+                    "[1:a]atrim=duration=2,asplit[a][b];[a][b]concat=n=2:v=0:a=1[audio]",
+                    "-map", "0:v", "-map", "[audio]", "-c:v", "copy", "-c:a", "aac", restarted)
+        segments = json.loads(out.with_suffix(".music.json").read_text())["segments"]
+        restarted.with_suffix(".music.json").write_text(json.dumps(music_record(restarted, segments)))
+        result = self.check(plan, restarted)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"music discontinuity at (1\.9|2(\.1)?)s: ")
+
+    def test_only_a_complete_song_of_the_game_or_a_library_goes_under_the_picture(self):
+        clip = self.root / "clip.mp4"
+        self.ffmpeg("-i", "take0.mp4", "-i", "score.wav", "-c:v", "copy", "-c:a", "aac", clip)
+        self.ffmpeg("-i", "score.wav", "-t", 4, "exact.wav")
+        (self.root / "review").mkdir(exist_ok=True)
+        shutil.copy(self.root / "score.wav", self.root / "review" / "joined.wav")
+        out = self.root / "refused.mp4"
+        for file, reason in (("clip.mp4", "has a picture"), ("exact.wav", "finished soundtrack"),
+                             ("review/joined.wav", "not one of the game's songs")):
+            with self.subTest(file=file), self.assertRaisesRegex(CutError, reason):
+                assemble(self.plan([{"file": file, "bpm": 120, "beats": 8}]), self.root, out)
+        for file, reason in (("clip.mp4", "may carry the game's music"), ("score.wav", "as an effect")):
+            plan = self.plan()
+            plan["shots"][1]["cues"] = [{"t": 0, "file": file}]
+            with self.subTest(cue=file), self.assertRaisesRegex(CutError, reason):
+                assemble(plan, self.root, out)
+        library = [{"file": "review/joined.wav", "library": "example-pack", "bpm": 120, "beats": 8}]
+        assemble(self.plan(library), self.root, out)
+        self.assertEqual(json.loads(out.with_suffix(".music.json").read_text())["segments"][0]["library"],
+                         "example-pack")
 
     def test_planned_phrase_crossfade_plays_both_tracks_through_the_overlap(self):
         plan = self.plan([{"file": "score.wav", "bpm": 120, "beats": 4, "phrase_beats": 4},

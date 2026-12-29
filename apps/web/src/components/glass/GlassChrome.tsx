@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
+import { combinedPercent } from './combined-percent';
 import { Icon } from '../Icon';
 import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
@@ -50,12 +51,13 @@ export function GlassMenuItem({
 }
 
 type ResourceChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
-  /** Percent remaining; null when the reading is unknown (shown as a dash, never as zero). */
+  /** Percent remaining; null when the reading is unknown (left out of the figure, never counted as zero). */
   minerals: number | null;
   gas: number | null;
   mineralIcon: ReactNode;
   gasIcon: ReactNode;
 };
+/** Minerals and Gas as one combined figure (#4035); the border warns as soon as either of them runs low. */
 export function GlassResourceChip({
   minerals,
   gas,
@@ -85,11 +87,10 @@ export function GlassResourceChip({
         className,
       )}
     >
-      <span aria-hidden="true">{mineralIcon}</span>
-      <span>{min ?? '–'}</span>
-      <span className="ogm-resource-separator" aria-hidden="true" />
-      <span aria-hidden="true">{gasIcon}</span>
-      <span>{remainingGas ?? '–'}</span>
+      {/* A lone reading shows its own icon only, so it is not taken for both. */}
+      {(min !== null || remainingGas === null) && <span aria-hidden="true">{mineralIcon}</span>}
+      {(remainingGas !== null || min === null) && <span aria-hidden="true">{gasIcon}</span>}
+      <span>{combinedPercent(min, remainingGas) ?? '–'}</span>
     </button>
   );
 }

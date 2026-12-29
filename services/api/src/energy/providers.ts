@@ -5,6 +5,7 @@ import { CapacityViewSchema, type CapacityView } from '@ogm/aiur-client';
 
 import { safeMicro, usdToMicro } from '../budget/micro.js';
 import { falLedger, falPrice, MAX_USD, type FalCall } from './fal-calls.js';
+import { readOpenRouter, withOpenRouterKey } from './openrouter.js';
 
 // One provider reading (#1217). A share is null whenever it is unknown or stale: never 0, never 100.
 export type ProviderReading = {
@@ -50,6 +51,7 @@ export type ProviderReadingsDeps = {
   capacityFetcher?: (now: Date) => Promise<CapacityView | null>;
   // Read when a refresh runs, so a rotated key is picked up; null when there is none.
   elevenLabsKey: () => string | null;
+  openRouterKey?: () => string | null;
   falLedger: string;
   falCapUsd: number;
   fetcher?: typeof fetch;
@@ -126,7 +128,11 @@ async function readAll(
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   };
-  const [capacity, elevenLabs] = await Promise.all([capacityResult, readElevenLabs(deps.elevenLabsKey(), getJson)]);
+  const [capacity, elevenLabs, openRouter] = await Promise.all([
+    capacityResult,
+    readElevenLabs(deps.elevenLabsKey(), getJson),
+    readOpenRouter(deps.openRouterKey?.() ?? null, getJson),
+  ]);
   // Once capacity is available, it is authoritative for the coding sources. Preserve the old raw-meter path only
   // while the aiur deployment has not yet rolled out the capacity endpoint.
   let aiur: ProviderReading[];
@@ -148,7 +154,7 @@ async function readAll(
       )
     ).flat();
   }
-  return [...aiur, falReading(deps.falLedger, deps.falCapUsd, now), elevenLabs];
+  return [...withOpenRouterKey(aiur, openRouter), falReading(deps.falLedger, deps.falCapUsd, now), elevenLabs];
 }
 
 const unknownReading = (fields: Pick<ProviderReading, 'id' | 'label' | 'provider' | 'kind'>): ProviderReading => ({
@@ -452,19 +458,4 @@ export function elevenLabsReading(body: unknown, observedAt: string): ProviderRe
     capMicroUsd: null,
     amount: { unit: 'characters', used, limit },
   };
-}
-
-// The voice host's ElevenLabs key, read from its env file without sourcing it; never logged or sent to the client.
-export function envFileValue(file: string, name: string): string | null {
-  let text: string;
-  try {
-    text = readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^(?:export\s+)?([A-Z][A-Z0-9_]*)=(.*)$/.exec(line.trim());
-    if (match?.[1] === name) return match[2]!.replace(/^(["'])(.*)\1$/, '$2').trim() || null;
-  }
-  return null;
 }

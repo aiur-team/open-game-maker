@@ -59,8 +59,9 @@ export function estimate(
   const now = (deps.now ?? (() => new Date()))();
   const settings = getBudgetSettings(deps.db, deps.defaults);
   const balance = allowanceRemaining({ db: deps.db, userId: input.creatorId, now, defaults: deps.defaults }, settings);
-  const weekly = weeklyJobs(deps.db, input.creatorId, now, deps.defaults.resetZone);
-  const remaining = kind === 'new_game' || kind === 'scope' ? weekly.remaining.newGames : weekly.remaining.edits;
+  const startsGame = kind === 'new_game' || kind === 'scope';
+  const noGamesLeft =
+    startsGame && weeklyJobs(deps.db, input.creatorId, now, deps.defaults.resetZone).remaining.newGames === 0;
   const dailyLimitActive = deps.defaults.defaultAllowanceConfigured || hasExplicitAllowance(deps.db, input.creatorId);
   const overBalance = dailyLimitActive && row.p80MicroUsd > balance.remainingMicroUsd;
   let rangePercent: NonNullable<Estimate['allowance']>['rangePercent'] = null;
@@ -80,7 +81,7 @@ export function estimate(
     sizeClass,
     rangeMicroUsd: [row.p50MicroUsd, row.p80MicroUsd],
     confidence: confidenceFor(row.samples),
-    fits: remaining !== 0 && !overBalance,
+    fits: !noGamesLeft && !overBalance,
     allowance: {
       rangePercent,
       remainingPercent: dailyLimitActive ? remainingAllowancePercent(balance) : 0,

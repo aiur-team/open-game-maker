@@ -1536,7 +1536,7 @@ export function GameScreen({
   }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && hasOwnerRights(game.data, session.user?.id));
-  const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
+  const filesBugAsOwner = (ownsGame || canEdit) && room.snapshot?.role !== 'peer' && jobBranch === 'main';
   const creatorId = canCreate && verified && me.data?.platformRole !== 'qa' ? session?.user.id : undefined;
   const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
   const bugVersion =
@@ -1604,7 +1604,7 @@ export function GameScreen({
     [frameState, gameId, mode, runningBuildId],
   );
   const bugScope = JSON.stringify([gameId, session?.user?.id, session?.session?.id]);
-  const mayRepairBug = ownsGame && room.snapshot?.role !== 'peer';
+  const mayRepairBug = (ownsGame || canEdit) && room.snapshot?.role !== 'peer';
   const currentBugDetails = { gameId, scope: bugScope, branch, mayRepair: mayRepairBug, runningBuildId, readBugLog };
   const bugDetails = useRef(currentBugDetails);
   bugDetails.current = currentBugDetails;

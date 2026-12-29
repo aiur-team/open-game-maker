@@ -27,7 +27,6 @@ createServer((req, res) => {
     if (req.url === '/internal/qa/energy-budget') return res.end(JSON.stringify({ active: { id } }));
     if (req.headers.cookie !== 'qa=test-cookie') { res.statusCode = 401; return res.end('{}'); }
     if (req.url === '/api/v1/game-drafts' && mode === 'fail') { res.statusCode = 409; return res.end('{}'); }
-    if (req.url === '/api/v1/reports') { res.statusCode = 201; return res.end(JSON.stringify({ pendingBudget: true, budgetReason: 'weekly_user', resetsAt: '2026-11-30T08:00:00Z' })); }
     res.statusCode = 402;
     res.end(JSON.stringify({ reason: 'weekly_user', window: 'week', resetsAt: '2026-11-30T08:00:00Z' }));
   });
@@ -62,7 +61,6 @@ assert_not_grep 'POST /internal/qa/session' "$scratch/requests"
 assert_grep '--email override@example.test' "$scratch/session-args"
 assert_grep 'POST /api/v1/game-drafts' "$scratch/requests"
 assert_grep 'POST /api/v1/jobs' "$scratch/requests"
-assert_grep 'POST /api/v1/reports' "$scratch/requests"
 assert_grep 'POST /internal/qa/energy-budget/end' "$scratch/requests"
 # Without an override the session picks the fixed account: a retired address in qa.env is not passed back to it.
 env -u OGM_QA_EMAIL "$repo/ops/bin/qa-energy-budget" > /dev/null

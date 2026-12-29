@@ -38,6 +38,7 @@ export const PROGRESS_COLLECTION: Collection = {
           <GlassProgress label="Done" value={100} tone="done" />
           <GlassProgress label="Waiting" value={0} tone="waiting" />
           <GlassProgress label="Needs you" value={35} tone="you" />
+          <GlassProgress label="Minerals and Gas" value={40} tone="combined" />
         </div>
       ),
     },
@@ -149,7 +150,7 @@ export const PROGRESS_COLLECTION: Collection = {
       id: 'glass-resources',
       name: 'GlassResourceChip + GlassResourceMeter',
       status: 'use',
-      rule: 'Minerals and Gas only.',
+      rule: 'Minerals and Gas only. The chip shows the two as one figure.',
       importLine: lib('GlassResourceChip', 'GlassResourceMeter'),
       exports: ['GlassResourceChip', 'GlassResourceMeter'],
       material: 'glass',

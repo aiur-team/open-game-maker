@@ -260,6 +260,8 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
   const slug = game.slug;
   if (slug === null) throw new HttpError(409, 'game_slug_missing');
 
+  // QA cleans up test games by their folder, and no repository can be deleted, so those stay in the shared one.
+  const ownRepository = deps.config.newGameOwnRepository === true && !game.test;
   provisioningGames.set(game.id, (provisioningGames.get(game.id) ?? 0) + 1);
   try {
     const repo = await provisioner.provision({
@@ -267,11 +269,18 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
       title: game.title,
       slug,
       visibility: game.repoVisibility,
+      ...(ownRepository ? { ownRepository } : {}),
     });
     try {
       deps.db
         .update(schema.games)
-        .set({ githubOwner: repo.owner, githubRepo: repo.repo, githubPath: repo.path, repoUrl: repo.url })
+        .set({
+          githubOwner: repo.owner,
+          githubRepo: repo.repo,
+          githubPath: repo.path,
+          repoUrl: repo.url,
+          ...(ownRepository ? { repoVisibility: 'private' as const } : {}),
+        })
         .where(eq(schema.games.id, game.id))
         .run();
     } catch (error) {
