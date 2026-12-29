@@ -153,6 +153,8 @@ export class InputHand {
     readonly page: Page,
     readonly plan: InputPlan,
     readonly touch: Touch | undefined,
+    /** The controller only in the app, never in the game's frame. */
+    readonly topOnly = false,
   ) {}
 
   /** Presses at a place of the page, as the browser delivers it: whatever covers the button gets the press instead. */
@@ -271,9 +273,15 @@ export class InputHand {
   }
 
   async pad(buttons: readonly HostButton[], axes: readonly number[] = [], ms = PRESS_MS): Promise<void> {
-    /* A browser shows the same controller to the app and to the game's frame, and the SDK drops what comes twice. */
-    const show = (state: Parameters<typeof exposeStandardPad>[0]) =>
-      Promise.all(this.page.frames().map((frame) => frame.evaluate(exposeStandardPad, state).catch(() => undefined)));
+    /* Chrome shows the same controller to the app and to the game's frame, and the SDK drops what comes twice. */
+    const show = (state: { buttons: number[]; axes: readonly number[] }) =>
+      Promise.all(
+        this.page
+          .frames()
+          .map((frame) =>
+            frame.evaluate(exposeStandardPad, { ...state, topOnly: this.topOnly }).catch(() => undefined),
+          ),
+      );
     await show({ buttons: buttons.map((name) => HOST_BUTTONS.indexOf(name)), axes });
     await this.page.waitForTimeout(ms);
     await show({ buttons: [], axes: [] });

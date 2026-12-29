@@ -10,7 +10,8 @@ the game's own page:
 | `touch-tablet-*`, `touch-phone-*` (1180x820 and 390x844, WebKit and Chromium) | A tap on the game's own start button starts it. A declared control set is on the screen in full. One of its controls changes the game. Where the game asks for text, a tap opens the keyboard.                                                                                                                                                                                                      |
 | `mouse`                                                                       | A click on the game's own start button starts it. The on-screen controls, which the app shows to a mouse after a press in the picture, are there in full, and one of them, held with the mouse, changes the game. A game that plays with the mouse itself (`"inputs": { "mouse": "game" }` or a pointer set) shows none to it: there the mouse, held in the game's picture, has to change the game. |
 | `keyboard`                                                                    | Keys alone start it and change the game.                                                                                                                                                                                                                                                                                                                                                            |
-| `controller`                                                                  | A controller, read by the app, starts it and changes the game.                                                                                                                                                                                                                                                                                                                                      |
+| `controller` | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it and changes the game. |
+| `controller-top` | The same, with the controller shown to the app only, as a browser that hides it from frames does. A game must not lose the app's copy of a press. |
 
 ```bash
 gm qa inputs <built game dir>                      # all of them, 5 to 15 minutes
@@ -18,8 +19,11 @@ gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pa
 ```
 
 Only play counts: a press in the app's own text box or menu, on the title, or on a screen that is not play (a pause menu,
-a bag, a result) proves nothing. When a round is over, the check starts the game again, from its title or from a fresh
-page. A round may be as short as four seconds; then one control has to answer in four rounds with at most one miss.
+a bag, a result) proves nothing. When a round is over, the check starts the game again: from its title or, when the start
+button is not on the screen, as for a player who never opened the game, since the app would bring the last round back. A
+round may be as short as four seconds; then one control has to answer in four rounds with at most one miss.
+
+A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing.
 
 Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
 core). `--out` holds a picture of the title, the
