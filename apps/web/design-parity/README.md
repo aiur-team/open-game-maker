@@ -8,6 +8,16 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
+Every address of the app is in `screens.json` once: as the `route` of a screen, under `waiting` with the boards it still
+has to be tied to, or under `none` with the reason it has no design. A test of the web app compares the three with the
+router, so a new page has to say which one it is. Move an address from `waiting` to `screens` with its fixture (in
+`packages/gm-cli/src/look/parity-app-everyday.ts`) and one part per thing a person would notice. One entry has one board,
+so a landscape or desktop board gets its own entry. A board is compared at the size it was drawn for.
+
+`known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
+difference (black where they are the same). It is the check's own sheet, `parity-<screen>-<size>.png`, saved as WebP.
+Remove it together with the screen's last `known` entry.
+
 The New Game entry uses the five pictures of the Genre step that [Kevin approved on 2026-12-21](https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7919635205),
 in `prototypes/ui/new-game/`. The board `NgGenre` is older.
 
@@ -59,8 +69,8 @@ line. `known` lists what main already differs in (`390x844 header`); those parts
 or its design is brought up to date, every other part must match. Take an entry out when it matches again, and never add
 one to get a change through: a new difference needs Kevin's words in a `Design exception:` line
 ([how](../../../skills/gm-core/references/design-port.md)). A new request the app makes on a captured screen needs a mock
-in `packages/gm-cli/src/look/parity-app-fixtures.ts`. The reports and comparison sheets are in the `app-design-parity`
-artifact. A screen that is not in `screens.json` has no design to match and is not looked at; pull requests that touch no
+in the fixtures beside `packages/gm-cli/src/look/parity-app-fixtures.ts`. The reports and comparison sheets are in the `app-design-parity`
+artifact. An address under `waiting` or `none` is not looked at; pull requests that touch no
 listed screen and no design skip the job. An entry with `picture` is compared with the pictures Kevin approved instead
 of a board.
 

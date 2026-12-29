@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import sharp from 'sharp';
 import { EXIT, type GmContext } from '../command.js';
 import { rejectSymlinkDirectories } from '../commands/capture/shell.js';
 import { appScreens, type AppScreen } from './app-screens.js';
@@ -11,6 +10,7 @@ import { buildFingerprint } from './parity-build.js';
 import { designFile, designPath, designUrl, serveDesign } from './parity-design.js';
 import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
+import { paritySheet } from './parity-app-sheet.js';
 import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 import { image } from './score.js';
@@ -139,17 +139,7 @@ export async function appParity(
           for (const error of actual.errors) errors.add(error);
           const [a, b] = await Promise.all([image(mock.image), image(actual.image)]);
           const sheet = `parity-${screen}-${width}x${height}.png`;
-          const labels = Buffer.from(
-            `<svg width="${width * 2}" height="30"><rect width="100%" height="100%" fill="#111"/><g fill="white" font-family="sans-serif" font-size="16"><text x="8" y="21">Design</text><text x="${width + 8}" y="21">App</text></g></svg>`,
-          );
-          await sharp({ create: { width: width * 2, height: height + 30, channels: 3, background: '#000' } })
-            .composite([
-              { input: labels, left: 0, top: 0 },
-              { input: mock.image, left: 0, top: 30 },
-              { input: actual.image, left: width, top: 30 },
-            ])
-            .png()
-            .toFile(join(stage, sheet));
+          writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
             ...scoreParityFrame(mock.parts, entry.picture ? mock.parts : actual.parts, a, b),
             sheet,

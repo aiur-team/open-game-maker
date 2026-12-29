@@ -607,7 +607,7 @@ it.skipIf(!cleanHead(realRoot))(
         frames: [{ width: 390, parts: { actions: { pass: true } }, sheet: 'parity-new-game-logo-390x844.png' }],
       });
       await expect(sharp(join(out, 'new-game-logo', report.frames[0].sheet)).metadata()).resolves.toMatchObject({
-        width: 780,
+        width: 1170,
         height: 874,
       });
     } finally {

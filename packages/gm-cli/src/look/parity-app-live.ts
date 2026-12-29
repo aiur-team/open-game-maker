@@ -15,7 +15,8 @@ import {
   unsupportedFonts,
   unsupportedGoogleFonts,
 } from './parity-design.js';
-import { appMocks, arriveAt, fixtureHead, mockJson } from './parity-app-fixtures.js';
+import { blobType } from './parity-design-blobs.js';
+import { appMocks, arriveAt, fixtureFrame, fixtureHead, mockJson } from './parity-app-fixtures.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -36,7 +37,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** A cancelled GET is harmless only when that exact request later completes successfully. */
-export function trackAppRequests(page: Page, errors: Set<string>): () => void {
+export function trackAppRequests(page: Page, errors: Set<string>, frame?: string): () => void {
   const cancelled = new Map<string, { path: string; order: number }>();
   const completed = new Map<string, number>();
   const order = new WeakMap<object, number>();
@@ -48,6 +49,8 @@ export function trackAppRequests(page: Page, errors: Set<string>): () => void {
   });
   page.on('requestfailed', (request) => {
     const path = new URL(request.url()).pathname;
+    // The app may drop the stand-in game's frame and make a new one.
+    if (frame && path.startsWith('/frame-bootstrap/')) return;
     if (
       path.startsWith('/api/') &&
       request.method() === 'GET' &&
@@ -86,7 +89,8 @@ export async function serveApp(
     try {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
       let file: string;
-      if (/^\/apps\/web\/design-parity\/(fonts|new-game-logo)\//.test(pathname)) file = designFile(root, pathname);
+      if (/^\/(?:apps\/web\/design-parity\/(?:fonts|new-game-logo)|_blob)\//.test(pathname))
+        file = designFile(root, pathname);
       else {
         const requested = pathname === routePath || pathname === '/' ? '/index.html' : pathname;
         file = realpathSync(join(base, requested));
@@ -102,7 +106,7 @@ export async function serveApp(
         response.writeHead(200, { 'content-type': 'text/html' }).end(html);
         return;
       }
-      response.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream' });
+      response.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] ?? blobType(file) });
       pipeline(createReadStream(file), response, () => {});
     } catch {
       response.writeHead(404).end();
@@ -151,6 +155,11 @@ export async function captureApp(
         await route.fulfill({ status: 302, headers: { location: new URL(FONT_STYLESHEET, url).href } });
         return;
       }
+      const frame = fixtureFrame(fixture);
+      if (frame && target.pathname.startsWith('/frame-bootstrap/')) {
+        await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
+        return;
+      }
       if (target.origin !== new URL(url).origin) {
         errors.add('external app resource blocked');
         await route.abort();
@@ -181,7 +190,7 @@ export async function captureApp(
     });
     const page = await context.newPage();
     const pending: Promise<void>[] = [];
-    const finishRequests = trackAppRequests(page, errors);
+    const finishRequests = trackAppRequests(page, errors, fixtureFrame(fixture));
     page.on('pageerror', (error) => errors.add(`app error: ${error.message}`));
     page.on('response', (response) => {
       if (response.status() >= 400)

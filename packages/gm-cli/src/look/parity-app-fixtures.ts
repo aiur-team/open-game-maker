@@ -1,8 +1,12 @@
 import { openTaskMessages } from '../qa-review-checks.js';
-import { LOGO_FIXTURES } from './parity-app-logo.js';
+import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
+import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
+
+const FIXTURES: Record<string, AppFixture> = { ...LOGO_FIXTURES, ...EVERYDAY_FIXTURES };
+const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
 /** GET responses (or `POST <path>`) every closed app fixture serves: a signed-in creator with nothing in flight. */
 const BASE_MOCKS: Record<string, unknown> = {
@@ -36,10 +40,10 @@ const BASE_MOCKS: Record<string, unknown> = {
 
 export function appMocks(fixture: string): Record<string, unknown> {
   if (fixture === 'new-game') return BASE_MOCKS;
-  const logo = Object.hasOwn(LOGO_FIXTURES, fixture) ? LOGO_FIXTURES[fixture]! : undefined;
-  if (logo) {
-    const posts = Object.entries(logo.post).map(([path, mock]) => [`POST ${path}`, mock]);
-    return { ...BASE_MOCKS, ...logo.get, ...Object.fromEntries(posts) };
+  const own = fixtureOf(fixture);
+  if (own) {
+    const posts = Object.entries(own.post).map(([path, mock]) => [`POST ${path}`, mock]);
+    return { ...BASE_MOCKS, ...own.get, ...Object.fromEntries(posts) };
   }
   if (fixture === 'ticket-chat') return { ...BASE_MOCKS, ...TICKET_CHAT_MOCKS };
   throw new Error(`unknown app capture fixture: ${fixture}`);
@@ -140,12 +144,14 @@ export function mockJson(mock: unknown, request: { postDataJSON(): unknown }): u
 
 /** The element that shows the fixture's route has rendered. */
 export function fixtureHead(fixture: string): string {
-  if (Object.hasOwn(LOGO_FIXTURES, fixture)) return LOGO_FIXTURES[fixture]!.head;
-  return fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]';
+  return fixtureOf(fixture)?.head ?? (fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]');
 }
+
+/** What the game's frame shows; a screen without a game asks for none. */
+export const fixtureFrame = (fixture: string): string | undefined => fixtureOf(fixture)?.frame;
 
 /** The steps from the loaded route to the board's state. */
 export async function arriveAt(fixture: string, page: Page): Promise<void> {
   if (fixture === 'ticket-chat') await openTicketChat(page);
-  if (Object.hasOwn(LOGO_FIXTURES, fixture)) await LOGO_FIXTURES[fixture]!.arrive(page);
+  await fixtureOf(fixture)?.arrive(page);
 }
