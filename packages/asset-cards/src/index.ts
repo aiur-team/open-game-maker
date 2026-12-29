@@ -193,6 +193,7 @@ export {
   MAX_LIBRARY_INVENTORY_BYTES,
   createLibraryInventory,
   parseLibraryInventory,
+  uncoveredPacks,
   verifyLibraryInventory,
   isInventoryHostVerification,
   inventoryMatches,

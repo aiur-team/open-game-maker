@@ -6,11 +6,12 @@ import {
   inventorySources,
   isInventoryHostVerification,
   parseLibraryInventory,
+  uncoveredPacks,
   type InventoryHostVerification,
 } from '@ogm/asset-cards';
 import type { AssetsLock } from '@ogm/contracts';
 
-import { derivativeFailures, type DerivativeSource } from './derivative-rights.js';
+import { derivativeFailures, derivativeSourceIds, type DerivativeSource } from './derivative-rights.js';
 
 /** A scaffold must carry the same offline evidence that its build and release checks consume. */
 export function checkedStandaloneInventory(
@@ -23,6 +24,11 @@ export function checkedStandaloneInventory(
   const inventory = parseLibraryInventory(text);
   if (!isInventoryHostVerification(hostVerification, inventory.sha256))
     throw new Error('host inventory verification is missing or does not match the snapshot');
+  const uncovered = uncoveredPacks(
+    inventory,
+    lock.assets.flatMap((entry) => [entry.id, ...derivativeSourceIds(entry)]),
+  );
+  if (uncovered.length) throw new Error(`asset inventory does not cover ${uncovered.join(', ')}`);
   const sources = inventorySources(inventory);
   if (inventoryHasPrivateData([...sources.values()]))
     throw new Error('asset inventory carries private source metadata');

@@ -4,10 +4,9 @@ import { copyFile, lstat, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
 import { derivativeFailures } from '@ogm/game-repo-template';
 
-import { checkedGameInventory } from '../../asset-inventory.js';
+import { checkedGameInventory, snapshotGameCheck } from '../../asset-inventory.js';
 import { assetFolders } from '../../asset-game-paths.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
@@ -228,6 +227,11 @@ async function applyPlans(cwd: string, lock: AssetsLock, plans: VendorPlan[]): P
     : { ...lock, assets: lock.assets.map((entry) => replacements.get(entry.id) ?? entry) };
 }
 
+function requireGameBudget(sizes: Iterable<number>): void {
+  if ([...sizes].reduce((sum, size) => sum + size, 0) > 64 * 1024 * 1024)
+    throw new UsageError('vendored game assets exceed 64 MiB in total', 'gm assets vendor <id>');
+}
+
 export const command: GmCommand = {
   name: 'assets vendor',
   summary: 'copy redistributable game-owned assets; library packs must stay on the host',
@@ -259,6 +263,7 @@ export const command: GmCommand = {
     if (wanted.size > 0) {
       try {
         const snapshot = new Map<string, number>();
+        const sizes = new Set<number>();
         for (const entry of lock.assets.filter(
           (asset) => entrySource(asset) === 'vendored' || ids.includes(asset.id),
         )) {
@@ -276,21 +281,21 @@ export const command: GmCommand = {
             if (size > 25 * 1024 * 1024) {
               throw new UsageError(`${file.path} exceeds 25 MiB`, `gm assets why ${entry.id}`);
             }
+            sizes.add(size);
             const path = entrySource(entry) === 'vendored' ? file.path : vendorPath(entry, file.path, prefix);
             if (path !== null) snapshot.set(path, size);
           }
         }
-        if ([...snapshot.values()].reduce((sum, size) => sum + size, 0) > 64 * 1024 * 1024) {
-          throw new UsageError('vendored game assets exceed 64 MiB in total', 'gm assets vendor <id>');
-        }
-        const { inventory } = await checkedGameInventory(metadata, ctx.assetsRoot);
-        const sources = inventorySources(inventory);
+        requireGameBudget(snapshot.values());
+        const checked = await checkedGameInventory(metadata, ctx.assetsRoot);
+        const search = { hashes: wanted, sizes: async () => sizes, entries: lock.assets };
+        const { sources, matches } = await snapshotGameCheck(checked, lock.assets, search);
         const proposed = lock.assets.map((entry) =>
           ids.includes(entry.id) ? { ...entry, source: 'vendored' as const } : entry,
         );
         const failure = derivativeFailures(proposed, [], sources)[0];
         if (failure) throw new UsageError(failure.detail, `gm assets why ${failure.entry.id}`);
-        for (const hash of inventoryMatches(inventory, wanted, lock.assets)) forbidden.add(hash);
+        for (const hash of matches) forbidden.add(hash);
       } catch (error) {
         if (error instanceof UsageError) throw error;
         throw new UsageError(
