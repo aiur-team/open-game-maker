@@ -37,6 +37,7 @@ export async function captureMock(
   if (entry.picture) return approvedPicture(root, entry.picture, width, height);
   return captureDesign(browser, design, width, height, clock, {
     fontStylesheet: FONT_STYLESHEET,
+    page: entry.page,
     parts: Object.fromEntries(Object.entries(entry.parts ?? {}).map(([name, part]) => [name, part.design])),
     strictResources: true,
     requiredFonts: entry.fonts,

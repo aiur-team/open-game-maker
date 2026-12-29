@@ -9,6 +9,7 @@ import { blobType, designPath, ignoredDesignResponse } from './parity-design-blo
 import { inlineCssImages } from './parity-inline-images.js';
 export { designPath };
 import type { Rect } from './score.js';
+import { showPage, type DesignOptions } from './parity-page.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -213,12 +214,7 @@ export async function captureDesign(
   width: number,
   height: number,
   clock = { time: Date.now(), ms: 0 },
-  options: {
-    fontStylesheet?: string;
-    parts?: Record<string, string>;
-    strictResources?: boolean;
-    requiredFonts?: string[];
-  } = {},
+  options: DesignOptions = {},
 ): Promise<{
   image: Buffer;
   game: Buffer;
@@ -326,6 +322,7 @@ export async function captureDesign(
       for (const error of await page.evaluate(inlineCssImages)) errors.add(`design ${error}`);
     if (clock.ms > 0) await page.clock.runFor(clock.ms);
     await page.evaluate(freezeAnimations, clock.ms);
+    await page.evaluate(showPage, options.page);
     if (options.parts) await page.evaluate(annotateParts, options.parts);
     const parts = await page.evaluate(designParts, undefined);
     const image = await page.screenshot();
