@@ -19,12 +19,14 @@ export type TicketJob = {
 };
 export type TicketJobResolver = (repo: string, identifier: string) => Promise<TicketJob | null>;
 export type RepoProvisioner = {
-  // A new game is a folder in the instance repository: `path` is `games/<slug>`.
+  // A new game is a folder in the instance repository: `path` is `games/<slug>`. With `ownRepository` it gets a private
+  // repository of its own and `path` is `''` (#4708).
   provision(game: {
     id: string;
     title: string;
     slug: string;
     visibility: 'public' | 'private';
+    ownRepository?: boolean;
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
 // A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.

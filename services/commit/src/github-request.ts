@@ -36,15 +36,13 @@ function headersOf(error: unknown): Record<string, string | undefined> {
   return typeof headers === 'object' && headers !== null ? (headers as Record<string, string | undefined>) : {};
 }
 
+export const NAME_TAKEN = 'repository name already exists';
+
 function messageOf(error: unknown): string {
-  if (
-    statusOf(error) === 422 &&
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    /fast.?forward|reference update failed/iu.test(String(error.message))
-  )
-    return 'reference update failed';
+  if (statusOf(error) === 422 && typeof error === 'object' && error !== null && 'message' in error) {
+    if (/fast.?forward|reference update failed/iu.test(String(error.message))) return 'reference update failed';
+    if (/name already exists on this account/iu.test(String(error.message))) return NAME_TAKEN;
+  }
   return 'github request failed';
 }
 

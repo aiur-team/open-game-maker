@@ -190,7 +190,10 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
         at: (dependencies.now ?? (() => new Date()))().toISOString(),
         op: parsed.data.kind,
         gameId: gameIdOf(parsed.data),
-        repo: await repoNameFor(parsed.data, operationContext).catch(() => 'unresolved'),
+        repo:
+          result?.ok === true && result.repository
+            ? `${result.repository.owner}/${result.repository.name}`
+            : await repoNameFor(parsed.data, operationContext).catch(() => 'unresolved'),
         result: failure === undefined ? (result?.ok === true ? 'allowed' : 'refused') : 'error',
         ...(result?.ok === true ? { sha: result.sha } : {}),
         ...(result?.ok === false ? { verdict: result.verdict } : {}),

@@ -265,6 +265,18 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     doc: 'App OAuth client secret; proves which account controls an installation',
   },
+  {
+    name: 'OGM_REPOSITORY_CREATE_TOKEN',
+    unit: 'commit',
+    kind: 'secret',
+    doc: "a personal account's token that creates new games' repositories; unset for an organization",
+  },
+  {
+    name: 'OGM_NEW_GAME_OWN_REPOSITORY',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'New Game makes a private repository for each new game (default false: a folder in the instance repository)',
+  },
   { name: 'OGM_BACKUP_TARGET', unit: 'backup', kind: 'string', doc: 'ssh:<host>:<path> or local:<path>' },
   ...OGM_AUTH_ENV_NAMES,
   ...OGM_ASSET_ENV_NAMES,
