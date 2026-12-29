@@ -9,7 +9,8 @@ const BLOCK = 512;
 /** npm's and pnpm's fixed entry time, 1985-10-26T08:15:00Z. */
 const MTIME = 499_162_500;
 
-type Entry = { path: string; data: Uint8Array };
+export type ArchiveEntry = { path: string; data: Uint8Array };
+type Entry = ArchiveEntry;
 
 function text(block: Buffer, start: number, length: number): string {
   const field = block.subarray(start, start + length);
@@ -31,7 +32,7 @@ function paxPath(data: Buffer): string | undefined {
   return undefined;
 }
 
-function readTar(tar: Buffer): Entry[] {
+export function readTar(tar: Buffer): Entry[] {
   const entries: Entry[] = [];
   let path: string | undefined;
   for (let at = 0; at + BLOCK <= tar.length;) {
@@ -119,12 +120,19 @@ function binPaths(entries: Entry[]): Set<string> {
 }
 
 /**
- * Re-packs a gzipped package archive so the same files give the same bytes on every machine: entries sorted by path,
- * fixed owner and time, mode 0755 for bin files and 0644 for the rest, and a gzip stream from a pure-JS deflate (Node's bundled zlib may compress differently
- * per build and CPU) with mtime 0, no file name and the Unix OS byte.
+ * Re-packs a gzipped package archive so the same files give the same bytes on every machine.
  */
 export function deterministicTarball(gz: Uint8Array): Uint8Array {
-  const entries = readTar(gunzipSync(gz)).sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
+  return deterministicArchive(readTar(gunzipSync(gz)));
+}
+
+/**
+ * A gzipped package archive whose bytes follow from its files alone: entries sorted by path, fixed owner and time, mode
+ * 0755 for bin files and 0644 for the rest, and a gzip stream from a pure-JS deflate (Node's bundled zlib may compress
+ * differently per build and CPU) with mtime 0, no file name and the Unix OS byte.
+ */
+export function deterministicArchive(files: readonly ArchiveEntry[]): Uint8Array {
+  const entries = [...files].sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const duplicate = entries.find((entry, index) => index > 0 && entry.path === entries[index - 1]?.path);
   if (duplicate) throw new ReleaseError(`the packed archive holds ${duplicate.path} twice`);
   const bins = binPaths(entries);

@@ -15,8 +15,8 @@ const BLOBS = readFileSync(path('../references/examples/blobs-ladder.md'), 'utf8
 /* #660, Kevin 2026-11-08: every game is prototyped concepts → dioramas → clips → real gameplay → iterations, with a
    creator review at each stage, so no stage is judged against a target the kit was never checked to reach. */
 describe('check-ladder', () => {
-  it('passes the Blobs worked example', () => {
-    expect(checkLadder(BLOBS)).toEqual([]);
+  it('passes the Blobs worked example, also with a role:combat feature (#4684)', () => {
+    for (const plan of [BLOBS, BLOBS.replace('role:qa |', 'role:qa, role:combat |')]) expect(checkLadder(plan)).toEqual([]);
   });
 
   it('requires system ownership and a convergence prototype for each stream', () => {
@@ -108,11 +108,11 @@ describe('check-ladder', () => {
 
   it('fails a stage whose review Command or roles are changed or dropped', () => {
     const oldConceptReview = BLOBS.replace(
-      'pick or reject per concept (about ten options with images or audio)',
+      'pick or reject per concept (images or audio on every option; how many: gm-design-review)',
       'pick or reject per concept (A/B/C with images and audio)',
     );
     expect(checkLadder(oldConceptReview)).toContain(
-      '1. Concepts: Review line must read "Review: pick or reject per concept (about ten options with images or audio)"',
+      '1. Concepts: Review line must read "Review: pick or reject per concept (images or audio on every option; how many: gm-design-review)"',
     );
     const vague = BLOBS.replace('Review: pick per clip (phone-ready MP4)', 'Review: TBD');
     expect(checkLadder(vague)).toEqual([

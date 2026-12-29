@@ -56,7 +56,7 @@ export type SyncSkillPackResult = {
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_PACK = fileURLToPath(new URL('../../../../skills/', import.meta.url));
-const DEFAULT_TEMPLATES = fileURLToPath(new URL('../../../../templates/', import.meta.url));
+export const DEFAULT_TEMPLATES = fileURLToPath(new URL('../../../../templates/', import.meta.url));
 
 export function gmCliVersion(): string {
   const parsed = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')) as { version?: unknown };
