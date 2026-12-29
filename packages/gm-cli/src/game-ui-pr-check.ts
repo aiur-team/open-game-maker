@@ -5,6 +5,7 @@ import { markdownSection } from './decision-inventory.js';
 import { hasAddedRawHex, referencesLibrary } from './game-ui-analysis.js';
 import { isStandaloneGame, isUiDocumentPath } from './game-workspace.js';
 import { designGate } from './look/design-gate.js';
+import { labelsFor } from './skills/catalog.js';
 import { workRead } from './work-io.js';
 
 type Issue = { number: number; labels: { name: string }[]; body?: string | null };
@@ -67,7 +68,10 @@ export async function gameUiPrCheck(
 ): Promise<{ problems: string[]; warnings: string[] }> {
   const problems: string[] = [];
   const warnings: string[] = [];
-  const uiIssues = issues.filter((issue) => issue.labels.some((label) => label.name.toLowerCase() === 'role:ui'));
+  const namesOf = (issue: Issue) => issue.labels.map((label) => label.name.toLowerCase());
+  const uiIssues = issues
+    .map((issue) => ({ ...issue, labels: labelsFor(ctx.cwd, ctx.skillsDir, namesOf(issue)) }))
+    .filter((issue) => issue.labels.includes('role:ui'));
   if (!uiIssues.length) return { problems, warnings };
   const standalone = isStandaloneGame(ctx.cwd);
   const relevant = changed.filter((file) => isGameUiPath(file, standalone));
@@ -146,11 +150,7 @@ export async function gameUiPrCheck(
     if (!critique || /^(?:none|n\/?a|todo|tbd|pending|<.*>)\.?$/i.test(critique))
       problems.push('Add ## UI review with an Impeccable: critique notes line');
     for (const issue of uiIssues) {
-      const result = designGate(
-        ctx.cwd,
-        issue.labels.map((label) => label.name),
-        issue.body ?? '',
-      );
+      const result = designGate(ctx.cwd, issue.labels, issue.body ?? '');
       if (result.applies && !result.ok) problems.push(`#${issue.number}: ${result.reason}`);
       if (result.applies && result.ok) {
         const design = /^[ \t]*(?:[-*][ \t]*)?Design:[ \t]*(\S.*)$/im.exec(review)?.[1] ?? '';

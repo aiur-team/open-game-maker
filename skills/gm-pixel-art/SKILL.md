@@ -10,8 +10,8 @@ are. Packs come first and their conventions win over every rule here: the game's
 pack docs (Open-Games `docs/packs/<pack>.md`) say what its packs measure. This skill covers the laws, the plan,
 and the checks. Other skills own the tools:
 
-- sprite rules and frame timing: [pixel-standards.md](../gm-sprite-animation/references/pixel-standards.md) and
-  [gm-sprite-animation](../gm-sprite-animation/SKILL.md);
+- sprite rules and frame timing: [pixel-standards.md](../gm-sprite/references/pixel-standards.md) and
+  [gm-sprite](../gm-sprite/SKILL.md);
 - the crisp 3D-to-pixel finish C (hard shade bands, material lines, local rim): `pixel_finish_c.py` in
   [gm-sprite-forge](../gm-sprite-forge/SKILL.md). Use the newest reviewed finish iteration, not a fixed variant: far
   fewer black lines, never over faces, faces not grey, a fully automatic mask at any angle, judged like for like
@@ -32,7 +32,7 @@ build or mock reads wrong (run the checks, name the law it breaks); when briefin
    makes pixels of unequal size. *Broken:* a blurry upscale, mixels (a 2×2 sword on a 1× hero), edges that crawl
    as the camera moves.
 2. **Packs first; new art matches the pack.** Use a pack sheet, then a variant, then a clone render, and only then
-   generated or code-drawn art ([gm-sprite-animation](../gm-sprite-animation/SKILL.md), Pick the source). Measure
+   generated or code-drawn art ([gm-sprite](../gm-sprite/SKILL.md), Pick the source). Measure
    the pack's grid, cell size, colours, outline and alpha, and copy those. A pack's own repeats, outlines or palette
    beat the defaults below. *Why:* one game is one style. *Broken:* a sprite from another game: wrong pixel size,
    black outline next to a pack's darkened local rim, soft edges next to binary alpha.

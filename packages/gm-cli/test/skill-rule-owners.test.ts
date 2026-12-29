@@ -12,10 +12,12 @@ const read = (path: string) => readFileSync(`${SKILLS}${path}`, 'utf8').replace(
    owner page; the other pages link to it. */
 describe('check and plan rules with one owner', () => {
   it('A: the look loop decides when a round has stalled', () => {
-    expect(read('gm-dream-loop/SKILL.md')).toContain('return to the best checkpoint');
+    expect(read('gm-verify/dream-loop.md')).toContain('return to the best checkpoint');
     const gates = read('gm-verify/verification-gates.md');
     expect(gates).not.toContain('fail to beat the best score so far');
-    expect(read('gm-verify/close-the-gap.md')).toContain('when to change technique: `gm-dream-loop`');
+    expect(read('gm-verify/close-the-gap.md')).toContain(
+      'When a round counts as stalled and what to do then: [dream-loop.md](dream-loop.md), step 4',
+    );
   });
 
   it('B: play-check runs in the preview app, never the public one', () => {
@@ -37,9 +39,7 @@ describe('check and plan rules with one owner', () => {
   it('E: a HUD is role:ui and combat is role:combat', () => {
     const filing = read('gm-build-order/references/filing.md');
     expect(filing).toContain('a HUD ticket `role:ui`, a combat ticket `role:combat`');
-    const visual = /\| `role:visual` \|([^|]*)\|/.exec(read('gm-core/references/roles.md'))?.[1];
-    expect(visual).toBeDefined();
-    expect(visual).not.toMatch(/HUD|menus/);
+    expect(read('gm-core/references/roles.md').match(/\| `role:[a-z0-9-]+` \|[^|]*\bHUD\b/g)).toHaveLength(1);
   });
 
   it('F: gm-build-order is the build-order skill every planning page names', () => {

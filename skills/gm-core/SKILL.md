@@ -24,7 +24,7 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 **An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
 give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
-DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in [build-offline.md](references/build-offline.md).
+DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both say when to use [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in [build-offline.md](references/build-offline.md).
 
 ## Product guardrails
 Generic core, games supply data; stylised web games; nothing sexually explicit, ever; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
@@ -70,13 +70,13 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-improve-game | Making a playable game more satisfying, immersive or rewarding as a whole: play it, research, prototypes compared by playing, a build order. |
 | gm-build-order | Turning a plan, a research project or a list of improvements into ordered tickets: the method, aiur v1's planner, filing. |
 | gm-core | Starting or resuming any Game Maker build; installing or building in the network-off sandbox ([build-offline.md](references/build-offline.md)). Your ticket's `role:*` labels inlined the skills of the writer's hint (`references/roles.md`); this table is the one index of every skill: open any row when its step comes up, or find roles and skills with `gm skills search <words>`, `gm skills show <name>`. |
-| gm-assets | Selecting and recording assets for a game or scene. |
+| gm-assets | Selecting and recording assets for a game or scene; changing a pack adapter or proposing a promotion. |
 | gm-asset-showcase | Building or verifying a pre-rendered asset-set showcase for the style picker or a review reel. |
 | gm-map-inspiration | Building the first map, a level, dungeon, world layout, or terrain: search the map library first. |
 | gm-level-design | Designing, dressing, lighting or checking any setting, map, level, dungeon, town or arena (layout check, jump reach, generated levels, natural dressing). |
 | gm-asset-variants | Recolouring a model, attaching a prop to a rig joint, or making any variant of a library asset. |
 | gm-sprite-forge | `lane:clone`, sprites that must match a pack exactly, 3D-to-2D sheets, base bodies and gear layers. |
-| gm-sprite-animation | Any 2D sprite or animation: frame counts and timing, attacks and hit reactions on sprites, pixel standards, sheet export. |
+| gm-sprite | Any 2D sprite or animation: a new walking character from words, frame counts and timing, attacks and hit reactions on sprites, pixel standards, sheet export. |
 | gm-pixel-art | Pixel-art craft for any pixel scene, setting, screen or sprite: laws, plan and frame spec, light, ramps, depth planes, motion, look rounds. |
 | gm-trailer | Making or refreshing a game's gameplay trailer: inventory, shot list on the music, capture, self-check. Also a short title card, trailer beat or motion graphic rendered locally. |
 | gm-voiceover | Voice samples and lines: voice options, generation, captions. |
@@ -84,10 +84,9 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-vfx | Any visual effect, screen effect or post pass: fire, torch, cast, hit, aura; which SDK effect system to use. |
 | gm-performance | Frame rate, hitches, pools, quality tiers, warm-up, fixed step, physics (through walls, unstable stacks), iPhone Safari limits. |
 | gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work, and comparing a 3D asset to its reference before review. |
-| gm-dream-loop | Matching a game render to approved concept art. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-import-game | Bringing an existing game into OGM: research, first playable version, then one specialist per vertical (screen, controls, menus, online, saves, speed, …). |
-| gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
+| gm-verify | Checking behavior, visuals, accessibility, performance, or evidence; matching a render to approved concept art. |
 | gm-qa | QA-ing a build like a player: phone and desktop, journeys, every mode, a real Android phone, two-account matches, one input alone, the first download, and rerunning a red check on the last good build. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with; an audit of a whole game. |
 | gm-play | A play problem without a clear cause: from the player's words to the one skill. Skip it when the skill is clear. |
@@ -100,18 +99,15 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-audio | Music, sound effects, the mix and loudness, hit and combo sound recipes. |
 | gm-multiplayer-ready | Structuring player state or building multiplayer. |
 | gm-image-mock | Making any one generated image: broker, art brief, aspect sets, critique. |
-| gm-design-pixel-sprite | A new pixel-art character sheet with walk cycle from words, no pack to clone: one pipeline over gm-pixel-art, gm-sprite-animation and gm-sprite-forge. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
 | gm-bake-off | Any bake-off or multi-arm comparison: the arm record (model, labelled tools, time, tokens, cost), the budget and the one card (`gm bakeoff table`). |
 | gm-design-mock | `phase:mock`: what a mock round delivers, in what order, and its gates; writes the game's art direction. |
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |
-| gm-design-pixelart | A new pixel-art character sheet (4-direction walk) by image generation from a style master plus a pose-mannequin card; grid-exact extraction and a pilot gate. |
 | gm-tunables | The code contract for `src/tunables.ts`, editor categories, and arena placement and playtests. |
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
-| gm-pack-adapter | Changing shared pack code or proposing a promotion. |
 | vendor/phaser, vendor/threejs, vendor/gamedev | Engine reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
 
 ## Standing preferences

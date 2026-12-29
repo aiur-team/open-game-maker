@@ -43,4 +43,5 @@ check.
 
 Run `gm look profile` on measured circle and capsule control boxes, and declare each such control in
 `design/look-profiles.json` so `gm look check` gates the current sheet. A missing declaration is unchecked, never a
-profile pass; report other shapes unchecked by the profile. Scores, tiers and when to change technique: `gm-dream-loop`.
+profile pass; report other shapes unchecked by the profile. Scores and tiers:
+[dream-loop.md](dream-loop.md). When a round counts as stalled and what to do then: [dream-loop.md](dream-loop.md), step 4.

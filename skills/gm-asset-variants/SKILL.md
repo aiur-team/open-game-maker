@@ -63,13 +63,12 @@ The generation rules (authorised, broker only, `style-reference` pack refs, AI m
 owned by `gm-image-mock` (Generation); they win over the vendored Sprite Forge text, including its "a configured key is
 the owner's consent". For Sprite Forge specifically: write the prompt with `master_still.py prompt`, send it through the
 broker, then hand the image to the processing tools (`master_still.py pad|approve`, `assemble_frames.py`,
-`scale_frames.py`, `sheet_qc.py`, `palette_tool.py`, `export_engine.py`); never `route_media.py`, `master_still.py
-generate|edit` or `sprite_set.py run`. Video is never generated: on a clip the creator supplies, `video2dsprite` runs
-its one-clip pipeline without step 3 (Generate).
+`scale_frames.py`, `sheet_qc.py`, `palette_tool.py`, `export_engine.py`); never `master_still.py
+generate|edit`. Video is never generated.
 
-Sprite Forge tools (`generate2dsprite`, `generate2dmap`, `generate2dmedia`, `video2dsprite`) live under
-`.claude/skills/vendor/sprite-forge/<skill>/`; run them with `gm py --` where they say
-`python`. Which one to use for a 2D sprite or animation is in `gm-sprite-animation`; stacking and 3D-to-2D in
+Sprite Forge tools (`generate2dsprite`, `codeart2d`) live under `.claude/skills/vendor/sprite-forge/<skill>/`; run them
+with `gm py --` where they say `python`. Its three other skills (maps, a clip to frames, provider routing) are not in
+the pack until a ticket needs one: `vendor/sprite-forge/CHANGES.md` says how to bring one back. Which one to use for a 2D sprite or animation is in `gm-sprite`; stacking and 3D-to-2D in
 `gm-sprite-forge`. Model-kit pitfalls (shared colour maps, joints, merged materials): [gotchas.md](references/gotchas.md).
 
 ## Other skills and tools

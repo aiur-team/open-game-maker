@@ -23,7 +23,7 @@ import {
   type Pull,
   type Screen,
 } from '../../related-work.js';
-import { areasFor } from '../../skills/catalog.js';
+import { areasFor, labelsFor } from '../../skills/catalog.js';
 import { ticketFor } from '../../ticket.js';
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -131,8 +131,9 @@ function readScreens(file: string): Screen[] {
     }));
 }
 
-/** Roles whose tickets build UI and so get the game's UI library (core #1476). */
-const UI_ROLES = ['role:ui', 'role:design', 'role:visual'];
+/** UI work gets the game's UI library (core #1476), and so does look work that no role narrows down. */
+const usesUiLibrary = (labels: string[]): boolean =>
+  labels.includes('role:ui') || (labels.includes('area:look') && !labels.some((label) => label.startsWith('role:')));
 
 type UiLibrary = { pointer: string; gallery: string; sources: string[]; components: string[] };
 
@@ -251,6 +252,7 @@ async function collect(
 ): Promise<number> {
   const [target] = await api<RawIssue>(ctx, `repos/{owner}/{repo}/issues/${ticket}`, ISSUE);
   if (!target) throw new CommandError(`gh api found no issue #${ticket}`);
+  target.labels = labelsFor(ctx.cwd, ctx.skillsDir, target.labels);
   const slug = target.labels.find((label) => label.startsWith('game:'))?.slice('game:'.length);
   if (!slug) throw new UsageError(`#${ticket} has no game:<slug> label`, 'run gm context on a game ticket');
   const siblings = await api<Issue>(
@@ -258,6 +260,7 @@ async function collect(
     `repos/{owner}/{repo}/issues?labels=${encodeURIComponent(`game:${slug}`)}&state=all&per_page=100`,
     `.[] | select(.pull_request == null) | ${ISSUE}`,
   );
+  for (const issue of siblings) issue.labels = labelsFor(ctx.cwd, ctx.skillsDir, issue.labels);
   const ranked = candidates(target, siblings);
   const numbers = [target.number, ...ranked.slice(0, HISTORY_READS).map((c) => c.issue.number)];
   /* A sibling whose timeline cannot be read is left out; only the target and the sibling list are required. */
@@ -294,7 +297,7 @@ async function collect(
     limit: ctx.limit,
   });
 
-  const library = target.labels.some((label) => UI_ROLES.includes(label)) ? readUiLibrary(ctx, gameRoot, root) : null;
+  const library = usesUiLibrary(target.labels) ? readUiLibrary(ctx, gameRoot, root) : null;
   const uiReview = target.labels.includes('role:ui')
     ? [
         '## UI review',

@@ -22,7 +22,7 @@ export const STAGES = [
     review: '"Keep this diorama, or change one of these?" (diorama beside concept)',
     roles: 'role:3d, role:assets',
   },
-  { title: 'Rendered gameplay clips', review: 'pick per clip (phone-ready MP4)', roles: 'role:visual' },
+  { title: 'Rendered gameplay clips', review: 'pick per clip (phone-ready MP4)', roles: 'role:concept' },
   {
     title: 'Video to real gameplay',
     review: 'play-then-vote cards beside the approved clip',
@@ -69,7 +69,7 @@ function rows(section: Section): Row[] {
 
 const isPlaceholder = (cell: string): boolean => /^`?<[^>]*>`?$/.test(cell);
 const knownArea = /^area:(play|world|look|sound|plan|check)$/;
-const knownRoles = new Set(['visual', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui', 'combat']);
+const knownRoles = new Set(['concept', '3d', 'gameplay', 'audio', 'qa', 'multiplayer', 'game-design', 'assets', 'ui', 'combat']);
 
 /** Problems with a ladder plan; empty when it holds the five stages in order, each complete. */
 export function checkLadder(markdown: string): string[] {
@@ -116,9 +116,9 @@ export function checkLadder(markdown: string): string[] {
   const media = all.find((section) => section.heading === 'Game media');
   const mediaRows = media ? rows(media) : [];
   for (const [asset, roles] of [
-    ['Thumbnail', 'role:visual'],
-    ['Loading image', 'role:visual'],
-    ['Trailer', 'role:visual, role:audio'],
+    ['Thumbnail', 'role:concept'],
+    ['Loading image', 'role:concept'],
+    ['Trailer', 'role:concept, role:audio'],
   ] as const) {
     const matches = mediaRows.filter((row) => row.Asset === asset);
     if (matches.length !== 1) problems.push(`Game media: expected one ${asset} ticket`);

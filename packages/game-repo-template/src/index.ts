@@ -47,10 +47,14 @@ export {
 } from './roles.js';
 export {
   ALIASES_PATH,
+  currentLabels,
   currentSkills,
+  parseLabelAliases,
   parseSkillAliases,
+  readLabelAliases,
   readSkillAliases,
   skillAlias,
+  type LabelAliases,
   type SkillAlias,
   type SkillAliases,
 } from './skill-aliases.js';

@@ -154,8 +154,8 @@ export function answeredDecisions(comments: Comment[]): RelayedAnswer[] {
 export type Candidate = { issue: Issue; score: number };
 
 /**
- * First pass, before any timeline is read: score each sibling by shared `role:*` labels (3 each), a shared `feature:*`
- * label (1), and rare words shared in titles (double) and bodies (the ten rarest, half).
+ * First pass, before any timeline is read: score each sibling by shared `role:*` labels (3 each), a shared `area:*` or
+ * `feature:*` label (1), and rare words shared in titles (double) and bodies (the ten rarest, half).
  */
 export function candidates(target: Issue, siblings: Issue[]): Candidate[] {
   const text = (issue: Issue) => terms(`${issue.title}\n${issue.body}`);
@@ -168,7 +168,7 @@ export function candidates(target: Issue, siblings: Issue[]): Candidate[] {
     for (const label of issue.labels) {
       if (!target.labels.includes(label)) continue;
       if (label.startsWith('role:')) score += 3;
-      else if (label.startsWith('feature:')) score += 1;
+      else if (/^(?:area|feature):/.test(label)) score += 1;
     }
     const title = terms(issue.title);
     const body = terms(issue.body);
@@ -217,7 +217,7 @@ export function rank(input: RankInput): Related[] {
     ...(input.history.get(target.number)?.pulls ?? []).flatMap((pull) => pull.files),
     ...[...target.body.matchAll(/(?:^|[\s`(])((?:games|packages|src|docs|review)\/[\w./-]+)/g)].map((m) => m[1]!),
   ]);
-  const visual = target.labels.includes('role:visual');
+  const visual = target.labels.includes('area:look');
   /* Shared words between a decision or screen and the target, not counting the game's own name. One shared word is
      noise (core #2224 trial: "match", "action", "combat" pulled music picks into control and shield tickets). */
   const gameWords = terms(

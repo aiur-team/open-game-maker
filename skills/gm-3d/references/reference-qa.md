@@ -3,12 +3,12 @@
 Open after a model, rig, animation or look round, before it goes to review: compare it (in Blender and in the game) with
 its reference, and report ranked defects with evidence and a verdict: ship, ship with notes or no-ship.
 
-Adapted from `arjun988/blender-skills` QA Review, commit `904f095d8f36a6e72adaebb08d07f884a074743d` (MIT). Numeric
+Adapted from `arjun988/blender-skills` QA Review, commit `904f095d8f36a6e72adaebb08d07f884a074743d` (MIT, [licence](reference-qa.LICENSE.txt)). Numeric
 tolerances adapted from `majidmanzarpour/blender-game-skills` (blender-image-to-3d gates).
 
-This skill judges an asset against its reference. gm-verify decides whether a scene or game change is fit to show the
-creator, and gm-dream-loop iterates a whole render toward concept art. Run this one first, on the asset, and run
-gm-verify on the scene that uses it.
+gm-verify decides whether a scene or game change is fit to show the creator, and its
+[concept fidelity loop](../../gm-verify/dream-loop.md) brings a whole render to concept art. Check the asset here first,
+then run gm-verify on the scene that uses it.
 
 ## 1. Name the reference
 
@@ -24,10 +24,10 @@ Capture the same subject, pose, framing and game state as the reference.
 | View | When | How |
 |---|---|---|
 | Reference-matched view | always | the same camera angle and focal length or ortho scale as the reference, at gameplay size and at 2x |
-| Three-quarter view | always | Blender clay and material renders (gm-3d section 6) |
+| Three-quarter view | always | Blender clay and material renders (SKILL.md section 6) |
 | Orthographic front and side | proportions matter | ortho camera, with a scale bar from `check_glb.py --lineup` |
 | Wireframe | topology, LOD or budget in question | Blender wire overlay; show LOD0 and LOD1 side by side |
-| Extreme poses, clip strip | rigged or animated | gm-3d `references/rigging-animation.md`; a strip of each clip at the game camera |
+| Extreme poses, clip strip | rigged or animated | [rigging-animation.md](rigging-animation.md); a strip of each clip at the game camera |
 | In game | always, for a runtime asset | `gm run --frames 0,2,5 --out shots/` and `gm shot --sheet shots/` |
 
 Blender renders alone never pass a runtime asset: lighting, colour space and LOD differ in the engine. Record the
@@ -45,7 +45,7 @@ Blender MCP being installed.
   Key proportions (head-to-height, shoulder width, limb lengths) within 5% at blockout and 2% when finished.
 - **Sprite outputs of a 3D model** (the 3D→pixel pipeline): `gm py -- skills/gm-sprite-forge/scripts/score.py
   <original.png> <rebuild.png> [--cell N] --gates prop|character-64|character-128`, read as gm-sprite-forge describes.
-- **Round trip:** reimported clip names and lengths, bone count and height within 1% (gm-3d section 5).
+- **Round trip:** reimported clip names and lengths, bone count and height within 1% (SKILL.md section 5).
 
 A number never replaces looking. A screenshot review ends in a verdict, not a fidelity score.
 

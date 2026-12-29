@@ -16,7 +16,7 @@ and `gm verify scene` for a map. Then open what the change needs:
 
 | When | Open |
 | --- | --- |
-| a target image exists | [close-the-gap.md](close-the-gap.md) (inventory), then `gm-dream-loop` (scores) |
+| a target image exists | [close-the-gap.md](close-the-gap.md) (inventory), then [dream-loop.md](dream-loop.md) (scores) |
 | the change is playable | `gm-playtest` |
 | the build is hosted, or a journey is needed | `gm-qa` |
 | players touch it on a phone, or it has a text box | [a real Android phone](../gm-qa/references/android.md), always before it is done |

@@ -10,8 +10,7 @@ import {
   reviewerProblems,
 } from '../../related-work-check.js';
 import { matchesWorkTicket, pullFiles, readPrBody, workJsonLines as lines, workRead as invoke } from '../../work-io.js';
-import { rolesLineProblems } from '../../roles-line-check.js';
-import { rolesFor } from '../../skills/catalog.js';
+import { packRolesLineProblems } from '../../roles-line-check.js';
 import {
   hasLocalClosingRefs,
   linkedProofProblems,
@@ -149,7 +148,7 @@ export const command: GmCommand = {
         warnings.push(`Could not check related work: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    problems.push(...rolesLineProblems(body, rolesFor(root, ctx.skillsDir ?? null)));
+    problems.push(...packRolesLineProblems(body, root, ctx.skillsDir ?? null));
     if (ctx.json) ctx.out(JSON.stringify({ ok: problems.length === 0, problems, warnings }));
     else {
       problems.forEach(ctx.err);

@@ -66,7 +66,8 @@
     {
       "name": "controls layout",
       "words": ["d-pad", "stick", "which buttons", "on-screen buttons", "touch controls"],
-      "skill": "gm-controls",
+      "skill": "gm-input",
+      "page": "references/choose-layout.md",
       "heading": "One layout for the whole game"
     },
     {
@@ -119,8 +120,9 @@
     {
       "name": "encounter design",
       "words": ["boss", "fight", "enemy group", "weak point", "opening", "ambush"],
-      "skill": "gamedev-craft-encounters",
-      "heading": "Balance the opportunity to respond"
+      "skill": "gm-combat",
+      "page": "references/encounters.md",
+      "heading": "Is there an opening at all?"
     },
     {
       "name": "enemy pressure",
@@ -156,8 +158,9 @@
         "undo",
         "second chance"
       ],
-      "skill": "gamedev-craft-recovery",
-      "heading": "Recover from failure without losing the point"
+      "skill": "gm-progression",
+      "page": "references/recovery.md",
+      "heading": "Failure to the next decision"
     },
     {
       "name": "fairness",
@@ -169,14 +172,16 @@
     {
       "name": "first playable",
       "words": ["prototype", "demo", "vertical slice", "what to build first", "cut"],
-      "skill": "gamedev-craft-vertical-slice",
-      "heading": "Build a playable slice"
+      "skill": "gm-new-game",
+      "page": "references/prototype-ladder.md",
+      "heading": "4. Video to real gameplay"
     },
     {
       "name": "generated levels",
       "words": ["procedural", "roguelike", "random level", "seed", "generated map"],
-      "skill": "procedural-gen",
-      "heading": "Core workflow"
+      "skill": "gm-level-design",
+      "page": "references/procedural-layouts.md",
+      "heading": "Pick the method"
     },
     {
       "name": "guidance",
@@ -194,8 +199,9 @@
     {
       "name": "hints",
       "words": ["stuck", "help", "nudge", "tip", "clue for the player", "walkthrough"],
-      "skill": "gamedev-craft-onboarding",
-      "heading": "Decide when and how to help"
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "When a player still doesn't get it"
     },
     {
       "name": "hit feedback",
@@ -221,8 +227,9 @@
     {
       "name": "joining and leaving",
       "words": ["drop in", "drop out", "reconnect", "late join", "co-op session", "disconnect"],
-      "skill": "gamedev-craft-coop",
-      "heading": "Define the rejoin contract"
+      "skill": "gm-multiplayer-ready",
+      "page": "references/platform-rules.md",
+      "heading": "Multiplayer platform rules"
     },
     {
       "name": "jump feel",
@@ -241,8 +248,9 @@
     {
       "name": "loot and drops",
       "words": ["random loot", "treasure", "chest", "drop table", "rarity", "pity", "duplicates", "gear"],
-      "skill": "gamedev-craft-loot",
-      "heading": "Balance the rewards players actually use"
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Simulate the bad luck"
     },
     {
       "name": "low health",
@@ -384,21 +392,22 @@
     {
       "name": "tuning",
       "words": ["numbers", "sliders", "tweak", "values", "adjust"],
-      "skill": "gm-editor-tuning",
+      "skill": "gm-tunables",
       "page": "references/tune-by-outcome.md",
       "heading": "Tune by outcome"
     },
     {
       "name": "visual readability",
       "words": ["can't see", "cluttered", "too dark", "hard to read", "stands out"],
-      "skill": "gamedev-craft-visual-readability",
-      "heading": "Choose a treatment"
+      "skill": "gm-verify",
+      "heading": "Shipping gates"
     },
     {
       "name": "warnings and alerts",
       "words": ["alarm", "danger sign", "running low", "notice too late", "signal"],
-      "skill": "gamedev-craft-feedback",
-      "heading": "Make feedback match state"
+      "skill": "gm-game-feel",
+      "page": "references/feedback-tiers.md",
+      "heading": "Alarms and many hits at once"
     },
     {
       "name": "waves",

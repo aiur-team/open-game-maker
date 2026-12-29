@@ -16,7 +16,7 @@ describe('gm wrappers of the vendored tool sets', () => {
   it('gm-asset-variants names Sprite Forge and sends every image through the broker, keyless and rights-checked', () => {
     const variants = text('gm-asset-variants');
 
-    for (const tool of ['generate2dsprite', 'generate2dmap', 'video2dsprite', 'generate2dmedia']) {
+    for (const tool of ['generate2dsprite', 'codeart2d']) {
       expect(variants).toContain(`\`${tool}\``);
       expect(existsSync(join(skills, 'vendor/sprite-forge', tool, 'SKILL.md')), tool).toBe(true);
     }
@@ -31,19 +31,15 @@ describe('gm wrappers of the vendored tool sets', () => {
     const mock = text('gm-image-mock');
     expect(mock).toContain('any installed generation skill may run without asking');
     expect(mock).toContain('Never add or ask for a provider key (it counts as consent to spend)');
-    expect(variants).toContain('never `route_media.py`');
     expect(mock).toContain(
       '**Paid packs leave the host only as broker references** whose rights include `style-reference`',
     );
-    expect(variants).toContain('`master_still.py generate|edit` or `sprite_set.py run`. Video is never generated');
-    expect(variants).toContain(
-      'on a clip the creator supplies, `video2dsprite` runs its one-clip pipeline without step 3 (Generate)',
-    );
+    expect(variants).toContain('never `master_still.py generate|edit`. Video is never generated');
     expect(variants).toContain("a configured key is the owner's consent");
   });
 
-  it('the generating Sprite Forge skills point a worker who opens them directly at those rules', () => {
-    for (const tool of ['generate2dsprite', 'generate2dmap', 'generate2dmedia', 'video2dsprite']) {
+  it('the generating Sprite Forge skill points a worker who opens it directly at those rules', () => {
+    for (const tool of ['generate2dsprite']) {
       const body = readFileSync(join(skills, 'vendor/sprite-forge', tool, 'SKILL.md'), 'utf8').split('\n---\n')[1]!;
       expect(body.trimStart().replace(/\s+/g, ' '), tool).toMatch(
         /^> Game Maker: before generating anything, follow the Sprite Forge rules in `\.claude\/skills\/gm-asset-variants\/SKILL\.md` > \(images only through gm-image-mock's `request-mock\.py`, no provider key, no ask needed\); they win over this text\./,
@@ -63,16 +59,16 @@ describe('gm wrappers of the vendored tool sets', () => {
     expect(mock).toContain("Upstream's fal generation is not vendored");
   });
 
-  it('gm-ui-hud names frontend-design and keeps it behind the approved targets and prototype palette', () => {
+  it('gm-ui-hud names impeccable per step and keeps it behind the approved targets and prototype palette', () => {
     const hud = text('gm-ui-hud');
 
-    expect(hud).toContain('`.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`');
-    expect(existsSync(join(skills, 'vendor/frontend-design/frontend-design/SKILL.md'))).toBe(true);
-    expect(hud).toContain("the game's approved targets");
-    expect(hud).toContain("the app's prototype palette tokens win over their suggestions");
+    for (const step of ['craft-floor.md', '`detect`', '`critique`', '`polish`']) expect(hud).toContain(step);
+    expect(existsSync(join(skills, 'vendor/impeccable/impeccable/reference/craft-floor.md'))).toBe(true);
+    expect(hud).toContain("The game's approved targets");
+    expect(hud).toContain("the app's prototype palette tokens win over its suggestions");
   });
 
-  it('roles recommend Sprite Forge, video-to-game and frontend-design on the roles the ticket names', () => {
+  it('roles recommend Sprite Forge and video-to-game on the roles the ticket names', () => {
     const roles = readFileSync(join(skills, 'gm-core/references/roles.md'), 'utf8');
     const section = (role: string) => {
       const start = roles.indexOf(`### ${role}\n`);
@@ -81,18 +77,10 @@ describe('gm wrappers of the vendored tool sets', () => {
       return roles.slice(start, next === -1 ? undefined : next);
     };
     const expected: Record<string, string[]> = {
-      'role:assets': [
-        'sprite-forge/generate2dsprite/SKILL.md',
-        'sprite-forge/generate2dmap/SKILL.md',
-        'sprite-forge/video2dsprite/SKILL.md',
-      ],
-      'role:visual': [
-        'sprite-forge/generate2dsprite/SKILL.md',
-        'video-to-game/references/study-the-video.md',
-        'frontend-design/frontend-design/SKILL.md',
-      ],
+      'role:assets': ['sprite-forge/generate2dsprite/SKILL.md'],
+      'role:concept': ['video-to-game/references/study-the-video.md'],
       'role:game-design': ['video-to-game/references/study-the-video.md'],
-      'role:sprite': ['sprite-forge/generate2dsprite/SKILL.md', 'sprite-forge/video2dsprite/SKILL.md'],
+      'role:sprite': ['sprite-forge/generate2dsprite/SKILL.md'],
     };
     for (const [role, paths] of Object.entries(expected)) {
       for (const path of paths) {

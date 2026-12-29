@@ -639,7 +639,7 @@
       "family": 2,
       "game": "Gorogoa",
       "source": "https://gameranx.com/features/id/133341/article/gorogoa-walkthrough-chapter-1-bowl-complete-puzzle-guide/",
-      "roles": ["role:gameplay", "role:visual"],
+      "roles": ["role:gameplay", "role:concept"],
       "tags": ["Puzzle & pattern", "Narrative & choice"],
       "line": "Move and stack picture panels until their scenes join into a path."
     },
@@ -4599,7 +4599,7 @@
       "family": 10,
       "game": "Black & White",
       "source": "https://compendium.tallmove.com/mechanics/morality-systems",
-      "roles": ["role:game-design", "role:setting", "role:visual"],
+      "roles": ["role:game-design", "role:setting", "role:concept"],
       "tags": ["Progression & capability", "meaningful choice", "environmental storytelling"],
       "line": "Rule kindly or cruelly and watch the land change to match."
     },
@@ -4619,7 +4619,7 @@
       "family": 10,
       "game": "Fable",
       "source": "https://compendium.tallmove.com/mechanics/morality-systems",
-      "roles": ["role:game-design", "role:visual", "role:3d"],
+      "roles": ["role:game-design", "role:concept", "role:3d"],
       "tags": ["Progression & capability", "meaningful choice"],
       "line": "Behave well or badly and see it in how your character looks."
     },

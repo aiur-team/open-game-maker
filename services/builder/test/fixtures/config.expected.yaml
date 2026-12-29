@@ -124,31 +124,14 @@ agent:
       role:assets:
         - gm-core
         - gm-verify
+        - gm-assets
         - gm-asset-variants
-        - gm-pack-adapter
-        - gm-asset-showcase
-        - gm-dream-loop
-      role:visual:
-        - gm-core
-        - impeccable
-        - gm-verify
-        - gm-pixel-art
-        - gm-ui-hud
-        - gm-image-mock
-        - gm-dream-loop
       role:ui:
         - gm-core
         - gm-design-loop
-        - impeccable
+        - gm-design-implement
         - gm-ui-hud
         - gm-input
-        - gm-verify
-      role:design:
-        - gm-core
-        - gm-design-implement
-        - gm-design-loop
-        - impeccable
-        - gm-ui-hud
         - gm-verify
       role:concept:
         - gm-core
@@ -158,7 +141,7 @@ agent:
         - gm-verify
       role:sprite:
         - gm-core
-        - gm-sprite-animation
+        - gm-sprite
         - gm-pixel-art
         - gm-asset-variants
         - gm-verify
@@ -187,7 +170,6 @@ agent:
       role:app:
         - gm-core
         - gm-glass
-        - impeccable
         - gm-design-implement
       role:service:
         - gm-core
@@ -196,6 +178,15 @@ agent:
       role:tooling:
         - gm-core
         - gm-research
+      role:design:
+        - gm-core
+        - gm-design-loop
+        - gm-design-implement
+        - gm-ui-hud
+        - gm-input
+        - gm-verify
+      role:visual:
+        - gm-core
       phase:mock:
         - gm-design-loop
         - gm-design-review

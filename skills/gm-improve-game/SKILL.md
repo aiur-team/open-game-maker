@@ -104,7 +104,7 @@ For a direction that changes a rule, look through `gm skills search --kind mecha
 
 Build each as a playable variant behind a scenario or URL knob on the same build (`gm-tunables`), with the current
 version as one of the variants. Load the skill of what you touch: `gm-game-feel`, `gm-audio`, `gm-vfx`,
-`gm-sprite-animation`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-input`, `gm-performance`. Agents who edit the
+`gm-sprite`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-input`, `gm-performance`. Agents who edit the
 same files share one worker.
 
 ### 4. Compare by playing

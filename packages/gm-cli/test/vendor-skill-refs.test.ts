@@ -32,14 +32,13 @@ describe('recommended vendored skills', () => {
         'gamedev/threejs-scene-setup',
         'gamedev/threejs-materials-lighting',
       ],
-      'role:visual': ['threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
       'role:gameplay': ['phaser/input-keyboard-mouse-touch', 'phaser/physics-arcade'],
       'role:audio': ['phaser/audio-and-sound'],
       'role:game-design': ['phaser/tilemaps'],
       'role:combat': ['phaser/physics-arcade'],
       'role:setting': ['phaser/tilemaps'],
       'role:ui': ['phaser/scale-and-responsive', 'phaser/input-keyboard-mouse-touch'],
-      'role:vfx': ['threejs/threejs-performance', 'phaser/particles'],
+      'role:vfx': ['threejs/threejs-performance', 'threejs/threejs-postprocessing', 'phaser/particles'],
     };
     for (const [role, skills] of Object.entries(expected)) {
       const refs = exactRefs(roleSection(roles, role));

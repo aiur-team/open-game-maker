@@ -8,7 +8,7 @@
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
-import { gh, labelTickets, readCapabilities, readRoles } from './core.mjs';
+import { gh, labelTickets, readCapabilities, readLabelAliases, readRoles } from './core.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -25,6 +25,7 @@ await labelTickets({
   gh: gh(60_000),
   roles: readRoles(),
   kinds: readCapabilities(),
+  old: readLabelAliases(),
   ticket,
   removed: values.removed,
   apply: values.apply,

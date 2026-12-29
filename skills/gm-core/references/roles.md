@@ -19,6 +19,9 @@ set alone. `area:unsure` means nothing matched: the start text then lists every 
 aiur inlines the skills of each label at the start (`agent.skills.by_label`): an area gives gm-core, and `gm context`
 adds the area's short list to it; a role gives its mandatory skills. Nothing is inherited or merged.
 
+A label that went keeps working on the tickets that carry it: `labels` in [aliases.json](aliases.json) says which role or
+area it reads as. Put today's label on a new ticket.
+
 These tables are the one source: `gm skills config` prints the aiur config from them, the builder writes its labels
 into each game daemon's config, and `gm plan check` refuses a ticket whose area or role is not in them.
 
@@ -36,13 +39,13 @@ Often with: `role:ui`, `role:vfx`, `role:audio`, `role:3d`
 
 ### area:world
 
-Often with: `role:visual`, `role:sprite`, `role:vfx`, `role:gameplay`
+Often with: `role:concept`, `role:sprite`, `role:vfx`, `role:gameplay`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
 | `role:3d` | models, rigs, clips, 3D scenes, cameras and assets | gm-core, gm-3d, gm-verify |
-| `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
+| `role:assets` | picking, adapting and varying assets, and pack adapters | gm-core, gm-verify, gm-assets, gm-asset-variants |
 
 ### area:look
 
@@ -50,11 +53,9 @@ Often with: `role:controls`, `role:3d`, `role:assets`, `role:audio`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:visual` | art style, palette, key art and the finish of a whole picture | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
-| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify |
-| `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
+| `role:ui` | HUD, menus, prompts, on-screen controls and readable text; a screen built from an approved design, matched part for part | gm-core, gm-design-loop, gm-design-implement, gm-ui-hud, gm-input, gm-verify |
 | `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
-| `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
+| `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite, gm-pixel-art, gm-asset-variants, gm-verify |
 | `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify |
 
 ### area:sound
@@ -84,11 +85,11 @@ Often with: `role:controls`, `role:multiplayer`, `role:ui`, `role:vfx`
 
 ### area:software
 
-Often with: `role:ui`, `role:design`, `role:qa`, `role:multiplayer`
+Often with: `role:ui`, `role:qa`, `role:multiplayer`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:app` | the web app: its screens, editor, chat, settings and studio pages | gm-core, gm-glass, impeccable, gm-design-implement |
+| `role:app` | the web app: its screens, editor, chat, settings and studio pages | gm-core, gm-glass, gm-design-implement |
 | `role:service` | the API, rooms server, database, jobs, sign-in and hosting | gm-core, gm-research, gm-qa |
 | `role:tooling` | the gm CLI, CI, scripts, checks and skills | gm-core, gm-research |
 
@@ -102,8 +103,7 @@ Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-wh
 Filing a ticket, run `gm skills route "<title and body>"` and add the labels it prints: the area, and up to three roles
 with the words that matched. A weak match gives the area only; add no role you are not sure of. Its table,
 [capabilities.json](capabilities.json), maps each kind of work to its labels, with the words that identify it and, where
-skills compete (UI and design), why the chosen set wins and the evidence. A screen built from an approved design source
-gets `role:design` as well as `role:ui`; an OGM app screen gets `build-lane:web` (gm-glass). When a bake-off picks a
+skills compete, why the chosen set wins and the evidence. An OGM app screen gets `build-lane:web` (gm-glass). When a bake-off picks a
 new winner, change the role row above and the kind's `why` and `evidence` together.
 
 ## The game label
@@ -139,18 +139,13 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; the `gam
 | `vendor/threejs/threejs-loaders/SKILL.md` | loading GLB, textures, or Draco/Meshopt data |
 | `vendor/gamedev/threejs-gltf-loading/SKILL.md` | a GLB that loads wrong (scale, axes, skins) |
 
-`gm-dream-loop` matches a whole render to approved concept art; open it for look milestones.
+gm-verify's [concept fidelity loop](../../gm-verify/dream-loop.md) matches a whole render to approved concept art; open it
+for look milestones.
 
-### role:visual
+### role:concept
 
 | Skill | Load when |
 |---|---|
-| `vendor/threejs/threejs-postprocessing/SKILL.md` | a screen effect in a three.js game |
-| `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
-| `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
-| `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
-| `vendor/frontend-design/frontend-design/SKILL.md` | layout and type of menus, HUD and app screens; the approved targets and the app's prototype palette tokens win |
-| `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D sprite no pack has (images through the broker: gm-asset-variants, Generation) |
 | `vendor/video-to-game/references/study-the-video.md` | the creator's clip is the look to match, or a build is compared with it |
 
 ### role:gameplay
@@ -182,17 +177,17 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 | Skill | Load when |
 |---|---|
 | `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D character, prop or FX sheet no pack has |
-| `vendor/sprite-forge/video2dsprite/SKILL.md` | turning a clip the creator supplies into 2D frames |
 | `vendor/sprite-forge/codeart2d/SKILL.md` | an explicit last resort: sprites drawn in code |
 
 ### role:ui
 
 | Skill | Load when |
 |---|---|
-| `vendor/frontend-design/frontend-design/SKILL.md` | type and layout of menus and HUD; the approved targets win |
 | `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
 | `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
 | `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
+
+`gm-ui-hud` names the impeccable command for each step of a DOM screen.
 
 ### role:vfx
 
@@ -233,8 +228,8 @@ game audio.
 | Skill | Load when |
 |---|---|
 | `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D character, prop or FX sheet no pack has |
-| `vendor/sprite-forge/generate2dmap/SKILL.md` | a 2D tilemap, prop pack or parallax background |
-| `vendor/sprite-forge/video2dsprite/SKILL.md` | turning a clip the creator supplies into 2D frames (its one-clip pipeline, never Generate) |
+
+Open `gm-asset-showcase` for a style-picker showcase or review reel of a whole set.
 
 Sprite Forge rows are for 2D games and follow gm-asset-variants (Generation): generation needs no ask, images go only
 through the broker (`gm-image-mock`), pack references only when their rights include `style-reference`, no provider key.

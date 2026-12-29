@@ -4,7 +4,7 @@ Creator, 2026-11-10: changing pack models and building new parts is fine; a part
 #149's beard and teapot on the KayKit mage were rigid, faceted and flat-coloured). Look for an existing part first:
 the game's main pack, then other packs in its set (`gm assets search --set <set>`). Build one only when none fits.
 For a 2D sprite part (a hat, a held item) the same test applies at 1x and 4x nearest: the pack's palette ramp, outline
-treatment and pixel scale (gm-sprite-animation, pixel standards).
+treatment and pixel scale (gm-sprite, pixel standards).
 
 Before modelling anything, read the pack's style from its files, not its thumbnails: `python3 -I .claude/skills/vendor/anymachine/scripts/style-check.py <pack model>` prints vertices per triangle, the colour method and the triangle density. Record what it prints in the pack doc (Open-Games `docs/packs/<pack>.md`) so the next part starts from it.
 

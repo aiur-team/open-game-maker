@@ -1,4 +1,5 @@
 import type { Role } from './roles.js';
+import type { LabelAliases } from './skill-aliases.js';
 import type { Kind } from './skill-routing.js';
 import { missingLabels, type LabelChange, type Ticket } from './ticket-labels.js';
 
@@ -41,6 +42,8 @@ export type LabelRun = {
   gh: Gh;
   roles: Role[];
   kinds: Kind[];
+  /** Where labels that went lead. */
+  old?: LabelAliases;
   /** One ticket; without it, every open one. */
   ticket?: number;
   /** A label that was just taken off the ticket. */
@@ -50,12 +53,12 @@ export type LabelRun = {
 };
 
 /** Gives one ticket, or every open one, the area and roles it is missing (#4682). */
-export async function labelTickets({ gh, roles, kinds, ticket, removed, apply, out }: LabelRun): Promise<void> {
+export async function labelTickets({ gh, roles, kinds, old, ticket, removed, apply, out }: LabelRun): Promise<void> {
   const one = ticket === undefined ? null : await readTicket(gh, ticket);
   const tickets = ticket === undefined ? await openTickets(gh) : one ? [one] : [];
   let changed = 0;
   for (const each of tickets) {
-    const change = missingLabels(each, roles, kinds, removed);
+    const change = missingLabels(each, roles, kinds, removed, old);
     const shown = [change.add.length ? `+ ${change.add.join(' ')}` : '', ...change.remove.map((label) => `- ${label}`)];
     if (change.add.length + change.remove.length === 0) continue;
     changed += 1;

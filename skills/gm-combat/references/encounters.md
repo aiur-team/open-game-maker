@@ -16,7 +16,7 @@ avoids it by not committing. An enemy never opens with it.
 
 Reaction to a visual cue is about 250 ms for an adult; phones add 50-100 ms of touch and display latency; children
 react slower. Never ship an attack under its row, or an ordinary one under 28 frames of wind-up
-(gm-sprite-animation's tell minimum). A tell must read at 390x844 and in the game's palette (check the still, gm-verify).
+(gm-sprite's tell minimum). A tell must read at 390x844 and in the game's palette (check the still, gm-verify).
 
 ## Attack tokens
 

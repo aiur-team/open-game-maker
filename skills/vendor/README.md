@@ -1,6 +1,6 @@
 # Vendored skills
 
-Reference skills for Phaser 4.2 and three.js r186, and three art and design tool sets, copied at pinned commits
+Reference skills for Phaser 4.2 and three.js r186, and art and design tool sets, copied at pinned commits
 (`skills.lock`):
 
 - `anykit/`: AnyKit prop-kit method (MIT): Tripo and Meshy image-to-3D on fal, pick per item, normalise; its fal client is replaced by `gm-sprite-forge/scripts/fal3d.py`.
@@ -9,17 +9,12 @@ Reference skills for Phaser 4.2 and three.js r186, and three art and design tool
 - `threejs/`: 11 CloudAI-X three.js skills (MIT); `threejs-react-three-fiber` and `threejs-asset-pipeline` are left out.
 - `gamedev/`: the five engine skills of awesome-gamedev (Apache-2.0) with every code block rewritten to TypeScript. What its
   other skills knew is in our own (`gamedev/CHANGES.md`).
-- `sprite-forge/`: the five Sprite Forge skills (`0x0funky/agent-sprite-forge` v0.4.0, MIT) with their Python scripts.
+- `sprite-forge/`: two of the five Sprite Forge skills (`0x0funky/agent-sprite-forge` v0.4.0, MIT) with their Python scripts;
+  its `CHANGES.md` says how to bring back the others.
 - `video-to-game/`: the clip study and compare scripts of `lovisdotio/video-to-game` (MIT), and its fal asset guide for the 3D arms.
 - `sprite-stacking/`: the sprite-stacking skill (`danielwh2/sprite-stacking`, MIT): four orthographic pixel views carved into
   a spinnable fake-3D slice strip, with its slicer, viewer and self-check.
 - `impeccable/`: Impeccable frontend design skill (`pbakaus/impeccable` 4.9.2, Apache-2.0).
-- `frontend-design/`: Anthropic's frontend-design skill (`anthropics/claude-plugins-official` 1.1.1, Apache-2.0).
-- `ce-design-iterator/`: compound-engineering's design-iterator agent (`EveryInc/compound-engineering-plugin` 2.68.1, MIT),
-  made a skill whose capture and compare steps are `gm look shell` and `gm design parity`.
-
-`skills/frontend-design` and `skills/ce-design-iterator` are links to these copies, so worker skill roots, which list
-only top-level `skills/<name>/` directories, load them by name. The vendored copy is the only source.
 
 The engine sets hold text only. `sprite-forge/`, `video-to-game/`, `sprite-stacking/`, `impeccable/`, `anymachine/` and `anykit/` ship scripts; the gm skill that names a tool
 holds the rules for running it (no provider keys; fal only on the NUC host through the gm-sprite-forge ledger), and

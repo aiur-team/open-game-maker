@@ -20,6 +20,7 @@ registerHooks({
 
 const from = (name) => import(`../../packages/game-repo-template/src/${name}.ts`);
 export const { readAreas, readRoles, skillsConfig } = await from('roles');
+export const { readLabelAliases } = await from('skill-aliases');
 export const { readCapabilities } = await from('skill-routing');
 export const { labelTickets, readTicket } = await from('ticket-github');
 export const { PreloadError, preloadText } = await from('preload');

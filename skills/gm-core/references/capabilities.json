@@ -3,7 +3,7 @@
   "kinds": [
     {
       "kind": "design-source",
-      "labels": ["role:ui", "role:design"],
+      "labels": ["role:ui"],
       "match": [
         "design source",
         "claude design",
@@ -49,7 +49,7 @@
         "readable text",
         "ui"
       ],
-      "why": "gm-ui-hud owns layout, anchors and safe areas; impeccable critiques the result; gm-design-loop keeps the build at the approved mock's fidelity.",
+      "why": "gm-ui-hud owns layout, anchors and safe areas and names the impeccable check for each step; gm-design-loop keeps the build at the approved mock's fidelity.",
       "evidence": "open-games #1182 shipped a plain UI because nobody added role:ui (Kevin 2026-11-29); impeccable and gm-design-loop were hand-added to the live role:ui mapping (core #1633, 2026-12-05)."
     },
     {
@@ -81,29 +81,9 @@
       "evidence": "Kevin 2026-12-08: agents always use the design library for UI work (gm-glass on role:ui and build-lane:web in the core mapping)."
     },
     {
-      "kind": "look",
-      "labels": ["role:visual"],
-      "match": [
-        "art style",
-        "colour",
-        "color",
-        "palette",
-        "background",
-        "backdrop",
-        "thumbnail",
-        "logo",
-        "trailer",
-        "glossy",
-        "outline",
-        "visual"
-      ],
-      "why": "gm-pixel-art and gm-dream-loop hold a look against its target; impeccable judges screens.",
-      "evidence": "impeccable hand-added to the live role:visual mapping (Kevin 2026-11-17)."
-    },
-    {
       "kind": "concept",
       "labels": ["role:concept"],
-      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick"],
+      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick", "thumbnail"],
       "why": "Image mocks go through gm-image-mock's broker with real pack references; gm-design-mock runs the round.",
       "evidence": "Creative-lane mocks must be built from the scene's real pack assets (CLAUDE.md, Kevin 2026-11-21)."
     },
@@ -346,7 +326,24 @@
     {
       "kind": "any-look",
       "labels": ["area:look"],
-      "match": ["pretty", "prettier", "ugly", "beautiful", "nicer"],
+      "match": [
+        "pretty",
+        "prettier",
+        "ugly",
+        "beautiful",
+        "nicer",
+        "art style",
+        "colour",
+        "color",
+        "palette",
+        "background",
+        "backdrop",
+        "logo",
+        "trailer",
+        "glossy",
+        "outline",
+        "visual"
+      ],
       "why": "A word too broad for a role names its area only; the implementer picks the role (#4677)."
     },
     {

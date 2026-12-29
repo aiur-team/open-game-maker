@@ -10,7 +10,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 
-import { gh, preloadText, PreloadError, readAreas, readRoles, readTicket, ROOT, skillsConfig } from './core.mjs';
+import {
+  gh,
+  preloadText,
+  PreloadError,
+  readAreas,
+  readLabelAliases,
+  readRoles,
+  readTicket,
+  ROOT,
+  skillsConfig,
+} from './core.mjs';
 
 const MAX_BYTES = 10_000;
 /* The settings end the hook after 5 s; it has to answer before that. */
@@ -49,6 +59,7 @@ async function textFor(number) {
       labels: ticket.labels,
       ticket: number,
       config: skillsConfig(readRoles()),
+      old: readLabelAliases(),
       areas: readAreas(),
       find,
       maxBytes: MAX_BYTES,

@@ -17,7 +17,7 @@ The Executor's pipeline (Kevin, 2026-12-02; was the gm-new-game-create skill unt
 3. **Plan:** `gm-new-game` (`references/planning.md`). It sets the lanes for every context, systems as epics, features with icons, search-before-cut across related features, and ticket labels.
 4. **Design loop:** every creator-facing ticket follows `gm-design-loop` (mock → prototype → implement; each step's skill and tool load from its `phase:*` label).
    - Assets: `gm-assets`, `gm-asset-variants`, `gm-sprite-forge`.
-   - Motion: `gm-trailer` (title cards) and `video2dsprite`.
+   - Motion: `gm-sprite` and `gm-trailer` (title cards).
    - Settings: `gm-map-inspiration`.
    - Checks: `gm-verify`, and `gm-3d` (`reference-qa.md`) for 3D; every playable round: `gm-playtest`.
 5. **One Build Order of all tickets:** `gm-build-order`. It covers the epic, the features and lanes, typed dependencies, waves, and the critical path to the first playable. Check it with `aiur build-orders <root>` and `gm plan check`.

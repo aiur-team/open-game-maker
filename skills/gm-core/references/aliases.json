@@ -12,6 +12,14 @@
       "skill": "gm-game-feel",
       "page": "references/camera-3d.md"
     },
+    "ce-design-iterator": {
+      "skill": "gm-core",
+      "page": "references/design-port.md"
+    },
+    "frontend-design": {
+      "skill": "gm-ui-hud",
+      "page": "references/new-look.md"
+    },
     "game-feel": {
       "skill": "gm-game-feel"
     },
@@ -29,7 +37,7 @@
       "page": "references/whole-game-audit.md"
     },
     "gamedev-craft-character-animation": {
-      "skill": "gm-sprite-animation",
+      "skill": "gm-sprite",
       "page": "references/timing.md"
     },
     "gamedev-craft-controls": {
@@ -97,12 +105,28 @@
       "skill": "gm-input",
       "page": "references/choose-layout.md"
     },
+    "gm-design-pixel-sprite": {
+      "skill": "gm-sprite",
+      "page": "references/new-character.md"
+    },
+    "gm-design-pixelart": {
+      "skill": "gm-sprite",
+      "page": "references/new-character.md"
+    },
+    "gm-dream-loop": {
+      "skill": "gm-verify",
+      "page": "dream-loop.md"
+    },
     "gm-editor-tuning": {
       "skill": "gm-tunables"
     },
     "gm-genre-platformer": {
       "skill": "gm-game-feel",
       "page": "references/platformer.md"
+    },
+    "gm-pack-adapter": {
+      "skill": "gm-assets",
+      "page": "references/pack-adapter.md"
     },
     "gm-qa-control": {
       "skill": "gm-qa",
@@ -130,6 +154,9 @@
     },
     "gm-scope-options": {
       "skill": "gm-new-game"
+    },
+    "gm-sprite-animation": {
+      "skill": "gm-sprite"
     },
     "gm-video": {
       "skill": "gm-trailer",
@@ -165,5 +192,9 @@
       "skill": "gm-progression",
       "page": "references/saves-and-unlocks.md"
     }
+  },
+  "labels": {
+    "role:design": "role:ui",
+    "role:visual": "area:look"
   }
 }
