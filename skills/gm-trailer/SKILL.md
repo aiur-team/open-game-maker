@@ -6,7 +6,7 @@ description: Load for any game trailer ticket or refresh. Turns a game's own con
 # Game trailer
 
 The format is fixed elsewhere: one `public/media/trailer-landscape.mp4`, 16:9 at 1280×720, 15–30 s, gameplay only
-(no menus, title or end cards; the arc's premise scenes and text overlays below are the exception), H.264 Main 4.1, AAC, faststart, with its frame record
+(no title or end cards, and no menus except a choice that shapes the play, such as picking a character; the arc's premise scenes and text overlays below are the exception), H.264 Main 4.1, AAC, faststart, with its frame record
 ([gm-new-game/references/game-media.md](../gm-new-game/references/game-media.md); `gm trailer --check`
 enforces it). This skill is what makes it worth watching. A trailer that passes the format gate can still be flat:
 four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (one rejected
@@ -41,7 +41,9 @@ Game-specific lines and camera rules live on the game's trailer ticket, not here
    every location or biome, how the player moves through them, each encounter or battle type, the abilities and
    attack animations (several, not one), bosses, characters and party members, and the signature moments (a
    transformation, a big clear, a reveal). This list is the `inventory` in the cut list, and every item must be shown.
-2. **Shot list on the arc** (next section). One idea per shot; never two shots of the same thing in a row.
+2. **Shot list on the arc** (next section). Write each shot's `purpose` before filming: what a stranger knows after
+   it. Two shots with one purpose means one of them goes; the self-check refuses a missing or repeated one. The rules
+   for repeats, choices, cause and effect, and voices: [direction.md § Say one thing per shot](references/direction.md#say-one-thing-per-shot).
 3. **One song under the whole picture sets the cuts.** Pick one complete song file from the game (or a library named
    in the cut list) and start it on a downbeat; never a copied soundtrack or a file joined from pieces. If it is
    shorter than the picture, pick a longer song or shorten the cut; it loops only at its own loop points. An authored
@@ -66,8 +68,8 @@ Game-specific lines and camera rules live on the game's trailer ticket, not here
    python3 -I .claude/skills/gm-trailer/scripts/selfcheck.py review/<ticket>/cut.json review/<ticket>/trailer-landscape.mp4
    ```
 
-   Fix every FAIL (too few shots, a shot over 4 s, average over 2.5 s, an inventory item missing, too little action, a
-   cut that changes nothing, frozen or black frames, or a break in the music). Both checkers listen to the finished
+   Fix every FAIL (too few shots, a shot over 4 s, average over 2.5 s, an inventory item missing, a purpose or a `once` tag
+   repeated, too little action, a cut that changes nothing, frozen or black frames, or a break in the music). Both checkers listen to the finished
    file: they find where in the song each moment comes from and fail with the time when it jumps, another song plays
    or the sound drops out, or when too little could be matched. Keep `trailer-landscape.music.json` (and a
    `.song.m4a`, when written) beside the MP4: it names the song by sha256.
