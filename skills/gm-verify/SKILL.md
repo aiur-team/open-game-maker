@@ -40,6 +40,8 @@ and `gm verify scene` for a map. Then open what the change needs:
 - iPhone Safari and sound are unchecked until a real phone or the creator checked them. Say so in every report.
 - MP4s for the creator are phone-safe H.264: `-profile:v main -level:v 4.1 -r <fps>`, `-pix_fmt yuv420p`,
   `-movflags +faststart`.
+- Look at busy frames in greyscale too, and at the lowest and the highest quality tier: player, danger and pickup still stand
+  apart (idea from `visual-readability` in ndragun92/gamedev-craft, MIT).
 
 Posting a round for the creator (`gm review post`, playable rounds, the prototype review) is `gm-design-review`. The
 gates still run before shipping.

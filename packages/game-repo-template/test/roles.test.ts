@@ -34,8 +34,8 @@ describe('ticket roles', () => {
         'gm-game-feel',
         'gm-playtest',
       ],
-      'role:combat': ['gm-core', 'gm-combat', 'gm-game-feel', 'gm-input', 'gm-editor-tuning', 'gm-verify', 'gm-qa'],
-      'role:progression': ['gm-core', 'gm-progression', 'gm-editor-tuning', 'gm-playtest', 'gm-qa'],
+      'role:combat': ['gm-core', 'gm-combat', 'gm-game-feel', 'gm-input', 'gm-tunables', 'gm-verify', 'gm-qa'],
+      'role:progression': ['gm-core', 'gm-progression', 'gm-tunables', 'gm-playtest', 'gm-qa'],
       'role:setting': [
         'gm-core',
         'gm-map-inspiration',

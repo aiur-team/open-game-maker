@@ -25,8 +25,8 @@ function teleport(b: Body, x: number, y: number) { b.x = b.prevX = x; b.y = b.pr
 
 Outside `onFrame`, `runtime.clock.alpha` is the same value. Rotation interpolates on the short
 arc (or slerp in 3D). Hit-stop pauses the step for the frozen actors only, counted in ticks (gm-game-feel), and the
-render keeps drawing at the frozen positions. Detail on step size and tunnelling: `vendor/gamedev/physics-tuning`,
-`references/timestep-and-ccd.md`.
+render keeps drawing at the frozen positions. Step size, bodies that pass through walls and
+unstable stacks: [physics](physics.md).
 
 ## Pools with hard caps
 

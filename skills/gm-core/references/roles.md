@@ -29,10 +29,10 @@ Often with: `role:ui`, `role:vfx`, `role:audio`, `role:3d`
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:gameplay` | rules, controls, entities, camera follow, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
-| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
-| `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
-| `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
-| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gamedev-craft-coop |
+| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-input, gm-game-feel, gm-verify |
+| `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-tunables, gm-verify, gm-qa |
+| `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-tunables, gm-playtest, gm-qa |
+| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa |
 
 ### area:world
 
@@ -51,11 +51,11 @@ Often with: `role:controls`, `role:3d`, `role:assets`, `role:audio`
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:visual` | art style, palette, key art and the finish of a whole picture | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
-| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify, gamedev-craft-feedback, gamedev-craft-onboarding, gamedev-craft-visual-readability |
+| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify |
 | `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
 | `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
 | `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
-| `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify, gamedev-craft-frame-pacing, gamedev-craft-loading |
+| `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify |
 
 ### area:sound
 
@@ -63,7 +63,7 @@ Often with: `role:combat`, `role:gameplay`, `role:vfx`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover, gamedev-craft-audio |
+| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover |
 
 ### area:plan
 
@@ -80,7 +80,7 @@ Often with: `role:controls`, `role:multiplayer`, `role:ui`, `role:vfx`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
+| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest |
 
 ### area:software
 
@@ -122,7 +122,7 @@ A role's recommended skills are loaded on demand: open one when the step it name
 role's mandatory skills, which are inlined at the start. Paths are relative to `.claude/skills/`; each vendored skill is
 also installed flat under its own name (`.claude/skills/threejs-lighting/`), so a skill index lists it.
 
-Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev` rows suit both.
+Three.js games load the `threejs` rows, Phaser games the `phaser` rows; the `gamedev` rows name their engine.
 
 ### role:3d
 
@@ -135,7 +135,6 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/threejs/threejs-performance/SKILL.md` | draw calls, instancing, LOD, or a frame budget |
 | `vendor/gamedev/threejs-scene-setup/SKILL.md` | the renderer, scene, resize, or render loop |
 | `vendor/gamedev/threejs-materials-lighting/SKILL.md` | a model that looks black, flat, or wrong |
-| `vendor/gamedev/camera-systems/SKILL.md` | a follow, orbit, or framing camera |
 | `vendor/threejs/threejs-animation/SKILL.md` | the mixer, crossfades, or `SkeletonUtils.clone` |
 | `vendor/threejs/threejs-loaders/SKILL.md` | loading GLB, textures, or Draco/Meshopt data |
 | `vendor/gamedev/threejs-gltf-loading/SKILL.md` | a GLB that loads wrong (scale, axes, skins) |
@@ -146,7 +145,6 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/game-ui-ux/SKILL.md` | HUD, menus, anchors, safe areas, or focus order |
 | `vendor/threejs/threejs-postprocessing/SKILL.md` | a screen effect in a three.js game |
 | `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
 | `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
@@ -159,15 +157,14 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing behind gm-game-feel's numbers |
-| `vendor/gamedev/input-systems/SKILL.md` | actions, buffering, coyote time, rebinding, or touch |
 | `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
 | `vendor/phaser/physics-arcade/SKILL.md` | movement and collision in a Phaser game |
 | `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
 | `vendor/phaser/cameras/SKILL.md` | follow, shake, or zoom in a Phaser game |
 
 A camera, easing or "built, but feels wrong" note: gm-game-feel's
-[camera and motion](../../gm-game-feel/references/camera-and-motion.md).
+[camera and motion](../../gm-game-feel/references/camera-and-motion.md), a 3D or shared camera its
+[3D cameras](../../gm-game-feel/references/camera-3d.md). A symptom without a cause: `gm-play`.
 
 `gm-combat`, `gm-progression` and `gm-performance` are the first on-demand skills for gameplay: open them when the
 ticket touches attacks and enemies, pacing and rewards, or frame rate.
@@ -176,27 +173,9 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing curves behind gm-game-feel's tiers |
-| `vendor/gamedev/physics-tuning/SKILL.md` | a fixed step, tunnelling, or continuous collision |
 | `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
 | `vendor/phaser/cameras/SKILL.md` | shake or camera push in a Phaser game |
 | `vendor/phaser/physics-arcade/SKILL.md` | hitboxes and knockback in a Phaser game |
-
-### role:qa
-
-| Skill | Load when |
-|---|---|
-| `vendor/gamedev-craft/gamedev-craft-shipping/SKILL.md` | checking a build before a release or public demo |
-| `vendor/gamedev-craft/gamedev-craft-vertical-slice/SKILL.md` | judging whether a slice is ready to show |
-
-### role:progression
-
-| Skill | Load when |
-|---|---|
-| `vendor/gamedev/save-systems/SKILL.md` | save slots, versions, or migrations |
-| `vendor/gamedev/procedural-gen/SKILL.md` | seeded runs, waves, or generated rewards |
-| `vendor/gamedev/level-design/SKILL.md` | pacing a level or a run |
-| `vendor/gamedev/prototype-fast/SKILL.md` | a timeboxed slice that tests one loop |
 
 ### role:sprite
 
@@ -210,8 +189,6 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/game-ui-ux/SKILL.md` | HUD anchors, safe areas, focus order, or the screen stack |
-| `vendor/gamedev/input-systems/SKILL.md` | rebinding or buffering |
 | `vendor/frontend-design/frontend-design/SKILL.md` | type and layout of menus and HUD; the approved targets win |
 | `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
 | `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
@@ -226,14 +203,11 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 | `vendor/threejs/threejs-shaders/SKILL.md` | a custom shader |
 | `vendor/phaser/particles/SKILL.md` | emitters in a Phaser game (cap with `maxAliveParticles`) |
 | `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
-| `vendor/gamedev/physics-tuning/SKILL.md` | the fixed step behind render interpolation |
 
 ### role:setting
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/level-design/SKILL.md` | blockout, gating, or encounter spaces |
-| `vendor/gamedev/procedural-gen/SKILL.md` | scattered or generated dressing |
 | `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |
 
 Open `gm-hd2d` when the game uses `@gm/sdk/hd2d`, and `gm-design-implement` (`references/scene-clone.md`) for the build round of an approved scene mock.
@@ -242,7 +216,6 @@ Open `gm-hd2d` when the game uses `@gm/sdk/hd2d`, and `gm-design-implement` (`re
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/audio-design/SKILL.md` | buses, ducking, adaptive music, or SFX variation |
 | `vendor/phaser/audio-and-sound/SKILL.md` | playing sound in a Phaser game |
 
 Open `gm-game-feel` for the timing a hit, combo or pickup sound lines up with, and `gm-trailer` for a review clip with
@@ -252,9 +225,6 @@ game audio.
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev-craft/gamedev-craft-vertical-slice/SKILL.md` | scoping a first playable or public demo |
-| `vendor/gamedev/prototype-fast/SKILL.md` | a timeboxed slice that answers one question |
-| `vendor/gamedev/level-design/SKILL.md` | blockout, pacing, gating, or encounters |
 | `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |
 | `vendor/video-to-game/references/study-the-video.md` | the creator's clip is the look to match |
 

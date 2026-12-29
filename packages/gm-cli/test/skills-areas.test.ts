@@ -154,7 +154,7 @@ describe('gm skills search with roles', () => {
     const names = async (...words: string[]) =>
       (await gm(['skills', 'search', ...words, '--limit', '100'])).out.map((line) => line.split('  ')[0]);
     expect((await names('camera'))[0]).toBe('role:gameplay');
-    expect(await names('camera')).toContain('camera-systems');
+    expect(await names('camera')).toContain('gm-game-feel');
     expect((await names('floaty'))[0]).toBe('role:gameplay');
     expect((await names('boss'))[0]).toBe('role:combat');
   });
@@ -171,7 +171,7 @@ describe('gm skills search with roles', () => {
 
   it('works in this repository', async () => {
     const result = await gm(['skills', 'search', 'camera'], { cwd: ROOT });
-    expect(result.out.join('\n')).toContain('camera-systems');
+    expect(result.out.join('\n')).toContain('gm-game-feel');
   });
 });
 

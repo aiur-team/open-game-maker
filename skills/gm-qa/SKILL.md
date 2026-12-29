@@ -11,7 +11,7 @@ keyboard, mouse and touch input and no hooks. Open the page for the check you ne
 | When | Page |
 | --- | --- |
 | writing or running a journey, solo or in a room | [journeys](references/journeys.md) |
-| before a Play link: every mode with the seeded bot; a call that stops the sound; the same account on two devices | [every-mode](references/every-mode.md) |
+| before a Play link: every mode with the seeded bot; a call that stops the sound; the same account on two devices; old saves on a new build | [every-mode](references/every-mode.md) |
 | after a publish, or a local build in the real signed-in app: iPhone WebKit, play-check, loading bar | [real-path](references/real-path.md) |
 | players type, or touch controls on a phone | [android](references/android.md) |
 | a full online match between two accounts, also from another machine | [two-accounts](references/two-accounts.md) |

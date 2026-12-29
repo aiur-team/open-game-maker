@@ -273,7 +273,7 @@ it is out of view. The SDK advertises the hook when the game is ready. While the
 placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
 
 To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
-[the held thing](../../skills/gm-editor-tuning/references/held-thing.md).
+[the held thing](../../skills/gm-tunables/references/held-thing.md).
 
 ### Tests, time and moments
 

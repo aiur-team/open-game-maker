@@ -71,11 +71,7 @@
       "path": "ce-design-iterator",
       "modified": true,
       "partial": true
-    },
-    "ndragun92/gamedev-craft": {
-      "sha": "3657dd668099efae6ab61447f7cbbc8040020cee",
-      "license": "MIT",
-      "path": "gamedev-craft"
+    }
     }
   }
 }

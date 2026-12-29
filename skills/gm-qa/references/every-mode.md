@@ -33,3 +33,9 @@ Both play a built game's first mode (`--mode <id>`: another) on a phone in the a
   on. The second has to save, the first may send no save over its lease, and neither may show "Save failed".
 
 Exit 75 here: the game made no sound, or a device never tried to save.
+
+## Old saves on a new build
+
+Before publishing a build that changes `saveSchema`, load copies of real saves from every version that `migratesFrom` still
+accepts: an early one, a late one, one from the middle of a run. Close the game during the upgrade and load again; load the same save twice. Each
+time progress, currency and unlocks are all there (idea from `shipping` in ndragun92/gamedev-craft, MIT).

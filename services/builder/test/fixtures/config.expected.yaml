@@ -88,9 +88,7 @@ agent:
         - gm-playtest
       role:controls:
         - gm-core
-        - gm-controls
         - gm-input
-        - gamedev-craft-controls
         - gm-game-feel
         - gm-verify
       role:combat:
@@ -98,20 +96,19 @@ agent:
         - gm-combat
         - gm-game-feel
         - gm-input
-        - gm-editor-tuning
+        - gm-tunables
         - gm-verify
         - gm-qa
       role:progression:
         - gm-core
         - gm-progression
-        - gm-editor-tuning
+        - gm-tunables
         - gm-playtest
         - gm-qa
       role:multiplayer:
         - gm-core
         - gm-multiplayer-ready
         - gm-qa
-        - gamedev-craft-coop
       role:setting:
         - gm-core
         - gm-map-inspiration
@@ -146,9 +143,6 @@ agent:
         - gm-ui-hud
         - gm-input
         - gm-verify
-        - gamedev-craft-feedback
-        - gamedev-craft-onboarding
-        - gamedev-craft-visual-readability
       role:design:
         - gm-core
         - gm-design-implement
@@ -173,13 +167,10 @@ agent:
         - gm-vfx
         - gm-performance
         - gm-verify
-        - gamedev-craft-frame-pacing
-        - gamedev-craft-loading
       role:audio:
         - gm-core
         - gm-audio
         - gm-voiceover
-        - gamedev-craft-audio
       role:game-design:
         - gm-core
         - gm-research
@@ -193,8 +184,6 @@ agent:
         - gm-qa
         - gm-verify
         - gm-playtest
-        - gamedev-craft-playtesting
-        - gamedev-craft-audit
       role:app:
         - gm-core
         - gm-glass

@@ -18,6 +18,6 @@ Blocked by #41
 ## Load skills
 - gm-core
 - gm-verify
-- gm-genre-platformer
+- gm-game-feel
 
-<!-- gm-job:j_01JBQ5X7 gm-ticket:t1 gm-sig:c83318931fc47394161b14d53f75b8dd91c200454ca86cf06949482616e791c4 -->
+<!-- gm-job:j_01JBQ5X7 gm-ticket:t1 gm-sig:7480c4fee5e2ae827423d4d7169f0e4d13c20efcb90846a7c6a3642953cf42ee -->

@@ -140,8 +140,8 @@ describe('gm skills route', () => {
 });
 
 describe('gm skills route to role:controls', () => {
-  /* #3436: controller and remapping asks load gamedev-craft-controls (focus loss, one confirm consumed once) through
-     role:controls; core #3423 is a real controller-menu title. */
+  /* #3436: controller and remapping asks load gm-input (focus loss, one confirm consumed once) through role:controls;
+     core #3423 is a real controller-menu title. */
   it('routes controller and remapping asks to role:controls', () => {
     expect(labelsFor('On-screen controller menu mode: move focus between choices, ✓ forward and ✗ back')).toEqual(
       expect.arrayContaining(['role:ui', 'role:controls']),
@@ -149,6 +149,6 @@ describe('gm skills route to role:controls', () => {
     expect(labelsFor('Let players rebind the gamepad buttons')).toEqual(['role:controls']);
     expect(labelsFor('Add control remapping and keybindings to settings')).toEqual(['role:controls']);
     expect(labelsFor('Tighten the controls')).toEqual(['role:controls']);
-    expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gamedev-craft-controls');
+    expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gm-input');
   });
 });

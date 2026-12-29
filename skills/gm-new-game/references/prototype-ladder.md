@@ -50,6 +50,11 @@ What each `phase:prototype` round delivers is in `gm-design-prototype`; each bui
 - **The approved output is the next stage's acceptance target.** A diorama is judged against its concept, a clip against
   its diorama, and stage 4 and 5 screens against the stage 3 clip and the stage 2 diorama, never against the stage 1
   concept.
+- **A prototype answers one question.** Write three lines before building it: the question; *keep it if* (a new player does the
+  main action without being told within about 30 s, and does it again); *drop it if* (it is only good after an
+  explanation, or needs systems the scope does not have). Judge by those lines, not by the work that went in.
+- **A slice promises one verb and one consequence**: what the player does, and what the game does because of it. Finish both
+  before adding a second pair.
 - **The flow diagram places every screen.** Each screen node in the session loop gets its feature ladder; a stage covers
   the screens on it, and each feature ticket names its node (`flow: round_end`).
 - **Silence is a provisional default, never approval.** Commands get a provisional default after about five minutes, so
@@ -141,3 +146,8 @@ gap goes back to the creator as a question; it never ships as "close enough".
 
 Record superseding decisions and rejected options. Rework the affected feature on its existing ticket and carry the
 new target forward; do not file revision or continuation tickets. Preserve merged work until its replacement lands.
+
+Sources of the two rules on questions and slices: ideas from `prototype-fast` in
+gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0, Copyright 2026 Abhishek Barali; licence in
+`vendor/gamedev/`) and `vertical-slice` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+[licence](../../gm-core/references/licenses/gamedev-craft.txt)).

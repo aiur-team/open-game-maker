@@ -87,6 +87,12 @@ Frames: load 2.8 s; pacing unchecked
 Worst defect: stuck state in co-op after a drop
 ```
 
+Write a problem down so that somebody else can see it: build, device, input, mode, place, changed settings, steps. Repeat it from a
+clean start as well as from the shortcut scenario; some bugs live only in the shortcut. "4 of 10 gave up at the bridge"
+counts only the players who got to the bridge (ideas from `playtesting` in ndragun92/gamedev-craft, MIT).
+
+A whole game instead of one round: [whole-game audit](references/whole-game-audit.md).
+
 ## Fix order
 
 Fix the worst defect first, replay the same seed, then the next: crash or stuck state, then unreadable or unfair

@@ -73,7 +73,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-assets | Selecting and recording assets for a game or scene. |
 | gm-asset-showcase | Building or verifying a pre-rendered asset-set showcase for the style picker or a review reel. |
 | gm-map-inspiration | Building the first map, a level, dungeon, world layout, or terrain: search the map library first. |
-| gm-level-design | Designing, dressing, lighting or checking any setting, map, level, dungeon, town or arena (layout check, natural dressing). |
+| gm-level-design | Designing, dressing, lighting or checking any setting, map, level, dungeon, town or arena (layout check, jump reach, generated levels, natural dressing). |
 | gm-asset-variants | Recolouring a model, attaching a prop to a rig joint, or making any variant of a library asset. |
 | gm-sprite-forge | `lane:clone`, sprites that must match a pack exactly, 3D-to-2D sheets, base bodies and gear layers. |
 | gm-sprite-animation | Any 2D sprite or animation: frame counts and timing, attacks and hit reactions on sprites, pixel standards, sheet export. |
@@ -82,20 +82,19 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-voiceover | Voice samples and lines: voice options, generation, captions. |
 | gm-hd2d | Turning on HD-2D lighting, focus or particles, or editing an HD-2D scene document. |
 | gm-vfx | Any visual effect, screen effect or post pass: fire, torch, cast, hit, aura; which SDK effect system to use. |
-| gm-performance | Frame rate, hitches, pools, quality tiers, warm-up, fixed step, iPhone Safari limits. |
+| gm-performance | Frame rate, hitches, pools, quality tiers, warm-up, fixed step, physics (through walls, unstable stacks), iPhone Safari limits. |
 | gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work, and comparing a 3D asset to its reference before review. |
 | gm-dream-loop | Matching a game render to approved concept art. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-import-game | Bringing an existing game into OGM: research, first playable version, then one specialist per vertical (screen, controls, menus, online, saves, speed, …). |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a build like a player: phone and desktop, journeys, every mode, a real Android phone, two-account matches, one input alone, the first download, and rerunning a red check on the last good build. |
-| gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
-| gm-game-feel | Hit feedback, juice, controls feel and camera: hit-stop, flash, shake, knockback, haptics by tier; deadzone, easing, usual mistakes. |
+| gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with; an audit of a whole game. |
+| gm-play | A play problem without a clear cause: from the player's words to the one skill. Skip it when the skill is clear. |
+| gm-game-feel | Hit feedback, juice, controls feel and camera: hit-stop, flash, shake, knockback, haptics by tier; deadzone, 3D and split screen, easing, usual mistakes; platformers. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
-| gm-progression | Waves, drafts, economy, difficulty curves, onboarding, saves and unlocks. |
-| gm-genre-platformer | Building or tuning a platformer. |
-| gm-controls | Choosing a new game's one on-screen controller layout: D-pad or floating stick, which buttons, where in the diamond. |
-| gm-input | Input actions, on-screen controls and icons, prompts, buffering, remapping, hold/tap access. |
+| gm-progression | Waves, drafts, economy, difficulty curves, onboarding, saves and unlocks, never stuck. |
+| gm-input | Input actions, choosing the one controller layout (D-pad or stick, which button where), on-screen controls and icons, prompts, buffering, remapping, hold/tap access. |
 | gm-ui-hud | HUD, menus, prompts, banners, damage and pickup feedback on screen, readable text; owns the no-stretch image rule. |
 | gm-glass | OGM app chrome only: the web shell, app menus, editor chrome and app screens. |
 | gm-audio | Music, sound effects, the mix and loudness, hit and combo sound recipes. |
@@ -109,11 +108,11 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |
 | gm-design-pixelart | A new pixel-art character sheet (4-direction walk) by image generation from a style master plus a pose-mannequin card; grid-exact extraction and a pilot gate. |
-| gm-editor-tuning | The code contract for `src/tunables.ts`, editor categories, and arena placement and playtests. |
+| gm-tunables | The code contract for `src/tunables.ts`, editor categories, and arena placement and playtests. |
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
 | gm-pack-adapter | Changing shared pack code or proposing a promotion. |
-| vendor/phaser, vendor/threejs, vendor/gamedev, vendor/gamedev-craft | Engine or game-development reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
+| vendor/phaser, vendor/threejs, vendor/gamedev | Engine reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
 
 ## Standing preferences
 Run `gm prefs list --scope <your game, role or lane>` before deciding anything a player sees. It adds the instance's and the game's own to core's [creator preferences](references/creator-preferences.md); on one topic the later layer stands, and `fixed` entries always hold. They win over every skill line. Cite a preference by id (`preserve-functional-controls`), never restate it. On a conflict within one layer the newest wins, or raise both quotes and dates (`preference-conflicts`). A new standing preference goes in the `preferences/` of its layer: this game's, the instance's for all its games, core's for how the product works (its README: exact words, date, source, a check or why it needs review), never only in a skill or memory.

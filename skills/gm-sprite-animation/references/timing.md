@@ -26,6 +26,10 @@ A walk always has one foot down; a run has a flight frame. Frames `i` and `i + n
 NEAR and FAR, not left and right). A loop never plays backwards (no ping-pong walks) and its last frame flows into the
 first without a second hold (`pixel_qa.py --onion` reports the seam).
 
+**Sliding feet:** cycles per second = speed over the ground ÷ distance one cycle covers. Take that distance from the sheet (planted
+foot, first to last frame of its contact) and set the fps from the speed, not the other way round. On a moving platform or a belt
+count only the speed relative to it (idea from `character-animation` in ndragun92/gamedev-craft, MIT).
+
 ## Attacks and hits
 
 - **Player attacks skip anticipation.** Fill the hitbox area on the first frame, bounce back past rest, then a small

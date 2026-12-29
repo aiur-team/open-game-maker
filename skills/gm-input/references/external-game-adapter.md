@@ -40,7 +40,7 @@ Supply these hooks through `ExternalGameAdapter`.
   Use an optional declared button `input.pauseAction` to forward Start to the game. On hosts with pause and menu
   resume, physical Start opens the host menu and closing it sends a bounded Start press to the game. Other hosts
   forward Start directly to the action's binding. Escape opens the menu on hosts with pause support.
-  Declare one home layout and at most one for the menus (`gm-controls`), however many screens the game has, and switch
+  Declare one home layout and at most one for the menus ([choose the layout](choose-layout.md)), however many screens the game has, and switch
   between the two as its screen changes:
   `context.host.controls?.set({ layout: 'menu' })` from the adapter, read from the game's own state. A LÖVE game picks it
   in Lua: `if love.ogm then love.ogm.controls('menu') end`, as often as every update. The `gameplay` set shows until then.

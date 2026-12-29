@@ -38,6 +38,14 @@ attacks go where the player pointed.
 | Corner correction | 2-4 px at 320 px wide | Nudge the body around a ceiling or ledge corner it would clip by a few pixels. |
 | Touch input | upper end of each range | On-screen buttons have no travel; give phones the forgiving end. |
 
+## The ground has to agree with the picture
+
+- **False footholds:** compare the edge the player sees with the edge that carries, in both directions. A ledge that looks solid
+  and lets go, and an invisible one that holds, both read as bad controls.
+- **Slopes:** a slope carries when `normal · up ≥ cos(steepest angle)`. Stepping up and snapping to the ground must not
+  climb a slope that this rule has refused.
+- **Riders:** draw the platform, the rider and the camera from the same moment between two steps, or the rider trembles.
+
 ## Tuning order
 
 Feel in a context room with real gaps and ceilings, never in empty space (Swink). Tune in this order and keep or
@@ -45,6 +53,8 @@ revert each change before the next: time to apex and height, fall multiplier, gr
 air control, then forgiveness windows. A precise game may tighten windows; a casual all-ages game keeps the forgiving end.
 
 ## Sources
+
+- The ground checks: ideas from `movement` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun; [licence](../../gm-core/references/licenses/gamedev-craft.txt)).
 
 - Celeste `Source/Player/Player.cs` (NoelFB/Celeste, MIT code): `MaxRun 90`, `RunAccel 1000`, `RunReduce 400`,
   `AirMult 0.65`, `Gravity 900`, `MaxFall 160`, `HalfGravThreshold 40`, `JumpSpeed -105`, `JumpHBoost 40`,

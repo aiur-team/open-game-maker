@@ -33,7 +33,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - **Verification and review** use `gm check`, `gm test`, `gm run`, `gm shot`, `gm look`, `gm verify`, `gm qa`,
   `gm perf`, `gm trailer`, `gm live-build` and `gm review post`.
 - **Skill scripts** live under `skills/<skill>/scripts/`. The references under `vendor/` include `threejs`, `phaser`,
-  `gamedev`, `gamedev-craft`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
+  `gamedev`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
 - **Host-only work** includes PC studio renders, local CI, publishing and blob registration. Add an `Executor:`
   entry to the workpad and list the staged files.
 
@@ -321,7 +321,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [simple-keyboard](https://github.com/hodgef/simple-keyboard) — On-screen keyboard with custom layouts · MIT · **available** · 2026-10-21
 - [Tabler Icons](https://github.com/tabler/tabler-icons) — Plain solid UI icon set · MIT · **available** · 2026-10-21
 - [Tweakpane](https://github.com/cocopon/tweakpane) — Live parameter tweak panel · MIT · **available** · 2026-10-21
-- [lil-gui](https://github.com/georgealways/lil-gui) — Live tuning GUI panel · MIT · **reference-only** · 2026-10-21 · used by gm-editor-tuning
+- [lil-gui](https://github.com/georgealways/lil-gui) — Live tuning GUI panel · MIT · **reference-only** · 2026-10-21 · used by gm-tunables
 - [materia-ui](https://www.materia-ui.com/) — Retro JRPG window UI for React 19 (45 components, menu sounds); generic style only · ? (recheck) · **reference-only** · 2026-12-08
 - rexUI (Phaser plugin) — Phaser UI plugin; thin-plugin prior art · ? · **reference-only** · 2026-11-01
 - [open-pencil](https://github.com/open-pencil/open-pencil) — Figma-like AI UI design editor, web app, dev-time mockups · MIT · **punted** · 2026-10-21
@@ -469,12 +469,12 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic skills incl. frontend-design · Apache-2.0 · **in-use** · 2026-10-21 · used by skill evals (internal), gm-verify, gm-vfx, gm-props-procedural, gm-ui-hud, skills/vendor/frontend-design
 - [AnyKit](https://github.com/apekshik/anykit) — Prop-kit method: Tripo/Meshy image-to-3D, pick per item, normalise · MIT · **in-use** · 2026-11-21 · used by gm-sprite-forge
 - [AnyMachine](https://github.com/apekshik/anymachine) — Reference-based Blender prop and machine build method · MIT · **in-use** · 2026-11-18 · used by gm-sprite-forge
-- [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) — Engine, discipline, genre and workflow game-dev skills; Phaser 4.2/r186 · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-assets, gm-vfx, gm-audio, gm-genre-*, gm-ui-hud, gm-input, skills/vendor/gamedev
+- [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) — Engine, discipline, genre and workflow game-dev skills; Phaser 4.2/r186 · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-assets, gm-vfx, gm-audio, gm-game-feel, gm-level-design, gm-performance, gm-progression, gm-ui-hud, gm-input, skills/vendor/gamedev
 - [CloudAI-X threejs-skills](https://github.com/CloudAI-X/threejs-skills) — 13 three.js r186 API reference skills (WebGPU/TSL aware) · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-vfx, gm-kitbash-3d, skills/vendor/threejs
 - Compound Engineering skills (ce-brainstorm, ce-plan) — Brainstorm and plan agent skills · ? · **in-use** · 2026-11-19
 - [compound-engineering design-iterator](https://github.com/EveryInc/compound-engineering-plugin) — Design-iterator agent made a skill (capture and compare loop) · MIT · **in-use** · 2026-12-05 · used by ce-design-iterator
 - develop-web-game skill — Web game dev/test skill that gm-verify builds on · ? · **in-use** · 2026-10-21 · used by gm-verify
-- [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · used by skills/vendor/gamedev-craft, role:controls, role:ui, role:qa, role:multiplayer, role:vfx, role:audio (#3436)
+- [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · its checks are rewritten into gm-audio, gm-combat, gm-game-feel, gm-input, gm-level-design, gm-multiplayer-ready, gm-new-game, gm-performance, gm-playtest, gm-progression, gm-qa, gm-sprite-animation, gm-ui-hud, gm-verify
 - [its-everdred/skills](https://github.com/its-everdred/skills) — Kevin's general planning skills, kept as pages · MIT · **in-use** · 2026-12-08 · used by gm-research, gm-build-order
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) — Design-workflow skill: critique, audit, adapt · Apache-2.0 · **in-use** · 2026-10-21 · used by skills/vendor/impeccable, role:visual
 - [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, skills/vendor/phaser
@@ -511,7 +511,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [claude-code-templates](https://github.com/davila7/claude-code-templates) — Template collection mirroring ag-kit game-development · MIT · **rejected (shallow, no code)** · 2026-10-24
 - [freshtechbro/claudedesignskills](https://github.com/freshtechbro/claudedesignskills) — Marketing/web-motion skills (GSAP, Spline) · MIT · **rejected (stale, no game content)** · 2026-10-21
 - gstack — Agent workflow skill pack · ? · **rejected (overlaps aiur and CE skills)** · 2026-10-21
-- [majid probe_asset_credentials + generator scripts](https://github.com/majidmanzarpour/threejs-game-skills) — Key probe and Tripo/Gemini/ElevenLabs generator scripts · MIT · **rejected (sources shell profiles; paid APIs)** · 2026-10-24 · used by gm-verify, gm-vfx, gm-repair, gm-editor-tuning
+- [majid probe_asset_credentials + generator scripts](https://github.com/majidmanzarpour/threejs-game-skills) — Key probe and Tripo/Gemini/ElevenLabs generator scripts · MIT · **rejected (sources shell profiles; paid APIs)** · 2026-10-24 · used by gm-verify, gm-vfx, gm-repair, gm-tunables
 - [mattpocock/skills](https://github.com/mattpocock/skills) — Agent workflow skill pack · ? · **rejected (overlaps aiur and CE skills)** · 2026-10-21
 - [phaser-game-agent](https://github.com/phaserjs/phaser-game-agent) — Installer wiring CLI to paid Phaser cloud MCP · MIT · **rejected (paid hosted MCP, not skills)** · 2026-10-24
 - [plugin87/ux-ui-agent-skills](https://github.com/plugin87/ux-ui-agent-skills) — a11y-audit and ux-writing skills · MIT · **rejected (thin, missing kit files)** · 2026-10-21
