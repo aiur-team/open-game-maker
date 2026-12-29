@@ -26,9 +26,20 @@ export interface GamepadPollerOptions {
   raf?: (callback: FrameRequestCallback) => number;
   cancelRaf?: (handle: number) => void;
   now?: () => number;
+  /** True while a window of the app lies over the game. The game then hears only Start and Select, as system buttons. */
+  appHasPad?: () => boolean;
   onActivity?: (at: number, fresh: boolean) => void;
   onConnection?: (pads: readonly ClaimedPad[]) => void;
   onSystemButton?: (button: GamepadSystemButton, playerIndex: number, input: GamepadSystemInput) => void;
+}
+
+export function browserGamepads(view: Window): readonly (StandardPad | null)[] {
+  try {
+    return view.navigator.getGamepads?.() ?? [];
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'SecurityError') return [];
+    throw error;
+  }
 }
 
 export function padSnapshot(pad: StandardPad, playerIndex: number): PadSnapshot {

@@ -4,6 +4,7 @@ import type { StandardPad } from './input-profile.js';
 import { GamepadActivity } from './gamepad-activity.js';
 import { readGamepadBinding } from './gamepad-read.js';
 import {
+  browserGamepads,
   isActive,
   documentCaptures,
   neutralActions,
@@ -90,25 +91,17 @@ export class GamepadPoller {
   private systemBack: HostButton | undefined = 'select';
   private mode: 'play' | 'edit' = 'play';
   private continuous = false;
+  private appHasPad: boolean;
   private rafHandle: number | undefined;
 
   constructor(private readonly options: GamepadPollerOptions = {}) {
     const document = options.document ?? globalThis.document;
     this.ownerDocument = document;
+    this.appHasPad = options.appHasPad !== undefined; // a press that restarted the game is still the app's
     this.captureGroup = (document && documentCaptures.get(document)) ?? { pollers: new Set() };
     if (document) documentCaptures.set(document, this.captureGroup);
     const view = document?.defaultView ?? globalThis.window;
-    this.getGamepads =
-      options.getGamepads ??
-      (() => {
-        try {
-          return view.navigator.getGamepads?.() ?? [];
-        } catch (error) {
-          if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'SecurityError')
-            return [];
-          throw error;
-        }
-      });
+    this.getGamepads = options.getGamepads ?? (() => browserGamepads(view));
     this.raf = options.raf ?? view.requestAnimationFrame.bind(view);
     this.cancelRaf = options.cancelRaf ?? view.cancelAnimationFrame.bind(view);
     this.now = options.now ?? (() => performance.now());
@@ -254,10 +247,7 @@ export class GamepadPoller {
   captureSnapshots(callback: SnapshotCapture): () => void {
     const capture = { poller: this, callback };
     this.captureGroup.capture = capture;
-    this.releasePrevious();
-    for (const peer of this.captureGroup.pollers) {
-      if (peer !== this) peer.releasePrevious();
-    }
+    for (const poller of new Set([this, ...this.captureGroup.pollers])) poller.releasePrevious();
     for (const pad of this.getGamepads()) {
       if (pad?.connected) callback(padSnapshot(pad, this.claims.get(pad.index)?.playerIndex ?? 0), false);
     }
@@ -271,6 +261,14 @@ export class GamepadPoller {
       if (peer !== this) peer.blockHeldBindings();
     }
     delete this.captureGroup.capture;
+  }
+
+  /** The game lets go of what it held when an app window opens, and hears nothing still held when the window goes. */
+  private setAppHasPad(appHasPad: boolean): void {
+    if (appHasPad === this.appHasPad) return;
+    if (appHasPad) this.releasePrevious();
+    else this.blockHeldBindings();
+    this.appHasPad = appHasPad;
   }
 
   seedActivity(): void {
@@ -389,6 +387,7 @@ export class GamepadPoller {
     if (connectionsChanged) this.reportConnections();
     // A control that dismisses the dialog still belongs to it for this whole sample.
     if (capture || this.captureGroup.capture) return;
+    this.setAppHasPad(this.options.appHasPad?.() === true);
     for (const pad of pads) {
       if (!pad?.connected) continue;
       const claim = this.claims.get(pad.index);
@@ -400,6 +399,7 @@ export class GamepadPoller {
         this.options.onActivity?.(at, freshActivity?.has(pad.index) ?? false);
       }
       this.readSystemEdges(pad, playerIndex);
+      if (this.appHasPad && this.mode === 'play') continue;
       if (this.mode === 'edit') {
         for (const callback of this.snapshotCallbacks) callback(snapshot);
         continue;

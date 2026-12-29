@@ -1,5 +1,5 @@
 import { profileFor, resolveConfirm, TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
-import { activeControl } from './focus-dom';
+import { activeControl, openModals } from './focus-dom';
 
 // The app's only gamepad reader. Every animation frame it hands a snapshot of each pad to onFrame subscribers (OGM-075
 // forwards them into a game) and, while no game is in play mode, turns presses into the key presses the menus already
@@ -63,6 +63,12 @@ export function registerGamepadStartOwner(isPlaying: () => boolean): () => void 
 
 export function gamepadHudDialog(): Element | null {
   return document.querySelector('[data-gamepad-escape-target] [role="dialog"]:not([inert], [inert] *)');
+}
+
+/** Whether a menu or window lies over this game. One that holds the game, such as a review of it, does not. */
+export function windowOver(game: Element): boolean {
+  const top = openModals().at(-1);
+  return gamepadHudDialog() !== null || (top !== undefined && !top.contains(game));
 }
 
 export function dispatchGamepadEscape(): boolean {
