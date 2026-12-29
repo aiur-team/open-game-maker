@@ -91,7 +91,7 @@ export function BugSheet({ draft, close }: { draft: BugDraft; close(): void }) {
   return (
     <form id="bug-sheet" className="bug-sheet" aria-label="Report a problem" onSubmit={submit}>
       {limitSheet}
-      {energyReset === '' ? <p role="status">Report saved. The interim edit limit is exhausted.</p> : null}
+      {energyReset === '' ? <p role="status">Report saved. Minerals are used up.</p> : null}
       <GlassTextarea
         aria-label="What went wrong?"
         aria-invalid={state === 'failed'}

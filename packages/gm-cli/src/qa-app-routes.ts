@@ -36,7 +36,7 @@ export async function checkAppRoute(
     energy: {
       path: '/settings/energy',
       reads: ['/api/v1/energy'],
-      ready: '[role="region"][aria-label="Minerals"]',
+      ready: '[role="region"][aria-label^="Minerals"]',
     },
     review: {
       // The short-link route resolves an ID to its current slug, including collision suffixes and renames.

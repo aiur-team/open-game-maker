@@ -1,6 +1,6 @@
-import type { EnergyLevel, EnergySource, EnergyView } from '@ogm/contracts/browser';
+import type { EnergyLevel, EnergyView } from '@ogm/contracts/browser';
 
-import { WINDOW_LABELS } from './api';
+import { BOTH, combinedReading, providerReadings } from './resource-readings';
 
 export const LEVEL_LABELS: Record<EnergyLevel, string> = {
   healthy: 'Healthy',
@@ -38,88 +38,40 @@ function Meter({
   );
 }
 
-const HOUR_MS = 3_600_000;
+const share = (percent: number | null) => (percent === null ? 'unknown' : `${percent}%`);
 
-function age(observedAt: string, now: number): string {
-  const hours = Math.max(0, Math.floor((now - Date.parse(observedAt)) / HOUR_MS));
-  return hours < 48 ? `${hours} h old` : `${Math.floor(hours / 24)} d old`;
-}
-
-// The reset, how the reading is known, and its age when it is too old to count.
-export function sourceNote(source: EnergySource, now = Date.now()): string {
-  const parts: string[] = [];
-  if (source.resetsAt) {
-    const day = new Date(source.resetsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    parts.push(`resets ${day}`);
-  }
-  parts.push(source.basis);
-  if (source.stale && source.observedAt) parts.push(age(source.observedAt, now));
-  return parts.join(' · ');
-}
-
-function currentUsage(source: EnergySource): number | null {
-  return source.stale || source.basis === 'unknown' ? null : source.usedPercent;
-}
-
-// Daily, weekly and monthly windows, then one line per provider reading.
+// Minerals and Gas as one meter, the new games left this week, then what is left at the other paid services.
 export function EnergyWindows({ view }: { view: EnergyView }) {
-  const sources = view.sources ?? [];
-  const coding = sources.filter((source) => /^(claude|codex):/.test(source.id));
-  const gas = sources.filter((source) => source.id === 'fal');
-  const other = sources.filter((source) => !/^(claude|codex):/.test(source.id) && source.id !== 'fal');
+  const both = combinedReading(view.sources);
+  const newGames = view.weeklyJobs?.newGames;
+  const reset =
+    view.weeklyJobs &&
+    new Date(view.weeklyJobs.resetsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <ul className="energy-windows" data-level={view.level}>
-      {view.weeklyJobs
-        ? (['newGames', 'edits'] as const).map((kind) => {
-            const bucket = view.weeklyJobs![kind];
-            const used =
-              bucket.limit === null || bucket.remaining === null
-                ? null
-                : bucket.limit === 0
-                  ? 100
-                  : Math.round(100 * (1 - bucket.remaining / bucket.limit));
-            const reset = new Date(view.weeklyJobs!.resetsAt).toLocaleString(undefined, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            });
-            return (
-              <Meter
-                key={kind}
-                label={kind === 'newGames' ? 'Interim new-game limit' : 'Interim edit limit'}
-                usedPercent={used}
-                unlimited={bucket.limit === null}
-                note={
-                  bucket.limit === null ? undefined : `${bucket.remaining} of ${bucket.limit} left · resets ${reset}`
-                }
-              />
-            );
-          })
-        : null}
-      <li>
-        <img src="/resources/minerals.svg" alt="" width={24} height={24} /> Minerals
-      </li>
-      {coding.length ? (
-        coding.map((source) => (
-          <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
-        ))
-      ) : (
-        <Meter label="Coding-agent usage" usedPercent={null} note="unknown" />
-      )}
-      <li>
-        <img src="/resources/gas.svg" alt="" width={24} height={24} /> Gas
-      </li>
-      <li>Actual paid API spend: Unknown</li>
-      {gas.map((source) => (
-        <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
-      ))}
-      <li>Estimated overall build budget (includes reservations)</li>
-      {view.windows.map(({ window, usedPercent }) => (
-        <Meter key={window} label={WINDOW_LABELS[window]} usedPercent={usedPercent} note="estimate" />
-      ))}
-      {/* An API from before #1217 sends no sources. */}
-      {other.length ? <li>Other provider limits</li> : null}
-      {other.map((source) => (
-        <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
+      <Meter
+        label={BOTH}
+        usedPercent={both.left === null ? null : 100 - both.left}
+        note={`Minerals ${share(both.minerals)} · Gas ${share(both.gas)}`}
+      />
+      {newGames ? (
+        <Meter
+          label="New games this week"
+          usedPercent={
+            newGames.limit === null || newGames.remaining === null
+              ? null
+              : newGames.limit === 0
+                ? 100
+                : Math.round(100 * (1 - newGames.remaining / newGames.limit))
+          }
+          unlimited={newGames.limit === null}
+          note={
+            newGames.limit === null ? undefined : `${newGames.remaining} of ${newGames.limit} left · resets ${reset}`
+          }
+        />
+      ) : null}
+      {providerReadings(view.sources).map(({ id, name, left }) => (
+        <Meter key={id} label={name} usedPercent={left === null ? null : 100 - left} />
       ))}
     </ul>
   );

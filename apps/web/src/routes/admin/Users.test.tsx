@@ -71,7 +71,7 @@ describe('allow-list user management', () => {
     expect(screen.getByRole('combobox', { name: 'Role for tester@example.com' }).parentElement).toHaveClass(
       'ogm-glass-select',
     );
-    expect(screen.getByRole('spinbutton', { name: 'Weekly edits for tester@example.com' })).toHaveClass(
+    expect(screen.getByRole('spinbutton', { name: 'Weekly new games for tester@example.com' })).toHaveClass(
       'ogm-glass-input',
     );
     expect(screen.getByRole('button', { name: 'Remove tester@example.com' })).toHaveClass(
@@ -80,7 +80,7 @@ describe('allow-list user management', () => {
     );
   });
 
-  it('saves weekly limits for a user, including unlimited', () => {
+  it('saves the weekly new-game limit for a user, including unlimited', () => {
     const save = vi.fn();
     render(
       <UsersTable
@@ -93,10 +93,13 @@ describe('allow-list user management', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText('Weekly new games for tester@example.com'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Weekly edits for tester@example.com'), { target: { value: '' } });
-    const form = screen.getByLabelText('Weekly edits for tester@example.com').closest('form')!;
+    const form = screen.getByLabelText('Weekly new games for tester@example.com').closest('form')!;
+    expect(screen.queryByLabelText(/Weekly edits/)).toBeNull();
     fireEvent.submit(form);
-    expect(save).toHaveBeenCalledWith(users[1], { newGames: 1, edits: null });
+    expect(save).toHaveBeenCalledWith(users[1], { newGames: 1 });
+    fireEvent.change(screen.getByLabelText('Weekly new games for tester@example.com'), { target: { value: '' } });
+    fireEvent.submit(form);
+    expect(save).toHaveBeenLastCalledWith(users[1], { newGames: null });
   });
 
   it('refreshes budget inputs when a role change updates the server defaults', () => {
@@ -110,13 +113,9 @@ describe('allow-list user management', () => {
     const { rerender } = render(<UsersTable {...props} users={users} />);
     expect(screen.getByLabelText('Weekly new games for tester@example.com')).toHaveValue(2);
     rerender(
-      <UsersTable
-        {...props}
-        users={[users[0], { ...users[1], role: 'admin', weeklyBudget: { newGames: null, edits: null } }]}
-      />,
+      <UsersTable {...props} users={[users[0], { ...users[1], role: 'admin', weeklyBudget: { newGames: null } }]} />,
     );
     expect(screen.getByLabelText('Weekly new games for tester@example.com')).toHaveValue(null);
-    expect(screen.getByLabelText('Weekly edits for tester@example.com')).toHaveValue(null);
   });
 
   it('reports a failed invite resend', () => {

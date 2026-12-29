@@ -403,15 +403,15 @@ for (const viewport of [
         .toMatchObject({ verdict: 'needs_work', notes: 'Make the glow softer' });
     });
 
-    test('resource limits are visible and refuse a consuming job', async ({ page, system }) => {
+    test('resource limits are visible and refuse a new game over the weekly count', async ({ page, system }) => {
       await signIn(page, system);
       system.seedChat();
       system.exhaustWeeklyJobs();
       await page.goto('/settings', { waitUntil: 'domcontentloaded' });
       await page.getByRole('link', { name: /^Resources/ }).tap();
-      await expect(page.getByRole('region', { name: 'Minerals' })).toBeVisible();
-      await expect(page.getByText(/^Edits/)).toBeVisible();
-      await expect(page.getByText('0 / 0')).toHaveCount(2);
+      await expect(page.getByRole('region', { name: 'Minerals and Gas' })).toBeVisible();
+      await expect(page.getByText('0 / 0')).toHaveCount(1);
+      await expect(page.getByText(/^Edits/)).toHaveCount(0);
       const refusal = await page.evaluate(async () => {
         const response = await fetch('/api/v1/jobs', {
           method: 'POST',
@@ -419,7 +419,7 @@ for (const viewport of [
           body: JSON.stringify({
             gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
             branchId: 'main',
-            kind: 'feature',
+            kind: 'new_game',
             complexity: 1,
             plan: {
               title: 'Add a lantern',
