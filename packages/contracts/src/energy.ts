@@ -63,10 +63,6 @@ export const EnergyView = z
           limit: z.number().int().nonnegative().nullable(),
           remaining: z.number().int().nonnegative().nullable(),
         }),
-        edits: z.object({
-          limit: z.number().int().nonnegative().nullable(),
-          remaining: z.number().int().nonnegative().nullable(),
-        }),
         resetsAt: IsoTime,
       })
       .optional(),

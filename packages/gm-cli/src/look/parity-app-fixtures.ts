@@ -2,6 +2,7 @@ import { openTaskMessages } from '../qa-review-checks.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
+import { ADMIN_FIXTURES } from './parity-app-admin.js';
 import { WORK_FIXTURES } from './parity-app-work.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -12,6 +13,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...EVERYDAY_FIXTURES,
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,
+  ...ADMIN_FIXTURES,
 };
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
@@ -34,6 +36,15 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/v1/me/executor/thread': { source: 'off' },
   '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
   '/api/v1/notifications': [],
+  // Two new games left this week, so New Game opens without its last-one pop-up (#4034).
+  '/api/v1/energy': {
+    level: 'healthy',
+    preference: 'balanced',
+    windows: [],
+    services: [],
+    sources: [],
+    weeklyJobs: { newGames: { limit: 2, remaining: 2 }, resetsAt: '2026-12-07T08:00:00.000Z' },
+  },
   '/api/v1/budget/status': {
     units: 1.2,
     label: 'coins',

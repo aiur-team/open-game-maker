@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { useEnergy } from '../../energy/api';
-import { remainingPercent, resourceReadings } from '../../energy/resource-readings';
+import { combinedReading } from '../../energy/resource-readings';
 import type { EditorBar } from '../GameEditor';
 import { ArenaCloseRetry } from '../ArenaCloseRetry';
 import { songOf } from '../now-playing';
@@ -159,9 +159,7 @@ function SongMark({ id }: { id: string }) {
 function ResourcesLink() {
   const { gameId } = useEditorShell();
   const { search } = useLocation();
-  const sources = useEnergy().data?.sources ?? [];
-  const minerals = remainingPercent(resourceReadings(sources, 'minerals'));
-  const gas = remainingPercent(resourceReadings(sources, 'gas'));
+  const { minerals, gas, left } = combinedReading(useEnergy().data?.sources);
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value} percent`);
   return (
     <Link
@@ -169,11 +167,9 @@ function ResourcesLink() {
       to={{ pathname: `/g/${encodeURIComponent(gameId)}/resources`, search }}
       aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}
     >
-      <img src="/resources/minerals.svg" alt="" />
-      {minerals ?? '–'}
-      <span className="sep" />
-      <img src="/resources/gas.svg" alt="" />
-      {gas ?? '–'}
+      {(minerals !== null || gas === null) && <img src="/resources/minerals.svg" alt="" />}
+      {(gas !== null || minerals === null) && <img src="/resources/gas.svg" alt="" />}
+      {left ?? '–'}
     </Link>
   );
 }

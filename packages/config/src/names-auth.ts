@@ -3,6 +3,12 @@ import type { EnvName } from './names.js';
 // Internal tokens, job tokens and sign-in settings (names.ts spreads them in place, keeping .env.example order).
 export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
   {
+    name: 'OGM_REPOSITORY_CREATE_TOKEN',
+    unit: 'commit',
+    kind: 'secret',
+    doc: "a personal account's token that creates new games' repositories; unset for an organization",
+  },
+  {
     name: 'OGM_INTERNAL_TOKEN',
     unit: 'shared',
     kind: 'secret',

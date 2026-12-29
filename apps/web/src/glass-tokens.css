@@ -218,7 +218,6 @@
   --ogm-component-overlay-z: 1000;
   --ogm-component-account-avatar-fill: #a95bd1;
   --ogm-component-screen-title-font: 700 calc(26px * var(--ogm-text-scale, 1))/40px var(--ogm-font-display);
-  --ogm-component-resource-hero-font: 700 calc(40px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-sheet-title-font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--ogm-font-display);
   --ogm-component-sheet-enter-distance: 12px;
   --ogm-component-motion-hidden: 0;
@@ -248,6 +247,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,
@@ -468,7 +468,6 @@
   );
   --ogm-component-banner-pulse-shadow: 0 0 0 4px color-mix(in srgb, var(--ogm-role-agents) 30%, transparent);
   --ogm-component-screen-title-font: 700 calc(26px * var(--ogm-text-scale, 1))/40px var(--ogm-font-display);
-  --ogm-component-resource-hero-font: 700 calc(40px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-sheet-title-font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--ogm-font-display);
   --ogm-component-segment-font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-dev-swatch-spectrum: conic-gradient(
@@ -490,6 +489,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,
@@ -647,7 +647,6 @@
   );
   --ogm-component-banner-pulse-shadow: 0 0 0 4px color-mix(in srgb, var(--ogm-role-agents) 30%, transparent);
   --ogm-component-screen-title-font: 700 calc(26px * var(--ogm-text-scale, 1))/40px var(--ogm-font-display);
-  --ogm-component-resource-hero-font: 700 calc(40px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-sheet-title-font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--ogm-font-display);
   --ogm-component-segment-font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   --ogm-component-dev-swatch-spectrum: conic-gradient(
@@ -669,6 +668,7 @@
     var(--ogm-resource-minerals-3)
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
+  --ogm-component-resources-gradient: linear-gradient(90deg, var(--ogm-resource-minerals-2), var(--ogm-resource-gas-2));
   --ogm-component-work-card-image-mask: linear-gradient(
     90deg,
     var(--ogm-ground-night) 34%,
