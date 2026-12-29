@@ -42,10 +42,10 @@ export function OptionTile({
   return (
     <GlassBoardOption
       className={pressed && limitFeedback ? 'new-limit-shake' : undefined}
-      label={label.toUpperCase()}
+      label={label}
       icon={icon}
       selected={pressed}
-      tall={tall}
+      tall={!tall}
       aria-disabled={atLimit || undefined}
       disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
