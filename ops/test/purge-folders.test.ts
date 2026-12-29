@@ -123,6 +123,16 @@ test('a small unproven file is copied and verified first; a dry run changes noth
   );
 });
 
+test('a worktree whose repository is gone is judged file by file', () => {
+  const lost = join(tmp, 'lost');
+  execFileSync('git', ['clone', '-q', origin, lost], { env, stdio: 'ignore' });
+  git(lost, 'worktree', 'add', '-q', '--detach', join(cache, 'ogm-orphan'));
+  put(join(cache, 'ogm-orphan', 'made.mjs'), 'only here');
+  rmSync(lost, { recursive: true });
+  assert.match(verdict(clean('dry', '--max-save-mb', '0'), 'ogm-orphan'), /^KEEP .* 1 files.*made\.mjs/u);
+  assert.match(verdict(clean('run'), 'ogm-orphan'), /^DEL .* copied first 1/u);
+});
+
 test('one run copies no more than its total, the rest waits', () => {
   for (const n of ['a', 'b']) put(join(cache, `ogm-${n}`, 'f'), Buffer.alloc(700_000, n));
   const log = clean('run', '--max-total-mb', '1');

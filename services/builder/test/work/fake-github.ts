@@ -81,8 +81,12 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
     }
     case 'PATCH /repos/{owner}/{repo}/issues/{issue_number}': {
       const issue = get(store, parameters);
-      issue.state = parameters.state as 'open' | 'closed';
-      issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+      if (parameters.title !== undefined) issue.title = String(parameters.title);
+      if (parameters.body !== undefined) issue.body = String(parameters.body);
+      if (parameters.state !== undefined) {
+        issue.state = parameters.state as 'open' | 'closed';
+        issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+      }
       touch(store, issue);
       return ok(view(issue));
     }

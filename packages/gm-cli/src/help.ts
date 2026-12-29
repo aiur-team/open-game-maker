@@ -12,6 +12,7 @@ const DEVELOPER = [
   'work list',
   'chat read',
   'review ask',
+  'new submit',
   'run',
   'test',
   'check',

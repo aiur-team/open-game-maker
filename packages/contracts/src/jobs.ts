@@ -14,6 +14,8 @@ export const JobState = z.enum([
   'failed',
   'cancelled',
 ]);
+/** Who builds a job: the studio's own workers, or the agent that handed its plan in (#4696). */
+export const JobWorker = z.enum(['studio', 'external']);
 export const JobSlot = z.enum(['new_game', 'edit']); // repairs take 'edit'
 export const SizeClass = z.enum(['small', 'medium', 'large', 'huge']);
 export const Confidence = z.enum(['low', 'medium', 'high']);
@@ -26,6 +28,7 @@ export const JobPlan = z.object({
     .array(
       z.object({
         key: z.string(),
+        title: z.string().max(120).optional(),
         skills: z.array(z.string()),
         dependsOn: z.array(z.string()),
         acceptanceCriteria: z.array(z.string()),
@@ -102,6 +105,8 @@ export const Job = z.object({
   start: z.enum(['now', 'at_reset']),
   startAt: IsoTime.nullable(),
   slot: JobSlot,
+  /** Only on a job that the studio does not build. */
+  worker: JobWorker.optional(),
   plan: JobPlan,
   reservation: Reservation,
   hardCapMicroUsd: MicroUsd,
@@ -161,6 +166,7 @@ export const JobTokenClaims = z.object({ jobId: Id, gameId: Id, exp: z.number().
 
 export type JobKind = z.infer<typeof JobKind>;
 export type JobState = z.infer<typeof JobState>;
+export type JobWorker = z.infer<typeof JobWorker>;
 export type JobSlot = z.infer<typeof JobSlot>;
 export type SizeClass = z.infer<typeof SizeClass>;
 export type Confidence = z.infer<typeof Confidence>;

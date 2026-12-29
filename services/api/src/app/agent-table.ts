@@ -105,6 +105,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/game-drafts/:id/abandon': 'POST',
   '/api/v1/game-drafts/:id/attach-game': 'POST',
   '/api/v1/game-drafts/:id/complete': 'POST',
+  '/api/v1/game-drafts/:id/plan': 'POST',
   '/api/v1/forkable-games': 'GET',
   '/api/v1/games': 'POST GET',
   '/api/v1/games/:gameId/access': 'GET',

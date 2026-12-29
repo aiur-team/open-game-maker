@@ -85,6 +85,13 @@
         "edit"
       ]
     },
+    "worker": {
+      "type": "string",
+      "enum": [
+        "studio",
+        "external"
+      ]
+    },
     "plan": {
       "type": "object",
       "properties": {
@@ -135,6 +142,10 @@
             "properties": {
               "key": {
                 "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 120
               },
               "skills": {
                 "type": "array",

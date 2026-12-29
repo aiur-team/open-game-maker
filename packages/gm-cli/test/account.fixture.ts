@@ -31,7 +31,7 @@ export async function fakeApp() {
     answers: {} as Record<string, [status: number, body?: unknown]>,
     /** What was sent to those routes. */
     sent: [] as { line: string; type?: string; bytes: Buffer }[],
-    requests: [] as { line: string; authorization?: string; internal?: string }[],
+    requests: [] as { line: string; authorization?: string; internal?: string; body?: unknown }[],
   };
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -41,7 +41,12 @@ export async function fakeApp() {
       const text = bytes.toString('utf8');
       const line = `${request.method} ${request.url}`;
       const { authorization } = request.headers;
-      state.requests.push({ line, authorization, internal: request.headers['x-ogm-internal'] as string | undefined });
+      state.requests.push({
+        line,
+        authorization,
+        internal: request.headers['x-ogm-internal'] as string | undefined,
+        body: text && !request.headers['content-type']?.startsWith('image/') ? JSON.parse(text) : undefined,
+      });
       const send = (status: number, body?: unknown) => {
         response.writeHead(status, { 'content-type': 'application/json' });
         response.end(body === undefined ? undefined : JSON.stringify(body));

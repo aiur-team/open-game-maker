@@ -69,6 +69,36 @@ function setup(state: WorkFacts['state'] = 'in_progress', backend: 'work' | 'aiu
   return { deps, runner, facts, events, pass, round, intent };
 }
 
+it('marks the follow-up of an outside ticket as not the studio’s', async () => {
+  const { deps, runner, pass } = setup('closed');
+  deps.db
+    .insert(schema.jobs)
+    .values({
+      id: 'j_1',
+      gameId: 'g_1',
+      branchId: 'main',
+      creatorId: 'u_1',
+      kind: 'new_game',
+      complexity: 1,
+      reservation: '{}',
+      hardCapMicroUsd: 1,
+      start: 'now',
+      slot: 'new_game',
+      state: 'filed',
+      worker: 'external',
+      plan: '{}',
+      createdAt: at,
+      updatedAt: at,
+    })
+    .run();
+  deps.db
+    .insert(schema.jobTickets)
+    .values({ jobId: 'j_1', key: 'T1', issueNumber: ref.issue, repo: ref.repo, sig: 'a' })
+    .run();
+  await pass();
+  expect(runner.file.mock.calls[0]![0]).toMatchObject({ labels: ['game:demo', 'worker:external'] });
+});
+
 // A thumbs down with words must reach the worker with aiur stopped (#3432): the aiur review sync is off then.
 describe('review verdicts on app-filed work', () => {
   it('messages an open ticket once, and counts the verdict consumed only after the worker reads it', async () => {

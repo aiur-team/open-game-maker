@@ -162,5 +162,15 @@ levels, progression, win and loss, the features that climb the prototype ladder 
 reviews, each with its flow node), acceptance criteria, and the open questions with their defaults. Characters, style picks, UI and audio may hold only a direction: their stages decide
 them later. The first inventory is an initial review batch, not a promise that every later-stage detail is ready.
 
+## From an agent outside the studio
+
+You work on the player's own machine, and `gm whoami` names whom you act for. Hold the same conversation and plan with
+`gm-build-order`; skip the studio's steps under "Finish" (`gm decisions raise`, `gm scope done`, Executor lines). When the
+player agreed, hand the plan in with `gm new submit` ([files and refusals](references/hand-in.md)).
+
+- For a new game prefer three.js in 3D and Phaser in 2D, and tell the player why: it starts fast on a phone, and the
+  editor, the controls and the checks work with it in full. Another engine loses part of that.
+- A game that exists already goes to `gm-import-game`, not here.
+
 ## Other skills and tools
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm decide`, `gm decisions answer`, `gm decisions check`, `gm decisions raise`, `gm decisions render`, `gm options check`, `gm options reject`, `gm plan`, `gm run`, `gm scope done`, `gm skills config`; scripts: `scripts/check-ladder.ts`, `scripts/child.mjs`, `scripts/context.mjs`, `scripts/relay.mjs`, `scripts/render-flow.ts`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm decide`, `gm decisions answer`, `gm decisions check`, `gm decisions raise`, `gm decisions render`, `gm new submit`, `gm options check`, `gm options reject`, `gm plan`, `gm run`, `gm scope done`, `gm skills config`, `gm whoami`; scripts: `scripts/check-ladder.ts`, `scripts/child.mjs`, `scripts/context.mjs`, `scripts/relay.mjs`, `scripts/render-flow.ts`.
