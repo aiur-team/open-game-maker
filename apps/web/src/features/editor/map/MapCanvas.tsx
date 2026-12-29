@@ -9,7 +9,8 @@ import { drawGround } from './ground';
 import { cameBack, mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
-import { spriteBounds, spritePixelAt } from './sprite-geometry';
+import { imageBounds, modelKey, pieceSource, type ImagePlace } from './piece-image';
+import { spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
 export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef; by?: By; adds?: boolean };
 export type { PressResult };
@@ -76,41 +77,18 @@ function previewOf(
   piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'rotation'>,
   cache: ReturnType<typeof createModelPreviewCache> | undefined,
   load = false,
-): { image: string; anchorX?: number; anchorY?: number; scale?: number } | undefined {
-  const asset = sprites[piece.asset];
-  const facings = asset?.facings;
-  const drawn = facings?.[piece.facing] ?? (facings ? Object.values(facings)[0] : undefined);
-  if (drawn) return { image: drawn };
-  if (!asset?.model) return undefined;
-  const rotation = piece.rotation ?? ({ E: 0, N: 90, W: 180, S: 270 } as Record<string, number>)[piece.facing] ?? 0;
-  const key = `${asset.model}#${rotation}`;
+): ({ image: string } & ImagePlace) | undefined {
+  const source = pieceSource(sprites, piece);
+  if (!source || 'image' in source) return source;
   return cache?.get(
-    key,
+    modelKey(source),
     load
       ? (isActive, signal) =>
           import('../scenery-thumbnail-renderer').then(({ renderSceneModel }) =>
-            renderSceneModel(asset.model!, rotation, isActive, signal),
+            renderSceneModel(source.model, source.rotation, isActive, signal),
           )
       : undefined,
   );
-}
-
-function imageBounds(
-  piece: Pick<SceneDrawPiece, 'center' | 'anchorY' | 'scale'>,
-  img: HTMLImageElement,
-  preview: { anchorX?: number; anchorY?: number; scale?: number },
-) {
-  const scale = (piece.scale ?? 1) * (preview.scale ?? 1);
-  const x = piece.center.x + (img.naturalWidth / 2 - (preview.anchorX ?? img.naturalWidth / 2)) * scale;
-  return {
-    scale,
-    bounds: spriteBounds(
-      { x, y: piece.center.y },
-      preview.anchorY ?? piece.anchorY,
-      { width: img.naturalWidth, height: img.naturalHeight },
-      scale,
-    ),
-  };
 }
 
 function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
@@ -204,11 +182,8 @@ export function MapCanvas({
     if (!element || !context || !view) return;
     const activeModels = new Set<string>();
     for (const piece of [...pieces, ...(ghost ? [ghost] : [])]) {
-      const asset = sprites[piece.asset];
-      const drawn = asset?.facings[piece.facing] ?? (asset ? Object.values(asset.facings)[0] : undefined);
-      if (!asset?.model || drawn) continue;
-      const rotation = piece.rotation ?? ({ E: 0, N: 90, W: 180, S: 270 } as Record<string, number>)[piece.facing] ?? 0;
-      activeModels.add(`${asset.model}#${rotation}`);
+      const source = pieceSource(sprites, piece);
+      if (source && 'model' in source) activeModels.add(modelKey(source));
     }
     modelCache.current?.retain(activeModels);
     const ratio = window.devicePixelRatio || 1;

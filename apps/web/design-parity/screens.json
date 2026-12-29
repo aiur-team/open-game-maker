@@ -1481,6 +1481,164 @@
         }
       },
       "known": ["390x844 card", "390x844 play", "390x844 logs"]
+    },
+    "editor-scenes": {
+      "source": "docs/design/ux-canvas/project/V2ScenePool.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=crypt",
+      "fixture": "editor-scenes",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/editor/scenes/", "apps/web/src/features/editor/slots/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "mode": {
+          "design": ".ctop .seg.mode",
+          "live": ".ctop .seg.mode"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".catnav"
+        },
+        "panel": {
+          "design": ".drawer",
+          "live": ".drawer"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ab-crumbs"
+        },
+        "chips": {
+          "design": ".chiprow",
+          "live": ".chiprow"
+        },
+        "pool": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead"
+        },
+        "scene-picture": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-art",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-art"
+        },
+        "scene-name": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tname",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tname"
+        },
+        "scene-note": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tsub",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .ab-tsub"
+        },
+        "remove": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .gb.round",
+          "live": ".ab-album[aria-label='Dungeon pool'] .ab-ahead + .ab-track .gb.round"
+        },
+        "refused-picture": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-art",
+          "live": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-art"
+        },
+        "refused-note": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-tsub",
+          "live": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track .ab-tsub"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".set .two"
+        }
+      }
+    },
+    "editor-scene-settings": {
+      "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=crypt",
+      "fixture": "editor-scene-settings",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/editor/scenes/", "apps/web/src/features/editor/slots/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "mode": {
+          "design": ".ctop .seg.mode",
+          "live": ".ctop .seg.mode"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".catnav"
+        },
+        "panel": {
+          "design": ".drawer",
+          "live": ".drawer"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ab-crumbs"
+        },
+        "chips": {
+          "design": ".chiprow",
+          "live": ".chiprow"
+        },
+        "name": {
+          "design": ".set input[aria-label='Scene name']",
+          "live": ".set input[aria-label='Scene name']"
+        },
+        "type": {
+          "design": ".set .seg[aria-label='Type']",
+          "live": ".set .seg[aria-label='Type']"
+        },
+        "theme": {
+          "design": ".set .seg[aria-label='Theme']",
+          "live": ".set .seg[aria-label='Theme']"
+        },
+        "pool-switch": {
+          "design": ".set .switch[aria-label='In the pool']",
+          "live": ".set .switch[aria-label='In the pool']"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".set .two"
+        }
+      }
     }
   },
   "waiting": {
