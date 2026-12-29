@@ -86,9 +86,11 @@ export async function scanRoutes(
     }
 
     if (opts.role === 'prod') {
-      for (const route of routes)
-        if (!prodAllowsRoute(context, route.method, route.routePath))
-          app.on(route.method, route.path, passToStudio, (c) => c.notFound());
+      for (const { method, path, routePath } of routes) {
+        if (prodAllowsRoute(context, method, routePath)) continue;
+        if (path.startsWith('/api/')) app.on(method, path, passToStudio);
+        app.on(method, path, (c) => c.notFound());
+      }
     }
     (module.setup as ((deps: AppDeps, role?: ApiRole) => void) | undefined)?.(opts.deps, opts.role);
     app.route(prefix, module.default as Hono<ApiBindings>);

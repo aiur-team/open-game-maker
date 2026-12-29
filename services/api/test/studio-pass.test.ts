@@ -1,12 +1,14 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
 
 import { schema } from '@ogm/db';
+import { verifyGrant } from '@ogm/room-protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { STATEMENT_HEADER, signStatement } from '../src/app/studio-statement.js';
+import { notePull } from '../src/identity-sync/age.js';
 import { APP_ORIGIN, SESSION_COOKIE } from './auth-helpers.js';
 import {
   ADMIN,
@@ -17,6 +19,7 @@ import {
   MAKERS_GAME,
   PLAYER,
   PROMOTION_TOKEN,
+  STATEMENT_KEY,
 } from './studio-pass.fixture.js';
 
 type Sides = Awaited<ReturnType<typeof bothSides>>;
@@ -37,12 +40,21 @@ const unavailable = async (response: Response) => {
   expect(await response.json()).toMatchObject({ error: 'studio_unavailable' });
 };
 
-/** Something else at the studio's address. */
-const instead = async (handler: Parameters<typeof createServer>[1]) => {
-  const server = createServer(handler!);
+const listen = async (server: Server) => {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  sides.prod.deps.config.studioApiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+};
+/** Something else at the studio's address. */
+const instead = async (handler: Parameters<typeof createServer>[1]) => {
+  sides.prod.deps.config.studioApiUrl = await listen(createServer(handler!));
+};
+
+/** The studio's sign of life, which comes before a change. */
+const alive = (request: IncomingMessage, response: ServerResponse) => {
+  if (request.url !== '/healthz') return false;
+  response.writeHead(200, { 'x-request-id': request.headers['x-request-id'] }).end('{}');
+  return true;
 };
 
 describe('production passes the work of makers on to the studio', () => {
@@ -140,21 +152,23 @@ describe('production passes the work of makers on to the studio', () => {
   });
 });
 
-describe('the studio believes only production', () => {
-  const request = (method: string, target: string, headers: Record<string, string> = {}) =>
-    sides.studio.app.request(target, { method, headers });
-  const statement = (
-    over: Partial<Parameters<typeof signStatement>[1]> = {},
-    secret = PROMOTION_TOKEN,
-    now?: number,
-  ) => ({
-    [STATEMENT_HEADER]: signStatement(
-      secret,
-      { sub: sides.ids[MAKER]!, role: 'none', fresh: true, method: 'GET', target: branches(MAKERS_GAME), ...over },
-      now,
-    ),
-  });
+const request = (method: string, target: string, headers: Record<string, string> = {}) =>
+  sides.studio.app.request(target, { method, headers });
+const statement = (
+  over: Partial<Parameters<typeof signStatement>[1]> = {},
+  secret = STATEMENT_KEY,
+  now?: number,
+  address = sides.url,
+) => ({
+  [STATEMENT_HEADER]: signStatement(
+    secret,
+    address,
+    { sub: sides.ids[MAKER]!, role: 'none', fresh: true, method: 'GET', target: branches(MAKERS_GAME), ...over },
+    now,
+  ),
+});
 
+describe('the studio believes only production', () => {
   it('takes a statement once, for the one request it names', async () => {
     sides = await bothSides();
     const target = branches(MAKERS_GAME);
@@ -169,13 +183,35 @@ describe('the studio believes only production', () => {
     sides = await bothSides();
     const target = branches(MAKERS_GAME);
     expect((await request('GET', target, statement({}, 'another-secret-of-the-same-length-01'))).status).toBe(401);
-    expect((await request('GET', target, statement({}, PROMOTION_TOKEN, Date.now() - 120_000))).status).toBe(401);
+    expect((await request('GET', target, statement({}, STATEMENT_KEY, Date.now() - 120_000))).status).toBe(401);
     // From a clock far ahead: it would stay good for too long.
-    expect((await request('GET', target, statement({}, PROMOTION_TOKEN, Date.now() + 3_600_000))).status).toBe(401);
+    expect((await request('GET', target, statement({}, STATEMENT_KEY, Date.now() + 3_600_000))).status).toBe(401);
     const [payload, mac] = statement()[STATEMENT_HEADER]!.split('.') as [string, string];
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as object;
     const other = Buffer.from(JSON.stringify({ ...claims, sub: sides.ids[ADMIN] })).toString('base64url');
     expect((await request('GET', target, { [STATEMENT_HEADER]: `${other}.${mac}` })).status).toBe(401);
+  });
+
+  it('refuses a statement for a studio at another address, whatever the Host header says', async () => {
+    sides = await bothSides();
+    const target = branches(MAKERS_GAME);
+    const other = 'https://studio.example.test';
+    const meant = () => statement({}, STATEMENT_KEY, undefined, other);
+    expect((await request('GET', target, meant())).status).toBe(401);
+    expect((await request('GET', `${other}${target}`, { ...meant(), host: 'studio.example.test' })).status).toBe(401);
+    sides.studio.deps.config.studioApiUrl = other;
+    expect((await request('GET', target, meant())).status).toBe(200);
+  });
+
+  it('has a key of its own: the promotion token signs nothing, and without the key it is off', async () => {
+    sides = await bothSides();
+    const { studio, prod, seen } = sides;
+    expect((await request('GET', branches(MAKERS_GAME), statement({}, PROMOTION_TOKEN))).status).toBe(401);
+    studio.deps.config.studioStatementKey = undefined;
+    expect((await request('GET', branches(MAKERS_GAME), statement())).status).toBe(401);
+    prod.deps.config.studioStatementKey = undefined;
+    expect((await sides.ask(MAKER, COMMANDS)).status).toBe(404);
+    expect(seen).toEqual([]);
   });
 
   it('believes nobody while it is off, or while its accounts are its own', async () => {
@@ -188,6 +224,20 @@ describe('the studio believes only production', () => {
     // Production never takes one, whoever signed it.
     const atProd = await sides.prod.app.request('/api/v1/me', { headers: statement({ target: '/api/v1/me' }) });
     expect(atProd.status).toBe(401);
+  });
+});
+
+describe('rights, as both sides have them', () => {
+  it('says editing is unavailable when its copy of the accounts is older than 15 minutes, or was never pulled', async () => {
+    sides = await bothSides();
+    const { db } = sides.studio.deps;
+    notePull(db, Date.now() - 14 * 60_000);
+    expect((await sides.ask(MAKER, branches(MAKERS_GAME))).status).toBe(200);
+    notePull(db, Date.now() - 16 * 60_000);
+    await unavailable(await sides.ask(MAKER, COMMANDS));
+    await unavailable(await sides.ask(MAKER, '/api/v1/games', { json: { title: 'New' } }));
+    db.delete(schema.appMeta).run();
+    await unavailable(await sides.ask(MAKER, COMMANDS));
   });
 
   it('gives the rights that both sides give now', async () => {
@@ -221,6 +271,24 @@ describe('the studio believes only production', () => {
 });
 
 describe('long answers and uploads', () => {
+  it('ends a stream when an administrator is one no longer, though they still make games', async () => {
+    sides = await bothSides();
+    let write!: (text: string) => void;
+    await instead((request, response) => {
+      response.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'x-request-id': request.headers['x-request-id'],
+      });
+      write = (text) => void response.write(text);
+      write('data: 1\n\n');
+    });
+    const reader = (await sides.ask(ADMIN, COMMANDS)).body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    sides.role(sides.prod, ADMIN, 'maker');
+    write('data: 2\n\n');
+    expect((await reader.read()).done).toBe(true);
+  });
+
   it('passes an answer on while it is written, and ends it with the right to see it', async () => {
     sides = await bothSides();
     let write!: (text: string) => void;
@@ -267,7 +335,7 @@ describe('long answers and uploads', () => {
     let first!: () => void;
     const arrived = new Promise<void>((resolve) => (first = resolve));
     await instead((request, response) => {
-      if (request.url === '/healthz') return void response.end('{}');
+      if (alive(request, response)) return;
       let size = 0;
       request.on('data', (chunk: Buffer) => {
         size += chunk.length;
@@ -309,6 +377,8 @@ describe('a studio that does not answer', () => {
     await unavailable(await sides.ask(MAKER, '/api/v1/games', { json: { title: 'New' } }));
     await instead((_, response) => void response.writeHead(502).end('<html>bad gateway</html>'));
     await unavailable(await sides.ask(MAKER, COMMANDS));
+    // It answers for the sign of life too, so the change stays here.
+    await unavailable(await sides.ask(MAKER, '/api/v1/games', { json: { title: 'New' } }));
     const got: string[] = [];
     await instead((request) => void got.push(request.url!));
     const both = [sides.ask(MAKER, COMMANDS), sides.ask(MAKER, '/api/v1/games', { json: { title: 'New' } })];
@@ -316,14 +386,48 @@ describe('a studio that does not answer', () => {
     expect(got.sort()).toEqual([COMMANDS, '/healthz'].sort());
   }, 20_000);
 
-  it('plays, saves and lists games without the studio', async () => {
+  it('does not say that nothing happened when the answer to a change is lost', async () => {
     sides = await bothSides();
+    const change = async () => {
+      const response = await sides.ask(MAKER, '/api/v1/games', { json: { title: 'New' } });
+      return [response.status, ((await response.json()) as { error: string }).error];
+    };
+    // The connection ends, as `fetch` does itself after five minutes.
+    await instead((request, response) => void (alive(request, response) || request.socket.destroy()));
+    expect(await change()).toEqual([504, 'studio_answer_lost']);
+    // Something in between gives up on a slow studio.
+    await instead((request, response) => void (alive(request, response) || response.writeHead(524).end()));
+    expect(await change()).toEqual([504, 'studio_answer_lost']);
+  });
+
+  it('plays, saves, lists games, and opens and joins a room without the studio', async () => {
+    sides = await bothSides();
+    const { prod, ask, ids } = sides;
     await sides.stop();
     for (const path of ['/api/v1/me', '/api/v1/games', `/api/v1/games/${MAKERS_GAME}`])
-      expect((await sides.ask(MAKER, path)).status, path).toBe(200);
-    const saves = await sides.ask(MAKER, `/api/v1/games/${MAKERS_GAME}/saves`);
+      expect((await ask(MAKER, path)).status, path).toBe(200);
+    const saves = await ask(MAKER, `/api/v1/games/${MAKERS_GAME}/saves`);
     expect(saves.status).not.toBe(503);
-    const room = await sides.ask(MAKER, `/api/v1/games/${MAKERS_GAME}/rooms`, { json: {} });
-    expect(room.status).toBe(400);
+
+    // The rooms service, which is no part of the studio.
+    const relay = createServer((_, response) => {
+      response.writeHead(201, { 'content-type': 'application/json' }).end('{"roomId":"room-1"}');
+    });
+    prod.deps.config.roomsInternalUrl = await listen(relay);
+    const early = [{ gameId: MAKERS_GAME, userId: ids[PLAYER]! }];
+    prod.deps.db.insert(schema.gameEarlyAccess).values(early).run();
+    const pin = { branchId: 'main', buildId: 'build-1' };
+    const opened = await ask(MAKER, `/api/v1/games/${MAKERS_GAME}/rooms`, { json: pin });
+    expect([opened.status, await opened.json()]).toMatchObject([201, { roomId: 'room-1' }]);
+    const invited = await ask(MAKER, '/api/v1/rooms/room-1/invites', { json: {} });
+    const { url } = (await invited.json()) as { url: string };
+    const joined = await ask(PLAYER, `/api/v1/join/${url.split('/').at(-1)}`);
+    expect(joined.status).toBe(200);
+    const { grant } = (await joined.json()) as { grant: string };
+    expect(await verifyGrant(grant, prod.deps.config.roomGrantSecret, Date.now())).toMatchObject({
+      ok: true,
+      grant: { sub: ids[PLAYER], roomId: 'room-1', role: 'player' },
+    });
+    expect((await ask(PLAYER, '/api/v1/rooms/room-1/grant')).status).toBe(200);
   });
 });

@@ -35,8 +35,8 @@ In the tables, `:id` is a game.
 ## Only the home server answers
 
 On the home server a game's owner, the people who may edit it and admins get an answer. **On the public address** it
-depends on one setting, [`OGM_STUDIO_API_URL`](#makers-on-the-public-address): set, production passes the requests below on
-to the home server for makers and administrators. Blank, which is the default, every one of them gets a 404 `not_found`
+depends on [two settings](#makers-on-the-public-address): with both, production passes the requests below on
+to the home server for makers and administrators. With one of them blank, which is the default, every one of them gets a 404 `not_found`
 there. A visitor or a player gets the same answer either way, and nothing of theirs reaches the home server.
 
 | Feature | Requests | API context |
@@ -70,26 +70,31 @@ agent."
 the person is signed in there with a session and may make games. There is no second list: a new route of the studio is passed
 on by itself, unless its address is under `neverPassedOn` in `roles.ts`.
 
-- **Who asks** goes along as one signed header, good for one request, once, for a minute. Its key comes from
-  `OGM_PROMOTION_TOKEN`, which both sides hold already. No cookie and no token of production goes along.
-- **The home server decides again** with its own copy of the accounts, which is at most five minutes old. It takes the header
-  only with `OGM_STUDIO_API_URL` and `OGM_IDENTITY_SOURCE=prod`. An administrator counts as one only if both sides say so.
+- **Who asks** goes along as one signed header, good for one request, once, for a minute. Its key,
+  `OGM_STUDIO_STATEMENT_KEY`, serves nothing else, and the header holds only for the home server at `OGM_STUDIO_API_URL`.
+  No cookie and no token of production goes along.
+- **The home server decides again** with its own copy of the accounts, which it pulls every five minutes. When the
+  last pull that worked is more than 15 minutes ago, whether or not it changed anything, it answers 503 as below. It takes
+  the header only with both settings and `OGM_IDENTITY_SOURCE=prod`. An administrator counts as one only if both sides say
+  so.
 - **A game that production doesn't have,** one without a version for players, is asked for there too: all of
   `/api/v1/games/:id/…`. A game that production has never waits for the home server.
 - **When the home server doesn't answer** within five seconds, the answer is 503 `studio_unavailable`, and the app says
-  "Editing isn’t available right now." A change is sent only after a sign of life. Playing, saves and rooms go on.
+  "Editing isn’t available right now." A change is sent only after a sign of life.
+  When its answer is lost on the way, or takes more than five minutes, that is 504 `studio_answer_lost`: the change may have
+  been made. Playing, saves and rooms go on.
 
 Turn it on, once the tunnel and the identity sync run ([runbook](runbook.md)):
 
 1. In `api.env`, set `OGM_STUDIO_API_URL` to the public address of the home server's API: `https`, no path, the listener
-   that refuses `/internal`. Restart the API there.
-2. `ogm-railway-env sync` sends the name to production; deploy the API there.
+   that refuses `/internal`. Set `OGM_STUDIO_STATEMENT_KEY` to a new random key of 32 bytes or more. Restart the API there.
+2. `ogm-railway-env sync` sends both to production; deploy the API there.
 
-Turn it off at once: blank it in `api.env` and restart the API there. The home server then takes no such request, and makers
-on the public address read that editing isn't available. To get the 404 back, remove the name on Railway too, because the sync never
+Turn it off at once: blank either one in `api.env` and restart the API there. The home server then takes no such request, and makers
+on the public address read that editing isn't available. To get the 404 back, remove it on Railway too, because the sync never
 clears one, and deploy.
 
-Not on the public address, also with the setting on:
+Not on the public address, also with the settings on:
 
 | What | Why |
 | --- | --- |

@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { agentForToken, agentOfSession, liveAgent, touchAgent } from '../agents/store.js';
 import { HttpError } from '../app/errors.js';
 import { takeStatement } from '../app/studio-statement.js';
+import { copyIsFresh } from '../identity-sync/age.js';
 import type { Resolver } from '../app/registry.js';
 import type { ApiBindings } from '../app/types.js';
 import type { Auth } from './auth.js';
@@ -48,6 +49,9 @@ export function statementResolver(roleFor: RoleLookup, maintainers: ReadonlySet<
   return async (c) => {
     const statement = c.get('statement') ?? takeStatement(c);
     if (!statement) return null;
+    // A right that prod took away may still be in an old copy.
+    if (!copyIsFresh(c.get('deps').db))
+      throw new HttpError(503, 'studio_unavailable', 'The copy of the accounts is too old.');
     const { user } = schema;
     const row = c.get('deps').db.select().from(user).where(eq(user.id, statement.sub)).get();
     const email = row?.email.trim().toLowerCase();

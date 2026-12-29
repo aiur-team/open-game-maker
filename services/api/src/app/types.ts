@@ -30,6 +30,8 @@ export interface AppDeps {
      * statements of who asks (#4734). Unset, neither does.
      */
     studioApiUrl?: string;
+    /** Signs those statements, on both sides, and nothing else. */
+    studioStatementKey?: string;
     // 'prod': the studio's accounts, allow list and grants are a copy of prod's; their write routes refuse.
     identitySource?: string;
     artifactProofSecret?: string;

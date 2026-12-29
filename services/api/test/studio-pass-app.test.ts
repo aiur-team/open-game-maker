@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { byteRoutes, neverPassedOn } from '../src/app/roles.js';
-import { passToStudio } from '../src/app/studio-pass.js';
+import { passToStudio, passUnknownGame } from '../src/app/studio-pass.js';
 import { ADMIN, bothSides, MAKERS_GAME } from './studio-pass.fixture.js';
 
 let sides: Awaited<ReturnType<typeof bothSides>>;
@@ -14,6 +14,12 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await sides.stop();
+});
+
+it('passes on nothing outside /api/', () => {
+  const ways = sides.prod.app.routes.filter(({ handler }) => handler === passToStudio || handler === passUnknownGame);
+  expect(ways.length).toBeGreaterThan(20);
+  expect(ways.filter(({ path }) => !path.startsWith('/api/'))).toEqual([]);
 });
 
 const kept = (path: string) => neverPassedOn.some((prefix) => path.startsWith(prefix)) || byteRoutes.includes(path);

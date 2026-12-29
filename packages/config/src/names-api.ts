@@ -43,6 +43,13 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     prod: true,
     doc: "the studio's public API, https, the same on both: prod passes makers' requests on to it (unset: off)",
   },
+  {
+    name: 'OGM_STUDIO_STATEMENT_KEY',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'signs who asks when prod passes a request on, the same on both, 32 bytes or more (unset: off)',
+  },
   { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
   {
     name: 'OGM_TESTER_NEW_GAMES_PER_DAY',

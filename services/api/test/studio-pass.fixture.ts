@@ -9,17 +9,23 @@ import { createApp } from '../src/app/app.js';
 import { publicFetch } from '../src/app/public-fetch.js';
 import type { ApiRole } from '../src/app/roles.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
+import { notePull } from '../src/identity-sync/age.js';
 import { applyIdentitySnapshot, readIdentitySnapshot } from '../src/identity-sync/snapshot.js';
 import { APP_ORIGIN, signIn } from './auth-helpers.js';
 import { INTERNAL_TOKEN, makeDeps } from './helpers.js';
 
 export const PROMOTION_TOKEN = 'promotion-token-for-tests-0123456789';
+export const STATEMENT_KEY = 'statement-key-for-tests-0123456789abcdef';
 export const [ADMIN, MAKER, PLAYER] = ['kevin@example.com', 'kim@example.com', 'sam@example.com'] as const;
 export const [ADMINS_GAME, MAKERS_GAME, DRAFT] = ['g_admins', 'g_makers', 'g_draft'] as const;
 
 async function side(role: ApiRole) {
   const deps = makeDeps();
-  Object.assign(deps.config, { appOrigin: APP_ORIGIN, promotionToken: PROMOTION_TOKEN });
+  Object.assign(deps.config, {
+    appOrigin: APP_ORIGIN,
+    promotionToken: PROMOTION_TOKEN,
+    studioStatementKey: STATEMENT_KEY,
+  });
   if (role === 'studio') deps.config.identitySource = 'prod';
   else Object.assign(deps.config, { commitInternalUrl: undefined, commitServiceToken: undefined });
   const app = createApp(deps);
@@ -66,6 +72,7 @@ export async function bothSides(on = true) {
   const games = [game(ADMINS_GAME, ADMIN), game(MAKERS_GAME, MAKER)];
   prod.deps.db.insert(schema.games).values(games).run();
   applyIdentitySnapshot(studio.deps.sqlite, readIdentitySnapshot(prod.deps.sqlite));
+  notePull(studio.deps.db);
   studio.deps.db
     .insert(schema.games)
     .values([...games, game(DRAFT, MAKER)])
