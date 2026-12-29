@@ -30,7 +30,7 @@ function explicitBindings(
 }
 
 /** A button's place in the diamond on the screen is also its place on the controller. */
-function slotButton(set: HostControlSet, slot: keyof typeof SLOTS | undefined): HostButton | undefined {
+function slotButton(set: HostControlSet, slot: keyof typeof SLOTS | undefined) {
   return set.buttonLayout === 'diamond' && slot ? SLOTS[slot] : undefined;
 }
 
