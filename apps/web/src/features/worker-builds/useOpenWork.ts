@@ -26,7 +26,7 @@ export function useOpenWork(creatorId: string | undefined, sessionId: string | u
   });
   return {
     work: (creatorId && query.data?.work) || [],
-    error: query.data ? query.data.stale : query.isError,
+    error: query.data ? Boolean(query.data.denied || query.data.stale) : query.isError,
   };
 }
 

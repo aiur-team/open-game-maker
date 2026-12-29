@@ -84,9 +84,10 @@ it('asks for no picture of its own per row', () => {
 });
 
 it.each([
-  ['a refusal is an empty list', () => new Response('{}', { status: 404 }), false],
-  ['a list that could not be read whole says so', () => Response.json({ work: LIST, stale: true }), true],
-])('%s', async (_name, answer, error) => {
+  ['no open work is an empty list', () => Response.json({ work: [], stale: false }), false, []],
+  ['a refusal empties the list and says so', () => new Response('{}', { status: 401 }), true, []],
+  ['a list that could not be read whole says so', () => Response.json({ work: LIST, stale: true }), true, LIST],
+])('%s', async (_name, answer, error, listed) => {
   const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer());
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -100,5 +101,5 @@ it.each([
   rerender({ open: true });
   await waitFor(() => expect(asked).toHaveBeenCalled());
   await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(result.current).toEqual({ error, work: error ? LIST : [] });
+  expect(result.current).toEqual({ error, work: listed });
 });
