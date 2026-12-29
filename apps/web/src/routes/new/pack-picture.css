@@ -1,0 +1,56 @@
+/* The words share the frame's one cell with the picture, which covers them as it arrives. */
+.new-pack-status,
+.new-pack-status ~ img {
+  grid-area: 1 / 1;
+}
+.new-pack-status {
+  display: grid;
+  place-self: center;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  color: var(--muted);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.2 var(--body);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.new-pack-status .icon {
+  width: 34px;
+  height: 34px;
+}
+.new-pack-name {
+  color: var(--ink);
+  font: 600 calc(17px * var(--ogm-text-scale, 1)) / 1.1 var(--display);
+}
+
+/* On phones a pack's single picture takes the room two showcase rows would, instead of spilling up under the header. */
+@media (max-width: 600px) {
+  .new-style-showcase:has(> .new-style-still) {
+    --new-style-media-height: min(100cqw, max(0px, calc(100cqh - 7.75rem)));
+
+    grid-template-rows: var(--new-style-media-height);
+  }
+  .new-style-showcase > .new-style-still {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+}
+
+/* A short landscape frame is too narrow for a name between the arrows, so it takes the width of both columns. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .new-style-showcase:has(> .new-style-still) {
+    grid-template-columns: calc(2 * var(--new-style-media-size) + 10px);
+  }
+  .new-style-showcase > .new-style-still {
+    height: var(--new-style-media-size);
+    aspect-ratio: auto;
+  }
+  .new-style-showcase > .new-style-still img {
+    object-fit: contain;
+    transform: none;
+  }
+}

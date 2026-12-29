@@ -156,3 +156,99 @@ for (const viewport of [
     await expect(iso).toHaveAccessibleDescription('53 packs');
   });
 }
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 820, height: 1180 },
+  { width: 1440, height: 900 },
+]) {
+  test(`Look names packs without a picture and keeps the opened pack's header at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'this test sets the viewport');
+    await page.setViewportSize(viewport);
+    await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+    await installNewRoutes(page);
+    await installLookRoutes(page, () => false);
+    const hash = (digit: string) => `sha256:${digit.repeat(64)}`;
+    const thumbnails: Record<string, string> = { drawn: hash('a'), broken: hash('b'), slow: hash('c') };
+    const labels = ['Drawn', 'Broken', 'Slow', 'Bare'];
+    await page.route('**/api/catalog/style-families', (route) =>
+      route.fulfill({
+        json: familyRecords().map((family) =>
+          family.id !== 'pixel-art'
+            ? { ...family, sets: family.sets.map((set) => ({ ...set, pickerFamilies: [] })) }
+            : {
+                ...family,
+                sets: labels.map((label) => {
+                  const id = label.toLowerCase();
+                  const pack = { id, name: label, thumbnailId: thumbnails[id] ?? null, aiGenerated: false };
+                  return {
+                    id,
+                    label,
+                    creationChoice: true,
+                    pickerFamilies: [],
+                    vendors: [],
+                    traits: {},
+                    packs: [pack],
+                  };
+                }),
+              },
+        ),
+      }),
+    );
+    let finishSlow = () => {};
+    const slow = new Promise<void>((resolve) => (finishSlow = resolve));
+    await page.route(`**/blobs/sha256/${'b'.repeat(64)}*`, (route) => route.fulfill({ status: 404 }));
+    await page.route(`**/blobs/sha256/${'c'.repeat(64)}*`, async (route) => {
+      await slow;
+      await route.fallback();
+    });
+
+    await page.goto('/new?step=family');
+    await page.getByRole('button', { name: 'Pixel art' }).click();
+    const tile = (name: string) => page.getByRole('button', { name, exact: true });
+    await expect(tile('Drawn')).toHaveText('');
+    await expect(tile('Broken')).toHaveText('BrokenNo picture');
+    await expect(tile('Bare')).toHaveText('BareNo picture');
+    await expect(tile('Slow')).toHaveText('Loading…');
+    await info.attach(`look-packs-${viewport.width}x${viewport.height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    finishSlow();
+    await expect(tile('Slow')).toHaveText('');
+
+    await tile('Bare').click();
+    const detail = page.getByRole('region', { name: 'Bare' });
+    await expect(detail.getByText('No picture')).toBeInViewport({ ratio: 1 });
+    const title = page.getByRole('heading', { name: 'Look' });
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    const [titleBox, backBox, frame] = await Promise.all([
+      title.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().toJSON() as DOMRect;
+      }),
+      back.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+      detail.locator('.new-style-still').evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+    ]);
+    expect(titleBox.left).toBeGreaterThanOrEqual(backBox.right);
+    for (const box of [titleBox, backBox])
+      expect(box.bottom <= frame.top || box.right <= frame.left, JSON.stringify({ box, frame })).toBe(true);
+    const [name, previous, next] = await Promise.all([
+      detail.getByText('Bare', { exact: true }).boundingBox(),
+      page.getByRole('button', { name: 'Previous style' }).boundingBox(),
+      page.getByRole('button', { name: 'Next style' }).boundingBox(),
+    ]);
+    expect(name!.x).toBeGreaterThanOrEqual(previous!.x + previous!.width);
+    expect(name!.x + name!.width).toBeLessThanOrEqual(next!.x);
+    await info.attach(`look-opened-pack-${viewport.width}x${viewport.height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+}

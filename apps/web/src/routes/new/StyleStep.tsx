@@ -8,6 +8,7 @@ import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
 import { FamilyStep } from './FamilyStep';
 import { OtherTile } from './OtherTile';
+import { PackPicture } from './PackPicture';
 
 type View =
   { kind: 'families' } | { kind: 'grid'; familyId: string } | { kind: 'detail'; familyId: string; setId: string };
@@ -232,8 +233,7 @@ function SetTile({ choice, suggestedBy, onOpen }: { choice: StyleChoice; suggest
       data-style-set={choice.id}
       onClick={onOpen}
     >
-      {preview ? <img {...apiMediaProps(preview)} alt="" /> : <Icon name="other" className="new-option-icon" />}
-
+      <PackPicture sources={[preview]} name={choice.label} />
       {suggestedBy ? <SuggestedBadge genre={suggestedBy} /> : null}
     </button>
   );
@@ -261,7 +261,7 @@ function ShowcaseDetail({
         <div className="new-style-showcase">
           <StyleArrow direction="previous" onClick={onPreviousStyle} />
           <div className="new-style-still new-style-region-track">
-            {preview ? <img {...apiMediaProps(preview)} alt={`${choice.label} preview`} /> : <Icon name="other" />}
+            <PackPicture sources={[preview]} name={choice.label} alt={`${choice.label} preview`} />
           </div>
           <StyleArrow direction="next" onClick={onNextStyle} />
         </div>
@@ -307,6 +307,7 @@ function ShowcaseDetail({
           fallbackUrl={regionFallbackUrl}
           posterUrl={regionPosterUrl}
           startSeconds={startSeconds}
+          name={stop?.label ?? choice.label}
           fallbackAlt={`${stop?.label ?? choice.label} diorama fallback`}
           videoRef={tile}
           onTimeUpdate={
@@ -331,6 +332,7 @@ function ShowcaseDetail({
           fallbackUrl={sheetFallbackUrl}
           posterUrl={sheetPosterUrl}
           startSeconds={outlineActive ? 0 : startSeconds}
+          name={(outlineActive ? showcase.outlineOptions?.label : stop?.label) ?? choice.label}
           fallbackAlt={`${outlineActive ? showcase.outlineOptions?.label : (stop?.label ?? choice.label)} sprite sheets fallback`}
           videoRef={sheet}
         />
@@ -413,6 +415,7 @@ function ShowcaseTrack({
   fallbackUrl,
   posterUrl,
   startSeconds,
+  name,
   fallbackAlt,
   videoRef,
   onTimeUpdate,
@@ -423,27 +426,23 @@ function ShowcaseTrack({
   fallbackUrl: string | undefined;
   posterUrl: string | undefined;
   startSeconds: number;
+  name: string;
   fallbackAlt: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   onTimeUpdate?(): void;
 }) {
   const [ready, setReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const poster = apiMediaProps(posterUrl);
   return (
     <div className={`new-style-track ${className}`} data-ready={ready}>
-      {fallbackUrl || posterUrl ? (
-        <img
-          {...apiMediaProps(fallbackUrl ?? posterUrl)}
+      {ready ? null : (
+        <PackPicture
+          sources={[fallbackUrl, posterUrl]}
+          name={name}
           alt={fallbackAlt}
-          onError={(event) => {
-            if (poster.src && event.currentTarget.src !== new URL(poster.src, window.location.href).href) {
-              event.currentTarget.crossOrigin = poster.crossOrigin ?? null;
-              event.currentTarget.src = poster.src;
-            }
-          }}
+          loading={Boolean(videoUrl) && !videoFailed}
         />
-      ) : (
-        <Icon name="other" />
       )}
       {videoUrl ? (
         <video
@@ -460,7 +459,10 @@ function ShowcaseTrack({
             event.currentTarget.currentTime = startSeconds;
           }}
           onCanPlay={() => setReady(true)}
-          onError={() => setReady(false)}
+          onError={() => {
+            setReady(false);
+            setVideoFailed(true);
+          }}
           onTimeUpdate={onTimeUpdate}
         />
       ) : null}

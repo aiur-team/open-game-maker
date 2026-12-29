@@ -12,28 +12,37 @@ type Imported = {
   visibility?: string;
 };
 
-/** Preview keys and their imported blob hashes by card id, from the saved index; empty when it is missing or unreadable. */
-export async function readPreviewBlobs(root: string): Promise<Map<string, Imported['previews']>> {
+/** Preview keys and their imported blob hashes by card id. */
+export function previewBlobsOf(cards: Iterable<unknown>): Map<string, Imported['previews']> {
   const found = new Map<string, Imported['previews']>();
-  let buf: Buffer;
-  try {
-    buf = await readFile(join(root, INDEX_PATH));
-  } catch {
-    return found;
-  }
-  try {
-    scanIndexJson(buf, (card) => {
-      const entry = card as Imported;
-      if (typeof entry?.id === 'string' && entry.previews?.blob) found.set(entry.id, entry.previews);
-    });
-  } catch {
-    return new Map();
+  for (const card of cards) {
+    const entry = card as Imported;
+    if (typeof entry?.id === 'string' && entry.previews?.blob) found.set(entry.id, entry.previews);
   }
   return found;
 }
 
+/** The same from the saved index; empty when it is missing or unreadable. */
+export async function readPreviewBlobs(root: string): Promise<Map<string, Imported['previews']>> {
+  let buf: Buffer;
+  try {
+    buf = await readFile(join(root, INDEX_PATH));
+  } catch {
+    return new Map();
+  }
+  try {
+    const cards: unknown[] = [];
+    scanIndexJson(buf, (card) => {
+      if ((card as Imported)?.previews?.blob) cards.push(card);
+    });
+    return previewBlobsOf(cards);
+  } catch {
+    return new Map();
+  }
+}
+
 /**
- * Keep the blob mapping of every preview whose key is unchanged since the saved index (#2327): a full rebuild
+ * Keep the blob mapping of every preview whose key is unchanged since the saved index (#2327): a rebuild
  * otherwise drops `previews.blob`, and the public catalogue loses every thumbnail until the next preview import.
  * `visibility` follows the import's rule: private when any mapped preview lives under `private/`.
  */

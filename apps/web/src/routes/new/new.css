@@ -246,9 +246,6 @@
 .new-style-track[data-ready='true'] video {
   opacity: 1;
 }
-.new-style-track[data-ready='true'] img {
-  opacity: 0;
-}
 .new-style-scene-row {
   display: grid;
   grid-template-columns: var(--tap-secondary) minmax(0, 1fr) var(--tap-secondary);

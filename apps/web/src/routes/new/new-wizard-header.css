@@ -73,20 +73,25 @@
 .new-asset-head {
   padding: 14px 0 0;
 }
+/* An opened pack keeps the step's header, in the row its page leaves free above the preview. */
 .new-game-screen:has(.new-style-detail) .new-game-head {
-  display: block;
+  display: grid;
   position: fixed;
   z-index: 1;
-  top: calc(var(--safe-t) + 12px);
+  top: var(--safe-t);
+  right: max(14px, var(--safe-r));
   left: max(14px, var(--safe-l));
-  width: 44px;
-  padding: 0;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  padding: 14px 0 0;
 }
-.new-game-screen:has(.new-style-detail) .new-game-head > :not(.new-head-back) {
-  display: none;
-}
-.new-game-screen:has(.new-style-detail) .new-head-back {
-  padding-left: 0;
+@media (min-width: 601px) {
+  .app-chrome:has(.new-style-detail) {
+    --new-detail-top: calc(var(--safe-t) + 84px);
+    padding-top: var(--new-detail-top);
+  }
+  .app-chrome:has(.new-style-detail) .new-game-screen {
+    height: calc(100dvh - var(--new-detail-top) - max(16px, var(--safe-b)));
+  }
 }
 .new-logo-step {
   --logo-top: var(--safe-t);
@@ -117,6 +122,21 @@
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
+  /* Too short for a header row: the title sits beside Back, left of the centred preview. */
+  .app-chrome:has(.new-style-detail) {
+    --new-detail-top: max(16px, var(--safe-t));
+  }
+  .new-game-screen:has(.new-style-detail) .new-game-head {
+    right: auto;
+    grid-template-columns: 44px auto;
+  }
+  .new-game-screen:has(.new-style-detail) .new-game-head > h1 {
+    grid-row: 1 / 3;
+    transform: none;
+  }
+  .new-game-screen:has(.new-style-detail) .new-game-head > .new-dots {
+    display: none;
+  }
   .new-game-screen:is([data-step='genre'], [data-step='adjust'], [data-step='sound']) {
     --new-left-inset: calc(max(14px, var(--safe-l)) + var(--safe-l));
     --new-right-inset: calc(max(14px, var(--safe-r)) + var(--safe-r));
