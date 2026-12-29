@@ -5,8 +5,8 @@
 //        [--folder <extra pattern under home>]... [--only <file with one folder path per line>] [--missing <list to write>] [--not-needed <file>]... [--skip-rule <id>]... [--repo <checkout>]... [--used-in <dir>]... [--max-save-mb <n per folder>] [--max-total-mb <n per run>]
 // Prints one line per folder: DEL|WOULD|KEEP|NORULE <KB> <rule> <path> <why>, then SUM lines.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Evidence, Hashes } from './evidence.ts';
@@ -43,6 +43,13 @@ const say = (line: string): void => void process.stdout.write(`${line.replace(/[
 const kb = (path: string): number =>
   Number(spawnSync('du', ['-skx', path], { encoding: 'utf8' }).stdout.split('\t')[0]) || 0;
 
+/** A worktree whose repository is gone: git cannot vouch for anything in it, so every file is judged by itself. */
+function orphan(dotGit: string): boolean {
+  if (!lstatSync(dotGit).isFile()) return false;
+  const at = /^gitdir: (.+)$/mu.exec(readFileSync(dotGit, 'utf8'))?.[1];
+  return at !== undefined && isAbsolute(at) && !existsSync(at);
+}
+
 type Walk = { checkouts: string[]; plain: string[]; newest: number; bad?: string };
 
 /** Checkouts, files outside them, and the newest change. `node_modules` beside a package.json is what pnpm installs. */
@@ -53,11 +60,11 @@ function walk(top: string): Walk {
   while (todo.length) {
     const { dir, checkout } = todo.pop() as { dir: string; checkout: boolean };
     const names = readdirSync(dir);
-    const own = names.includes('.git');
+    const own = names.includes('.git') && !orphan(join(dir, '.git'));
     if (own && !checkout) w.checkouts.push(dir);
     for (const name of names) {
       const path = join(dir, name);
-      if (own && name === '.git') continue;
+      if (name === '.git' && (own || lstatSync(path).isFile())) continue;
       const s = lstatSync(path);
       w.newest = Math.max(w.newest, s.mtimeMs);
       if (s.isDirectory()) {

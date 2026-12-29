@@ -45,7 +45,9 @@ export class Remotes {
     if (!common) return 'git cannot read it';
     let t = this.tipsOf.get(common);
     if (t === undefined) {
-      const url = git(ws, ['remote', 'get-url', 'origin']).out.trim();
+      let url = git(ws, ['remote', 'get-url', 'origin']).out.trim();
+      // Cloned from a checkout on this machine: what counts is the remote of that checkout.
+      if (!this.localRemotes && url.startsWith('/')) url = git(url, ['remote', 'get-url', 'origin']).out.trim() || url;
       if (!url) t = 'it has no remote';
       else if (!this.localRemotes && !/^(https:\/\/|ssh:\/\/|git@)/u.test(url))
         t = 'its remote is a folder on this machine';
