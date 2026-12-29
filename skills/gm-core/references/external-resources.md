@@ -57,7 +57,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 - **Skills:** gm-ui-hud, gm-game-feel, gm-vfx, gm-input, gm-glass.
 - **Reach for:** the game's approved HUD and pack assets. Use CSS / Web Animations for DOM motion, `vendor/phaser/tweens` for engine-owned effects, and Effekseer or pixelfx for bursts. Use game-icons.net, Departure Mono or capsule-club-ui for compatible parts. In #3135, compare the native control with anime.js for DOM timelines and SVG motion, Motion for springs, and optional Two.js for vector bursts.
-- **Visual reference:** use GameFeelings clips as links when studying feedback techniques. In #3183, Kevin selected one escalating inked COMBO! stamp with a persistent progress bar.
+- **Visual reference:** use GameFeelings clips as links when studying feedback techniques. Show a creator what a feel word means with the live animations of the Game Dev Cheat Sheet (gm-game-feel). In #3183, Kevin selected one escalating inked COMBO! stamp with a persistent progress bar.
 - **Cost and rights:** the bake-off libraries run locally under MIT. Game-icons.net uses CC BY 3.0 or CC0 per icon, Departure Mono uses SIL OFL 1.1, and pack assets keep their source rights.
 
 ### VFX
@@ -519,12 +519,13 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - token-optimizer — Agent token reduction tool · custom · **rejected (custom non-permissive licence)** · 2026-10-21
 - [vercel-labs/agent-skills web-design-guidelines](https://github.com/vercel-labs/agent-skills) — Web design guidelines skill (unpinned remote fetch) · ? · **rejected (fetches mutable remote rules)** · 2026-10-21
 
-## Other (engines, infra, libraries) (96)
+## Other (engines, infra, libraries) (97)
 
 - [Better Auth](https://github.com/better-auth/better-auth) — Auth library chosen for the app · MIT · **in-use** · 2026-10-21 · used by apps/web
 - [Butano](https://github.com/GValiente/butano) — GBA C++ engine House of Loki is built with · zlib · **in-use** · 2026-12-01 · used by game:house-of-loki
 - [Colyseus](https://github.com/colyseus/colyseus) — Multiplayer room server with prediction/rollback · MIT · **in-use** · 2026-10-21 · used by gm-multiplayer-ready
 - [esbuild](https://esbuild.github.io) — JS bundler used to bundle title town · MIT · **in-use** · 2026-10-31
+- [Game Dev Cheat Sheet](https://gamedev-cheatsheet.com/) — 39 animated game-dev concepts with a prompt line each: feel, camera, time, collisions, 3D, textures. Link it; its text, code and animations have no open licence · proprietary · **reference-only** · 2026-12-29 · used by gm-game-feel
 - [mGBA](https://mgba.io) — GBA emulator hosting House of Loki in browser · MPL-2.0 · **in-use** · 2026-12-01 · used by game:house-of-loki
 - [OpenRouter](https://openrouter.ai) — Model API backend for some aiur workers (bwrap sandbox) · ? · **in-use** · 2026-11-06
 - [Zod](https://github.com/colinhacks/zod) — Schema validation; manifest, bridge messages, JSON Schema · MIT · **in-use** · 2026-10-21

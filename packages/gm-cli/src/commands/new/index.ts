@@ -17,6 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 import { loadFamilies } from '@ogm/asset-cards';
 import { canonicalStyleFamily } from '@ogm/contracts';
+import { CLAUDE_MD } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
@@ -35,9 +36,14 @@ import { gmCliVersion, locatePackAdapterPackage, locateSkillPack, locateTemplate
 const TEMPLATES = new Set(['game-2d', 'game-3d', 'game-multiplayer']);
 const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+function writeGuidance(gameDir: string): void {
+  writeFileSync(join(gameDir, 'AGENTS.md'), AGENTS_MD);
+  writeFileSync(join(gameDir, 'CLAUDE.md'), CLAUDE_MD);
+}
+
 /** The template may come from the repository `gm new` runs in; a link there would send what is written next elsewhere. */
 function assertOwnFiles(gameDir: string): void {
-  for (const name of ['package.json', 'tsconfig.json', 'AGENTS.md', 'gm.lock.json', 'vendor'])
+  for (const name of ['package.json', 'tsconfig.json', 'AGENTS.md', 'CLAUDE.md', 'gm.lock.json', 'vendor'])
     if (lstatSync(join(gameDir, name), { throwIfNoEntry: false })?.isSymbolicLink())
       throw new UsageError(`the template's ${name} is a link`, 'hold the file itself in the template');
 }
@@ -339,7 +345,7 @@ export const command: GmCommand = {
           pinAdapter(staging, set, adapterVersion(ctx.cwd, set));
         }
       }
-      writeFileSync(join(staging, 'AGENTS.md'), AGENTS_MD);
+      writeGuidance(staging);
       writeFileSync(
         join(staging, 'gm.lock.json'),
         `${JSON.stringify(

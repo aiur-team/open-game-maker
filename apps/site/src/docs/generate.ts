@@ -34,9 +34,9 @@ async function gmLines(gm: GmRun, argv: string[]): Promise<string[]> {
   return lines;
 }
 
-/** Command names and summaries listed by `gm help`. */
+/** Command names and summaries listed by `gm help` and `gm help studio`. */
 export async function gmCommands(gm: GmRun): Promise<{ name: string; summary: string }[]> {
-  return (await gmLines(gm, ['help']))
+  return [...(await gmLines(gm, ['help'])), ...(await gmLines(gm, ['help', 'studio']))]
     .map((line) => /^ {2}(\S.*?) {2,}(.*)$/.exec(line))
     .filter((match): match is RegExpExecArray => match !== null)
     .map(([, name = '', summary = '']) => ({ name, summary }));
@@ -122,6 +122,14 @@ export function firstTable(path: string): string {
     .join('\n');
 }
 
+/** roles.md: each area with the table of its roles. */
+export function rolesReference(path: string): string {
+  const areas = publicProse(readFileSync(path, 'utf8')).matchAll(/^### (area:[a-z-]+)\n[^|]*((?:^\|.*\n)+)/gm);
+  const sections = [...areas].map(([, area, table]) => `**\`${area}\`**\n\n${table!.trimEnd()}`);
+  if (sections.length === 0) throw new Error(`${path} has no areas`);
+  return sections.join('\n\n');
+}
+
 type JsonSchemaEnum = { enum: string[]; description?: string };
 
 export function rightsReference(repositoryRoot: string): string {
@@ -183,7 +191,7 @@ export async function generatedSections(repositoryRoot: string, gm: GmRun): Prom
   return {
     cli: await cliReference(gm),
     skills: skillsReference(repositoryRoot),
-    roles: firstTable(join(repositoryRoot, 'skills/gm-core/references/roles.md')),
+    roles: rolesReference(join(repositoryRoot, 'skills/gm-core/references/roles.md')),
     ladder: firstTable(join(repositoryRoot, 'skills/gm-design-loop/SKILL.md')),
     'decision-fields': firstTable(join(repositoryRoot, 'skills/gm-core/references/decision-inventory.md')),
     rights: rightsReference(repositoryRoot),

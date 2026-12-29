@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { appMocks } from '../src/look/parity-app-fixtures.js';
+import { appMocks, fixtureStream } from '../src/look/parity-app-fixtures.js';
 import { LOGO_FIXTURES } from '../src/look/parity-app-logo.js';
 
 it("reaches NgLogo's sample state: the opening request waits, the creator's message gets the board word marks", () => {
@@ -44,10 +44,19 @@ it('has the requests of every screen tied to its design, and the pictures they a
     screens: Record<string, { fixture: string }>;
   };
   for (const { fixture } of Object.values(screens)) {
-    const pictures = JSON.stringify(appMocks(fixture)).match(/\/_blob\/[0-9a-f]+/g) ?? [];
+    const mocks = JSON.stringify(appMocks(fixture)).replace(/sha256:([0-9a-f]{32})\1/g, '/_blob/$1');
+    const pictures = mocks.match(/\/_blob\/[0-9a-f]+|\/docs\/design\/[^"]+/g) ?? [];
     expect(
       pictures.filter((path) => !existsSync(file(`docs/design/ux-canvas${path}`)) && !existsSync(file(path.slice(1)))),
       fixture,
     ).toEqual([]);
   }
+});
+
+it('sends a chat once, and nothing again to a reader that comes back', () => {
+  const stream = (since: number) =>
+    fixtureStream('new-game-talk', new URL(`http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat?since=${since}`));
+  expect(stream(0)?.match(/^data: /gm)).toHaveLength(3);
+  expect(stream(3)).toBe('retry: 60000\n\n');
+  expect(fixtureStream('new-game-vibe', new URL('http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat'))).toBeUndefined();
 });

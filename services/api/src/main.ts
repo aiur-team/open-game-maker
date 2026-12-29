@@ -61,6 +61,7 @@ const deps: AppDeps = {
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     instanceAudience: env.OGM_INSTANCE_AUDIENCE,
     allowLegacyFrameAssets: env.OGM_ENFORCE_FRAME_ASSET_AUTH !== true,
+    agentSignIn: env.OGM_AGENT_SIGN_IN === true,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,
     vapidSubject: `mailto:${env.OGM_VAPID_SUBJECT}`,

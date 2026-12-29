@@ -129,7 +129,7 @@ export function bundleCleared(publicKey: string, bundle: PromotionBundle): boole
 export function putGame(
   db: Db,
   row: typeof schema.games.$inferInsert,
-  keep: { visibility?: undefined; releaseState?: undefined } = {},
+  keep: { visibility?: undefined; releaseState?: undefined; ownerId?: undefined } = {},
 ): void {
   const { games } = schema;
   // Undefined leaves a column alone: the pointer moves last, and a logo that is still being chosen stays in the studio.
@@ -152,7 +152,8 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
   const { build, snapshot, release } = bundle;
   const { id } = bundle.game;
   const live = db.select({ releaseId: games.publishedReleaseId }).from(games).where(eq(games.id, id)).get()?.releaseId;
-  putGame(db, bundle.game);
+  // A version from before a change of owner, or one on its way meanwhile, must not bring the old owner back (#4676).
+  putGame(db, bundle.game, { ownerId: undefined });
   for (const branch of bundle.branches) {
     // Prod has no drafts. Where the release gate is off, main's latest build is what players get.
     const row = { ...branch, latestBuildId: branch.name === 'main' ? build.id : null };

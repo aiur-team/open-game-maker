@@ -1,4 +1,4 @@
-import { fixtureFrame, mockJson } from './parity-app-fixtures.js';
+import { fixtureFrame, fixtureStream, mockJson } from './parity-app-fixtures.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
@@ -7,27 +7,37 @@ type Route = Parameters<Parameters<Page['route']>[1]>[0];
 /** Answers the app's own API requests, and the game frame's on any origin; false for everything else. */
 export async function answerFixture(
   route: Route,
-  { pathname }: URL,
+  url: URL,
   own: boolean,
   fixture: string,
   mocks: Record<string, unknown>,
   errors: Set<string>,
 ): Promise<boolean> {
+  const { pathname } = url;
   const request = route.request();
   const method = request.method();
   const frame = fixtureFrame(fixture);
-  if (frame && pathname.startsWith('/frame-bootstrap/')) {
+  if (frame && (pathname.startsWith('/frame-bootstrap/') || pathname === '/town/index.html')) {
     await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
     return true;
   }
+  /* A fixture names a board's picture by its own 32 characters twice, as the app takes no shorter name. */
+  const picture = /^\/blobs\/sha256\/([0-9a-f]{32})\1$/u.exec(pathname);
+  if (own && picture) {
+    await route.fulfill({ response: await route.fetch({ url: `${url.origin}/_blob/${picture[1]}` }) });
+    return true;
+  }
   if (!own || (!pathname.startsWith('/auth/') && !pathname.startsWith('/api/'))) return false;
-  if (pathname === '/api/v1/telemetry/client-events' && method === 'POST') {
+  const stream = fixtureStream(fixture, url);
+  if (stream !== undefined) {
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: stream });
+  } else if (pathname === '/api/v1/telemetry/client-events' && method === 'POST') {
     await route.fulfill({ status: 204 });
   } else if (pathname === '/api/v1/notifications/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
     await route.fulfill({ status: 200, json: mocks[pathname] });
-  } else if (Object.hasOwn(mocks, `POST ${pathname}`) && method === 'POST') {
+  } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {
     errors.add(`unmocked app request: ${pathname}`);

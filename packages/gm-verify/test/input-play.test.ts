@@ -29,6 +29,8 @@ type Game = {
   laterRoundMs?: number;
   /** How long one picture takes to capture: a slow host takes long. */
   frameMs?: number;
+  /** The app's text box ends each round, as for a name; with `stick`, a press of the stick ends it at once. */
+  textBox?: 'round' | 'stick';
 };
 
 let clock = 0;
@@ -58,11 +60,23 @@ function fakePlayer(seed: number, game: Game) {
     }
     return true;
   };
+  let box = false;
+  const endsRound = async (atLeast?: number) => {
+    await wait(Math.max(atLeast ?? 0, 200));
+    roundEnd = Math.min(roundEnd, clock);
+    return true;
+  };
   const tries = () =>
     ['move.left', 'move.right', 'a', 'b'].map((name) => ({
       name,
-      press: name === 'a' ? press : async (atLeast?: number) => (await wait(Math.max(atLeast ?? 0, 200)), true),
+      press:
+        name === 'a'
+          ? press
+          : game.textBox === 'stick' && name.startsWith('move.')
+            ? endsRound
+            : async (atLeast?: number) => (await wait(Math.max(atLeast ?? 0, 200)), true),
     }));
+  const textBox = async () => Boolean(game.textBox) && clock >= roundEnd && !box;
   return {
     item: { id: 'touch-phone-chromium', way: 'touch', browser: 'chromium', width: 390, height: 844 },
     plan: {},
@@ -70,7 +84,7 @@ function fakePlayer(seed: number, game: Game) {
       waitForTimeout: wait,
       evaluate: async (ask: unknown) => (String(ask).includes('ControlSets') ? ['gameplay'] : undefined),
     },
-    hand: { tries, closers: () => [] },
+    hand: { tries, closers: () => [], textBox, uncover: async () => (box = await textBox()) },
     titleSet: 'gameplay',
     async watch(ms: number) {
       const grids: number[][] = [];
@@ -86,6 +100,7 @@ function fakePlayer(seed: number, game: Game) {
     titleBack: async () => !(await inPlay()),
     async again() {
       await wait(game.restartMs);
+      box = false;
       roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
     },
     doing: () => undefined,
@@ -149,6 +164,38 @@ describe('play in gm qa inputs', () => {
         await verdict(seed, { burst: 20, gapMs: 1_500, roundMs: 4_000, restartMs: 3_000, answer: 150, frameMs: 400 }),
       );
     expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
+
+  it("passes a live control where each round ends by itself in the app's text box", async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 10; seed += 1)
+      results.push(
+        await verdict(seed, {
+          burst: 20,
+          gapMs: 1_500,
+          roundMs: 8_000,
+          restartMs: 5_000,
+          answer: 150,
+          textBox: 'round',
+        }),
+      );
+    expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
+
+  it("fails a stick whose every press ends the round in the app's text box", async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 10; seed += 1)
+      results.push(
+        await verdict(seed, {
+          burst: 20,
+          gapMs: 1_500,
+          roundMs: 60_000,
+          restartMs: 5_000,
+          answer: 0,
+          textBox: 'stick',
+        }),
+      );
+    expect(results.filter((result) => !/^fail: "move\.(left|right)" ends the round/.test(result))).toEqual([]);
   });
 
   it('does not count the time a round takes to start again against the time for presses', async () => {
