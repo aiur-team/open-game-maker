@@ -70,6 +70,7 @@ export async function buildLiveSnapshot(
     }
     const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production' };
     delete childEnv.OGM_INTERNAL_TOKEN;
+    delete childEnv.OGM_AGENT_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
     const { name: scriptName, script } = liveBuildScript(game, fork);
     if (!script) throw new Error('the game has no build script');

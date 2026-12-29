@@ -5,6 +5,9 @@ import { match, type Registry } from './registry.js';
 /** What a developer with a game folder and no studio uses, in the order they need it. The rest is the studio's. */
 const DEVELOPER = [
   'start',
+  'login',
+  'whoami',
+  'logout',
   'run',
   'test',
   'check',

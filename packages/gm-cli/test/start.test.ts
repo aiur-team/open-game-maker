@@ -24,9 +24,15 @@ function core(tamper = false): string {
   return dir;
 }
 
-async function start(cwd: string, args: string[], options: StartOptions = {}, flags: Record<string, unknown> = {}) {
+async function start(
+  cwd: string,
+  args: string[],
+  options: StartOptions = {},
+  flags: Record<string, unknown> = {},
+  home = tempDir('gm-start-home-'),
+) {
   const out: string[] = [];
-  const ctx = { cwd, env: { PATH: '' }, skillsDir: null, out: (line: string) => out.push(line), emit: () => {} };
+  const ctx = { cwd, home, env: { PATH: '' }, skillsDir: null, out: (line: string) => out.push(line), emit: () => {} };
   const code = await startGame(ctx as never, args, flags, { core: core(), node: '24.1.0', ...options });
   return { code, out: out.join('\n') };
 }
@@ -60,7 +66,7 @@ it('makes a game that names no studio checkout and says what to do next', async 
   for (const client of ['.claude', '.codex', '.agents'])
     expect(existsSync(join(game, client, 'skills/gm-core/SKILL.md')), client).toBe(true);
 
-  expect(out).toMatch(/sign-in: there is none yet/u);
+  expect(out).toMatch(/sign-in: none; .*gm login/u);
   expect(out).toContain('npm install -g pnpm@10.33.0');
   for (const step of ['cd star-garden', 'pnpm install', 'pnpm test', 'pnpm dev', 'AGENTS.md'])
     expect(out).toContain(step);
@@ -73,9 +79,13 @@ it('opens a game that exists without touching its files', async () => {
   expect(json(join(game, 'package.json')).dependencies).toHaveProperty('phaser');
   writeFileSync(join(game, 'AGENTS.md'), 'ours\n');
   writeFileSync(join(game, 'package.json'), '{"name":"changed"}\n');
-  const { code, out } = await start(game, []);
+  const home = tempDir('gm-start-home-');
+  mkdirSync(join(home, '.config/ogm/agent'), { recursive: true });
+  writeFileSync(join(home, '.config/ogm/agent/credential.json'), '{"v":1,"app":"https://app.example"}');
+  const { code, out } = await start(game, [], {}, {}, home);
   expect(code).toBe(0);
   expect(out).toContain('opened');
+  expect(out).toContain('sign-in: this computer is signed in at https://app.example');
   expect(readFileSync(join(game, 'AGENTS.md'), 'utf8')).toBe('ours\n');
   expect(readFileSync(join(game, 'package.json'), 'utf8')).toBe('{"name":"changed"}\n');
 });
@@ -100,7 +110,7 @@ it("lists the developer's commands first and the studio's under `gm help studio`
   const studio = names((await gm(['help', 'studio'])).out);
   const own = names(out);
   expect(own[0]).toBe('start');
-  expect(own).toEqual(expect.arrayContaining(['check', 'run', 'test', 'skills show']));
+  expect(own).toEqual(expect.arrayContaining(['check', 'login', 'logout', 'run', 'test', 'skills show', 'whoami']));
   expect(own.length).toBeLessThan(30);
   expect(out.join('\n')).toContain('gm help studio');
   expect(studio).toEqual(expect.arrayContaining(['executor', 'games register', 'qa two-devices']));

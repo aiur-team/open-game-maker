@@ -13,6 +13,23 @@ For a developer without a studio. It needs the [released `gm`](../ops/core-packa
 which carries the packages a game installs. It makes the game as a repository of its own, or opens the one that is there,
 installs the skills and prints the next steps. `gm help` lists what such a developer uses; `gm help studio` lists the rest.
 
+## Sign in to an app
+
+```text
+gm login [--app <address>] [--wait] [--for-cloud]
+gm whoami [--json]
+gm logout
+```
+
+`gm login` prints a link and a code and returns; `gm login --wait` finishes once the person approved. One sign-in serves
+every agent of that user on the computer, with exactly the person's rights. The credential is in the system keychain
+(`security` on macOS, `secret-tool` on Linux) or, without one, in `~/.config/ogm/agent/credential.json`, which only the user
+can read. Each use renews it. `gm login --for-cloud` makes a separate one, shown once and not kept: store it in the cloud
+service as the secret `OGM_AGENT_TOKEN`, with the address of the app as `OGM_APP_ORIGIN`. Where these are set, they win over
+the computer's own sign-in. The person ends either in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
+
+These commands never use a studio's internal token, and the studio's commands never use this sign-in.
+
 ## Initialize an instance repository
 
 ```text
