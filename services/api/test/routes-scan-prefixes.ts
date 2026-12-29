@@ -3,6 +3,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1/admin',
+  '/api/v1',
   '/api/v1/analytics',
   '/api/v1/artifacts',
   '/api/v1',

@@ -41,6 +41,8 @@ const SLOWEST_ANSWER_MS = 3_000;
 const CLOSE_MS = 3_000;
 /** How long play may be gone before the round counts as over: a scene may come between. */
 const ROUND_OVER_MS = 30_000;
+/** In so many new rounds in a row the app's text box came right after a control: that control ends the round. */
+const ENDING_ROUNDS = 3;
 /** Rounds of a few seconds are compared over short windows, so one control has to count this often in a row. */
 const BRIEF_HITS = 4;
 /** So often the picture has to say that a button opened a screen, as something else may happen just then. */
@@ -75,6 +77,8 @@ export class InputPlay {
   /** Controls that opened another screen: they prove nothing and are not tried again. */
   readonly #left = new Set<string>();
   readonly #closed = new Set<string>();
+  /** Controls after which the app's text box came, in how many new rounds in a row. */
+  readonly #ended = new Map<string, number>();
   /** How often only the picture showed that a button opened a screen, and the buttons whose second press went on in play. */
   readonly #screens = new Map<string, number>();
   readonly #plays = new Set<string>();
@@ -176,7 +180,11 @@ export class InputPlay {
    */
   async #leftPlay(name: string): Promise<boolean> {
     const { item, page, hand } = this.player;
-    if (await this.player.inPlay()) return false;
+    if (await this.player.inPlay()) {
+      this.#ended.delete(name);
+      return false;
+    }
+    if (await hand.textBox()) return this.#roundEnded(name);
     if (this.#brief) return true;
     const lasted = Date.now() - this.#roundAt;
     const set = await controlSet(page);
@@ -260,6 +268,22 @@ export class InputPlay {
       if (what) return what === 'play';
     }
     return false;
+  }
+
+  /**
+   * The app's text box, as for a name, ends a round and is no screen the control opened: it is closed, and the control is
+   * tried again in the next round. Only when it comes right after the same control round after round does that control
+   * end the round.
+   */
+  async #roundEnded(name: string): Promise<true> {
+    const ends = (this.#ended.get(name) ?? 0) + 1;
+    this.#ended.set(name, ends);
+    if (ends >= ENDING_ROUNDS)
+      throw new GameFault(
+        `"${name}" ends the round: the app's text box came right after it in ${ends} rounds in a row`,
+      );
+    await this.player.hand.uncover();
+    return true;
   }
 
   /** What the game's state did before a press and with it. */

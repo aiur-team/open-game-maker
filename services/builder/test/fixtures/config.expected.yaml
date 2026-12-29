@@ -74,6 +74,10 @@ agent:
         - gm-core
       area:check:
         - gm-core
+      area:software:
+        - gm-core
+      area:unsure:
+        - gm-core
       role:gameplay:
         - gm-core
         - gm-input
@@ -193,6 +197,18 @@ agent:
         - gm-playtest
         - gamedev-craft-playtesting
         - gamedev-craft-audit
+      role:app:
+        - gm-core
+        - gm-glass
+        - impeccable
+        - gm-design-implement
+      role:service:
+        - gm-core
+        - gm-research
+        - gm-qa
+      role:tooling:
+        - gm-core
+        - gm-research
       phase:mock:
         - gm-design-loop
         - gm-design-review

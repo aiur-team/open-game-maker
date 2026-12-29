@@ -21,6 +21,8 @@ export type Principal =
       displayName: string;
       platformRole: 'maintainer' | 'admin' | 'qa' | 'none';
       capability: 'creator' | 'player';
+      /** Set when an agent acts for this user with its own credential (#4691): what the user lets it do. */
+      agent?: { id: string };
     }
   | { kind: 'job'; jobId: string; gameId: string }
   | { kind: 'service'; service: 'intake' | 'voice-host' | 'commit' | 'builder' | 'rooms' | 'repair' | 'asset-watch' }

@@ -1,10 +1,12 @@
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { useGames } from '../../routes/games/useGames';
 import type { ChatAsset } from './asset-draft';
 import './composer-assets.css';
 
-export type ComposerAssetGame = { id: string; name: string; image?: string };
+/** A chat that doesn't know its game's name leaves it out, and the drawer looks it up. */
+export type ComposerAssetGame = { id: string; name?: string; image?: string };
 
 export function ComposerAssetDrawer({
   game,
@@ -19,6 +21,8 @@ export function ComposerAssetDrawer({
   onClose(): void;
   onUpload?(): void;
 }) {
+  const games = useGames(game && !game.name ? 'creator' : undefined);
+  const name = game?.name || games.data?.find(({ id }) => id === game?.id)?.title || '';
   return (
     <GlassDialog
       title="Add assets"
@@ -42,7 +46,7 @@ export function ComposerAssetDrawer({
       <div className="composer-asset-drawer-browser">
         <AssetBrowser
           surface="drawer"
-          game={game}
+          game={game && { ...game, name }}
           reviewDraftKey={JSON.stringify([draftKey, game?.id ?? null])}
           onAttach={onAttach}
         />

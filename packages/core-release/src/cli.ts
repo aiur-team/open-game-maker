@@ -1,11 +1,11 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { describeDiagnosis, diagnose, missingPinMessage } from './diagnose.js';
+import { planPublish, writeInstallFile } from './gm-release.js';
 import { ReleaseError, loadWorkspace, releaseOrder } from './graph.js';
-import { describePlan, planRelease, publishPlan, verifyOidc } from './publish.js';
+import { describePlan, publishPlan, verifyOidc } from './publish.js';
 import {
   DEFAULT_ACCESS,
   DEFAULT_REGISTRY,
@@ -28,6 +28,7 @@ const HELP = `core-release — prepare core package publishing (dry run by defau
   core-release switch  --dir <instance-repo> [--root <dir>] [--registry <url>] [--scope <@owner>]
                        [--access public|restricted] [--tag <dist-tag>] [--core-sha <40-hex>] [--roots <a,b>] [--apply]
   core-release diagnose --dir <instance-repo|standalone-game> [--registry <url>] [--scope <@owner>] [--online]
+  core-release files   --out <dir> [--root <dir>] [--core-sha <40-hex>] [--repository <url>]
 
 publish  stages and packs the core dependency closure, leaves first. Without --apply it publishes nothing.
          --verify-oidc additionally proves the npm trusted publisher with a per-package
@@ -39,8 +40,9 @@ diagnose reads an instance or standalone game repository and reports what would 
          local core specifiers, a missing/malformed/stale version set, version drift, an .npmrc without the
          registry block, orphaned tarballs and lockfile entries without integrity. Read-only; exits 1 when
          it reports an error. --online also asks the registry whether each version is published.
+files    writes the install file for a GitHub release: gm.tgz, which npm gets as <scope>/gm, and SHA256SUMS.
 
-Both commands are dry runs unless --apply is passed. Defaults: registry ${DEFAULT_REGISTRY}, scope
+The first two commands are dry runs unless --apply is passed. Defaults: registry ${DEFAULT_REGISTRY}, scope
 ${DEFAULT_SCOPE}, access ${DEFAULT_ACCESS}. A publish run authenticates with npm OIDC trusted publishing and
 needs no token; a token is only read from the environment (default CORE_PACKAGES_PUBLISH_TOKEN) when one is
 present, for a registry that has no trusted publisher.`;
@@ -82,6 +84,7 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     options: {
       root: { type: 'string' },
       dir: { type: 'string' },
+      out: { type: 'string' },
       registry: { type: 'string' },
       scope: { type: 'string' },
       access: { type: 'string' },
@@ -115,30 +118,19 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     access: parsed.values.access,
     tag: parsed.values.tag,
   });
-  const roots =
-    parsed.values.roots === undefined
-      ? DEFAULT_ROOTS
-      : parsed.values.roots
-          .split(',')
-          .map((name) => name.trim())
-          .filter(Boolean);
+  const roots = parsed.values.roots
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
 
   const root = parsed.values.root ?? cwd;
   const explicitSha = parsed.values['core-sha'];
-  // Loading the core workspace is only needed by the commands that read its package graph; diagnose
-  // reads an instance repository and must work without a core checkout.
-  const core = async (): Promise<{ workspace: Awaited<ReturnType<typeof loadWorkspace>>; order: string[] }> => {
-    const workspace = await loadWorkspace(root, run);
-    return { workspace, order: releaseOrder(workspace, roots).map((pkg) => pkg.name) };
-  };
+  const repository = parsed.values.repository ?? defaultRepository(env);
 
   if (command === 'publish') {
-    const { workspace, order } = await core();
+    const workspace = await loadWorkspace(root, run);
     const coreSha = explicitSha ?? (await gitHead(root, run));
-    const stagingRoot = await mkdtemp(join(tmpdir(), 'core-release-stage-'));
-    const outDir = await mkdtemp(join(tmpdir(), 'core-release-pack-'));
-    const repository = parsed.values.repository ?? defaultRepository(env);
-    const plan = await planRelease({ workspace, order, profile, coreSha, stagingRoot, outDir, run, repository });
+    const { plan, stagingRoot } = await planPublish({ workspace, roots, profile, coreSha, run, repository });
     for (const line of describePlan(plan)) log(line);
 
     if (parsed.values['verify-oidc'] === true) {
@@ -154,7 +146,7 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     }
 
     if (dryRun) {
-      log(`dry run: ${order.length} packages would be published from ${coreSha} to ${profile.registry}`);
+      log(`dry run: ${plan.entries.length} packages would be published from ${coreSha} to ${profile.registry}`);
       return 0;
     }
 
@@ -180,6 +172,13 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     return failed.length === 0 ? 0 : 1;
   }
 
+  if (command === 'files') {
+    const workspace = await loadWorkspace(root, run);
+    const coreSha = explicitSha ?? (await gitHead(root, run));
+    log(await writeInstallFile({ workspace, profile, coreSha, run, repository, out: parsed.values.out }));
+    return 0;
+  }
+
   if (command === 'switch') {
     const dir = parsed.values.dir;
     if (dir === undefined) throw new ReleaseError('switch needs --dir <instance-repo>');
@@ -191,7 +190,8 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
     );
     if (!hasPin && explicitSha === undefined) throw new ReleaseError(missingPinMessage(dir));
     const coreSha = explicitSha ?? (await pinnedCommit(dir, root, run));
-    const { workspace, order } = await core();
+    const workspace = await loadWorkspace(root, run);
+    const order = releaseOrder(workspace, roots ?? DEFAULT_ROOTS).map((pkg) => pkg.name);
     const versions = versionsFrom(workspace, order, coreSha);
     const plan = await planSwitch({ dir, profile, versions, coreSha });
     log(

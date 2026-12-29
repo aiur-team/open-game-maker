@@ -72,13 +72,17 @@ export function readAreas(skillsRoot: string = join(WORKSPACE_ROOT, 'skills')): 
 }
 
 /** What a ticket with an area label starts with besides gm-core: which roles there are, and when to take each. */
-export function areaText({ label, roles, often }: Area): string[] {
+export function areaText({ label, roles, often }: Area, how = true): string[] {
   const list = (items: Role[]) => items.map((role) => `- \`${role.label}\`: ${role.work}`);
   return [
     `## ${label}`,
     '',
-    'Compare the ticket with these roles and take each that fits; `gm skills role <name>` prints the skills to load.',
-    '',
+    ...(how
+      ? [
+          'Compare the ticket with these roles and take each that fits; `gm skills role <name>` prints the skills to load.',
+          '',
+        ]
+      : []),
     ...list(roles),
     ...(often.length > 0 ? ['', 'Often with it:', '', ...list(often)] : []),
   ];
@@ -98,6 +102,7 @@ export function skillsConfig(roles: Role[], games: GameSkills[] = []): SkillsCon
   for (const game of [...games].sort((a, b) => a.slug.localeCompare(b.slug)))
     byLabel[`game:${game.slug}`] = gameLabelSkills(game);
   for (const { area } of roles) if (area) byLabel[area] = ['gm-core'];
+  byLabel['area:unsure'] = ['gm-core'];
   for (const role of roles) byLabel[role.label] = [...role.skills];
   /* gm-design-loop wraps every step and gm-design-review every round; each phase label adds its own step's skill. */
   const ladder = ['gm-design-loop', 'gm-design-review'];

@@ -21,10 +21,14 @@ even where general advice differs.
 
 ## Generated art needs a pixel pass
 
-An image model draws soft, off-grid pixels. Before any check, snap a generated still to the game grid with
-`generate2dsprite/scripts/pixel_reduce.py` or `scale_frames.py --resampler nearest`, lock the palette with
-`palette_tool.py` or `forge_palette.py`, and key the background to binary alpha. Never LANCZOS- or bilinear-scale a
-finished frame.
+An image model draws soft, off-grid pixels. Before any check, bring a generated still to the game grid and palette:
+[From a generated image to the game grid](../../gm-pixel-art/references/plan-and-spec.md#from-a-generated-image-to-the-game-grid).
+
+## A pixel grid in the prompt
+
+A model cannot count pixels, so a size in words alone ("32x32") is ignored. Name a grid or a block count only when an
+attached image shows that grid: the pose card of `gm-design-pixelart`, or 4x nearest crops of the pack. With no such
+image, ask for the look instead: "crisp chunky pixels, limited palette, no gradients, no blur".
 
 ## Sources
 
