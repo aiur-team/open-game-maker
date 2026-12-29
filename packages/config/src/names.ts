@@ -308,6 +308,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
+  { name: 'OGM_AGENT_SIGN_IN', unit: 'api', kind: 'bool', doc: 'let an agent sign in as its user (default off)' },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',
     unit: 'api',
