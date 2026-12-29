@@ -8,8 +8,11 @@ const skills = join(dirname(fileURLToPath(import.meta.url)), '../../skills');
 const page = (path: string) => readFileSync(join(skills, path), 'utf8').replace(/\s+/g, ' ');
 const text = (skill: string) => page(`${skill}/SKILL.md`);
 
-/** The upstream project a page or list entry was written from keeps its own name. */
-const SOURCES = /github\.com\/anthropics\/|Written from Anthropic's/;
+/** An upstream project keeps its own name where a page credits it, and so does the folder of an example on the host. */
+const SOURCES =
+  /github\.com\/anthropics\/|Written from Anthropic's|sets\/examples\/gm-video\/|gm-scope-options was split/;
+/** Old names that can only mean the skill or role; `cameras`, `level-design` or `build-order` are also plain words. */
+const TELLING = /^(?:gm-|gamedev-craft-|role:|frontend-design$|ce-design-iterator$)/;
 
 describe('look-family skills', () => {
   it('no gm skill or role row sends a worker to route_media.py or a media route other than the broker', () => {
@@ -59,7 +62,7 @@ describe('look-family skills', () => {
       aliases: Record<string, { skill: string; page?: string }>;
       labels: Record<string, string>;
     };
-    const old = [...Object.keys(table.aliases), ...Object.keys(table.labels)];
+    const old = [...Object.keys(table.aliases), ...Object.keys(table.labels)].filter((name) => TELLING.test(name));
     expect(old.length).toBeGreaterThanOrEqual(10);
     for (const name of Object.keys(table.aliases)) expect(existsSync(join(skills, name)), name).toBe(false);
     const links = join(skills, '../.claude/skills');

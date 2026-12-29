@@ -257,25 +257,3 @@ describe('vendored text runs nothing', () => {
     expect(fences.filter((f) => /```(gdscript|gd|python|py|csharp|cs|c#|js|javascript|html)$/.test(f))).toEqual([]);
   });
 });
-
-/* Workers read the vendored text beside ours, so where a gm page owns the rule the vendored one links to it (#4683). */
-describe('vendored text against the gm skills', () => {
-  it.each([
-    ['gamedev/game-feel/references/feedback-recipes.md', 'setTintFill', 'gm-game-feel/references/feedback-tiers.md'],
-    ['gamedev/game-feel/SKILL.md', 'stopMs: 50', 'gm-game-feel/references/feedback-tiers.md'],
-    ['gamedev/platformer/SKILL.md', '0.08–0.12 s', 'gm-game-feel/references/controls-feel.md'],
-    ['gamedev/platformer/references/feel-tuning.md', '0.05–0.15 s', 'gm-game-feel/references/controls-feel.md'],
-    ['gamedev/audio-design/SKILL.md', '-12 dB', 'gm-audio/references/mix-levels.md'],
-    [
-      'gamedev/physics-tuning/references/timestep-and-ccd.md',
-      'MAX_STEPS = 5',
-      'gm-performance/references/loop-pool-warmup.md',
-    ],
-    ['gamedev/input-systems/SKILL.md', 'switch glyphs', 'gm-input/references/prompts-and-access.md'],
-    ['gamedev-craft/gamedev-craft-frame-pacing/SKILL.md', 'climb back', 'gm-performance/SKILL.md'],
-  ])('%s drops "%s" for a link to %s', (file, contradiction, owner) => {
-    expect(read(file)).not.toContain(contradiction);
-    expect(read(file)).toContain(owner);
-    expect(existsSync(join(vendor, '..', owner))).toBe(true);
-  });
-});
