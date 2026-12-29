@@ -140,7 +140,7 @@ async function setup() {
       rows: Object.fromEntries(body.work.map((row) => [row.number, [row.gameId, row.state, row.percent]])),
     };
   };
-  return { deps, work };
+  return { deps, app, work };
 }
 
 it('lists every open ticket and pull request of a game to someone with Edit access, by its stage', async () => {
@@ -167,9 +167,11 @@ it('lists every open ticket and pull request of a game to someone with Edit acce
   expect(listed.find(({ number }) => number === '21')).toMatchObject({ ticket: null });
 });
 
-it('shows a player, and a maker who may only play, none of it and reads nothing for them', async () => {
-  const { deps, work } = await setup();
-  expect((await work(PLAYER)).work).toEqual([]);
+it('refuses a player, shows a maker who may only play none of it, and reads nothing for them', async () => {
+  const { deps, app, work } = await setup();
+  const status = async (headers: Record<string, string>) =>
+    (await app.request('/api/v1/me/open-work', { headers })).status;
+  expect([await status(asUser(PLAYER)), await status({})]).toEqual([403, 401]);
   expect((await work(VIEWER)).work).toEqual([]);
   expect(deps.registry.trackerTickets).not.toHaveBeenCalled();
   expect(deps.registry.openPulls).not.toHaveBeenCalled();
