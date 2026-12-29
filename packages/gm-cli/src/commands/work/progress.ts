@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+
 import { CommandError, UsageError, type GmCommand } from '../../command.js';
 import { progressRequest } from '../../work-progress-api.js';
+import { turnEnd } from '../../work-progress-turn-end.js';
 
 type Missing = { repo: string; issue: number; agent: string; step: string; error: string; at: string };
 
@@ -8,13 +11,14 @@ export const command: GmCommand = {
   name: 'work progress',
   summary: "report a ticket's progress in percent, or list the tickets with no number",
   usage:
-    '<owner/name>#<issue> (<percent> <reason> | --failed <step> --error <text>) [--agent <name>] | --missing [--api <url>]',
+    '<owner/name>#<issue> (<percent> <reason> | --failed <step> --error <text>) [--agent <name>] | --missing [--api <url>] | [<owner/name>#<issue>] --turn-end [--agent <name>]',
   example: 'work progress its-everdred/open-games#42 40 "built, not tested"',
   flags: {
     failed: { type: 'string', help: 'the step at which no percent could be had' },
     error: { type: 'string', help: 'with --failed, what went wrong' },
     agent: { type: 'string', help: 'who is reporting: worker (default) or executor' },
     missing: { type: 'boolean', help: 'list tickets with no number: agent, step and error' },
+    'turn-end': { type: 'boolean', help: "an agent's Stop hook: ask for a report when none came for ten minutes" },
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
   },
   async run(ctx, args, flags) {
@@ -35,6 +39,13 @@ export const command: GmCommand = {
     const usage = (message: string) => new UsageError(message, 'gm help work progress');
     const [target, percent, ...words] = args;
     const ref = /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)$/u.exec(target ?? '');
+    if (flags['turn-end'] === true) {
+      const event = JSON.parse(readFileSync(0, 'utf8') || '{}') as { stop_hook_active?: boolean };
+      const ticket = ref ? { repo: ref[1]!, issue: Number(ref[2]) } : undefined;
+      const answer = await turnEnd(ctx, event, ticket, typeof flags.agent === 'string' ? flags.agent : undefined);
+      if (answer) ctx.out(JSON.stringify(answer));
+      return 0;
+    }
     if (!ref) throw usage('one ticket is required as <owner/name>#<issue>');
     const agent = typeof flags.agent === 'string' ? { agent: flags.agent } : {};
     const ticket = { repo: ref[1]!, issue: Number(ref[2]), ...agent };
