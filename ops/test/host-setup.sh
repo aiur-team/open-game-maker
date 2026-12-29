@@ -89,7 +89,10 @@ for spec in \
   assert_grep 'UMask=0077' "$file"
   assert_grep 'NoNewPrivileges=yes' "$file"
   assert_grep 'KillMode=mixed' "$file"
-  assert_grep 'TimeoutStopSec=30' "$file"
+  case $unit in
+    api) assert_grep 'TimeoutStopSec=210' "$file" ;;
+    *) assert_grep 'TimeoutStopSec=30' "$file" ;;
+  esac
   assert_grep 'LogRateLimitIntervalSec=30' "$file"
   assert_grep 'LogRateLimitBurst=1000' "$file"
   assert_grep 'WantedBy=default.target' "$file"
