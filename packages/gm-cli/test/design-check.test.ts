@@ -107,6 +107,7 @@ test('a difference main already has may stay, a new one may not', () => {
   expect(judge({ entry: known, report: report({ header: false }) })).toEqual([]);
   expect(judge({ entry: known, report: report({ header: false, footer: false }) })[0]).toMatch(/: 390x844 footer$/);
   expect(judge({ ...shared, report: report({ header: false }) })).toHaveLength(1);
+  expect(summary([{ screen: 'review', entry: known, failures: [] }], []).text).toContain('known: 390x844 header');
   expect(differences({ frames: [frame({ header: true }, false)] })).toEqual(['390x844 frame']);
 });
 

@@ -110,9 +110,8 @@ export function summary(results, late, pictures = []) {
   const bad = results.filter(({ failures }) => failures.length);
   const lines = ['<!-- design-check -->', '## Design check', ''];
   for (const { screen, entry, failures } of results) {
-    lines.push(
-      failures.length ? `- **${screen}** does not pass (\`${entry.source}\`)` : `- **${screen}** matches its design`,
-    );
+    const good = entry.known?.length ? `has no new difference (known: ${entry.known.join(', ')})` : 'matches its design';
+    lines.push(`- **${screen}** ${failures.length ? `does not pass (\`${entry.source}\`)` : good}`);
     lines.push(...failures.map((failure) => `  - ${failure}`));
   }
   for (const design of late)

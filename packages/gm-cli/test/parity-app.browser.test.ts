@@ -577,9 +577,8 @@ it.skipIf(!cleanHead(realRoot))(
       const built = await gm(['design', 'app-build'], { cwd: root });
       expect(built.code, built.err.join('\n')).toBe(0);
       const capture = async (screen: string) => {
-        const result = await gm(['design', 'parity', '--app', '--screen', screen, '--out', join(out, screen)], {
-          cwd: root,
-        });
+        const args = ['design', 'parity', '--app', '--screen', screen, '--out', join(out, screen)];
+        const result = await gm(args, { cwd: root });
         const report = JSON.parse(readFileSync(join(out, screen, 'parity.json'), 'utf8'));
         expect(result.code).toBe(report.pass ? 0 : 1);
         expect(report.errors, result.out.join('\n')).toEqual([]);
@@ -605,14 +604,7 @@ it.skipIf(!cleanHead(realRoot))(
           '/apps/web/design-parity/fonts/Fredoka.ttf': digest,
           '/apps/web/design-parity/fonts/Nunito.ttf': digest,
         },
-        frames: [
-          {
-            width: 390,
-            height: 844,
-            parts: { actions: { expected: { w: expect.any(Number) }, actual: { w: expect.any(Number) } } },
-            sheet: 'parity-new-game-logo-390x844.png',
-          },
-        ],
+        frames: [{ width: 390, parts: { actions: { pass: true } }, sheet: 'parity-new-game-logo-390x844.png' }],
       });
       await expect(sharp(join(out, 'new-game-logo', report.frames[0].sheet)).metadata()).resolves.toMatchObject({
         width: 780,
