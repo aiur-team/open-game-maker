@@ -19,19 +19,14 @@ import {
 import { sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { editorToGame, gameToEditor } from './bridge-editor.js';
+import { gameNetMessages, seatMessages } from './bridge-seat.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
   netEventPayloadSchema,
-  netChecksumPayloadSchema,
   netClockPayloadSchema,
-  netTimingPayloadSchema,
-  netInputsPayloadSchema,
-  netRecoveryPayloadSchema,
-  netRecoveryRequestPayloadSchema,
   netSeatSchema,
   netStartSchema,
-  netStatePayloadSchema,
 } from './net.js';
 import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
 import { externalTextInputSchema, externalUrlRequestSchema } from './external-game.js';
@@ -72,16 +67,6 @@ const save = z.looseObject({
 const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().optional() });
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
-
-/** What the seats of a match send each other: the game sends and receives the same messages. */
-const seatMessages = [
-  envelope('net.state', netStatePayloadSchema),
-  envelope('net.inputs', netInputsPayloadSchema),
-  envelope('net.checksum', netChecksumPayloadSchema),
-  envelope('net.timing', netTimingPayloadSchema),
-  envelope('net.recovery', netRecoveryPayloadSchema),
-  envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
-] as const;
 
 export const hostToGameSchema = z
   .discriminatedUnion('t', [
@@ -448,6 +433,7 @@ export const gameToHostSchema = z
     /* Netcode v2 (see above). */
     ...seatMessages,
     envelope('net.ready', z.looseObject({ ready: z.boolean(), seat: z.number().int().min(0).optional() })),
+    ...gameNetMessages,
     envelope('net.room.create', z.looseObject({ requestId: messageId, maxPlayers: roomSize })),
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),

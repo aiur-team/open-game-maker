@@ -13,6 +13,7 @@ export * from './notifications.js';
 export * from './room.js';
 export * from './net.js';
 export * from './net-events.js';
+export * from './net-waiting.js';
 export {
   BoundaryVerdict,
   CommitOp,
