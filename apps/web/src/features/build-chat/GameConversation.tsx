@@ -197,7 +197,8 @@ export function GameConversation({
       latestRequest={sends}
       composer={{
         jobId: conversationId,
-        assetGame: { id: gameId, name: title },
+        /* A task's chat is titled after the task. */
+        assetGame: { id: gameId, name: taskJobId ? undefined : title },
         placeholder,
         reading: composerReading,
         initialDraft,
