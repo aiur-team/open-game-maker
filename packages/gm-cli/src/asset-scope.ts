@@ -3,7 +3,13 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { basename, dirname, join } from 'node:path';
 
 import { readToolsPack, scopeTags, TOOLS_PACK } from '@ogm/asset-cards/catalogue-search';
-import { AssetScope, serializeAssetScope, type AssetScopePack } from '@ogm/contracts';
+import {
+  AssetScope,
+  resolveAssetScope,
+  serializeAssetScope,
+  type AssetScopePack,
+  type ResolvedAssetScope,
+} from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
 import { AmbiguousGameError, gameDir, workspaceRoot } from './outbox.js';
@@ -111,4 +117,21 @@ export async function catalogScopePacks(assetsRoot: string): Promise<AssetScopeP
     if (tools) packs.push({ id: tools.id, ...scopeTags(tools) });
   }
   return packs;
+}
+
+/** A saved scope for one search, and the wider one in which tools are found. */
+export function searchScopes(
+  saved: AssetScope,
+  packs: AssetScopePack[],
+): { scope: ResolvedAssetScope; toolScope: ResolvedAssetScope } {
+  // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
+  const included = saved.include;
+  const hasInclusions = Object.values(included).some((ids) => ids.length > 0);
+  const selectedTools =
+    included.packs.includes(TOOLS_PACK) || included.subpacks.some((id) => id.startsWith(`${TOOLS_PACK}/`));
+  const discoveryScope =
+    hasInclusions && !selectedTools
+      ? { ...saved, include: { ...included, packs: [...included.packs, TOOLS_PACK] } }
+      : saved;
+  return { scope: resolveAssetScope(saved, packs), toolScope: resolveAssetScope(discoveryScope, packs) };
 }

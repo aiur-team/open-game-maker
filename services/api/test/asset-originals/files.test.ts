@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildIndex, writeIndex } from '@ogm/asset-cards';
 import type { Principal } from '@ogm/contracts';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { testTempDir } from '../../../../scripts/test/temp-directories.js';
@@ -161,5 +162,36 @@ describe('the files of a catalogue asset', { timeout: 60_000 }, () => {
     const unknown = encodeURIComponent('t1:kenney-mini-dungeon/none@2.0');
     for (const path of ['lock', `files/${hashOf('other')}`])
       expect((await app.request(`/api/catalog/assets/${unknown}/${path}`)).status).toBe(404);
+  });
+});
+
+describe('a catalogue asset for a machine without the library', { timeout: 60_000 }, () => {
+  it('names the size of a picture, so a stand-in can have it when the original stays here', async () => {
+    const { as, get, root } = await library({ redistribution: 'none' });
+    const [picture] = JSON.parse(readFileSync(join(root, PACK, 'cards/character-orc.card.json'), 'utf8')).source.files;
+    const image = await sharp({ create: { width: 48, height: 16, channels: 4, background: '#00000000' } })
+      .png()
+      .toBuffer();
+    writeFileSync(join(root, PACK, '2.0/extracted', picture.path), image);
+    as({ agent });
+    const lock = (await (await get('lock')).json()) as Lock;
+    expect(lock.original).toBe(false);
+    expect(lock.files[0]).toMatchObject({ path: picture.path, image: { width: 48, height: 16 } });
+  });
+
+  it('is found within the family, sets and packs of a game, as in the library', async () => {
+    const { app, as } = await library();
+    as({ agent });
+    const found = async (query: string) => {
+      const response = await app.request(`/api/catalog/assets?kind=model&${query}`);
+      const { assets } = (await response.json()) as { assets?: { id: string }[] };
+      return [response.status, assets?.some(({ id }) => id === ORC)];
+    };
+    const game = 'gameFamily=chunky-low-poly';
+    expect(await found(game)).toEqual([200, true]);
+    expect(await found('gameFamily=pixel-art')).toEqual([200, false]);
+    expect(await found(`${game}&gameSet=none&gamePack=missing`)).toEqual([200, false]);
+    expect(await found(`${game}&gameSet=none&gamePack=kenney-mini-dungeon`)).toEqual([200, true]);
+    expect(await found(Array(101).fill('gamePack=p').join('&'))).toEqual([400, undefined]);
   });
 });

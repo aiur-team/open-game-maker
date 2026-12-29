@@ -28,6 +28,7 @@ const DEVELOPER = [
   'docs pattern',
   'prefs list',
   'assets search',
+  'assets sheet',
   'assets info',
   'assets use',
   'assets register',

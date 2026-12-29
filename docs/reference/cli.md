@@ -1430,6 +1430,12 @@ the `--offset` shown on stderr when the catalogue has another page. With `--json
 per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
 that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
+On a machine without a library, `gm assets search`, `sheet`, `info` and `use` ask the app that it is signed in at
+([`gm login`](#sign-in-to-an-app)), with the results and rights that user has in the app. The game's family, scope and
+allowlist apply as usual. Filters that need the whole card (`--mood`, `--set`, `--pov`, `--rig-id`, `--same-rig-as`,
+`--include-draft`, `--generated`, `--tier`, `--directions`, `--collection`) are refused there. `gm assets info` ends each
+row with `original` or `stand-in`: what `gm assets use` would get on this machine.
+
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
 `--directions <count>` keeps only directional sprites whose card records exactly that many facings, so "orc that can
@@ -1523,6 +1529,20 @@ absent fields from the asset or collection card. Explicit blank or invalid manif
 licence must agree with the card. Every accepted entry copies the combined metadata into the lock and regenerates
 `CREDITS.md`; incomplete combined metadata is refused. `gm check assets` rejects older or hand-edited entries that omit
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
+Without a library on the machine, the app writes the same lock entry, and `gm assets use` keeps the files outside the
+game, in `$XDG_CACHE_HOME/ogm/library` or `~/.cache/ogm/library`. The instance's **original files** setting decides which
+files come: with `members` every original, with `licence` only those whose licence lets them be passed on. For the others it
+makes a stand-in: the preview, marked in magenta, as a picture of the same size and frames, as a box with the bounds, joint
+names and clips of the model, or as a quiet sound of the same length. The places of the joints in the box are a guess, as
+the card has only their names. An asset with no measured size and a font have no stand-in, and are refused. Each finished
+download is checked against the lock and kept, so the command can be run again after a connection broke off; the game's
+lock changes only when everything is there.
+
+`gm build assets` builds with stand-ins, names each one, and marks it with `standIn` in `public/assets/manifest.json`.
+`gm check assets --publish` refuses such a game, from its source and as a finished build (`--artifact`), and says what to
+choose: another asset, or `members` and then `gm assets use <id>` again. Remove `public/a` before the build that follows,
+since a build leaves older files there.
+
 Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
 PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
 policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.

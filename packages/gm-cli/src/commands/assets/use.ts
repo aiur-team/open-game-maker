@@ -1,4 +1,4 @@
-import { copyFile, lstat, mkdir, readFile, unlink } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import {
@@ -9,15 +9,16 @@ import {
   type LibrarySourceFile,
 } from '@ogm/asset-cards/lock-entry';
 import { ATLAS_PACK, isAtlasSpriteId, loadIdIndex, packOf, type ResolvedCard } from '@ogm/asset-cards/lookup';
-import type { AssetsLock, LockEntry } from '@ogm/contracts/assets';
+import type { LockEntry } from '@ogm/contracts/assets';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { assetFolders } from '../../asset-game-paths.js';
-import { repoVisibility, requireAssetsRoot, resolveContainedPath } from '../../context.js';
+import { repoVisibility, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
 import { newLock, readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
-import { isLibraryVendor, repoPaths } from '../../resolve.js';
+import { isLibraryVendor } from '../../resolve.js';
 import { refusalsForUse, type Refusal } from '../../rules.js';
+import { removeReplacedCopies, vendoredFiles } from '../../vendored-copies.js';
 
 type CopySource = { source: string; destination: string; sha256: string };
 
@@ -64,38 +65,6 @@ async function idsFromArgs(cwd: string, args: string[], picks: unknown): Promise
     );
   }
   return [...new Set(ids)];
-}
-
-/**
- * An id that was vendored (or copied by an older `gm assets use`) and is now a library reference leaves its repo
- * copies behind; delete the ones no remaining lock entry owns so the repo carries no unlocked bytes.
- */
-async function removeReplacedCopies(
-  cwd: string,
-  lock: AssetsLock,
-  accepted: Array<{ card: ResolvedCard; existing?: LockEntry }>,
-  byId: Map<string, ResolvedCard>,
-): Promise<void> {
-  const owned = new Set(lock.assets.flatMap((entry) => repoPaths(entry, byId.get(entry.id))));
-  for (const { card, existing } of accepted) {
-    if (existing === undefined) continue;
-    const pinned = new Map([
-      [existing.path, existing.sha256],
-      ...(existing.files ?? []).map((f) => [f.path, f.sha256] as const),
-    ]);
-    for (const path of repoPaths(existing, card).filter((candidate) => !owned.has(candidate))) {
-      const absolute = resolve(cwd, path);
-      try {
-        if ((await lstat(absolute)).isSymbolicLink() || (await resolveContainedPath(cwd, absolute)) === null) continue;
-        /* A copy edited since it was vendored is someone's work: leave it for `gm check assets` to report. */
-        const expected = pinned.get(path);
-        if (expected !== undefined && (await sha256File(absolute)) !== expected) continue;
-        await unlink(absolute);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-    }
-  }
 }
 
 /** `--vendor`: copy each file into the repo, verify its sha256, and return repo-relative paths. */
@@ -146,7 +115,6 @@ export const command: GmCommand = {
     pov: { type: 'string', help: 'camera point of view when creating a new lock' },
   },
   async run(ctx, args, flags) {
-    const assetsRoot = requireAssetsRoot(ctx);
     const { metadata: gameFolder, files } = assetFolders(ctx.cwd);
     let lock = await readLock(gameFolder);
     let ids = await idsFromArgs(ctx.cwd, args, flags.file);
@@ -156,21 +124,20 @@ export const command: GmCommand = {
     if (ids.length === 0) throw new UsageError('no asset id given', 'gm assets use <id...>');
     if (vendor && ids.some(isLibraryVendor))
       throw new UsageError('library assets must be referenced, not vendored', 'gm assets use <id>');
-    const index = await loadIdIndex(assetsRoot, [...ids, ...(lock?.assets.map((entry) => entry.id) ?? [])]);
-    const byId = new Map(index.cards.map((card) => [card.id, card]));
     lock ??= newLock(flags.family, flags.pov);
     const visibility = await repoVisibility(gameFolder);
     const exception = typeof flags.exception === 'string' ? flags.exception.trim() : undefined;
     if (exception === '') {
       throw new UsageError('--exception needs a reason', 'gm assets use <id> --exception "intentional contrast"');
     }
-    /* Repo files already vendored, so a new copy never overwrites another entry's different bytes. */
-    const vendoredBytes = new Map<string, { id: string; sha256: string }>();
-    for (const entry of lock.assets.filter((candidate) => candidate.source === 'vendored')) {
-      for (const file of [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])]) {
-        vendoredBytes.set(file.path, { id: entry.id, sha256: file.sha256 });
-      }
+    const { assetsRoot } = ctx;
+    if (!assetsRoot) {
+      const options = { folder: gameFolder, files, lock, visibility, exception, partial: flags.partial === true };
+      return (await import('../../library-app/use.js')).useFromApp(ctx, ids, options);
     }
+    const index = await loadIdIndex(assetsRoot, [...ids, ...lock.assets.map((entry) => entry.id)]);
+    const byId = new Map(index.cards.map((card) => [card.id, card]));
+    const vendoredBytes = vendoredFiles(lock);
     const refusals: Refusal[] = [];
     const accepted: Array<{
       card: ResolvedCard;

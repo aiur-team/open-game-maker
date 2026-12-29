@@ -1553,6 +1553,10 @@
             },
             "additionalProperties": false
           },
+          "standIn": {
+            "type": "boolean",
+            "const": true
+          },
           "license": {
             "type": "object",
             "properties": {
