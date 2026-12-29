@@ -112,6 +112,28 @@ for (const { name, html } of [
     html: `<div style="position:absolute;left:130px;top:70px;font:20px sans-serif;color:#fff;filter:drop-shadow(0 40px 0 #fff)">Secret</div>`,
   },
   {
+    name: 'a badge in the flow of its row',
+    html: `<style>.badge::before { content: "P1"; width: 30px; height: 20px; background: #0f0; color: #fff; box-shadow: 4px 4px 0 #00f }</style>
+      <div class="badge" style="position:absolute;left:130px;top:70px;display:flex"><i style="width:20px;height:20px;background:#00f"></i></div>`,
+  },
+  {
+    name: 'a badge that overflows its owner',
+    html: `<style>.badge::after { content: "P1"; display: block; width: 90px; height: 20px; background: #0f0 }</style>
+      <div class="badge" style="position:absolute;left:130px;top:70px;width:20px;height:10px"><div style="height:30px"></div></div>`,
+  },
+  {
+    name: 'the round frame around a board',
+    html: `<div style="position:absolute;left:60px;top:40px;width:180px;height:100px;box-sizing:border-box;border:4px solid #0f0;border-radius:24px;box-shadow:0 0 10px #00f"></div>`,
+  },
+  {
+    name: 'a box with a shadow on its inside',
+    html: `<div style="position:absolute;left:130px;top:70px;width:60px;height:30px;border:2px solid #0f0;box-shadow:inset 0 0 20px 10px #00f"></div>`,
+  },
+  {
+    name: 'a canvas that a transform moved',
+    html: `<div style="position:absolute;left:100px;top:60px;transform:translate(30px,10px) rotate(20deg)"><canvas id="moved" width="60" height="30" style="display:block;background:#00f"></canvas></div>`,
+  },
+  {
     name: 'a glow around a pseudo-element',
     html: `<style>.glow::after { content: ""; position: absolute; inset: 0; background: #0f0; filter: drop-shadow(0 6px 0 #00f) }</style>
       <div class="glow" style="position:absolute;left:130px;top:70px;width:20px;height:10px;filter:drop-shadow(5px 0 0 #00f)"></div>`,
@@ -127,6 +149,30 @@ for (const { name, html } of [
     expect(result!.visible).toBeGreaterThan(total / 4);
   });
 }
+
+test('shows the board inside its frame', async ({ page }) => {
+  const frame = 'position:absolute;inset:10px;border:4px solid #0f0;border-radius:12px;box-shadow:0 0 6px #00f';
+  const result = await capture(page, `<div style="${frame}"></div>`);
+  expect(result!.leaks).toBe(0);
+  expect(result!.visible).toBeGreaterThan(total * 0.6);
+});
+
+test('takes a canvas that keeps its proportions in a box of the same ones, and declines another box', async ({
+  page,
+}) => {
+  const same = await capture(page, '', 'object-fit:contain;width:160px;height:90px');
+  expect(same!.visible).toBeGreaterThan(0);
+  expect(await capture(page, '', 'object-fit:contain;width:160px;height:160px')).toBeUndefined();
+});
+
+test('keeps the order of canvases that have their own z-index in a container without one', async ({ page }) => {
+  const over =
+    '<canvas width="80" height="60" style="position:fixed;z-index:4;left:20px;top:20px;background:#00f"></canvas>';
+  const result = await capture(page, `<div style="position:absolute">${over}</div>`);
+  /* Its blue is a canvas of the game, so the picture shows it above the red one. */
+  expect(result!.foreign).toBe(80 * 60);
+  expect(result!.visible).toBe(total - 80 * 60);
+});
 
 test('masks no more under a colour-only filter than without it', async ({ page }) => {
   const plain = await capture(page, `<button style="${BUTTON}">Play</button>`);
