@@ -24,6 +24,13 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     doc: 'bearer token for studio to prod game promotion (unset: promotion is off)',
   },
   {
+    name: 'OGM_INPUT_CHECK_PUBLIC_KEY',
+    unit: 'api',
+    kind: 'string',
+    prod: true,
+    doc: "the studio's public key, from `gm qa inputs --exceptions` (unset: prod takes no new game version)",
+  },
+  {
     name: 'OGM_PROD_API_URL',
     unit: 'api',
     kind: 'url',

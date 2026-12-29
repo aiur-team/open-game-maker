@@ -150,6 +150,40 @@ it('follows the release check back to the version before', async () => {
   expect((await w.history())[0]).toBe(w.v1.version);
 });
 
+const proof = (buildId: string) => eq(schema.appMeta.key, `input-check:${buildId}`);
+
+it('holds a version whose build has not passed its input check, says so, and sends it once it has', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  expect((await w.promote(w.v1)).status).toBe(201);
+  const kept = w.studio.db.select().from(schema.appMeta).where(proof(w.v2.buildId)).get()!;
+  w.studio.db.delete(schema.appMeta).where(proof(w.v2.buildId)).run();
+  /* As on a production that never had the version. */
+  w.prod.sqlite.exec(`DELETE FROM game_promotions WHERE version = '${w.v2.version}'`);
+  w.net.posts.length = 0;
+  await w.later(70);
+  await w.until({ state: 'held', version: w.v1.version, reason: 'unchecked' });
+  expect((await w.gmPromote()).players.state).toBe('held');
+  expect(w.net.posts).toEqual([]);
+  w.studio.db.insert(schema.appMeta).values(kept).run();
+  await w.later(400);
+  await w.until({ state: 'live', version: w.v2.version });
+});
+
+/* The release check goes back by itself, to a build whose own record may be gone by then. */
+it('takes players back by itself to a version they had, whatever became of its record', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  const [good, bad] = [w.releaseOf(w.v1.buildId), w.releaseOf(w.v2.buildId)];
+  expect((await w.promote(w.v1)).status).toBe(201);
+  expect((await w.promote(w.v2)).status).toBe(201);
+  w.studio.db.delete(schema.appMeta).where(proof(w.v1.buildId)).run();
+  recordFailedRelease(w.studio, bad.id, bad.buildId, 'hash');
+  w.studio.db.update(schema.games).set({ publishedReleaseId: good.id }).run();
+  await w.later(2);
+  await w.until({ state: 'live', version: w.v1.version });
+});
+
 it.each([
   ['a private game', "visibility = 'private'"],
   ['a coming game', "release_state = 'coming_soon'"],

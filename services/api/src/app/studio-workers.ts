@@ -28,6 +28,7 @@ import { createWorkDispatch } from '../jobs/work-dispatch.js';
 import { getNotifyRuntime } from '../notify/routes.js';
 import { currentLiveVersion } from '../previews/live.js';
 import { startPreviewRelay } from '../previews/relay.js';
+import { startInputChecks } from '../input-checks/start.js';
 import { startProdFeed } from '../promotions/feed.js';
 import { settlePreviewDismissal } from '../previews/store.js';
 import { previewTicketVerifier } from '../previews/ticket.js';
@@ -191,6 +192,7 @@ async function startBeforeRoutes(studio: Studio) {
   const stopAppCheckQueue = startAppCheckQueue(deps);
   const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
   const stopTaskRetirements = startTaskRetirementSweep(deps);
+  const inputChecks = startInputChecks(deps);
   const prodFeed = startProdFeed(deps);
   const decisionWaits = studioDecisionWaits(studio);
   const stopBriefingPush = studioBriefingPush(studio);
@@ -204,6 +206,7 @@ async function startBeforeRoutes(studio: Studio) {
     stopAppCheckQueue,
     stopBuildSweep,
     stopTaskRetirements,
+    inputChecks,
     prodFeed,
     decisionWaits,
     stopBriefingPush,
@@ -327,6 +330,7 @@ async function startAfterRoutes(
     stop: () => {
       resourceMail.stop();
       early.prodFeed.stop();
+      early.inputChecks.stop();
       stopTracker();
       early.stopWork();
       early.stopDraftCleanup();

@@ -57,6 +57,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   github: studio,
   health: both,
   'identity-sync': both,
+  'input-checks': studio,
   internal: studio,
   invites: both,
   'job-commands': studio,

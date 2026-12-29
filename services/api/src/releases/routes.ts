@@ -37,6 +37,9 @@ import {
 } from './service.js';
 import { publishPreview, rollbackPreview } from './preview.js';
 import { musicAdded } from './music-added.js';
+import { proofOf } from '../input-checks/gate.js';
+import { isInstanceOwner } from '../input-checks/owner.js';
+import { askInputCheck } from '../input-checks/run.js';
 import { listCheckRecords } from '../builds/check-records.js';
 
 export const prefix = '/';
@@ -116,7 +119,17 @@ function errorResponse(c: Parameters<Parameters<Hono<ApiBindings>['onError']>[0]
   if (!(error instanceof ReleaseError)) throw error;
   if (error.payload && 'verdict' in error.payload) return c.json(error.payload, 403);
   if (error.payload && 'rights' in error.payload) return c.json(error.payload, 422);
+  if (error.payload && 'inputs' in error.payload)
+    return c.json({ error: error.code, ...error.payload.inputs }, error.status);
   return c.json({ error: error.code }, error.status);
+}
+
+/** A refusal by the input check says what failed, and to the owner that they may decide otherwise. */
+function withFaults(c: Parameters<typeof isInstanceOwner>[0], buildId: string, error: unknown): unknown {
+  if (!(error instanceof ReleaseError) || !error.code.startsWith('input_check_')) return error;
+  const results = proofOf(c.get('deps'), 'check', buildId)?.results ?? [];
+  const faults = results.filter(({ verdict }) => verdict !== 'pass').map(({ id, reason }) => `${id}: ${reason}`);
+  return new ReleaseError(error.code, 409, { inputs: { faults, mayOverride: isInstanceOwner(c) } });
 }
 
 /** A publish that waits for its release check, which then makes the version. */
@@ -263,8 +276,10 @@ const routes = new Hono<ApiBindings>()
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);
       } catch (error) {
-        const checkFirst = error instanceof ReleaseError && error.code === 'release_check_required';
-        if (rev === undefined || !checkFirst) throw error;
+        const checkFirst =
+          error instanceof ReleaseError && ['release_check_required', 'input_check_required'].includes(error.code);
+        if (checkFirst && error.code === 'input_check_required') askInputCheck(deps, buildId);
+        if (rev === undefined || !checkFirst) throw withFaults(c, buildId, error);
         const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId };
         if (!publishWhenChecked(deps, save)) throw error;
         return CHECKING;

@@ -44,6 +44,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/',
   '/internal/sync', // identity-sync
+  '/', // input-checks
   '/internal',
   '/api/v1',
   '/api/v1/jobs',

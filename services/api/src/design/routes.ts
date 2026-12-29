@@ -599,10 +599,10 @@ const routes = new Hono<ApiBindings>()
         game.releaseState === 'coming_soon' &&
         hasGameGrant(deps.db, game.id, principal.userId) &&
         branch.latestBuildId === null;
-      if (!emptyEarlyAccess && (!current || current.buildId !== branch.latestBuildId))
-        throw new HttpError(403, 'not_allowed');
+      const theirs = current && (current.buildId === branch.latestBuildId || current.rev !== undefined);
+      if (!emptyEarlyAccess && !theirs) throw new HttpError(403, 'not_allowed');
       // Without a release that decides, the main branch is the playable game.
-      const design = await snapshotAt(deps.sqlite, source, branch.id);
+      const design = await snapshotAt(deps.sqlite, source, branch.id, current?.rev);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
     const design = await snapshotAt(deps.sqlite, source, branch.id, query.rev === 'head' ? undefined : query.rev);
@@ -666,7 +666,7 @@ const routes = new Hono<ApiBindings>()
         return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
       }
       const branch = resolveBranch(deps.sqlite, game.id, 'main');
-      const design = await snapshotAt(deps.sqlite, source, branch.id);
+      const design = await snapshotAt(deps.sqlite, source, branch.id, current.rev);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
     if (principal.platformRole === 'none' && !isCurrentGameEditor(deps, game, principal)) {
