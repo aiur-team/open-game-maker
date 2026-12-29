@@ -1,6 +1,6 @@
 import type { GmCommand } from './command.js';
 import { SHARED_FLAGS } from './flags.js';
-import type { Registry } from './registry.js';
+import { match, type Registry } from './registry.js';
 
 /** What a developer with a game folder and no studio uses, in the order they need it. The rest is the studio's. */
 const DEVELOPER = [
@@ -79,4 +79,12 @@ export function commandHelp(command: GmCommand): string[] {
     `  shared: ${shared} (limit default 10)`,
     ...(command.example ? [`example: gm ${command.example}`] : []),
   ].slice(0, 15);
+}
+
+/** What `gm help <target>` prints, or null for a command that does not exist. */
+export function helpFor(registry: Registry, target: string[]): string[] | null {
+  if (target.length === 0) return listHelp(registry);
+  if (target.join(' ') === 'studio') return studioHelp(registry);
+  const found = match(registry, target);
+  return found && commandHelp(found.command);
 }
