@@ -16,6 +16,8 @@ export type AppScreen = {
   viewports?: string[];
   fonts: string[];
   parts?: Record<string, { design: string; live: string }>;
+  /** Which page to compare of a board that draws several side by side: its selector. */
+  page?: string;
   /** The pictures Kevin approved, when his last yes was to a build and not to a board; `{size}` is the viewport. */
   picture?: string;
 };
@@ -64,6 +66,7 @@ function validateScreens(screens: Inventory): Record<string, AppScreen> {
       !Array.isArray(entry.resources) ||
       !entry.resources.every(workspacePath) ||
       (entry.picture !== undefined && (!workspacePath(entry.picture) || !entry.picture.includes('{size}'))) ||
+      (entry.page !== undefined && (typeof entry.page !== 'string' || !entry.page)) ||
       (entry.pendingDesignUpdate !== undefined &&
         (typeof entry.pendingDesignUpdate !== 'string' || !entry.pendingDesignUpdate.trim())) ||
       !Array.isArray(entry.fonts) ||

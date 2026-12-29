@@ -68,6 +68,11 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
   expect(await ask('GET', '/api/v1/admin/mail?unopened=1', 'admin-mail', mail)).toMatchObject({ json: 'unopened' });
   expect(await ask('GET', '/api/v1/admin/mail?page=2', 'admin-mail', mail)).toMatchObject({ json: 'all' });
   expect(await ask('GET', '/town/index.html', 'title')).toMatchObject({ status: 200, contentType: 'text/html' });
+  const file = { '/api/catalog/media/file': new Uint8Array([1, 2]) };
+  expect(await ask('GET', '/api/catalog/media/file', 'asset-model', file)).toEqual({
+    status: 200,
+    body: Buffer.from([1, 2]),
+  });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });
   expect([...errors]).toEqual(['unmocked app request: /api/v1/draft']);

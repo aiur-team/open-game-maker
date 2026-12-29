@@ -390,6 +390,6 @@ export const assetsSchemas = {
  * a list reads every asset until the index is built again.
  */
 export const NEW_GAME_KINDS = {
-  visual: ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit'],
+  visual: ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit', 'tool'],
   sound: ['music', 'sfx'],
 } as const;
