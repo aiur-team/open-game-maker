@@ -8,9 +8,9 @@ Reads the cut list (references/cut-list.md) for what each shot shows and the vid
 little action, breaks Kevin's arc (premise lines over story shots first, then the key moment, stages that only rise,
 and the death with its closing line last; overlays short), has cuts the eye cannot see (two shots that look alike) or
 dead frames (a frozen or black stretch).
-Checks the rendered soundtrack for an unplanned switch, restart, or gap.
+Listens to the finished file: the song must carry on through every cut, with no jump, other song or gap.
 Writes <video>.contact.png, one still from the middle of every shot, to look at before posting.
-Needs ffmpeg and ffprobe on PATH.
+Needs ffmpeg, ffprobe and node on PATH, and @ogm/gm-verify (as capture.mjs does).
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble import frame_plan, timeline  # noqa: E402
-from trailer_music import CutError, check_music, music_plan, music_segments  # noqa: E402
+from trailer_music import CutError, check_music, listen, music_plan, music_segments, name_songs  # noqa: E402
 
 DEFAULTS = {
     "min_shots": 12,  # a 25-30 s trailer
@@ -181,7 +181,11 @@ def main(argv: list[str]) -> int:
         times = timeline(plan)
         fps = int(plan.get("fps", 30))
         duration = round((times[-1]["start"] + times[-1]["length"]) * fps) / fps
-        music_failures = check_music(args.video, music_segments(music_plan(plan), duration))
+        tracks, base = music_plan(plan), args.cut.parent
+        segments = music_segments(tracks, duration)
+        name_songs(tracks, segments, base, duration)
+        music_failures = check_music(args.video, segments)
+        music_failures = music_failures or listen(args.video, [base / track["file"] for track in tracks])
         vreport, vfailures = video_report(args.video, plan)
     except (CutError, subprocess.CalledProcessError) as error:
         print(f"FAIL {error}", file=sys.stderr)

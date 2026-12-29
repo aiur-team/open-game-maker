@@ -14,8 +14,8 @@
     "boss": ["bugon", "lygon"]
   },
   "music": [
-    { "file": "audio/outside.wav", "bpm": 108, "start": 0, "beats": 16, "phrase_beats": 16 },
-    { "file": "audio/battle.wav", "bpm": 152, "start": 3.158, "beats": 32, "gain": 0.9, "crossfade_beats": 1 }
+    { "file": "../../public/music/outside.wav", "bpm": 108, "start": 0, "beats": 16, "phrase_beats": 16 },
+    { "file": "../../public/music/battle.wav", "bpm": 152, "start": 3.158, "beats": 32, "gain": 0.9, "crossfade_beats": 1 }
   ],
   "overlay_font": "fonts/game.ttf",
   "shots": [
@@ -38,7 +38,9 @@
 
 - **inventory**: every key is a tag name; each listed item must appear in some shot's `tags` under that key, or
   the self-check fails. Fill it from the game, not from what was easy to capture.
-- **music** uses one track from the game's soundtrack by default. `start` selects the first downbeat in seconds.
+- **music** uses one track from the game's soundtrack by default: a complete song file inside the game (not under
+  `review/`), or one from elsewhere with `"library": "<pack or library>"` beside `file`. A clip, or a file exactly as
+  long as the video, is refused: that is a finished soundtrack. `start` selects the first downbeat in seconds.
   `beats` sets the segment's length at its `bpm`. Shots consume those beats and round cuts to the nearest frame.
   For one planned change, add a second track with `crossfade_beats` of at least 1, measured at the slower of the
   two tempos. The first track must last a whole phrase before the change (`phrase_beats` defaults to 16) and
@@ -63,13 +65,13 @@
   last shot (up to 6 words), a 1–2 word feature name elsewhere. `overlay_font` (optional) is the game's font file;
   without it the system sans is used.
 - **cues** are the game's own sound effects, `t` seconds after the shot's in-point. `from`/`len` cut one effect
-  out of a longer file. Use cues from the effects bus, so they land on the frame that made them. Assembly mixes
+  out of a longer file; the song itself or a video clip is refused. Use cues from the effects bus, so they land on the frame that made them. Assembly mixes
   them on a separate stem and ducks the bed under them.
 - **targets** (optional) override the self-check's defaults: `min_shots` 12, `max_average` 2.5 s, `max_shot` 4 s,
   `min_action_share` 0.35, `max_frozen` 0.8 s, `min_cuts_seen` 0.8. The overlay word limits are fixed.
 
-Assembly writes a `.music.json` record with the MP4's SHA-256 and the rendered bed's source offsets, time spans
-and any crossfade. Keep it beside the MP4 for `selfcheck.py` and `gm trailer --check`. Reassemble after an edit so
+Assembly writes a `.music.json` record with the MP4's SHA-256, each song's SHA-256, source offset and time span,
+and any crossfade. `gm trailer --check` looks the song up by that hash in the game's lock and files, or in `--song`. Keep it beside the MP4 for `selfcheck.py` and `gm trailer --check`. Reassemble after an edit so
 the record covers the delivered video.
 
 Assembly also writes the frame record (`.frames.json`, one scene per shot) for `gm trailer --check`: `story` shots

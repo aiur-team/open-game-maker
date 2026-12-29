@@ -25,7 +25,8 @@ puts them. The camera moves through the environment without a walking protagonis
 1. Group by style family. Plan the order from the environments' own story cues, such as a road leading through a
    doorway or a warm interior giving way to a cold ruin. Use direction, framing and lighting to bridge scenes without
    an abrupt cut. Keep family trailers at 30 seconds or less and derive short per-pack cuts from their takes.
-2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music. The
+2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music
+   (name it in the track's `library`). The
    [trailer assembler](../../gm-trailer/scripts/assemble.py) normalizes the mix and joins input windows at beat
    boundaries. Set `transition_frames` on incoming shots for dissolves and provide the preceding source with enough
    extra frames for each transition. Set `"size": [1280, 720]` for landscape and

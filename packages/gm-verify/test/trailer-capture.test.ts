@@ -7,8 +7,10 @@ import { expect, it, vi } from 'vitest';
 
 import { ffmpeg, hasFfmpeg, phoneH264Args } from '../src/capture.js';
 import { checkTrailer, TRAILER_RECORD } from '../src/trailer-check.js';
+import { sha256Of } from '../src/trailer-music.js';
 import { captureTrailer, trailerScriptSchema } from '../src/trailer.js';
 
+const game = vi.hoisted(() => ({ leaks: false }));
 vi.mock('../src/browser.js', () => ({
   launch: async () => ({ close: async () => {} }),
   openGame: async (_browser: unknown, url: string) => {
@@ -22,6 +24,7 @@ vi.mock('../src/browser.js', () => ({
             { type: 'sample', timeMs: 0, id: 'sting', url: '/hit.wav', gain: 1, rate: 1, musicBus: true },
             { type: 'sample', timeMs: 0, id: 'score', url: '/score.wav', gain: 1, rate: 1, musicBus: true },
             { type: 'sample', timeMs: second ? 0 : 7500, id: 'hit', url: '/hit.wav', rate: 1, gain: 4 },
+            ...(game.leaks ? [{ type: 'sample', timeMs: 7600, id: 'score', url: '/score.wav', rate: 1, gain: 1 }] : []),
           ],
           unsupported: [],
         }),
@@ -80,7 +83,7 @@ it.skipIf(!hasFfmpeg() || !hasFfmpeg('ffprobe'))(
         '-f',
         'lavfi',
         '-i',
-        'sine=frequency=660:duration=10',
+        'sine=frequency=660:duration=12',
         '-filter_complex',
         '[0:a][1:a]concat=n=2:v=0:a=1',
         join(dir, 'score.wav'),
@@ -94,8 +97,14 @@ it.skipIf(!hasFfmpeg() || !hasFfmpeg('ffprobe'))(
         fps: 6,
         bpm: 100,
       });
-      expect(checkTrailer(dir, menus)).toEqual([]);
+      expect(checkTrailer(dir, menus, () => join(dir, 'score.wav'))).toEqual([]);
       const record = JSON.parse(readFileSync(join(dir, TRAILER_RECORD), 'utf8')) as { scenes: { frames: number }[] };
+      const { segments } = JSON.parse(readFileSync(join(dir, 'trailer-landscape.music.json'), 'utf8')) as {
+        segments: unknown[];
+      };
+      expect(segments).toEqual([
+        { source: 'score', sha256: sha256Of(join(dir, 'score.wav')), start: 0, end: 16, sourceStart: 0, bpm: 100 },
+      ]);
       expect(record.scenes.map((scene) => scene.frames)).toEqual([47, 49]);
       const pcm = execFileSync(
         'ffmpeg',
@@ -115,4 +124,27 @@ it.skipIf(!hasFfmpeg() || !hasFfmpeg('ffprobe'))(
     }
   },
   120_000,
+);
+
+it.skipIf(!hasFfmpeg() || !hasFfmpeg('ffprobe'))(
+  'stops when a scene plays the soundtrack as an effect (requires ffmpeg and ffprobe)',
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'trailer-leak-'));
+    game.leaks = true;
+    try {
+      for (const [name, seconds] of [
+        ['score', 18],
+        ['hit', 0.5],
+      ])
+        ffmpeg('ffmpeg', ['-f', 'lavfi', '-i', `sine=duration=${seconds}`, join(dir, `${name}.wav`)]);
+      const script = trailerScriptSchema.parse([{ seconds: 8 }, { scenario: 'second', seconds: 8 }]);
+      await expect(captureTrailer({ serveDir: dir, outDir: dir, script, software: true, fps: 6 })).rejects.toThrow(
+        'plays its soundtrack score as an effect',
+      );
+    } finally {
+      game.leaks = false;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  60_000,
 );

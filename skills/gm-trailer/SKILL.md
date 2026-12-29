@@ -42,18 +42,20 @@ Game-specific lines and camera rules live on the game's trailer ticket, not here
    attack animations (several, not one), bosses, characters and party members, and the signature moments (a
    transformation, a big clear, a reveal). This list is the `inventory` in the cut list, and every item must be shown.
 2. **Shot list on the arc** (next section). One idea per shot; never two shots of the same thing in a row.
-3. **Music sets the cuts.** Pick one track from the game's soundtrack and start it on a downbeat. Let it play
-   continuously under the whole cut. An authored cut list can change tracks once on a phrase boundary with a
-   crossfade of at least one beat. Time shots to the bed (2–4 beats while exploring, 1–2 in action, 4 at a reveal).
-   Keep the game's sound effects on their own stem at the frames they happened. Duck the bed by up to about 6 dB
-   under effects with a 30 ms attack and 250 ms release.
-4. **Capture real play, scripted.** Drive the real build with keyboard or touch input from the game's own entry
-   points (scenarios, saves, debug scene entry); never mock a frame. `scripts/capture.mjs` loads the game once and
-   advances it one frame per step (smooth footage on a loaded host), reads the canvas each frame and logs sound cues
-   by frame. Drop the music bus from each take and set the soundtrack when assembling the joined picture. Write
-   the shots module that plays each take. Record more than you need and pick the liveliest
-   window of each take. Pin the quality tier and turn the frame governors off (HD-2D `budget: false`; Effekseer:
-   gm-vfx `references/effekseer.md`): a stepped capture reads as slow frames and they switch effects off mid-shot.
+3. **One song under the whole picture sets the cuts.** Pick one complete song file from the game (or a library named
+   in the cut list) and start it on a downbeat; never a copied soundtrack or a file joined from pieces. If it is
+   shorter than the picture, pick a longer song or shorten the cut; it loops only at its own loop points. An authored
+   cut list can change tracks once on a phrase boundary with a crossfade of at least one beat. Time shots to the bed
+   (2–4 beats while exploring, 1–2 in action, 4 at a reveal). Keep the game's sound effects on their own stem at the
+   frames they happened. Duck the bed by up to about 6 dB under effects with a 30 ms attack and 250 ms release.
+4. **Capture real play, scripted.** Drive the real build with keyboard or touch input from the game's own entry points
+   (scenarios, saves, debug scene entry); never mock a frame. `scripts/capture.mjs` loads the game once and advances
+   it one frame per step (smooth footage on a loaded host), reads the canvas each frame and logs sound cues by frame.
+   Scenes keep effects and voices, never music (title and menu music too): log every cue with its bus. When a build
+   cannot separate them the capture stops; fix the build, never record the mix. Write the shots module that plays each
+   take. Record more than you need and pick the liveliest window of each take. Pin the quality tier and turn the frame
+   governors off (HD-2D `budget: false`; Effekseer: gm-vfx `references/effekseer.md`): a stepped capture reads as slow
+   frames and they switch effects off mid-shot.
 5. **Frame like a camera.** Every crop is 16:9 and scaled uniformly (nearest-neighbour for pixel art), never
    stretched. Use the game's own camera moves (scrolling, follow, shake) and add pans across the frame and punch-ins
    on impacts; a HUD or menu panel may be cropped out when the action reads without it.
@@ -64,9 +66,11 @@ Game-specific lines and camera rules live on the game's trailer ticket, not here
    python3 -I .claude/skills/gm-trailer/scripts/selfcheck.py review/<ticket>/cut.json review/<ticket>/trailer-landscape.mp4
    ```
 
-   Fix every FAIL (too few shots, a shot over 4 s, average over 2.5 s, an inventory item missing, too little action,
-   a cut that changes nothing, frozen or black frames, or a music restart or hard switch). Keep the
-   `trailer-landscape.music.json` record beside the MP4 so both checkers can verify the bed timeline.
+   Fix every FAIL (too few shots, a shot over 4 s, average over 2.5 s, an inventory item missing, too little action, a
+   cut that changes nothing, frozen or black frames, or a break in the music). Both checkers listen to the finished
+   file: they find where in the song each moment comes from and fail with the time when it jumps, another song plays
+   or the sound drops out, or when too little could be matched. Keep `trailer-landscape.music.json` (and a
+   `.song.m4a`, when written) beside the MP4: it names the song by sha256.
 7. **Look and listen before posting.** Read the contact sheet the self-check writes (one still per shot) and
    sampled frames across the whole video; confirm each location and battle appears, nothing is stretched or
    covered, the hits land on the beat and the mix is clean. Use `selfcheck.py` for an authored review cut.

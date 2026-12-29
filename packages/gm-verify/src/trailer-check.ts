@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { FfmpegMissingError, hasFfmpeg } from './capture.js';
 import type { TrailerMenus } from './trailer-menus.js';
-import { checkTrailerMusic } from './trailer-music.js';
+import { checkTrailerMusic, type FindSong } from './trailer-music.js';
 
 /** A game ships exactly one trailer, 16:9 landscape; the record beside it says which frames the capture saw in play. */
 export const TRAILER_FILE = 'trailer-landscape.mp4';
@@ -131,7 +131,12 @@ export function arcFailures(scenes: TrailerRecord['scenes']): string[] {
 }
 
 /** Every reason the media directory breaks the trailer standard; empty when it passes. */
-export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprobe'): string[] {
+export function checkTrailer(
+  dir: string,
+  menus: TrailerMenus,
+  findSong: FindSong = () => undefined,
+  ffprobe = 'ffprobe',
+): string[] {
   const failures: string[] = [];
   const files = existsSync(dir) ? readdirSync(dir) : [];
   for (const file of files)
@@ -196,8 +201,10 @@ export function checkTrailer(dir: string, menus: TrailerMenus, ffprobe = 'ffprob
     );
 
   const sha256 = createHash('sha256').update(videoBytes).digest('hex');
-  const musicFailure = checkTrailerMusic(video, sha256, Number.isFinite(pictureDuration) ? pictureDuration : duration);
-  if (musicFailure) failures.push(musicFailure);
+  if (sound)
+    failures.push(
+      ...checkTrailerMusic(video, sha256, Number.isFinite(pictureDuration) ? pictureDuration : duration, findSong),
+    );
 
   const recordPath = join(dir, TRAILER_RECORD);
   if (!existsSync(recordPath))
