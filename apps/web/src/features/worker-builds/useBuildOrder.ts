@@ -1,20 +1,20 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api/client';
-import { useCheckStands } from '../../routes/admin/last-answer';
+import { readList } from '../../lib/api/read-list';
+import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
+    readList<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
 const documentQuery = (gameId: string | undefined, creatorId: string | undefined, feature: string | undefined) => ({
   queryKey: ['build-order', creatorId, gameId, feature],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
+    readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
   enabled: Boolean(creatorId && gameId && feature),
   staleTime: 15_000,
 });
@@ -32,7 +32,8 @@ export function useBuildOrder(
 ) {
   const features = useQuery({
     ...featuresQuery(gameId, creatorId),
-    refetchInterval: ({ state }) => (live && state.data?.source === 'off' ? 30_000 : false),
+    /* A read without an answer is asked again, or Activity would speak of the gap for good (#3890). */
+    refetchInterval: (query) => untilAnswered(query) || (live && query.state.data?.source === 'off' ? 30_000 : false),
   });
   const off = features.data?.source === 'off';
   const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
@@ -42,7 +43,7 @@ export function useBuildOrder(
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
     ...documentQuery(gameId, creatorId, feature),
-    refetchInterval: live && off ? 30_000 : false,
+    refetchInterval: (query) => untilAnswered(query) || (live && off ? 30_000 : false),
   });
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
   const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
