@@ -71,7 +71,7 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --if-present run build
+      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
       - run: node packages/core-release/dist/bin.js files --root . --out release
       - run: .github/scripts/clean-machine.sh release 3d 2d multiplayer
       # The address in /agent.md follows the latest release, so an older commit must not become it.
@@ -110,7 +110,7 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --if-present run build
+      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
 
       # A dry run needs no credential: it stages and packs the closure and prints what would go where.
       - name: Stage and pack the core dependency closure
@@ -151,7 +151,7 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --if-present run build
+      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
 
       # --verify-oidc first proves the trusted publisher for every package; a failure stops the run before
       # anything is published. Then --apply publishes in order. No secret is read anywhere in this job.

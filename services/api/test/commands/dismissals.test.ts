@@ -9,6 +9,7 @@ import {
 } from '../../src/commands/dismissals.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import { deliverySourceMatches } from '../../src/review-rounds/delivery-source.js';
+import { RaiseBody, raise } from '../../src/agent-work/raised.js';
 import { makeDeps } from '../helpers.js';
 import { configured } from './review-delivery-fixtures.js';
 
@@ -59,4 +60,31 @@ it('notifies each worker after undo expires and retries without changing the ide
   expect(message.mock.calls[0]?.[2]).toBe(inboxMessageKey(record, items[0]!));
   expect(message.mock.calls[1]?.[2]).toBe(inboxMessageKey(record, items[0]!));
   expect(message.mock.calls[2]?.[2]).toBe(inboxMessageKey(record, items[1]!));
+});
+
+it('sends no worker a message about a dismissed question that an agent from outside raised', async () => {
+  const deps = configured(makeDeps(), 'g');
+  const options = [{ label: 'A' }, { label: 'B' }];
+  const body = RaiseBody.parse({ requestId: 'r', question: 'Which?', options });
+  const { id } = await raise(deps, { gameId: 'g', ticket: '42', key: 'k', creatorId: 'u', body });
+  const origin = gameInboxSource(deps.db, 'g');
+  const record = dismissInbox(deps.db, 'game:g', [{ id, version: 1, ticket: '42' }], origin)!;
+  const message = vi.fn().mockResolvedValue({});
+  const sync = createReviewSync({
+    db: deps.db,
+    clientForGame: async () => ({ message }) as unknown as AiurClient,
+    sourceMatches: () => true,
+    issues: {
+      held: vi.fn(),
+      legacyStarted: vi.fn(),
+      integrated: vi.fn(),
+      setFidelity: vi.fn(),
+      close: vi.fn(),
+      cancel: vi.fn(),
+    },
+    log: () => {},
+    now: () => Date.parse(record.dismissedAt) + 5000,
+  });
+  await sync();
+  expect(message).not.toHaveBeenCalled();
 });

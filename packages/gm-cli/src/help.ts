@@ -8,6 +8,10 @@ const DEVELOPER = [
   'login',
   'whoami',
   'logout',
+  'inbox',
+  'work list',
+  'chat read',
+  'review ask',
   'new submit',
   'run',
   'test',
@@ -45,6 +49,7 @@ export function listHelp(registry: Registry): string[] {
       registry,
       DEVELOPER.filter((name) => registry.has(name)),
     ),
+    'gm work, gm chat and gm review list the other commands for tickets, chats and reviews',
     'gm help <command> for flags; gm help studio for the commands that run a studio',
   ];
 }

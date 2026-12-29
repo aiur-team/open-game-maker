@@ -16,6 +16,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
   admin: both,
+  'agent-work': studio,
   // Studio only: prod mounts nothing that an agent could sign in with, so it knows no agent.
   agents: studio,
   analytics: both,

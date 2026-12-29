@@ -15,6 +15,11 @@ answers. Moving players there is a step somebody takes, never automatic: the app
 another. This repository has no command for that yet (#3308). Only a game's files fall back by themselves: when the games
 Worker doesn't have a file or doesn't answer, the app asks the home server.
 
+**One small question goes to the home server from a player's app:** when a game takes more than three seconds to load,
+`local-network.ts` asks the games host of `VITE_GAMES_ORIGIN` for `/healthz`, to tell whether the browser holds back a
+private address. Nothing waits for the answer. With the home server off, the game loads as before and no sentence appears,
+unless this person has blocked the local network in the browser.
+
 `services/api/src/app/roles.ts` decides which role serves a request, and `services/api/test/api-roles.test.ts` checks it.
 In the tables, `:id` is a game.
 
@@ -44,6 +49,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | **Chat** about a game: in the editor, while playing, on a finished task | `GET`, `POST /api/v1/games/:id/conversation/messages`, `POST …/conversation/uploads` | `game-conversation` |
 | Chat of a running task | `/api/v1/jobs`, `/jobs/:job`, its `/chat…`, `/message`, `/cancel`, `/pause`, `/resume` | `jobs`, `build-chat` |
 | Conversation of a ticket | `/api/v1/games/:id/tickets/:n/{conversation,detail,workflow,timeline,model,stills}`, `/core/tickets/:n/{conversation,state}` | `worker-progress`, `ticket-workflow`, `commands` |
+| Work on a ticket from outside, with `gm` | `/api/v1/games/:id/tickets/:n/{labels,claim,progress,finish,reviews…}` | `agent-work` |
 | Chat with the executor | `/api/v1/me/executor/thread`, `…/messages`, `…/uploads` | `executor-thread` |
 | **Voice:** speak a message, live call | `POST /api/v1/voice/dictation-token`, `/voice/token`, `/voice/client-error`; then a socket to the address the token names (`/ws/voice`) | `voice`, voice host |
 | **New Game:** talk the idea through | `/api/v1/game-drafts…` | `game-drafts` |
