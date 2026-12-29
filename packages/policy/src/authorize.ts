@@ -99,10 +99,9 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
   }
 
   if (action === 'game.fork') {
-    if (actor.capability !== 'creator') return denied('creator_required');
+    /* A maker forks any game not hidden from them, private and coming soon too (#4702). */
     if (resource.ownerId === actor.userId) return allowed();
-    if (resource.releaseState === 'coming_soon') return denied('coming_soon');
-    return actor.capability === 'creator' && resource.visibility === 'listed' ? allowed() : denied('not_allowed');
+    return resource.visibility === undefined ? denied('visibility_required') : allowed();
   }
 
   if (action === 'report.file') return allowed();

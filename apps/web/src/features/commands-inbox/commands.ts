@@ -132,7 +132,7 @@ type CorePage = {
   targets: ReviewTarget[];
   targetsUnavailable?: boolean;
   denied?: boolean;
-  // aiur is switched off: the inbox is empty and stops polling until the next page load.
+  // aiur is switched off: the list holds only the relay's review cards.
   source?: 'off';
 };
 
@@ -149,7 +149,7 @@ export function useCoreReviewCommands(creatorId: string | undefined, sessionId?:
           throw error;
         },
       ),
-    refetchInterval: ({ state }) => (state.data?.denied || state.data?.source === 'off' ? false : REVIEW_POLL_MS),
+    refetchInterval: ({ state }) => (state.data?.denied ? false : REVIEW_POLL_MS),
     retry: false,
   });
   return {
