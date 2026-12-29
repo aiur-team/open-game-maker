@@ -16,7 +16,7 @@
     "prepare:browser": "pnpm --filter @ogm/api build && VITE_GAMES_ORIGIN=http://127.0.0.1:${OGM_WEB_BRIDGE_PORT:-10001} pnpm build && node e2e/support/stage-prototype-fixture.mjs",
     "pree2e": "pnpm run prepare:browser",
     "e2e": "playwright test",
-    "pretest:browser": "pnpm run prepare:browser",
+    "pretest:browser": "if [ -n \"$CI\" ]; then bash ../../.github/scripts/browser-deps.sh . webkit; fi && pnpm run prepare:browser",
     "test:browser": "vitest run e2e/icon-centring.test.ts e2e/render-gltf.test.ts e2e/thumbnail-scene.test.ts e2e/thumbnail-scene-3d.test.ts && node e2e/support/run-browser-tests.mjs && pnpm --filter @ogm/api exec tsc -b && pnpm --filter @ogm/api build:starters && playwright test --config system.playwright.config.ts",
     "pretest:creation-smoke": "pnpm --filter @ogm/api exec tsc -b && pnpm --filter @ogm/api build:starters && pnpm run build",
     "test:creation-smoke": "playwright test --config system.playwright.config.ts"

@@ -281,7 +281,7 @@ it('allows recorded media paths in release notes and still refuses an adjacent e
     });
 
   await expect(check(notes)).resolves.toEqual({ allowed: true, reasons: [] });
-  await expect(check(`${notes} or contact owner@example.org.`)).resolves.toEqual({
+  await expect(check(`${notes} or contact owner@example.co.uk.`)).resolves.toEqual({
     allowed: false,
     reasons: [{ code: 'pii', path, detail: 'personal information (email address) at line 1' }],
   });

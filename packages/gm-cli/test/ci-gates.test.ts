@@ -54,16 +54,16 @@ describe('job graph', () => {
     expect(jobs.game_typecheck.if).toBe("needs.changes.outputs.game_typecheck == 'true'");
   });
 
-  it('assigns every gm-cli browser file to exactly one explicit shard', () => {
+  it.each(['gm-cli', 'gm-verify'])('assigns every %s browser file to exactly one explicit shard', (name) => {
     const shards = JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as {
-      suite: string;
+      filter: string;
       test_files?: string;
       test_half?: string;
     }[];
     const listed = shards
-      .filter((shard) => shard.suite === 'gm-cli' && shard.test_half !== '2')
+      .filter((shard) => shard.filter === `--filter=@ogm/${name}` && shard.test_half !== '2')
       .flatMap((shard) => shard.test_files?.split(' ') ?? []);
-    const files = readdirSync(join(root, 'packages/gm-cli/test'))
+    const files = readdirSync(join(root, 'packages', name, 'test'))
       .filter((file) => file.endsWith('.browser.test.ts'))
       .map((file) => `test/${file}`);
     expect(new Set(listed).size).toBe(listed.length);
@@ -162,7 +162,7 @@ describe('required', () => {
     .filter(([, value]) => value.includes('.result'))
     .map(([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? '']);
   const needs: string[] = jobs.required.needs;
-  const skippable = ['voice_host', 'handheld_runtime'];
+  const skippable = ['app_parity', 'voice_host', 'handheld_runtime'];
   const run = (overrides: Record<string, string>, { browserMatrix = someShards, gameTypecheck = 'true' } = {}) => {
     const results = Object.fromEntries(env.map(([variable, job]) => [variable, overrides[job] ?? 'success']));
     return spawnSync('bash', ['-e', '-c', script], {
@@ -175,9 +175,10 @@ describe('required', () => {
     }).status;
   };
 
-  it('waits for every job except the advisory one', () => {
-    expect([...needs, 'app_parity', 'required'].sort()).toEqual(Object.keys(jobs).sort());
-    expect(jobs.app_parity['continue-on-error']).toBe(true);
+  it('waits for every job, the design check included', () => {
+    expect([...needs, 'required'].sort()).toEqual(Object.keys(jobs).sort());
+    expect(run({ app_parity: 'failure' })).toBe(1);
+    expect(run({ app_parity: 'skipped' })).toBe(0);
   });
 
   it('passes when only the path-filtered jobs are skipped', () => {

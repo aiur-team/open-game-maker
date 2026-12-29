@@ -7,7 +7,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
-export const INPUT_CHECK_VERSION = 1;
+export const INPUT_CHECK_VERSION = 2;
 
 /** Above this load per core a check tells more about the host than about the game, and slows what else runs there. */
 const BUSY_PER_CORE = 1.5;
@@ -21,7 +21,15 @@ export function hostTooBusy(load = loadavg()[0] ?? 0, cores = availableParalleli
 export const INPUT_CHECK_RESULT = 'inputs.json';
 
 export type InputWay = 'touch' | 'mouse' | 'keyboard' | 'controller';
-export type InputCase = { id: string; way: InputWay; browser: 'webkit' | 'chromium'; width: number; height: number };
+/** `pad: 'top'`: only the app sees the controller, as in a browser that hides it from frames; else every frame does, as Chrome. */
+export type InputCase = {
+  id: string;
+  way: InputWay;
+  browser: 'webkit' | 'chromium';
+  width: number;
+  height: number;
+  pad?: 'top';
+};
 
 /** What the manifest alone shows: a start, and an on-screen control for every action. */
 export const DECLARED = 'declared';
@@ -34,6 +42,8 @@ export const INPUT_CASES: readonly InputCase[] = [
   { id: 'mouse', way: 'mouse', browser: 'chromium', width: 1440, height: 900 },
   { id: 'keyboard', way: 'keyboard', browser: 'chromium', width: 1440, height: 900 },
   { id: 'controller', way: 'controller', browser: 'chromium', width: 1440, height: 900 },
+  /* A press can come twice where both see the pad, and get lost where only the app does. */
+  { id: 'controller-top', way: 'controller', browser: 'chromium', width: 1440, height: 900, pad: 'top' },
 ];
 
 /** Every id a report must hold, once. */
@@ -62,6 +72,8 @@ export type InputPlan = {
   keys: string[];
   pad: string[];
   sets: ControlSets;
+  /** The game plays with the mouse itself, so the app never shows its on-screen controls to one (`takesMouse` in the host). */
+  ownMouse: boolean;
   bindings: Record<string, string>;
   /** Action, and the on-screen action that does the same. For the report, since only a person can judge them. */
   shortcuts: [string, string][];
@@ -102,13 +114,25 @@ type LooseManifest = {
 /** Reads a built `manifest.json`. Whatever it leaves out is a problem, never a check that is skipped. */
 export function planInputCheck(manifest: LooseManifest): InputPlan {
   const problems: string[] = [];
-  const plan: InputPlan = { problems, then: [], keys: [], pad: [], sets: {}, bindings: {}, shortcuts: [], text: [] };
+  const plan: InputPlan = {
+    problems,
+    then: [],
+    keys: [],
+    pad: [],
+    sets: {},
+    ownMouse: false,
+    bindings: {},
+    shortcuts: [],
+    text: [],
+  };
   readStart(manifest, plan);
 
   const inputs = gameInputSchema.safeParse(manifest.inputs);
   if (!inputs.success) problems.push('inputs: not valid; run gm check controls');
   const { actions = {}, controls = {}, shortcuts = {} } = inputs.data ?? {};
   plan.sets = controls;
+  plan.ownMouse =
+    inputs.data?.mouse === 'game' || Object.values(controls).some((set) => 'kind' in set && set.kind === 'pointer');
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
   if (!Object.values(controls).some((set) => set.stick || set.secondStick || set.buttons.length))
     problems.push('inputs.controls draws no on-screen control');

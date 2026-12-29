@@ -33,12 +33,10 @@ it('keeps the v1 editor until every place the categories use has its module', ()
   expect(usesEditorShell(manifest(testCategories), { ...every, scenes: undefined })).toBe(true);
 });
 
-it('keeps the v1 editor for a game with a look chip, whose panel does not exist yet', () => {
+it('has a panel for a look chip', () => {
   const look = { id: 'look', label: 'Look', kind: 'look' as const, controls: [] };
   const [first] = testCategories;
-  expect(unfilledSlots([{ ...first!, canvas: undefined, settings: undefined, subcategories: [look] }], [])).toEqual([
-    'look',
-  ]);
+  expect(unfilledSlots([{ ...first!, canvas: undefined, settings: undefined, subcategories: [look] }], [])).toEqual([]);
 });
 
 it('needs no module for a game with no categories', () => {

@@ -3,12 +3,12 @@ import { editorPlaces, type EditorPlace, type EditorRow } from '../src/qa-editor
 import { NotCovered, plainReason, type EditorRun } from '../src/qa-editor-run.js';
 
 type Point = { x: number; y: number };
-type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
+export type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
 const CARD = '.scr .tile[aria-pressed]';
 type Scene = { id: string; name?: string; held: Step };
 
 const cards = (label: string) => ({
-  id: label,
+  id: label.toLowerCase(),
   label,
   kind: 'assets' as const,
   items: [{ id: 'floor', label: 'Floor' }],
@@ -36,6 +36,8 @@ type Faults = {
   answers?: boolean;
   /** A placed thing follows a drag, and a card can be dragged onto the stage. */
   drags?: boolean;
+  /** What is locked stays where it is. */
+  locks?: boolean;
   carries?: boolean;
   /** A real finger, not the mouse. */
   touch?: boolean;
@@ -68,7 +70,11 @@ class Stage {
   saved: Step = this.steps[0]!;
   /** What a drag did to the fight, for its Undo. */
   moves = 0;
-  tool = '';
+  tool = 'Select';
+  locked = false;
+  /** More to press, and the switches of the fight, for a check of its own. */
+  extra: Record<string, Element> = {};
+  test: Record<string, unknown> = {};
   /** The press that is going on. */
   private down?: { from: Point; since: number; at: Point; carried?: boolean };
   private made = 0;
@@ -83,7 +89,7 @@ class Stage {
   get dirty() {
     return this.steps[this.at] !== this.saved;
   }
-  private say(t: string, payload: unknown) {
+  say(t: string, payload: unknown) {
     this.log.push({ way: 'in', id: String(this.log.length), t, payload });
   }
   private reply(refused?: string) {
@@ -99,7 +105,7 @@ class Stage {
       enemy: 'scout',
       position: [index ? 9 : this.moves, 0, 0],
     }));
-    this.say('editor.arena', { phase, layout });
+    this.say('editor.arena', { phase, layout, test: this.test });
   }
   private load(extra = {}) {
     const objects = piecesOf(this.saved);
@@ -160,6 +166,7 @@ class Stage {
       this.tap(this.aim(down.at));
       this.hand = false;
     } else if (this.tool === 'Select' && down.at !== down.from && !onCards(down.from) && this.faults.drags) {
+      if (this.locked && this.faults.locks) return;
       if (this.open) return this.draw(0, 1);
       this.moves += 1;
       this.layout('edit');
@@ -210,7 +217,14 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     Play: { click: () => stage.mode('play') },
     Edit: { click: () => stage.mode('edit') },
     Trash: { click: () => ([stage.hand, stage.tool] = [false, 'Trash']) },
-    Select: { click: () => (stage.tool = 'Select') },
+    /* The second press selects several, and a tap then lets go of the thing that is selected. */
+    Select: {
+      pressed: stage.tool === 'Select',
+      click: () => (stage.tool = stage.tool === 'Select' ? 'Select several' : 'Select'),
+    },
+    Lock: { shown: !stage.locked, click: () => (stage.locked = true) },
+    Unlock: { shown: stage.locked, click: () => (stage.locked = false) },
+    Delete: { enabled: !stage.locked },
     Undo: { click: () => stage.undo() },
     Redo: { click: () => (stage.at += 1) },
     '.map-save': { shown: open !== undefined, enabled: dirty, click: () => stage.save() },
@@ -218,6 +232,7 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     '.gst': { shown: stage.marked },
     '.ogm-glass-toast': { shown: stage.toast },
     '[data-editor-nav="right"] .sect': {},
+    ...stage.extra,
   };
   const name = Object.keys(elements).find((one) => one === key || (/^[.[]/u.test(one) && key.includes(one)));
   if (name) return elements[name];
@@ -285,7 +300,7 @@ export function fakeEditor(place: EditorPlace, faults: Faults = {}) {
   const tries = (pieces: number) => (pieces ? undefined : 'empty');
   const stage = new Stage(place.category.canvas, {
     ...{ takes: () => true, marks: true, saves: true, tries, answers: true },
-    ...{ drags: true, carries: true, touch: false },
+    ...{ drags: true, locks: true, carries: true, touch: false },
     ...faults,
   });
   const { scenes } = stage;

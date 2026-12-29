@@ -74,6 +74,20 @@ function linesProblem(widget: Kind<'lines'>, value: unknown): Reason | undefined
   return lines.length <= 1000 && lines.every(isLine) ? undefined : 'range';
 }
 
+const MAX_LIGHTS = 40;
+const MAX_LIGHT_BYTES = 16 * 1024;
+/** A design goes to the game in one message, which also holds the change itself: twice this must fit in it. */
+const MAX_LIGHTS_BYTES = 96 * 1024;
+
+/** Documents by scene id. What is in one is the SDK's to read: a game keeps running with one it can't. */
+function lightsProblem(value: unknown): Reason | undefined {
+  if (!isRecord(value) || !Object.values(value).every(isRecord)) return 'type';
+  const bytes = (part: unknown) => new TextEncoder().encode(JSON.stringify(part)).byteLength;
+  const isLight = ([id, doc]: [string, unknown]) => id.length > 0 && id.length <= 64 && bytes(doc) <= MAX_LIGHT_BYTES;
+  const lights = Object.entries(value);
+  return lights.length <= MAX_LIGHTS && lights.every(isLight) && bytes(value) <= MAX_LIGHTS_BYTES ? undefined : 'range';
+}
+
 const answer = (reason: Reason | undefined): ValueValidationResult => (reason ? { ok: false, reason } : { ok: true });
 
 /** Whether a value fits its declaration. The editor, the API and a game's build all ask here. */
@@ -132,6 +146,8 @@ export function validateValue(decl: Pick<ValueDecl, 'widget' | 'default'>, value
     case 'looks':
       // A kind this build does not have is kept: a later build may have it again.
       return looksSchema.safeParse(value).success ? { ok: true } : { ok: false, reason: 'type' };
+    case 'hd2d':
+      return answer(lightsProblem(value));
     default:
       return { ok: true };
   }

@@ -317,15 +317,18 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('moves between Revert and Save as default with Left and Right', () => {
+  it('moves between Revert, Compare and Save as default with Left and Right', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
     act(() => save.focus());
+    const compare = screen.getByRole('button', { name: 'Compare' });
     fireEvent.keyDown(save, { key: 'ArrowLeft' });
+    expect(compare).toHaveFocus();
+    fireEvent.keyDown(compare, { key: 'ArrowLeft' });
     expect(revert).toHaveFocus();
     fireEvent.keyDown(revert, { key: 'ArrowRight' });
-    expect(save).toHaveFocus();
+    expect(compare).toHaveFocus();
   });
 });
 

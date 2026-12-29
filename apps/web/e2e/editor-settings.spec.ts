@@ -148,9 +148,13 @@ test('arrow keys and a controller step a slider and reach both buttons', async (
 
   await button(page, 'Save as default').focus();
   await press(page, 'ArrowLeft');
+  await press(page, 'ArrowLeft');
   await expect(button(page, 'Revert')).toBeFocused();
   await press(page, 'ArrowRight');
+  await expect(button(page, 'Compare')).toBeFocused();
+  await press(page, 'ArrowRight');
   await expect(button(page, 'Save as default')).toBeFocused();
+  await press(page, 'ArrowLeft');
   await press(page, 'ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(damage(page)).toHaveValue('1');

@@ -68,6 +68,10 @@ game, so a game whose Back is Escape needs a host button for it, and another key
 A control set gives a controller only its own buttons. Name the other keys a controller player needs there in the set's
 `padButtons`, for example a yes key whose button phone players tap in the game itself.
 
+`inputs.externalGamepadMappings` maps a controller by set instead, the stick included. Once it is there, a controller
+gets only what it maps, so every control set needs an entry; `gm check controls` names a set without one. `none` is
+not a declared set, so the check cannot see it: give it an entry too if the game switches to it.
+
 Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
 pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
 position:

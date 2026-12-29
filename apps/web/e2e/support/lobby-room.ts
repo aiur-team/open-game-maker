@@ -10,11 +10,16 @@ import { buildId, installGameApi } from './mock-game-api';
 /**
  * A room on a real rooms server for the small game in fixtures/lobby-game.ts, and the app's API as `user` sees it.
  * `game` and `api` say who tells the app that the game has its own lobby: the running build, and the API before that.
- * The game's script arrives on `load()`.
+ * The game's script arrives on `load()`. With `countsPresses` it lists the presses it gets in `window.__presses`.
  */
 export async function lobbyRoom(
   page: Page,
-  { user, game, api = game }: { user: 'host' | 'guest'; game: boolean; api?: boolean },
+  {
+    user,
+    game,
+    api = game,
+    countsPresses = false,
+  }: { user: 'host' | 'guest'; game: boolean; api?: boolean; countsPresses?: boolean },
 ) {
   const { testServer, gameServer } = await startHarness();
   const address = gameServer.transport.server?.address();
@@ -41,7 +46,11 @@ export async function lobbyRoom(
     bundle: true,
     format: 'esm',
     platform: 'browser',
-    define: { __GM_BUILD__: '"test"', __LOBBY_IN_GAME__: String(game) },
+    define: {
+      __GM_BUILD__: '"test"',
+      __LOBBY_IN_GAME__: String(game),
+      __COUNTS_PRESSES__: String(countsPresses),
+    },
     write: false,
   });
   let load = (): void => undefined;

@@ -87,6 +87,9 @@ journalctl --user -u ogm-api -f             # follow one unit
 journalctl --user -u 'ogm-*' --since -1h    # everything recent
 ```
 
+Stopping or restarting the API waits up to 3 minutes for a running publish and keeps serving meanwhile. Run
+`ops/bin/ogm-host-setup.sh` once after an update from before #3694, so the installed unit allows that time.
+
 Builder daemons run as `ogm-aiur@<slug>`, one per active game, at most four live; several daemons can share one instance
 repository and each checks only its own `games/<slug>/` out of it. The API's fleet manager (`@ogm/builder`) renders
 `~/.local/share/ogm/daemons/<slug>/` and `~/.config/ogm/env/ogm-aiur@<slug>.env`, starts the
@@ -261,8 +264,16 @@ each message is stored and answered on the same backends when `OGM_GAME_CONVERSA
 the next start. A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
 the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/state/ogm/scratch/exec-attention.txt`)
 as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
-The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
-`x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
+The inbox line only wakes a reader; set the variable once something follows that file. Every message handed over also
+waits in the database, with or without an inbox. Without one, the chat says that the message is saved and the answer
+comes later.
+
+On the host, `gm executor waiting` lists the waiting messages with their `<pos>`, and
+`gm executor answer <pos> "<text>"` puts the answer in the same chat (an open voice call speaks it). Keep
+`gm executor status "<text>"` current with a few plain lines on what is being worked on: the chat answers "what are you
+working on?" from that note alone and says how old it is. Until it is set for the first time, the chat says that it has
+no note. Put nothing private in it. The command calls `/internal/executor-thread` on the private API port with
+`OGM_INTERNAL_TOKEN` from `api.env`.
 
 With `OGM_EXECUTOR_INBOX` set, a player's bug report that the owner approves is appended to the same file as
 `<UTC> report <report id> game <game id> approved`, and no repair job starts. The line holds no player name or text; the
@@ -604,8 +615,9 @@ Every repository with games must be readable for the API's GitHub identity, the 
 `OGM_INTAKE_GITHUB_TOKEN`: add it as a collaborator, and add the repository to the token when it is a fine-grained one,
 with **Issues**, **Pull requests** and **Contents**, each read and write. A private repository answers `404` until
 then, and review rounds of its games wait. `gm games register` and `gm games rebind` check the issues and warn when they
-can't be read. Later the attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is
-given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
+can't be read. `gm games rebind` also checks
+[the bot account and the GitHub App](../reference/cli.md#point-the-registration-at-the-new-repository). Later the
+attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 
@@ -1325,8 +1337,13 @@ changes. A card can only stand in a scene when the game's checkout has its asset
 It walks four sizes: phone, phone sideways, iPad (1180x820) and desktop. After placing a card with a tap it moves the
 thing by dragging it, takes that back with Undo, and drags another card in. The first three sizes do this with a real
 finger, desktop with the mouse. The report has these rows for each place with cards: "drag the placed thing" (on a map
-"piece"), "Undo puts the dragged thing back" and "drag a card in". Test switches (#4437), the lock (#4440), settings
-while playing (#4435) and pausing the game (#4441) are "not covered" until the editor has them and the check a step.
+"piece"), "Undo puts the dragged thing back" and "drag a card in". In the running game comes
+"lock a placed thing": it locks the thing, tries to drag it, checks that Delete is off, and unlocks it.
+
+Last comes the place "Play" (`--only Play`). With a card in the arena it turns a test switch on and reads it back from the
+fight, opens the settings while playing, changes one in the running game and takes it back with Discard, then pauses,
+makes one step and slows the game down. While it is paused, what the game says about itself must not change, and after
+Edit it runs at full speed. A game without an arena, test switches or `editor.play` has these rows as "not covered".
 
 The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
 check's to fix. What a game's manifest or the editor is known to lack is "not covered"
@@ -1470,8 +1487,11 @@ before considering a return to main-branch serving, since the branch can point t
 ## Check every game plays on prod
 
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
-tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
-in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
+tile, published build, manifest tap path, one input and pause menu. It runs the player, maker and admin sessions
+in WebKit with an iPhone profile and Chromium with an Android profile. A private game is opened only with the accounts
+that may see it: the admin, and the player or maker if they were given access or the game is in `OGM_MEMBER_GAMES`.
+A run over all games leaves out test games and private games that never had a build (#3749); a test game can still be
+checked by name. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
@@ -1480,7 +1500,8 @@ The player leg then opens the game a second time through its link (`/g/<id>`), a
 page that opens before the running game closes. `Try again` there is a game failure, also when the API refused the
 request (401 or 403); a 429 or a 5xx leaves the check incomplete, as on the way through the list. A link whose game
 never starts is a failure only on a healthy host: the frame controls, and the game frame's own rate, are read again
-first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
+first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg,
+except the admin's for a private game that no other account may see: nothing would open it. That, session setup errors,
 capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
 in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
@@ -1518,8 +1539,9 @@ records the role actually used for each leg. A shared `qa-health-owner.env` take
 owner files. Install the hourly timer with
 `ops/bin/ogm-host-setup.sh`. Deploy runs the matrix; game-publish queues it. Failures append P0 lines to the
 configured Executor attention file and retain a still, console and network log in a unique run directory under
-`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete; missing maker and admin sessions are
-reported as skipped until an operator provisions them.
+`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete, and so does a missing admin
+session when there is a private game that only the admin may see; otherwise missing maker and admin sessions are reported as skipped until an
+operator provisions them.
 Set `OGM_QA_ATTENTION` in `qa-hook.env` to the writable Executor attention file, or configure the remembered
 `attention-path` under the QA state directory. Without a writable destination, requests stay pending and cannot
 alert the Executor.
@@ -1613,7 +1635,8 @@ measured once the picture has stood still for about 1 s (up to 6 s, else the res
 not idle change. Ten shots taken while the input is held also count a compact patch of change that keeps travelling one
 way, however small (a hero walking), unless a patch travels as far in ten idle shots. A change of nearly the whole frame
 is a flash, not movement, unless the view keeps scrolling through the input's shots and not the idle ones (a camera
-following the player). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
+following the player). In a scene that flashes, a held shot is compared with every idle shot and counts by its nearest
+one, and about two thirds of the held shots must differ, so a flash in one shot is not movement (#4400). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
 nudge, not a change (#4382). The frame is measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
 for a game that reports none or only its save as one string (#3727), and after OGM's text entry was open, which ends the
 replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare

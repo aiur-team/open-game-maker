@@ -119,3 +119,28 @@ describe('a declared editor', () => {
     expect(gameManifestSchema.safeParse(bad).error?.issues[0]?.path).toEqual(['editor', 'play']);
   });
 });
+
+it('has no warning about a setting of one thing, which is among the properties of that thing', () => {
+  const example = broken(dialogue, 'editorCategories/0/subcategories/1/controls', []);
+  const ofOneThing = { ...example.controls[1], scope: 'instance', path: '/props/health' };
+  expect(check({ ...example, controls: [example.controls[0]!, ofOneThing] })).toEqual([]);
+});
+
+describe('the light of 2D scenes', () => {
+  const light = (id: string) => ({
+    id,
+    label: 'Light',
+    scope: 'global',
+    path: '/globals/looks',
+    widget: { kind: 'hd2d' },
+    default: {},
+  });
+
+  it('is one control, in no list', () => {
+    const { controls, ...editor } = dungeon();
+    const problems = (...ids: string[]) => editorProblems(manifest(editor), [...controls, ...ids.map(light)]);
+    const before = problems();
+    expect(problems('look.scenes')).toEqual(before);
+    expect(found(problems('look.scenes', 'look.others'))).toContain(`looks-many controls.${controls.length + 1}`);
+  });
+});

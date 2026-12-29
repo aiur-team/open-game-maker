@@ -406,8 +406,23 @@ scene in that weather (`lighting.setConditions`). An invalid document answers `e
 scene keeps the old one (the host leaves the game running); a scene without HD-2D answers `error { code: 'unsupported' }`. Like `design.apply`, only an owner or editor
 may send it. When two scenes overlap, the newest `createHd2d` is the one the editor edits.
 
-Saving goes through the game's agent: the panel's Save asks it to write the exact document over the scene's own (the
-file the game passes to `createHd2d`), so the next build boots with what the creator saw.
+To have that light saved like any other setting, declare one control and name the scene:
+
+```ts
+{ id: 'look.scenes', label: 'Light', scope: 'global', path: '/globals/looks', widget: { kind: 'hd2d' }, default: {} }
+createHd2d({ phaser: { scene } }, config, { id: 'forest' });
+```
+
+The value holds a whole document for each scene the creator changed, by `id`: at most 40, of 16 KB each and 96 KB
+together. The SDK takes it out of the design before the game's schema reads it. The scene starts with the saved document
+in place of `config`, whether the design came before it or after, follows each change, and has `config` again once it is
+taken off. A document the SDK can't read is left out with a warning. `applyScene` still draws what the game gives it, so
+don't name a scene that computes its light as it plays, nor one from a map, whose light is in the scene's own document.
+`hd2d.scene` then also carries `id` and `base`, the game's own document. As with colours, the API must know the control
+before such a game is published.
+
+The editor shows that light in a `look` chip and saves it there. A scene without an `id`, or a game without the control,
+has no light section: a change to it could not be kept.
 
 ## Authority modes
 

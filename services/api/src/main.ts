@@ -21,6 +21,7 @@ import type { AppDeps, LogLine } from './app/types.js';
 import { readGitVersion } from './app/version.js';
 import { parseEmailList } from './auth/access.js';
 import { loadAuthEnv } from './auth/env.js';
+import { publishesIdle } from './builds/job-lock.js';
 
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
@@ -131,6 +132,7 @@ server.once('listening', logListening(server as Server, 'listening', socket));
 publicServer.once('listening', logListening(publicServer as Server, 'public_listening', publicSocket));
 process.once('SIGTERM', () => {
   void shutdown({
+    publishes: publishesIdle,
     stop: () => workers?.stop(),
     drains: () => workers?.drains() ?? {},
     servers: [publicServer as Server, server as Server],

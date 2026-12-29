@@ -83,7 +83,7 @@ it('ignores external controller overrides incompatible with the declared action 
   );
 });
 
-it('routes external Start to host pause and leaves an explicitly mapped stick independent of the D-pad', () => {
+it('routes external Start to host pause, and a D-pad that no action has moves the mapped left stick', () => {
   const onSystemButton = vi.fn();
   const pressed = [9, 12, 0];
   const { frame, send, ready } = externalFrame([0.3, 0, 0, 0], pressed, {
@@ -104,12 +104,27 @@ it('routes external Start to host pause and leaves an explicitly mapped stick in
   expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 3, button: 'start' });
   expect(send).toHaveBeenLastCalledWith(
     'input.frame',
-    expect.objectContaining({ actions: { move: { x: 0.3, y: 0 }, jump: true } }),
+    expect.objectContaining({ actions: { move: { x: 0, y: -1 }, jump: true } }),
   );
   pressed[0] = 16;
   frame.gamepads.poll(30);
   expect(onSystemButton).toHaveBeenCalledTimes(2);
   expect(onSystemButton).toHaveBeenLastCalledWith('pause', { deviceIndex: 3, button: 'menu' });
+});
+
+it('keeps the D-pad out of a mapped left stick when another action has it', () => {
+  const { frame, send, ready } = externalFrame([0.3, 0, 0, 0], [12]);
+  ready({
+    actions: { move: 'stick', dpadMove: 'stick' },
+    externalGamepadMappings: { gameplay: { move: 'leftStick', dpadMove: 'dpad' } },
+  });
+
+  frame.gamepads.poll(10);
+
+  expect(send).toHaveBeenLastCalledWith(
+    'input.frame',
+    expect.objectContaining({ actions: { move: { x: 0.3, y: 0 }, dpadMove: { x: 0, y: -1 } } }),
+  );
 });
 
 it('forwards external Start through a named layout when the system callback only handles Back', () => {

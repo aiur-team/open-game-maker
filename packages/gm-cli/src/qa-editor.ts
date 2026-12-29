@@ -3,13 +3,13 @@ import { join } from 'node:path';
 
 import { compareWithBoard, openBoards, type Boards } from './qa-editor-boards.js';
 import { checkBack, checkChat, pickFromCatalogue } from './qa-editor-extras.js';
+import { checkPlay, PLAY } from './qa-editor-play.js';
 import {
   countRows,
   editorManifest,
   editorPlaces,
   editorReport,
   same,
-  TO_COME,
   type EditorRow,
   type EditorSize,
 } from './qa-editor-plan.js';
@@ -75,6 +75,7 @@ async function walkSize(run: EditorRun, boards: Boards | undefined, only?: strin
   const asked = (label: string) => !only || label.toLowerCase().startsWith(only.toLowerCase());
   const places = all.filter(({ label }) => asked(label));
   const extras = Object.entries({
+    [PLAY]: () => checkPlay(run, manifest, all),
     Catalogue: () => pickFromCatalogue(run, all),
     Chat: () => checkChat(run),
     Back: () => checkBack(run),
@@ -93,13 +94,6 @@ async function walkSize(run: EditorRun, boards: Boards | undefined, only?: strin
       );
     for (const [name, check] of extras) await attempt(run, name, check);
     if (only) run.add({ place: 'Editor', step: 'everything else', status: 'not covered', reason: `--only ${only}` });
-    for (const [step, ticket] of TO_COME)
-      run.add({
-        place: 'Editor',
-        step,
-        status: 'not covered',
-        reason: `the check has no step for it yet (#${ticket})`,
-      });
     run.add({
       place: 'Editor',
       step: 'Save as default and Publish',

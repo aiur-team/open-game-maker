@@ -29,11 +29,20 @@ export const ChatChange = z
 /** A step as the chat keeps it: with the setting's label and the value it had when the message was sent. */
 export type OfferedStep = ChatStep & { label: string; from: Settable };
 
+/** The five steps, and what they can move along. */
+export const MAX_CHANGED = 20;
+
 /** What became of a setting. Both are the same where it was at its end already. */
-export const ChangedValue = z.strictObject({ control: ContextToken, from: Settable, to: Settable });
+export const ChangedValue = z.strictObject({
+  control: ContextToken,
+  from: Settable,
+  to: Settable,
+  /** Nobody asked for it: the game declares that it moves along (`below`). */
+  tied: z.literal(true).optional(),
+});
 export type ChangedValue = z.output<typeof ChangedValue>;
 
-/** Whether the chat may change this setting. What it may not becomes a task. */
+/** Whether the chat may change this setting as it is. Colours of figures are in `chatSettingsOf`. */
 export const isChatSetting = ({ scope, widget }: ControlDecl): boolean =>
   scope === 'global' &&
   (['slider', 'toggle', 'choice', 'color'].includes(widget.kind) ||

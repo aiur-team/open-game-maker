@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from
    docs/design/ux-canvas/project/: editor-v2.css (layout), glass.css 145-148 (.res) and 199-202 (.picks .pick).
@@ -272,6 +273,11 @@
   color: var(--dark);
   box-shadow: var(--editor-art-7);
 }
+/* Folded while each tap adds or takes away (prototypes/ui/editor-select-many, "folded"). */
+.ev .orb.adding {
+  color: var(--dark);
+  background: var(--gloss), var(--ink);
+}
 .ev .tools .navx {
   width: 42px;
   height: 36px;
@@ -386,8 +392,11 @@
 /* The game ends above it too, so the bar covers none of the game's own buttons (issue 4271), in Edit as in Play so that
    nothing moves between them. Its touch controls stay where they were: they add the safe area themselves, and still take
    touches only on themselves. A framed game already stands clear of the bar. */
+.edit-workspace:has(> .ogm-board.ev:not([data-framed])):has(> .library-composer) {
+  --edit-game-height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+}
 .edit-workspace:has(> .ogm-board.ev:not([data-framed])):has(> .library-composer) .game-frame {
-  height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  height: var(--edit-game-height);
   --ogm-controls-bottom: calc(-1 * var(--safe-b));
 }
 /* The boards' own rim colours on the bar and its buttons, as on the controls around it. */

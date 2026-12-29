@@ -14,12 +14,15 @@ import {
 } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { usePlaceTarget } from '../place/target';
-import { EDITOR_TOOLS, useEditorShell } from '../shell';
+import { EDITOR_TOOLS, EditorIcon, SEVERAL, useEditorShell } from '../shell';
+import { useAdding, useAddingEnds } from './adding';
+import { useCanvasKeys } from './canvas-keys';
 import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
-import { usePlacedThings, type CanvasThings } from './placed-things';
+import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
+import { usePlayFrom } from './play-from';
 import { usePress, type By, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
@@ -31,15 +34,22 @@ const overTrash = ({ x, y }: PagePoint) =>
  */
 function useProperties({ selection, thing: find }: CanvasThings) {
   const { openProperties, size, thing: open } = useEditorShell();
-  const selected = selection.length === 1 ? find(selection[0])?.id : undefined;
+  const adding = useAdding();
+  const count = selection.length;
+  /* One that was added is already some of several: the panel stays the same with the next. */
+  const several = count > 1 || (adding && count === 1);
+  const selected = count === 1 ? find(selection[0])?.id : undefined;
   const show = (id: string | undefined, edit = false) => {
     const thing = find(id);
-    if (thing && (edit || size === 'desktop' || open)) openProperties({ id: thing.id, label: thing.label });
+    if (several) {
+      if (adding || size === 'desktop' || open)
+        openProperties({ id: SEVERAL, label: `${count} thing${count > 1 ? 's' : ''}` });
+    } else if (thing && (edit || size === 'desktop' || open)) openProperties({ id: thing.id, label: thing.label });
     else if (!thing && open) openProperties(undefined);
   };
   const latest = useRef(show);
   latest.current = show;
-  useEffect(() => latest.current(selected), [selected]);
+  useEffect(() => latest.current(selected), [selected, count, several]);
   return show;
 }
 
@@ -55,6 +65,7 @@ export function CanvasTools() {
   const card = usePlaceTarget()?.card !== undefined;
   const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
   const carry = useCarry(things);
+  useAddingEnds(card);
   const focusable = !card && !arena?.focusSuspended;
   const handles = only && (
     <>
@@ -73,11 +84,12 @@ export function CanvasTools() {
       {things.map
         ? only && (
             <div className="ent" style={things.map.box(only.id)}>
+              {only.thing.locked ? <LockMark /> : null}
               {handles}
             </div>
           )
-        : selected.map(({ id }) => (
-            <Ring key={id} id={id}>
+        : selected.map(({ id, thing }) => (
+            <Ring key={id} id={id} locked={thing.locked}>
               {handles}
             </Ring>
           ))}
@@ -85,11 +97,19 @@ export function CanvasTools() {
   );
 }
 
-function Ring({ id, children }: { id: string; children: ReactNode }) {
+const LockMark = () => (
+  <span className="mark">
+    <EditorIcon name="lock" size={14} stroke={2.4} />
+  </span>
+);
+
+function Ring({ id, locked, children }: { id: string; locked?: boolean; children: ReactNode }) {
   const box = useThingBox(id);
+  const refused = useCanvasView((view) => view.refused) && !locked;
   return box ? (
     <div className="ent" style={box}>
-      <div className="selring" />
+      <div className="selring" data-locked={locked} data-refused={refused || undefined} />
+      {locked ? <LockMark /> : null}
       {children}
     </div>
   ) : null;
@@ -129,12 +149,17 @@ function Surface({
   carry: ReturnType<typeof useCarry>;
   focusable: boolean;
 }) {
-  const { category, editor, size, tool } = useEditorShell();
+  const shell = useEditorShell();
+  const { category, editor, size, tool } = shell;
   const { arena, compareRoot, frame } = editor;
+  const from = usePlayFrom(shell);
   const { map, readOnly, select, selection } = things;
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
   const showProperties = useProperties(things);
+  const adding = useAdding();
+  const latest = useRef(things);
+  latest.current = things;
   const [box, setBox] = useState<{ from: PagePoint; to: PagePoint }>();
   const [cursor, setCursor] = useState<NormalizedPoint>({ x: 0.5, y: 0.5 });
   const [byKeys, setByKeys] = useState(false);
@@ -153,44 +178,58 @@ function Surface({
       }),
     };
   };
-  const boxSelect = (from: PagePoint): Drag => ({
+  const toggle = (id: string) => {
+    const { selection: now } = latest.current;
+    select(now.includes(id) ? now.filter((other) => other !== id) : [...now, id]);
+  };
+  const boxSelect = (from: PagePoint, adds: boolean): Drag => ({
     move: (to) => setBox({ from, to }),
     end(to) {
       setBox(undefined);
-      if (compareRoot) select(map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size));
+      if (!compareRoot) return;
+      const boxed = map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size);
+      select(adds ? [...new Set([...selection, ...boxed])] : boxed);
     },
     cancel: () => setBox(undefined),
   });
-  const begin = (at: PagePoint, by: By = 'mouse'): Press => {
+  const begin = (at: PagePoint, by: By = 'mouse', withKey = false): Press => {
     if (tool === 'hand') return map ? {} : hand.press(at);
     /* Moves the view. An open map moves itself where a press has no drag. */
     const look = map ? undefined : hand.press(at).drag;
+    if (from?.picking) return { tap: () => from.at(at), drag: look };
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
       return { tap: () => void (spot && arena.place(spot)), drag: by === 'finger' ? look : undefined };
     }
     if (!category?.canvas) return { drag: by === 'finger' ? look : undefined };
     const { found, sure } = find(at);
+    const adds = tool === 'select' && (adding || withKey);
     if (tool === 'trash') return { tap: () => void sure.then((id) => id && things.remove([id])), drag: look };
     const tap = () =>
       void sure.then((id) => {
+        if (adds) return id === undefined ? undefined : toggle(id);
         select(id === undefined ? [] : [id]);
         showProperties(id, tool === 'edit');
       });
     if (tool === 'edit') return { tap, drag: look };
     const take = (id: string) => {
-      const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
-      if (!selection.includes(id)) select([id]);
+      const thing = things.thing(id);
+      const isSelected = selection.includes(id);
+      const others = isSelected || adds ? selection.filter((other) => other !== id) : [];
+      if (!isSelected) select([...others, id]);
+      if (thing?.thing.locked) return void sayLocked(thing);
       return readOnly ? undefined : carry([id, ...others], at);
     };
     if (by === 'finger') {
       const id = fingerTakes(things, { at, found: found.id, stage: compareRoot, size, arena: arena?.active === true });
       return { tap, drag: id === undefined ? look : () => take(id) };
     }
-    return { tap, drag: () => (found.id === undefined ? boxSelect(at) : take(found.id)) };
+    return { tap, drag: () => (found.id === undefined ? boxSelect(at, adds) : take(found.id)) };
   };
   const press = usePress(begin, hand);
   useMapTools(map !== undefined, begin);
+  const hasCursor = byKeys && tool !== 'hand';
+  useCanvasKeys(things, hasCursor);
   /** False where the key has nothing left to do, so that at an edge an arrow goes on to the next control. */
   const act = (key: string) => {
     if (tool === 'hand') return !map && hand.key(key);
@@ -224,9 +263,7 @@ function Surface({
         {...press}
       />
       {box ? <div className="boxed" style={boxStyle(box, compareRoot)} /> : null}
-      {byKeys && tool !== 'hand' ? (
-        <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} />
-      ) : null}
+      {hasCursor ? <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} /> : null}
     </>
   );
 }

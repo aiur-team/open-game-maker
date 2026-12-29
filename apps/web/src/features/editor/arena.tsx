@@ -1,65 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ArenaPlacement, GameManifest } from '@ogm/contracts/browser';
+import type { ArenaPlacement } from '@ogm/contracts/browser';
 import { FocusZone, useFocusable } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
-import { tooLongForBridge } from './arena-layout';
+import type { ArenaControls, ArenaListener, Enemy } from './arena-controls';
+import { keepLocked, tooLongForBridge } from './arena-layout';
 import { usePadReset } from './arena-pad-reset';
 import { forget, type PendingOperation } from './arena-pending';
 import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
-import { useTestValues, type TestValues } from './test-values';
+import { useTestValues } from './test-values';
 
-export type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
+export type { ArenaControls, Enemy };
 
 const CLOSE_FAILED = 'Could not close the arena. Saving is paused. Use Retry arena close.';
 const RESET_TIMED_OUT = 'Arena reset timed out. Select Reset to try again.';
 const UPDATE_FAILED = 'Could not update the arena. Try again.';
 const ARENA_ACK_TIMEOUT_MS = 5_000;
-
-/** Told of the layout after each change to it, with the one before; without one where the layout went back by itself. */
-type ArenaListener = (layout: ArenaPlacement[], before?: ArenaPlacement[]) => void;
-
-export type ArenaControls = {
-  active: boolean;
-  selected?: string;
-  layout: ArenaPlacement[];
-  /** What Play plays: the layout, or the tested card in its place. */
-  played(): ArenaPlacement[];
-  playing: boolean;
-  pending: number;
-  available: boolean;
-  focusSuspended?: boolean;
-  recoveryRequired: boolean;
-  /** Switches for the next tries only. */
-  tests: TestValues;
-  error?: string;
-  /** Show the arena, with what is placed in it. */
-  open(): void;
-  /** Pick what to place. An approved asset is placed under its subcategory, which `enemy` then names. */
-  select(enemy: Enemy, asset?: string): void;
-  /** Put the picked card down; the arena stays open. */
-  disarm(): void;
-  /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
-  edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
-  watch(listener: ArenaListener): () => void;
-  remove(id: string): void;
-  /** Move a placed thing or replace its data. The game takes the changed layout at once. */
-  update(id: string, change: Partial<Pick<ArenaPlacement, 'position' | 'data'>>): void;
-  /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
-  play(orRun?: boolean): void;
-  /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
-  test(layout: ArenaPlacement[]): void;
-  reset(): void;
-  /** Take everything out: while editing one step to undo, while playing until Reset puts it back. */
-  clear(): void;
-  /** Go back to editing. With `stay`, the placed things stand where they did; a tested card leaves the arena. */
-  stop(stay?: boolean): void;
-  close(cancelPending?: boolean): void;
-  /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
-  place(point: { x: number; y: number }): Promise<string | undefined>;
-};
 
 const newThing = (
   { id, asset, data }: Enemy & { asset?: string },
@@ -445,6 +403,15 @@ export function useArena(
     setArenaPlaying(false);
     setPlaying(false);
   };
+  /** Another fight in place of the one that runs. It starts from edit mode only. */
+  const fight = (next: ArenaPlacement[], first?: 'reset') => {
+    const state = current.current;
+    if (!state.playing || !state.frame || state.pending || isHeld()) return;
+    state.frame.setMode('edit');
+    if (first) send(first, next);
+    send('play', next);
+    state.frame.setMode('play');
+  };
   resetRef.current = resetArena;
   usePadReset(playing && !menuOpen, resetRef);
   const controls: ArenaControls = {
@@ -478,15 +445,10 @@ export function useArena(
     edit,
     watch,
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
-    update: (id, change) =>
-      void edit((layout) => layout.map((entry) => (entry.id === id ? { ...entry, ...change } : entry))),
     play(orRun) {
       const state = current.current;
       if (!available || !state.frame || state.playing || state.pending || isHeld()) return;
-      if (orRun && !played().length) {
-        controls.close();
-        return setPlaying(true);
-      }
+      if (orRun && !played().length) return controls.leave();
       state.generation += 1;
       setError(undefined);
       send('play', played());
@@ -502,15 +464,9 @@ export function useArena(
       controls.play();
     },
     reset: resetArena,
-    clear() {
-      const state = current.current;
-      if (!state.playing) return void edit(() => []);
-      if (!state.frame || state.pending || isHeld()) return;
-      /* A fight starts from edit mode only. */
-      state.frame.setMode('edit');
-      send('play', []);
-      state.frame.setMode('play');
-    },
+    clear: () => (current.current.playing ? fight([]) : void edit(keepLocked)),
+    again: () => fight(played(), 'reset'),
+    leave: () => void [controls.close(), setPlaying(true)],
     stop: (stay) => (stay && playing && !current.current.tested ? resetArena() : controls.close()),
     close(cancelPending = false) {
       if (!current.current.active && !current.current.closing) return;

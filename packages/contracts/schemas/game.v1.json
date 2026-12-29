@@ -5061,6 +5061,19 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "hd2d"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "path"
             }
           },

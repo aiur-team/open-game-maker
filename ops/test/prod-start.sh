@@ -43,6 +43,8 @@ assert_grep 'systemctl --user stop ogm-prod-games.service' "$log"
 start api
 assert_not_grep 'daemon-reload' "$log"
 assert_grep "WorkingDirectory=$repo/services/api" "$log"
+# A stopping API lets a running publish finish (#3694).
+assert_grep 'TimeoutStopSec=210' "$log"
 
 set +e
 start web 2> "$scratch/err"

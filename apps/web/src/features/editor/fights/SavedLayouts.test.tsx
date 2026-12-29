@@ -15,7 +15,7 @@ import { ApiError } from '../../../lib/api/client';
 import type { ArenaControls } from '../arena';
 import { renderEditor } from '../shell/shell.testing';
 import Settings from '../slots/settings';
-import type { SavedFight } from './fight-api';
+import type { SavedFight } from './SavedLayouts';
 
 const thing = (id: string, enemy = 'brute', data?: object): ArenaPlacement => ({
   ...{ id, enemy, position: [3, 0, 2] },

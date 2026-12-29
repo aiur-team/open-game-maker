@@ -24,6 +24,12 @@ describe('an answer to an input', () => {
     expect(answered(pulse, [grid(20, 210)])).toBe(true);
   });
 
+  it('never counts a cell that the app covered in one of the pictures', () => {
+    const covered = (count: number) => grid(count, 140).map((value, cell) => (cell === 0 ? Number.NaN : value));
+    expect(answered(still, [covered(8), grid(8, 140)])).toBe(false);
+    expect(answered(still, [covered(9), covered(9)])).toBe(true);
+  });
+
   it('refuses to judge without pictures', () => {
     expect(() => answered([], still)).toThrow('needs pictures');
     expect(() => answered(still, [])).toThrow('needs pictures');

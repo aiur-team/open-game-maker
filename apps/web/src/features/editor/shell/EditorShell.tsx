@@ -19,8 +19,17 @@ import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
 import { PlayPanel } from '../play/PlayPanel';
 import { usePlayMark } from '../play/PlayAnswer';
+import { PlayFromHere } from '../properties/PlayFromHere';
 import { showsTests } from '../test-values';
-import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
+import { usePlayFrom } from '../tools/play-from';
+import {
+  EditorShellContext,
+  SEVERAL,
+  type EditorCrumb,
+  type EditorLeaf,
+  type EditorShell,
+  type EditorThing,
+} from './context';
 import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
@@ -163,14 +172,25 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const properties = category && thing ? <Properties key={thing.id} category={category} thing={thing} /> : null;
+  const from = usePlayFrom(shell);
+  /* The gear shows its settings, also in Edit. */
+  const showsFrom = from !== undefined && !thing && !settings;
+  const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
+  const properties = showsFrom ? <PlayFromHere from={from} /> : picked;
+  const bare = properties !== null && size !== 'desktop';
   const places = categories.some(({ canvas }) => canvas);
-  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins. */
+  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
+     Select stays in reach while it adds one thing after the other. */
   const toolsFolded =
     size === 'portrait' &&
-    (dragging || (nav.collapsed.tools ?? (chip?.kind !== 'assets' || settings !== undefined || thing !== undefined)));
+    (dragging ||
+      (nav.collapsed.tools ??
+        (showsFrom ||
+          chip?.kind !== 'assets' ||
+          settings !== undefined ||
+          (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
-  const shows = settings ? 'settings' : thing && size !== 'desktop' ? 'properties' : chip && panelSlot(chip, controls);
+  const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
@@ -217,12 +237,13 @@ export function EditorShell({
                 }}
                 group={group?.id}
                 gear={gear}
-                trail={slotTrail ?? defaultTrail(shell, group)}
+                trail={bare && showsFrom ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
                 toolsRef={setToolsHost}
                 chipsRef={setChipsHost}
-                section={size === 'desktop' ? properties : undefined}
+                section={bare ? undefined : properties}
+                bare={bare}
               >
-                {properties && size !== 'desktop' ? properties : <PanelContent slots={slots} category={category} />}
+                {bare ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>
             </FocusZone>
           ) : null}

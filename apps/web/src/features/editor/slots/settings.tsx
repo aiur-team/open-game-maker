@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { EditorCategory } from '@ogm/contracts/browser';
+import { thingOf, type EditorCategory } from '@ogm/contracts/browser';
 
 import { LayoutButtons, LayoutName, SavedLayouts } from '../fights/SavedLayouts';
 import { PlayAnswerRow } from '../play/PlayAnswer';
@@ -31,7 +31,7 @@ export default function Settings({ category }: { category: EditorCategory }) {
       {layouts.open === 'save' ? <LayoutName onClose={close} /> : null}
       <PlayAnswerRow />
       {showsTests(category, arena?.tests) ? <TestRows /> : null}
-      <SettingsList controls={category.settings?.controls ?? []} actions={category.settings?.actions}>
+      <SettingsList id={`${category.id}/settings`} {...(category.settings ?? { controls: [] })}>
         {category.canvas === 'arena' ? (
           <>
             <ResetAndClear />
@@ -54,7 +54,11 @@ function ResetAndClear() {
       <PanelButton tone="ghost" disabled={busy || !arena.active} onClick={arena.reset}>
         Reset layout
       </PanelButton>
-      <PanelButton tone="ghost" disabled={busy || !arena.available || !arena.layout.length} onClick={arena.clear}>
+      <PanelButton
+        tone="ghost"
+        disabled={busy || !arena.available || arena.layout.every((entry) => thingOf(entry).locked)}
+        onClick={arena.clear}
+      >
         Clear all
       </PanelButton>
     </ButtonRow>

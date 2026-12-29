@@ -61,6 +61,10 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     picture.style.transformOrigin = away ? '0 0' : '';
     picture.style.transform = away ? `translate(${x}px, ${y}px) scale(${zoom})` : '';
   }, [stage, x, y, zoom]);
+  useLayoutEffect(() => {
+    const { back } = useCanvasView.getState();
+    if (back) useCanvasView.setState({ ...back, back: undefined });
+  }, []);
   useLayoutEffect(
     () => () => {
       const picture = stage?.querySelector<HTMLElement>('.game-frame');
@@ -138,7 +142,7 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
 }
 
 /** Buttons use Space themselves, for a creator who came to them by keyboard. */
-const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
+export const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
 
 /** Space held is Hand for as long as it is held. */
 export function useSpaceHand(): void {

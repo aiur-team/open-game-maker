@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 import type { GlassDevPanelActions } from '../../../components/glass';
 import type { ControlContext } from '../Inspector';
-import { panelChanges } from '../panel-changes';
+import { panelChanges, type PanelChange } from '../panel-changes';
 import { useEditorShell } from './context';
 
 export type EditorControls = {
@@ -10,6 +10,8 @@ export type EditorControls = {
   contexts: ControlContext[];
   /** Those that differ from the version players have, or from the build without one. */
   changedIds: ReadonlySet<string>;
+  /** Every change of these controls, also of things that are not selected. Revert and Save as default take them all. */
+  changed: readonly PanelChange[];
   /** Put one control back to its shipped default. */
   reset(id: string): void;
   /** Read-only, the last change is still saving, or the game's shipped defaults are not here to compare with. */
@@ -45,6 +47,7 @@ export function useEditorControls(ids: readonly string[]): EditorControls {
   return {
     contexts: active.map(({ context }) => context),
     changedIds: new Set(activeChanged.map(({ context }) => context.control.id)),
+    changed,
     reset: (id) => editor.onPanelRevert?.(activeChanged.filter(({ context }) => context.control.id === id)),
     disabled,
     error: session.error ?? editor.baselineError,

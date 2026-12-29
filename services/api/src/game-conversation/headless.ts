@@ -30,6 +30,12 @@ function scopeRules(input: Input): string[] {
       'You are talking with a player of this game, not its creator.',
       'Never include a "proposal". If they report a problem or wish for a change, thank them and say you noted it.',
     ];
+  if (input.bugReport)
+    return [
+      'The game creator just filed a bug report and opened this chat to follow it.',
+      'In "reply", write one or two plain sentences saying what you understood and what the agent will check first. Never claim it is fixed, never promise a time, and never include a "proposal".',
+      'In "title", write a short title of about six words summarizing the problem, for example "Endless walk after the café shift".',
+    ];
   if (input.task && !isTerminal(input.task.state))
     return [
       `You are talking with the game's creator about a task that is not finished: ${TASK_NOW[input.task.state] ?? 'no agent has started on it yet'}.`,
@@ -62,10 +68,16 @@ function scopeRules(input: Input): string[] {
       ? [
           'The settings listed below change at once, without any work. When the new message clearly asks for what one of ' +
             'them does, add a "change": for each setting its "control" and exactly one of "to" (the new value), "times" ' +
-            'or "add" (for more or less than now; "a bit" is about "times": 1.15 or 0.85; never "times" where it is below 0 now). The app makes the change and ' +
-            'shows the values, so the reply only says in a few words what changes, without numbers. Everything else they ' +
-            'ask for goes in a "proposal", never the same wish in both. A question, a remark, or a wish you are not sure ' +
-            'about never has a "change", also when it names a setting: answer it.',
+            'or "add" (for more or less than now; "a bit" is about "times": 1.15 or 0.85; never "times" where it is ' +
+            'below 0 now). The app makes the change and shows the values, so the reply only says in a few words what ' +
+            'changes, without numbers. A colour goes in as its hex value. A part of a figure, such as its hat, has no ' +
+            'setting.',
+          'Change only what they named: one wish is one setting. Where two settings sound like it, take the one whose ' +
+            'label and present value fit all of their words, and leave the other alone; a word such as "at once" in ' +
+            'another label is no wish of its own. A second setting needs a second wish in the message. If you cannot ' +
+            'tell which one they mean, ask.',
+          'Everything else they ask for goes in a "proposal", never the same wish in both. A question, a remark, or a ' +
+            'wish you are not sure about never has a "change", also when it names a setting: answer it.',
         ]
       : []),
     'When they clearly ask to change the game (look, sound, rules, a bug)' +
@@ -89,6 +101,7 @@ function scopeRules(input: Input): string[] {
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {
   const stop = (what: string) => `, or to stop ${what} {"reply": "...", "stop": true}`;
+  if (input.bugReport) return '{"reply": "...", "title": "~6-word summary"}';
   if (input.replyOnly) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
   const change = input.settings
     ? ', for what listed settings do {"reply": "...", "change": [{"control": "...", "times": 1.15}]}'

@@ -1,0 +1,54 @@
+# Editor categories
+
+A game says in `manifest.editorCategories` what its creator can edit; the host draws every screen. Start from the
+`src/manifest.ts` and `src/arena.ts` of `templates/game-2d` or `game-3d`: a new game has them already. Every key and
+hook: the [editor contract](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/editor-contract.md).
+
+## Pick the categories
+
+A category is a button in the top bar, a chip in it one list. Declare what the game has, and nothing it lacks; four
+categories are plenty. `[]` gives play and chat alone. Without the key the game stays in the old editor.
+
+| The creator wants to | Chip `kind` | The game needs |
+| --- | --- | --- |
+| place pieces or scenery in the level | `assets`, category `canvas: 'level'` | `items`, or `catalogue: {}` for approved assets; `screenToWorld`, `worldToScreen`, `pick`, `validatePlacement` |
+| place enemies and fight them | `assets`, `canvas: 'arena'` | the same, `editorArena`, and `fields` for the stats of one |
+| pick a fight | `test` | `items`, `fields`, `editorArena` |
+| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene` |
+| change numbers, colours or music | `controls` | ids of `controls` |
+| change light and camera | `look` | the controls of its scene looks |
+
+- Every global control stands in a chip or in a category's `settings` (the gear): the build warns `unused-control`. A
+  control of one thing shows by itself when that thing is selected.
+- `label` is a plain word of the game. Where many cards look alike, give each its own `asset` or `thumbnail`.
+- `editor.play` names up to 7 values to change while playing, `editor.test` switches for one test (`setTest`), and
+  `editor.moments` the scenarios worth jumping to. With `rewinds: true` the creator can play the same again.
+- `playFrom(position)` gives the creator "Play from here" in the level: stand the player there, still, or say in a few
+  words why not, such as "Outside the level" (`src/play-from.ts` of `templates/game-3d`). A `tryScene` gets it as `from`.
+- Transient actions stand in a chip's `actions`; implement `GameInstance.editorAction`.
+
+## The arena
+
+The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
+
+| `phase` | The game |
+| --- | --- |
+| `edit` | shows the layout, standing still |
+| `play` | starts the fight from the layout |
+| `reset` | puts everything back where it was placed |
+| `close` | removes it all; the SDK then restores the run (`canSaveNow` must allow a save before) |
+
+- A `test` chip sends one entry with `play` and no `edit` before it, at the origin: choose the spot in the game.
+- An entry's `data` holds its `fields`. Check it like any input: an older layout may hold anything.
+- Report each try with `attemptStart` and `attemptEnd` (`@gm/sdk/analytics`), a lost one too, and start the fight over.
+- To let the creator turn things, list `rotateYaw` for them in `gizmos` and use `rotationY`, in degrees.
+
+## Music
+
+A list control of music is a pool. Play the first pick the build carries, and nothing for an empty list or a track that
+is not in the build: `src/music.ts` of the templates.
+
+## Prove it
+
+`editorProblems(manifest, controls)` is empty in the build test; `gm qa editor` has no failed row: it places, changes and
+undoes in every category, by finger and by mouse.

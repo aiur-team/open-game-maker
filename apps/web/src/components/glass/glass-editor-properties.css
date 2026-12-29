@@ -1,0 +1,71 @@
+/* A thing's place (prototypes/ui/editor-properties): − value + for each axis, the first at the left and the last at the
+   right. In a narrow panel they take a second line, so a number is never cut off. */
+.ev .set .axes {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0;
+}
+.ev .set .axis {
+  display: flex;
+  align-items: center;
+}
+.ev .set .axis > span[aria-hidden] {
+  color: var(--ink);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev .set .ogm-dev-control:has(.stepper) {
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 4px;
+}
+.ev .set .stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+.ev .set .stepper > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+}
+.ev .set .stepper > button:disabled {
+  opacity: 0.4;
+}
+.ev .set .stepper > .ogm-glass-input {
+  width: 44px;
+  height: 36px;
+  padding: 0 2px;
+  border-color: transparent;
+  background: transparent;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+.ev .set .stepper > .ogm-glass-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+/* What a locked thing keeps. */
+.ev .set .fixed {
+  display: contents;
+}
+.ev .set .fixed[data-locked] .ogm-dev-control {
+  opacity: 0.45;
+}
+.ev .set .two > :has(svg) {
+  gap: 6px;
+  padding: 0 8px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.ev .set .two > .ogm-glass-button.ogm-button-canvas:is(.ogm-tone-ghost, .ogm-tone-glass)[aria-pressed='true'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-strong));
+  box-shadow: inset 0 0 0 2px var(--acc);
+}

@@ -140,10 +140,10 @@ it('goes on from where a thing is while its last moves still wait to be saved', 
   await drag(editor, on(0.2, 0.25), on(0.5, 0.25));
   await vi.waitFor(() => expect(editor.posted).toHaveBeenCalledTimes(1));
   await drag(editor, on(0.5, 0.25), on(0.5, 0.5));
-  await vi.waitFor(() => expect(box().top).toMatch(/^calc\(50%/u));
+  await vi.waitFor(() => expect(box().top).toMatch(/^calc\(0\.5 \*/u));
   await drag(editor, on(0.5, 0.5), on(0.8, 0.5));
   await vi.waitFor(() => expect(box().left).toMatch(/^calc\(80%/u));
-  expect(box().top).toMatch(/^calc\(50%/u);
+  expect(box().top).toMatch(/^calc\(0\.5 \*/u);
   act(answer);
   await saved(editor, 3);
   expect(poses(editor)).toEqual({ one: { position: [8, 0, 10] } });

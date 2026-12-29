@@ -19,7 +19,8 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/v1/me/commands': { commands: [], question_sessions: [] },
   '/api/v1/me/core-commands': { commands: [], targets: [] },
   '/api/v1/me/tasks': { tasks: [], incomplete: false },
-  '/api/v1/me/executor/thread': {},
+  // An ordinary maker: the Executor's chat bar is for the instance owner only.
+  '/api/v1/me/executor/thread': { source: 'off' },
   '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
   '/api/v1/notifications': [],
   '/api/v1/budget/status': {
@@ -99,6 +100,9 @@ const TICKET_CHAT_MOCKS: Record<string, unknown> = {
       ],
     },
   },
+  [`/api/v1/games/${game}/tickets/12/model`]: { value: null, default: null, options: [], editable: false },
+  [`/api/v1/games/${game}/tickets/12/stills`]: { stills: [] },
+  'POST /api/v1/short-links': { path: '/s/parity' },
   [`/api/v1/games/${game}/tickets/12/timeline`]: { timeline: [] },
   [`/api/v1/games/${game}/tickets/12/commands`]: { commands: [] },
   [`/api/v1/games/${game}/tickets/12/previews`]: { previews: [] },
@@ -125,6 +129,8 @@ export async function openTicketChat(page: Page): Promise<void> {
   await row.locator('..').getByRole('button', { name: 'Details', exact: true }).click(timeout);
   await openTaskMessages(page.getByRole('dialog', { name: 'Forest road' }), timeout.timeout);
   await page.getByText(messages[2]!.text).waitFor(timeout);
+  // The board has no pointer resting on the tab that was pressed.
+  await page.mouse.move(0, 0);
 }
 
 /** A POST mock may answer from the request's JSON body. */

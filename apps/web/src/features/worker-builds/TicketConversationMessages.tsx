@@ -216,7 +216,7 @@ export function Message({
           alt={image.name}
         />
       ))}
-      <AttachmentNames attachments={row?.attachments} />
+      <AttachmentNames attachments={row?.attachments} hideImages={Boolean(message.images?.length)} />
       {message.pending && (
         <>
           {' '}

@@ -186,7 +186,7 @@ function DevControlsDemo() {
   const [action, setAction] = useState('');
   return (
     <div className="ui-demo-stack ui-demo-dev-controls">
-      <GlassDevControl label="Knockback">
+      <GlassDevControl label="Knockback" note="Next floor">
         <GlassSlider
           aria-label="Knockback"
           min={0}

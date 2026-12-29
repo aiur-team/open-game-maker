@@ -1,8 +1,10 @@
 import {
   controlDeclSchema,
   editorCategoriesSchema,
+  editorDeclSchema,
   type ControlDecl,
   type EditorCategory,
+  type EditorDecl,
   type EditorSubcategory,
 } from '@ogm/contracts/browser';
 
@@ -25,14 +27,6 @@ export type EditorRow = {
   reason?: string;
   shots?: string[];
 };
-
-/** What the editor is still to get, each with its ticket. The check says so until it has a step for it. */
-export const TO_COME = [
-  ['use a test switch', 4437],
-  ['lock a placed thing', 4440],
-  ['change settings while playing', 4435],
-  ['pause and slow down the game', 4441],
-] as const;
 
 type Chip = Exclude<EditorSubcategory, { kind: 'group' }>;
 export type EditorPlace = {
@@ -62,8 +56,11 @@ export function editorManifest(value: unknown) {
     const parsed = controlDeclSchema.safeParse(entry);
     return parsed.success ? [parsed.data] : [];
   });
-  return { title: String(manifest.title ?? ''), categories: categories.data, controls };
+  /* The games host drops a declaration that is wrong, and the editor then shows none of it. */
+  const editor: EditorDecl = editorDeclSchema.safeParse(manifest.editor ?? {}).data ?? {};
+  return { title: String(manifest.title ?? ''), categories: categories.data, controls, editor };
 }
+export type EditorManifest = ReturnType<typeof editorManifest>;
 
 /** Every place the game declares: each category's chips in order, a group's chips one by one, then its gear. */
 export function editorPlaces(categories: readonly EditorCategory[], controls: readonly ControlDecl[]): EditorPlace[] {

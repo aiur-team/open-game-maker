@@ -5,6 +5,7 @@ export { envelope, inputFrameSchema, type Envelope, type GameEventKind, type Inp
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
+import { hd2dReportSchema } from './hd2d-report.js';
 import { REPORT_CAPTURE_MAX_CHARS, REPORT_STILL_OFFSETS_MS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
 export { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from './reports.js';
@@ -18,19 +19,14 @@ import {
 import { sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { editorToGame, gameToEditor } from './bridge-editor.js';
+import { gameNetMessages, seatMessages } from './bridge-seat.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
   netEventPayloadSchema,
-  netChecksumPayloadSchema,
   netClockPayloadSchema,
-  netTimingPayloadSchema,
-  netInputsPayloadSchema,
-  netRecoveryPayloadSchema,
-  netRecoveryRequestPayloadSchema,
   netSeatSchema,
   netStartSchema,
-  netStatePayloadSchema,
 } from './net.js';
 import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
 import { externalTextInputSchema, externalUrlRequestSchema } from './external-game.js';
@@ -71,16 +67,6 @@ const save = z.looseObject({
 const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().optional() });
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
-
-/** What the seats of a match send each other: the game sends and receives the same messages. */
-const seatMessages = [
-  envelope('net.state', netStatePayloadSchema),
-  envelope('net.inputs', netInputsPayloadSchema),
-  envelope('net.checksum', netChecksumPayloadSchema),
-  envelope('net.timing', netTimingPayloadSchema),
-  envelope('net.recovery', netRecoveryPayloadSchema),
-  envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
-] as const;
 
 export const hostToGameSchema = z
   .discriminatedUnion('t', [
@@ -378,18 +364,7 @@ export const gameToHostSchema = z
       }),
     ),
     ...gameToEditor,
-    /**
-     * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
-     * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.
-     */
-    envelope(
-      'hd2d.scene',
-      z.looseObject({
-        doc: z.unknown(),
-        biome: z.string().max(64).optional(),
-        weather: z.string().max(64).optional(),
-      }),
-    ),
+    envelope('hd2d.scene', hd2dReportSchema),
     /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
     envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
     /** Ask the host to open its pause menu. */
@@ -458,6 +433,7 @@ export const gameToHostSchema = z
     /* Netcode v2 (see above). */
     ...seatMessages,
     envelope('net.ready', z.looseObject({ ready: z.boolean(), seat: z.number().int().min(0).optional() })),
+    ...gameNetMessages,
     envelope('net.room.create', z.looseObject({ requestId: messageId, maxPlayers: roomSize })),
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),

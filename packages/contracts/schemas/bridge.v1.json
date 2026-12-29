@@ -2474,6 +2474,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -5042,6 +5083,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -7125,6 +7207,47 @@
                       ],
                       "additionalProperties": false
                     },
+                    "menuPad": {
+                      "type": "object",
+                      "properties": {
+                        "south": {
+                          "type": "boolean"
+                        },
+                        "east": {
+                          "type": "boolean"
+                        },
+                        "direction": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "left",
+                                "right"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "confirm": {
+                          "type": "string",
+                          "enum": [
+                            "south",
+                            "east"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "south",
+                        "east",
+                        "direction",
+                        "confirm"
+                      ],
+                      "additionalProperties": {}
+                    },
                     "cancelPending": {
                       "type": "boolean"
                     },
@@ -8385,6 +8508,11 @@
               "type": "object",
               "properties": {
                 "doc": {},
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "base": {},
                 "biome": {
                   "type": "string",
                   "maxLength": 64
@@ -9901,6 +10029,54 @@
               },
               "required": [
                 "ready"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.waiting"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "seats": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  }
+                }
+              },
+              "required": [
+                "seats"
               ],
               "additionalProperties": {}
             },

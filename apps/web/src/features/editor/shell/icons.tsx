@@ -42,6 +42,12 @@ const art = {
       <circle cx="9" cy="15" r="1.2" />
     </>
   ),
+  split: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M12 3v18M15 9h2.5M15 12h2.5M15 15h2.5" />
+    </>
+  ),
   sliders: <path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 4v4m8 2v4m-7 2v4" />,
   monster: (
     <>
@@ -72,6 +78,13 @@ const art = {
   games: <path d="M15 5l-7 7 7 7" />,
   play: <path d="M8 5.5v13l11-6.5z" />,
   pause: <path d="M8 5v14M16 5v14" />,
+  again: (
+    <>
+      <path d="M4 12a8 8 0 1 1 2.3 5.7" />
+      <path d="M4 20v-5h5" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   step: <path d="M6 5.5v13l9-6.5zM18.5 5.5v13" />,
   'edit-mode': <path d="M4 20h4L19 9l-4-4L4 16z" />,
   undo: (
@@ -87,6 +100,12 @@ const art = {
     </>
   ),
   select: <path d="M5 3l14 8-6 2-2 6z" />,
+  several: (
+    <>
+      <path d="M4 3l11.5 6.5-5 1.7-1.7 5z" />
+      <path d="M18 14v7M14.5 17.5h7" />
+    </>
+  ),
   hand: (
     <>
       <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12" />
@@ -117,6 +136,24 @@ const art = {
   brush: <path d="M18 3l3 3-9 9-3-3zM9 12l-4 1-2 8 8-2 1-4" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  duplicate: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2.5" />
+      <path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="9.5" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="5" y="11" width="14" height="9.5" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 7.7-1.5" />
+    </>
+  ),
   more: (
     <>
       <rect x="4" y="4" width="7" height="7" rx="1.5" />

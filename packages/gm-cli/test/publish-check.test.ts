@@ -93,7 +93,7 @@ describe('gm publish --check', () => {
     f.commit();
     expect(await f.check()).toMatchObject({ code: 0, err: [] });
 
-    writeFileSync(notes, `${reference} Contact qa@example.org.`);
+    writeFileSync(notes, `${reference} Contact qa@example.co.uk.`);
     f.commit();
     expect(await f.check()).toMatchObject({
       code: 1,
@@ -322,7 +322,7 @@ describe('gm publish --check host policy and selected commits', () => {
 describe('gm publish --check profile terms', () => {
   it('accepts QA role labels in browser instructions and still rejects protected names and addresses', async () => {
     const f = fixture('public');
-    const playerEmail = 'qa-player@example.invalid';
+    const playerEmail = 'qa-player@example.co.uk';
     const makerEmail = 'qa-maker@example.invalid';
     const db = new DatabaseSync(join(f.data, 'ogm.sqlite3'));
     const insertUser = db.prepare('INSERT INTO user VALUES (?, ?)');

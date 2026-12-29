@@ -3,8 +3,9 @@ import { request as octokitRequest } from '@octokit/request';
 import { Octokit } from 'octokit';
 
 import { fetchWithTimeout } from '../fetch-timeout.js';
-import { GitHubRequestError, withSafeGitHubRequests } from '../github-request.js';
+import { withSafeGitHubRequests } from '../github-request.js';
 import type { AuthenticatedGitHub, GitHubApp, GitHubIdentity, GitHubInstallations, GitHubRequest } from '../types.js';
+import { installationLookups } from './installation-lookup.js';
 import { installationRequests } from './installation-token.js';
 import { installationForUser, type Installation } from './installation-user.js';
 import { readPrivateKey } from './private-key.js';
@@ -157,17 +158,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
       return identityValue;
     },
     canProveOwnership: oauth !== null,
-    async installationLogin(installationId: number): Promise<string | null> {
-      try {
-        const response = await appRequest<Installation>('GET /app/installations/{installation_id}', {
-          installation_id: installationId,
-        });
-        return response.data?.account?.login ?? null;
-      } catch (error) {
-        if (error instanceof GitHubRequestError && error.status === 404) return null;
-        throw error;
-      }
-    },
+    ...installationLookups(appRequest),
     /*
      * Proof of ownership: the login only comes back when the user who authorized `code` can see the installation.
      * Knowing an installation id proves nothing on its own, so a creator cannot claim someone else's account.

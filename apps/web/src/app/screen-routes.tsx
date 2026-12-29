@@ -99,7 +99,12 @@ function RequireNameIfSignedIn({ children, loading = null }: { children: ReactNo
   if (!session && !unheard) return children;
   /* A title that showed without an answer keeps this wrapper, so it is not built anew when the answer comes. */
   return (
-    <RequireName signedIn={Boolean(session)} loading={slow ? children : loading}>
+    <RequireName
+      signedIn={Boolean(session)}
+      loading={slow ? children : loading}
+      /* The title needs no account either. Play leads to screens that ask for it again. */
+      unanswered={loading ? children : undefined}
+    >
       {children}
     </RequireName>
   );
@@ -109,15 +114,18 @@ function RequireName({
   children,
   loading = null,
   signedIn = true,
+  unanswered,
 }: {
   children: ReactNode;
   loading?: ReactNode;
   signedIn?: boolean;
+  /** What shows when the account check gets no answer, in place of the message about it. */
+  unanswered?: ReactNode;
 }) {
   const account = useCapability();
   const gap = useGap(signedIn && !account.data && account.isError, account.isPending);
   if (!signedIn) return children;
-  if (gap) return <AccountGap ask={account.refetch} />;
+  if (gap) return unanswered ?? <AccountGap ask={account.refetch} />;
   if (account.isPending) return loading;
   if (account.data?.nameSetupRequired)
     return (

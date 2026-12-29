@@ -13,6 +13,7 @@ export * from './notifications.js';
 export * from './room.js';
 export * from './net.js';
 export * from './net-events.js';
+export * from './net-waiting.js';
 export {
   BoundaryVerdict,
   CommitOp,
@@ -101,3 +102,4 @@ export * from './short-links.js';
 export * from './frame-stats.js';
 export * from './editor-context.js';
 export * from './editor-change.js';
+export * from './chat-settings.js';

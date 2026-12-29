@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ExecutorAnswer } from '../src/executor-thread/answer.js';
 import { configureExecutorThread } from '../src/executor-thread/inbox-config.js';
-import { NOT_DELIVERED } from '../src/executor-thread/ogm-thread.js';
+import { SAVED } from '../src/executor-thread/ogm-thread.js';
 import { configureGameConversation } from '../src/game-conversation/config.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { element, ids, inboxLines, messages, send, setup } from './executor-thread-ogm-fixture.js';
@@ -41,14 +41,14 @@ describe('the aiur-off Executor thread around its answers', () => {
     expect(await messages(app, 1)).toHaveLength(3);
   });
 
-  it('says the Executor was not reached when the inbox cannot be written', async () => {
+  it('says the message is saved when the inbox cannot be written', async () => {
     const { deps } = setup(async () => ({ reply: 'Noted.', handoff: false }), 'missing-dir/inbox.txt');
     const { app } = await makeApp(deps);
     await app.request(
       '/api/v1/me/executor/thread/messages',
       send({ text: 'this', client_request_id: 'c', context: { element } }),
     );
-    expect((await messages(app)).at(-1)?.text).toBe(NOT_DELIVERED);
+    expect((await messages(app)).at(-1)?.text).toBe(`Noted. ${SAVED}`);
     expect(deps.db.select().from(schema.executorMessages).all()[0]?.deliveredAt).toBeNull();
   });
 

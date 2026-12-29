@@ -43,7 +43,7 @@
 .ev .set.play-answer {
   padding-bottom: 2px;
 }
-.ev .play-answer .ogm-dev-control-label,
+.ev :is(.play-answer, .go) .ogm-dev-control-label,
 .ev .play .ogm-dev-control:has(> .ogm-glass-switch) > .ogm-dev-control-label {
   flex: 1;
 }
@@ -70,4 +70,29 @@
 .ev .time .seg button {
   height: 44px;
   font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+/* The moments of the game (issue 4453), from the same board: .go and .moments. */
+.ev .play .go {
+  width: 100%;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+  padding-right: 12px;
+}
+.ev .play .go svg {
+  color: var(--muted);
+}
+.ev .rp > .scr:first-child {
+  padding-top: 2px;
+}
+.ev .moments .ab-albums {
+  padding: 0 12px;
+}
+.ev .moments .ab-track {
+  min-height: 52px;
+  padding: 4px 6px 4px 8px;
+}
+.ev .moments button.ab-tmid {
+  min-height: 48px;
+  justify-content: center;
 }

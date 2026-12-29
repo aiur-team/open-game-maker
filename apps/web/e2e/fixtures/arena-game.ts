@@ -1,8 +1,12 @@
-import { boot } from '@gm/sdk/core';
+import type { Hd2dSceneConfig } from '@gm/sdk/hd2d';
 import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, PlacementResult, Vec3 } from '@ogm/contracts';
 import type { HeldThing } from '@ogm/contracts/game';
 import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
 
+/* From the source, for the parts of `createHd2d` that need no renderer. */
+import { boot } from '../../../../packages/sdk/src/core';
+import { linkHd2d } from '../../../../packages/sdk/src/core/hd2d-link';
+import { savedScene } from '../../../../packages/sdk/src/hd2d/saved';
 import { createCounterGame, type CounterSave } from '../../../../packages/sdk/src/test/fixtures/counter-game';
 
 /*
@@ -31,6 +35,36 @@ let held: HeldThing | undefined;
 const heldStates: string[] = [];
 const draws = (window as { __drawsHeld?: boolean }).__drawsHeld === true;
 
+/* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
+const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
+
+/* A build that can put its player somewhere, also only then. */
+const startsAnywhere = (window as { __startsAnywhere?: boolean }).__startsAnywhere === true;
+let startedAt: Vec3 | undefined;
+
+/* A scene with a light, which tints its floor, and every light the editor sent it to look at. */
+const own = (window as { __light?: Hd2dSceneConfig }).__light;
+const lights: { doc: Hd2dSceneConfig; weather?: string }[] = [];
+let light = own;
+let weather: string | undefined = 'clear';
+function hasLight(base: Hd2dSceneConfig) {
+  const saved = savedScene('forest', base);
+  light = saved.scene;
+  const link = linkHd2d({
+    state: () => ({ ...saved.report, doc: light, weather }),
+    apply(doc, preview) {
+      light = doc as Hd2dSceneConfig;
+      weather = preview ?? weather;
+      lights.push({ doc: light, weather });
+      link.changed();
+    },
+  });
+  saved.follow((doc) => {
+    light = doc;
+    link.changed();
+  });
+}
+
 const { module } = createCounterGame();
 const manifest = await (await fetch('./manifest.json')).json();
 const game: GameModule<Design, CounterSave> = {
@@ -38,6 +72,9 @@ const game: GameModule<Design, CounterSave> = {
   manifest,
   designSchema: DesignDocSchema.partial(),
   controls: manifest.controls,
+  ...(rewinds && {
+    scenarios: { 'boss-floor': () => ({ saveSchemaVersion: 1, data: { counter: 5_000, entities: {}, players: [] } }) },
+  }),
   async mount(host, _design, save) {
     const instance: GameInstance<never, CounterSave> = await module.mount(host, { speed: 1, entities: {} }, save);
     const drawsHeld = {
@@ -48,7 +85,14 @@ const game: GameModule<Design, CounterSave> = {
         return held?.position != null;
       },
     };
-    return Object.assign(instance, draws ? drawsHeld : {}, {
+    const startsHere = {
+      playFrom(position: Vec3): PlacementResult {
+        startedAt = position;
+        return { ok: true };
+      },
+    };
+    return Object.assign(instance, draws ? drawsHeld : {}, startsAnywhere ? startsHere : {}, {
+      rewinds,
       applyDesign({ entities = {}, globals: values = {} }: Design) {
         globals = values;
         level = Object.values(entities).map(({ prefab }) => prefab);
@@ -80,6 +124,7 @@ const game: GameModule<Design, CounterSave> = {
 };
 
 const runtime = await boot(game, { hostOrigin: new URL(document.referrer).origin, build: 'test' });
+if (own) hasLight(own);
 runtime.onStep(() => {
   if (arena) {
     if (playing && tests['test.still'] !== true) for (const thing of arena) thing.position[0] += 0.02;
@@ -104,6 +149,10 @@ const state = () => {
     selected,
     held,
     heldStates,
+    startedAt,
+    light,
+    lights,
+    weather,
   };
 };
 export type ArenaGameState = ReturnType<typeof state>;
@@ -118,6 +167,11 @@ runtime.onFrame(() => {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
   const [w, h] = [innerWidth / COLUMNS, innerHeight / ROWS];
+  if (light) {
+    const { ambient, grade } = light.lighting;
+    context.fillStyle = `hsl(${35 - (grade?.temperature ?? 0) * 30} 60% ${ambient.intensity * 60}%)`;
+    context.fillRect(0, 0, innerWidth, innerHeight);
+  }
   if (!arena) {
     context.font = '24px sans-serif';
     context.fillStyle = 'white';

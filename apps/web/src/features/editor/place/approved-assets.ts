@@ -92,7 +92,8 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
     }
     return [...found.values()];
   }, [requests, approval, pages.data]);
-  const failed = queries.filter(({ isError }) => isError);
+  /* A chip that asks for nothing has nothing to miss, whatever went wrong for the chip before it. */
+  const failed = catalogue ? queries.filter(({ isError }) => isError) : [];
   return {
     assets,
     loading: queries.some(({ isLoading }) => isLoading) || pages.isLoading,

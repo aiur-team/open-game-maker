@@ -54,6 +54,7 @@ export type Widget =
     }
   | { kind: 'place'; prefab: string }
   | { kind: 'looks'; kinds: LookKind[] }
+  | { kind: 'hd2d' }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }
@@ -173,6 +174,8 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
     assetWidgetSchema,
     z.looseObject({ kind: z.literal('place'), prefab: z.string().min(1) }),
     looksWidgetSchema,
+    /** The light of the game's 2D scenes, by the id each gives `createHd2d`. One control per game; the SDK draws it. */
+    z.looseObject({ kind: z.literal('hd2d') }),
     z.looseObject({ kind: z.literal('path') }),
     z.looseObject({ kind: z.literal('tilemap'), tileset: z.string().min(1) }),
     z.looseObject({

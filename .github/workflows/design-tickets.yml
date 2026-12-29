@@ -1,0 +1,45 @@
+name: design tickets
+
+# A screen ticket names the exact pages it builds (#3945). It is filled in when the page is certain and refused with
+# the label design:missing when it isn't. When a design changes on main, open tickets follow it.
+on:
+  issues:
+    types: [opened, edited, labeled]
+  push:
+    branches: [main]
+    paths: ['prototypes/ui/**', 'docs/design/ux-canvas/**']
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    if: ${{ github.event_name == 'issues' && github.event.issue.state == 'open' && (github.event.action == 'opened' || github.event.label.name == 'role:ui' || contains(github.event.issue.labels.*.name, 'design:missing')) }}
+    concurrency: design-ticket-${{ github.event.issue.number }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/design
+            prototypes/ui
+            docs/design/ux-canvas
+      - run: node scripts/design/ticket.mjs check "$ISSUE" --apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+
+  follow:
+    if: ${{ github.event_name == 'push' }}
+    concurrency: design-tickets-follow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/design/ticket.mjs follow --apply
+        env:
+          GH_TOKEN: ${{ github.token }}

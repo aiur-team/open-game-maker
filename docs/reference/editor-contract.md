@@ -41,6 +41,7 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 | `curve { min, max, shape?, length, axis?, first? }` | a list of numbers. `length` is a number or `{ control }` |
 | `lines { maxLength }` | `{ [lineId]: text }`, changed lines only. One control per game |
 | `looks { kinds }` | colours by kind and group, control id `look.things` ([recolouring](../../packages/sdk/README.md)) |
+| `hd2d` | `{ [sceneId]: document }`, the light of 2D scenes the creator changed. One control per game ([lighting](../../packages/sdk/README.md)) |
 
 `validateValue` checks a value against its declaration, for the editor, the API and the build. `linkedChanges`
 (`@ogm/design-log`) gives a change together with all it moves: neighbours of `below`, and a curve whose length changed (its
@@ -73,6 +74,8 @@ with `withThing(holder, change)`; never touch the places themselves.
 | level | `entity.props.thing` | `entity.props.data` |
 | arena | `ArenaPlacement.thing` | `ArenaPlacement.data` |
 | scene | `props.thing` of a tile or object | `props.data` |
+
+A scene piece placed by a card also keeps the card's id in `props.item`, so two cards may share one asset.
 
 The command `entity.transform` takes `thing` and `data` beside `pose` and `scale`. A scene piece's `lockedBy: 'creator'` is
 not `locked`: every save by a person stamps it. Scene schemas are strict in every published build, so a new key beside
@@ -114,7 +117,13 @@ first screen that uses them.
   `editor.play`. A game whose engine runs by itself boots with
   `ownLoop: true` and implements `setTime`; the SDK sets `ownLoop` for emulated and imported games.
 - **Moments.** `rewinds` promises that `serialize` and `restore` give back this exact moment, not a last checkpoint. The SDK
-  marks each time play starts from the editor; when it can't, there is no "Again" for that run. After `editor.start` nothing is saved until a reload.
+  marks each time play starts from the editor, and the app when a game starts over in play; when it can't, there is no
+  "Again" for that run. In a fight of the arena "Again" is a reset and a new `play`, in every build. After `editor.start`
+  nothing is saved until a reload. "Go to" lists `editor.moments`, or else the build's scenarios, the first 12 until the
+  creator asks for all. A moment starts the game over at its scenario, without a save, and stays in play.
+- **A spot.** The tool Edit offers "Play from here" while nothing is selected, in a category with `canvas: 'level'` and on an
+  open map scene; in the arena `editor.start` is refused. `playFrom` gets the point `screenToWorld` gives there: stand the
+  player on it, still, and refuse with a few words a creator understands. They are shown as they are.
 
 ## What the check says
 
@@ -130,11 +139,11 @@ first screen that uses them.
 | `play-invalid` | a control in `play` is not global and live |
 | `next-missing` | `applies: 'next'` without a word for it |
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |
-| `lines-many` | more than one `lines` control |
+| `lines-many`, `looks-many` | more than one `lines` or `hd2d` control |
 | `tag-kind` (warning) | no card places this kind. The game's own design may |
-| `unused-control` (warning) | no list shows this control |
+| `unused-control` (warning) | no list shows this global control. Others are properties of the selected thing |
 
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`line.show`, `playing`, `scene.check`, `pool`, `trail`, `picture`; widgets `hd2d` and `attack`; `ArenaPlacement.tested`.
+`line.show`, `playing`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.

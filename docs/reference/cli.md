@@ -175,6 +175,24 @@ and the files that the set-up commit added or changed (such as `package.json`) a
 dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
 their approved commits are not translated. The map is ignored while the game is registered at its old repository.
 
+### Point the registration at the new repository
+
+```text
+gm games rebind <slug> --repo <owner/repo> --folder <games/slug|.> --checkout <path> --json > preview.json
+gm games rebind <slug> --apply --plan preview.json [--allow-missing-access]
+```
+
+The first command changes nothing: it prints the move and checks what the new repository must give the platform:
+
+1. **Issues for the API's GitHub identity** (`OGM_INTAKE_GITHUB_TOKEN`), or review rounds wait.
+2. **Write access for the bot account** (`OGM_BUILDER_BOT_LOGIN`), which pushes branches and opens pull requests. An
+   invitation that the account has not accepted does not count.
+3. **The platform's GitHub App installed on the repository**, or commits and releases fail.
+
+The preview names each one that is missing, and `--json` carries all three in `access` as `ok`, `missing` or `unknown`
+(GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
+`missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
@@ -314,7 +332,8 @@ screen next to its approved board. It exits 1 when a step fails. A step it could
 reason, never as passed. A card goes on the first spot of the stage that the editor accepts; when it refuses them all, the
 step fails. Where a category has map scenes, the card goes on a draft scene of the check's own, which it saves, undoes,
 empties with Trash and plays. A new scene gets some floor before Try it. It also drags the placed thing and drags a card in, with a finger on touch
-sizes and the mouse on desktop. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+sizes and the mouse on desktop. At the end
+it uses a test switch, changes a setting while playing, and pauses, steps and slows the game (`--only Play`). Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
 `--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
 board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
@@ -481,6 +500,7 @@ gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
+gm executor waiting | answer <number> "<text>" | status "<text>" [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -524,6 +544,9 @@ The comment and the note carry only the message keys: the creator's words stay i
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
 decide whether a ticket still needs a run.
+`gm executor waiting` prints the owner's Executor messages that still need an answer, each with its number.
+`gm executor answer <number> "<text>"` puts the answer in the same chat, and `gm executor status "<text>"` replaces the
+note on what is being worked on, which the chat answers from. It reads `api.env` like `gm work messages`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.
