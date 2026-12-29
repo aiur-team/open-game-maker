@@ -25,6 +25,11 @@ round may be as short as four seconds; then one control has to answer in four ro
 
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing.
 
+A `touch-tablet-webkit` case that ends with "the browser crashed" is inconclusive, never a fault of the game. To see
+whether a press changed the game, the check photographs the game's frame every 150 ms around each press, and hides the
+app's controls with a stylesheet for each photograph. Headless WebKit on Linux (WPE) can lose its page under that after
+a few minutes of play in a heavy game. The same game played as long by touch, without the photographs, keeps running.
+
 Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
 core). `--out` holds a picture of the title, the
 started game, and the moment it failed.
