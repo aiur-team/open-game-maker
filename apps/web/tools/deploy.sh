@@ -118,6 +118,7 @@ else
   ASSET_FILTER_ARGS+=(--public)
 fi
 INSTANCE_LOGO_URL="$(node "$ROOT/apps/web/tools/instance-branding.mjs")"
+SITE_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --site-origin)"
 
 # The public app reaches /api and /auth through its host's same-site proxy and reads asset bytes from the asset origin,
 # never through that host (#3305). Preview stages serve everything from the loopback same-origin proxy.
@@ -220,7 +221,7 @@ fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
   VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" VITE_GAMES_CDN_ORIGIN="$GAMES_CDN_ORIGIN" \
   VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
-  VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION" \
+  VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION" VITE_SITE_ORIGIN="$SITE_ORIGIN" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
 else

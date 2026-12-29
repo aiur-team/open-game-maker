@@ -92,6 +92,13 @@ export function readGamesCdnOrigin(envDir) {
   return origin;
 }
 
+// The public site (apps/site), whose /agent address Settings gives to a person's own agent. Empty: the app's /agent.md.
+export function readSiteOrigin(envDir) {
+  const file = join(envDir, 'web.env');
+  const name = 'VITE_SITE_ORIGIN';
+  return existsSync(file) && readEnvValue(file, name) ? readOrigin(envDir, name) : '';
+}
+
 // The custom domain is deployment configuration, so previews and self-hosted deployments do not bake in this host's URL.
 // It is the one app origin the services trust (#1297): the games host's frame-ancestors, the API's auth origin and the
 // rooms CORS origin must each list it, or a deploy would ship an app whose games show Try again.
@@ -164,10 +171,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       process.stdout.write(`${Number(readPrivateGameConversation(envDir))}\n`);
     else if (mode === '--asset-origin') process.stdout.write(`${readProxyOrigins(envDir).asset}\n`);
     else if (mode === '--games-cdn-origin') process.stdout.write(`${readGamesCdnOrigin(envDir)}\n`);
+    else if (mode === '--site-origin') process.stdout.write(`${readSiteOrigin(envDir)}\n`);
     else if (mode === undefined) process.stdout.write(`${readGamesOrigin(envDir)}\n`);
     else
       throw new Error(
-        `usage: ${process.argv[1]} [--asset-origin | --games-cdn-origin | --instance-all-assets | --private-game-conversation]`,
+        `usage: ${process.argv[1]} [--asset-origin | --games-cdn-origin | --instance-all-assets | --private-game-conversation | --site-origin]`,
       );
   } catch (error) {
     process.stderr.write(`deploy: ${error.message}\n`);

@@ -66,10 +66,19 @@ sees and ends every sign-in in the app, in Settings > Agents.
 3. Turn the result into small steps that each leave something to play: `gm-build-order`. Make the core loop playable
    first, in plain shapes.
 4. For each step open the skill that owns the subject, build it, play it, and show the person.
-5. If you use subagents, give each one the skill for its part, by name.
+5. If you use subagents, give each one the role for its part and the skills of that role.
 
-`gm skills show <name>` prints a skill and `gm skills search <words>` finds one. When a skill speaks of the Executor, a
-workpad, tickets or the host, it means our studio's own set-up: do the work itself and skip that step.
+Every job has a role, and a role names the skills to read. Find yours before you start:
+
+```sh
+gm skills route "sound effects on menu taps"   # the roles that fit an ask
+gm skills role audio                           # the skills of a role, with the file of each
+gm skills search touch controls                # roles and skills by word
+gm skills show gm-audio                        # one skill
+```
+
+When a skill speaks of the Executor, a workpad, tickets or the host, it means our studio's own set-up: do the work
+itself and skip that step.
 
 To change a game that exists, start from `gm-editor` instead of step 2.
 

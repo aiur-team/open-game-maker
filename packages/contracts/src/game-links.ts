@@ -5,6 +5,7 @@
 export const RESERVED_GAME_SLUGS: ReadonlySet<string> = new Set([
   'about',
   'admin',
+  'agent',
   'all',
   'api',
   'art',
