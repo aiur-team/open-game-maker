@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, sql } from 'drizzle-orm';
 
 // An authenticated sign-in records proof for the lifetime of that specific session.
 export const AGENT_PROOF_PATHS = new Set([
@@ -22,6 +22,11 @@ export function recordAgentProof(db: Db, sessionId: string, userId: string, now 
   if (!session) return;
   if (hasAgentProof(db, sessionId, userId, now)) {
     renewAgentProof(db, sessionId, userId, session.expiresAt);
+    // A new check of who the user is starts the time again that `provedRecently` measures; a session renewal does not.
+    db.update(schema.verification)
+      .set({ createdAt: now })
+      .where(and(eq(schema.verification.identifier, identifier(sessionId)), eq(schema.verification.value, userId)))
+      .run();
     return;
   }
   db.insert(schema.verification)
@@ -70,7 +75,17 @@ export function alignAgentProofs(db: Db): void {
         AND expires_at <> verification.expires_at)`);
 }
 
-export function hasAgentProof(db: Db, sessionId: string, userId: string, now = new Date()): boolean {
+/** Whether the user proved who they are on this session within the last `withinMs`. */
+export const provedRecently = (db: Db, sessionId: string, userId: string, withinMs: number, now = new Date()) =>
+  hasAgentProof(db, sessionId, userId, now, new Date(now.getTime() - withinMs));
+
+export function hasAgentProof(
+  db: Db,
+  sessionId: string,
+  userId: string,
+  now = new Date(),
+  since = new Date(0),
+): boolean {
   return !!db
     .select({ id: schema.verification.id })
     .from(schema.verification)
@@ -80,6 +95,7 @@ export function hasAgentProof(db: Db, sessionId: string, userId: string, now = n
         eq(schema.verification.identifier, identifier(sessionId)),
         eq(schema.verification.value, userId),
         gt(schema.session.expiresAt, now),
+        gte(schema.verification.createdAt, since),
       ),
     )
     .get();

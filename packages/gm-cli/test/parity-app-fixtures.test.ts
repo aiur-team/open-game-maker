@@ -44,7 +44,8 @@ it('has the requests of every screen tied to its design, and the pictures they a
     screens: Record<string, { fixture: string }>;
   };
   for (const { fixture } of Object.values(screens)) {
-    const pictures = JSON.stringify(appMocks(fixture)).match(/\/_blob\/[0-9a-f]+/g) ?? [];
+    const mocks = JSON.stringify(appMocks(fixture)).replace(/sha256:([0-9a-f]{32})\1/g, '/_blob/$1');
+    const pictures = mocks.match(/\/_blob\/[0-9a-f]+|\/docs\/design\/[^"]+/g) ?? [];
     expect(
       pictures.filter((path) => !existsSync(file(`docs/design/ux-canvas${path}`)) && !existsSync(file(path.slice(1)))),
       fixture,

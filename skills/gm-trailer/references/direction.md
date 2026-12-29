@@ -27,8 +27,8 @@ The parts follow Kevin's arc in [SKILL.md](../SKILL.md#the-arc).
 Tag each shot with its part in the cut list (`story`, `key`, a rising `stage`, `death`; [cut-list.md](cut-list.md))
 and give it its `overlay` line; `selfcheck.py` checks the order and the line lengths.
 
-Change the music between parts on a cut. A track change is itself a beat: let the first shot under the new track
-land on its downbeat.
+The music runs on from part to part. When it may change track, and how: [step 3](../SKILL.md#steps). A track change is
+itself a beat: let the first shot under the new track land on its downbeat.
 
 ## Shot rules
 
@@ -70,7 +70,7 @@ land on its downbeat.
 
 ## Sound
 
-- One music bed from the game's own tracks, cut on beats (`assemble.py` does it), with 15 ms edges at the joins,
+- One music bed from the game's own tracks, unbroken under the cuts (`assemble.py` lays it),
   loudness-normalised to -16 LUFS so a phone plays it at the level of other trailers.
 - The game's own effects layered at the frames they happened, a little under the music on world shots and on top
   in action. A hit with no sound reads as a glitch.

@@ -75,7 +75,7 @@ same API and games host as prod), never the public Netlify app (Kevin 2026-12-14
   (`~/.config/ogm/env/qa-health-owner.env`) and fails on HTTP errors, console errors or no ready frame. A failure
   across an API restart is `inconclusive-host` (exit 75), never a game failure: check again a minute later. Run
   `--role player` too for a game they can open. A private game needs Play access first.
-- `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the production app shell at phone
+- `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the preview app's shell at phone
   portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
   never a game failure: play it again later.
 - `gm qa load-bar --game <slug> --role <role> --out <dir>` opens the game in the signed-in app in phone-size WebKit,

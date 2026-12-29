@@ -274,7 +274,7 @@ export function Chat({
                 jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
                 voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
                 assetDraftKey,
-                assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
+                assetGame: target.gameId ? { id: target.gameId, name: draft?.title } : undefined,
                 postText: postChatText,
                 draftRef: composerRef,
                 startJob: terminalJob || (canPost && !draft?.scopeKey) ? undefined : start,
