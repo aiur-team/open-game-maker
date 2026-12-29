@@ -31,6 +31,8 @@ unchecked unless they were actually checked.
   or the creator's phone (Kevin, 2026-11-28; the real path is gm-qa's). The scripted "prod" check runs on the tailnet
   preview (web.env `OGM_WEB_PREVIEW_ORIGIN`, pre-prod staging), every other check on a local build; never on
   weaver.makeopen.games, makeopen.games or *.netlify.app (Kevin 2026-12-14; `qaAppOrigin` refuses them).
+- Look at busy frames in greyscale too, and at the lowest and the highest quality tier: player, danger and pickup still stand
+  apart (idea from `visual-readability` in ndragun92/gamedev-craft, MIT).
 
 ## Shell input
 

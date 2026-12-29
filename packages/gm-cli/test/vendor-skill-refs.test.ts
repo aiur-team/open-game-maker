@@ -31,21 +31,14 @@ describe('recommended vendored skills', () => {
         'threejs/threejs-performance',
         'gamedev/threejs-scene-setup',
         'gamedev/threejs-materials-lighting',
-        'gamedev/camera-systems',
       ],
-      'role:visual': ['gamedev/game-ui-ux', 'threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
-      'role:gameplay': ['gamedev/game-feel', 'gamedev/input-systems', 'phaser/input-keyboard-mouse-touch'],
-      'role:audio': ['gamedev/audio-design', 'phaser/audio-and-sound'],
-      'role:game-design': [
-        'gamedev/prototype-fast',
-        'gamedev/level-design',
-        'gamedev-craft/gamedev-craft-vertical-slice',
-      ],
-      'role:qa': ['gamedev-craft/gamedev-craft-shipping', 'gamedev-craft/gamedev-craft-vertical-slice'],
-      'role:combat': ['gamedev/game-feel', 'gamedev/physics-tuning', 'phaser/physics-arcade'],
-      'role:progression': ['gamedev/save-systems', 'gamedev/procedural-gen'],
-      'role:setting': ['gamedev/level-design', 'phaser/tilemaps'],
-      'role:ui': ['gamedev/game-ui-ux', 'gamedev/input-systems'],
+      'role:visual': ['threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
+      'role:gameplay': ['phaser/input-keyboard-mouse-touch', 'phaser/physics-arcade'],
+      'role:audio': ['phaser/audio-and-sound'],
+      'role:game-design': ['phaser/tilemaps'],
+      'role:combat': ['phaser/physics-arcade'],
+      'role:setting': ['phaser/tilemaps'],
+      'role:ui': ['phaser/scale-and-responsive', 'phaser/input-keyboard-mouse-touch'],
       'role:vfx': ['threejs/threejs-performance', 'phaser/particles'],
     };
     for (const [role, skills] of Object.entries(expected)) {
@@ -59,7 +52,7 @@ describe('recommended vendored skills', () => {
   it('has gm-3d, gm-ui-hud, gm-verify and gm-set-kaykit name exact, existing vendored skills', () => {
     const named: Record<string, string> = {
       'gm-3d': 'vendor/threejs/threejs-lighting/SKILL.md',
-      'gm-ui-hud': 'vendor/gamedev/game-ui-ux/SKILL.md',
+      'gm-ui-hud': 'vendor/phaser/scale-and-responsive/SKILL.md',
       'gm-verify': 'vendor/gamedev/threejs-materials-lighting/SKILL.md',
       'gm-set-kaykit': 'vendor/gamedev/threejs-gltf-loading/SKILL.md',
     };

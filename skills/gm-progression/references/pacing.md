@@ -47,6 +47,21 @@ that introduces it.
 - The first failure is cheap: retry in 2 s or less, one input, the cause visible (what hit me, from where).
 - Controls shown are the host's (`gm-input`, preference `controller-layer`); the game names actions, never keys.
 
+### When a player still doesn't get it
+
+Say first which step failed; each has its own fix, and more text is seldom one of them.
+
+| Step | Sign | Fix |
+|---|---|---|
+| find | never looked at the thing | place, light, contrast (`gm-level-design`) |
+| understand | looked, did something else | show the effect once, one idea at a time |
+| do | tried the right thing and failed | timing, reach, input windows (`gm-game-feel`) |
+| interrupted | was doing it when something else came | remove what came |
+
+- If the game refuses a correct action (a dropped press, a collision edge), repair the mechanic. A hint would teach the bug.
+- Check a waiting hint again just before it shows, and drop it when the player has done the thing meanwhile.
+- "Has closed the hint" is not "can do it". Count the first use without help.
+
 ## Tension cues and who draws them
 
 Progression decides when pressure rises and falls; other skills render it. Fire cues from the director's state:
@@ -76,6 +91,9 @@ These are starting values to measure against, not targets to assert blindly: a c
 measured value goes in the PR beside the tunable.
 
 ## Sources
+
+- The four steps: ideas from `onboarding` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+  [licence](../../gm-core/references/licenses/gamedev-craft.txt)).
 
 - Michael Booth, "The AI Systems of Left 4 Dead", GDC 2009 (Valve slides);
   `zeljkovranjes/l4d2-director-system-research` on GitHub for the reverse-engineered L4D2 timings.

@@ -15,7 +15,7 @@ windows and boxes.
 | Projectiles vs. player | 60-80 % of the sprite | Grazes miss. |
 | Pickups | 120-150 % pickup radius | Kids' and phone games at the top. |
 
-Debug-draw the boxes in a test-only overlay to check them in stills (never in a published build: gm-editor-tuning).
+Debug-draw the boxes in a test-only overlay to check them in stills (never in a published build: gm-tunables).
 
 ## Health bias and adaptive difficulty
 

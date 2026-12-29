@@ -101,9 +101,9 @@ Rank the moments by how often and how strongly players meet them, the distance t
 top three to five, write at least three directions that differ in kind, not in amount, one of which takes stimuli away.
 Say what each does to its neighbours: a louder hit makes the next one quieter.
 
-Build each as a playable variant behind a scenario or URL knob on the same build (`gm-editor-tuning`), with the current
+Build each as a playable variant behind a scenario or URL knob on the same build (`gm-tunables`), with the current
 version as one of the variants. Load the skill of what you touch: `gm-game-feel`, `gm-audio`, `gm-vfx`,
-`gm-sprite-animation`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-controls`, `gm-performance`. Agents who edit the
+`gm-sprite-animation`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-input`, `gm-performance`. Agents who edit the
 same files share one worker.
 
 ### 4. Compare by playing

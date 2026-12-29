@@ -291,7 +291,7 @@ describe('gm skills config', () => {
         '      "role:assets": [gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop]',
         '      "role:gameplay": [gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest]',
         '      "role:setting": [gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock]',
-        '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa]',
+        '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-tunables, gm-verify, gm-qa]',
       ]),
     );
   });

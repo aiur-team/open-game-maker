@@ -50,7 +50,7 @@ export const manifest: GameManifest = {
   tools: ['select', 'place'],
   gizmos: { platform: ['translate'] },
   grid: { size: 16, units: 'px' },
-  /* Play and chat, until the game declares what can be edited (gm-editor-tuning). */
+  /* Play and chat, until the game declares what can be edited (gm-tunables). */
   editorCategories: [],
   saves: true,
   controls,

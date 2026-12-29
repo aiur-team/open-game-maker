@@ -11,7 +11,7 @@ const FIXTURES = fileURLToPath(new URL('./fixtures/cards/', import.meta.url));
 function pack(): string {
   const root = tempDir('gm-pattern-pack-');
   for (const name of ['jump-buffer-coyote.md', 'deadzone-camera.md']) {
-    const target = join(root, 'gm-genre-platformer/references/cards', name);
+    const target = join(root, 'gm-game-feel/references/cards', name);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, readFileSync(join(FIXTURES, name)));
   }

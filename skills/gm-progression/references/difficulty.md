@@ -21,12 +21,12 @@ Games*, 2007). Players differ, so the curve needs a slope, a dial and a safety n
 | Genre | Dials, gentlest first |
 |---|---|
 | Falling-block or match puzzle | preview count, gravity speed, garbage rate, opponent CPU speed |
-| Platformer | checkpoint spacing, gap size against measured jump reach (`gm-genre-platformer`), Hazard count |
+| Platformer | checkpoint spacing, gap size against measured jump reach (`gm-level-design` [jump reach](../../gm-level-design/references/jump-reach.md)), Hazard count |
 | Horde survivor | wave budget, spawn ring distance, elite share, pickup radius |
 | Action combat | enemy wind-up, attack tokens, damage (`gm-combat`) |
 | Racing or party | catch-up items by distance from the leader |
 
-Expose the dial the creator would recognise as one control (`gm-editor-tuning`) and keep the rest internal.
+Expose the dial the creator would recognise as one control (`gm-tunables`) and keep the rest internal.
 
 ## Safety nets
 

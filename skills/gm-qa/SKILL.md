@@ -98,6 +98,12 @@ private and outside the repository. This run does not test the deployed build or
 A milestone gate (`qa/gate`) fails without a `gm look sheet` per approved screen for the build under test; capture
 the signed-in app with `gm run --frame app` (storage state from `ops/bin/ogm-qa-signin` on the host).
 
+## Old saves on a new build
+
+Before publishing a build that changes `saveSchema`, load copies of real saves from every version that `migratesFrom` still
+accepts: an early one, a late one, one from the middle of a run. Close the game during the upgrade and load again; load the same save twice. Each
+time progress, currency and unlocks are all there (idea from `shipping` in ndragun92/gamedev-craft, MIT).
+
 ## Journeys
 
 A journey is JSON in `games/<name>/qa/journeys/`. It follows a path of edges in the game's flow diagram

@@ -1,4 +1,4 @@
 {
   "name": "baseline",
-  "excludeSkills": ["gm-genre-*"]
+  "excludeSkills": ["gm-game-feel"]
 }

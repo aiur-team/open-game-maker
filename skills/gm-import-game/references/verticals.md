@@ -49,8 +49,8 @@ source is our house rule: miss it only with a reason in the hand-back.
 
 ## Controls (`controls`)
 
-- **Load** `gm-controls` (it owns the layout: one home layout, the standard diamond before any other arrangement) and
-  `gm-input`. **Read** the plan's
+- **Load** `gm-input` with [choose the layout](../../gm-input/references/choose-layout.md) (one home layout, the standard
+  diamond before any other arrangement). **Read** the plan's
   answer 4 and the [adapter guide](../../gm-input/references/external-game-adapter.md).
 - **Answer:** Which actions does the player need on each screen? Which of the original's keys are only shortcuts? What does
   a tap on the picture do? What did the original do with the mouse?
@@ -168,7 +168,7 @@ source is our house rule: miss it only with a reason in the hand-back.
 
 ## The editor (`editor`)
 
-- **Load** `gm-editor-tuning`. **Read** the [editor contract](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/editor-contract.md)
+- **Load** `gm-tunables`. **Read** the [editor contract](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/editor-contract.md)
   and, for LÖVE, "LÖVE games" in `packages/sdk/README.md`. Ask first what the author allows (`author`).
 - **Answer:** Which five to ten values would a player change first (speed, lives, number of enemies, length of a round)? What
   must stay as the author made it?

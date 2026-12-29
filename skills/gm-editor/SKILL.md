@@ -32,15 +32,15 @@ Write one workpad line: `Request: <row> — <the creator's words>`. Then load th
 | a screen, HUD, menu or title looks wrong; a new screen | `gm-design-loop`, `gm-ui-hud` (OGM app chrome: `gm-glass`) | mock → prototype → implement |
 | a scene, setting, level, map or town | `gm-level-design`, `gm-map-inspiration`, `gm-assets`, `gm-design-loop` | mock → prototype → implement |
 | swap or vary an asset, sprite or model | `gm-assets`, `gm-asset-variants`; then `gm-sprite-animation` / `gm-pixel-art` or `gm-3d` | a lineup; the ladder only if the look changes |
-| "feels floaty", "hits feel weak", controls | `gm-game-feel`, `gm-input` (fights: `gm-combat`), `gm-editor-tuning` | playable variants |
+| "feels floaty", "hits feel weak", controls | `gm-game-feel`, `gm-input` (fights: `gm-combat`), `gm-tunables` | playable variants |
 | rules, waves, economy, difficulty, onboarding | `gm-progression` (fights: `gm-combat`) | a playable round |
 | music, sound, voice | `gm-audio`, `gm-voiceover` | a sample round |
 | an effect or lighting | `gm-vfx`, `gm-hd2d`, `gm-performance` | a look round in the game |
 | "it's broken", "doesn't work on my phone" | `gm-repair`, `gm-qa` | the fix, proven |
 | a saved lighting panel or map-maker scene | `gm-hd2d` (creator's lighting panel) / `gm-set-<set>` (`gm scene pull`, `gm scene push`) | none: write it exactly |
-| "I want to change this myself", what the editor offers | `gm-editor-tuning` ([editor categories](../gm-editor-tuning/references/editor-categories.md)) | it works in the editor |
+| "I want to change this myself", what the editor offers | `gm-tunables` ([editor categories](../gm-tunables/references/editor-categories.md)) | it works in the editor |
 | multiplayer | `gm-multiplayer-ready` | a multi-client round |
-| a platformer's movement | `gm-genre-platformer` | playable variants |
+| a platformer's movement | `gm-game-feel` ([platformer](../gm-game-feel/references/platformer.md)) | playable variants |
 
 A request that spans two rows loads both. Only the look rows climb the mock ladder; for the others the ticket's
 `phase:mock` label is the intake default, not a request for image mocks: note the class in the workpad, skip the mock

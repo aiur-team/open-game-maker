@@ -39,6 +39,13 @@ pitch ladders, combo layers, low-health heartbeat) and what the SDK can and cann
   [feedback HUD](../../gm-ui-hud/references/feedback-hud.md). Never a full-screen red flash.
 - Damage never steals control for longer than the hurt state; cut close-ups that repeat.
 
+## Alarms and many hits at once
+
+- An alarm (low health, heat, last seconds) has two limits: on at 20 or less, off at 25 or more. With health 26, 20, 22, 19,
+  25 it is off, on, on, on, off. One limit makes it flicker. The sound plays on the way in, once.
+- Several hits in one tick make one bundle, at the highest tier, but the number shows the full loss. Otherwise the player
+  sees a small hit and has lost half their health.
+
 ## Too much
 
 Signs: shake on routine actions, hit-stop on every frame of a multi-hit, flashes stacking, feedback that blocks
@@ -56,4 +63,7 @@ input. Fix by lowering the event's tier before lowering the tier's numbers.
   the feedback menu, permanence, sound layers.
 - Steve Swink, *Game Feel* (2008): response within about 100 ms.
 - WCAG 2.3.1 three flashes or below; Xbox Accessibility Guideline 118 (photosensitivity).
-- The tier ladder and per-tier counts follow `vendor/gamedev/game-feel/references/feedback-recipes.md` (Apache-2.0).
+- The tier ladder, the per-tier counts and the easing names in camera-and-motion.md follow `game-feel` in
+  gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0, Copyright 2026 Abhishek Barali; licence and list of changes in `vendor/gamedev/`).
+- Alarms and grouped hits: ideas from `feedback` in
+  ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun; [licence](../../gm-core/references/licenses/gamedev-craft.txt)).

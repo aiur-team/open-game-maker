@@ -86,7 +86,7 @@ crowd rules: [encounters](references/encounters.md). Controls are host-drawn: de
 ## Tunables and the editor
 
 All frame data, windows, damage and AI timings live in `src/tunables.ts` and become one editor panel per system
-(gm-editor-tuning). Store seconds or frames consistently and label units. One working example: Open-Games
+(gm-tunables). Store seconds or frames consistently and label units. One working example: Open-Games
 `games/dusk-helm/src/tunables.ts` and `features/arena/tuning.ts` (its tuned values are in `docs/dusk-helm/CONTEXT.md`).
 
 ## Verify by frames

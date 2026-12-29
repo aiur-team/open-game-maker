@@ -126,7 +126,8 @@ through `gpu-run` with the game guard. Detail: [host renders](references/host-re
 | mixer, crossfades, cloning skinned models | `vendor/threejs/threejs-animation/SKILL.md` |
 | lights and colour space | `vendor/threejs/threejs-lighting/SKILL.md`, `vendor/gamedev/threejs-materials-lighting/SKILL.md` |
 | materials and textures | `vendor/threejs/threejs-materials/SKILL.md`, `vendor/threejs/threejs-textures/SKILL.md` |
-| scene, renderer, loop; cameras | `vendor/gamedev/threejs-scene-setup/SKILL.md`, `vendor/gamedev/camera-systems/SKILL.md` |
+| scene, renderer, loop | `vendor/gamedev/threejs-scene-setup/SKILL.md` |
+| cameras | `gm-game-feel/references/camera-3d.md` |
 | instancing, LOD switching, draw calls | `vendor/threejs/threejs-performance/SKILL.md` |
 
 ## Worked example
