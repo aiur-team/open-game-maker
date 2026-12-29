@@ -3,6 +3,9 @@ import type { ChannelSpec } from './channels.js';
 /** The version of this interface. Players whose versions differ do not get into one room. */
 export const MULTIPLAYER_VERSION = 1;
 
+/** The live room's step rate. A manifest declares its rate, but no other is allowed until the room can run one. */
+const STEPS_PER_SECOND = 60;
+
 /** Channel names that start with this belong to the module. */
 export const MODULE_CHANNEL_PREFIX = '$';
 
@@ -55,7 +58,7 @@ export function manifestProblems(manifest: MultiplayerManifest): string[] {
   need(manifest.version === MULTIPLAYER_VERSION, `version must be ${MULTIPLAYER_VERSION}`);
   need(whole(seats.min, 1, seats.max), 'seats.min must be a whole number from 1 to seats.max');
   need(whole(seats.max, 1, 8), 'seats.max must be a whole number from 1 to 8');
-  need(whole(play.stepsPerSecond, 1, 120), 'play.stepsPerSecond must be a whole number from 1 to 120');
+  need(play.stepsPerSecond === STEPS_PER_SECOND, `play.stepsPerSecond must be ${STEPS_PER_SECOND}`);
   need(manifest.holdSeatSeconds > 0, 'holdSeatSeconds must be above 0');
   if (play.way === 'shared-steps') {
     need(whole(play.inputDelaySteps, 0, 30), 'play.inputDelaySteps must be a whole number from 0 to 30');

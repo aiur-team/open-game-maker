@@ -1,17 +1,20 @@
 # One multiplayer module for all games
 
-Steps 1 and 2 of #4142: what exists, and the interface it should become. Read at main `bcaa6339`, December 25, 2026. Nothing
-in this document changes how live rooms behave.
+Steps 1 and 2 of #4142: what exists, and the interface it should become. First read at main
+`bcaa6339`, December 25, 2026; every file and line was checked again at `3b3c00eb`, December 29. Nothing in this document
+changes how live rooms behave.
 
 ## The short version
 
-**Today** one game, Blobs, plays online, and it works. Most of what makes it work was written for every game: invitations,
-seats, ready and start, pause for everybody, coming back to the same seat. No rule and no `if` in the room is about Blobs;
+**Today** Blobs plays online, and it works. Since December 28 an imported LÖVE game can use the rooms too, through a small
+interface of its own. Most of what makes Blobs work was written for every game:
+invitations, seats, ready and start, pause for everybody, coming back to the same seat. No rule and no `if` in the room is about Blobs;
 its name appears once, in a comment.
 
 **The problem** is that the live path was only ever proven with one kind of game. In a puzzle, little is sent and every
 device can work out the whole match by itself. In an action game, positions change all the time and one device has to say
 what is true. An older path for that exists, but there the creator always leads, and when the creator leaves, the room ends.
+The LÖVE path does not end there, but it leaves the choice of the leader, lost messages and smoothing to each game.
 
 **The plan** is three layers. Each knows only the one below it.
 
@@ -32,10 +35,11 @@ what is true. An older path for that exists, but there the creator always leads,
 and _newest wins_ for things that are out of date a moment later (positions). An old position is thrown away, never waited
 for.
 
-**What a player will notice:** nothing at first. Blobs moves onto the module without a visible change. After that, a second
-kind of game can go online, and every fix helps all games.
+**What a player will notice:** nothing at first. Blobs moves onto the module without a visible change. After that, action
+games get smooth movement and a new leader from the module, and every fix helps all games.
 
-**What needs a decision:** see [Open decisions](#open-decisions). Each has a recommendation; none blocks the next step.
+**What was decided, and what is still open:** see [Decisions](#decisions). Eight are decided. Five change what players see and
+wait for the creator on #4142, each with a recommendation; none blocks the next step.
 
 ---
 
@@ -49,12 +53,12 @@ leads. _One game_ means it is shaped by one game.
 | Part                                                       | Where                                                                          | Verdict                                                                      |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | Invitation token: make and check                           | `packages/room-protocol/src/grant.ts`                                          | General                                                                      |
-| Sending limits per kind of message                         | `packages/room-protocol/src/rate.ts`, `services/rooms/src/rate-limits.ts:4-33` | General mechanism; the kinds are fixed message names, not channels of a game |
+| Sending limits per kind of message                         | `packages/room-protocol/src/rate.ts`, `services/rooms/src/rate-limits.ts:4-36` | General mechanism; the kinds are fixed message names, not channels of a game |
 | Checks of input and design messages                        | `packages/room-protocol/src/validate.ts`, `presence.ts`                        | Editor, not multiplayer play                                                 |
-| Seat, start, pause and resume messages                     | `packages/contracts/src/net.ts:77-87`, `:178-188`, `:223-289`                  | General                                                                      |
-| Input, state, checksum, timing and recovery messages       | `packages/contracts/src/net.ts:92-168`                                         | One way: shared steps                                                        |
-| Older `input`, `snapshot`, `event` messages                | `services/rooms/src/game-room.ts:389-401`                                      | One way: one leads, with the creator's page as the leader                    |
-| Manifest: `net`, `maxPlayers`, `minPlayers`, `lobbyInGame` | `packages/contracts/src/net.ts:36-56`                                          | General, but no channels and no limits of a game's own                       |
+| Seat, start, pause, resume and away-vote messages                     | `packages/contracts/src/net.ts:79-89`, `:180-190`, `:225-300`                  | General                                                                      |
+| Input, state, checksum, timing and recovery messages       | `packages/contracts/src/net.ts:94-170`                                         | One way: shared steps                                                        |
+| Older `input`, `snapshot`, `event` messages                | `services/rooms/src/game-room.ts:403-415`                                      | One way: one leads, with the creator's page as the leader                    |
+| Manifest: `net`, `maxPlayers`, `minPlayers`, `lobbyInGame` | `packages/contracts/src/net.ts:36-58`                                          | General, `whenPlayerAway` included, but no channels and no limits of a game's own                       |
 | Size and rate limits                                       | `packages/contracts/src/room.ts:18-65`                                         | General mechanism; the numbers fit small states (state 8 KB, 10 a second)    |
 | Step rate of 60 a second                                   | `packages/contracts/src/room.ts:68`                                            | General, but a constant and not a declaration                                |
 | Transport with the channels `input`, `state`, `event`      | `packages/contracts/src/transport.ts:13`, `:39-47`                             | General. The nearest thing to the target channels                            |
@@ -63,23 +67,25 @@ leads. _One game_ means it is shaped by one game.
 
 | Part                                                   | Where                                                                                | Verdict                                                                                             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Joining, refusals, matching builds                     | `services/rooms/src/game-room.ts:156-205`                                            | General                                                                                             |
-| Seat table, teams, who leads ("primary")               | `services/rooms/src/seats.ts:14-51`                                                  | General. The lowest connected seat leads                                                            |
-| Ready, start, common start time, seed                  | `game-room.ts:972-1020`, `services/rooms/src/epoch.ts:19-48`                         | General                                                                                             |
+| Joining, refusals, matching builds                     | `services/rooms/src/game-room.ts:164-213`                                            | General                                                                                             |
+| Seat table, teams, who leads ("primary")               | `services/rooms/src/seats.ts:15-30`, `:73-79`                                                  | General. The lowest connected seat leads                                                            |
+| Ready, start, common start time, seed                  | `game-room.ts:1006-1054`, `services/rooms/src/epoch.ts:19-48`                         | General                                                                                             |
 | The match's step from the clock, frozen in a pause     | `epoch.ts:29-42`                                                                     | General                                                                                             |
-| Who gets a message (all, one seat, a team, the leader) | `services/rooms/src/routing.ts:43-98`, `game-room.ts:1090-1111`                      | General. The room never reads the content                                                           |
+| Who gets a message (all, one seat, a team, the leader) | `services/rooms/src/routing.ts:43-98`, `game-room.ts:1125-1146`                      | General. The room never reads the content                                                           |
 | The sender's seat is stamped by the room               | `services/rooms/src/messages.ts:4-15`                                                | General                                                                                             |
-| Waiting for a lost player, then giving the seat up     | `game-room.ts:602-653`, `:941-961`; times in `services/rooms/src/lifecycle.ts:19-52` | General                                                                                             |
-| The same place again in the next match                 | `services/rooms/src/kept-seats.ts:18-113`                                            | General, but it asks "shared steps?" (`:25`, `game-room.ts:236`)                                    |
-| A new leader when a seat is given up                   | `game-room.ts:964-970`                                                               | General, but only by seat. Nothing hands a state over                                               |
-| Pause for everybody at a common step                   | `game-room.ts:695-927`                                                               | One way: the common stop is for shared steps only (`:741`); otherwise the clock just stops          |
-| No pause in the lobby                                  | `game-room.ts:680-682`                                                               | One way: shared steps only                                                                          |
-| A connected player whose game is silent counts as gone | `services/rooms/src/silent-seats.ts`, `game-room.ts:1175`                            | One way: works only where every player always sends                                                 |
+| Waiting for a lost player, then giving the seat up     | `game-room.ts:622-651`, `:972-995`; times in `services/rooms/src/lifecycle.ts:19-52` | General. Where somebody who is there can vote, no clock gives the seat up (next row)                                                                                             |
+| The others vote to go on without a missing player | `services/rooms/src/away-vote.ts:17-98`, `game-room.ts:653-666` | General. From 10 seconds on, and only when everybody who is there wants to |
+| A match that goes on while a player is away | `game-room.ts:632`, `:700`; set by `net.whenPlayerAway: 'play-on'` | General. The room then takes no pause from anybody |
+| The same place again in the next match                 | `services/rooms/src/kept-seats.ts:18-113`                                            | General, but it asks "shared steps?" (`:25`, `game-room.ts:245`)                                    |
+| A new leader when a seat is given up                   | `game-room.ts:998-1004`                                                               | General, but only by seat. Nothing hands a state over                                               |
+| Pause for everybody at a common step                   | `game-room.ts:699-959`                                                               | One way: the common stop is for shared steps only, and only while every seat is connected (`:751`); otherwise the clock just stops          |
+| No pause in the lobby                                  | `game-room.ts:684-686`                                                               | One way: shared steps only                                                                          |
+| A connected player whose game is silent counts as gone | `services/rooms/src/silent-seats.ts`, `game-room.ts:1189`                            | One way: works only where every player always sends                                                 |
 | Nobody new during a match                              | `kept-seats.ts:32-34`                                                                | One way: right for shared steps, too strict for one leads                                           |
-| When the creator leaves an older room, it ends         | `game-room.ts:324-329`                                                               | One way: this is what one leads has today                                                           |
-| A page that comes back first sees only its own seat    | `kept-seats.ts:119-122`, `game-room.ts:556-560`                                      | Close to one game: it exists because a game's lobby sends its choices again when somebody sits down |
-| Pause for builds older than the common stop            | `game-room.ts:764-778`                                                               | One game: only already published builds need it. The one place that names Blobs (`:760`)            |
-| Editor: design changes, drafts, presence, phases       | `game-room.ts:402-456`                                                               | Not multiplayer play. Stays out of the module                                                       |
+| When the creator leaves an older room, it ends         | `game-room.ts:333-338`                                                               | One way: a room of protocol 1. In one of protocol 2 the lead goes to another seat instead                                                           |
+| A page that comes back first sees only its own seat    | `kept-seats.ts:119-122`, `game-room.ts:564-568`                                      | Close to one game: it exists because a game's lobby sends its choices again when somebody sits down |
+| Pause for builds older than the common stop            | `game-room.ts:774-788`                                                               | One game: only already published builds need it. The one place that names Blobs (`:770`)            |
+| Editor: design changes, drafts, presence, phases       | `game-room.ts:416-470`                                                               | Not multiplayer play. Stays out of the module                                                       |
 
 ### Host and web app
 
@@ -87,9 +93,11 @@ leads. _One game_ means it is shaped by one game.
 | ----------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
 | Messages between page and game                                    | `packages/host/src/bridge-inbound.ts:16-47`                       | General: only checks and passes on `net.*`                    |
 | Room messages to game messages and back                           | `apps/web/src/net/bridge-forwarding.ts:80-205`                    | General, but a list of names: every new message needs an edit |
-| Connecting, coming back, new invitation after a failure           | `apps/web/src/net/room-client.ts:62`, `:351-374`                  | General                                                       |
+| Connecting, coming back, new invitation after a failure           | `apps/web/src/net/room-client.ts:63`, `:325-352`                  | General                                                       |
 | A match that ended while the page was away                        | `apps/web/src/net/missed-end.ts`                                  | General                                                       |
-| Direct connection between two browsers, with the room as fallback | `apps/web/src/net/transport/`, `apps/web/src/net/index.ts:79-101` | General. Used only where a signalling path is given to it     |
+| Who paused, who is missing, the vote | `apps/web/src/net/match-pause.ts:6-82` | General. The game hears nothing of the vote |
+| Naming the player a match waits for | `apps/web/src/net/match-waiting.ts:10-22` | One way: the game's page reports the seats whose input is late (`net.waiting`) |
+| Direct connection between two browsers, with the room as fallback | `apps/web/src/net/transport/`, `apps/web/src/net/index.ts:80-102` | General. Used only where a signalling path is given to it     |
 
 The host package itself has no multiplayer logic. The issue lists it as part of the module; in fact that part lives in the web app.
 
@@ -97,14 +105,17 @@ The host package itself has no multiplayer logic. The issue lists it as part of 
 
 | Part                                                       | Where                                                           | Verdict                                                          |
 | ---------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `gm.net`: seats, role, start, events, rooms                | `packages/sdk/src/net/index.ts:31-76`, `match-requests.ts`      | General                                                          |
-| Choice of the way to play                                  | `packages/sdk/src/net/mode.ts`                                  | General. `rollback` is declared but refused (`index.ts:141-143`) |
-| Shared steps: input ahead of time, waiting, pace, recovery | `packages/sdk/src/net/modes/per-seat.ts:45-298`, `foundations/` | One way: shared steps. Nothing in it is about Blobs              |
+| `gm.net`: seats, role, start, events, rooms                | `packages/sdk/src/net/index.ts:32-77`, `match-requests.ts`      | General                                                          |
+| Choice of the way to play                                  | `packages/sdk/src/net/mode.ts`                                  | General. `rollback` is declared but refused (`index.ts:142-144`) |
+| Shared steps: input ahead of time, waiting, pace, recovery | `packages/sdk/src/net/modes/per-seat.ts:45-297`, `foundations/` | One way: shared steps. Nothing in it is about Blobs              |
+| Shared steps: catching up between two pieces | `foundations/piece-gap.ts:18-52`, `match-requests.ts:17-23` | One way. General in form, but a game has to say when its gaps are (`gm.net.between`) |
 | Checksum and copy of the whole match                       | `foundations/checksum.ts`, `foundations/resync.ts:35-51`        | One way: shared steps                                            |
 | Room clock, start gate, seeded random numbers              | `foundations/clock-sync.ts`, `foundations/streams.ts`           | General                                                          |
-| Hiding what a player must not see                          | `packages/sdk/src/net/visibility.ts`                            | General idea, built for shared steps only (`index.ts:147-151`)   |
+| Hiding what a player must not see                          | `packages/sdk/src/net/visibility.ts`                            | General idea, built for shared steps only (`index.ts:148-152`)   |
 | One leads: snapshots from the leader                       | `packages/sdk/src/net/host.ts:40-50`                            | One way. 20 a second, fixed; the whole state each time           |
 | One leads: smoothing                                       | `packages/sdk/src/net/peer.ts:85-133`                           | One way, and it expects a shape: `state.entities[id].p` and `.r` |
+| Rooms for an imported LÖVE game | `packages/sdk/src/shim-emscripten/love/online.ts:71-148`, `ogm-boot/online.lua` | General for LÖVE. It carries messages; the game itself decides who leads and what is sent |
+| An imported engine keeps the SDK's own ways off | `packages/sdk/src/net/engine-owned.ts:7-23` | General |
 | Prediction of one's own player                             | –                                                               | Missing                                                          |
 | Hand-over of the state to a new leader                     | –                                                               | Missing                                                          |
 | Statistics                                                 | `packages/sdk/src/net/diagnostics.ts`                           | General; names follow shared steps                               |
@@ -194,6 +205,18 @@ The rules added after the first Godot test, against what live rooms do today. Pu
 | `refuseNewcomers`      | Shared steps let nobody new into a match; the older way always does (`kept-seats.ts`)               | Nobody asks for it, so the room does what it does today                                                                |
 | A break costs messages | True today: coming back is a new join, and nothing is sent again                                    | Nothing changes                                                                                                        |
 
+### What the live room gained since, and step 3 must keep
+
+These came to main after the interface was written. Players can notice each of them, so a move without a visible change
+includes them.
+
+| Live today | In the interface |
+| --- | --- |
+| While somebody who is there can vote, a missing player's seat is not given up by a clock. From 10 seconds on the others can go on without them, once all of them want to (`away-vote.ts`) | `holdSeatSeconds` is a fixed time. For Blobs it may only count while nobody can vote. The vote itself stays between the room and the app; a game sees `away`, then `given-up` |
+| A game says when nothing moves, and the match catches up there (`gm.net.between`) | Missing. `SharedStepsGame` needs such a call before step 3 |
+| The app names the player whose input is late, also one who is connected (`net.waiting`) | The module runs the steps, so it knows and tells the app. A game needs nothing |
+| `net.whenPlayerAway: 'play-on'` | `play.whenPlayerAway`, for one leads. Shared steps always wait |
+
 ### From today's names
 
 | Today                                | Target                                                            |
@@ -203,6 +226,7 @@ The rules added after the first Godot test, against what live rooms do today. Pu
 | `maxSeats`, `minPlayers`             | `seats.max`, `seats.min`                                          |
 | `inputDelayTicks`                    | `play.inputDelaySteps`                                            |
 | `seatStateHz`                        | Not needed: with shared steps, state is only a repair             |
+| `whenPlayerAway`; absent means `pause` | `play.whenPlayerAway`, always written out |
 | `spectators: 'on'`                   | `lateJoin: 'watch'`                                               |
 | `capture`, `restore`, `digest`       | `save`, `load`, `digest`                                          |
 | `snapshot`, `applySnapshot`          | `snapshot`, `show` with two snapshots and the amount between them |
@@ -241,8 +265,23 @@ version** before the shim is built.
 
 ### LÖVE: ENet and UDP
 
-A browser page cannot open a UDP socket, so the shim replaces the two Lua modules `enet` and `socket`. The game's own code
-stays as it is.
+**What exists since December 28:** `love.ogm.online` ([shim-love.md](../../reference/shim-love.md#playing-online)). A game that
+is patched to call it gets the room, ready, start and end, and text messages to one seat or to all others. It is a smaller
+`Session`, and the module can later sit behind it:
+
+| `love.ogm.online` | `Session` |
+| --- | --- |
+| `room.seat`, `room.seats` | `mySeat`, and the `seats` that are `here` |
+| `room.first` | `leader`. Today it only says who may start and end a match |
+| `room.match`, `room.seed` | `match.id`, `match.seed` |
+| `room.missed` goes up | A second `start` of the same match, or a queue that was thrown away |
+| `room.beats` | `connection` |
+| `send(text, seat)` | `send` on one `reliable-ordered` channel: at most 16 KB, 30 a second for all receivers together. Beyond that the room drops it without a word |
+| `ready`, `start`, `finish`, `leave` | `setReady`, `requestStart`, `requestEnd`, `leave` |
+| Not there | `newest-wins`, `gameOpened`, `refuseNewcomers`, the clock |
+
+**For a game whose code stays as it is,** the shim of step 5 replaces the two Lua modules `enet` and `socket`, because a
+browser page cannot open a UDP socket.
 
 **`enet`**
 
@@ -276,9 +315,10 @@ stays as it is.
 
 UDP promises no order and no arrival, so a game that uses it already copes with loss.
 
-Two facts for that ticket. Page and engine talk today through a single control file that is read once a frame
-(`packages/sdk/src/shim-emscripten/love/ogm-boot/main.lua:8-22`) and through intercepted `openURL` calls (`guards.lua:60-80`).
-Both are too narrow for many packets a frame; the shim needs a queue in each direction. And threads do not run in this
+Two facts for that ticket. Messages to the game already have a queue: the shim keeps up to 600 and writes them into one file
+when the game asks (`online.ts:80-87`, `:128-143`). From the game, each message is one intercepted `openURL` call
+(`packages/sdk/src/shim-emscripten/love/ogm-boot/guards.lua:60-80`, `online.lua`), and it carries text without NUL. ENet
+packets are bytes, and many a frame, so that direction needs a queue and an encoding. And threads do not run in this
 build ([shim-love.md](../../reference/shim-love.md)), so a game that networks in a thread needs a patch at that seam.
 
 ### Godot 4: `MultiplayerPeerExtension`
@@ -378,23 +418,36 @@ the interface is enough for both ways. Steps 3 and 4 put the real ones behind it
 
 A test in the package fails when the module names a game or asks which game is running.
 
-## Open decisions
+## Decisions
 
-| #   | Question                                                    | Recommendation                                                                                                                                                                                                                                                                                                                                                                                 |
-| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | May the server lead, instead of a player's device?          | **No.** The room does not run game code today, and [the netcode design](../../plans/netcode-platform.md) makes that a rule. The issue leaves it open; it can be added later as another kind of leader                                                                                                                                                                                          |
-| 2   | How long do the others wait for a leader who is away?       | **5 seconds**, then the next one leads. A player who does not lead keeps the seat for 60 seconds as today                                                                                                                                                                                                                                                                                      |
-| 3   | May somebody join a running match with shared steps?        | **Only to watch**, as today. Every device would have to agree on the step from which it waits for the newcomer. The next match has the seat                                                                                                                                                                                                                                                    |
-| 4   | Who becomes the leader?                                     | **The lowest seat that is here**, as today. Choosing the best connection needs measurements first                                                                                                                                                                                                                                                                                              |
-| 5   | What replaces what with _newest wins_?                      | **A key on each message.** Without it, two objects on one channel drop each other's position                                                                                                                                                                                                                                                                                                   |
-| 6   | Where does the module live?                                 | **A new package**, `packages/multiplayer`, with types only for now. The room, the SDK and the web app then move onto it piece by piece                                                                                                                                                                                                                                                         |
-| 7   | How does _newest wins_ travel?                              | **Over the room's WebSocket first, then over a direct WebRTC data channel** with the room as fallback, as [the transport research](https://github.com/its-everdred/open-game-maker/pull/4158) recommends. Reliable messages stay on the room's path, or they lose their one common order. The interface is the same for all. Over a WebSocket, a new position still waits behind a lost packet |
-| 8   | May a leader's game throw a player out?                     | **Not out of the room.** The engine's call ends the talk between the two games: the shim tells the other device, whose game then hears that the server is gone. Sending somebody out of a room stays with the room                                                                                                                                                                             |
-| 9   | Is 32 KB a second for each player the right limit?          | **Measure first.** Blobs with four seats was estimated at about 48 KB a second down and 16 up, uncompressed. Set one limit for each direction, after compression. The rate now counts for each receiver, so only a limit in bytes bounds what a leader sends in total: with an engine that addresses every player, three times one player's share with four seats                              |
-| 10  | Other step rates than 60 a second?                          | **Declare the rate, allow only 60 at first.** The live room has 60 as a constant                                                                                                                                                                                                                                                                                                               |
-| 11  | What about manifests of published builds?                   | **Keep reading `net`** and translate it as in the table above, with today's way of counting the rate                                                                                                                                                                                                                                                                                           |
-| 12  | May somebody watch a game that brings its own network code? | **Not at first.** An engine sends to ids, and a watcher has none. Watching stays for games that fill in `SharedStepsGame` or `OneLeadsGame`                                                                                                                                                                                                                                                    |
-| 13  | Should the module repair a short break without a loss?      | **Not at first; count how often it happens.** Until then a Godot or LÖVE game connects anew after every break. The room would have to keep messages for a missing player. The interface has room for it: such a break would not be reported                                                                                                                                                    |
+The numbers are those of the first version of this document.
+
+### Decided
+
+Engineering, decided on December 29, 2026 as recommended.
+
+| # | Question | Decided |
+| --- | --- | --- |
+| 1 | May the server lead, instead of a player's device? | **No.** The room does not run game code today, and [the netcode design](../../plans/netcode-platform.md) makes that a rule. The issue leaves it open; it can be added later as another kind of leader |
+| 4 | Who becomes the leader? | **The lowest seat that is here**, as today. Choosing the best connection needs measurements first |
+| 5 | What replaces what with _newest wins_? | **A key on each message.** Without it, two objects on one channel drop each other's position |
+| 6 | Where does the module live? | **A new package**, `packages/multiplayer`, with types only for now. The room, the SDK and the web app then move onto it piece by piece |
+| 7 | How does _newest wins_ travel? | **Over the room's WebSocket first, then over a direct WebRTC data channel** with the room as fallback, as [the transport research](../2026-12-25-multiplayer-transports/README.md) recommends. Reliable messages stay on the room's path, or they lose their one common order. The interface is the same for all. Over a WebSocket, a new position still waits behind a lost packet |
+| 9 | Is 32 KB a second for each player the right limit? | **Measure first.** Blobs with four seats was estimated at about 48 KB a second down and 16 up, uncompressed. Set one limit for each direction, after compression. The rate now counts for each receiver, so only a limit in bytes bounds what a leader sends in total: with an engine that addresses every player, three times one player's share with four seats |
+| 10 | Other step rates than 60 a second? | **Declare the rate, allow only 60 at first.** The live room has 60 as a constant. `manifestProblems()` refuses any other |
+| 11 | What about manifests of published builds? | **Keep reading `net`** and translate it as in the table above, with today's way of counting the rate |
+
+### Open: they change what players see
+
+Asked on #4142. Until there is an answer, the recommendation is what the interface and the kit do.
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 2 | How long do the others wait for a leader who is away? | **5 seconds**, then the next one leads. For a player who does not lead nothing changes: 60 seconds, or the others' vote. Today the lead also moves only then |
+| 3 | May somebody join a running match with shared steps? | **Only to watch**, and only where the manifest allows it, as today. Every device would have to agree on the step from which it waits for the newcomer. The next match has the seat |
+| 8 | May a leader's game throw a player out? | **Not out of the room.** The engine's call ends the talk between the two games: the shim tells the other device, whose game then hears that the server is gone. Sending somebody out of a room stays with the room |
+| 12 | May somebody watch a game that brings its own network code? | **Not at first.** An engine sends to ids, and a watcher has none. Watching stays for games that fill in `SharedStepsGame` or `OneLeadsGame` |
+| 13 | Should the module repair a short break without a loss? | **Not at first; count how often it happens.** Until then a Godot or LÖVE game connects anew after every break. The room would have to keep messages for a missing player. The interface has room for it: such a break would not be reported |
 
 ## What is not proven
 

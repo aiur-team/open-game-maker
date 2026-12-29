@@ -82,6 +82,16 @@ it('uses the inputs of the others under a new leader', async () => {
 });
 
 describe('manifestProblems', () => {
+  it('allows only the step rate that the live room has', () => {
+    const atRate = (stepsPerSecond: number): MultiplayerManifest => ({
+      ...paperBoatsManifest,
+      play: { ...paperBoatsManifest.play, stepsPerSecond },
+    });
+    expect(manifestProblems(atRate(60))).toEqual([]);
+    expect(manifestProblems(atRate(30))).toEqual(['play.stepsPerSecond must be 60']);
+    expect(manifestProblems(atRate(120))).toEqual(['play.stepsPerSecond must be 60']);
+  });
+
   it('finds nothing wrong with a good one', () => {
     expect(manifestProblems(paperBoatsManifest)).toEqual([]);
   });
