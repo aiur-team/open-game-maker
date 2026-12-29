@@ -30,7 +30,7 @@ import type {
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 import { apiUrl, frameCdn } from '../../lib/api/origin';
-import { gamepadHudDialog } from '../../lib/input/gamepad';
+import { windowOver } from '../../lib/input/gamepad';
 import { master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
@@ -321,6 +321,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const handlesSystemButtons = () =>
     currentMode === 'play' && current.bridgeState !== 'error' && !options.container.closest('[inert]');
   const handlesGamepadStart = () => handlesSystemButtons() && options.canHandleGamepadStart?.() !== false;
+  const appHasPad = () => options.isHostMenuOpen?.() === true || windowOver(options.container);
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
     signOfLife();
@@ -490,6 +491,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24), and longer on a slow line: a frame that never
       // says hello gets the same minute as a load that reports no progress.
       readyTimeoutMs: LOAD_SILENCE_MS,
+      appHasPad,
       onSystemButton: (button, input) => {
         if (disposed) return;
         if (button === 'pause') pauseKeys?.onStart(input);
@@ -498,11 +500,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           handlesSystemButtons() &&
           current.back?.enabled &&
           options.allowGamepadBack?.() !== false &&
-          !options.isHostMenuOpen?.() &&
-          !gamepadHudDialog()
-        ) {
+          !appHasPad()
+        )
           frame.send('navigation.back', {});
-        }
       },
       onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading, sceneTry) => {
         if (!signOfLife()) return;
