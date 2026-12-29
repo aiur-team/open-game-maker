@@ -57,6 +57,7 @@ export class PlayerSaves {
   private durableFrameRank = 0;
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
+  /** Until a save reaches the cloud again: the notice shows once per stretch of play on another device. */
   private notifiedElsewhere = false;
   private stopWatchingUse?: () => void;
   private manifest?: SaveManifest;
@@ -136,7 +137,7 @@ export class PlayerSaves {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
             pushToast('Saved on this device; waiting to sync');
-          } else if (state === 'saved_cloud') this.notifiedOffline = false;
+          } else if (state === 'saved_cloud') this.notifiedOffline = this.notifiedElsewhere = false;
           else if (state === 'quota') pushToast('Save storage is full');
           else if (state === 'conflict') {
             this.keepsCopies = true;
