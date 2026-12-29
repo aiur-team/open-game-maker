@@ -15,8 +15,9 @@ export function CopyText({
   focus?: boolean;
   children?: ReactNode;
 }) {
-  const [copied, setCopied] = useState(alreadyCopied);
+  const [copied, setCopied] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => setCopied(alreadyCopied), [alreadyCopied]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2000);

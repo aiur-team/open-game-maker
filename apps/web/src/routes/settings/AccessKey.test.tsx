@@ -82,7 +82,7 @@ it('makes a named key in Settings > Agents, copies it, and forgets it once close
   expect(await within(dialog).findByText(KEY)).toBeVisible();
   expect(made).toHaveBeenCalledExactlyOnceWith({ name: 'Night builder' }, 'test-owner');
   expect(copied).toEqual([KEY]);
-  expect(within(dialog).getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await within(dialog).findByRole('button', { name: 'Copied' })).toBeVisible();
   // A tap beside the window must not lose a key that is shown once.
   fireEvent.click(dialog.parentElement!);
   expect(within(dialog).getByText(KEY)).toBeVisible();
@@ -125,6 +125,15 @@ it.each([
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(words);
   create(dialog);
   expect(await within(dialog).findByText(KEY)).toBeVisible();
+});
+
+it('shows the key while the browser still asks whether it may copy', async () => {
+  const write = () => new Promise(() => {});
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { write, writeText } }));
+  const dialog = await openIn('agents');
+  create(dialog);
+  expect(await within(dialog).findByText(KEY)).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Copy' })).toBeVisible();
 });
 
 it('shows the key with a button to copy it when the clipboard refused', async () => {

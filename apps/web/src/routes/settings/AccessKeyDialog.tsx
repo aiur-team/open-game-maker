@@ -57,7 +57,9 @@ export function AccessKeyDialog({ textFor, onClose }: { textFor(key: string): st
     const copied = copyWhenReady(text);
     try {
       const value = await text;
-      setMade({ text: value, copied: await copied });
+      // At once: the browser may still be asking whether the page may copy, and the key exists already.
+      setMade({ text: value, copied: false });
+      void copied.then((done) => done && setMade({ text: value, copied: true }));
       void queryClient.invalidateQueries({ queryKey: agentsQueryKey(userId) });
     } catch (caught) {
       if (needsChatConfirmation(caught)) return setStep('confirm');
