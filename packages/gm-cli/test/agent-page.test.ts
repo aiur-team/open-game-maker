@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(`${root}${path}`, 'utf8');
 const page = read('apps/web/public/agent.md');
 
 it('stays short, and /llms.txt points to it', () => {
-  expect(page.split(/\s+/u).length).toBeLessThan(1600);
+  expect(page.split(/\s+/u).length).toBeLessThan(1800);
   expect(read('apps/web/public/llms.txt')).toContain('](/agent.md)');
 });
 

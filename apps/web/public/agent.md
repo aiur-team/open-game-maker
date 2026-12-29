@@ -50,8 +50,9 @@ gm whoami                  # whom you act for, and their games
 ```
 
 The app is the address you read this page from; if that was GitHub, ask the person for the address of theirs.
-You then have exactly the rights of that person. The sign-in ends after 30 days without use; `gm` then says what to do. `gm logout` ends it for every agent on the computer. If the app
-does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
+You then have exactly the rights of that person. The sign-in ends after 30 days without use; `gm` then says what to do.
+`gm logout` ends it for every agent on the computer. If the app does not let agents sign in yet, go on without. Never ask
+the person for a password, a key or a token.
 
 ### Without gm
 
