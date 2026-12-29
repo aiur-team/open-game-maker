@@ -34,7 +34,7 @@ const ASKS: [ask: string, area: string, roles: string[]][] = [
   ['online is broken', 'play', ['multiplayer']],
   ["doesn't work on my phone", 'check', []],
   ['the walk looks stiff', 'look', ['sprite']],
-  ['the sprite looks blurry or fuzzy', 'look', ['sprite', 'visual']],
+  ['the sprite looks blurry or fuzzy', 'look', ['sprite']],
   ['effects look weak', 'look', ['vfx']],
   ['cellar entrance should always be inside cave opening', 'world', ['setting']],
   [
@@ -44,8 +44,8 @@ const ASKS: [ask: string, area: string, roles: string[]][] = [
   ],
   ['controller buttons on screen should always use icons. not letters', 'play', ['controls', 'ui']],
   ['left side buttons are left and right only', 'play', ['controls']],
-  ['NEW pill moves logo down, don’t do that', 'look', ['visual', 'ui']],
-  ['this is duplicate, we already had a trailer for this game which was better, find it', 'look', ['visual', 'audio']],
+  ['NEW pill moves logo down, don’t do that', 'look', []],
+  ['this is duplicate, we already had a trailer for this game which was better, find it', 'look', []],
   ['i already code our goblin cellar songs', 'sound', ['audio']],
   ['Blobs: block clears get their own sound', 'sound', ['audio']],
   ['find more packs', 'world', ['assets']],
@@ -80,7 +80,7 @@ describe('areas in roles.md', () => {
 
   it('puts every role in one area, and an area loads gm-core only', () => {
     expect(areas.map(({ label }) => label)).toEqual(
-      ['play', 'world', 'look', 'sound', 'plan', 'check'].map((name) => `area:${name}`),
+      ['play', 'world', 'look', 'sound', 'plan', 'check', 'software'].map((name) => `area:${name}`),
     );
     const grouped = areas.flatMap(({ roles }) => roles.map(({ label }) => label));
     expect(grouped.sort()).toEqual(
@@ -88,7 +88,7 @@ describe('areas in roles.md', () => {
         .map(({ label }) => label)
         .sort(),
     );
-    expect(grouped).toHaveLength(18);
+    expect(grouped).toHaveLength(19);
     const { by_label: byLabel } = skillsConfig(readRoles(SKILLS));
     for (const { label } of areas) expect(byLabel[label]).toEqual(['gm-core']);
   });

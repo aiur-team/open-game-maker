@@ -54,7 +54,7 @@
     },
     {
       "kind": "app-ui",
-      "labels": ["build-lane:web", "role:ui"],
+      "labels": ["role:app", "build-lane:web", "role:ui"],
       "match": [
         "app screen",
         "app component",
@@ -83,7 +83,7 @@
     {
       "kind": "concept",
       "labels": ["role:concept"],
-      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick", "thumbnail", "logo"],
+      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick", "thumbnail"],
       "why": "Image mocks go through gm-image-mock's broker with real pack references; gm-design-mock runs the round.",
       "evidence": "Creative-lane mocks must be built from the scene's real pack assets (CLAUDE.md, Kevin 2026-11-21)."
     },
@@ -260,6 +260,70 @@
       ]
     },
     {
+      "kind": "app",
+      "labels": ["role:app"],
+      "match": [
+        "web app",
+        "editor",
+        "chat",
+        "catalogue",
+        "admin page",
+        "admin sees",
+        "usage view",
+        "usage meter",
+        "invite",
+        "invitation",
+        "release notes",
+        "tasks page",
+        "task picture",
+        "coming soon"
+      ],
+      "why": "OGM's own app, not a game: gm-glass holds its library and rules (#4682)."
+    },
+    {
+      "kind": "service",
+      "labels": ["role:service"],
+      "match": [
+        "api",
+        "server",
+        "database",
+        "migration",
+        "endpoint",
+        "backend",
+        "sign-in",
+        "job reservation",
+        "postgres",
+        "railway",
+        "cloudflare",
+        "netlify",
+        "cdn",
+        "r2",
+        "deploy",
+        "production",
+        "hosting"
+      ]
+    },
+    {
+      "kind": "tooling",
+      "labels": ["role:tooling"],
+      "match": [
+        "ci",
+        "cli",
+        "script",
+        "workflow",
+        "pull request",
+        "skill",
+        "lint",
+        "typecheck",
+        "merge queue",
+        "release gate",
+        "aiur",
+        "gm command",
+        "git hook",
+        "ticket"
+      ]
+    },
+    {
       "kind": "any-look",
       "labels": ["area:look"],
       "match": [
@@ -274,6 +338,7 @@
         "palette",
         "background",
         "backdrop",
+        "logo",
         "trailer",
         "glossy",
         "outline",

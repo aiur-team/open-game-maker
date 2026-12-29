@@ -8,6 +8,7 @@ the snapshot could not be fetched and the repository files may not include recen
 For a job with `.gm/context/bundle.json`, run `gm design current --json` before modifying design files to refresh the
 snapshot; if it fails, obtain the current design before making those changes.
 
+{{index}}
 ## Commands
 
 CI (`ci / required`) runs exactly these:
@@ -26,5 +27,6 @@ Run `gm run` to play the game and capture a still. Done means `gm check`, `gm te
   `assets.lock.json` by hand (use `gm assets use`). Change `scenes/` only through `gm scene push`.
 - Open the pull request with `Closes #<issue>` as its first line and a `## Local tests` section listing each command
   you ran and its result.
+- Add one line `Roles: used <roles>; added <roles>; dropped <roles>` (`none` where there are none).
 - Add `## Related work` with `Reused:`, `Overlap:`, and `Verdict:` lines. Name any open PR that this one extends or
   supersedes when both touch the same files.

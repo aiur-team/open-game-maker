@@ -4,6 +4,8 @@ export { derivativeFailures, derivativeSourceIds, rightsEscalate, type Derivativ
 
 export { renderDaemonFiles, sparsePaths, type DaemonFiles, type DaemonFilesContext } from './daemon-files.js';
 export { renderInstanceTemplate, type InstanceTemplate } from './instance.js';
+export type { PinnedManifest } from './core-pin.js';
+export { AGENTS_INDEX, CLAUDE_MD, renderOwnGame, type OwnGame } from './own-game.js';
 export { renderMovedGame, type MovedGame } from './moved-game.js';
 export { DAEMON_LABEL_SUFFIXES, LABELS, isDaemonLabel, STATE_SUFFIXES, type TemplateLabel } from './labels.js';
 export {
@@ -49,6 +51,9 @@ export {
   type SkillAlias,
   type SkillAliases,
 } from './skill-aliases.js';
+export { PreloadError, preloadText, type Preload } from './preload.js';
+export { labelTickets, readTicket, type Gh, type LabelRun } from './ticket-github.js';
+export { missingLabels, UNSURE, type LabelChange, type Ticket } from './ticket-labels.js';
 export { SkillLayerError } from './instance-skills.js';
 export { skillPack, skillPackVersion, type SkillPack } from './skills.js';
 export {

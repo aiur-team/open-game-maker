@@ -22,6 +22,10 @@ export function createFeatureRoleRouter(pack: SkillPack) {
   const oldLabels = aliasFile ? parseLabelAliases(aliasFile.content) : {};
   const roles = rolesFile ? parseRoles(rolesFile.content, aliases) : [];
   const config = skillsConfig(roles, [{ slug: 'feature' }], aliases);
+  // A creator's feature is work on a game; its words ("the script", "a chat line") never make it OGM's own software.
+  const gameLabels = new Set(
+    roles.filter(({ area }) => area !== 'area:software').flatMap(({ label, area }) => [label, area]),
+  );
   const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
   const gameSkills = config.by_label['game:feature']!;
   const phaseSkills = Object.entries(config.by_label)
@@ -53,7 +57,7 @@ export function createFeatureRoleRouter(pack: SkillPack) {
     );
     const labels = named.length
       ? named
-      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => config.by_label[label]);
+      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => gameLabels.has(label));
     const candidates = labels.filter((label) => skillsByRole.has(label));
     // Words or a hint too broad for a role still name the area, where the implementer picks.
     if (!candidates.length) return labels.filter((label) => label.startsWith('area:')).slice(0, 1);

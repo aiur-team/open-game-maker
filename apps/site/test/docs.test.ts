@@ -36,7 +36,8 @@ describe('CLI reference', () => {
   }, 120_000);
 
   it('fails the build when a subcommand help errors, rather than publishing a gap', async () => {
-    const broken: GmRun = async (argv, io) => (argv.length === 1 ? fakeGm({ x: 'y' })(argv, io) : 2);
+    const broken: GmRun = async (argv, io) =>
+      argv.length === 1 || argv[1] === 'studio' ? fakeGm({ x: 'y' })(argv, io) : 2;
     await expect(cliReference(broken)).rejects.toThrow(/gm help x exited 2/);
   });
 });
@@ -92,8 +93,8 @@ it('keeps unquoted skill names intact when adapting role table prose', () => {
   const roles = rolesReference(fileURLToPath(new URL('../../../skills/gm-core/references/roles.md', import.meta.url)));
   expect(roles).toContain('varying assets, and asset adapters');
   expect(roles).toContain('gm-asset-variants');
-  expect(roles.match(/^\*\*`area:/gmu)).toHaveLength(6);
-  expect(roles.match(/^\| `role:/gmu)).toHaveLength(16);
+  expect(roles.match(/^\*\*`area:/gmu)).toHaveLength(7);
+  expect(roles.match(/^\| `role:/gmu)).toHaveLength(19);
   expect(roles).not.toContain('gm-asset-adapter');
 });
 

@@ -12,6 +12,10 @@ The pull request says it in one line of this form, with labels separated by comm
 `Roles: used <roles>; added <roles>; dropped <roles>`. Used is what the work took, added is what of that the ticket did
 not name, dropped is what the ticket named and the work did not need.
 
+A workflow labels a ticket that has no area with what `gm skills label` finds in its title, and leaves labels a person
+set alone. `area:unsure` means nothing matched: the start text then lists every area and role, and the agent picks.
+`gm skills preload --ticket <n>` prints that start text for any agent aiur does not start.
+
 aiur inlines the skills of each label at the start (`agent.skills.by_label`): an area gives gm-core, and `gm context`
 adds the area's short list to it; a role gives its mandatory skills. Nothing is inherited or merged.
 
@@ -78,6 +82,16 @@ Often with: `role:controls`, `role:multiplayer`, `role:ui`, `role:vfx`
 | Label | Work | Mandatory skills |
 |---|---|---|
 | `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
+
+### area:software
+
+Often with: `role:ui`, `role:qa`, `role:multiplayer`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
+| `role:app` | the web app: its screens, editor, chat, settings and studio pages | gm-core, gm-glass, gm-design-implement |
+| `role:service` | the API, rooms server, database, jobs, sign-in and hosting | gm-core, gm-research, gm-qa |
+| `role:tooling` | the gm CLI, CI, scripts, checks and skills | gm-core, gm-research |
 
 ## Every role
 

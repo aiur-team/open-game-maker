@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { areaText } from '@ogm/game-repo-template';
+import { areaText, UNSURE } from '@ogm/game-repo-template';
 
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
@@ -305,9 +305,10 @@ async function collect(
         'In the PR, add `## UI review` with an `Impeccable:` critique line. For an approved design, also add `Design:` with its committed export path. `gm work pr-check` checks this evidence and the game UI library.',
       ]
     : [];
-  const areas = areasFor(ctx.cwd, ctx.skillsDir).filter(({ label }) => target.labels.includes(label));
+  const unsure = target.labels.includes(UNSURE);
+  const areas = areasFor(ctx.cwd, ctx.skillsDir).filter(({ label }) => unsure || target.labels.includes(label));
   const related = renderRelated(target.number, items);
-  const more = [...(library ? [renderUiLibrary(library)] : []), uiReview, ...areas.map(areaText)]
+  const more = [...(library ? [renderUiLibrary(library)] : []), uiReview, ...areas.map((area) => areaText(area))]
     .filter((block) => block.length > 0)
     .flatMap((block, index) => (index > 0 ? ['', ...block] : block));
   if (skill !== null) {

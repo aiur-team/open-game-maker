@@ -1,7 +1,17 @@
 # `gm` command reference
 
-`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the installed command
-list and `gm help <command>` for flags.
+`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the commands a
+developer uses, `gm help studio` for the rest, and `gm help <command>` for flags.
+
+## Start a game on your own machine
+
+```text
+gm start [<folder>] [--engine 3d|2d|multiplayer]
+```
+
+For a developer without a studio. It needs the [released `gm`](../ops/core-packages.md#the-install-file-works-before-npm-does),
+which carries the packages a game installs. It makes the game as a repository of its own, or opens the one that is there,
+installs the skills and prints the next steps. `gm help` lists what such a developer uses; `gm help studio` lists the rest.
 
 ## Initialize an instance repository
 
@@ -22,7 +32,7 @@ gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id> [--
 
 Run the command inside an initialized instance repository. It creates `games/<slug>/`, gives the game a unique
 `@game/<slug>` workspace package name, copies the scaffold-only engine template, records the creation choices in
-`gm.lock.json` and writes `AGENTS.md`. Skills are supplied by the platform to workers. It does not install
+`gm.lock.json` and writes `AGENTS.md` and a `CLAUDE.md` that imports it. Skills are supplied by the platform to workers. It does not install
 packages or add game entities. Install afterward from the instance repository with `pnpm install --offline`; that
 refreshes the instance `pnpm-lock.yaml`, so commit the result because CI installs with `--frozen-lockfile`.
 
@@ -887,6 +897,8 @@ gm skills show <name>
 gm skills role <role or area>
 gm skills config
 gm skills route <ask text…>
+gm skills label (--ticket <number> [--removed <label>] | --sweep) [--apply]
+gm skills preload (--ticket <number> | --labels <a,b>) [--max-bytes <n>]
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
@@ -936,6 +948,20 @@ supplied and otherwise reads the title and the individual ticket's acceptance te
 when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
 preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
 limit.
+
+`label` gives a ticket the area it is missing and the roles its title names, with the same routing as `route`. Only when
+the title matches nothing, the body is read; it needs three words of one kind and gives the area alone. A ticket that has
+an area keeps its labels; one with only a role gets that role's area. No match gives `area:unsure`; an automatic failure
+report gives `area:check role:qa`. `--sweep` goes over the open tickets. Nothing is written without `--apply`. The
+workflow `ticket-roles.yml` runs it on every new or edited ticket, here and in a games repository.
+
+`preload` prints what an agent starts with: a first line with each included skill and the digest of its text, `gm-core`,
+the skills of the ticket's labels (the ones aiur inlines), the other roles of the area, and how to find more. A skill
+that does not fit `--max-bytes` (default: aiur's limit) is named with its file, to read first. An unknown label or a
+ticket without an area or role exits 1. In this repository a `UserPromptSubmit` hook (`scripts/roles/preload-hook.mjs`)
+gives the same text, at most 10,000 bytes of it, when a session's first prompt names a ticket. Project hooks run in a
+cloud session that started with one repository, not in one with several, nor in a cloud thread of a project: put the
+output in the first message there.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
