@@ -887,6 +887,8 @@ gm skills show <name>
 gm skills role <role or area>
 gm skills config
 gm skills route <ask text…>
+gm skills label (--ticket <number> [--removed <label>] | --sweep) [--apply]
+gm skills preload (--ticket <number> | --labels <a,b>) [--max-bytes <n>]
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
@@ -929,6 +931,20 @@ supplied and otherwise reads the title and the individual ticket's acceptance te
 when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
 preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
 limit.
+
+`label` gives a ticket the area it is missing and the roles its title names, with the same routing as `route`. Only when
+the title matches nothing, the body is read; it needs three words of one kind and gives the area alone. A ticket that has
+an area keeps its labels; one with only a role gets that role's area. No match gives `area:unsure`; an automatic failure
+report gives `area:check role:qa`. `--sweep` goes over the open tickets. Nothing is written without `--apply`. The
+workflow `ticket-roles.yml` runs it on every new or edited ticket, here and in a games repository.
+
+`preload` prints what an agent starts with: a first line with each included skill and the digest of its text, `gm-core`,
+the skills of the ticket's labels (the ones aiur inlines), the other roles of the area, and how to find more. A skill
+that does not fit `--max-bytes` (default: aiur's limit) is named with its file, to read first. An unknown label or a
+ticket without an area or role exits 1. In this repository a `UserPromptSubmit` hook (`scripts/roles/preload-hook.mjs`)
+gives the same text, at most 10,000 bytes of it, when a session's first prompt names a ticket. Project hooks run in a
+cloud session that started with one repository, not in one with several, nor in a cloud thread of a project: put the
+output in the first message there.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.

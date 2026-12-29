@@ -8,6 +8,10 @@
     "mode": "100644"
   },
   {
+    "path": ".github/workflows/ticket-roles.yml",
+    "mode": "100644"
+  },
+  {
     "path": ".gitignore",
     "mode": "100644"
   },

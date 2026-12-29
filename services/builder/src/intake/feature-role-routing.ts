@@ -18,6 +18,8 @@ export function createFeatureRoleRouter(pack: SkillPack) {
   const capabilities = capabilityFile ? parseCapabilities(capabilityFile.content) : [];
   const roles = rolesFile ? parseRoles(rolesFile.content) : [];
   const config = skillsConfig(roles);
+  // A creator's feature is work on a game; its words ("the script", "a chat line") never make it OGM's own software.
+  const gameRoles = new Set(roles.filter(({ area }) => area !== 'area:software').map(({ label }) => label));
   const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
   const gameSkills = gameLabelSkills({ slug: 'feature' });
   const phaseSkills = Object.entries(config.by_label)
@@ -47,7 +49,7 @@ export function createFeatureRoleRouter(pack: SkillPack) {
     const explicit = [...new Set(skills.filter((label) => skillsByRole.has(label)))];
     const candidates = explicit.length
       ? explicit
-      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => skillsByRole.has(label));
+      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => gameRoles.has(label));
     const ranked = [
       ...UI_ROLES.filter((label) => candidates.includes(label)),
       ...candidates.filter((label) => !UI_ROLES.includes(label)),

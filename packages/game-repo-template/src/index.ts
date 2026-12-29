@@ -36,6 +36,9 @@ export {
   type Role,
   type SkillsConfig,
 } from './roles.js';
+export { PreloadError, preloadText, type Preload } from './preload.js';
+export { labelTickets, readTicket, type Gh, type LabelRun } from './ticket-github.js';
+export { missingLabels, UNSURE, type LabelChange, type Ticket } from './ticket-labels.js';
 export { SkillLayerError } from './instance-skills.js';
 export { skillPack, skillPackVersion, type SkillPack } from './skills.js';
 export {

@@ -326,7 +326,7 @@ describe('gm skills search and show', () => {
     const result = await gm(['skills', 'show', 'gm-qa'], {});
     expect(result.code).toBe(0);
     expect(result.out[0]).toBe(
-      'mandatory for: role:gameplay, role:combat, role:progression, role:multiplayer, role:qa',
+      'mandatory for: role:gameplay, role:combat, role:progression, role:multiplayer, role:qa, role:service',
     );
     expect(result.out[1]).toMatch(/^---\nname: gm-qa\n/);
     const json = JSON.parse((await gm(['skills', 'show', 'gm-qa', '--json'], {})).out[0]!);
@@ -336,6 +336,7 @@ describe('gm skills search and show', () => {
       'role:progression',
       'role:multiplayer',
       'role:qa',
+      'role:service',
     ]);
   });
 
