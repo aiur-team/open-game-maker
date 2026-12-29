@@ -5,6 +5,9 @@ import type { SendEnvelope } from './host-api.js';
 /** What the running HD-2D renders: its scene document and the biome and weather it renders in. */
 export interface Hd2dState {
   doc: unknown;
+  /** The id its light is saved under, and the game's own document. Only of a scene with an id. */
+  id?: string;
+  base?: unknown;
   biome?: string;
   weather?: string;
 }

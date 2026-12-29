@@ -41,6 +41,7 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 | `curve { min, max, shape?, length, axis?, first? }` | a list of numbers. `length` is a number or `{ control }` |
 | `lines { maxLength }` | `{ [lineId]: text }`, changed lines only. One control per game |
 | `looks { kinds }` | colours by kind and group, control id `look.things` ([recolouring](../../packages/sdk/README.md)) |
+| `hd2d` | `{ [sceneId]: document }`, the light of 2D scenes the creator changed. One control per game ([lighting](../../packages/sdk/README.md)) |
 
 `validateValue` checks a value against its declaration, for the editor, the API and the build. `linkedChanges`
 (`@ogm/design-log`) gives a change together with all it moves: neighbours of `below`, and a curve whose length changed (its
@@ -138,11 +139,11 @@ first screen that uses them.
 | `play-invalid` | a control in `play` is not global and live |
 | `next-missing` | `applies: 'next'` without a word for it |
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |
-| `lines-many` | more than one `lines` control |
+| `lines-many`, `looks-many` | more than one `lines` or `hd2d` control |
 | `tag-kind` (warning) | no card places this kind. The game's own design may |
 | `unused-control` (warning) | no list shows this global control. Others are properties of the selected thing |
 
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`line.show`, `playing`, `scene.check`, `pool`, `trail`, `picture`; widgets `hd2d` and `attack`; `ArenaPlacement.tested`.
+`line.show`, `playing`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.

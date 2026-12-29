@@ -98,6 +98,22 @@ describe('validateValue of several numbers, options or rows', () => {
     expect([answer(loot, loots(0, 1)), answer(loot, loots(0, 0))]).toEqual(['ok', 'range']);
   });
 
+  it("takes the light of a game's scenes, up to what one message to the game holds", () => {
+    const light = (length: number) => ({ version: 1, note: 'x'.repeat(length) });
+    const of = (count: number, length: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, index) => [`scene-${index}`, light(length)]));
+    const widget = { kind: 'hd2d' } as const;
+    expect(answer(widget, {})).toBe('ok');
+    expect(answer(widget, { forest: light(6000) })).toBe('ok');
+    expect(answer(widget, of(40, 2000))).toBe('ok');
+    expect(answer(widget, of(41, 10))).toBe('range');
+    expect(answer(widget, of(1, 16 * 1024))).toBe('range');
+    expect(answer(widget, of(10, 12_000))).toBe('range');
+    expect(answer(widget, { ['x'.repeat(65)]: light(1) })).toBe('range');
+    expect(answer(widget, { forest: 'red' })).toBe('type');
+    expect(answer(widget, [light(1)])).toBe('type');
+  });
+
   it('takes changed lines that fit on one line', () => {
     const lines = { kind: 'lines', maxLength: 12 } as const;
     expect(answer(lines, { 'town.baker.1': 'Warm rolls!' })).toBe('ok');
