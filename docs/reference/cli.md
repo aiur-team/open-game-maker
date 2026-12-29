@@ -243,6 +243,17 @@ Production goes first, because the studio copies owners from there every five mi
 the same command again: production may have taken the change although its answer was lost. A repeated command changes
 nothing.
 
+## Record the terms of a game made by someone else
+
+```text
+gm games terms <slug> --copies <allowed|forbidden> --reason "<what the author says>" [--api <url>]
+```
+
+An imported game can't be forked until its author's terms are recorded. On the studio host, `gm games terms` records them:
+`allowed` when the licence of the code and of every asset lets others copy the game, otherwise `forbidden`. Makers read
+the reason of a forbidden game where they would fork it, so write it in plain words. Running the command again replaces
+the terms. A fork takes the terms of its original. `forbidden` works for every game.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace

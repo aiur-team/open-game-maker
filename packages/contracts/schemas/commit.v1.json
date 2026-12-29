@@ -2217,6 +2217,10 @@
             "sha": {
               "type": "string",
               "minLength": 1
+            },
+            "copyAllowed": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [

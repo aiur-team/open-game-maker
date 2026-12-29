@@ -20,6 +20,7 @@ import { createBlocklistLoader } from './boundary/blocklist.js';
 import { BoundaryChecker } from './boundary/checker.js';
 import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
+import { historyCopier } from './copy-history.js';
 import { GameRepositoryRecords } from './game-repository-record.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
@@ -81,6 +82,7 @@ async function main(): Promise<void> {
         records: new GameRepositoryRecords(config.dataDirectory),
         render: async (templateRef, game) =>
           renderNewGameRepository(await readNewGameStarter(newGameStarterDirectory(homedir(), templateRef)), game),
+        copyHistory: historyCopier({ token: (owner) => github.gitToken(owner) }),
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },

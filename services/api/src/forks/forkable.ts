@@ -6,7 +6,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { gameAccesses } from '../games/access-batch.js';
 import { findGame, findVisibleGame, getGameAccess, listsGame, mayReachTestGame, type GameRow } from '../games/games.js';
-import { ForkError, requireRelease } from './fork-source.js';
+import { ForkError, requireCopyTerms, requireRelease } from './fork-source.js';
 
 type Access = ReturnType<typeof getGameAccess>;
 
@@ -40,6 +40,7 @@ export function requireForkSource(deps: AppDeps, gameId: string, actor: Actor): 
   const rule = forkRule(game, actor, getGameAccess(deps.db, game.id, actor.userId));
   if (!rule.ok) throw new ForkError(rule.reason, 403);
   if (!game.forkable) throw new ForkError('not_forkable', 403);
+  requireCopyTerms(deps, game);
   return game;
 }
 

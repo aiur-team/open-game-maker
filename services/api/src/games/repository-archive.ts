@@ -5,12 +5,13 @@ import type { AppDeps } from '../app/types.js';
 import type { GameRow } from './games.js';
 
 /**
- * A deleted game's own repository is archived, and reopened when the game comes back (#4708). The commit service leaves
- * every repository New Game did not make alone. The game is already hidden, so a failure is logged; the same request
- * tries again.
+ * A deleted game's own repository is archived, and reopened when the game comes back (#4708). A fork can have one too,
+ * whatever New Game does (#4714). The commit service leaves every repository it did not make alone. The game is already
+ * hidden, so a failure is logged; the same request tries again.
  */
 export async function archiveGameRepository(deps: AppDeps, game: GameRow, archived: boolean): Promise<void> {
-  if (!deps.config.newGameOwnRepository || game.githubPath !== ROOT_GAME_PATH || game.repoUrl === null) return;
+  const maybeOurs = deps.config.newGameOwnRepository || game.forkedFromGameId !== null;
+  if (!maybeOurs || game.githubPath !== ROOT_GAME_PATH || game.repoUrl === null) return;
   const commit = commitService(deps);
   try {
     if (!commit) throw new Error('commit service is not configured');

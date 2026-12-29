@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 
 import { GitHubRequestError } from '../src/github-request.js';
-import { createGame } from '../src/ops/create-game.js';
 import type { OperationContext } from '../src/ops/context.js';
 import { foldDesign } from '../src/ops/fold-design.js';
+import { executeOperation } from '../src/ops/registry.js';
 import type { GameRepository, GitHubRequest } from '../src/types.js';
 import { FixtureRepository } from './fixture-repository.js';
 
@@ -50,7 +50,12 @@ async function commitFiles(repository: FixtureRepository, files: Files): Promise
   return sha;
 }
 
-async function world(options: { files: Files; own?: boolean; visibility?: GameRepository['visibility'] }) {
+async function world(options: {
+  files: Files;
+  own?: boolean;
+  copyAllowed?: true;
+  visibility?: GameRepository['visibility'];
+}) {
   const instance = new FixtureRepository();
   instance.seed();
   const own = new FixtureRepository();
@@ -91,7 +96,7 @@ async function world(options: { files: Files; own?: boolean; visibility?: GameRe
     ...FORK,
     templateRef: 'default',
     visibility: 'private',
-    from: { gameId: 'g_original', sha },
+    from: { gameId: 'g_original', sha, ...(options.copyAllowed ? { copyAllowed: true } : {}) },
   };
   return { instance, source, context, op, sha };
 }
@@ -128,7 +133,7 @@ describe('forking each kind of game', () => {
       'games/original/title.txt': 'Newer',
     });
 
-    expect(await createGame(op, context)).toMatchObject({ ok: true });
+    expect(await executeOperation(op, context)).toMatchObject({ ok: true });
     const locked = parse(textAt(instance, 'pnpm-lock.yaml')) as { importers: Record<string, unknown> };
     expect(locked.importers).toEqual({ '.': {}, 'games/original': importer, 'games/my-fork': importer });
     expect(JSON.parse(textAt(instance, 'games/my-fork/package.json'))).toEqual({
@@ -149,7 +154,7 @@ describe('forking each kind of game', () => {
     const { instance, context, op } = await world({
       files: { 'pnpm-lock.yaml': lockfile, 'games/original/package.json': manifest({ left: '^1.0.0' }) },
     });
-    await createGame(op, context);
+    await executeOperation(op, context);
     expect(instance.head().message.split('\n').slice(-2)).toEqual([
       expect.stringMatching(/^Forked-From: g_original@/u),
       'Game-Folder: games/my-fork',
@@ -160,40 +165,47 @@ describe('forking each kind of game', () => {
     const setup = await world({
       files: { 'games/original/package.json': manifest({}), 'games/original/title.txt': 'Original' },
     });
-    expect(await createGame(setup.op, setup.context)).toMatchObject({ ok: true });
+    expect(await executeOperation(setup.op, setup.context)).toMatchObject({ ok: true });
     expect(textAt(setup.instance, 'games/my-fork/package.json')).toBe(manifest({}));
     expect(await changeText(setup, 'title.txt')).toBe('Mine');
   });
 
   it('copies a plain game from a repository of its own', async () => {
-    const setup = await world({ own: true, files: { 'index.html': '<h1>Original</h1>', LICENSE: 'MIT' } });
-    expect(await createGame(setup.op, setup.context)).toMatchObject({ ok: true });
+    const setup = await world({
+      own: true,
+      copyAllowed: true,
+      files: { 'index.html': '<h1>Original</h1>', LICENSE: 'MIT' },
+    });
+    expect(await executeOperation(setup.op, setup.context)).toMatchObject({ ok: true });
     expect(textAt(setup.instance, 'games/my-fork/LICENSE')).toBe('MIT');
     expect(await changeText(setup, 'index.html')).toBe('Mine');
     expect(textAt(setup.source, 'index.html')).toBe('<h1>Original</h1>');
   });
 
-  it.each([
-    ['LÖVE', { 'main.lua': '', 'ogm/gm.manifest.json': '{}' }, /imported game/u],
-    ['Godot', { 'project.godot': '', 'ogm/gm.manifest.json': '{}' }, /imported game/u],
-    ['GBA', { 'src/main.c': '', 'ogm/gm.manifest.json': '{}' }, /imported game/u],
-    ['archive', { 'index.html': '', 'ogm/gm.manifest.json': '{}' }, /imported game/u],
-    ['own build recipe', { 'index.html': '', '.ogm-build.json': '{}' }, /imported game/u],
-    ['own packages', { 'package.json': '{}', 'vendor/core.json': '{}' }, /repository of its own/u],
-  ])('says why a game in its own repository cannot be forked yet: %s', async (_kind, files, detail) => {
-    const { instance, source, context, op } = await world({ own: true, files: files as unknown as Files });
-    const before = instance.head().sha;
-    expect(await createGame(op, context)).toMatchObject({
+  it('refuses an imported game of the shared repository until its author’s terms allow a copy', async () => {
+    const files = { 'games/original/ogm.import-recipe.json': '{}', 'games/original/title.txt': 'Original' };
+    const { instance, context, op } = await world({ files });
+    expect(await executeOperation(op, context)).toMatchObject({
       ok: false,
-      verdict: { allowed: false, reasons: [{ code: 'path', detail: expect.stringMatching(detail) }] },
+      verdict: { reasons: [{ code: 'rights' }] },
     });
-    expect(instance.head().sha).toBe(before);
-    expect([...instance.calls, ...source.calls].filter(({ route }) => !route.startsWith('GET '))).toEqual([]);
+    expect(instance.calls.filter(({ route }) => !route.startsWith('GET '))).toEqual([]);
+    const allowed = await world({ files, copyAllowed: true });
+    expect(await executeOperation(allowed.op, allowed.context)).toMatchObject({ ok: true });
+    expect(textAt(allowed.instance, 'games/my-fork/title.txt')).toBe('Original');
   });
 
   it('never stores the files of a private repository in a public one', async () => {
-    const { instance, context, op } = await world({ own: true, visibility: 'private', files: { 'index.html': 'x' } });
-    expect(await createGame(op, context)).toMatchObject({ ok: false, verdict: { reasons: [{ code: 'rights' }] } });
+    const { instance, context, op } = await world({
+      own: true,
+      copyAllowed: true,
+      visibility: 'private',
+      files: { 'index.html': 'x' },
+    });
+    expect(await executeOperation(op, context)).toMatchObject({
+      ok: false,
+      verdict: { reasons: [{ code: 'rights' }] },
+    });
     expect(instance.calls.filter(({ route }) => !route.startsWith('GET '))).toEqual([]);
   });
 });
