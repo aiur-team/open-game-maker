@@ -63,3 +63,38 @@ it('indexes every image variation and ranks model judgments in ordinary map sear
   });
   expect(rows[0]?.search_text).toBeUndefined();
 });
+
+it('answers with one row per VTT layout and keeps every variation reachable', async () => {
+  const root = mapsLibrary();
+  const row = (id: string, word: string) => ({
+    id: `t1:vtt-maps/${id}@v1`,
+    resource: 'map',
+    type: 'tavern',
+    themes: [],
+    features: [],
+    biome: null,
+    grid: null,
+    search_text: ['taproom', word],
+    from: 'card',
+    layout_id: null,
+  });
+  const rows = [
+    row('inn-cellar/original-day', 'day'),
+    row('inn/dusk', 'dusk'),
+    row('inn/original-day', 'day'),
+    row('inn/winter', 'winter'),
+  ];
+  put(root, 'index/maps.index.json', JSON.stringify({ version: 1, built: '2026-12-29T00:00:00Z', vocab: 'x', rows }));
+  const search = async (...words: string[]) => {
+    const result = await gm(['maps', 'search', '--maps', ...words, '--json'], { env: { OGM_ASSETS_ROOT: root } });
+    return result.out
+      .map((line) => JSON.parse(line) as LayoutRow & { other_variations?: number })
+      .map((found) => [found.id, found.other_variations ?? 0]);
+  };
+  expect(await search('taproom')).toEqual([
+    ['t1:vtt-maps/inn-cellar/original-day@v1', 0],
+    ['t1:vtt-maps/inn/original-day@v1', 2],
+  ]);
+  expect((await search('taproom', 'winter'))[0]).toEqual(['t1:vtt-maps/inn/winter@v1', 2]);
+  expect(await search('taproom', '--variations')).toHaveLength(4);
+});

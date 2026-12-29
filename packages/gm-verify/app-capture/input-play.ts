@@ -3,7 +3,9 @@ import type { Page } from 'playwright';
 import { pressCounts, PRESSES, type InputCase, type InputPlan } from '../src/qa/input-check';
 import {
   pressAnswer,
+  promptAnswer,
   SCREEN_SHARE,
+  screenBack,
   secondPress,
   StateSearch,
   type PressAnswer,
@@ -47,6 +49,8 @@ const ENDING_ROUNDS = 3;
 const BRIEF_HITS = 4;
 /** So often the picture has to say that a button opened a screen, as something else may happen just then. */
 const SCREENS = 2;
+/** A button for help: whatever its screen does with more presses, it is no play. */
+const HELPS = /\b(?:help|controls|how|tutorial|guide|hints?)\b/iu;
 /** So many rounds may end in the middle of one look at the picture. */
 const CUT_ROUNDS = 3;
 
@@ -239,6 +243,12 @@ export class InputPlay {
       const after = await this.player.watch(stay);
       if (!(await this.player.inPlay())) return undefined;
       what = secondPress(idle, before, after);
+      if (what !== 'play' && stay) {
+        const says = await this.#prompted(control, what, idle, before, after, stay);
+        if (says === 'left') return undefined;
+        if (says === 'play') what = 'play';
+        if (says) break;
+      }
       before = after;
     }
     const { name } = control;
@@ -250,6 +260,34 @@ export class InputPlay {
       if (times >= SCREENS) this.#left.add(name);
     }
     return what;
+  }
+
+  /**
+   * Whether the screen a button opened is the game's own prompt for that button, as "A: NEXT": the press it asks for
+   * changed more than waiting does, and another press does not just bring the screen back. Undefined when the press did
+   * nothing of the kind; `left` when the last press ended play, which leaves it open.
+   */
+  async #prompted(
+    control: Try,
+    what: ReturnType<typeof secondPress>,
+    idle: Grid[],
+    first: Grid[],
+    second: Grid[],
+    stay: number,
+  ): Promise<'play' | 'screen' | 'left' | undefined> {
+    const changed = promptAnswer(what, idle, first, second);
+    if (HELPS.test(control.name) || !pressCounts(changed, 0)) return undefined;
+    const { page } = this.player;
+    await page.waitForTimeout(this.#pressMs);
+    const waited = changedCells(second, await this.player.watch(stay));
+    if (!pressCounts(changed, waited)) return undefined;
+    /* Play went on with a mark in a still picture: the next press may well bring the next prompt. */
+    if (what === 'closed') return 'play';
+    if (!(await control.press())) return 'left';
+    await page.waitForTimeout(300);
+    const third = await this.player.watch(stay);
+    if (!(await this.player.inPlay())) return 'left';
+    return screenBack(first, second, third) ? 'screen' : 'play';
   }
 
   /** In brief rounds: whether the control also changes a round in which nothing else was pressed that may open a screen. */
@@ -395,7 +433,9 @@ export class InputPlay {
       const before = this.#pressed;
       const moved = this.#brief ? undefined : await search.sweep(tries, (control) => this.#pressSeen(control));
       if (moved) return moved.map(({ name }) => name).join(' and ');
-      for (const control of tries) {
+      /* A prompt asks for its button again, and may take no other: that one goes on before the rest. */
+      const queue = [...tries];
+      for (let control = queue.shift(); control; control = queue.shift()) {
         const changed = await this.#trial(control);
         if (changed !== undefined) {
           this.#pressed += 1;
@@ -409,6 +449,7 @@ export class InputPlay {
             if (this.#brief && (await this.#answersAgain(control)) && (await this.#inFreshRound(control)))
               return control.name;
             if (!this.#brief) counted.push(control.name);
+            if (!this.#brief && this.#plays.has(control.name)) queue.unshift(control);
           }
           if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
         }

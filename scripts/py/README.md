@@ -9,7 +9,7 @@ Run workers with their declared interpreter and isolated mode:
 ```sh
 scripts/py/audio/.venv/bin/python -I scripts/py/audio/analyze.py --help
 scripts/py/audio/.venv/bin/python -I scripts/py/maps/tag_maps.py --help
-scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_maps.py --help        # VTT map drops: intake, records, previews, cards
+scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_library.py --help     # VTT map drops: facts, previews and records, read in place
 scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_arms.py --help    # tagging bake-off arms (clip, florence, qwen)
 scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_batch.py --help   # private VTT tagging with resumable checkpoints
 scripts/py/drive-sync/.venv/bin/python -I scripts/py/drive-sync/drive_sync.py status
@@ -19,19 +19,21 @@ The old `scripts/audio`, `scripts/maps`, and `scripts/drive-sync` paths are comp
 
 ## VTT inspiration maps
 
-The Maps intake worker extracts and measures the images, then runs `vtt_tag_batch.py` with local Qwen3-VL-2B-Instruct.
-Each place and look gets one validated checkpoint, shared by its drawn-grid and gridless images. Every image gets
+The Maps intake worker measures the images inside the downloaded zips and VTT files without unpacking them, then runs `vtt_tag_batch.py` with local Qwen3-VL-2B-Instruct.
+Each layout gets one look and one validated checkpoint, kept under the picture's own hash and shared by all variations
+of that layout; the words in a variation's name (night, winter, desert) are added by code. Every variation gets
 its own private card; `gm maps index` projects those cards into `gm maps search`. Complete tag records are reused only
 when the exact source image, preview hash and tagger version still match. Unknown fields carry an explicit empty reason.
 If Qwen retries are exhausted, CLIP is available as a labelled fallback and the batch exits nonzero to request another
 Qwen attempt. The normal intake worker rebuilds the search index even when some looks need another attempt.
 
 For a manual backfill, use the host's heavy-job wrapper for these three commands, in order. On a GPU host where the
-local model and CUDA are installed, run with the game guard and add `--device cuda` to the batch command.
+local model and CUDA are installed, run with the game guard and add `--device cuda` to the batch command. If the library is not on that machine, `vtt_tag_batch.py --jobs` lists the open
+pictures, `vtt_tag_jobs.py run` answers them there, and `vtt_tag_batch.py --answers` imports the answers.
 
 ```sh
-scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_maps.py records
-scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_maps.py previews
+scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_library.py scan --workers 4
+scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_library.py build
 scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_batch.py
 gm maps index
 ```
