@@ -1,6 +1,7 @@
 import { formatWaitingLabel, WAIT_LABEL_AFTER_MS, WAIT_RING_AFTER_MS } from '@ogm/contracts/browser';
 import { useEffect, useState } from 'react';
 
+import { GlassWorkingLine } from '../../components/glass';
 import type { RoomSessionSnapshot } from './session';
 
 import './match-waiting.css';
@@ -33,7 +34,7 @@ export function MatchWaiting({ snapshot }: { snapshot?: RoomSessionSnapshot }) {
   if (!waits || stage === 'none') return null;
   return (
     <div className="match-waiting" role="status" aria-live="polite">
-      <span className="match-waiting-ring" aria-hidden="true" />
+      <GlassWorkingLine aria-hidden="true" />
       {stage === 'label' ? <span>{formatWaitingLabel(seats, snapshot.matchLobby?.seats)}</span> : null}
     </div>
   );
