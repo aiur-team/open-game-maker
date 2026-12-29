@@ -1,4 +1,4 @@
-import type { AppFixture } from './parity-app-logo.js';
+import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 20_000 };
@@ -193,8 +193,8 @@ const get = {
     ],
   },
   /* The pictures of the category tiles. */
-  '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/arena.jpg': `${boards}/cat-gc-arena.jpg`,
-  '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/map.jpg': `${boards}/cat-gc-map.jpg`,
+  '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/arena.jpg': new BoardPicture(`${boards}/cat-gc-arena.jpg`),
+  '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/map.jpg': new BoardPicture(`${boards}/cat-gc-map.jpg`),
   [`${at}/editor/scenes/crypt`]: scene('crypt', crypt),
   [`${at}/editor/scenes/torch`]: scene('torch', [...floor, ['column', 6, 6], ['column', 6, 8], ['pot', 8, 7]]),
   [`${at}/editor/scenes/timber`]: scene('timber', [...floor, ['wall', 6, 6], ['table', 7, 7], ['chair', 8, 7]]),

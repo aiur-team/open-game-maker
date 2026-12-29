@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { GitHubRequestError } from '../src/github-request.js';
 import type { GitHubIdentity, GitHubRequest } from '../src/types.js';
+import { entriesOf, notFound, text, unprocessable } from './fixture-values.js';
 
 /*
  * An in-memory stand-in for the GitHub git-data API, enough of it to run the real commit operations against one
@@ -30,24 +31,6 @@ type Tree = Map<string, FixtureTreeEntry>;
 
 function sha1(value: unknown): string {
   return createHash('sha1').update(JSON.stringify(value)).digest('hex');
-}
-
-function notFound(message: string): never {
-  throw new GitHubRequestError(message, 404);
-}
-
-function unprocessable(message: string): never {
-  throw new GitHubRequestError(message, 422);
-}
-
-function text(value: unknown): string {
-  if (typeof value !== 'string') throw new GitHubRequestError('fixture: expected a string parameter', 400);
-  return value;
-}
-
-function entriesOf(value: unknown): FixtureTreeEntry[] {
-  if (!Array.isArray(value)) throw new GitHubRequestError('fixture: expected tree entries', 400);
-  return value as FixtureTreeEntry[];
 }
 
 export class FixtureRepository {
@@ -134,6 +117,17 @@ export class FixtureRepository {
     });
     this.#refs.set('heads/main', commit.sha);
     return commit;
+  }
+
+  /* What a git push brings from another repository: the commit with its whole history, under the same ids. */
+  receive(source: FixtureRepository, sha: string): void {
+    for (const [id, blob] of source.#blobs) this.#blobs.set(id, blob);
+    for (const [id, tree] of source.#trees) this.#trees.set(id, tree);
+    for (let next: string | undefined = sha; next !== undefined;) {
+      const commit = source.commit(next);
+      this.#commits.set(next, commit);
+      next = commit.parents[0];
+    }
   }
 
   /* The request function the operations receive, dispatching the routes they use. */

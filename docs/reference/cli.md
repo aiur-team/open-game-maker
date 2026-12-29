@@ -259,6 +259,17 @@ Production goes first, because the studio copies owners from there every five mi
 the same command again: production may have taken the change although its answer was lost. A repeated command changes
 nothing.
 
+## Record the terms of a game made by someone else
+
+```text
+gm games terms <slug> --copies <allowed|forbidden> --reason "<what the author says>" [--api <url>]
+```
+
+An imported game can't be forked until its author's terms are recorded. On the studio host, `gm games terms` records them:
+`allowed` when the licence of the code and of every asset lets others copy the game, otherwise `forbidden`. Makers read
+the reason of a forbidden game where they would fork it, so write it in plain words. Running the command again replaces
+the terms. A fork takes the terms of its original. `forbidden` works for every game.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
@@ -568,6 +579,7 @@ gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
+gm work progress [<owner/name>#<issue>] --turn-end [--agent <name>]
 gm executor waiting | answer <number> "<text>" | status "<text>" [--api <url>] [--json]
 ```
 
@@ -612,6 +624,11 @@ The comment and the note carry only the message keys: the creator's words stay i
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
 decide whether a ticket still needs a run.
+`gm work progress --turn-end` is an agent's `Stop` hook: it reads the hook's event and, when the agent has not reported
+for ten minutes on an open ticket that isn't on hold or waiting for the creator, answers with the question
+([when and how](../../skills/gm-core/references/progress.md)). The ticket is the one named, else the number in the
+branch. An agent that then ends its turn without a number is listed by `gm work progress --missing`. It never fails or
+holds a turn twice.
 `gm executor waiting` prints the owner's Executor messages that still need an answer, each with its number.
 `gm executor answer <number> "<text>"` puts the answer in the same chat, and `gm executor status "<text>"` replaces the
 note on what is being worked on, which the chat answers from. It reads `api.env` like `gm work messages`.

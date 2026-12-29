@@ -3,9 +3,10 @@ import json
 import os
 import re
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import vtt_maps as V
+from vtt_tag_fields import apply_look
 
 
 def atomic_json(path: Path, value: dict):
@@ -26,8 +27,10 @@ def unique(values):
 
 
 def variation_card(record, variation, result):
-    """The tags belong to the look; the source hash, preview and dimensions belong to this variation."""
-    tags = result["tags"]
+    """The tags belong to the layout; the look words, source hash, preview and dimensions belong to this variation."""
+    tags, reasons = json.loads(json.dumps(result["tags"])), result["empty_reasons"]
+    look_words = [w for w in V.slug(variation["look"]).split("-") if w]
+    apply_look(tags, look_words)
     grid = {"type": "square"} if record.get("cells") else None
     if grid and all(isinstance(n, int) and n > 0 for n in record["cells"]):
         grid.update({"cols": record["cells"][0], "rows": record["cells"][1],
@@ -49,8 +52,10 @@ def variation_card(record, variation, result):
         hints.append(f"estimated floors: {tags['levels']}")
     if tags["rooms_est"] is not None:
         hints.append(f"estimated rooms: {tags['rooms_est']}")
-    hints = unique([value[:120] for value in hints])
-    look = variation["look"]
+    place = PurePosixPath(record.get("folder") or "").parts[:1]
+    hints = unique([value[:120] for value in (*hints, *place)])[:12]
+    named = V.slug(record["title"]).split("-")
+    look = " ".join(w for w in variation["look"].split() if V.slug(w) not in named) or variation["look"]
     title = f"{record['title']} - {look} ({'Gridded' if variation['gridded'] else 'Gridless'})"
     description = tags["description"].strip() if tags["description"] else ""
     short_description = len(description) < 10
@@ -62,7 +67,7 @@ def variation_card(record, variation, result):
         "id": f"t1:{V.COLL_SLUG}/{record['id']}/{variation['id']}@{V.VERSION}", "title": title[:120],
         "kind": "inspiration", "subkind": "map", "collection": V.COLL_ID,
         "source": {"files": [{"path": f"{V.VERSION}/{variation['file']}", "sha256": source_hash, "bytes": variation["bytes"],
-                              "format": Path(variation["file"]).suffix.lstrip(".").lower().replace("jpeg", "jpg"),
+                              "format": variation["format"].replace("jpeg", "jpg"),
                               "role": "primary"}], "content_hash": source_hash},
         "previews": {"thumb": variation["preview"]},
         "image": {"width_px": variation["width_px"], "height_px": variation["height_px"],
@@ -70,7 +75,8 @@ def variation_card(record, variation, result):
         "describe": {"description": description[:300], "objects": objects[:12],
                      "roles": ["layout-reference"], "environments": tags["environments"],
                      "settings": tags["settings"], "moods": tags["moods"], "materials": tags["materials"],
-                     "keywords": unique([w for w in V.slug(look).split("-") if re.fullmatch(r"[a-z][a-z0-9-]{0,39}", w)])[:12],
+                     "keywords": unique([w for w in (*(["animated"] if variation.get("animated") else []), *look_words,
+                                             *map(V.slug, record.get("place_tags", []))) if re.fullmatch(r"[a-z][a-z0-9-]{0,39}", w)])[:12],
                      "hints": hints},
         "map": {"map_type": tags["map_type"] or "battlemap", "is_map": True, "usable": "yes", "view": "topdown",
                 "site": record.get("site") or record["id"], "layout_spec": {"status": "pending"},
@@ -78,7 +84,7 @@ def variation_card(record, variation, result):
         "provenance": {"*": {"by": "code", "tool": "vtt_tag_batch@0.2", "at": result["at"]},
                        "describe": {"by": "model", "tool": f"vtt_tag_batch@0.2:{result['tagger']}",
                                     "model": result["model"], "at": result["at"], "confidence": 0.5,
-                                    "input": f"Local tag record {result['record']} (look source: {result['variation']})"[:200]}},
+                                    "input": f"Local tag record {result['record']} (looked at: {result['look']})"[:200]}},
     }
     if grid:
         card["map"]["layout"]["grid"] = grid
@@ -91,7 +97,7 @@ def variation_card(record, variation, result):
         card["provenance"]["map.map_type"] = model_provenance.copy()
     for field, tag in (("map.map_type", "map_type"), ("describe.description", "description")):
         if not tags[tag]:
-            card["provenance"][field] = {"by": "code", "at": result["at"], "input": result["empty_reasons"][tag][:200]}
+            card["provenance"][field] = {"by": "code", "at": result["at"], "input": reasons[tag][:200]}
     if short_description and tags["description"]:
         card["provenance"]["describe.description"] = {"by": "code", "at": result["at"],
                                                        "input": "Map title and short model description"}
@@ -160,3 +166,17 @@ def invalidate_stale_cards(record, members):
                 and previous.get("provenance", {}).get("*", {}).get("tool", "").startswith("vtt_tag_batch@")):
             previous["status"] = "draft"
             atomic_json(path, previous)
+
+
+def drop_orphan_cards(records):
+    """A regrouped or renamed layout leaves its old generated cards behind. Hand-edited cards are never removed."""
+    current = {card_path(record, variation) for record in records for variation in record["variations"]}
+    for path in (V.COLL.parent / "cards").glob("*/*.card.json"):
+        if path in current:
+            continue
+        try:
+            check_card_access(path)
+            if json.loads(path.read_text())["provenance"]["*"]["tool"].startswith("vtt_tag_batch@"):
+                path.unlink()
+        except (OSError, ValueError, KeyError, TypeError):
+            continue

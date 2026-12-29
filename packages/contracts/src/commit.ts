@@ -107,8 +107,13 @@ export const CommitOp = z.discriminatedUnion('kind', [
       slug: Slug,
       templateRef: Identifier,
       visibility: Visibility,
-      // A fork copies another game's folder instead of rendering the template.
-      from: z.object({ gameId: Identifier, sha: Sha }).strict().optional(),
+      // A fork copies another game's files instead of rendering the template. A game that needs a repository of its own
+      // gets one, named in the result (#4714). `copyAllowed` says that the terms recorded on the original allow a copy:
+      // without it the service refuses a game made elsewhere.
+      from: z
+        .object({ gameId: Identifier, sha: Sha, copyAllowed: z.literal(true).optional() })
+        .strict()
+        .optional(),
       // The game gets a private repository of its own, named in the result, instead of a folder.
       ownRepository: z.literal(true).optional(),
     })
@@ -212,7 +217,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       // The pull request and the ticket of a `submit_change`.
       change: z.number().int().positive().optional(),
       ticket: z.number().int().positive().optional(),
-      // The repository a `create_game` with `ownRepository` made.
+      // The repository a `create_game` made for the game, when it did not add a folder.
       repository: z
         .object({ owner: z.string().min(1), name: z.string().min(1) })
         .strict()

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e4394374-fb3e-4a2b-b8cc-1c37f32574ec",
+  "id": "f1db86bb-d937-4267-9747-707e019c21e9",
   "prevId": "cf800634-097d-4ea6-aa3e-8e75f5bec1b6",
   "tables": {
     "app_meta": {
@@ -438,6 +438,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": true
+        },
+        "copy_terms": {
+          "name": "copy_terms",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "demo": {
           "name": "demo",
@@ -2544,14 +2551,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "worker": {
-          "name": "worker",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'studio'"
         },
         "plan": {
           "name": "plan",
@@ -7894,14 +7893,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "worker": {
-          "name": "worker",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'studio'"
         },
         "revision": {
           "name": "revision",

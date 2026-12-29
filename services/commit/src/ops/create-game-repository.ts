@@ -1,4 +1,5 @@
 import { ROOT_GAME_PATH } from '@ogm/contracts';
+import { LABELS } from '@ogm/game-repo-template';
 
 import type { GameRepositoryRecord } from '../game-repository-record.js';
 import { GitHubRequestError, NAME_TAKEN } from '../github-request.js';
@@ -7,7 +8,9 @@ import { refused } from '../result.js';
 import type { AuthenticatedGitHub, CommitResult, GitHubRequest } from '../types.js';
 import type { OperationContext, OwnRepositories, RepositoryFile } from './context.js';
 import { ensureGameLabel } from './create-game.js';
-import { createCommit } from './git-data.js';
+import type { ForkSource } from './fork-source.js';
+import { excludedFromCopy } from './game-folder.js';
+import { createCommit, createTree } from './git-data.js';
 import { isMarked, readRepository, repositoryMarker, type RemoteRepository } from './marked-repository.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
@@ -24,7 +27,8 @@ const MAX_NAMES = 20;
 /** GitHub can take some seconds to show a new repository, and the App's token up to 30 to reach it. */
 const REACH_WAITS_MS = [0, 1_000, 2_000, 5_000, 10_000, 20_000];
 
-const refuse = (detail: string): Refusal => refused('denylist', detail) as Refusal;
+const refuse = (detail: string, path?: string): Refusal => refused('denylist', detail, path) as Refusal;
+const NOT_SET_UP = 'This studio can’t make a repository for the game yet. Whoever runs it has to set that up first.';
 
 /** The game's slug, then `<slug>-game`, then a number. */
 const candidate = (slug: string, index: number): string => [slug, `${slug}-game`][index] ?? `${slug}-game-${index}`;
@@ -50,10 +54,10 @@ async function creatorFor(run: Run): Promise<((body: Record<string, unknown>) =>
     return async (body) =>
       (await run.github.request<RemoteRepository>('POST /orgs/{org}/repos', { org: owner, ...body })).data;
   const { asUser } = run.own;
-  if (!asUser) return refuse('OGM_REPOSITORY_CREATE_TOKEN is not set, and a personal account needs it');
+  if (!asUser) return refuse(NOT_SET_UP, 'OGM_REPOSITORY_CREATE_TOKEN is not set');
   const { data } = await asUser<{ login: string }>('GET /user');
   if (data.login.toLowerCase() !== owner.toLowerCase())
-    return refuse('OGM_REPOSITORY_CREATE_TOKEN belongs to another account');
+    return refuse(NOT_SET_UP, 'OGM_REPOSITORY_CREATE_TOKEN is of another account');
   return async (body) => (await asUser<RemoteRepository>('POST /user/repos', body)).data;
 }
 
@@ -95,6 +99,8 @@ async function reserveRepository(run: Run): Promise<RemoteRepository | Refusal> 
       const created = await create(body);
       return mine(created) ? checked(created) : refuse('GitHub created another repository than asked');
     } catch (error) {
+      if (op.from && error instanceof GitHubRequestError && error.status === 403)
+        return refuse(NOT_SET_UP, 'GitHub refused to create a repository (403)');
       if (!nameTaken(error)) throw error;
       const found = await look();
       if (found && mine(found)) return checked(found);
@@ -147,12 +153,49 @@ async function treeOf(request: GitHubRequest, at: { owner: string; repo: string 
   return data.sha;
 }
 
-/** Puts the template on `main` in one commit, or finds the commit that already did. */
-async function commitTemplate(
+type FirstCommit = { subject: string; tree: string; parents: string[] };
+
+/** The original's release on top of its own history, without what stays with a working copy. */
+async function forkedCommit(run: Run, source: ForkSource, request: GitHubRequest): Promise<FirstCommit> {
+  const { op, own, github } = run;
+  const { owner, name } = run.record;
+  const { repository, sha } = source;
+  const permissions = 'GET /repos/{owner}/{repo}/actions/permissions';
+  const { data } = await request<{ enabled: boolean }>(permissions, { owner: repository.owner, repo: repository.name });
+  /* An import turns off the workflows that came with the game; they must not run in the copy either. */
+  if (!data.enabled)
+    await github.request('PUT /repos/{owner}/{repo}/actions/permissions', { owner, repo: name, enabled: false });
+  await own.copyHistory({ owner: repository.owner, name: repository.name, sha }, { owner, name });
+  const commit = await eventually(own, () => readCommit(github.request, { owner, repo: name }, sha));
+  const left = source.entries.filter(({ path }) => excludedFromCopy(path));
+  const tree = left.length
+    ? await createTree(
+        github.request,
+        { owner, name },
+        left.map(({ path, mode, type }) => ({ path, mode, type, sha: null })),
+        commit.tree.sha,
+      )
+    : commit.tree.sha;
+  const original = `${op.from!.gameId}@${op.from!.sha}`;
+  return { subject: `fork: ${original}\n\nForked-From: ${original}`, tree, parents: [sha] };
+}
+
+async function readCommit(request: GitHubRequest, at: { owner: string; repo: string }, sha: string) {
+  try {
+    const route = 'GET /repos/{owner}/{repo}/git/commits/{commit_sha}';
+    return (await request<{ tree: { sha: string } }>(route, { ...at, commit_sha: sha })).data;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/** Puts the game on `main` in one commit, or finds the commit that already did. */
+async function commitGame(
   run: Run,
   context: OperationContext,
   remote: RemoteRepository,
-  files: RepositoryFile[],
+  first: (initial: string) => Promise<FirstCommit>,
 ): Promise<string | Refusal> {
   const { op, github } = run;
   const { owner, name } = run.record;
@@ -163,10 +206,10 @@ async function commitTemplate(
   if (existing) return existing.sha;
   if (history.length !== 1) return refuse('the game repository holds work but not its first commit');
 
-  const tree = await treeOf(github.request, at, files);
-  const message = `chore: add game ${op.slug}\n\n${marker}`;
+  const { subject, tree, parents } = await first(history[0]!.sha);
+  const message = `${subject}${op.from ? '\n' : '\n\n'}${marker}`;
   const identity = await context.app.identity();
-  const sha = await createCommit(github.request, { owner, name }, message, tree, identity, [history[0]!.sha]);
+  const sha = await createCommit(github.request, { owner, name }, message, tree, identity, parents);
   const verdict = await context.gate.evaluate({
     kind: op.kind,
     gameId: op.gameId,
@@ -175,19 +218,30 @@ async function commitTemplate(
     sha,
     gamePath: ROOT_GAME_PATH,
   });
-  if (!verdict.allowed) return { ok: false, verdict };
-  await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', { ...at, ref: 'heads/main', sha, force: false });
+  if (!verdict.allowed) {
+    /* A refused fork is not tried again, so nobody would come back to its repository. */
+    if (op.from) await github.request('PATCH /repos/{owner}/{repo}', { ...at, archived: true });
+    return { ok: false, verdict };
+  }
+  /* A fork's history does not start at the commit GitHub made; only that one is on main, as checked above. */
+  const force = op.from !== undefined;
+  await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', { ...at, ref: 'heads/main', sha, force });
   return sha;
 }
 
 /**
- * Makes a private repository for one new game (#4708). Every step first looks at what is already there, so a create that
- * stopped anywhere continues with the same repository. The server runs one create per game at a time.
+ * Makes a private repository for one new game (#4708) or for a fork of `source` (#4714). Every step first looks at what
+ * is already there, so a create that stopped anywhere continues with the same repository. The server runs one create per
+ * game at a time.
  */
-export async function createGameRepository(op: CreateOp, context: OperationContext): Promise<CommitResult> {
+export async function createGameRepository(
+  op: CreateOp,
+  context: OperationContext,
+  source?: ForkSource,
+): Promise<CommitResult> {
   const own = context.ownRepositories;
   if (!own) return refuse('this service cannot make game repositories');
-  if (op.from) return refuse('a fork gets no repository of its own yet');
+  if (op.from && !source) return refuse('a fork gets the kind of place its original has');
   const stored = await own.records.read(op.gameId);
   // A game without a repository resolves to the instance's, whose account the new one belongs to.
   const owner = stored?.owner ?? (await context.repos.resolve(op.gameId)).owner;
@@ -200,9 +254,19 @@ export async function createGameRepository(op: CreateOp, context: OperationConte
   if (run.record.id === undefined) await save(run, { step: 'created', id: remote.id });
 
   const { name } = run.record;
-  const { files, labels } = await own.render(op.templateRef, { slug: op.slug, repo: `${owner}/${name}` });
+  const { files, labels } = source
+    ? { files: [], labels: LABELS }
+    : await own.render(op.templateRef, { slug: op.slug, repo: `${owner}/${name}` });
   if (run.record.sha === undefined) {
-    const sha = await commitTemplate(run, context, remote, files);
+    const sha = await commitGame(run, context, remote, async (initial) =>
+      source
+        ? await forkedCommit(run, source, (await context.app.forOwner(source.repository.owner)).request)
+        : {
+            subject: `chore: add game ${op.slug}`,
+            tree: await treeOf(run.github.request, { owner, repo: name }, files),
+            parents: [initial],
+          },
+    );
     if (typeof sha !== 'string') return sha;
     await save(run, { step: 'committed', sha });
   }

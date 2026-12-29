@@ -42,7 +42,15 @@ not itself polled for an `ogm/boundary` check, so the operator's ruleset should 
 
 Off by default. With `OGM_NEW_GAME_OWN_REPOSITORY=true` in `api.env`, New Game asks for `create_game` with
 `ownRepository`, and the game gets a private repository on the instance repository's account instead of a folder
-(`src/ops/create-game-repository.ts`). QA test games and forks stay in the shared repository.
+(`src/ops/create-game-repository.ts`). QA test games stay in the shared repository.
+
+A fork goes where its original can be built, whatever this setting says (`src/ops/fork-game.ts`): a folder of the shared
+repository, or, when the original is imported or brings its own core, a private repository of its own made by the same
+steps. That one gets the original's history up to the forked release over git (`src/copy-history.ts`), then one commit
+with the game's id. Files in Git LFS are not copied. If GitHub Actions is off in the original, it is turned off in the
+copy. A game made by someone else is refused unless the API says that its recorded terms allow copies
+([`gm games terms`](../../docs/reference/cli.md#record-the-terms-of-a-game-made-by-someone-else)). When the boundary
+refuses the fork, its repository is archived.
 
 - The name is the game's slug, else `<slug>-game`, else `<slug>-game-2` and up. The repository's description is
   `Open Game Maker game <game id>`: the service changes no repository without exactly that text.
@@ -109,8 +117,8 @@ Repository permissions, each with the calls that need it:
 | Pull requests | Read and write | open a game's pull request and merge it `POST .../pulls`, `PUT .../pulls/{pull_number}/merge` (`src/ops/create-game.ts`, `src/ops/merge.ts`); list open pulls, including the head-scoped list a retried create reuses (`src/ops/create-game.ts`, `src/boundary/poller.ts`); one pull (`src/ops/merge.ts`, `src/boundary/inputs.ts`); its files (`src/boundary/inputs.ts`); open, read and update a change from outside (`src/ops/submit-change.ts`) |
 | Checks | Read and write | read `ogm/boundary` runs (`src/boundary/check-run.ts:54`); create them (`src/boundary/check-run.ts:91`); every check of a change from outside (`src/source/change-state.ts`) |
 | Issues | Read and write | platform bug reports and per-game reports `POST /repos/{owner}/{repo}/issues` (`src/ops/file-issue.ts`); a game's label `POST /repos/{owner}/{repo}/labels` (`src/ops/create-game.ts`); the ticket of a change `GET .../issues/{issue_number}` (`src/ops/submit-change.ts`) |
-| Administration | Read and write | only for [a repository for each new game](#a-repository-for-each-new-game): `POST /orgs/{org}/repos`, `POST /repos/{owner}/{repo}/branches/{branch}/rename` (`src/ops/create-game-repository.ts`), `PATCH /repos/{owner}/{repo}` (`src/ops/archive-game-repository.ts`) |
-| Workflows | Read and write | only for the same setting: the new repository's first commit holds `.github/workflows/ci.yml` |
+| Administration | Read and write | only for [a repository for each new game](#a-repository-for-each-new-game) and forks that get one: `GET` and `PUT /repos/{owner}/{repo}/actions/permissions`, `POST /orgs/{org}/repos`, `POST /repos/{owner}/{repo}/branches/{branch}/rename` (`src/ops/create-game-repository.ts`), `PATCH /repos/{owner}/{repo}` (`src/ops/archive-game-repository.ts`) |
+| Workflows | Read and write | only for the same repositories: the first commit or the copied history can hold `.github/workflows/` |
 | Metadata | Read | mandatory; GitHub requires it for every other permission. |
 
 No other organization or account permissions: the service never changes a repository's visibility, because that of the

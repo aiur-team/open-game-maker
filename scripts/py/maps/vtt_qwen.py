@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from contextlib import nullcontext
 
 from vtt_tag_fields import MULTI, SINGLE, VOCAB, coerce
 
@@ -114,7 +115,7 @@ def validate_response(text, fields, output_tokens, limit, repeated=False):
     return tags, reasons, dropped
 
 
-def prompt_for(fields):
+def prompt_for(fields, title=None):
     instructions = []
     for field in fields:
         if field in VOCAB:
@@ -126,20 +127,22 @@ def prompt_for(fields):
             instructions.append("rooms_est: integer count of distinct rooms or areas")
         else:
             instructions.append("description: one sentence, at most 40 words, describing place and layout")
-    return ("Tag this top-down battle map for a game-design search index. "
+    # The export's own name says what the place is; the picture alone made a police station a dungeon.
+    named = f'The map is called "{title}". ' if title else ""
+    return ("Tag this top-down battle map for a game-design search index. " + named +
             "Return one compact JSON object with each requested key exactly once, no prose. "
             "Use the closest listed values. Never repeat a value in an array. "
             "Use [] when no listed array values are visible and null if you cannot tell from the image. "
             "Use only these keys and their allowed values:\n" + "\n".join(instructions))
 
 
-def tag_image(generate):
+def tag_image(generate, title=None):
     """Try all facets in one inference. If it fails, split the request and retry failed groups."""
     attempts, tags, reasons, dropped = [], {}, {}, []
 
     def ask(fields):
         limit = min(600, 120 + 30 * len(fields))
-        text, tin, tout, repeated = generate(prompt_for(fields), limit)
+        text, tin, tout, repeated = generate(prompt_for(fields, title), limit)
         attempt = {"fields": list(fields), "input": tin, "output": tout, "raw_text": text[:4000]}
         attempts.append(attempt)
         try:
@@ -195,7 +198,7 @@ class QwenTagger:
         self.ip = Qwen2VLImageProcessor.from_pretrained(MODEL, local_files_only=True)
         self.tok = AutoTokenizer.from_pretrained(MODEL, local_files_only=True)
 
-    def tag(self, im):
+    def tag(self, im, title=None):
         im.thumbnail((1024, 1024))
         px = self.ip(images=[im], return_tensors="pt")
         n_pad = int(px["image_grid_thw"].prod()) // self.ip.merge_size ** 2
@@ -208,11 +211,11 @@ class QwenTagger:
             inp = self.tok(text, return_tensors="pt").to(self.device)
             tin = int(inp["input_ids"].shape[1])
             stop = self.stop_repeating(tin)
-            with self.torch.no_grad(), self.float_products():
+            with self.torch.no_grad(), self.float_products() if self.device == "cpu" else nullcontext():
                 ids = self.model.generate(**inp, pixel_values=pixels, image_grid_thw=grid, max_new_tokens=limit,
                                           do_sample=False, repetition_penalty=1.05,
                                           stopping_criteria=self.criteria_list([stop]))
             output = ids[:, tin:]
             return self.tok.batch_decode(output, skip_special_tokens=True)[0], tin, int(output.shape[1]), stop.repeated
 
-        return tag_image(generate)
+        return tag_image(generate, title)

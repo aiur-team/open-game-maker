@@ -57,6 +57,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/design/publish-hook.mjs\"",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "gm work progress --turn-end 2>/dev/null || true",
+            "timeout": 30
           }
         ]
       }
