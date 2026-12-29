@@ -8,6 +8,7 @@ import { archiveGameRepository } from './archive-game-repository.js';
 import { createBranch } from './create-branch.js';
 import { createGame } from './create-game.js';
 import { createGameRepository } from './create-game-repository.js';
+import { forkGame } from './fork-game.js';
 import { fileIssue } from './file-issue.js';
 import { foldDesign } from './fold-design.js';
 import { lockSlotAssets } from './lock-slot-assets.js';
@@ -26,7 +27,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
       case 'lock_slot_assets':
         return await lockSlotAssets(op, context);
       case 'create_game':
-        return op.ownRepository ? await createGameRepository(op, context) : await createGame(op, context);
+        if (op.ownRepository) return await createGameRepository(op, context);
+        return op.from ? await forkGame(op, op.from, context) : await createGame(op, context);
       case 'archive_game_repository':
         return await archiveGameRepository(op, context);
       case 'fold_design':

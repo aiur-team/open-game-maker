@@ -1,7 +1,7 @@
 import { mkdir, realpath, rmdir, symlink, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import { gameFolder, type Build, type CommitOp, type CommitResult } from '@ogm/contracts';
+import { gameFolder, type Build } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
 import type { Actor } from '@ogm/policy';
@@ -14,9 +14,9 @@ import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
-import { CommitUnavailable } from '../releases/commit-client.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
+import { copySource } from './copy-source.js';
 import { ForkError, requireRelease } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
 import { mayOfferChange } from './permissions.js';
@@ -35,18 +35,6 @@ export type ForkResult = {
   build: Build;
   release: null;
 };
-
-async function executeFork(runtime: ReleaseRuntime, operation: Extract<CommitOp, { kind: 'create_game' }>) {
-  let result: CommitResult;
-  try {
-    result = await runtime.commit.execute(operation);
-  } catch (error) {
-    if (!(error instanceof CommitUnavailable)) throw error;
-    result = await runtime.commit.execute(operation);
-  }
-  if (!result.ok) throw new ForkError('gate_refused', 502, { verdict: result.verdict });
-  return result;
-}
 
 async function aliasArtifact(
   gamesRoot: string,
@@ -106,29 +94,28 @@ export async function forkGame(
     repoUrl: `https://github.com/${owner}/${name}`,
     forkedFromGameId: sourceGame.id,
     forkedFromReleaseId: source.release.id,
+    copyTerms: sourceGame.copyTerms,
     createdAt,
   };
   // The registry row has to exist first: the commit service reads the new game's folder from it.
   deps.db.insert(schema.games).values(game).run();
-  let result: { sha: string };
-  try {
-    result = await executeFork(runtime, {
-      kind: 'create_game',
-      gameId,
-      slug,
-      templateRef: deps.config.gameTemplateRef,
-      visibility: input.visibility,
-      from: { gameId: sourceGame.id, sha: source.foldSha },
-    });
-  } catch (error) {
-    deps.db.delete(schema.games).where(eq(schema.games.id, gameId)).run();
-    throw error;
-  }
+  const { sha, repository } = await copySource(deps, runtime, {
+    kind: 'create_game',
+    gameId,
+    slug,
+    templateRef: deps.config.gameTemplateRef,
+    visibility: input.visibility,
+    from: {
+      gameId: sourceGame.id,
+      sha: source.foldSha,
+      ...(sourceGame.copyTerms?.copies === 'allowed' ? { copyAllowed: true } : {}),
+    },
+  });
   const build: typeof schema.builds.$inferInsert = {
     id: buildId,
     gameId,
     branchId,
-    ...initialReleaseFields(result.sha),
+    ...initialReleaseFields(sha),
     sdkVersion: source.build.sdkVersion,
     saveSchemaVersion: source.build.saveSchemaVersion,
     migratesFromSchema: source.build.migratesFromSchema,
@@ -156,7 +143,7 @@ export async function forkGame(
       id: gameId,
       name: title,
       ownerId: input.actor.userId,
-      visibility: input.visibility,
+      visibility: repository ? 'private' : input.visibility,
       forkedFrom: { gameId: sourceGame.id, releaseId: source.release.id },
     },
     build: buildResponse(build as BuildRow),
@@ -171,6 +158,8 @@ export type ForksResult = {
   forkReleaseId: string | null;
   /** Why the caller cannot fork it now, for the app to say in words; null when they can. */
   forkRefusal: string | null;
+  /** What the author says, when that is why nobody can fork it. */
+  forkTerms: string | null;
   /** Whether the caller may offer a change of this copy back to its original: they made the copy and can see it. */
   canOffer: boolean;
   forks: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
@@ -204,6 +193,7 @@ export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksRes
     forkedFrom,
     forkReleaseId: refusal === null ? game.publishedReleaseId : null,
     forkRefusal: refusal,
+    forkTerms: refusal === 'terms_forbid_copy' ? (game.copyTerms?.reason ?? null) : null,
     canOffer: forkedFrom !== null && mayOfferChange(deps.db, game, actor),
     forks: forks.map((row) => ({
       id: row.id,
