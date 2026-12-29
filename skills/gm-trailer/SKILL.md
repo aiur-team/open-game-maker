@@ -1,6 +1,6 @@
 ---
 name: gm-trailer
-description: Load for any game trailer ticket or refresh. Turns a game's own content into an exciting, varied gameplay trailer - inventory, shot list, scripted real-gameplay capture, cuts paced to the game's music, camera framing without stretching - and self-checks variety, pace and dead frames before anyone sees it.
+description: Load for any game trailer ticket or refresh, and for a short title card or motion graphic rendered locally. Turns a game's own content into an exciting, varied gameplay trailer - inventory, shot list, scripted real-gameplay capture, cuts paced to the game's music, camera framing without stretching - and self-checks variety, pace and dead frames before anyone sees it.
 ---
 
 # Game trailer
@@ -11,7 +11,8 @@ The format is fixed elsewhere: one `public/media/trailer-landscape.mp4`, 16:9 at
 enforces it). This skill is what makes it worth watching. A trailer that passes the format gate can still be flat:
 four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (one rejected
 round: four shots averaging 3.5 s, "left out" list longer than the shot list). Craft and examples:
-[`references/direction.md`](references/direction.md); the cut list format: [`references/cut-list.md`](references/cut-list.md).
+[`references/direction.md`](references/direction.md); the cut list format: [`references/cut-list.md`](references/cut-list.md);
+a title card or motion graphic on its own: [`references/title-cards.md`](references/title-cards.md).
 
 Before filing or starting a trailer ticket, check the published game, `design/MEDIA.md`, the decision inventory and
 merged media PRs. If Kevin supplied or approved the trailer, keep showing that cut. Start a replacement only on his
