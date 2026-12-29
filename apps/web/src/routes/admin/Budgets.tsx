@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { formatUnits } from '../../features/build-chat/units';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OriginalsSetting } from './OriginalsSetting';
 import { UserBudgetSettings } from './UserBudgetSettings';
 import type { AdminBudget, AdminBudgetAccount, AdminSettings } from './types';
 import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
@@ -126,6 +127,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
     <section>
       <p className="admin-kicker">Instance</p>
       <h2>Budgets</h2>
+      <OriginalsSetting />
       <UserBudgetSettings />
       <GlassPane className="admin-card admin-settings-grid">
         <label>

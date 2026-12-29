@@ -17,6 +17,10 @@ import {
   type Scenery,
 } from '@ogm/contracts';
 import { migrateScene, sha256Canonical } from '@ogm/design-log';
+import type { Context } from 'hono';
+
+import type { ApiBindings } from '../app/types.js';
+import { libraryOriginal, requireOriginal } from '../asset-originals/policy.js';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const runFile = promisify(execFile);
@@ -347,4 +351,33 @@ export async function readSceneryFile(options: {
   }
   if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new Error('locked file hash mismatch');
   return bytes;
+}
+
+/**
+ * What the library says today of a file in a game's lock. The lock is a file its makers can edit, so it alone never
+ * makes a library asset free to pass on. A library file that the named asset does not have, or whose asset the library
+ * does not know, is closed: it could be any file of the pack.
+ */
+async function lockedOriginal(
+  assetsRoot: string | undefined,
+  { id, rights, source }: AssetsLock['assets'][number],
+  path: string,
+) {
+  const index = assetsRoot ? await readPublishedCards(assetsRoot, { ids: [id] }) : undefined;
+  const card = index?.cards.find((candidate) => candidate.id === id);
+  if (source === 'library' && !card?.source?.files.some((file) => file.path === path))
+    return { redistribution: undefined, statuses: ['quarantined'] };
+  if (!card) return { redistribution: id.startsWith('t3:') ? rights.redistribution : undefined };
+  const library = libraryOriginal(card, index!.collections);
+  return rights.redistribution === 'free' ? library : { ...library, redistribution: rights.redistribution };
+}
+
+/** Asked before a file named by a game's lock leaves through the editor's scenery route. */
+export async function requireLockedOriginal(
+  c: Context<ApiBindings>,
+  assetsRoot: string | undefined,
+  entry: AssetsLock['assets'][number],
+  path: string,
+): Promise<void> {
+  requireOriginal(c, await lockedOriginal(assetsRoot, entry, path), true);
 }

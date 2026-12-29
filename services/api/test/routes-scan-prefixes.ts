@@ -7,6 +7,7 @@ export const shippedPrefixes = [
   '/api/v1/analytics',
   '/api/v1/artifacts',
   '/api/v1',
+  '/api/v1/admin/assets', // asset-originals
   '/api/v1',
   '/',
   '/auth',

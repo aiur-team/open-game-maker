@@ -21,6 +21,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   analytics: both,
   artifacts: studio,
   'asset-allowlist': studio,
+  'asset-originals': studio,
   'asset-scope': studio,
   'asset-updates': studio,
   auth: both,

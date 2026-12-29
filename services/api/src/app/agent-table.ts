@@ -26,6 +26,8 @@ export const neverForAgents: readonly string[] = [
 export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/catalog/assets': 'GET',
   '/api/catalog/assets/:id': 'GET',
+  '/api/catalog/assets/:id/files/:sha256': 'GET',
+  '/api/catalog/assets/:id/lock': 'GET',
   '/api/catalog/assets/:id/media/:role': 'GET',
   '/api/catalog/assets/:id/waveform': 'GET',
   '/api/catalog/audio-styles': 'GET',
@@ -42,6 +44,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/catalog/usage': 'GET',
   '/api/v1/admin/allowances': 'GET',
   '/api/v1/admin/allowances/:userId': 'PUT',
+  '/api/v1/admin/assets': 'GET PATCH',
   '/api/v1/admin/budget': 'GET',
   '/api/v1/admin/builds': 'GET',
   '/api/v1/admin/game-imports': 'POST',
