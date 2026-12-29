@@ -82,7 +82,7 @@ done
     const run = spawnSync('bash', ['-e', '-c', compare.run], {
       cwd: fileURLToPath(new URL('../../..', import.meta.url)),
       env: {
-        PATH: `${dir}${delimiter}${process.env.PATH}`,
+        PATH: [dir, '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter),
         RUNNER_TEMP: dir,
         SCREENS: JSON.stringify(
           ['sign-in', 'game-page-landscape', 'settings'].map((screen) => ({ app: true, screen })),
