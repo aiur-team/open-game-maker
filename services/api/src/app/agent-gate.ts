@@ -1,4 +1,4 @@
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 
 import { AGENT_ROUTE_CLOSED } from '@ogm/contracts/agents';
@@ -12,16 +12,6 @@ import type { ApiBindings, AppDeps } from './types.js';
 export function agentRule(method: string, path: string): 'open' | 'never' | undefined {
   if (neverForAgents.some((prefix) => path.startsWith(prefix))) return 'never';
   return agentRoutes[path]?.split(' ').includes(method) ? 'open' : undefined;
-}
-
-/**
- * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
- * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
- */
-export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
-  const principal = c.get('principal');
-  if (principal.kind === 'user' && principal.agent && redistribution !== 'free')
-    throw new HttpError(403, 'asset_original_restricted');
 }
 
 /** A stream outlives the check at its start, so each part it sends asks again whether the agent still is signed in. */

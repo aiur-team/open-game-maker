@@ -316,12 +316,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: "root of the builder agents' aiur workspaces; the build chat relay reads <ws>/.gm/outbox/*.jsonl",
   },
   { name: 'OGM_CHAT_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat aiur progress poll period (default 10000)' },
-  {
-    name: 'OGM_COMMAND_POLL_MS',
-    unit: 'api',
-    kind: 'int',
-    doc: 'build chat aiur decision poll period (default 5000)',
-  },
+  { name: 'OGM_COMMAND_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat decision poll period (default 5000)' },
   {
     name: 'OGM_DESIGN_DEFAULT_MS',
     unit: 'api',

@@ -12,8 +12,7 @@ import {
 import { Hono } from 'hono';
 import sharp from 'sharp';
 
-import { requireOriginalForAgent } from '../app/agent-gate.js';
-import { requirePrincipal } from '../app/principal.js';
+import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
