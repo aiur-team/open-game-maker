@@ -13,6 +13,7 @@ import type { TrailerMenus } from './trailer-menus.js';
 import { renderedSongPath, writeTrailerMusic } from './trailer-music.js';
 import { captureScenes } from './trailer-scenes.js';
 import { nameSong, type SoundtrackOptions } from './trailer-soundtrack.js';
+import { writeConcat } from './trailer-concat.js';
 import { acquireSlot, type SemaphoreOptions } from './semaphore.js';
 import { serveStatic } from './server.js';
 
@@ -126,13 +127,4 @@ export async function captureTrailer(options: TrailerOptions): Promise<string[]>
     slot?.release();
     rmSync(tmp, { recursive: true, force: true });
   }
-}
-
-function writeConcat(dir: string, name: string, extension: string, scenes: TrailerScript): string {
-  const list = join(dir, `${name}.txt`);
-  writeFileSync(
-    list,
-    scenes.map((scene, i) => `file '${i}.${extension}'\nduration ${scene.seconds.toFixed(6)}\n`).join(''),
-  );
-  return list;
 }
