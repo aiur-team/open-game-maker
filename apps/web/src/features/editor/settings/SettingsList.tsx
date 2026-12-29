@@ -4,6 +4,7 @@ import type { EditorAction, EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
 import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
+import type { Light } from '../look/light';
 import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
@@ -22,6 +23,7 @@ export function SettingsList({
   controls,
   actions = [],
   presets = [],
+  look,
   children,
 }: {
   /** The list its presets are saved for, such as `arena/settings`. */
@@ -30,12 +32,15 @@ export function SettingsList({
   controls: readonly string[];
   actions?: readonly EditorAction[];
   presets?: readonly EditorPreset[];
+  /** Of a look chip: its presets are pictures, and with a light Revert, Compare and Save as default have it too. */
+  look?: { light?: Light; rows?(list: EditorControls, compare: ReturnType<typeof useCompare>): ReactNode };
   /** The editor's own buttons for this list. */
   children?: ReactNode;
 }) {
   const { editor } = useEditorShell();
   const { session } = editor;
-  const list = useEditorControls(controls);
+  const light = look?.light;
+  const list = useEditorControls(light ? [...controls, light.control] : controls);
   const compare = useCompare(list);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
   const kept = presetControls(rows.map(({ control }) => control));
@@ -45,7 +50,10 @@ export function SettingsList({
     <div className="set" onKeyDown={keepInputKeys}>
       <ListProblems list={list} />
       {/* Without the game's own, a mix is worth keeping from two settings on. */}
-      {presets.length || kept.length > 1 ? <PresetRow key={id} list={id} declared={presets} controls={kept} /> : null}
+      {presets.length || light || (!look && kept.length > 1) ? (
+        <PresetRow key={id} list={id} declared={presets} controls={kept} light={light} isLook={look !== undefined} />
+      ) : null}
+      {look?.rows?.(list, compare)}
       <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       {children}
       {pairs.map((pair) => (
@@ -62,7 +70,7 @@ export function SettingsList({
           ))}
         </ButtonRow>
       ))}
-      {rows.length ? (
+      {rows.length || light ? (
         <ButtonRow>
           <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
             Revert

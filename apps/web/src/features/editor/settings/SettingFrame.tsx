@@ -1,5 +1,7 @@
 import { useRef, type HTMLAttributes, type ReactNode } from 'react';
 
+import type { ControlDecl } from '@ogm/contracts/browser';
+
 import { GlassDevControl } from '../../../components/glass';
 import type { ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
@@ -25,7 +27,11 @@ export function SettingFrame({
   compared,
   children,
   ...handlers
-}: Omit<SettingRowProps, 'disabled'> & Omit<HTMLAttributes<HTMLDivElement>, 'onReset'> & { children: ReactNode }) {
+}: Omit<SettingRowProps, 'disabled' | 'context'> &
+  Omit<HTMLAttributes<HTMLDivElement>, 'onReset'> & {
+    context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> };
+    children: ReactNode;
+  }) {
   const { manifest } = useEditorShell().editor;
   const row = useRef<HTMLDivElement>(null);
   const { applies, next = manifest.editor?.next } = control;

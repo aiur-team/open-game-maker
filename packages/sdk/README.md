@@ -421,9 +421,8 @@ don't name a scene that computes its light as it plays, nor one from a map, whos
 `hd2d.scene` then also carries `id` and `base`, the game's own document. As with colours, the API must know the control
 before such a game is published.
 
-Until the panel saves it there (issue 4455), and for a scene without an `id`, its Save goes through the game's agent: it
-asks for the exact document over the scene's own (the file the game passes to `createHd2d`), so the next build boots
-with what the creator saw.
+The editor shows that light in a `look` chip and saves it there. A scene without an `id`, or a game without the control,
+has no light section: a change to it could not be kept.
 
 ## Authority modes
 

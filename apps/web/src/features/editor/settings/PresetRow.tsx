@@ -4,15 +4,16 @@ import type { ControlDecl, EditorPreset } from '@ogm/contracts/browser';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
+import { lightIn, type Light, type LookPreset } from '../look/light';
 import { freeName, useSaved, type Saved } from '../saved';
 import { EditorIcon, useEditorShell } from '../shell';
 import { createIntent } from '../transactions';
 import { isLocked } from './control-inputs';
 import { NameForm } from './NameForm';
-import { presetChange, valuesNow } from './presets';
+import { lookChange, valuesNow } from './presets';
 import './preset-row.css';
 
-type Values = Pick<EditorPreset, 'values'>;
+type Declared = EditorPreset & LookPreset;
 
 /**
  * The presets of a settings list (prototypes/ui/editor-presets): the game's own, then those its makers saved. A tap sets
@@ -22,16 +23,22 @@ export function PresetRow({
   list,
   declared,
   controls,
+  light,
+  isLook = false,
 }: {
   /** The list they belong to, such as `arena/settings`. */
   list: string;
   declared: readonly EditorPreset[];
   /** The settings of the list that a preset can keep. */
   controls: readonly ControlDecl[];
+  /** The light of the running scene, which its looks keep too. */
+  light?: Light;
+  /** Each is a picture with its name under it (prototypes/ui/editor-look). */
+  isLook?: boolean;
 }) {
   const { controls: all, editor, sessionStore } = useEditorShell();
   const { session } = editor;
-  const { entries, last, deleted, save, remove, use } = useSaved<Values>('preset', list);
+  const { entries, last, deleted, save, remove, use } = useSaved<LookPreset>('preset', list);
   const [naming, setNaming] = useState<boolean>();
   const [isChanging, setChanging] = useState(false);
   const disabled = isLocked(session);
@@ -41,19 +48,19 @@ export function PresetRow({
   const canChange = own.length + deleted.length > 0;
 
   const rail = useRef<HTMLDivElement>(null);
-  const isLit = ({ values }: Values) => {
-    const { commands, usable } = presetChange(all, session.doc, values);
+  const isLit = (preset: LookPreset) => {
+    const { commands, usable } = lookChange(all, session.doc, preset, light);
     return usable > 0 && commands.length === 0;
   };
-  const lit = [...declared, ...own.map(({ id, body }) => ({ id, ...body }))].find(isLit)?.id;
+  const lit = [...(declared as readonly Declared[]), ...own.map(({ id, body }) => ({ id, ...body }))].find(isLit)?.id;
   /* One that was just saved, or lit by Undo, may stand outside the rail. */
   useEffect(() => {
     rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [lit, naming]);
 
-  const apply = (label: string, { values }: Values) => {
+  const apply = (label: string, preset: LookPreset) => {
     void sessionStore.getState().edit?.((doc) => {
-      const { commands, lost } = presetChange(all, doc, values);
+      const { commands, lost } = lookChange(all, doc, preset, light);
       if (lost) pushToast(`${lost} setting${lost === 1 ? ' is' : 's are'} no longer in the game`);
       return commands.length ? createIntent(doc, commands, label) : undefined;
     });
@@ -67,17 +74,23 @@ export function PresetRow({
         disabled={disabled || save.isPending}
         onSave={(label) =>
           save.mutate(
-            { label, body: { values: valuesNow(controls, session.doc) } },
+            {
+              label,
+              body: {
+                values: valuesNow(controls, session.doc),
+                ...(light && { lights: { [light.scene]: lightIn(session.doc, light) } }),
+              },
+            },
             { onSuccess: () => setNaming(false) },
           )
         }
         onClose={() => setNaming(false)}
       />
     );
-  const chip = (key: string, label: string, preset: Values, onUse?: () => void) => (
+  const chip = (key: string, label: string, preset: LookPreset & { picture?: string }, onUse?: () => void) => (
     <GlassBoardButton
       key={key}
-      className="fb"
+      className={isLook ? 'look-pic' : 'fb'}
       aria-pressed={isLit(preset)}
       disabled={disabled}
       onClick={() => {
@@ -85,10 +98,19 @@ export function PresetRow({
         onUse?.();
       }}
     >
-      {label}
+      {isLook ? (
+        <>
+          <span className="im">
+            {preset.picture ? <img src={preset.picture} alt="" /> : <EditorIcon name="sun" size={20} />}
+          </span>
+          <span className="nm">{label}</span>
+        </>
+      ) : (
+        label
+      )}
     </GlassBoardButton>
   );
-  const removal = (entry: Saved<Values>) => {
+  const removal = (entry: Saved<LookPreset>) => {
     const gone = deleted.includes(entry);
     return (
       <GlassBoardButton
@@ -104,7 +126,7 @@ export function PresetRow({
     );
   };
   return (
-    <div className="presets" role="group" aria-label="Presets">
+    <div className={isLook ? 'presets looks' : 'presets'} role="group" aria-label="Presets">
       <div className="rail" ref={rail}>
         {declared.map((preset) => chip(`game ${preset.id}`, preset.label, preset))}
         {own.map((entry) =>
@@ -113,7 +135,7 @@ export function PresetRow({
       </div>
       <GlassBoardButton
         className="fb ic"
-        aria-label="Keep these values as a preset"
+        aria-label={isLook ? 'Keep this look' : 'Keep these values as a preset'}
         /* It has the focus back when the name is closed. */
         autoFocus={naming === false}
         disabled={disabled || !entries}

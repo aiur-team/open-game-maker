@@ -219,7 +219,7 @@ export function DevPanelHost({
         <UiLibraryPanel gallery={uiLibrary} onClose={() => setSelected(undefined)} />
       ) : null}
       {panel && split && unsaved && savedLook && compareRoot ? (
-        <SplitCompare before={savedLook} root={compareRoot} />
+        <SplitCompare before={savedLook} root={compareRoot} panel={document.querySelector('.dev-panel')} />
       ) : null}
     </>
   );

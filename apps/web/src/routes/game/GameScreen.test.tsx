@@ -1942,26 +1942,6 @@ describe('GameScreen', () => {
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
         bridgeState: 'ready',
         dropped: 0,
-        hd2d: {
-          doc: {
-            version: 1,
-            lighting: {
-              ambient: { color: '#ffffff', intensity: 1 },
-              shafts: {
-                direction: 1.1,
-                color: '#ffd77a',
-                intensity: 0.4,
-                count: 5,
-                cycle: 8,
-                chance: 0.8,
-                when: { weather: ['clear'] },
-              },
-            },
-            focus: { mode: 'depthBands', target: 'player', smoothing: 0.15, strength: 0.6, range: 0.25 },
-            atmosphere: {},
-            particles: { emitters: [], wind: { direction: [1, 0, 0], strength: 1, seed: 1 } },
-          },
-        },
         manifest: {
           id: 'cellar',
           sdk: '^1',
@@ -1979,10 +1959,7 @@ describe('GameScreen', () => {
         },
       });
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Lighting' }));
-    const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
-    fireEvent.change(lightingDraft, { target: { value: '0.6' } });
-    const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
+    const mapDraft = await screen.findByRole('textbox', { name: 'Map draft' });
     fireEvent.change(mapDraft, { target: { value: 'unsaved map' } });
     const editorBar = document.querySelector<HTMLElement>('[data-focus-zone="editor-bar"]')!;
     fireEvent.click(within(editorBar).getByRole('button', { name: /^Play$/ }));
@@ -1996,13 +1973,11 @@ describe('GameScreen', () => {
     expect(document.querySelector('[data-game-underlay]')).toHaveAttribute('inert');
     expect(editorUnderlay).not.toBeVisible();
     expect(document.querySelector('.game-screen.is-editing')).not.toBeNull();
-    expect(lightingDraft).toHaveValue('0.6');
     expect(mapDraft).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
     expect(host.controller.pause).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Return to editor' }));
     expect(editorUnderlay).toBeVisible();
-    expect(screen.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.6');
     expect(screen.getByRole('textbox', { name: 'Map draft' })).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
     expect(host.controller.resume).toHaveBeenCalled();
