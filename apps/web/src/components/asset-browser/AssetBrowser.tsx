@@ -26,6 +26,7 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
+import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection } from './use-asset-selection';
@@ -77,19 +78,6 @@ type Props = {
   reviewDraftKey?: string;
 };
 
-const titles: Record<string, string> = {
-  visual: 'Visual',
-  audio: 'Audio',
-  animation: 'Animation',
-  vfx: 'VFX',
-  pixel: 'Pixel art',
-  lowpoly: 'Low poly',
-  flat2d: '2D',
-  hd: 'HD',
-  sfx: 'SFX',
-  ui: 'UI',
-  smallscaleint: 'SSI (SmallScaleInt)',
-};
 const views = [
   ['iso', 'Isometric'],
   ['topdown', 'Top-down'],
@@ -103,7 +91,6 @@ const cameras = [
 ] as const;
 type Camera = (typeof cameras)[number][0];
 const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
-const titleOf = (id: string) => titles[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 /** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
