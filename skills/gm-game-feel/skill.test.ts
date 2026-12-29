@@ -49,6 +49,14 @@ describe('gm-game-feel skill', () => {
     }
   });
 
+  it('names camera and motion techniques with numbers, and credits a source it may only link to', () => {
+    const page = readFileSync(join(ROOT, 'references/camera-and-motion.md'), 'utf8');
+    for (const heading of ['Say it with the right name', 'Camera', 'Motion', 'The usual mistakes', 'Prove it'])
+      expect(page).toContain(`## ${heading}`);
+    expect(page).toContain('https://gamedev-cheatsheet.com/');
+    for (const file of linkedFiles(page, join(ROOT, 'references'))) expect(existsSync(file), file).toBe(true);
+  });
+
   it('states feel in frames so a worker can measure it', () => {
     const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
     expect(tiers).toMatch(/\| Hit-stop \(both fighters\) \| 2-3 f \|/);
