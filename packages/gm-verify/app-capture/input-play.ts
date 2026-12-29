@@ -134,9 +134,11 @@ export class InputPlay {
     await this.player.again();
     /* The scene that opens a round is no waiting in play: measured as such, it would outweigh every press after. */
     const settle = Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3);
-    for (const end = Date.now() + settle; Date.now() < end && (await this.player.inPlay());) {
-      const first = await this.player.watch(STAY_MS);
-      if (changedCells(first, await this.player.watch(STAY_MS)) < SETTLED_CELLS) break;
+    /* Only looks that fit: in a round of a few seconds on a slow host, two whole looks would leave no time to press. */
+    const look = this.#brief ? BRIEF_STAY_MS : STAY_MS;
+    for (const end = Date.now() + settle; Date.now() + 2 * look <= end && (await this.player.inPlay());) {
+      const first = await this.player.watch(look);
+      if (changedCells(first, await this.player.watch(look)) < SETTLED_CELLS) break;
     }
     this.#away(from);
     this.#roundAt = Date.now();

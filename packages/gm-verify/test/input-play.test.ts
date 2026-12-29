@@ -27,6 +27,8 @@ type Game = {
   answer: number;
   /** How long the rounds after the first last: the way back into play may press the controls, as it fights. */
   laterRoundMs?: number;
+  /** How long one picture takes to capture: a slow host takes long. */
+  frameMs?: number;
 };
 
 let clock = 0;
@@ -72,7 +74,7 @@ function fakePlayer(seed: number, game: Game) {
       const until = clock + ms;
       do {
         if (grids.length) await wait(150);
-        await wait(40);
+        await wait(game.frameMs ?? 40);
         grids.push([...grid]);
       } while (clock < until);
       return grids;
@@ -134,6 +136,15 @@ describe('play in gm qa inputs', () => {
     const results: string[] = [];
     for (let seed = 1; seed <= 20; seed += 1)
       results.push(await verdict(seed, { burst: 20, gapMs: 1_500, roundMs: 5_000, restartMs: 12_000, answer: 150 }));
+    expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
+
+  it('passes a control that stands out in rounds of 4 s on a slow host', async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 20; seed += 1)
+      results.push(
+        await verdict(seed, { burst: 20, gapMs: 1_500, roundMs: 4_000, restartMs: 3_000, answer: 150, frameMs: 400 }),
+      );
     expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
   });
 
