@@ -161,8 +161,8 @@ public-audience, redistributable in-game rights; do not embed media in HTML, CSS
 ## Always a thumbnail, loading image and trailer
 
 Every game plan files three media tickets in the Build Order with native blocked-by edges: the **thumbnail**
-(`role:visual`, blocked on the look and any outstanding logo ticket), the **loading image** (`role:visual`, blocked on the look tickets)
-and the **trailer** (`role:visual`, `role:audio`, `gm-trailer`, blocked on the gameplay tickets). What each must be,
+(`role:concept`, blocked on the look and any outstanding logo ticket), the **loading image** (`role:concept`, blocked on the look tickets)
+and the **trailer** (`role:concept`, `role:audio`, `gm-trailer`, blocked on the gameplay tickets). What each must be,
 capture and the refresh rule: [`game-media.md`](game-media.md).
 
 For a logo chosen in New Game, use `logo.localPath` from the private context as the selected PNG. Design

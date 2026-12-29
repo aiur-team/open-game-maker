@@ -335,13 +335,13 @@ describe('fileJob', () => {
   it('honours a mapped role explicitly selected in a feature plan', async () => {
     const input = harness();
     try {
-      setFeaturePlan(input, routedFeature(['gm-core', 'role:visual']));
+      setFeaturePlan(input, routedFeature(['gm-core', 'role:sprite']));
 
       await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
 
       const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
-      expect(issue.labels.filter((label) => label.startsWith('role:'))).toEqual(['role:visual']);
-      expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', 'role:visual');
+      expect(issue.labels.filter((label) => label.startsWith('role:'))).toEqual(['role:sprite']);
+      expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', 'role:sprite');
     } finally {
       close(input);
     }
@@ -408,8 +408,8 @@ describe('fileJob', () => {
 
         const labels = vi
           .mocked(input.issues.create)
-          .mock.calls.map(([, issue]) => issue.labels.filter((label) => label.startsWith('role:')));
-        expect(labels).toEqual([['role:ui'], ['role:visual']]);
+          .mock.calls.map(([, issue]) => issue.labels.filter((label) => /^(?:role|area):/.test(label)));
+        expect(labels).toEqual([['role:ui'], ['area:look']]);
       } finally {
         close(input);
       }

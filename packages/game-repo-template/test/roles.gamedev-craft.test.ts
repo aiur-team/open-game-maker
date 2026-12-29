@@ -13,7 +13,7 @@ describe('GameDev Craft roles', () => {
       [
         'gm-core',
         'gm-design-loop',
-        'impeccable',
+        'gm-design-implement',
         'gm-ui-hud',
         'gm-input',
         'gm-verify',

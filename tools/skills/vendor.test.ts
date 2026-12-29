@@ -15,9 +15,7 @@ const SETS = {
   'sprite-forge': 'MIT',
   'video-to-game': 'MIT',
   'sprite-stacking': 'MIT',
-  'frontend-design': 'Apache-2.0',
   impeccable: 'Apache-2.0',
-  'ce-design-iterator': 'MIT',
   everdred: 'MIT',
   'gamedev-craft': 'MIT',
 } as const;
@@ -63,7 +61,7 @@ describe('vendored skill sets', () => {
   it('holds the expected skills per set', () => {
     const count = (set: string) =>
       skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && f.endsWith('/SKILL.md')).length;
-    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 17, 5, 0, 1, 1, 1, 1, 2, 19]);
+    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 17, 2, 0, 1, 1, 2, 19]);
     expect(existsSync(join(vendor, 'threejs/threejs-react-three-fiber'))).toBe(false);
   });
 
@@ -97,10 +95,8 @@ describe('vendored skill sets', () => {
     expect(read('video-to-game/LICENSE')).toContain('Copyright (c) 2026 Lovis Odin');
     expect(read('anykit/LICENSE')).toContain('Copyright (c) 2026 Apekshik Panigrahi');
     expect(read('sprite-stacking/LICENSE')).toContain('Copyright (c) 2026 Daniel White');
-    expect(read('frontend-design/LICENSE.txt')).toContain('Apache License');
     expect(read('impeccable/LICENSE')).toContain('Apache License');
     expect(read('impeccable/NOTICE')).toContain('pbakaus/impeccable');
-    expect(read('ce-design-iterator/LICENSE')).toContain('Copyright (c) 2025 Kieran Klaassen');
     expect(read('gamedev-craft/LICENSE')).toContain('Copyright (c) 2026 Nemanja Dragun');
   });
 
@@ -108,8 +104,6 @@ describe('vendored skill sets', () => {
     expect(Object.keys(lock.sets).sort()).toEqual([
       '0x0funky/agent-sprite-forge',
       'CloudAI-X/threejs-skills',
-      'EveryInc/compound-engineering-plugin',
-      'anthropics/claude-plugins-official',
       'apekshik/anykit',
       'apekshik/anymachine',
       'danielwh2/sprite-stacking',
@@ -134,8 +128,6 @@ describe('vendored skill sets', () => {
  */
 describe('vendored skills loaded by name', () => {
   it.each([
-    ['frontend-design', 'frontend-design/frontend-design'],
-    ['ce-design-iterator', 'ce-design-iterator/ce-design-iterator'],
     ['research-spike', 'everdred/research-spike'],
     ['build-order', 'everdred/build-order'],
     ...[
@@ -155,14 +147,6 @@ describe('vendored skills loaded by name', () => {
     expect(lstatSync(link).isSymbolicLink(), name).toBe(true);
     expect(realpathSync(link)).toBe(realpathSync(join(vendor, target)));
     expect(frontMatter(join(link, 'SKILL.md')).name).toBe(name);
-  });
-
-  it('adapts ce-design-iterator to gm captures and parity, keeping the N-round loop', () => {
-    const skill = read('ce-design-iterator/ce-design-iterator/SKILL.md');
-    expect(skill).toContain('gm look shell --dist');
-    expect(skill).toContain('gm design parity --game');
-    expect(skill).toContain('default: 10');
-    expect(skill).not.toContain('agent-browser');
   });
 });
 
@@ -200,8 +184,7 @@ describe('vendored text runs nothing', () => {
 
   // Kevin, 2026-11-21: fal is allowed for the 3D bake-off arms, capped at 9 USD across every call. The cap lives in one
   // ledger (gm-sprite-forge/scripts/fal3d.py), so no vendored 3D script may call fal or hold a key itself: upstream fal
-  // clients would spend outside the ledger. Only the guides that describe the fal arms are vendored. (Sprite Forge's
-  // media router reads FAL_KEY from the environment; no fal key is ever exported there.)
+  // clients would spend outside the ledger. Only the guides that describe the fal arms are vendored.
   it('vendors fal guides but no fal client outside the ledgered one', () => {
     const v2g = all.filter((f) => rel(f).startsWith('video-to-game/')).map(rel);
     expect(v2g.filter((f) => /fal|SKILL\.md|record_play|templates\//.test(f))).toEqual([

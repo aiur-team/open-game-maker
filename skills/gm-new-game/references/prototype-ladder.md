@@ -16,7 +16,7 @@ build with it. A stage that is only judged against the stage before it can never
 |---|---|---|---|---|
 | 1 | **Concepts** | Image, audio and art concepts: looks, characters, music, sound effects, voices (`gm-image-mock`, `gm-audio`, `gm-voiceover`) | Pick or reject per concept: about ten options with images or audio | role:game-design, role:audio |
 | 2 | **Dioramas** | Each picked image rebuilt as a diorama from real pack assets in the game's engine and camera; stills beside the concept, plus a feasibility list of what the kit can't match | "Keep this diorama, or change one of these?" (diorama beside concept) | role:3d, role:assets |
-| 3 | **Rendered gameplay clips** | The approved diorama animated into short scripted gameplay videos (a few seconds each: a move, a clear, a chain, a round end) through the real renderer, with the picked audio | Pick per clip (phone-ready MP4) | role:visual |
+| 3 | **Rendered gameplay clips** | The approved diorama animated into short scripted gameplay videos (a few seconds each: a move, a clear, a chain, a round end) through the real renderer, with the picked audio | Pick per clip (phone-ready MP4) | role:concept |
 | 4 | **Video to real gameplay** | The approved clips implemented as playable slices that look and sound like the clips; the video-to-game study and compare scripts make the side-by-side | Play-then-vote cards beside the approved clip (`gm decide --playable`) | role:gameplay, role:qa |
 | 5 | **Gameplay iterations** | Tuned snippets (feel, speed, difficulty, modes) as playable variants | Play-then-vote per variant, one feature at a time | role:gameplay, role:qa |
 

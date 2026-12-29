@@ -140,6 +140,13 @@ describe('gm skills role', () => {
     expect(json).toMatchObject({ label: 'role:combat', area: 'area:play', skills: expect.any(Array) });
   });
 
+  it('leads an old label to the role or area that took it over', async () => {
+    const design = await gm(['skills', 'role', 'design']);
+    expect(design.err.join('\n')).toContain('role:design is now role:ui');
+    expect(design.out).toEqual((await gm(['skills', 'role', 'ui'])).out);
+    expect((await gm(['skills', 'role', 'role:visual'])).out).toEqual((await gm(['skills', 'role', 'area:look'])).out);
+  });
+
   it('prints an area as its short list, and refuses an unknown name', async () => {
     const area = readAreas(SKILLS)[0]!;
     expect((await gm(['skills', 'role', 'area:play'])).out).toEqual(areaText(area));
@@ -179,6 +186,7 @@ describe('gm plan check with areas', () => {
   it.each([
     [['area:play'], []],
     [['role:qa'], []],
+    [['role:design', 'role:visual'], []],
     [['area:kitchen', 'role:qa'], ['#1: area:kitchen is not in gm-core/references/roles.md']],
     [['area:play', 'role:painter'], ['#1: role:painter is not in gm-core/references/roles.md']],
   ])('%j', async (labels, problems) => {

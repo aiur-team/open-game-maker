@@ -103,7 +103,7 @@ describe('feature role routing', () => {
     expect(sizedRoute(title, [], [], true)).toEqual(['role:ui', 'role:combat']);
   });
 
-  it('keeps UI and design roles when the full candidate set exceeds the real preload budget', () => {
+  it('keeps the UI role when the full candidate set exceeds the real preload budget', () => {
     const title = 'Tune attack damage, enemies, bosses, sword, shield and hit feedback';
     const criteria = [
       'Build the HUD from the approved design export',
@@ -131,8 +131,16 @@ describe('feature role routing', () => {
 
     expect(all[0]).toBe('role:combat');
     expect(preloadBytes(all)).toBeGreaterThan(config.preload_max_bytes);
-    expect(selected.slice(0, 2)).toEqual(['role:ui', 'role:design']);
+    expect(selected[0]).toBe('role:ui');
     expect(all).toEqual(expect.arrayContaining(selected));
     expect(preloadBytes(selected)).toBeLessThanOrEqual(config.preload_max_bytes);
+  });
+});
+
+describe('labels that went (#4687)', () => {
+  it('reads an old label as the one it leads to, and gives the area when no role fits', () => {
+    expect(route('Rebuild the menu', [], ['role:design', 'role:ui'])).toEqual(['role:ui']);
+    expect(route('Rebuild the cave', [], ['role:visual'])).toEqual(['area:look']);
+    expect(route('A warmer palette', [], [])).toEqual(['area:look']);
   });
 });

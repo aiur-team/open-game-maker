@@ -9,7 +9,7 @@ import re
 import tempfile
 
 
-ROLES = ('role:ui', 'role:visual')
+ROLES = ('role:ui',)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -37,7 +37,7 @@ def load_game_roles(path):
                 raise ValueError(f'{role} has no mandatory skills')
             result[role] = skills
     if not set(ROLES).issubset(result):
-        raise ValueError('role table must contain non-empty role:ui and role:visual skill lists')
+        raise ValueError('role table must contain a non-empty role:ui skill list')
     return result
 
 

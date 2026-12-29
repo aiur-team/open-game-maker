@@ -60,18 +60,14 @@ describe('gm skills route', () => {
     ]);
   });
 
-  it('routes UI asks to role:ui and a design-source ask to role:design as well', () => {
+  it('routes UI asks and design-source asks to role:ui', () => {
     expect(labelsFor('Blobs: HUD characters keep one size (they grow and overlap the keys)')).toEqual(['role:ui']);
     expect(labelsFor('Blobs: sound effects on menu taps (modes, pieces, characters, Play)')).toEqual(
       expect.arrayContaining(['role:audio', 'role:ui']),
     );
-    expect(labelsFor('Bake-off arm 3a: Blobs pause screen from its code design source')).toEqual([
-      'role:ui',
-      'role:design',
-    ]);
+    expect(labelsFor('Bake-off arm 3a: Blobs pause screen from its code design source')).toEqual(['role:ui']);
     expect(labelsFor("Account screen with role and 'View the app as' from the approved design")).toEqual([
       'role:ui',
-      'role:design',
       'build-lane:web',
     ]);
   });

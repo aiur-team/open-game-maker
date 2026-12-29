@@ -6,7 +6,8 @@ description: Use before showing a creator any visual game change. Run determinis
 # Verify a game
 
 Read and follow `verification-gates.md` in this directory before verification: it holds the shipping gates, look and
-capture commands, matching loop, binary checklist, and failure handling. Read `close-the-gap.md` when matching a target.
+capture commands, matching loop, binary checklist, and failure handling. Read `close-the-gap.md` when matching a target,
+and run the scored loop of [dream-loop.md](dream-loop.md) when the target is an approved concept.
 Never report a visual result you have not looked at. Logs and numeric scores do not prove a frame looks right.
 A comparison sheet or computed-style assertion alone is not a visual check.
 For every environment, apply the [setting visual gate](setting-checklist.md); report pass, fail or unchecked with evidence.

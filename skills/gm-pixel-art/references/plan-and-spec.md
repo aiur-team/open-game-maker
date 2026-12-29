@@ -125,7 +125,7 @@ The tools are in `vendor/sprite-forge/generate2dsprite/scripts/`. Let the image 
    route, and the usual one for a picture drawn as a 4x nearest enlargement.
 2. **It has none** (`pixel_reduce.py` stops with "no clean grid", as it does for most model images): never `--force` it.
    Scale the raw image down to its cell once with Lanczos (`generate2dsprite.py process --resampler lanczos`).
-3. **A pose card gave it the grid:** the extractor of [gm-design-pixelart](../../gm-design-pixelart/SKILL.md) reads the
+3. **A pose card gave it the grid:** the extractor of the [pose-card method](../../gm-sprite/references/new-character.md#the-other-method-a-pose-card) reads the
    blocks.
 
 After any of the three, lock the palette with binary alpha (`palette_tool.py`). From then on the frame is finished: scale

@@ -11,7 +11,7 @@ rest, so link them, never restate them:
 | Need | Skill |
 |---|---|
 | Post the round, Play link, Works now / Known limitations, option counts | `gm-design-review` |
-| Visual gates, stills at the four sizes, sheets, matching a target | `gm-verify` (`gm-dream-loop`, `gm-reference-qa` for scored looks and 3D assets) |
+| Visual gates, stills at the four sizes, sheets, matching a target | `gm-verify` (scored looks: its dream-loop.md; 3D assets: `gm-3d`, reference-qa.md) |
 | Hosted build, journeys, rooms, `gm qa look` | `gm-qa` |
 | Build and tune the feel, and its numbers: hit feedback, controls, juice | `gm-game-feel`, `gm-input` |
 | Attacks, hurtboxes, player-favoring bias, encounters | `gm-combat` |

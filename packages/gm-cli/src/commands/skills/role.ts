@@ -1,7 +1,7 @@
 import { areaText } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { areasFor, layeredCatalog, rolesFor } from '../../skills/catalog.js';
+import { areasFor, labelsFor, layeredCatalog, rolesFor } from '../../skills/catalog.js';
 
 export const command: GmCommand = {
   name: 'skills role',
@@ -11,7 +11,11 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length !== 1) throw new UsageError('gm skills role takes one role or area', 'gm help skills role');
-    const name = args[0]!;
+    const asked = args[0]!;
+    const full = asked.includes(':') ? asked : `role:${asked}`;
+    const [now] = labelsFor(ctx.cwd, ctx.skillsDir, [full]);
+    if (now !== full) ctx.err(`${full} is now ${now}`);
+    const name = now === full ? asked : now!;
     const area = areasFor(ctx.cwd, ctx.skillsDir).find(({ label }) => [name, `area:${name}`].includes(label));
     if (area) {
       if (ctx.json) ctx.out(JSON.stringify(area));

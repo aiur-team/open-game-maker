@@ -14,7 +14,7 @@ app's real picture there. Game screens: `games/<slug>/design/<screen>/`.
 
 A ticket and its pull request name each page they build, with its sizes and version; `node scripts/design/pages.mjs
 <words>` prints the lines, a workflow fills them in on new tickets and points open ones to a newer version:
-`Design: prototypes/ui/review-everywhere#chat 390x844,1440x900 @f770e121c4d2`. No board in the repo? Stop and hand back for the design pass (`role:design`); never
+`Design: prototypes/ui/review-everywhere#chat 390x844,1440x900 @f770e121c4d2`. No board in the repo? Stop and hand back for the Executor's design pass; never
 draw a screen from a screenshot or a description.
 
 ## Making or changing a design
@@ -54,6 +54,12 @@ glow or gradient that drifted). Read the missing and extra regions first: they a
 cyan on the sheet; yellow differs, grey background).
 Write `list.txt` after looking at the heat map: one visible difference per line. "none" is accepted only when the
 gate passes. A failing compare is not a match whatever any other score says; fix it or report it as a failure.
+
+When a screen does not come right after two tries, work in rounds of one change: take the worst failing part, change
+that alone, rebuild, compare, and write the numbers before and after in the workpad. Position and size come first, then
+colour and detail. A change that makes another part worse goes back. Stop when the gate passes, or when no single change
+would clearly help. (From the design-iterator agent of `EveryInc/compound-engineering-plugin` at `13f95ba6392f`, MIT, in
+our own words.)
 
 CI's Design check does the same for the screens in `apps/web/design-parity/screens.json` and fails a pull request that
 changes one without matching it. A difference stands only with Kevin's words, quoted from his comment, in the pull

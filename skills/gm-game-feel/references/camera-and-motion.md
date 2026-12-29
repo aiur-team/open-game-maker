@@ -47,7 +47,7 @@ platformer card is `gm docs pattern deadzone-camera`, and the engine detail, 3D 
   `value += (target - value) * 0.1` once per drawn frame is twice as fast at 120 Hz. In the fixed step it is fine.
 - **Squash and stretch keeps the area:** the other axis gets `1 / scale`. Pivot at the feet, or the character sinks into
   the floor. The picture changes, the collision body does not. For pixel art prefer drawn squash frames: scaling
-  breaks the pixels (`gm-sprite-animation`).
+  breaks the pixels (`gm-sprite`).
 - **Anticipation costs response.** Wind-ups belong to enemies and heavy moves. The player's own jump and quick attack
   start on the tick of the press.
 - With reduce motion: no squash, no overshoot, no look-ahead swing; the deadzone stays.

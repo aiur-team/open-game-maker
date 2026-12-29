@@ -103,7 +103,7 @@ Say what each does to its neighbours: a louder hit makes the next one quieter.
 
 Build each as a playable variant behind a scenario or URL knob on the same build (`gm-editor-tuning`), with the current
 version as one of the variants. Load the skill of what you touch: `gm-game-feel`, `gm-audio`, `gm-vfx`,
-`gm-sprite-animation`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-controls`, `gm-performance`. Agents who edit the
+`gm-sprite`, `gm-combat`, `gm-progression`, `gm-ui-hud`, `gm-controls`, `gm-performance`. Agents who edit the
 same files share one worker.
 
 ### 4. Compare by playing

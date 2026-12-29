@@ -106,7 +106,8 @@ route (KayKit, Mixamo, Quaternius, mocap BVH, three.js `SkeletonUtils.retargetCl
   game camera. Look for candy-wrapper twists, collapsing elbows and knees, floating or sliding feet, gear clipping
   through the body, and a pop at a loop seam.
 - **In game:** `gm run --frames 0,2,5 --record 6s --out shots/`, then `gm shot --sheet shots/`. Judge it against the
-  reference with **gm-reference-qa**, and before anything goes to the creator, run **gm-verify**. Show options as
+  reference as in [reference-qa.md](references/reference-qa.md) (matched views, limits, ranked defects), and before
+  anything goes to the creator, run **gm-verify**. Show options as
   in-game renders, never isolated turntables alone (preference `disliked-look-in-game-renders`).
 
 ## 7. Where heavy jobs run

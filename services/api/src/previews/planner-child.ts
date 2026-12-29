@@ -1,6 +1,6 @@
 import { JobPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { readRoles } from '@ogm/game-repo-template';
+import { readLabelAliases, readRoles } from '@ogm/game-repo-template';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -47,7 +47,7 @@ export async function admitPlannerChild(deps: AppDeps, parentId: string, raw: un
   if (!parsed.success) throw new HttpError(400, 'invalid_planner_child');
   const input = parsed.data;
   if (
-    !readRoles().some((role) => role.label === input.role) ||
+    ![...readRoles().map((role) => role.label), ...Object.keys(readLabelAliases())].includes(input.role) ||
     input.plan.tickets.length !== 1 ||
     input.plan.tickets[0]!.dependsOn.length !== 0
   )

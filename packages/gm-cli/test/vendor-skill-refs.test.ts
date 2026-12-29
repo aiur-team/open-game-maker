@@ -33,7 +33,6 @@ describe('recommended vendored skills', () => {
         'gamedev/threejs-materials-lighting',
         'gamedev/camera-systems',
       ],
-      'role:visual': ['gamedev/game-ui-ux', 'threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
       'role:gameplay': ['gamedev/game-feel', 'gamedev/input-systems', 'phaser/input-keyboard-mouse-touch'],
       'role:audio': ['gamedev/audio-design', 'phaser/audio-and-sound'],
       'role:game-design': [
@@ -45,8 +44,8 @@ describe('recommended vendored skills', () => {
       'role:combat': ['gamedev/game-feel', 'gamedev/physics-tuning', 'phaser/physics-arcade'],
       'role:progression': ['gamedev/save-systems', 'gamedev/procedural-gen'],
       'role:setting': ['gamedev/level-design', 'phaser/tilemaps'],
-      'role:ui': ['gamedev/game-ui-ux', 'gamedev/input-systems'],
-      'role:vfx': ['threejs/threejs-performance', 'phaser/particles'],
+      'role:ui': ['gamedev/game-ui-ux', 'gamedev/input-systems', 'phaser/scale-and-responsive'],
+      'role:vfx': ['threejs/threejs-performance', 'threejs/threejs-postprocessing', 'phaser/particles'],
     };
     for (const [role, skills] of Object.entries(expected)) {
       const refs = exactRefs(roleSection(roles, role));

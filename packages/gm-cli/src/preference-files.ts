@@ -13,7 +13,7 @@ const preferenceSchema = z
     date: z.iso.date(),
     quote: z.string().refine((quote) => quote.trim().length > 0, 'quote must not be empty'),
     source: z.url(),
-    scope: z.string().regex(/^(?:all|(?:game|role|lane):[a-z0-9]+(?:-[a-z0-9]+)*)$/),
+    scope: z.string().regex(/^(?:all|(?:game|role|area|lane):[a-z0-9]+(?:-[a-z0-9]+)*)$/),
     topic: nonempty,
     value: nonempty,
     owner_ticket: z.number().int().positive(),

@@ -50,7 +50,7 @@ SOFTWARE.
 
 ## Already in OGM (linked, not copied)
 
-- Sprite standards: [pixel-standards.md](../../gm-sprite-animation/references/pixel-standards.md).
+- Sprite standards: [pixel-standards.md](../../gm-sprite/references/pixel-standards.md).
 - The crisp finish: `pixel_finish_c.py` in [gm-sprite-forge](../../gm-sprite-forge/SKILL.md) and
   `preferences/pixel-finish.json` (#1338).
 - Integer scaling: `preferences/pixel-integer-scale.json` (#1970); no stretching: `preferences/image-distortion.json`

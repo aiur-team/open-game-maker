@@ -42,7 +42,7 @@ describe('preference conflicts', () => {
   it('reports unresolved contradictions with both quotes and dates', () => {
     const result = validatePreferences([
       { ...entry('old', '2026-01-01', 'letters'), quote: 'Use letters' },
-      { ...entry('new', '2026-02-01', 'icons'), quote: 'Use icons', scope: 'role:visual' },
+      { ...entry('new', '2026-02-01', 'icons'), quote: 'Use icons', scope: 'role:ui' },
     ]);
     expect(result.errors.join(' ')).toContain('Use letters');
     expect(result.errors.join(' ')).toContain('2026-01-01');
@@ -387,7 +387,7 @@ it('synchronizes changed and removed entries into generated files', async () => 
 
 it('checks game and role scopes together, and rejects broken conflict references', () => {
   const game = { ...entry('game', '2026-01-01', 'letters'), scope: 'game:castle' };
-  const role = { ...entry('role', '2026-02-01', 'icons'), scope: 'role:visual' };
+  const role = { ...entry('role', '2026-02-01', 'icons'), scope: 'role:ui' };
   expect(validatePreferences([game, role]).errors.join(' ')).toContain('recommend role');
   expect(validatePreferences([{ ...game, conflicts_with: ['missing'] }]).errors.join(' ')).toContain(
     'invalid conflicts_with',

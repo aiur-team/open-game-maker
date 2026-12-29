@@ -24,14 +24,13 @@ def module():
 class CoverageAuditTest(unittest.TestCase):
     def test_recent_turns_report_unobserved_skills_and_unknowns(self):
         audit = module()
-        roles = {'role:ui': ['gm-core', 'impeccable'], 'role:visual': ['gm-core', 'gm-verify'],
-                 'role:design': ['gm-design-implement']}
+        roles = {'role:ui': ['gm-core', 'impeccable', 'gm-verify'], 'role:sprite': ['gm-core', 'gm-sprite']}
         rows = [
             {'repo': 'open-games', 'ticket': 1, 'turn_id': 'a', 'time': '2026-12-11T12:30:00Z',
-             'labels': ['role:ui', 'role:visual', 'role:design'], 'mapped': ['gm-core'], 'read': [],
+             'labels': ['role:ui', 'role:sprite'], 'mapped': ['gm-core'], 'read': [],
              'acting': ['impeccable']},
             {'repo': 'open-games', 'ticket': 1, 'turn_id': 'b', 'time': '2026-12-11T12:40:00Z',
-             'labels': ['role:ui'], 'mapped': ['gm-core', 'impeccable'], 'read': [], 'acting': []},
+             'labels': ['role:ui'], 'mapped': ['gm-core', 'impeccable', 'gm-verify'], 'read': [], 'acting': []},
             {'repo': 'open-games', 'ticket': 2, 'turn_id': 'c', 'time': '2026-12-11T11:59:00Z',
              'labels': ['role:ui'], 'mapped': [], 'read': [], 'acting': []},
             {'repo': 'open-game-maker', 'ticket': 3, 'turn_id': 'd', 'time': '2026-12-11T12:45:00Z',
@@ -43,7 +42,7 @@ class CoverageAuditTest(unittest.TestCase):
         ]
         result = audit.audit(rows, {'open-games': roles}, audit.parse_time('2026-12-11T12:00:00Z'))
         self.assertEqual([(r['ticket'], r['turn_id'], r['unobserved_skills']) for r in result['findings']],
-                         [(1, 'a', ['gm-design-implement', 'gm-verify'])])
+                         [(1, 'a', ['gm-sprite', 'gm-verify'])])
         self.assertEqual(result['findings'][0]['attempted_only_skills'], ['impeccable'])
         self.assertEqual([(r['ticket'], r['turn_id']) for r in result['earlier_findings']], [(2, 'c')])
         self.assertEqual([r['ticket'] for r in result['no_policy']], [3])
@@ -66,17 +65,17 @@ class CoverageAuditTest(unittest.TestCase):
         audit = module()
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'roles.md'
-            path.write_text('| `role:ui` | UI | gm-core, impeccable |\n| `role:visual` | visual | gm-core, gm-verify |\n')
+            path.write_text('| `role:ui` | UI | gm-core, impeccable |\n| `role:sprite` | visual | gm-core, gm-verify |\n')
             self.assertEqual(audit.load_game_roles(path),
-                             {'role:ui': ['gm-core', 'impeccable'], 'role:visual': ['gm-core', 'gm-verify']})
-            path.write_text('| `role:ui` | UI | gm-core |\n')
+                             {'role:ui': ['gm-core', 'impeccable'], 'role:sprite': ['gm-core', 'gm-verify']})
+            path.write_text('| `role:sprite` | sprites | gm-core |\n')
             with self.assertRaises(ValueError):
                 audit.load_game_roles(path)
-            path.write_text(' | `role:ui` | UI | gm-core |  \n| `role:visual` | visual | gm-verify |\n'
+            path.write_text(' | `role:ui` | UI | gm-core |  \n| `role:sprite` | visual | gm-verify |\n'
                             '| `role:ui` | UI again | other |\n')
             with self.assertRaisesRegex(ValueError, 'listed twice'):
                 audit.load_game_roles(path)
-            path.write_text('| `role:ui` | UI | gm-core | extra |\n| `role:visual` | visual | gm-verify |\n')
+            path.write_text('| `role:ui` | UI | gm-core | extra |\n| `role:sprite` | visual | gm-verify |\n')
             with self.assertRaises(ValueError):
                 audit.load_game_roles(path)
 
@@ -91,7 +90,7 @@ class CoverageAuditTest(unittest.TestCase):
     def test_command_writes_report_from_ledger_with_optional_core_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'roles.md').write_text('| `role:ui` | UI | gm-core |\n| `role:visual` | visuals | gm-verify |\n')
+            (root / 'roles.md').write_text('| `role:ui` | UI | gm-core |\n| `role:sprite` | visuals | gm-verify |\n')
             (root / 'policy.json').write_text(json.dumps({'open-game-maker': {'role:ui': ['gm-glass']}}))
             (root / 'ledger.jsonl').write_text(json.dumps({'repo': 'open-game-maker', 'ticket': 7, 'turn_id': 't',
                 'time': '2026-12-11T12:30:00Z', 'labels': ['role:ui'], 'mapped': [], 'read': [], 'acting': []}) + '\n')
@@ -111,7 +110,7 @@ class CoverageAuditTest(unittest.TestCase):
             scripts.mkdir(parents=True)
             roles = root / 'skills/gm-core/references/roles.md'
             roles.parent.mkdir(parents=True)
-            roles.write_text('| `role:ui` | UI | gm-core |\n| `role:visual` | visual | gm-verify |\n')
+            roles.write_text('| `role:ui` | UI | gm-core |\n| `role:sprite` | visual | gm-verify |\n')
             shutil.copy(Path(__file__).with_name('collect.sh'), scripts / 'collect.sh')
             shutil.copy(SCRIPT, scripts / 'coverage-audit.py')
             for name in ('scan.py', 'scan2.py', 'metadata.py', 'scan-posts.py', 'experiment-report.py'):

@@ -31,7 +31,7 @@ Write one workpad line: `Request: <row> — <the creator's words>`. Then load th
 |---|---|---|
 | a screen, HUD, menu or title looks wrong; a new screen | `gm-design-loop`, `gm-ui-hud` (OGM app chrome: `gm-glass`) | mock → prototype → implement |
 | a scene, setting, level, map or town | `gm-level-design`, `gm-map-inspiration`, `gm-assets`, `gm-design-loop` | mock → prototype → implement |
-| swap or vary an asset, sprite or model | `gm-assets`, `gm-asset-variants`; then `gm-sprite-animation` / `gm-pixel-art` or `gm-3d` | a lineup; the ladder only if the look changes |
+| swap or vary an asset, sprite or model | `gm-assets`, `gm-asset-variants`; then `gm-sprite` / `gm-pixel-art` or `gm-3d` | a lineup; the ladder only if the look changes |
 | "feels floaty", "hits feel weak", controls | `gm-game-feel`, `gm-input` (fights: `gm-combat`), `gm-editor-tuning` | playable variants |
 | rules, waves, economy, difficulty, onboarding | `gm-progression` (fights: `gm-combat`) | a playable round |
 | music, sound, voice | `gm-audio`, `gm-voiceover` | a sample round |

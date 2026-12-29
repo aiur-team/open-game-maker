@@ -13,10 +13,10 @@ into a new clear chains, and chains send garbage to the opponent. A worked examp
 
 | Feature | Flow node | Labels |
 |---|---|---|
-| play screen | `play` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa |
-| chains | `core loop` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa |
-| character select | `character_select` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa |
-| round end | `round_end` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa |
+| play screen | `play` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa |
+| chains | `core loop` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa |
+| character select | `character_select` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa |
+| round end | `round_end` | game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa |
 
 ## 1. Concepts
 
@@ -45,7 +45,7 @@ Roles: role:3d, role:assets
 ## 3. Rendered gameplay clips
 
 Review: pick per clip (phone-ready MP4)
-Roles: role:visual
+Roles: role:concept
 
 | Feature | Clips (a few seconds each) | Audio on them | Ticket | Decision |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@ Roles: role:gameplay, role:qa
 | Asset | Ticket | Roles | Blocked by |
 |---|---|---|---|
 | Skeleton | Skeleton: Blobs | game:blobs, role:gameplay | None |
-| Logo | Logo: Blobs | game:blobs, role:visual | Skeleton: Blobs |
+| Logo | Logo: Blobs | game:blobs, role:concept | Skeleton: Blobs |
 | Flow diagram | Flow: Blobs | game:blobs, role:game-design | Skeleton: Blobs |
 | UI library | UI library: Blobs | game:blobs, role:ui | Flow: Blobs |
 
@@ -91,9 +91,9 @@ Roles: role:gameplay, role:qa
 
 | Asset | Ticket | Roles | Blocked by |
 |---|---|---|---|
-| Thumbnail | Thumbnail: Blobs | game:blobs, role:visual | Logo: Blobs; Play screen: Blobs |
-| Loading image | Loading image: Blobs | game:blobs, role:visual | Play screen: Blobs |
-| Trailer | Trailer: Blobs | game:blobs, role:visual, role:audio | Play screen: Blobs; Chains: Blobs; Character select: Blobs; Round end: Blobs |
+| Thumbnail | Thumbnail: Blobs | game:blobs, role:concept | Logo: Blobs; Play screen: Blobs |
+| Loading image | Loading image: Blobs | game:blobs, role:concept | Play screen: Blobs |
+| Trailer | Trailer: Blobs | game:blobs, role:concept, role:audio | Play screen: Blobs; Chains: Blobs; Character select: Blobs; Round end: Blobs |
 
 ## Build Order
 

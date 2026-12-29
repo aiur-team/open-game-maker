@@ -61,7 +61,7 @@ The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprit
   (creator, 2026-11-20: "mocks do a MUCH better job with creativity, creating beautiful and aspirational directions").
   No lineup, in-engine render or empty field stands in for a mock.
 - **`lane:clone`** (rebuilding or varying a pack's sprites): no imagination. Load `gm-sprite-forge` (timing and pixel
-  standards: `gm-sprite-animation`), attach the originals, match pixel density, outline, shading and camera exactly. A clone "better" than the original is off-style.
+  standards: `gm-sprite`), attach the originals, match pixel density, outline, shading and camera exactly. A clone "better" than the original is off-style.
 
 ## Make one image
 
