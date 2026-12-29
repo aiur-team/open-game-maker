@@ -32,7 +32,7 @@ import { sortGames } from './sort-games';
 import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
-import { useGames } from './useGames';
+import { useForkableGames, useGames } from './useGames';
 import { useListTrailers } from './warmTrailers';
 import { denyGames, gamesDenied } from './gamesCache';
 import { measureGridColumns, useGridNav } from './useGridNav';
@@ -168,7 +168,7 @@ export function GamesScreen({
     directoryUnavailable,
     retryDirectory,
   } = useModerationDirectory(
-    realGames,
+    useForkableGames(realGames, libraryDenied || denied ? undefined : role),
     moderation,
     selectedId,
     gamesQuery.isRefetchError ? gamesQuery.dataUpdatedAt : undefined,

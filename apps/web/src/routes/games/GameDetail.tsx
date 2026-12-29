@@ -12,6 +12,7 @@ import { CogTools } from '../../features/game-menu/family/GameTools';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
+import { ForkGameButton } from './ForkGameButton';
 import { GameTrailer } from './GameTrailer';
 import { RequestButton } from './RequestButton';
 import { DetailTagIcon } from './DetailIcons';
@@ -236,13 +237,17 @@ export function GameDetail({
           </ul>
         )}
         <div className="games-spotlight-actions">
-          <GlassPlayButton
-            wide
-            fill
-            className="games-play"
-            onClick={onPlay ? () => (closeFullscreenTrailer(), onPlay()) : undefined}
-            disabled={editLoading || !onPlay || game.canPlay === false}
-          />
+          {game.canFork ? (
+            <ForkGameButton key={game.id} gameId={game.id} disabled={editLoading} />
+          ) : (
+            <GlassPlayButton
+              wide
+              fill
+              className="games-play"
+              onClick={onPlay ? () => (closeFullscreenTrailer(), onPlay()) : undefined}
+              disabled={editLoading || !onPlay || game.canPlay === false}
+            />
+          )}
           {edit && (
             <GlassEditButton
               wide

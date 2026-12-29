@@ -10,7 +10,7 @@ import {
 } from './parity-design.js';
 import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';
-import { appMocks, arriveAt, fixtureFrame, fixtureHead, openTab } from './parity-app-fixtures.js';
+import { appMocks, arriveAt, fixtureFrame, fixtureHead, fixtureLocale, openTab } from './parity-app-fixtures.js';
 export { serveApp } from './parity-app-serve.js';
 import type { Rect } from './score.js';
 
@@ -59,6 +59,8 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
   };
 }
 
+const CONTEXT = { deviceScaleFactor: 1, serviceWorkers: 'block' } as const;
+
 /** A closed fixture: no real auth, account, API, external network or game frame is needed. */
 export async function captureApp(
   browser: Browser,
@@ -71,11 +73,7 @@ export async function captureApp(
   requiredFonts: string[],
 ): Promise<{ image: Buffer; parts: Record<string, Rect>; errors: string[] }> {
   const mocks = appMocks(fixture);
-  const context = await browser.newContext({
-    viewport: { width, height },
-    deviceScaleFactor: 1,
-    serviceWorkers: 'block',
-  });
+  const context = await browser.newContext({ ...CONTEXT, viewport: { width, height }, locale: fixtureLocale(fixture) });
   try {
     const errors = new Set<string>();
     const missingFonts = new Set<string>();
