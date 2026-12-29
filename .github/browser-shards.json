@@ -53,7 +53,7 @@
     "shard": "gm-verify 1/2",
     "suite": "packages",
     "filter": "--filter=@ogm/gm-verify",
-    "test_files": "test/boot-ready.browser.test.ts test/csp.browser.test.ts test/image-distortion.browser.test.ts test/input-check.browser.test.ts test/l1.browser.test.ts test/phone-keyboard.browser.test.ts test/phone-text-entry.browser.test.ts test/play-area-dom.browser.test.ts test/qa-app.browser.test.ts test/qa.browser.test.ts test/save-round-trip.browser.test.ts test/shim-emscripten-love-design.browser.test.ts test/shim-emscripten-love.browser.test.ts test/shim-emscripten.browser.test.ts test/shim-love.browser.test.ts test/trailer-clock.browser.test.ts"
+    "test_files": "test/boot-ready.browser.test.ts test/csp.browser.test.ts test/image-distortion.browser.test.ts test/input-check.browser.test.ts test/l1.browser.test.ts test/menu-pad.browser.test.ts test/phone-keyboard.browser.test.ts test/phone-text-entry.browser.test.ts test/play-area-dom.browser.test.ts test/qa-app.browser.test.ts test/qa.browser.test.ts test/save-round-trip.browser.test.ts test/shim-emscripten-love-design.browser.test.ts test/shim-emscripten-love.browser.test.ts test/shim-emscripten.browser.test.ts test/shim-love.browser.test.ts test/trailer-clock.browser.test.ts"
   },
   {
     "shard": "gm-verify 2/2",
