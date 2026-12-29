@@ -6,7 +6,7 @@ import { addsOf, byOf, type Adds, type By } from '../tools/press';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { afterLift, pinchOf, tapSlack, type Gesture, type PressResult } from './gesture';
 import { drawGround } from './ground';
-import { mapPoint, useMapOnPage, type View } from './open-map';
+import { cameBack, mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
@@ -162,7 +162,8 @@ export function MapCanvas({
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture>(undefined);
   const pieces = pack.draw(doc);
-  useMapOnPage(canvas, pack, view, { pieces, pick: (point) => pick(point, pack.cellAt(doc, point)).pick });
+  const fit = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
+  useMapOnPage(canvas, pack, { view, fit }, { pieces, pick: (point) => pick(point, pack.cellAt(doc, point)).pick });
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -193,10 +194,9 @@ export function MapCanvas({
   }, []);
 
   /* Fit the map between the bars when it opens and whenever the space changes shape, and not when it is drawn on. */
-  const fitKey = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
   useLayoutEffect(() => {
-    if (size.width > 0 && size.height > 0) setView(openingView(pack, doc, pieces, size, inset));
-  }, [fitKey]);
+    if (size.width > 0 && size.height > 0) setView(cameBack(fit) ?? openingView(pack, doc, pieces, size, inset));
+  }, [fit]);
 
   useEffect(() => {
     const element = canvas.current;

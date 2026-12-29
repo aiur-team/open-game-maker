@@ -34,6 +34,10 @@ const draws = (window as { __drawsHeld?: boolean }).__drawsHeld === true;
 /* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
 const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
 
+/* A build that can put its player somewhere, also only then. */
+const startsAnywhere = (window as { __startsAnywhere?: boolean }).__startsAnywhere === true;
+let startedAt: Vec3 | undefined;
+
 const { module } = createCounterGame();
 const manifest = await (await fetch('./manifest.json')).json();
 const game: GameModule<Design, CounterSave> = {
@@ -54,7 +58,13 @@ const game: GameModule<Design, CounterSave> = {
         return held?.position != null;
       },
     };
-    return Object.assign(instance, draws ? drawsHeld : {}, {
+    const startsHere = {
+      playFrom(position: Vec3): PlacementResult {
+        startedAt = position;
+        return { ok: true };
+      },
+    };
+    return Object.assign(instance, draws ? drawsHeld : {}, startsAnywhere ? startsHere : {}, {
       rewinds,
       applyDesign({ entities = {}, globals: values = {} }: Design) {
         globals = values;
@@ -111,6 +121,7 @@ const state = () => {
     selected,
     held,
     heldStates,
+    startedAt,
   };
 };
 export type ArenaGameState = ReturnType<typeof state>;

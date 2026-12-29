@@ -61,6 +61,10 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     picture.style.transformOrigin = away ? '0 0' : '';
     picture.style.transform = away ? `translate(${x}px, ${y}px) scale(${zoom})` : '';
   }, [stage, x, y, zoom]);
+  useLayoutEffect(() => {
+    const { back } = useCanvasView.getState();
+    if (back) useCanvasView.setState({ ...back, back: undefined });
+  }, []);
   useLayoutEffect(
     () => () => {
       const picture = stage?.querySelector<HTMLElement>('.game-frame');

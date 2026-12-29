@@ -14,6 +14,8 @@ export type SceneGameState = {
   shown?: string;
   /** The room this floor was made with. */
   room?: string;
+  /** The cell the player of that floor started at. */
+  from?: { x: number; y: number };
   pool: readonly SceneEntry[];
 };
 
@@ -66,9 +68,11 @@ const runtime = await boot(
           game.shown = head.doc.scene;
           return check(head, fields);
         },
-        tryScene(head: SceneHead, fields: SceneFields) {
+        /* Its player is a number of hearts, so where it starts is only said. */
+        playFrom: () => ({ ok: true as const }),
+        tryScene(head: SceneHead, fields: SceneFields, from?: { x: number; y: number }) {
           const verdict = check(head, fields);
-          if (!verdict) game.room = head.doc.scene;
+          if (!verdict) Object.assign(game, { room: head.doc.scene, from });
           return verdict;
         },
       });

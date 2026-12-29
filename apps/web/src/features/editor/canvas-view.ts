@@ -20,6 +20,11 @@ type CanvasView = {
   held?: { ids: readonly string[]; x: number; y: number };
   /** Each tap of Select adds a thing to what is selected, or takes it away. */
   adding?: boolean;
+  /** The next tap is where play starts, and the game was asked to start there. */
+  picking?: boolean;
+  starting?: boolean;
+  /** Hand's view as it was before a play from a spot, for when Edit is back. */
+  back?: { x: number; y: number; zoom: number };
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
   /** What is in hand cannot stand here. */

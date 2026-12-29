@@ -53,9 +53,9 @@ let bundle: Promise<Buffer> | undefined;
 
 const fileOf = (route: Route) => new URL(route.request().url()).pathname.split('/').at(-1)!;
 
-type Build = { drawsHeld?: boolean; rewinds?: boolean };
+type Build = { drawsHeld?: boolean; rewinds?: boolean; startsAnywhere?: boolean };
 
-async function routes(page: Page, { drawsHeld = false, rewinds = false }: Build) {
+async function routes(page: Page, { drawsHeld = false, rewinds = false, startsAnywhere = false }: Build) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -64,7 +64,7 @@ async function routes(page: Page, { drawsHeld = false, rewinds = false }: Build)
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__rewinds=${rewinds}</script><script type="module" src="./arena-game.js"></script></body></html>`,
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__rewinds=${rewinds};window.__startsAnywhere=${startsAnywhere}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
