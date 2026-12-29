@@ -1,0 +1,6 @@
+decode 1 OK unit 0
+decode 2 OK unit 0
+decode 3 OK unit 0
+decode 4 OK unit 0
+decode 5 OK unit 0
+decode 6 OK unit 0
