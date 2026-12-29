@@ -57,10 +57,11 @@ export function boundedReportText(text: string, log: string, snapshotLink?: stri
 }
 
 /**
- * Files a bug from the play menu (#1326). The owner's becomes a fix request with an agent they can keep talking to:
- * its `edit:` key makes the bug the conversation's first message, and one key per bug lets a retry after a lost
- * response land on the same job. Anyone else's goes to the report route, whose repair job they cannot open, so it
- * offers no conversation. Production keeps every report and has no agents, so nobody gets a conversation there (#3723).
+ * Files a bug from the play menu (#1326). From somebody who may edit the game (#1802) it becomes a fix request with an
+ * agent they can keep talking to: its `edit:` key makes the bug the conversation's first message, and one key per bug
+ * lets a retry after a lost response land on the same job. Anyone else's goes to the report route and waits for the
+ * owner's approval, so it offers no conversation. Production keeps every report and has no agents, so nobody gets a
+ * conversation there (#3723).
  */
 export async function fileBug(
   deps: { admit: Admit; report: Report },

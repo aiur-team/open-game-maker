@@ -28,14 +28,19 @@ export function requireViewer(actor: Actor, game: { ownerId: string }): void {
 }
 
 /**
- * Whether a report starts its repair at once, in the reporter's own name. An administrator without a fresh sign-in
+ * Whether the report of somebody who may edit the game starts its repair at once, in the reporter's own name: the
+ * owner's and an Edit grant's does, and both need a fresh sign-in for it (#1802). An administrator without a fresh sign-in
  * still files a report on somebody else's game: it is stored and starts nothing.
  */
 export function filesAsOwner(
   deps: AppDeps,
-  game: { ownerId: string },
+  game: { id: string; ownerId: string },
   principal: Extract<Principal, { kind: 'user' }>,
   freshSignIn: boolean | undefined,
 ): boolean {
-  return game.ownerId === principal.userId || (freshSignIn === true && hasOwnerRights(deps, game, principal));
+  return (
+    game.ownerId === principal.userId ||
+    getGameAccess(deps.db, game.id, principal.userId) === 'edit' ||
+    (freshSignIn === true && hasOwnerRights(deps, game, principal))
+  );
 }
