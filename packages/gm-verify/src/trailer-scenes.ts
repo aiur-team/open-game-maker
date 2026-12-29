@@ -36,6 +36,7 @@ export async function captureScenes(
   let score: CapturedSoundtrack | undefined;
   const samples = new Map<string, CapturedSoundtrack>();
   const scenes: TrailerScript = [];
+  const effects = new Set<string>();
   for (const [index, scene] of options.script.entries()) {
     const target = new URL(origin);
     if (scene.scenario) target.searchParams.set('scenario', scene.scenario);
@@ -88,6 +89,7 @@ export async function captureScenes(
         }
       }
       const cues = soundLogCues(soundEffectLog(log), options.serveDir, origin, seconds, tmp);
+      for (const cue of cues) effects.add(cue.file);
       ffmpeg('ffmpeg', trailerStemArgs(join(tmp, `${index}.wav`), seconds, cues));
       scenes.push({ ...scene, seconds });
       endFrame = cut;
@@ -104,6 +106,11 @@ export async function captureScenes(
       options.musicId
         ? `the game did not request audible SDK soundtrack ${options.musicId}`
         : 'the game did not request audible SDK soundtrack audio',
+    );
+  if (soundtrack.bpm === undefined && soundtrack.cues.some((cue) => effects.has(cue.file)))
+    throw new Error(
+      `the game also plays its soundtrack ${soundtrack.source} as an effect, so the scenes cannot be recorded ` +
+        'without music; play it on the music bus',
     );
   if (bpm !== undefined) {
     let frame = 0;

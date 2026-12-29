@@ -19,6 +19,7 @@ const commitSpec = {
   GITHUB_APP_CLIENT_SECRET: { kind: 'secret', required: false },
   OGM_GITHUB_WEBHOOK_SECRET: { kind: 'secret', required: false },
   OGM_BUILDER_BOT_LOGIN: { kind: 'string' },
+  OGM_REPOSITORY_CREATE_TOKEN: { kind: 'secret', required: false },
 } as const;
 
 export type CommitConfig = {
@@ -38,6 +39,8 @@ export type CommitConfig = {
   githubClientSecret: string | undefined;
   githubWebhookSecret: string | undefined;
   builderBotLogin: string;
+  /** Creates a new game's repository when the instance belongs to a personal account; an organization needs none. */
+  repositoryCreateToken: string | undefined;
 };
 
 export function loadCommitConfig(source?: Record<string, string | undefined>): CommitConfig {
@@ -57,5 +60,6 @@ export function loadCommitConfig(source?: Record<string, string | undefined>): C
     githubClientSecret: values.GITHUB_APP_CLIENT_SECRET,
     githubWebhookSecret: values.OGM_GITHUB_WEBHOOK_SECRET,
     builderBotLogin: values.OGM_BUILDER_BOT_LOGIN,
+    repositoryCreateToken: values.OGM_REPOSITORY_CREATE_TOKEN,
   };
 }

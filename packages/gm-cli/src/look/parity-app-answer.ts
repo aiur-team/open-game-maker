@@ -39,7 +39,7 @@ export async function answerFixture(
     /* A picture of the game's build, which the mock names among the boards' own. */
     await route.fulfill({ response: await route.fetch({ url: `${url.origin}${mocks[pathname]}` }) });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
-    await route.fulfill({ status: 200, json: mocks[pathname] });
+    await route.fulfill({ status: 200, json: mocks[`${pathname}${url.search}`] ?? mocks[pathname] });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {

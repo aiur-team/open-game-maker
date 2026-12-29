@@ -232,8 +232,7 @@ const ENERGY_WINDOWS = { day: 'today', week: 'this week', month: 'this month' } 
 
 // An Energy block names its window and only the offers admission made (#598); the member allowance keeps its wording.
 function refusalText(body: AdmissionRefused['body'], reset: string): string {
-  if (body.reason === 'weekly_user')
-    return `The interim weekly job limit is exhausted: resets ${reset}, or ask an admin`;
+  if (body.reason === 'weekly_user') return `No new games left this week: resets ${reset}, or ask an admin`;
   if (body.error !== 'energy_limit_reached')
     return `Doesn't fit today: trim, split, queue for ${reset}, or ask an admin`;
   const left = `Exceeds the overall build budget ${ENERGY_WINDOWS[body.window ?? 'day']}`;

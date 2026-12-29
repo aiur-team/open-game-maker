@@ -11,7 +11,8 @@
  * with it (see `init` below) so effects land on their frame in the mix.
  *
  * The shots module exports `init` (optional, a function run in the page before any script, e.g. to log sounds into
- * window.__cues as { name, t: window.__vt }, with bus: 'music' on any music requests) and `default`,
+ * window.__cues as { name, t: window.__vt, bus: 'sfx' }; every cue names its bus, music included, so that the music
+ * stays out of the take: one without a bus stops the capture) and `default`,
  * an async function (cap) => void that records takes:
  *
  *   const take = await cap.take('boss-hit');      // starts a folder <out>/boss-hit with f00000.jpg…
@@ -134,7 +135,14 @@ const cap = {
         frame += 1;
       },
       async end(meta = {}) {
-        const cues = (await page.evaluate((n) => window.__cues.slice(n), n0))
+        const sounds = await page.evaluate((n) => window.__cues.slice(n), n0);
+        const unknown = sounds.find((cue) => !cue.bus && !cue.musicBus && cue.type !== 'music' && cue.type !== 'song');
+        if (unknown)
+          throw new Error(
+            `take ${id}: the sound ${unknown.name ?? '(unnamed)'} names no bus, so music cannot be kept out of the take; ` +
+              "log every cue with its bus ('music', 'sfx', 'voice' or 'amb')",
+          );
+        const cues = sounds
           .filter((cue) => cue.bus !== 'music' && !cue.musicBus && cue.type !== 'music' && cue.type !== 'song')
           .map((cue) => ({ ...cue, t: +((cue.t - t0) / 1000).toFixed(3) }));
         writeFileSync(join(dir, 'take.json'), JSON.stringify({ id, frames: frame, fps: FPS, ...meta, cues }, null, 1));

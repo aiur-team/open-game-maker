@@ -54,6 +54,9 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
   expect(await ask('GET', tile, 'editor-scenes', { [tile]: '/docs/map.jpg' })).toEqual({
     response: 'http://127.0.0.1/docs/map.jpg',
   });
+  const mail = { '/api/v1/admin/mail': 'all', '/api/v1/admin/mail?unopened=1': 'unopened' };
+  expect(await ask('GET', '/api/v1/admin/mail?unopened=1', 'admin-mail', mail)).toMatchObject({ json: 'unopened' });
+  expect(await ask('GET', '/api/v1/admin/mail?page=2', 'admin-mail', mail)).toMatchObject({ json: 'all' });
   expect(await ask('GET', '/town/index.html', 'title')).toMatchObject({ status: 200, contentType: 'text/html' });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });

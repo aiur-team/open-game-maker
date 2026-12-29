@@ -58,6 +58,7 @@ const deps: AppDeps = {
     inputCheckKeyFile: join(env.OGM_DATA_DIR, 'input-check.pem'),
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
+    newGameOwnRepository: env.OGM_NEW_GAME_OWN_REPOSITORY === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     instanceAudience: env.OGM_INSTANCE_AUDIENCE,
     allowLegacyFrameAssets: env.OGM_ENFORCE_FRAME_ASSET_AUTH !== true,
