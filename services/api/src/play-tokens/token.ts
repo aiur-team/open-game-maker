@@ -39,12 +39,27 @@ export function signPlayToken(secret: string, claims: Player, nowSeconds: number
   return { token: `${body}.${hmac(secret, body)}`, exp };
 }
 
+function readToken(secret: string, token: string): Record<string, unknown> | null {
+  const [body = '', signature = ''] = token.split('.');
+  if (!sameSecret(signature, hmac(secret, body))) return null;
+  return JSON.parse(Buffer.from(body, 'base64url').toString()) as Record<string, unknown>;
+}
+
 /** Whether `token` was signed here for this player and build, however long ago. */
 export function heldPlayToken(secret: string, player: Player, token: string): boolean {
-  const [body = '', signature = ''] = token.split('.');
-  if (!sameSecret(signature, hmac(secret, body))) return false;
-  const { g, v, u } = JSON.parse(Buffer.from(body, 'base64url').toString()) as Record<string, unknown>;
-  return g === player.gameId && v === player.buildId && u === userCode(secret, player.userId);
+  const claims = readToken(secret, token);
+  return claims?.g === player.gameId && claims.v === player.buildId && claims.u === userCode(secret, player.userId);
+}
+
+/** Whether `token` opens this build now: the games Worker's own check (services/games-cdn/src/token.ts). */
+export function playTokenOpens(
+  secret: string,
+  { gameId, buildId }: Omit<Player, 'userId'>,
+  token: string,
+  nowSeconds: number,
+): boolean {
+  const claims = readToken(secret, token);
+  return claims?.g === gameId && claims.v === buildId && typeof claims.exp === 'number' && claims.exp > nowSeconds;
 }
 
 /**

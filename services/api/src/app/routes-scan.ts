@@ -13,7 +13,7 @@ import {
   mountsIn,
   prodAllowsRoute,
 } from './roles.js';
-import { passToStudio, passUnknownGame } from './studio-pass.js';
+import { passToStudio, passUnknownBuild, passUnknownGame } from './studio-pass.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 type RoutesModule = {
@@ -49,6 +49,7 @@ export async function scanRoutes(
   if (opts.role === 'prod') {
     for (const path of byteRoutes) app.all(path, bytesNotServedHere);
     app.all('/api/v1/games/:gameId/*', passUnknownGame);
+    app.post('/api/v1/games/:gameId/play-token', passUnknownBuild);
   } else if (opts.deps.config.identitySource === 'prod')
     for (const [method, path] of identityWriteRoutes) app.on(method, path, identityFromProd);
 
