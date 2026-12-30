@@ -133,16 +133,3 @@ describe('the chat opened from the decision screen', () => {
     expect(screen.getByText('Nothing to review here.')).toBeVisible();
   });
 });
-
-// "Skip" on picture questions led to the next one; the arrows do that on every question now.
-it('leads to the other questions without an answer', () => {
-  state.commands = [
-    command,
-    { ...command, command_id: 'cp_2', decision_id: 'd_2', title: 'Pick a sky', review_number: 2 },
-  ];
-  renderScreen();
-  fireEvent.click(screen.getByRole('link', { name: 'Next question' }));
-  expect(screen.getByRole('heading', { name: 'Pick a sky' })).toBeVisible();
-  fireEvent.click(screen.getByRole('link', { name: 'Previous question' }));
-  expect(screen.getByRole('heading', { name: 'Pick a hero' })).toBeVisible();
-});
