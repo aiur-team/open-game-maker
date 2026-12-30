@@ -1,0 +1,313 @@
+{
+  "title": "The editor's review steps, one page for each step of the board",
+  "ticket": 3327,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/3327"
+  },
+  "code": ["../../../../docs/design/ux-canvas/project/EditorReviewLoop.dc.html"],
+  "pages": [
+    {
+      "name": "working-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Working\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "preview-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "folded-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "click": "[aria-label='Collapse review']"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "open-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Picture opened\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "up-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs up\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "changes-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Needs changes\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "down-phone",
+      "steps": [
+        {
+          "click": "button:text-is(\"Phone\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs down\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "working-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Working\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "preview-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "folded-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "click": "[aria-label='Collapse review']"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "open-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Picture opened\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "up-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs up\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "changes-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Needs changes\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "down-landscape",
+      "steps": [
+        {
+          "click": "button:text-is(\"Landscape\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs down\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "working-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Working\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "preview-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "folded-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Preview ready\")"
+        },
+        {
+          "click": "[aria-label='Collapse review']"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "open-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Picture opened\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "up-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs up\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "changes-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Needs changes\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    },
+    {
+      "name": "down-desktop",
+      "steps": [
+        {
+          "click": "button:text-is(\"Desktop\")"
+        },
+        {
+          "click": "button:text-is(\"Thumbs down\")"
+        },
+        {
+          "show": ".board-preview > .ev"
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { FocusContext, init, setFocus, setKeyMap, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ZONE_EVENT } from './gamepad';
 import { installControllerFocus } from './controller-focus';
@@ -58,6 +58,12 @@ export function FocusZone({
   );
 }
 
+/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
+export function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
+  if (target.matches('[data-focus-zone]'))
+    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
+}
+
 // focus the zone's first focusable once it has mounted
 export function useInitialFocus(id: string): void {
   useEffect(() => {
@@ -65,13 +71,17 @@ export function useInitialFocus(id: string): void {
   }, [id]);
 }
 
+/** A stylesheet can take a zone off the screen too. One without a box of its own shows as its content does. */
+const shown = (zone: HTMLElement) =>
+  [zone, zone.firstElementChild].some((element) => element?.checkVisibility?.({ visibilityProperty: true }) !== false);
+
 function cycleZone(dir: 'prev' | 'next'): void {
   const active = document.activeElement;
   const scope = active?.closest('[aria-modal="true"]') ?? document;
   const here = active?.closest('[data-focus-zone]');
   const zones = [...scope.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
     // A zone around the current one would hand the focus straight back to it.
-    (zone) => !zone.closest('[hidden], [inert]') && (zone === here || !zone.contains(active)),
+    (zone) => !zone.closest('[hidden], [inert]') && (zone === here || (shown(zone) && !zone.contains(active))),
   );
   if (zones.length === 0) return;
   const current = zones.findIndex((z) => z.contains(active));

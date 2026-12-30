@@ -1,0 +1,111 @@
+/* The creator's change over the editor's message bar, from docs/design/ux-canvas/project/EditorReviewLoop.dc.html
+   (.ev .rl, .rl-hd, .rl-stage) and glass.css 95 (.bar.thin). The review in it is the shared card
+   (glass-review-card.css). The bar's real height moves it, as the navs. */
+.ogm-board.editor-change {
+  position: absolute;
+  z-index: 3;
+  left: max(12px, var(--safe-l));
+  right: max(12px, var(--safe-r));
+  bottom: calc(var(--safe-b) + 98px + var(--edit-chat-height, 52px));
+  overflow: visible;
+  background: none;
+  pointer-events: none;
+  transition: bottom var(--review-fold);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) > .editor-change {
+  left: calc(max(8px, var(--safe-l)) + 54px);
+  right: auto;
+  bottom: calc(var(--safe-b) + 20px + var(--edit-chat-height, 52px));
+  width: 372px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) > .editor-change[data-reviewing] {
+  width: 384px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) > .editor-change {
+  left: max(16px, var(--safe-l));
+  right: auto;
+  bottom: calc(var(--safe-b) + 32px + var(--edit-chat-height, 52px));
+  width: 420px;
+}
+/* An open review has the message bar's place, and folds to over the bar that comes back, on the curve of the review's
+   own fold. On an upright phone the drawer under it goes along. */
+.edit-workspace {
+  --review-fold: 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.edit-workspace > .edit-workspace-chat.library-composer,
+.edit-workspace > .ogm-board.ev[data-size='portrait'] > .stack {
+  transition:
+    opacity var(--review-fold),
+    visibility var(--review-fold);
+}
+.edit-workspace:has(> .editor-change[data-open]):has(> .ogm-board.ev:not([data-playing]))
+  > .edit-workspace-chat.library-composer,
+.edit-workspace:has(> .editor-change[data-open]) > .ogm-board.ev[data-size='portrait'] > .stack {
+  opacity: 0;
+  visibility: hidden;
+}
+.edit-workspace > .ogm-board.editor-change[data-open] {
+  bottom: calc(var(--safe-b) + 14px);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) > .editor-change[data-open] {
+  bottom: calc(var(--safe-b) + 10px);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) > .editor-change[data-open] {
+  bottom: calc(var(--safe-b) + 16px);
+}
+.editor-change > * {
+  pointer-events: auto;
+}
+.editor-change .rl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+}
+.editor-change .rl-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.editor-change .rl-hd b {
+  flex: 1;
+  min-width: 0;
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.25 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The card starts between two pixels, where the browser would draw these words one higher than on the board. */
+  position: relative;
+  top: 0.2px;
+}
+.editor-change .rl-stage {
+  display: grid;
+  gap: 8px;
+}
+.editor-change .bar.thin {
+  height: 6px;
+}
+/* On an upright phone the open drawer takes this place, so the work's progress waits until it folds. The board draws
+   the folded one. A folded request stands between the message bar and the drawer, which makes room for it. */
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait'] .drawer > .grab) > .editor-change:not([data-reviewing]),
+.edit-workspace:has(> .ogm-board.ev[data-playing]) > .editor-change {
+  display: none;
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait'] .drawer > .grab)
+  > .editor-change[data-reviewing]:not([data-open]) {
+  bottom: calc(var(--safe-b) + 24px + var(--edit-chat-height, 52px));
+}
+.edit-workspace {
+  --edit-bar-height: var(--edit-chat-height, 52px);
+}
+.edit-workspace:has(> .editor-change[data-reviewing]:not([data-open]))
+  > .ogm-board.ev[data-size='portrait']:has(.drawer > .grab) {
+  --edit-chat-height: calc(var(--edit-bar-height) + 74px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .edit-workspace {
+    --review-fold: 0s;
+  }
+}

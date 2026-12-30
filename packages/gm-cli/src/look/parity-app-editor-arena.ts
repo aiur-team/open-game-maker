@@ -209,7 +209,8 @@ const files = `/api/v1/artifacts/bytes/cellar/${BUILD}`;
 const left = (id: string, usedPercent: number) => ({
   ...{ id, label: id, usedPercent, resetsAt: null, basis: 'measured', observedAt: null, stale: false },
 });
-const editor = (arrive: AppFixture['arrive']): AppFixture => ({
+/** The editor over a running game. */
+export const editor = (arrive: AppFixture['arrive']): AppFixture => ({
   head: '.ogm-board.ev',
   frame: FRAME,
   post: {
@@ -270,7 +271,7 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
   },
 });
 
-async function placeBrute(page: Page, x: number, y: number) {
+export async function placeBrute(page: Page, x: number, y: number) {
   await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
   const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
   await canvas.click({ position: { x, y }, ...timeout });
