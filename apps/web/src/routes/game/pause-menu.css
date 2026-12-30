@@ -28,9 +28,3 @@ body:has(.platform-pause-dialog) .studio-menu-control:not([data-menu='window']) 
 .platform-pause-dialog .mf-head:not(.is-scrolled) h2 {
   text-shadow: none;
 }
-
-/* The pause menu's first page was approved with the brighter edge (2026-12-22, #3774). The pages behind it keep the shared one. */
-.platform-pause-dialog[data-part='panel'] {
-  --ogm-component-rim: var(--ogm-component-rim-bright);
-  --ogm-glass-edge: var(--ogm-component-rim-bright);
-}

@@ -1,9 +1,6 @@
-/* The shell menu orb as the boards draw it. */
+@import './bright-rim.css';
 
-/* It keeps the brighter edge on every page (creator 2026-12-18, #3412). */
-.studio-menu-button:not(.studio-back-button) {
-  --ogm-component-rim: var(--ogm-component-rim-bright);
-}
+/* The shell menu orb as the boards draw it. */
 
 /* Board .ring (glass.css:68, BannerB.dc.html:21): a 3.5px band 5px outside a 44px orb, 18% track, from 12 o'clock. */
 .studio-menu-button > .ring {

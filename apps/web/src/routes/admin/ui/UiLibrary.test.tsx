@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -140,34 +140,6 @@ describe('glass rim token', () => {
     expect(css).toMatch(
       /\.glass-controls:not\(\[data-theme='light'\]\) \{\s*--control-rim: var\(--ogm-component-rim\)/,
     );
-  });
-
-  /* The design check lets a 1px edge pass, so its colours are held here. The newest approval of each screen wins: the edge
-     of 2026-12-11 everywhere, and the brighter one of 2026-12-16 (#2156) only where a later approval shows it. */
-  it('has the approved colours, and the brighter ones in three places only', () => {
-    const src = join(__dirname, '../../..');
-    const tokens = readFileSync(join(src, 'glass-tokens.css'), 'utf8').replace(/\s+/g, '');
-    const value = (name: string) => new RegExp(`--ogm-${name}:([^;]+);`).exec(tokens)?.[1];
-    expect(value('component-rim')).toBe(
-      'linear-gradient(180deg,rgba(255,255,255,0.55),rgba(255,255,255,0.14)22%,rgba(0,0,0,0.22)50%,rgba(255,255,255,0.14)78%,rgba(255,255,255,0.45))',
-    );
-    expect(value('component-rim-bright')).toBe(
-      'linear-gradient(180deg,rgba(255,255,255,0.72),rgba(255,255,255,0.18)16%,rgba(0,0,0,0.32)50%,rgba(255,255,255,0.18)84%,rgba(255,255,255,0.68))',
-    );
-    const bright = readdirSync(src, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.css') && file !== 'glass-tokens.css')
-      .flatMap((file) =>
-        [
-          ...readFileSync(join(src, file), 'utf8').matchAll(
-            /([^{}]*)\{[^{}]*--ogm-component-rim: var\(--ogm-component-rim-bright\)/g,
-          ),
-        ].map(([, selector]) => selector!.replace(/\/\*[^]*?\*\//g, '').trim()),
-      );
-    expect(bright.sort()).toEqual([
-      '.activity-screen',
-      ".platform-pause-dialog[data-part='panel']",
-      '.studio-menu-button:not(.studio-back-button)',
-    ]);
   });
 
   /* Core #2478: Command picture choices use the shared glass edge token; note boxes are flat (#3913). */

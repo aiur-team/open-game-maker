@@ -352,7 +352,7 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
   background: var(--gloss), var(--ogm-component-orb-fill);
   color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
 }
-/* Menu keeps its own rim, as on every page (menu-orb.css). */
+/* Menu keeps its own rim, as on every page (app/bright-rim.css). */
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
   border-color: transparent;
 }

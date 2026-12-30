@@ -6,7 +6,7 @@ import { bridgeState, gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
-/* The shared edge, and the brighter one of the pause menu, Activity and the Menu button (glass-tokens.css). */
+/* The shared edge, and the brighter one of the pause menu, Activity and the Menu button (src/app/bright-rim.css). */
 const sharedRim =
   'linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.14) 22%, rgba(0,0,0,.22) 50%, rgba(255,255,255,.14) 78%, rgba(255,255,255,.45))';
 const brightRim =
