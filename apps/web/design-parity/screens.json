@@ -10605,25 +10605,13 @@
           "design": "body [style*='6628px'] > div:nth-child(2) .ft-link[aria-label='Night Mode fork']",
           "live": ".ft-link[aria-label='Night Mode fork']"
         },
-        "merged": {
-          "design": "body [style*='6628px'] > div:nth-child(2) .ft-link[aria-label='Chain sounds fork']",
-          "live": ".ft-link[aria-label='Chain sounds fork']"
-        },
-        "open": {
-          "design": "body [style*='6628px'] > div:nth-child(2) .ft-link[aria-label='Zen fork']",
-          "live": ".ft-link[aria-label='Zen fork']"
-        },
-        "lines": {
-          "design": "body [style*='6628px'] > div:nth-child(2) .ft-lines",
-          "live": ".ft-lines"
-        },
         "fork": {
           "design": "body [style*='6628px'] > div:nth-child(2) .ft-footer .btn",
           "live": ".ft-footer .btn"
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(2)",
-      "known": ["844x390 back", "844x390 lines", "844x390 offered", "844x390 merged", "844x390 open"]
+      "known": ["844x390 back", "844x390 offered"]
     },
     "forks-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -10824,14 +10812,10 @@
         "cost": {
           "design": "body [style*='6628px'] > div:nth-child(5) .fd-cost",
           "live": ".fd-cost"
-        },
-        "merge": {
-          "design": "body [style*='6628px'] > div:nth-child(5) .fd-actions .btn.go, body [style*='6628px'] > div:nth-child(5) .fd-actions button.go",
-          "live": ".fd-actions .ogm-tone-go"
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(5)",
-      "known": ["844x390 frame", "844x390 back", "844x390 summary", "844x390 merge"]
+      "known": ["844x390 frame", "844x390 back", "844x390 summary"]
     },
     "forks-detail-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
