@@ -83,7 +83,7 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
     const moved = await run('game', 'open');
     expect(moved).toMatchObject({ code: 0, text: expect.stringMatching(/main moved/u) });
     expect([read('src/main.js'), read('src/other.js')]).toEqual(['mine\n', 'theirs\n']);
-    expect((await run('change', 'submit', '--title', 'Mine')).code).toBe(0);
+    expect(await run('change', 'submit', '--title', 'Mine')).toMatchObject({ code: 0, err: [] });
     expect(repository(name).text(repository(name).pulls[0]!.head.ref, inRepository(name, 'src/other.js'))).toBe(
       'theirs\n',
     );
@@ -111,7 +111,7 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
 
     merged(name);
     expect(await run('change', 'status')).toMatchObject({ code: 0, text: expect.stringMatching(/merged/u) });
-    expect((await run('game', 'open')).code).toBe(0);
+    expect(await run('game', 'open')).toMatchObject({ code: 0, err: [] });
     expect((await run('change', 'submit', '--title', 'Mine')).text).toMatch(/nothing changed/u);
     write('src/main.js', 'next\n');
     expect((await run('change', 'submit', '--title', 'Next')).out[0]).toMatch(/^handed in change 102/u);
@@ -148,7 +148,7 @@ it('says why the checks refused a change, and takes it once that is put right', 
   expect((await run('change', 'submit', '--title', 'Key')).text).toMatch(/src\/link\.js is a symbolic link/u);
   git(root, 'config', 'core.excludesFile', join(root, '.git/info/mine'));
   writeFileSync(join(root, '.git/info/mine'), 'link.js\n');
-  expect((await run('change', 'submit', '--title', 'Key')).code).toBe(0);
+  expect(await run('change', 'submit', '--title', 'Key')).toMatchObject({ code: 0, err: [] });
 });
 
 it('keeps the work when the sign-in ended, and goes on after the next one', async () => {
@@ -167,7 +167,7 @@ it('keeps the work when the sign-in ended, and goes on after the next one', asyn
     });
   expect(read('src/main.js')).toBe('two\n');
   state.live.add(token);
-  expect((await run('change', 'submit', '--title', 'Two')).code).toBe(0);
+  expect(await run('change', 'submit', '--title', 'Two')).toMatchObject({ code: 0, err: [] });
   const elsewhere = await gm(['change', 'status'], {
     ...{ cwd: root, home },
     env: { PATH: process.env.PATH, OGM_AGENT_TOKEN: token, OGM_APP_ORIGIN: 'https://other.example' },
