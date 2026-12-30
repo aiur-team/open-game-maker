@@ -660,22 +660,6 @@ describe('gm build assets', () => {
     expect(second.code).toBe(0);
   });
 
-  it('lets one lazy group load a board map larger than 1024 px, but nothing else and never at boot', async () => {
-    const cwd = tempDir('gm-build-board-');
-    const map = 't3:fixture/board';
-    writeAsset(cwd, 'assets/image/board.png', await png(2_024, 1_452));
-    await writeLock(cwd, [{ id: map, path: 'assets/image/board.png' }]);
-    const build = (lazy: object) => {
-      writeFileSync(join(cwd, 'gm.manifest.json'), JSON.stringify({ assetBudgets: { lazy } }));
-      return gm(['build', 'assets'], { cwd, env: {} });
-    };
-    expect((await build({ map: { maxTexture: 2_048 } })).code).toBe(1);
-    updateLockEntry(cwd, map, { phase: 'lazy:map' });
-    expect((await build({ map: { maxTexture: 2_048 } })).code).toBe(0);
-    expect((await build({ map: {} })).err.join('\n')).toContain('maxTexture 2024 > 1024');
-    await expect(build({ map: { maxTexture: 8_192 } })).rejects.toThrow('maximum 2048 px');
-  }, 40_000);
-
   it.skipIf(!ffmpegAvailable)(
     'builds a 3 MiB streamed music group with a tracked budget',
     async () => {

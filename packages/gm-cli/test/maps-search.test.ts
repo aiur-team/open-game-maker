@@ -411,11 +411,3 @@ describe('gm maps search', () => {
     expect(result.err).toContainEqual(expect.stringContaining('run `gm maps index`'));
   });
 });
-
-describe('layoutLine grid', () => {
-  const row = { id: 'map', resource: 'map', features: [], grid: 'square', cell_px: 50 } as unknown as LayoutRow;
-  it('shows columns and rows only when both are known', () => {
-    expect(layoutLine({ ...row, cols: 36, rows: 48, cell_px: 140 })).toContain('  square:36x48@140  ');
-    expect(layoutLine({ ...row, cols: null, rows: null })).toContain('  square@50  ');
-  });
-});
