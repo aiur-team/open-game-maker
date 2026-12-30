@@ -280,3 +280,13 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-rv:has(>svg):not(.up,.down,.sel,.mixed){color:var(--ink)}
 /* Cards have no grey gradient (creator 2026-12-18, #3385). */
 .cat .mgrp.mcard{background:var(--card-fill)}
+/* New Game (creator 2026-12-22, #3366 round 4): starting picks, Select all over the view, totals at the bottom left */
+.ab-picks{margin:0;color:var(--muted);font:800 11px/1 var(--body);letter-spacing:.06em;text-transform:uppercase}
+.ab-group:first-child .ab-picks{padding-top:2px}
+.ab-picks span{font:700 13px/1 var(--body);font-variant-numeric:tabular-nums}
+.ab-group+.ab-grid{margin-top:14px}
+.ab-vhead{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 0 6px 2px;color:var(--muted);font:700 13px/1.2 var(--body)}
+.ab-vhead>span{flex:1}.ab-vhead>label{color:var(--ink)}.ab-vhead>.ab-rv{margin:0 8px 0 0}
+.ab .ab-totals{position:absolute;left:14px;bottom:calc(12px + var(--ab-foot,0px));display:flex;align-items:center;gap:8px;height:52px;padding:0 12px;border-radius:26px;font:700 16px/1 var(--body)}
+.ab-totals>span{display:flex;align-items:center;gap:8px}
+.ab-totals .u{color:var(--green)}.ab-totals .d{color:var(--red)}

@@ -65,6 +65,21 @@
 <div class="ab-body">
 <sc-if value="{{packOn}}" hint-placeholder-val="{{ false }}"><div class="ab-filter-count" aria-live="polite">{{resultCount}} assets</div></sc-if>
 <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><div class="ab-filter-empty">{{emptyMessage}}</div></sc-if>
+<sc-if value="{{showPicks}}" hint-placeholder-val="{{ false }}">
+<section class="ab-group" aria-label="Starting picks"><h3 class="ab-pack ab-picks">Starting picks <span>{{pickCount}}</span></h3>
+<div class="tiles ab-grid">
+<sc-for list="{{picks}}" as="it" hint-placeholder-count="3">
+<div class="ab-cell">
+<button class="tile ab-asset" aria-pressed="{{it.sel}}" aria-label="{{it.label}}" onClick="{{it.tap}}">
+<span class="im"><img src="{{it.img}}" class="{{it.cls}}" alt=""></span>
+<span class="nm">{{it.name}}</span><span class="pk">{{it.sub}}</span>
+</button>
+<button class="ab-rv {{it.rv.cls}}" aria-label="{{it.rv.label}}" onClick="{{it.rv.open}}"><sc-if value="{{it.rv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{it.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{it.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{it.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{it.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{it.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
+</div>
+</sc-for>
+</div></section>
+</sc-if>
+<sc-if value="{{viewHead}}" hint-placeholder-val="{{ false }}"><div class="ab-vhead"><span>{{viewCount}}</span><label>Select all</label><button class="ab-rv {{viewRv.cls}}" aria-label="Select all of {{viewName}}" onClick="{{viewAll}}"><sc-if value="{{viewRv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{viewRv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{viewRv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{viewRv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{viewRv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{viewRv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button></div></sc-if>
 <sc-if value="{{showCats}}" hint-placeholder-val="{{ true }}">
 <div class="tiles ab-grid">
 <sc-for list="{{cats}}" as="k" hint-placeholder-count="6">
@@ -129,6 +144,7 @@
 </div>
 </div>
 </div>
+<sc-if value="{{totals}}" hint-placeholder-val="{{ false }}"><div class="gf ab-totals" aria-label="{{totalsLabel}}"><span class="u"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg>{{ratedUp}}</span><span class="d"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg>{{ratedDown}}</span></div></sc-if>
 <sc-if value="{{showBar}}" hint-placeholder-val="{{ false }}">
 <div class="gf ab-bar {{barCls}}">
 <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
@@ -461,6 +477,15 @@ class Component extends DCLogic {
       };
     }).filter((al) => !al.hidden);
     if (s.sort && albums.length > 1) albums.sort((x, y) => (s.sort === 'za' ? -1 : 1) * x.name.localeCompare(y.name));
+    /* New Game: the first asset of each pack as a starting pick, and Select all over what is in view
+       (creator 2026-12-22, #3366 round 4) */
+    const ng = p.surface === 'newgame';
+    const pickIds = ng && cats.length && path[0] === 'visual' ? kids.map((k) => this.visible(this.assetsUnder(k))[0]).filter(Boolean).slice(0, 3) : [];
+    const picks = pickIds.map((id) => { const x = d.assets[id]; return { name: x.name, sub: packLabel(x.pack), img: x.img, cls: x.cls, sel: s.sel[id] ? 'true' : 'false', label: x.name, tap: () => tog(id), rv: circle(id, x.name, true, !!s.sel[id]) }; });
+    const viewIdsNow = ng ? (albumNodes.length ? albumNodes.flatMap((k) => this.visible(k.assets)) : leafIds) : [];
+    const viewOn = viewIdsNow.filter((id) => s.sel[id]).length;
+    const viewAll = () => { const sel = Object.assign({}, s.sel); viewIdsNow.forEach((id) => { if (viewOn === viewIdsNow.length) delete sel[id]; else sel[id] = true; }); this.set({ sel }); };
+    const viewRv = { cls: !viewOn ? '' : viewOn === viewIdsNow.length ? 'sel' : 'mixed', check: viewOn > 0 && viewOn === viewIdsNow.length, mixed: viewOn > 0 && viewOn < viewIdsNow.length };
     const selIds = Object.keys(s.sel);
     const selThumbs = selIds.slice(-4).reverse().map((id) => ({ img: d.assets[id].img }));
     const sh = s.sheet ? d.assets[s.sheet] : null;
@@ -530,6 +555,10 @@ class Component extends DCLogic {
     const showFilterSheet = !showRail && s.filter && path.length > 0;
     const parent = trail.length >= 2 ? trail[trail.length - 2] : null;
     const sibs = parent ? (parent.kids || []).map((k) => ({ name: k.short || k.name, on: k === n ? 'true' : 'false', go: () => this.set({ path: path.slice(0, -1).concat(k.id), playing: '' }) })) : [];
+    /* New Game: the totals at the bottom left count what is rated already (creator 2026-12-22, #3366) */
+    const rated = p.surface === 'newgame' && rateAudio ? albumNodes.flatMap((k) => k.assets).map(audioState) : [];
+    const ratedUp = rated.filter((v) => v === 'ok').length, ratedDown = rated.filter((v) => v === 'dis').length;
+    const totals = p.surface === 'newgame' && selIds.length === 0 && ratedUp + ratedDown > 0;
     const pend = Object.keys(s.votes).filter((k) => s.votes[k].v || s.votes[k].note);
     const sumUp = pend.filter((k) => s.votes[k].v === 'up').length, sumDown = pend.filter((k) => s.votes[k].v === 'down').length, sumNote = pend.filter((k) => s.votes[k].note).length;
     const split = !p.wide && selIds.length > 0 && sumUp + sumDown > 0;
@@ -633,14 +662,17 @@ class Component extends DCLogic {
       cycleSort: () => this.set({ sort: sorts[(sorts.indexOf(s.sort) + 1) % sorts.length] }),
       hasFacet: !showRail && !!facet && (facet.kind === 'camera' || fnode === n), facetName: facet ? facet.name : '',
       facetCamera: !!facet && facet.kind === 'camera', facetView: !!facet && facet.kind === 'view', facets,
+      showPicks: picks.length > 0, picks, pickCount: String(picks.length),
+      viewHead: viewIdsNow.length > 0, viewCount: viewIdsNow.length + (viewIdsNow.length === 1 ? ' asset' : ' assets'), viewName: n.name, viewAll, viewRv,
       showCats: cats.length > 0, cats,
       showAssets: groups.length > 0, groups,
       showAlbums: albums.length > 0, albums,
       hasSel: selIds.length > 0, selThumbs, selCount: String(selIds.length),
-      showBar: selIds.length > 0 || (canSend && pend.length > 0), barCls: (canSend ? 'send' : '') + (selIds.length ? ' has-sel' : '') + (split ? ' split' : ''), splitCls: split ? 'gf' : '',
+      totals, ratedUp: String(ratedUp), ratedDown: String(ratedDown), totalsLabel: ratedUp + ' thumbs up, ' + ratedDown + ' thumbs down',
+      showBar: !totals && (selIds.length > 0 || (canSend && pend.length > 0)), barCls: (canSend ? 'send' : '') + (selIds.length ? ' has-sel' : '') + (split ? ' split' : ''), splitCls: split ? 'gf' : '',
       showSum: selIds.length === 0 && canSend && pend.length > 0, selSum: sumUp + sumDown > 0, soFarLabel: 'So far ' + sumUp + ' thumbs up, ' + sumDown + ' thumbs down', sumUp: String(sumUp), sumDown: String(sumDown), sumNote: String(sumNote),
       sumLabel: sumUp + ' thumbs up, ' + sumDown + ' thumbs down, ' + sumNote + ' notes',
-      canSend: canSend && pend.length > 0, pendCount: String(pend.length), sendLabel: 'Send ' + pend.length + ' reviews to the agent',
+      canSend: !totals && canSend && pend.length > 0, pendCount: String(pend.length), sendLabel: 'Send ' + pend.length + ' reviews to the agent',
       send: () => {
         const saved = Object.assign({}, s.saved);
         pend.forEach((k) => { saved[k] = Object.assign({}, saved[k], s.votes[k]); });

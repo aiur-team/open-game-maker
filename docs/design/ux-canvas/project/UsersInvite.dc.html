@@ -12,9 +12,8 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-.gb{border:1px solid;border-color:rgba(242,234,214,.34) rgba(0,0,0,.42) rgba(242,234,214,.34) rgba(0,0,0,.42);box-shadow:0 6px 18px -6px rgba(0,0,0,.55)}
-.orb.gb{background:var(--card-fill-hi)}
-.orb.blue{background:var(--gloss),#74c8ed;color:#1d1b16}
+.gb:not(.back){border:1px solid;border-color:rgba(242,234,214,.34) rgba(0,0,0,.42) rgba(242,234,214,.34) rgba(0,0,0,.42);box-shadow:0 6px 18px -6px rgba(0,0,0,.55)}
+.g a.orb.blue{background:var(--gloss),#74c8ed;color:#1d1b16}
 .card{border-radius:20px;background:rgba(36,33,46,.62);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);overflow:hidden}
 .card .r{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 10px 10px 14px;width:100%;border:0;background:transparent;color:#f2ead6;text-align:left;font:inherit}
 .card .r+.r{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
@@ -35,6 +34,8 @@
 .btn.blue,.g a.btn.blue{color:#1d1b16;background:var(--gloss),#74c8ed}
 .seg button[aria-pressed="true"]{background:var(--gloss),#74c8ed;color:#1d1b16}
 .chev{color:#c4beb0}
+/* no grey sheen on any card (creator 2026-12-18, approved 2026-12-20, #3385) */
+.g{--card-gloss:linear-gradient(transparent,transparent)}
 /* Settings-page header (Kevin 2026-12-11): no GM logo; Back level with the top-right menu orb; the title centred on the
    page; the same spot on every settings and admin page. */
 .top.hd{align-items:center;height:72px;padding:12px 14px 0}

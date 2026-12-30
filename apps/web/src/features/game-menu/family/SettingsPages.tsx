@@ -18,6 +18,7 @@ import { TextSizeSlider } from '../../settings/TextSizeSlider';
 import { mappableActions } from '../../../routes/game/control-bindings';
 import { assignableKey, keyName } from '../../../routes/game/control-keys';
 import { snapOptionNumber } from '../../../routes/game/option-number';
+import './menu-settings.css';
 
 type Options = Record<string, boolean | string | number>;
 
@@ -202,7 +203,7 @@ export function AccessibilityPage({
     </GlassRow>
   );
   return (
-    <div className="mf-rows">
+    <div className="mf-ctls">
       <TextSizeSlider value={settings.textScale} onChange={(textScale) => onChange({ textScale })} />
       {toggle('Reduce motion', 'reduceMotion')}
       {toggle('Reduce flashing', 'reduceFlash')}
@@ -223,7 +224,7 @@ export function GameOptionsPage({
 }) {
   const set = (id: string, value: boolean | string | number) => onChange({ ...values, [id]: value });
   return (
-    <div className="mf-rows">
+    <div className="mf-ctls">
       {options.map((option) => {
         if (option.kind === 'toggle') {
           const value = values[option.id];

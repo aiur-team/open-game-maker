@@ -372,8 +372,8 @@ logo alt texts read "Open Game Maker".
 The repository preview carries local corrections to the canvas files. `Export.dc.html` links to the matching
 layout and device artboards, keeps Credits as a placeholder and shows the selected firmware label, zip and launcher folder.
 `Saves.dc.html`, `Admin.dc.html` and `AdminImport.dc.html` link only the rows represented by the available save history,
-member and mail detail artboards. `AdminImport.dc.html` and `Sync.dc.html` keep the Rat King and Dot Chase actions disabled
-until the matching destination artboards exist.
+member and mail detail artboards. `Sync.dc.html` keeps the Dot Chase action disabled until the matching destination
+artboard exists.
 
 ## Changes in 1797066771-e729
 

@@ -994,6 +994,269 @@
         }
       }
     },
+    "play-menu-player": {
+      "source": "docs/design/ux-canvas/project/PauseMenuPlayer.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "play-menu-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "menu-panel": {
+          "design": ".mf-panel",
+          "live": "[role='dialog'][aria-label='Paused']"
+        },
+        "name": {
+          "design": ".mf-head",
+          "live": "[role='dialog'][aria-label='Paused'] .mf-head"
+        },
+        "resume": {
+          "design": ".mf-panel .ogm-tone-go",
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-go"
+        },
+        "leave-game": {
+          "design": ".mf-panel .ogm-tone-danger",
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-danger"
+        },
+        "restart": {
+          "design": "[data-part='restart']",
+          "live": "[role='dialog'][aria-label='Paused'] [data-part='restart']"
+        },
+        "sound": {
+          "design": ".mf-panel [aria-label='Sound']",
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Sound']"
+        },
+        "report": {
+          "design": ".mf-panel [aria-label='Report a bug']",
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Report a bug']"
+        },
+        "more": {
+          "design": ".mf-panel [aria-label='More']",
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='More']"
+        }
+      },
+      "known": ["390x844 restart"]
+    },
+    "play-menu-sound": {
+      "source": "prototypes/ui/game-menus/design.json",
+      "route": "/g/g_cellar",
+      "fixture": "play-menu-sound",
+      "fonts": ["Fredoka"],
+      "viewports": ["390x844", "844x390"],
+      "own": [],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/game-menus/", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "menu-panel": {
+          "design": ".menu.on",
+          "live": ".platform-pause-dialog"
+        },
+        "music": {
+          "design": ".menu .vol:nth-child(1)",
+          "live": ".platform-pause-dialog .mf-vol:nth-child(1)"
+        },
+        "effects": {
+          "design": ".menu .vol:nth-child(2)",
+          "live": ".platform-pause-dialog .mf-vol:nth-child(2)"
+        },
+        "mute": {
+          "design": ".menu .toggles > :first-child",
+          "live": ".platform-pause-dialog .mf-toggles > :first-child"
+        },
+        "haptics": {
+          "design": ".menu .toggles > :last-child",
+          "live": ".platform-pause-dialog .mf-toggles > :last-child"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 menu-panel",
+        "390x844 music",
+        "390x844 effects",
+        "390x844 mute",
+        "390x844 haptics",
+        "844x390 frame",
+        "844x390 menu-panel",
+        "844x390 music",
+        "844x390 effects",
+        "844x390 mute",
+        "844x390 haptics"
+      ],
+      "page": "play-sound-dark"
+    },
+    "play-menu-accessibility": {
+      "source": "prototypes/ui/game-menus/design.json",
+      "route": "/g/g_cellar",
+      "fixture": "play-menu-accessibility",
+      "fonts": ["Fredoka"],
+      "viewports": ["390x844", "844x390"],
+      "own": [],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/game-menus/", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "menu-panel": {
+          "design": ".menu.on",
+          "live": ".platform-pause-dialog"
+        },
+        "back": {
+          "design": ".menu .ph .orb",
+          "live": ".platform-pause-dialog [aria-label='Back']"
+        },
+        "title": {
+          "design": ".menu .ph h2",
+          "live": ".platform-pause-dialog h2"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 menu-panel",
+        "390x844 back",
+        "390x844 title",
+        "844x390 frame",
+        "844x390 menu-panel",
+        "844x390 back",
+        "844x390 title"
+      ],
+      "page": "play-accessibility-dark"
+    },
+    "play-menu-controls": {
+      "source": "docs/design/ux-canvas/project/GameControls.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "play-menu-controls",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "menu-panel": {
+          "design": ".sheet",
+          "live": ".game-controls-sheet"
+        },
+        "back": {
+          "design": "[aria-label='Back']",
+          "live": ".game-controls-sheet [aria-label='Back']"
+        },
+        "title": {
+          "design": "h1.h2",
+          "live": ".game-controls-sheet h2.h2"
+        },
+        "close": {
+          "design": "[aria-label='Close']",
+          "live": ".game-controls-sheet [aria-label='Close']"
+        },
+        "on-screen": {
+          "design": ".grp > .row:nth-child(1)",
+          "live": ".game-controls-sheet .grp > .row:nth-child(1)"
+        },
+        "buttons": {
+          "design": ".grp > .row:nth-child(2)",
+          "live": ".game-controls-sheet .grp > .row:nth-child(2)"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 menu-panel",
+        "390x844 back",
+        "390x844 close",
+        "390x844 on-screen",
+        "390x844 buttons"
+      ]
+    },
+    "playing": {
+      "source": "docs/design/ux-canvas/project/PlayView.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "playing",
+      "fonts": [],
+      "viewports": ["390x844"],
+      "own": [],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "menu": {
+          "design": ".orb",
+          "live": "button[aria-label='Menu']"
+        }
+      },
+      "known": ["390x844 frame", "390x844 menu"]
+    },
     "new-game-vibe": {
       "source": "docs/design/ux-canvas/project/NgVibe.dc.html",
       "route": "/new?step=vibe",
@@ -1343,7 +1606,7 @@
           "live": ".scope-controls .btn.new"
         }
       },
-      "known": ["390x844 back", "390x844 picks"]
+      "known": ["390x844 back"]
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
@@ -1941,8 +2204,7 @@
           "design": ".g > div > .sec:nth-child(3) .u:nth-child(2) .btn",
           "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(2) .ogm-glass-button"
         }
-      },
-      "known": ["390x844 frame", "390x844 maker", "390x844 invited-player"]
+      }
     },
     "admin-users": {
       "source": "docs/design/ux-canvas/project/Users.dc.html",
@@ -2014,8 +2276,7 @@
           "design": ".g > div > .sec:nth-child(2) .u:nth-child(4)",
           "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(4) > *"
         }
-      },
-      "known": ["390x844 frame", "390x844 back", "390x844 invite", "390x844 maker", "390x844 invited-player"]
+      }
     },
     "admin-invite": {
       "source": "docs/design/ux-canvas/project/UsersInvite.dc.html",
@@ -2075,8 +2336,7 @@
           "design": ".btn.blue",
           "live": ".glass-users-form .glass-users-primary"
         }
-      },
-      "known": ["390x844 back"]
+      }
     },
     "admin-import": {
       "source": "docs/design/ux-canvas/project/AdminImport.dc.html",
@@ -2155,8 +2415,7 @@
           "design": ".ownr > svg",
           "live": ".ogm-glass-select-arrow"
         }
-      },
-      "known": ["390x844 frame"]
+      }
     },
     "admin-mail": {
       "source": "docs/design/ux-canvas/project/AdminMail.dc.html",
@@ -2216,8 +2475,7 @@
           "design": ".ulist > :nth-child(3)",
           "live": ".admin-mail-row:nth-child(3)"
         }
-      },
-      "known": ["390x844 frame", "390x844 sign-in-link", "390x844 invited"]
+      }
     },
     "admin-mail-open": {
       "source": "docs/design/ux-canvas/project/AdminMailOpen.dc.html",
@@ -2274,7 +2532,7 @@
           "live": ".settings-glass-content > .ogm-glass-button"
         }
       },
-      "known": ["390x844 frame", "390x844 mark-opened"]
+      "known": ["390x844 mark-opened"]
     },
     "admin-users-landscape": {
       "source": "docs/design/ux-canvas/project/UsersLandscape.dc.html",
@@ -2342,8 +2600,7 @@
         "docs/design/ux-canvas/project/proto.js",
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["844x390 frame", "844x390 back", "844x390 maker"]
+      ]
     },
     "admin-user": {
       "source": "docs/design/ux-canvas/project/UserType.dc.html",
@@ -2403,8 +2660,7 @@
         "docs/design/ux-canvas/project/proto.js",
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame"]
+      ]
     },
     "admin-import-done": {
       "source": "docs/design/ux-canvas/project/AdminImportDone.dc.html",
@@ -2460,8 +2716,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/AdminImport.dc.html",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 open", "390x844 another"]
+      ]
     },
     "editor-scenes": {
       "source": "docs/design/ux-canvas/project/V2ScenePool.dc.html",
@@ -4608,7 +4863,7 @@
           "live": ".asset-browser-column .asset-browser-facets"
         },
         "first-pack": {
-          "design": ".ab-cell:nth-child(1)",
+          "design": ".ab-group ~ .ab-grid > .ab-cell:nth-child(1)",
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
       },
@@ -4686,14 +4941,7 @@
           "live": ".new-game-foot [aria-label='Next']"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 progress",
-        "390x844 album",
-        "390x844 wanted-track",
-        "390x844 skip",
-        "390x844 next"
-      ]
+      "known": ["390x844 frame", "390x844 album", "390x844 wanted-track", "390x844 skip"]
     },
     "new-game-logo-landscape": {
       "source": "docs/design/ux-canvas/project/NgLogoLandscape.dc.html",
@@ -5155,8 +5403,7 @@
           "design": ".ulist > :nth-child(3)",
           "live": ".admin-mail-row:nth-child(3)"
         }
-      },
-      "known": ["1440x900 frame", "1440x900 sign-in-link", "1440x900 invited"]
+      }
     },
     "admin-resources-desktop": {
       "source": "docs/design/ux-canvas/project/ResourcesAdminDesktop.dc.html",
