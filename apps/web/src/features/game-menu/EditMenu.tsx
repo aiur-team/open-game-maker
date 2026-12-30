@@ -11,6 +11,7 @@ import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
+import type { VersionsHead } from './family/VersionsTool';
 import { MenuActions } from './family/MenuActions';
 import { AccountMenuRows, MENU_LOOKS, MenuRow } from './family/MenuRow';
 import { Switch } from './family/SettingsPages';
@@ -107,6 +108,9 @@ export function EditMenu({
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<'more' | ToolName>();
+  /* A step inside Versions names the panel, and Back leads from it to the list first. */
+  const [head, setHead] = useState<VersionsHead>();
+  const leaveView = head?.onBack ?? (() => setView(undefined));
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
   const reviewCount = cards.length + decisions.length + sessions.length;
@@ -141,7 +145,7 @@ export function EditMenu({
     if (event.key === 'Escape' && view && !sheet) {
       // Back one level; otherwise the studio menu's own Escape closes it.
       event.preventDefault();
-      setView(undefined);
+      leaveView();
     }
   };
   return (
@@ -158,8 +162,9 @@ export function EditMenu({
     >
       <MenuPanel
         label="Menu"
-        title={view ? (view === 'more' ? 'More' : toolLabel(view)) : title}
-        onBack={view && !sheet ? () => setView(undefined) : undefined}
+        title={head?.title ?? (view ? (view === 'more' ? 'More' : toolLabel(view)) : title)}
+        onBack={view && !sheet ? leaveView : undefined}
+        material={view === 'versions' ? 'canvas' : undefined}
         bare={Boolean(sheet)}
         wide
         modal={false}
@@ -243,6 +248,7 @@ export function EditMenu({
             game={toolGame}
             onNavigate={onClose}
             onBack={() => setView(undefined)}
+            onHead={setHead}
             settings={
               <div className="mf-rows">
                 {switches.map((action) => (

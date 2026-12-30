@@ -3,43 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { DesignSnapshot } from '../../../features/editor/api';
 import { mountGameFrame, type GameFrameController, type GameFrameState } from '../../../features/editor/frame';
 
-export function SideBySide({
-  gameId,
-  entityId,
-  mine,
-  theirs,
-  mineValue,
-  theirsValue,
-}: {
-  gameId: string;
-  entityId?: string;
-  mine: DesignSnapshot;
-  theirs: DesignSnapshot;
-  mineValue: unknown;
-  theirsValue: unknown;
-}) {
-  return (
-    <div className="merge-side-by-side">
-      <FramePreview label="Mine" gameId={gameId} entityId={entityId} snapshot={mine} fallbackValue={mineValue} />
-      <FramePreview label="Theirs" gameId={gameId} entityId={entityId} snapshot={theirs} fallbackValue={theirsValue} />
-    </div>
-  );
-}
-
+/** One side of a merge as the game shows it: a running game that only shows, and takes no press or key. */
 export function FramePreview({
-  label,
   gameId,
   entityId,
   snapshot,
-  fallbackValue,
 }: {
-  label: string;
   gameId: string;
   entityId?: string;
   snapshot: DesignSnapshot;
-  fallbackValue?: unknown;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<GameFrameState>({ bridgeState: 'connecting', dropped: 0 });
 
   useEffect(() => {
@@ -71,21 +45,9 @@ export function FramePreview({
   }, [entityId, gameId, snapshot]);
 
   return (
-    <section className="merge-frame-preview" aria-label={label}>
-      <h3>{label}</h3>
-      <div className="merge-frame" ref={containerRef} hidden={state.bridgeState === 'error'} />
-      {state.bridgeState === 'connecting' ? <p>Loading {label.toLocaleLowerCase()} preview…</p> : null}
-      {state.bridgeState === 'error' ? (
-        <p role="status">
-          {label} preview unavailable: {displayValue(fallbackValue)}
-        </p>
-      ) : null}
-    </section>
+    <span className="merge-frame" inert>
+      <span className="merge-frame-game" ref={containerRef} hidden={state.bridgeState === 'error'} />
+      {state.bridgeState === 'error' ? <span className="merge-frame-failed">Preview unavailable</span> : null}
+    </span>
   );
-}
-
-export function displayValue(value: unknown): string {
-  if (typeof value === 'string') return value;
-  const encoded = JSON.stringify(value);
-  return encoded === undefined ? String(value) : encoded;
 }

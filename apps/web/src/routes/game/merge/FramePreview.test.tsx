@@ -20,7 +20,7 @@ const frame = vi.hoisted(() => {
 
 vi.mock('../../../features/editor/frame', () => ({ mountGameFrame: frame.mountGameFrame }));
 
-import { SideBySide } from './SideBySide';
+import { FramePreview } from './FramePreview';
 
 const snapshot = (buildId: string): DesignSnapshot => ({
   buildId,
@@ -35,17 +35,13 @@ afterEach(() => {
   frame.mountGameFrame.mockClear();
 });
 
-describe('SideBySide', () => {
+describe('FramePreview', () => {
   it('selects after readiness and leaves the other side visible when one frame fails', async () => {
     const view = render(
-      <SideBySide
-        gameId="game"
-        entityId="entity_one"
-        mine={snapshot('mine_build')}
-        theirs={snapshot('their_build')}
-        mineValue={false}
-        theirsValue={true}
-      />,
+      <>
+        <FramePreview gameId="game" entityId="entity_one" snapshot={snapshot('mine_build')} />
+        <FramePreview gameId="game" entityId="entity_one" snapshot={snapshot('their_build')} />
+      </>,
     );
 
     await waitFor(() => expect(frame.mountGameFrame).toHaveBeenCalledTimes(2));
@@ -54,8 +50,10 @@ describe('SideBySide', () => {
     act(() => frame.options[1]?.onState?.({ bridgeState: 'error', dropped: 0 }));
 
     expect(frame.controllers[0]?.select).toHaveBeenCalledWith(['entity_one']);
-    expect(screen.getByLabelText('Mine')).toBeVisible();
-    expect(screen.getByText('Theirs preview unavailable: true')).toBeVisible();
+    expect(screen.getAllByText('Preview unavailable')).toHaveLength(1);
+    expect(view.container.querySelectorAll('.merge-frame-game:not([hidden])')).toHaveLength(1);
+    /* It shows the game and never takes a press, a key or the controller. */
+    expect(view.container.querySelectorAll('.merge-frame[inert]')).toHaveLength(2);
 
     view.unmount();
     expect(frame.controllers[0]?.dispose).toHaveBeenCalledOnce();

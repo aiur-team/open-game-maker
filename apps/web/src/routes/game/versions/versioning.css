@@ -1,106 +1,10 @@
-.versioning-screen {
-  position: fixed;
-  inset: 0 0 var(--executor-chat-clearance, 0px);
-  z-index: 30;
-  overflow: auto;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.app-chrome:has(.versioning-screen) main {
-  z-index: 50;
-}
-
-.app-chrome:has(.versioning-screen) > .studio-menu-control,
-.app-chrome:has(.release-screen) > .studio-logo {
-  z-index: 51;
-}
-
-/* Level with the page and after it in the document, so a chat opened here lies over it. */
-.app-chrome:has(.versioning-screen) .build-chat-dock {
-  z-index: 50;
-}
-
-.versioning-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: max(10px, var(--safe-t)) calc(max(16px, var(--safe-r)) + 56px) 10px max(16px, var(--safe-l));
-}
-
-.versioning-head h1 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font: 700 calc(clamp(1.5rem, 4vw, 2.5rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.versioning-body {
-  width: min(1120px, calc(100% - 32px));
-  margin: 0 auto;
-  padding-block: clamp(20px, 5vw, 56px) max(32px, var(--safe-b));
-}
-
-.versioning-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.version-list {
-  display: grid;
-  gap: 18px;
-}
-
-.version-row {
-  padding: clamp(18px, 3vw, 30px);
-}
-
-.version-row header,
-.version-row-badges,
-.version-row-actions,
+/* Wherever versioning.css is loaded: the dialogs above the Versions window and the game, and the editor's version controls. */
 .versioning-dialog-actions,
 .version-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.version-row header {
-  justify-content: space-between;
-}
-
-.version-row h2,
-.version-row p {
-  margin: 0;
-}
-
-.version-row h2 {
-  font-family: var(--display);
-}
-
-.version-number,
-.version-builder-note,
-.versioning-state {
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.version-builder-note {
-  margin-top: 12px !important;
-}
-
-.version-row-actions {
-  margin-top: 18px;
 }
 
 /* GlassDialog sits centred at its old card size over the glass scrim (layout only; the look is the library's). */
@@ -138,34 +42,8 @@
   font-weight: 800;
 }
 
-@media (max-width: 600px) {
-  .versioning-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .version-row-actions > .ogm-glass-button {
-    width: 100%;
-  }
-}
-
-/* Publish inside Versions (ticket 1639): Publish, the Coming soon card on home, and the release history. */
-.version-publish {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 24px;
-}
-
-.version-publish h2 {
+.release-public-note {
   margin: 0;
-  font: 700 calc(1.4rem * var(--ogm-text-scale, 1))/1 var(--display);
-}
-
-.version-publish-rows {
-  display: grid;
-  gap: 8px;
-}
-
-.version-publish-rows > .ogm-glass-row > span:not(.ogm-glass-tag) {
-  flex: 1;
+  color: var(--text-muted);
+  font-weight: 800;
 }

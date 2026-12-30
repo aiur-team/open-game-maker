@@ -1,0 +1,24 @@
+/* One side of a choice between two pictures (docs/design/ux-canvas/project/VersionsMerge.dc.html, `.versions-sides .opt`). */
+.ogm-glass-option.ogm-option-picture {
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.ogm-option-picture > .ogm-option-icon {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+.ogm-option-picture > .ogm-option-label {
+  max-width: 100%;
+  padding: 10px 6px 2px;
+  overflow-wrap: anywhere;
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+.ogm-option-picture > .ogm-option-detail {
+  padding: 0 6px 12px;
+  color: var(--ogm-ink-muted);
+}

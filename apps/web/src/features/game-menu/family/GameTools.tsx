@@ -21,9 +21,9 @@ import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
-import { VersionsTool } from './VersionsTool';
+import { VersionsTool, type VersionsHead } from './VersionsTool';
 import { VersionsWindow } from './VersionsWindow';
-import { PreviewsTool } from './PreviewsFold';
+import { PreviewsTool } from './PreviewRows';
 import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
 import './menu-family.css';
@@ -287,6 +287,7 @@ export function GameTool({
   previewsOnly = false,
   onNavigate,
   onBack,
+  onHead,
 }: {
   tool: ToolName;
   game: ToolGame;
@@ -296,10 +297,12 @@ export function GameTool({
   previewsOnly?: boolean;
   onNavigate?(): void;
   onBack?(): void;
+  /** Versions shows its steps' names, and their way back, in the head of the panel around it. */
+  onHead?(head: VersionsHead | undefined): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions' && previewsOnly) return <PreviewsTool gameId={game.id} onNavigate={onNavigate} />;
-  if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} onHead={onHead} />;
   if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
   return <>{settings}</>;
@@ -414,7 +417,15 @@ export function CogTools({
       )}
       {activeTool === 'versions' ? (
         <VersionsWindow onClose={() => setTool(undefined)}>
-          <GameTool tool="versions" game={game} previewsOnly={!managementTools} onNavigate={() => setTool(undefined)} />
+          {(onHead) => (
+            <GameTool
+              tool="versions"
+              game={game}
+              previewsOnly={!managementTools}
+              onNavigate={() => setTool(undefined)}
+              onHead={onHead}
+            />
+          )}
         </VersionsWindow>
       ) : null}
     </div>
