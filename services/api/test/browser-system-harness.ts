@@ -15,7 +15,7 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
-import { browserSystemProduction, closeServer, openServer } from './browser-system-production.js';
+import { browserSystemProduction, closeServer, listening, openServer } from './browser-system-production.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
@@ -40,7 +40,12 @@ export async function startBrowserSystem(
   editorBuildDirectory?: string,
   gamesOrigin?: string,
   directApi?: DirectApiFixture,
-  options: { port?: number; onBootLog?: (line: LogLine) => void; checkReady?: (origin: string) => Promise<void> } = {},
+  options: {
+    port?: number;
+    gamesPort?: number;
+    onBootLog?: (line: LogLine) => void;
+    checkReady?: (origin: string) => Promise<void>;
+  } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
   const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
@@ -79,10 +84,7 @@ export async function startBrowserSystem(
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
     server = openServer(fetchRequest, options.port);
-    await new Promise<void>((resolve, reject) => {
-      server!.once('listening', resolve);
-      server!.once('error', reject);
-    });
+    await listening(server);
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('API did not bind a TCP port');
     const apiOrigin = `http://127.0.0.1:${address.port}`;
@@ -91,6 +93,7 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      deps,
       ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
@@ -196,11 +199,8 @@ export async function startBrowserSystem(
             return response.ok && ((await response.json()) as { allowed: boolean }).allowed;
           },
         });
-        gamesServer = openServer(gameHost.fetch);
-        await new Promise<void>((resolve, reject) => {
-          gamesServer!.once('listening', resolve);
-          gamesServer!.once('error', reject);
-        });
+        gamesServer = openServer(gameHost.fetch, options.gamesPort);
+        await listening(gamesServer);
         const address = gamesServer.address();
         if (!address || typeof address === 'string') throw new Error('games host did not bind a TCP port');
         const origin = `http://127.0.0.1:${address.port}`;

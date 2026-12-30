@@ -17,7 +17,7 @@ function ResourcesRow() {
   return (
     <Link className="ogm-glass-row settings-row settings-resources" to="/settings/energy" data-part="resources">
       <span className="settings-icon settings-icon-resources">
-        <Icon name="energy" />
+        <Icon name="resources" />
       </span>
       <span className="settings-grow">
         Resources
