@@ -15,7 +15,7 @@ export type OrderInput = {
   own: Map<
     string,
     {
-      facts: { closed: Fact; merged: Fact; released: Fact; playable: Fact };
+      facts: { closed: Fact; landed: Fact; live: Fact };
       holds: { key: string; status: BuildOrderGate['status'] }[];
     }
   >;
@@ -92,9 +92,8 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
     const isClosed = word('closed');
     const closed = isClosed === 'unknown' ? (CLOSED[status] ?? 'unknown') : isClosed;
     own.set(id, {
-      /* Nothing here says released or playable. A merge is one of a pull request that names the ticket, which is too
-         weak to hand on as evidence that the work landed. */
-      facts: { closed, merged: word('merged'), released: 'unknown', playable: 'unknown' },
+      /* The server's word: the commit that closed the ticket is on the main branch, and the version played contains it. */
+      facts: { closed, landed: word('landed'), live: word('live') },
       holds: targets(id, 'gates').map((key) => ({ key, status: document.gatesByKey.get(key)?.status ?? 'unknown' })),
     });
     return {
@@ -111,11 +110,14 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
       gameId,
       document.build_order_id,
       document.root?.plan_version ?? null,
-      rows.map(({ id, rank, needs, closed }) => [id, rank, needs, closed ?? null, own.get(id)?.holds]),
+      rows.map(({ id, rank, needs, closed }) => [id, rank, needs, closed ?? null, own.get(id)]),
     ]),
   };
+  const proven = rows.map(({ id }) => id).filter((id) => own.get(id)?.facts.landed === 'yes');
+  const evidence = { landed: proven, live: proven.filter((id) => own.get(id)?.facts.live === 'yes') };
+  const read = { ...pin, grant: readUnder, observedMs };
   return {
-    snapshot: { ...pin, grant: readUnder, observedMs, rows },
+    snapshot: { ...read, rows, ...(proven.length > 0 && { evidence: { ...read, ...evidence } }) },
     /* The server lists only what this reader may see and does not say why something is absent. */
     reader: { ...pin, grant, readable: rows.map(({ id }) => id) },
     own,

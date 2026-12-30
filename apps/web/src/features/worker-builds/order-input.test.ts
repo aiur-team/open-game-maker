@@ -53,11 +53,31 @@ it("takes OGM's own word on what a step needs and how it ended, and hands on no 
   ]);
   expect(input?.own.get('11')?.facts).toEqual({
     closed: 'yes',
-    merged: 'yes',
-    released: 'unknown',
-    playable: 'unknown',
+    landed: 'unknown',
+    live: 'unknown',
   });
   expect(input?.snapshot.evidence).toBeUndefined();
+});
+
+it('hands on what the server says landed and is live, as seen when the plan was read', () => {
+  const step = (id: string, said: object) => ({ ...queued(id), closed: true, needs: [], ...said });
+  const input = read(
+    answer([
+      step('10', { landed: true, live: true }),
+      step('11', { landed: true, live: false }),
+      step('12', { landed: true }),
+      step('13', {}),
+    ]),
+  );
+  const { project, revision, grant, observedMs } = input!.snapshot;
+  expect(input?.snapshot.evidence).toEqual({
+    project,
+    revision,
+    grant,
+    observedMs,
+    landed: ['10', '11', '12'],
+    live: ['10'],
+  });
 });
 
 it('never takes 11 and team/11 for one step', () => {
@@ -93,9 +113,8 @@ it.each([
   const input = read(answer([{ ...queued('11'), status }]));
   expect(input?.own.get('11')?.facts).toEqual({
     closed,
-    merged: 'unknown',
-    released: 'unknown',
-    playable: 'unknown',
+    landed: 'unknown',
+    live: 'unknown',
   });
   expect(input?.snapshot.rows[0]?.closed).toBe(sent);
   expect(input?.snapshot.evidence).toBeUndefined();

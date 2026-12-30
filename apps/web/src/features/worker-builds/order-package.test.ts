@@ -36,6 +36,13 @@ it('keeps needs that are not known apart from needing nothing', () => {
   expect(step([])).toMatchObject({ holds: [], waves: [['10']] });
 });
 
+it('no longer waits for a step that landed', () => {
+  const later = ORDERS['closed without proof'];
+  expect(compare(later)).toMatchObject({ holds: [{ ticket: '10', on: '11' }] });
+  const tickets = later.tickets.map((step) => (step.id === '11' ? { ...step, landed: true } : step));
+  expect(compare({ ...later, tickets })).toMatchObject({ kind: 'compared', holds: [] });
+});
+
 it('takes no lookalike id for a prerequisite', () => {
   expect(compare(LOOKALIKE)).toMatchObject({
     kind: 'compared',

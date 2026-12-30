@@ -112,23 +112,34 @@ const titles = () =>
   screen.getAllByRole('button').map((card) => card.querySelector('.ogm-work-card-title')?.textContent);
 
 it.each([
-  ['needs a later step', ['Step 10', 'Step 11'], ['Needs #11 first']],
-  ['prerequisite left out', ['Step 10'], ['Needs an unknown task']],
-  ['closed without proof', ['Step 11', 'Step 10'], ['#11 not proven']],
-  ['loop', ['Step 10', 'Step 11'], ['Needs #11 first', 'Loop', 'Loop']],
-  ['changed rank', ['Step 11', 'Step 10'], []],
-  ['old copy', ['Step 11'], ['Old copy', 'Needs unknown']],
+  ['needs a later step', ['Step 10', 'Step 11'], ['Needs Step 11 first']],
+  ['prerequisite left out', ['Step 10'], ['Prerequisite outside this list']],
+  ['closed without proof', ['Step 11', 'Step 10'], ['Step 11 not proven']],
+  ['loop', ['Step 10', 'Step 11'], ['Needs Step 11 first', 'Loop', 'Needs Step 10 first', 'Loop']],
+  ['changed rank', ['Step 11', 'Step 10'], ['Needs Step 11 first']],
+  ['old copy', ['Step 11'], ['Needs unknown']],
 ] as const)('draws the package’s answer for: %s', async (name, rows, notices) => {
   const { container } = await show(ORDERS[name]);
   expect(titles()).toEqual(rows);
-  expect([...container.querySelectorAll('.ogm-glass-tag')].map((tag) => tag.textContent)).toEqual(notices);
+  expect([...container.querySelectorAll('.activity-build-note')].map((note) => note.textContent)).toEqual(notices);
+  expect(screen.queryByText('Old copy') !== null).toBe(name === 'old copy');
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('never calls a closed step done or playable', async () => {
   const { container } = await show(ORDERS['closed without proof']);
   expect(screen.getByRole('button', { name: /Step 11/ })).toHaveTextContent('Closed');
-  expect(container.querySelector('.activity-build-order')).not.toHaveTextContent(/done|playable|complete/iu);
+  expect(container.querySelector('.activity-build-cards')).not.toHaveTextContent(/done|playable|complete/iu);
+});
+
+it('calls a step done, as today, once it landed', async () => {
+  const order = ORDERS['closed without proof'];
+  await show({
+    ...order,
+    tickets: order.tickets.map((step) => ({ ...step, ...(step.id === '11' && { landed: true }) })),
+  });
+  expect(screen.getByRole('button', { name: /Step 11/ })).not.toHaveTextContent('Closed');
+  expect(screen.queryByText('Step 11 not proven')).toBeNull();
 });
 
 it('hands the package this game, this stretch of access and the time', async () => {
@@ -156,8 +167,8 @@ it('also says what holds a step up beside a loop', async () => {
   answers({ ...EXPECTED.loop, holds: [{ ticket: '11', reason: 'restricted prerequisite' }] });
   const { container } = await show(ORDERS.loop);
   const second = container.querySelectorAll('.activity-build-noted')[1];
-  expect([...second!.querySelectorAll('.ogm-glass-tag')].map((tag) => tag.textContent)).toEqual([
-    'Needs an unknown task',
+  expect([...second!.querySelectorAll('.activity-build-note')].map((tag) => tag.textContent)).toEqual([
+    'Prerequisite outside this list',
     'Loop',
   ]);
 });
@@ -166,10 +177,45 @@ it('calls only a closed prerequisite unproven in an old copy', async () => {
   const holds = [{ ticket: '10', on: '11', reason: 'stale evidence' as const }];
   answers({ ...EXPECTED['changed rank'], stale: true, holds });
   await show(ORDERS['changed rank']);
-  expect(screen.queryByText('#11 not proven')).toBeNull();
+  expect(screen.queryByText('Step 11 not proven')).toBeNull();
+  expect(screen.getByText('Needs Step 11 first')).toBeVisible();
   cleanup();
+  answers({ ...EXPECTED['closed without proof'], stale: true, holds });
   await show(ORDERS['closed without proof']);
-  expect(screen.getByText('#11 not proven')).toBeVisible();
+  expect(screen.getByText('Step 11 not proven')).toBeVisible();
+});
+
+it('never names or counts prerequisites outside the reader’s list', async () => {
+  const holds = [
+    { ticket: '10', reason: 'restricted prerequisite' as const },
+    { ticket: '10', on: 'secret/7', reason: 'missing prerequisite' as const },
+    { ticket: '10', on: 'secret/8', reason: 'missing prerequisite' as const },
+  ];
+  answers({ ...EXPECTED['prerequisite left out'], holds });
+  const { container } = await show(ORDERS['prerequisite left out']);
+  expect(screen.getAllByText('Prerequisite outside this list')).toHaveLength(1);
+  expect(container).not.toHaveTextContent('secret');
+  expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('goes from a wait to the step it names, and says nothing of what a closed step waited for', async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const { unmount } = await show(ORDERS['needs a later step']);
+  fireEvent.click(screen.getByRole('link', { name: 'Needs Step 11 first' }));
+  const later = screen.getByRole('button', { name: /Step 11/ });
+  expect(later).toHaveFocus();
+  expect(scroll.mock.contexts[0]).toContainElement(later);
+  unmount();
+  const [ten, eleven] = ORDERS['needs a later step'].tickets;
+  await show({ ...ORDERS['needs a later step'], tickets: [{ ...ten, status: 'closed' }, eleven] });
+  expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('keeps the totals of today’s view', async () => {
+  const totals = { status: 'known', percent: 66, total: 119, observed_at: OBSERVED };
+  const { container } = await show({ ...ORDERS.loop, progress: totals });
+  expect(container.querySelector('.activity-build-metrics')).toHaveTextContent('Complete66%Total119');
 });
 
 it('opens a step that today’s view cannot show', async () => {

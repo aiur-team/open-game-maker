@@ -60,6 +60,25 @@ function TicketState({ status }: { status: string }) {
   return <GlassStatus tone={tone}>{label}</GlassStatus>;
 }
 
+export function BuildOrderTotals({ progress }: Pick<BuildOrderDocument, 'progress'>) {
+  const metrics = [
+    ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
+    ['Total', progress.total ?? 'N/A', undefined],
+  ] as const;
+  return (
+    <dl className="activity-build-metrics">
+      {metrics.map(([label, value, tone]) => (
+        <div key={label}>
+          <dt className="activity-caption">{label}</dt>
+          <dd className="activity-number" data-tone={tone}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Props) {
   const graph = useRef<HTMLDivElement>(null);
   const findTickets = (ids: string[]) =>
@@ -95,11 +114,6 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       .filter((edge) => edge.kind === 'depends_on' && edge.fromKind === 'ticket' && incompleteDependency(edge.state))
       .map((edge) => edge.from),
   );
-  const { progress } = order;
-  const metrics = [
-    ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
-    ['Total', progress.total ?? 'N/A', undefined],
-  ] as const;
   const cover = (ticket: BuildOrderTicket) => ({
     image: media?.get(`${gameId}:${ticket.number}`)?.image,
     fallbackKey: ticket.number == null ? ticket.id : String(ticket.number),
@@ -202,16 +216,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {order.status !== 'known' && (
         <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
       )}
-      <dl className="activity-build-metrics">
-        {metrics.map(([label, value, tone]) => (
-          <div key={label}>
-            <dt className="activity-caption">{label}</dt>
-            <dd className="activity-number" data-tone={tone}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <BuildOrderTotals progress={order.progress} />
       {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );
