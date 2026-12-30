@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { createContext, useContext, useEffect, type RefObject } from 'react';
 
 import { stopOtherTrailers, stopTrailers } from './trailerVideo';
 import type { GameSummary } from './types';
@@ -54,8 +54,10 @@ export function useWarmTrailers(root: RefObject<HTMLElement | null>, games: read
   }, [on, root, urls]);
 }
 
-/** Calls `then` once the list's first pictures are there: what Play and Edit need may load now (#4977). */
-export function useAfterPictures(root: RefObject<HTMLElement | null>, on: boolean, then?: () => void): void {
+/** Called once the list's first pictures are there, so the line is free: what Play and Edit need may load (#4977). */
+export const AfterPictures = createContext<(() => void) | undefined>(undefined);
+
+function useAfterPictures(root: RefObject<HTMLElement | null>, on: boolean, then?: () => void): void {
   useEffect(() => {
     if (!on || !then || !root.current) return;
     const stop = new AbortController();
@@ -76,4 +78,5 @@ export function useListTrailers(
   useEffect(() => () => stopTrailers(), []);
   useEffect(() => stopOtherTrailers(active), [active]);
   useWarmTrailers(root, games, idle);
+  useAfterPictures(root, games.length > 0, useContext(AfterPictures));
 }
