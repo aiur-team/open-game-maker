@@ -11,7 +11,11 @@ import { bridgeState, gameFrame } from './visibility';
 
 const UPRIGHT = { width: 390, height: 844 };
 const SIDEWAYS = { width: 844, height: 390 };
-const sizes = [UPRIGHT, SIDEWAYS];
+/* Each size opens its own page: WebKit's phone keeps the size that a page was opened with. */
+const sizes = [
+  { way: 'upright', size: UPRIGHT },
+  { way: 'sideways', size: SIDEWAYS },
+];
 
 const button = (action: string, side: string) => ({ action, icon: 'attack', label: action, behavior: 'tap', side });
 const controls = { layout: 'tap', buttons: [button('a', 'left'), button('b', 'right')] };
@@ -30,44 +34,60 @@ export function messageBarTests(): void {
   test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
   test.skip(({ isMobile }) => !isMobile, 'a finger on a phone');
 
-  for (const isTold of [true, false])
-    test(`a game ${isTold ? 'that keeps to the safe area runs under' : 'that says nothing ends above'} the message bar, and its lowest button takes a tap`, async ({
-      page,
-    }) => {
-      await openShell(page, 'Goblin Cellar', { manifest: { inputs, capabilities: isTold ? ['safe-area'] : [] } });
-      await play(page);
-      await standIn(page);
-      for (const [index, size] of sizes.entries()) {
-        await page.setViewportSize(size);
-        await expect(async () => {
-          const { bar, frame, told } = await measured(page);
-          if (isTold) {
-            expect(bottom(frame)).toBe(size.height);
-            expect(told.safe.bottom).toBe(size.height - bar.y + gap(bar, size.height));
-          } else {
-            expect(bottom(frame)).toBe(bar.y - gap(bar, size.height));
-            expect(told.safe.bottom).toBe(0);
-          }
-          expect(told.h).toBe(Math.round(frame.height));
-          expect(bottom(await lowest(page))).toBeLessThanOrEqual(bar.y);
-        }).toPass({ timeout: 10_000 });
-        const { x, y, width, height } = await lowest(page);
-        await page.touchscreen.tap(x + width / 2, y + height - 4);
-        await expect(gameFrame(page)!.locator('#stand-in')).toHaveAttribute('data-taps', String(index + 1));
-        /* The host's own buttons too, in play and on a menu of the game's. */
-        for (const layout of ['gameplay', 'menu']) {
-          await gameFrame(page)!.evaluate((layout) => {
-            (window as unknown as { __fixture: Fixture }).__fixture.send('host.controls', { layout });
-          }, layout);
+  /* Real games are built outside this repository: one folder, or several with `:` between them. */
+  // eslint-disable-next-line no-restricted-properties
+  const builds = process.env.OGM_TEST_GAME_BUILD?.split(delimiter) ?? ['the starter game'];
+
+  for (const { way, size } of sizes)
+    test.describe(`a phone ${way}`, () => {
+      test.use({ viewport: size });
+      for (const isTold of [true, false])
+        test(`a game ${isTold ? 'that keeps to the safe area runs under' : 'that says nothing ends above'} the message bar, and its lowest button takes a tap`, async ({
+          page,
+        }) => {
+          await openShell(page, 'Goblin Cellar', { manifest: { inputs, capabilities: isTold ? ['safe-area'] : [] } });
+          await play(page);
+          await standIn(page);
           await expect(async () => {
-            const { y } = (await page.locator('#edit-chat').boundingBox())!;
-            for (const action of ['a', 'b']) {
-              const shown = (await page.locator(`.game-frame [data-action="${action}"]`).boundingBox())!;
-              expect(bottom(shown), `${action}, ${layout}`).toBeLessThanOrEqual(y);
+            const { bar, frame, told } = await measured(page);
+            if (isTold) {
+              expect(bottom(frame)).toBe(size.height);
+              expect(told.safe.bottom).toBe(size.height - bar.y + gap(bar, size.height));
+            } else {
+              expect(bottom(frame)).toBe(bar.y - gap(bar, size.height));
+              expect(told.safe.bottom).toBe(0);
             }
+            expect(told.h).toBe(Math.round(frame.height));
+            expect(bottom(await lowest(page))).toBeLessThanOrEqual(bar.y);
           }).toPass({ timeout: 10_000 });
-        }
-      }
+          const { x, y, width, height } = await lowest(page);
+          await page.touchscreen.tap(x + width / 2, y + height - 4);
+          await expect(gameFrame(page)!.locator('#stand-in')).toHaveAttribute('data-taps', '1');
+          /* The host's own buttons too, in play and on a menu of the game's. */
+          for (const layout of ['gameplay', 'menu']) {
+            await gameFrame(page)!.evaluate((layout) => {
+              (window as unknown as { __fixture: Fixture }).__fixture.send('host.controls', { layout });
+            }, layout);
+            await expect(async () => {
+              const { y } = (await page.locator('#edit-chat').boundingBox())!;
+              for (const action of ['a', 'b']) {
+                const shown = (await page.locator(`.game-frame [data-action="${action}"]`).boundingBox())!;
+                expect(bottom(shown), `${action}, ${layout}`).toBeLessThanOrEqual(y);
+              }
+            }).toPass({ timeout: 10_000 });
+          }
+        });
+
+      for (const [index, build] of builds.entries())
+        test(`the message bar covers no button of build ${index + 1}, ${basename(build)}`, async ({
+          page,
+        }, testInfo) => {
+          test.setTimeout(300_000);
+          const isStarter = build === 'the starter game';
+          const dist = isStarter ? testInfo.outputPath('game') : resolve(build);
+          if (isStarter) await buildTemplate('game-2d', dist);
+          await checkBuild(page, dist, size, testInfo.outputPath(`${way}.png`));
+        });
     });
 
   test('a game that keeps to the safe area hears of a taller message bar, and of none', async ({ page }) => {
@@ -84,22 +104,10 @@ export function messageBarTests(): void {
     await chat.getByRole('button', { name: 'Minimise' }).click();
     await expect.poll(async () => (await told(page)).safe.bottom).toBeGreaterThan(inEdit + 20);
   });
-
-  /* Real games are built outside this repository: one folder, or several with `:` between them. */
-  // eslint-disable-next-line no-restricted-properties
-  const builds = process.env.OGM_TEST_GAME_BUILD?.split(delimiter) ?? ['the starter game'];
-  for (const [index, build] of builds.entries())
-    test(`the message bar covers no button of build ${index + 1}, ${basename(build)}`, async ({ page }, testInfo) => {
-      test.setTimeout(300_000);
-      const isStarter = build === 'the starter game';
-      const dist = isStarter ? testInfo.outputPath('game') : resolve(build);
-      if (isStarter) await buildTemplate('game-2d', dist);
-      await checkBuild(page, dist, (name) => testInfo.outputPath(name));
-    });
 }
 
-/** Opens a real build in the editor's Play and tries it on a phone both ways round. */
-async function checkBuild(page: Page, dist: string, picture: (name: string) => string) {
+/** Opens a real build in the editor's Play on a phone of this size, and leaves a picture. */
+async function checkBuild(page: Page, dist: string, size: typeof UPRIGHT, picture: string) {
   const read = (file: string) => JSON.parse(readFileSync(join(dist, file), 'utf8')) as unknown;
   const { capabilities, editorCategories } = read('manifest.json') as Record<string, unknown[] | undefined>;
   test.skip(!editorCategories, 'this build has the older editor, whose message bar is beside the game');
@@ -110,32 +118,40 @@ async function checkBuild(page: Page, dist: string, picture: (name: string) => s
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden({ timeout: 120_000 });
   await play(page);
   const isTold = capabilities?.includes('safe-area') ?? false;
-  for (const size of sizes) {
-    const name = size === UPRIGHT ? 'upright' : 'sideways';
-    await page.setViewportSize(size);
-    await expect(async () => {
-      const bar = (await page.locator('#edit-chat').boundingBox())!;
-      const frame = (await page.locator('.game-frame iframe').boundingBox())!;
-      expect(bottom(frame)).toBe(isTold ? size.height : bar.y - gap(bar, size.height));
-      for (const { label, y } of await ownButtons(page))
-        expect(y, `"${label}" stands over the bar, ${name}`).toBeLessThanOrEqual(bar.y - frame.y);
-    }).toPass({ timeout: 30_000 });
-    /* Buttons drawn on a canvas can only be looked at. */
-    await page.screenshot({ path: picture(`${name}.png`) });
-    /* The lowest place over the bar is the game's to press. */
+  await expect(async () => {
     const bar = (await page.locator('#edit-chat').boundingBox())!;
-    const at = { x: size.width / 2, y: Math.floor(bar.y - gap(bar, size.height)) - 4 };
-    await gameFrame(page)!.evaluate(() => {
-      const seen = window as unknown as { __pressed?: number };
-      seen.__pressed = undefined;
-      addEventListener('pointerdown', ({ clientY }) => (seen.__pressed = clientY), { capture: true, once: true });
-    });
-    await page.touchscreen.tap(at.x, at.y);
-    await expect
-      .poll(() => gameFrame(page)!.evaluate(() => (window as unknown as { __pressed?: number }).__pressed))
-      .toBeCloseTo(at.y, 0);
-  }
+    const frame = (await page.locator('.game-frame iframe').boundingBox())!;
+    expect(bottom(frame)).toBe(isTold ? size.height : bar.y - gap(bar, size.height));
+    for (const { label, y } of await ownButtons(page))
+      expect(y, `"${label}" stands over the bar`).toBeLessThanOrEqual(bar.y - frame.y);
+  }).toPass({ timeout: 30_000 });
+  /* Buttons drawn on a canvas can only be looked at. */
+  await page.screenshot({ path: picture });
+  /* The lowest place over the bar is the game's to press, or an app control's that lies there, as a floating stick. */
+  const bar = (await page.locator('#edit-chat').boundingBox())!;
+  const at = { x: size.width / 2, y: Math.floor(bar.y - gap(bar, size.height)) - 4 };
+  const top = await topmost(page, at);
+  expect(['game', 'touch control'], 'on top just over the bar').toContain(top);
+  if (top === 'touch control') return;
+  await gameFrame(page)!.evaluate(() => {
+    const seen = window as unknown as { __pressed?: number };
+    seen.__pressed = undefined;
+    addEventListener('pointerdown', ({ clientY }) => (seen.__pressed = clientY), { capture: true, once: true });
+  });
+  await page.touchscreen.tap(at.x, at.y);
+  await expect
+    .poll(() => gameFrame(page)!.evaluate(() => (window as unknown as { __pressed?: number }).__pressed))
+    .toBeCloseTo(at.y, 0);
 }
+
+/** What a finger meets here. The host lays its touch controls in one layer, right after the game's own frame. */
+const topmost = (page: Page, at: { x: number; y: number }) =>
+  page.evaluate(({ x, y }) => {
+    const element = document.elementFromPoint(x, y);
+    if (element?.matches('.game-frame iframe')) return 'game';
+    if (element?.closest('.game-frame iframe + div')) return 'touch control';
+    return element?.closest('[id]')?.id ?? 'nothing';
+  }, at);
 
 /** The buttons that a game draws as elements, by their lower edges. */
 const ownButtons = (page: Page) =>
