@@ -261,6 +261,50 @@
         "message-reply": {
           "design": ".history-thread .mrow:nth-last-child(1 of .mrow) .reb",
           "live": ".history-thread .mrow:nth-last-child(1 of .mrow) .reb"
+        },
+        "back": {
+          "design": ".chat-page .orb[aria-label=\"Back\"]",
+          "live": ".ticket-conversation-dialog [aria-label=\"Back\"]"
+        },
+        "menu": {
+          "design": ".chat-page [aria-label^=\"Menu\"]",
+          "live": ".ticket-conversation-dialog [aria-label^=\"Menu\"]"
+        }
+      }
+    },
+    "ticket-tabs": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "only": "messages-tab",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "messages-tab": {
+          "design": ".chat-switch button:nth-child(1)",
+          "live": ".ticket-chat-tabs button:nth-of-type(1)"
         }
       }
     },
