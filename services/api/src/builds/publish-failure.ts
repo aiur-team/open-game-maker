@@ -27,7 +27,7 @@ export class CdnStoreFailure extends PublishFailure {}
 const STORE_FAULTS = ['head_failed', 'upload_failed', 'head_missing', 'head_mismatch'];
 
 /** The frame runtime the games host serves, or undefined when this host has no built bundle. */
-async function frameRuntime(deps: Pick<AppDeps, 'frameRuntimeSource'>): Promise<string | undefined> {
+export async function frameRuntime(deps: Pick<AppDeps, 'frameRuntimeSource'>): Promise<string | undefined> {
   if (deps.frameRuntimeSource !== undefined) return deps.frameRuntimeSource || undefined;
   try {
     return await readFile(fileURLToPath(import.meta.resolve('@gm/host/frame-runtime-bundle')), 'utf8');

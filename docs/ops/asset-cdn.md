@@ -138,11 +138,22 @@ for it by sending the last one (`held`).
 
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
 device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
-the API. When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not
-answer, that frame plays from the games host. When it can't give a file later, a running game gets that file and the
-next ones from there, and once a minute one file tries the Worker again. So a game still works without Cloudflare while
-the NUC is up, and it gets files again after a short loss of the connection.
+the API. When the Worker can't give a build (a new fork, a build from before cache plans) or does not answer, that frame
+plays from the games host. When it can't give a file later, a running game gets that file and the next ones from there,
+and once a minute one file tries the Worker again. So a game still works without Cloudflare while the NUC is up, and it
+gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
+
+### A version that was never uploaded
+
+The bucket holds no draft and no private game that isn't named above. For such a build the Worker asks the studio's public
+API, `GET /api/v1/build-files/<game>/<build>/<file>`, and answers with its own headers (#4795). So a maker can edit on the
+public address, where the games host is out of reach. The play token goes along in a header, the studio checks it again,
+and it gives only files that the build's list names. Nothing is copied to the bucket. Who gets a token is decided where it
+is signed: for an unreleased build, only people who may edit the game.
+
+`ogm-games-cdn-deploy` takes the studio's address from `OGM_STUDIO_API_URL` in `api.env`. Blank, the Worker answers 404
+for these builds.
 
 A card's file (#3723) needs a pass of its own in `?t=`, which opens nothing else. The API puts it into the addresses it
 lists, for people who may see the card. An address holds the file's hash and never changes, so a browser downloads each
@@ -169,7 +180,8 @@ command then exits 1.
 
 `ops/bin/ogm-games-cdn-deploy <sha>` ships a commit that passed staging, like the app's command
 ([web deploy runbook](web-deploy.md)) and with the same token. It needs `OGM_PLAY_TOKEN_SECRET` and
-`OGM_ASSET_CDN_R2_BUCKET` in `api.env`, and `OGM_PUBLIC_APP_ORIGIN` and `OGM_CLOUDFLARE_ACCOUNT_ID` in `web.env`.
+`OGM_ASSET_CDN_R2_BUCKET` in `api.env`, takes `OGM_STUDIO_API_URL` from there if it is set, and needs
+`OGM_PUBLIC_APP_ORIGIN` and `OGM_CLOUDFLARE_ACCOUNT_ID` in `web.env`.
 
 | Command | What it does |
 | --- | --- |
