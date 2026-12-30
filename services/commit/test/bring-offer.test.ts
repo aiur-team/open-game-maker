@@ -168,3 +168,15 @@ it('takes a declined offer out of both repositories, also when it is gone alread
   expect(await drop()).toMatchObject({ ok: true });
   expect([refs(original.directory), refs(copy.directory)]).toEqual([['refs/heads/main'], ['refs/heads/main']]);
 });
+
+it('counts the size limit that comes with chosen music as an asset choice, the rest of the manifest as code', async () => {
+  const { original, copy, run } = world();
+  original.commit({ 'gm.manifest.json': '{"controls":[]}\n' });
+  copy.git(['fetch', '-q', original.directory, 'main']);
+  copy.git(['reset', '-q', '--hard', 'FETCH_HEAD']);
+  const op = { kind: 'read_offer', gameId: 'g_harbour', copyId: 'g_copy', design: JSON.stringify(design(9)) } as const;
+  copy.commit({ 'gm.manifest.json': '{"controls":[],"assetBudgets":{"lazy":{"music-slots":{"mobile":1}}}}\n' });
+  expect(await run(op)).toMatchObject({ contents: { assets: true, code: { files: [], count: 0 } } });
+  copy.commit({ 'gm.manifest.json': '{"controls":["jump"],"assetBudgets":{}}\n' });
+  expect(await run(op)).toMatchObject({ contents: { assets: false, code: { files: ['gm.manifest.json'] } } });
+});

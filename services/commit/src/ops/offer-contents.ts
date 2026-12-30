@@ -118,6 +118,20 @@ async function historyOf({ request, copy, ancestor, base }: Offered): Promise<Of
   };
 }
 
+/** Choosing music makes the studio write a size limit into the game's manifest, which is no code of its maker. */
+async function onlyBudgets(path: string, before: State, after: State): Promise<boolean> {
+  if (!/^(?:ogm\/)?gm\.manifest\.json$/u.test(path)) return false;
+  const [from, to] = [before, after].map((state) => state.entries.find((entry) => entry.path === path));
+  if (from?.type !== 'blob' || to?.type !== 'blob' || from.mode !== to.mode) return false;
+  const rest = (text: string) =>
+    canonical({ ...(JSON.parse(text) as Record<string, unknown>), assetBudgets: undefined });
+  try {
+    return rest(await before.text(from)) === rest(await after.text(to));
+  } catch {
+    return false;
+  }
+}
+
 /** Compares what is offered with the last commit that the original has too. */
 export async function offerContents(offered: Offered): Promise<OfferContents> {
   const before = await stateAt(offered, offered.ancestor);
@@ -133,12 +147,14 @@ export async function offerContents(offered: Offered): Promise<OfferContents> {
   );
   const isAsset = (path: string) => ASSET_FILES.has(path.replace(/^ogm\//u, ''));
   const scenery = 'scenery.json';
-  const code = changed.filter((path) => !design.has(path) && !isEditorSave(path) && !isAsset(path) && path !== scenery);
+  const rest = changed.filter((path) => !design.has(path) && !isEditorSave(path) && !isAsset(path) && path !== scenery);
+  const budgets = await Promise.all(rest.map((path) => onlyBudgets(path, before, after)));
+  const code = rest.filter((_, at) => !budgets[at]);
   const values = [...new Set([...was.keys(), ...is.keys()])].filter((key) => was.get(key) !== is.get(key)).length;
   return {
     values: values + (changed.includes(scenery) ? 1 : 0),
     saved: await savedChanges(changed.filter(isEditorSave), before, after),
-    assets: changed.some(isAsset),
+    assets: changed.some(isAsset) || budgets.includes(true),
     code: { files: code.slice(0, FILES_SHOWN), count: code.length },
     history: await historyOf(offered),
   };
