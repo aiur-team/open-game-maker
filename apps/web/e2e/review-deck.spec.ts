@@ -290,8 +290,9 @@ test('heads a long-question review with a short title, an X and nothing over the
     [box.x + box.width / 2, box.y + box.height / 2],
   );
   expect(hit).toBe('Close');
-  const viewport = page.viewportSize()!;
-  expect(box.x + box.width).toBeGreaterThan(viewport.width - 80);
+  // As on the Review board: the X before the title, the chat after it.
+  const title = (await heading.boundingBox())!;
+  expect(box.x + box.width).toBeLessThan(title.x);
   // The X closes the deck onto the game's rows; the rows' X goes back to the game.
   await close.click();
   await expect(page).toHaveURL(/\/blobs\/review$/);
