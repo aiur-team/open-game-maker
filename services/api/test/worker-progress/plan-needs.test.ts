@@ -1,3 +1,4 @@
+import { MAX_PLAN_STEPS } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { expect, it } from 'vitest';
 
@@ -98,4 +99,35 @@ it('says nothing of a prerequisite in another repository but that there is one',
 it("does not take the request that blocks a planner's step for a step", async () => {
   const { get } = await setup([REQUEST, STEP]);
   expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ id: '62', needs: [], closed: false }]);
+});
+
+// #4851: a plan could not hold more than 12 steps.
+it('shows every wait of a plan at the limit', async () => {
+  const waits = Array.from({ length: MAX_PLAN_STEPS }, (_, index) =>
+    [index - 1, index - 7].filter((need) => need >= 0),
+  );
+  const issue = (index: number) => 1001 + index;
+  const handedIn: Filed = {
+    ...STEP,
+    id: 'j_outside',
+    kind: 'new_game',
+    key: null,
+    worker: 'external',
+    plan: {
+      ...STEP.plan,
+      tickets: waits.map((needs, index) => ({
+        ...ticket(`S${index}`, ['It works']),
+        dependsOn: needs.map((need) => `S${need}`),
+      })),
+    },
+    issues: waits.map((_, index) => [`S${index}`, issue(index)]),
+  };
+  const issues = Object.fromEntries(
+    waits.map((_, index) => [issue(index), { title: `Step ${index}`, labels: ['game:firefly'] }]),
+  );
+  const { get } = await setup([handedIn], issues);
+  const { tickets } = (await get('/build-order/plan')).body;
+  expect(tickets.map(({ id, needs }: Record<string, unknown>) => [id, needs])).toEqual(
+    waits.map((needs, index) => [String(issue(index)), needs.map((need) => String(issue(need)))]),
+  );
 });

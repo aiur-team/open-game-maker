@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { AgreedScope, IsoTime, ScopeChoices } from '@ogm/contracts';
+import { AgreedScope, IsoTime, ScopeChoices, withoutOutsideNames } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -37,7 +37,9 @@ export const prefix = '/api/v1/game-drafts';
 const attachGameBody = z.object({ gameId: z.string().min(1) }).strict();
 /** With a `plan` the draft comes from an outside agent, and starts agreed. */
 const createBody = z.object({ choices: ScopeChoices, plan: DraftScopeBody.optional() }).strict();
-const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: (c) => c.json({ error: 'invalid_request' }, 413) });
+const tooLarge = (c: Context) =>
+  c.json({ error: 'invalid_request', message: 'The plan and its choices are too long. Shorten the texts.' }, 413);
+const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: tooLarge });
 const routes = new Hono<ApiBindings>()
   .post('/', createBodyLimit, async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -159,7 +161,7 @@ const routes = new Hono<ApiBindings>()
       attached: latest.gameId !== null,
       chatJobId: `draft:${latest.id}`,
       choices: readDraftChoices(latest.choices),
-      ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
+      ...(latest.scope === null ? {} : { scope: withoutOutsideNames(JSON.parse(latest.scope) as AgreedScope) }),
     });
   })
   .post('/:id/abandon', async (c) => {

@@ -35,6 +35,7 @@ import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
+import { requireStudioPlan } from './studio-plan.js';
 
 export class AdmissionRefused extends Error {
   constructor(readonly body: AllowanceExceeded) {
@@ -126,6 +127,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
   const now = (deps.now ?? (() => new Date()))();
   const game = requireJobAdmissionGame(deps.db, request, actor);
   if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
+  requireStudioPlan(request.kind, request.plan);
   const outcome = deps.sqlite
     .transaction(() => {
       if (request.idempotencyKey?.startsWith('planner:')) {
