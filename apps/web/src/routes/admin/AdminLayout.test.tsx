@@ -2,14 +2,17 @@ import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, Link, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../lib/api/client';
 import { startGamepadPoller } from '../../lib/input';
 import { AdminLayout } from './AdminLayout';
 import { AdminMoreLinks } from './AdminSections';
 import { adminRequest } from './api';
+import { loadScreens } from '../../test/load-screens';
 import { route } from './route';
+
+beforeAll(() => loadScreens(route));
 
 const directory = vi.hoisted(() => ({ failed: false }));
 

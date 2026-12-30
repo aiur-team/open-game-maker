@@ -34,7 +34,7 @@ import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
 import { useForkableGames, useGames } from './useGames';
-import { useListTrailers } from './warmTrailers';
+import { useListTrailers, useAfterPictures } from './warmTrailers';
 import { denyGames, gamesDenied } from './gamesCache';
 import { measureGridColumns, useGridNav } from './useGridNav';
 import { useGridCapacity } from './useGridCapacity';
@@ -61,10 +61,13 @@ export function GamesScreen({
   editLoading = false,
   editSnapshot,
   onCancelEdit,
+  onPictures,
 }: {
   editLoading?: boolean;
   editSnapshot?: { games: GameSummary[]; jobs: JobView[] };
   onCancelEdit?: () => void;
+  /** The first pictures are there, so the line is free. */
+  onPictures?: () => void;
 } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -206,6 +209,7 @@ export function GamesScreen({
   }, []);
   useEffect(() => () => scrollSettling.current?.finish(), []);
   useListTrailers(gridRef, sortedGames, autoSpotlight ? undefined : selected?.trailerUrl, !selectedId);
+  useAfterPictures(gridRef, sortedGames.length > 0, onPictures);
   useLayoutEffect(() => {
     if (!selectedId) return;
     return () => {

@@ -54,6 +54,18 @@ export function useWarmTrailers(root: RefObject<HTMLElement | null>, games: read
   }, [on, root, urls]);
 }
 
+/** Calls `then` once the list's first pictures are there: what Play and Edit need may load now (#4977). */
+export function useAfterPictures(root: RefObject<HTMLElement | null>, on: boolean, then?: () => void): void {
+  useEffect(() => {
+    if (!on || !then || !root.current) return;
+    const stop = new AbortController();
+    void picturesSettled(root.current, stop.signal).then(() => {
+      if (!stop.signal.aborted) then();
+    });
+    return () => stop.abort();
+  }, [on, root, then]);
+}
+
 /** The list's trailers: the open game's plays alone, and the others are fetched while none is open. */
 export function useListTrailers(
   root: RefObject<HTMLElement | null>,

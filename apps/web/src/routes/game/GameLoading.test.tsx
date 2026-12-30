@@ -2,7 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { GameAccountLoading, LoadingLine } from './GameLoading';
+import { LoadingLine } from '../../components/LoadingLine';
+import { GameAccountLoading } from './GameLoading';
 
 afterEach(() => {
   cleanup();
