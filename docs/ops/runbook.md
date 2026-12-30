@@ -1154,6 +1154,10 @@ The fleet tick needs [its patch](../../ops/patches/fleet-tick-cost-stop.patch) o
 Aiur is paused" and with the same commands. Without it no app work starts while agents are stopped, but rows already in
 the queue do.
 
+A host that still starts the Executor's own `mock-broker.py` instead of the `ogm-mock-broker` unit
+([why](../../ops/patches/ogm-mock-broker-scope.md)) does not ask the stops there: workers' mocks, voice samples and look
+checks go on. Move it to the unit, or stop that broker by hand.
+
 ## Review cards without aiur
 
 With `OGM_REVIEW_CARDS_DIR` set in `api.env` to the host's `assets-local/review/pr-looks`, the instance owner's Tasks

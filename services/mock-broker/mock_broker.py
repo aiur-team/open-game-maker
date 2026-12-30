@@ -14,7 +14,6 @@ Host paths come from the environment (~/.config/ogm/env/mock-broker.env):
   OGM_NEW_GAME_LOGO_WORKSPACE  private API queue for player-created game logos; never runs a paid bake-off
   MOCK_STATE_DIR     log and lock (default ~/.local/state/ogm/mock-broker); MOCK_LOG overrides the log file
   MOCK_SECRETS_ENV   file holding OPENROUTER_API_KEY / ELEVENLABS_API_KEY (default ~/.aiur/.env)
-  OGM_COST_STOPS_FILE  what an admin paused, written by the API (default ~/.local/share/ogm/cost-stops.json)
   MOCK_CODEX_BIN, MOCK_CODEX_HOME  the signed-in Codex CLI used for images
   MOCK_IMAGE_MODEL   the Codex model, effort and API prices for every image (default ~/.config/ogm/image-model.json)
 """
@@ -221,7 +220,6 @@ def _load(name, path):  # by path: the unit runs python3 -I, which leaves this d
     return mod
 
 def not_stopped(provider): _load('ogm_cost_stops', 'cost_stops.py').not_stopped(provider)  # core #3721
-
 def _provenance():  # receipts in the shared asset-provenance shape (core #3218)
     return _load('ogm_mock_provenance', 'provenance.py')
 
