@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../lib/api/client';
 import { noteServerTime, serverNow } from '../../lib/api/server-clock';
@@ -129,6 +129,8 @@ it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that
   const compare = answers(EXPECTED.loop);
   await show(ORDERS.loop);
   const [snapshot, reader] = compare.mock.lastCall!;
+  // The package refuses parts of a millisecond.
+  expect(Number.isInteger(reader!.asOfMs)).toBe(true);
   expect(reader!.asOfMs).toBeGreaterThanOrEqual(snapshot.observedMs);
   expect(serverNow()! - reader!.asOfMs).toBeLessThan(60_000);
 });
@@ -141,6 +143,16 @@ it('also says what holds a step up beside a loop', async () => {
     'Needs an unknown task',
     'Loop',
   ]);
+});
+
+it('calls only a closed prerequisite unproven in an old copy', async () => {
+  const holds = [{ ticket: '10', on: '11', reason: 'stale evidence' as const }];
+  answers({ ...EXPECTED['changed rank'], stale: true, holds });
+  await show(ORDERS['changed rank']);
+  expect(screen.queryByText('#11 not proven')).toBeNull();
+  cleanup();
+  await show(ORDERS['closed without proof']);
+  expect(screen.getByText('#11 not proven')).toBeVisible();
 });
 
 it('opens a step that today’s view cannot show', async () => {

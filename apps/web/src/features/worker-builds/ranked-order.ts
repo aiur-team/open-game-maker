@@ -36,7 +36,7 @@ export function rankedOrder(answer: object | undefined, gameId: string, grant?: 
       snapshot.rows.some(({ id, rank }, at) => ranked[at]?.id !== id || ranked[at]?.rank !== rank)
     )
       return undefined;
-    const gaps = [...(result.kind === 'cycle' ? result.gaps : []), ...(result.holds ?? [])];
+    const gaps = [...(result.kind === 'cycle' ? result.gaps : []), ...result.holds];
     const loop = new Set(result.kind === 'cycle' ? result.cycle : []);
     const name = (id: string) => {
       const ticket = document.byId.get(id);
@@ -49,7 +49,10 @@ export function rankedOrder(answer: object | undefined, gameId: string, grant?: 
           /* Its reference is not shown: the creator may not be allowed to see it. */
           if (reason === 'missing prerequisite' || reason === 'restricted prerequisite')
             return ['Needs an unknown task'];
-          const unproven = reason === 'closed without landing evidence' || reason === 'stale evidence';
+          /* In an old copy the package gives open and closed prerequisites the same reason. */
+          const unproven =
+            reason === 'closed without landing evidence' ||
+            (reason === 'stale evidence' && on && own.get(on)?.facts.closed === 'yes');
           return unproven && on ? [`${name(on)} not proven`] : [];
         }),
         ...conflicts.flatMap(({ ticket: id, on }) => (id === ticket.id ? [`Needs ${name(on)} first`] : [])),

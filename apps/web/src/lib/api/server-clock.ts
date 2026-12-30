@@ -1,8 +1,8 @@
 let latest: { ms: number; at: number } | undefined;
 
-/** The server's time now by the answers so far, so a device whose own clock is wrong cannot make an old copy new. */
+/** The server's time now, in whole milliseconds, by the answers so far, so a device whose own clock is wrong cannot make an old copy new. */
 export function serverNow(): number | undefined {
-  return latest && latest.ms + performance.now() - latest.at;
+  return latest && Math.ceil(latest.ms + performance.now() - latest.at);
 }
 
 /** Reads the time an answer was sent. One from a cache is older than that and never sets the time back. */

@@ -127,6 +127,7 @@ export const EXPECTED = {
     conflicts: [LATER],
     cycle: ['10', '11', '10'],
     gaps: [],
+    holds: [unverified, { ticket: '11', on: '10', reason: 'unverified' }],
     waves: null,
   },
   'changed rank': compared(['11', '10'], { holds: [unverified] }),

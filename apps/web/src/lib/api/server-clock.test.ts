@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 const SENT = 'Tue, 29 Dec 2026 12:00:00 GMT';
 const SENT_MS = Date.parse(SENT);
-let monotonic = 1000;
+let monotonic = 1000.25;
 const clock = async () => {
   vi.resetModules();
   vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
@@ -17,7 +17,7 @@ it.each(['2020-01-01', '2031-01-01'])('follows the server on a device that think
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(device) });
   const { noteServerTime, serverNow } = await clock();
   noteServerTime(new Headers({ date: SENT }));
-  monotonic += 60_000;
+  monotonic += 59_999.4;
   expect(serverNow()).toBe(SENT_MS + 999 + 60_000);
 });
 
