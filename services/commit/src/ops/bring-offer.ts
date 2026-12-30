@@ -1,16 +1,16 @@
 import { DesignDocSchema, isEditorSave, ROOT_GAME_PATH } from '@ogm/contracts';
 
 import { mainHead } from '../boundary/inputs.js';
-import { ontoLine, type OfferCarrier } from '../offer-carrier.js';
+import { ontoLine, type Moved, type OfferCarrier } from '../offer-carrier.js';
 import { refused } from '../result.js';
-import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
+import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { distributeDesign } from './distribute-design.js';
 import { holds } from '../source/commit-place.js';
-import { changedPaths, excludedFromCopy, readGameFolder } from './game-folder.js';
+import { changedPaths, readGameFolder } from './game-folder.js';
 import { createCommit, createTree, type TreeEntry } from './git-data.js';
-import { isAutomation } from './merge-files.js';
-import { offerContents, stateAt } from './offer-contents.js';
+import { isAutomation, travels } from './merge-files.js';
+import { digestOf, offerContents, stateAt, withChanges, type Side } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf, tipOf } from './save-version.js';
 import { findCommit, keepOffered, offeredHere, storedCommit } from './stored-commit.js';
@@ -43,7 +43,11 @@ async function repositoriesOf(
 async function commitOf(request: GitHubRequest, { owner, name }: GameRepository, sha: string) {
   const route = 'GET /repos/{owner}/{repo}/git/commits/{commit_sha}';
   return (
-    await request<{ tree: { sha: string }; parents: { sha: string }[] }>(route, { owner, repo: name, commit_sha: sha })
+    await request<{ message: string; tree: { sha: string }; parents: { sha: string }[] }>(route, {
+      owner,
+      repo: name,
+      commit_sha: sha,
+    })
   ).data;
 }
 
@@ -75,6 +79,15 @@ const madeFrom = (message: string) =>
   /^offer: what is offered\n\nOffered-From: ([0-9a-f]{40})$/u.exec(message.trim())?.[1];
 const messageFor = (from: string) => `offer: what is offered\n\nOffered-From: ${from}`;
 
+const sideAt = async (request: GitHubRequest, repository: GameRepository, sha: string): Promise<Side> => ({
+  ...{ request, repository },
+  state: await stateAt(request, repository, sha),
+});
+
+/** The copy's maker can write all of the copy, so what it says of a commit counts only when the files agree. */
+const sameFiles = (one: Side, other: Side) =>
+  !changedPaths(one.state.entries, other.state.entries).some((path) => travels(path));
+
 /** One commit that both have. A copy without the original's history has another one with the same files for it. */
 type Both = { there: string; here: string };
 type Shared = {
@@ -96,7 +109,10 @@ async function startOf(
   if (ancestor.noted.gameId !== gameId) return undefined;
   const { request } = await context.app.forOwner(original.owner);
   const { sha } = await storedCommit(context, request, gameId, original, ancestor.noted.sha);
-  return (await holds(request, original, sha, 'main')) ? { there: sha, here: ancestor.first } : undefined;
+  if (!(await holds(request, original, sha, 'main'))) return undefined;
+  const own = await context.app.forOwner(copy.owner);
+  const [there, here] = [await sideAt(request, original, sha), await sideAt(own.request, copy, ancestor.first)];
+  return sameFiles(there, here) ? { there: sha, here: ancestor.first } : undefined;
 }
 
 async function sharedWith(
@@ -115,6 +131,8 @@ async function sharedWith(
     if (!from || !(await holds(here!.request, copy, from, base))) continue;
     if (!(await holds(there!.request, original, sha, 'main'))) continue;
     if (await holds(there!.request, original, sha, start.there)) break;
+    if (own !== sha && !sameFiles(await sideAt(there!.request, original, sha), await sideAt(here!.request, copy, own)))
+      continue;
     const last = { there: sha, here: own };
     const holdsBoth = await holds(there!.request, original, start.there, sha);
     return { shared: holdsBoth ? [last] : [last, start], since: from };
@@ -124,7 +142,7 @@ async function sharedWith(
 
 /** Where the offer starts from, and what has to change there for it to hold all that is offered. */
 async function prepare(op: BringOffer | ReadOffer, context: OperationContext, repositories: Repositories) {
-  const { copy } = repositories;
+  const { copy, original } = repositories;
   const { request } = await context.app.forOwner(copy.owner);
   if (op.from !== undefined && !(await findCommit(request, copy, op.from)))
     return refused('denylist', 'the repository lacks the offered version');
@@ -133,22 +151,35 @@ async function prepare(op: BringOffer | ReadOffer, context: OperationContext, re
   if (!both) return unrelated;
   const files = await distributeDesign(request, copy, base, DesignDocSchema.parse(JSON.parse(op.design)));
   const saves = op.from === undefined ? [] : await savedSince(request, copy, base);
-  return { request, copy, base, files, saves, ...both, ancestor: both.shared[0]!.here };
+  const [last] = both.shared as [Both];
+  const theirs = await context.app.forOwner(original.owner);
+  const [before, started, now] = await Promise.all([
+    sideAt(theirs.request, original, last.there),
+    sideAt(request, copy, last.here),
+    sideAt(request, copy, base),
+  ]);
+  const after = { ...now, state: withChanges(now.state, { files, saves }) };
+  return { request, copy, base, files, saves, ...both, before, started, after };
 }
 type Prepared = Exclude<Awaited<ReturnType<typeof prepare>>, CommitResult>;
 
 /** What never travels, as the original has it: workflows, and what belongs to one working copy. */
-async function asBefore({ request, copy, base, ancestor }: Prepared): Promise<TreeEntry[]> {
-  const [before, now] = await Promise.all(
-    [ancestor, base].map(async (sha) => (await stateAt(request, copy, sha)).entries),
-  );
-  return changedPaths(before!, now!)
-    .filter((path) => isAutomation(path) || excludedFromCopy(path))
+function asBefore({ started, after }: Prepared): TreeEntry[] {
+  const [before, now] = [started.state.entries, after.state.entries];
+  return changedPaths(before, now)
+    .filter((path) => !travels(path))
     .map((path) => {
-      const [was, is] = [before!, now!].map((entries) => entries.find((entry) => entry.path === path));
+      const [was, is] = [before, now].map((entries) => entries.find((entry) => entry.path === path));
       const { mode, type } = (was ?? is)!;
       return { path, mode, type, sha: was?.sha ?? null };
     });
+}
+
+/** What the makers of both games read about the offer: its files, and the copy's workflows, which stay behind. */
+function contentsOf(prepared: Prepared, files: string[]) {
+  const { started, after } = prepared;
+  const automation = changedPaths(started.state.entries, after.state.entries).filter(isAutomation);
+  return offerContents({ ...prepared, changed: [...files, ...automation].sort() });
 }
 
 /**
@@ -159,15 +190,18 @@ async function commitOffer(op: BringOffer, context: OperationContext, prepared: 
   const { request, copy, base, files, saves, shared } = prepared;
   const before = (await commitOf(request, copy, base)).tree.sha;
   const drafts = files.map((file) => ({ mode: '100644', type: 'blob' as const, ...file }));
-  const entries = [...drafts, ...saves, ...(await asBefore(prepared))];
+  const entries = [...drafts, ...saves, ...asBefore(prepared)];
   const tree = entries.length ? await createTree(request, copy, entries, before) : before;
   const parents = shared.map(({ here }) => here);
+  const onto = shared.every(({ here, there }) => here === there) ? '' : ontoLine(shared.map(({ there }) => there));
   const own = op.waiting && (await offeredHere(request, copy, op.waiting));
   if (own) {
     const waiting = await commitOf(request, copy, own);
-    if (waiting.tree.sha === tree && String(waiting.parents.map(({ sha }) => sha)) === String(parents)) return own;
+    const says = waiting.message.trim();
+    const from = madeFrom(says.slice(0, says.length - onto.length));
+    const same = from && says === messageFor(from) + onto && waiting.tree.sha === tree;
+    if (same && String(waiting.parents.map(({ sha }) => sha)) === String(parents)) return own;
   }
-  const onto = shared.every(({ here, there }) => here === there) ? '' : ontoLine(shared.map(({ there }) => there));
   return createCommit(request, copy, messageFor(base) + onto, tree, await context.app.identity(), parents);
 }
 
@@ -199,16 +233,24 @@ export async function bringOffer(op: BringOffer, context: OperationContext): Pro
   const { request } = prepared;
   const here = await commitOffer(op, context, prepared);
   const stays = original.visibility === 'public' && copy.visibility !== 'public';
-  let sha = op.waiting;
-  if (sha === undefined || here !== (await offeredHere(request, copy, sha))) {
-    const verdict = await checkOffered(op, context, { copy, original, sha: here });
-    if (!verdict.allowed) return { ok: false, verdict };
+  let verdict: BoundaryVerdict | undefined;
+  const to = async (moved: Moved) => {
+    if (moved.sha === op.waiting) return undefined;
+    verdict = await checkOffered(op, context, { copy, original, sha: here, moved });
+    if (!verdict.allowed) return undefined;
     await keepIn(request, copy, op.offer, here);
-    const how = { branch: op.offer, identity: await context.app.identity(), push: !stays };
-    sha = await carrier.bring({ ...copy, sha: here }, original, how);
-    if (sha !== here) await keepOffered(request, copy, sha, here);
-  }
-  return { ok: true, sha, contents: await offerContents(prepared), ...(stays ? { stays } : {}) };
+    return stays ? undefined : op.offer;
+  };
+  const { sha, changes } = await carrier.bring({ ...copy, sha: here }, original, {
+    ...{ identity: await context.app.identity(), to },
+  });
+  if (verdict && !verdict.allowed) return { ok: false, verdict };
+  if (sha !== here) await keepOffered(request, copy, sha, here);
+  const contents = await contentsOf(
+    prepared,
+    changes.map(({ path }) => path),
+  );
+  return { ok: true, sha, contents: { ...contents, digest: digestOf(changes) }, ...(stays ? { stays } : {}) };
 }
 
 /** What an offer of this would hold, for its maker to see before sending it. */
@@ -217,7 +259,9 @@ export async function readOffer(op: ReadOffer, context: OperationContext): Promi
   if (!repositories) return unrelated;
   const prepared = await prepare(op, context, repositories);
   if (!('base' in prepared)) return prepared;
-  return { ok: true, sha: prepared.base, contents: await offerContents(prepared) };
+  const { before, after } = prepared;
+  const files = changedPaths(before.state.entries, after.state.entries).filter(travels);
+  return { ok: true, sha: prepared.base, contents: await contentsOf(prepared, files) };
 }
 
 export async function dropOffer(op: DropOffer, context: OperationContext): Promise<CommitResult> {

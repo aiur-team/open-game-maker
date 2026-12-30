@@ -4,19 +4,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { git, repositoryUrl, type GitAccess, type Place } from './copy-history.js';
-import { excludedFromCopy } from './ops/game-folder.js';
-import { isAutomation } from './ops/merge-files.js';
+import type { FileChange } from './ops/game-folder.js';
+import { travels } from './ops/merge-files.js';
 import type { GitHubIdentity } from './types.js';
 
 /** What a copy started from. `noted` is what its first commit says when it came without the original's history. */
 export type Ancestor = { shared: string } | { first: string; noted: { gameId: string; sha: string } };
+/** An offer as the original gets it. */
+export type Moved = {
+  /** Its id there. */
+  sha: string;
+  /** The commit of the copy with the same files as the one that it goes on top of there. */
+  start: string;
+  /** All that differs from the commit of the original that it goes on top of. */
+  changes: FileChange[];
+};
 type Bring = {
-  branch: string;
   identity: GitHubIdentity;
   /** The commit it has to become in the original. */
   expected?: string | undefined;
-  /** False to learn only which commit it would become. */
-  push?: boolean | undefined;
+  /** Looks at it before anything reaches the original, and names the branch to put it on; without one it stays out. */
+  to(moved: Moved): Promise<string | undefined>;
 };
 
 export type OfferCarrier = {
@@ -25,10 +33,11 @@ export type OfferCarrier = {
   /**
    * Brings one commit of the copy into the original's repository, and nothing else: it is refused unless the original
    * has everything before it already and `identity` made it. The past of a copy may hold names, keys and paid files.
-   * Gives the commit's id there. It differs for a commit with an `Onto`: that one gets the named commits of the
-   * original as its parents, and what never travels as they have it.
+   * Its id there differs for a commit with an `Onto`: that one gets the named commits of the original as its parents,
+   * and what never travels as they have it. The copy's maker can write all of the copy, so what it changes is read off
+   * the commit that the original gets.
    */
-  bring(copy: Place & { sha: string }, original: Place, how: Bring): Promise<string>;
+  bring(copy: Place & { sha: string }, original: Place, how: Bring): Promise<Moved>;
   drop(original: Place, branch: string): Promise<void>;
 };
 
@@ -53,7 +62,7 @@ async function movedOnto(directory: string, sha: string): Promise<string> {
     (await run('ls-tree', '-r', '-z', commit)).split('\0').flatMap((line) => {
       const [about, path = ''] = line.split('\t');
       const [mode, , blob] = about!.split(' ');
-      return excludedFromCopy(path) || isAutomation(path) ? [{ path, entry: `${mode},${blob},${path}` }] : [];
+      return path && !travels(path) ? [{ path, entry: `${mode},${blob},${path}` }] : [];
     });
   const inParts = async (values: string[], change: (part: string[]) => string[]) => {
     for (let at = 0; at < values.length; at += 500)
@@ -74,6 +83,31 @@ async function movedOnto(directory: string, sha: string): Promise<string> {
   const file = join(directory, 'moved-commit');
   await writeFile(file, `${lines.join('\n')}\n\n${message.join('\n\n')}`);
   return run('hash-object', '-t', 'commit', '-w', file);
+}
+
+async function changesBetween(directory: string, before: string, after: string): Promise<FileChange[]> {
+  const args = ['diff-tree', '-r', '-z', '--raw', '--no-abbrev', '--no-renames', before, after];
+  const parts = (await git(directory, '', args)).split('\0');
+  const changes: FileChange[] = [];
+  for (let at = 0; at + 1 < parts.length; at += 2) {
+    const [fromMode, mode, from, sha] = parts[at]!.replace(/^:/u, '').split(' ') as [string, string, string, string];
+    const side = (its: string, blob: string) => (/^0+$/u.test(its) ? undefined : { mode: its, sha: blob });
+    changes.push({ path: parts[at + 1]!, was: side(fromMode, from), is: side(mode, sha) });
+  }
+  return changes;
+}
+
+const parentsOf = async (directory: string, sha: string) =>
+  (await git(directory, '', ['log', '-1', '--format=%P', sha])).split(' ').filter(Boolean);
+
+/** What the offer changes, once its commits before it hold in both repositories the same files. */
+async function changesOf(directory: string, here: string, there: string): Promise<Omit<Moved, 'sha'>> {
+  const [starts, parents] = [await parentsOf(directory, here), await parentsOf(directory, there)];
+  if (!parents.length || starts.length !== parents.length) throw new Error('an offer goes on top of a commit');
+  for (const [at, parent] of parents.entries())
+    if ((await changesBetween(directory, starts[at]!, parent)).some(({ path }) => travels(path)))
+      throw new Error('the copy did not start from what the original has');
+  return { start: starts[0]!, changes: await changesBetween(directory, parents[0]!, there) };
 }
 
 export function offerCarrier(options: GitAccess): OfferCarrier {
@@ -105,7 +139,7 @@ export function offerCarrier(options: GitAccess): OfferCarrier {
         const [, gameId, sha] = FORKED_FROM.exec(await git(directory, '', ['log', '-1', '--format=%B', first!])) ?? [];
         return own.length === 1 && gameId && sha ? { first: first!, noted: { gameId, sha } } : undefined;
       }),
-    bring: (copy, original, { branch, identity, expected, push = true }) =>
+    bring: (copy, original, { identity, expected, to }) =>
       inRepository(async (directory) => {
         const ours = 'refs/heads/main';
         await git(directory, await options.token(original.owner), [...fetch, url(original), `${ours}:${ours}`]);
@@ -117,9 +151,11 @@ export function offerCarrier(options: GitAccess): OfferCarrier {
         if (news !== sha || people !== `${studio}\n${studio}`)
           throw new Error('an offer is one commit of the studio on top of what the original has');
         if (expected !== undefined && sha !== expected) throw new Error('the copy no longer has the offer as it was');
-        const pushed = ['push', '--quiet', url(original), `+${sha}:${offerRef(branch)}`];
-        if (push) await git(directory, await options.token(original.owner), pushed);
-        return sha;
+        const moved = { sha, ...(await changesOf(directory, copy.sha, sha)) };
+        const branch = await to(moved);
+        const pushed = (name: string) => ['push', '--quiet', url(original), `+${sha}:${offerRef(name)}`];
+        if (branch) await git(directory, await options.token(original.owner), pushed(branch));
+        return moved;
       }),
     drop: (original, branch) =>
       inRepository(async (directory) => {

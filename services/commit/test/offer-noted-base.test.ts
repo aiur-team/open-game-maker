@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 import { expect, it } from 'vitest';
 
 import { OFFER, WELL, offerWorld, text } from './offer-fixture.js';
@@ -100,3 +102,69 @@ it.each([
   expect(await bring(4)).toMatchObject({ ok: false, unrelated: true });
   expect(refs(original.directory)).toEqual(['refs/heads/main']);
 });
+
+/** The maker writes the copy's first commit again, with the same words over other files. */
+function forge({ copy }: World) {
+  const says = copy.git(['log', '-1', '--format=%B']);
+  execFileSync('sh', ['-c', 'mkdir -p src; echo KEY=abc > .env; echo a > src/added.js; echo b > src/main.js'], {
+    cwd: copy.directory,
+  });
+  copy.git(['add', '-Af']);
+  copy.git(['-c', 'user.name=Test', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--amend', '-m', says]);
+}
+
+it('takes the word of a copy for where it started only when the files agree', async () => {
+  const fixture = world();
+  const { original, copy, run, bring, refs } = fixture;
+  forge(fixture);
+  copy.commit({ 'src/new.js': 'new\n' });
+  expect(await bring(4)).toMatchObject({ ok: false, unrelated: true });
+  const names = { gameId: 'g_harbour', copyId: 'g_copy' };
+  expect(await run({ kind: 'read_offer', ...names, design: text(4) })).toMatchObject({ ok: false, unrelated: true });
+  expect(refs(original.directory)).toEqual(['refs/heads/main']);
+});
+
+it('says of all files that differ, whatever the copy names as its last offer', async () => {
+  const { original, copy, run, bring, brought, take, land } = world();
+  copy.commit({ [WELL]: '{"rev":2}\n' });
+  const first = await brought(4);
+  await land(await take(first));
+  const added = copy.commit({ 'src/added.js': 'a\n' });
+  copy.git(['update-ref', `refs/ogm/offered/${first}`, added]);
+  copy.commit({ 'src/new.js': 'new\n' });
+  const taken = [first];
+  const design = text(4);
+  const read = await run({ kind: 'read_offer', gameId: 'g_harbour', copyId: 'g_copy', design, taken });
+  const sent = await bring(4, { offer: 'offer/offer_02', taken });
+  for (const answer of [read, sent])
+    expect(answer).toMatchObject({ contents: { code: { files: ['src/added.js', 'src/new.js'] } } });
+  const sha = sent.ok ? sent.sha : '';
+  expect(original.git(['diff', '--name-only', `${sha}^`, sha])).toContain('src/added.js');
+});
+
+it('never brings a commit whose start differs from the one it names', async () => {
+  const fixture = world();
+  const { original, copy, context, games, offers, released, refs } = fixture;
+  forge(fixture);
+  const identity = await context.app.identity();
+  const by = ['-c', `user.name=${identity.name}`, '-c', `user.email=${identity.email}`];
+  copy.git([...by, 'commit', '-q', '--allow-empty', '-m', `offer: what is offered\n\nOnto: ${released}`]);
+  const sha = copy.git(['rev-parse', 'HEAD']);
+  const bring = offers.bring({ ...games.g_copy!, sha }, games.g_harbour!, { identity, to: async () => OFFER });
+  await expect(bring).rejects.toThrow('did not start');
+  expect(refs(original.directory)).toEqual(['refs/heads/main']);
+});
+
+it.each(['private', 'public'] as const)(
+  'takes only the files that were shown, in a %s original',
+  async (visibility) => {
+    const { original, copy, games, brought, compare, refs } = world();
+    games.g_harbour!.visibility = visibility;
+    copy.commit({ 'src/new.js': 'new\n' });
+    const sha = await brought(4);
+    const before = refs(original.directory);
+    expect(await compare(sha, 'f'.repeat(64))).toMatchObject({ ok: false });
+    expect(refs(original.directory)).toEqual(before);
+    expect(await compare(sha)).toMatchObject({ ok: true });
+  },
+);

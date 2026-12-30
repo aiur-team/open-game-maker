@@ -68,12 +68,15 @@ export function offerWorld({
   const names = { gameId: 'g_harbour', copyId: 'g_copy', offer: OFFER };
   const bring = (gravity: number, more: Partial<BringOffer> = {}) =>
     run({ kind: 'bring_offer', ...names, design: JSON.stringify(design(gravity)), ...more });
+  const digests = new Map<string, string>();
   const brought = async (...args: Parameters<typeof bring>) => {
     const result = await bring(...args);
     if (!result.ok) throw new Error(JSON.stringify(result));
+    digests.set(result.sha, result.contents!.digest!);
     return result.sha;
   };
-  const compare = (sha: string) => run({ kind: 'compare_offer', ...names, sha, from: original.branch('main') });
+  const compare = (sha: string, digest = digests.get(sha)!) =>
+    run({ kind: 'compare_offer', ...names, sha, digest, from: original.branch('main') });
   const take = async (sha: string, branch = 'branch/b_01KDTAKEN') => {
     const result = await run({
       ...{ kind: 'save_version', gameId: 'g_harbour', branch, from: original.branch('main') },
@@ -93,5 +96,5 @@ export function offerWorld({
       .trim()
       .split('\n');
   const drop = () => run({ kind: 'drop_offer', ...names });
-  return { ...fixture, original, copy, released, run, bring, brought, compare, take, land, refs, drop };
+  return { ...fixture, offers, original, copy, released, run, bring, brought, compare, take, land, refs, drop };
 }
