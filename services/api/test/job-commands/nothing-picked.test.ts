@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { AiurClient, CreatorAnswer, Decision, DecisionAnswer } from '@ogm/aiur-client';
+import {
+  AiurHttpError,
+  type AiurClient,
+  type CreatorAnswer,
+  type Decision,
+  type DecisionAnswer,
+} from '@ogm/aiur-client';
 import { describe, expect, it } from 'vitest';
 
 import { registerWorkspace } from '../../src/build-chat/outbox-relay.js';
@@ -73,7 +79,7 @@ async function setup(kind: 'scope' | 'feature') {
   const card = async () => (await toMessage(row(), 'http://localhost')).command!;
   const inbox = () =>
     JSON.parse(readFileSync(join(workspace, '.gm/inbox/commands', `${CP_ID}.json`), 'utf8')) as Record<string, unknown>;
-  return { deps, sent, messages, answer, row, card, inbox };
+  return { deps, client, sent, messages, answer, row, card, inbox };
 }
 
 describe.each(['scope', 'feature'] as const)('a review without a like on a %s job', (kind) => {
@@ -166,4 +172,18 @@ it('reads an answer stored before the fix as nothing picked', async () => {
   const { deps, row, card } = await setup('scope');
   updateCommand(deps.sqlite, row().id, { status: 'answered', option_id: 'iron', review: DISLIKED });
   expect(await card()).not.toHaveProperty('option_id');
+});
+
+it('lets a review without a like replace the default that reached aiur first', async () => {
+  const { deps, client, messages, answer, card } = await setup('scope');
+  client.decide = async () => {
+    throw new AiurHttpError(409, 'conflict', 'answered elsewhere', 'game-1');
+  };
+  client.decision = async () => answeredDecision('iron');
+
+  expect(await (await answer({ option_id: 'iron', review: DISLIKED })).json()).toMatchObject({ status: 'superseded' });
+
+  expect(await card()).not.toHaveProperty('option_id');
+  expect(listDesignDecisions(deps.db, GAME).map(({ chosen }) => chosen)).toEqual([null]);
+  expect(messages[0]).toContain('none of the options now stands');
 });
