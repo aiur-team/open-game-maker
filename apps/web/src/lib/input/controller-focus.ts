@@ -36,11 +36,20 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
   };
 }
 
-/** Whether a control sits in a header or bar that stays put while the page scrolls under it. */
+/**
+ * Whether a control sits in a header or bar that stays put while the page scrolls under it. A control inside a scrolling
+ * area is page content, even when that area itself is fixed, like a sheet over the page.
+ */
 function pinned(element: Element): boolean {
+  const scrolls = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
   for (let node: Element | null = element; node;) {
-    const { position } = getComputedStyle(node);
+    const { position, overflowX, overflowY } = getComputedStyle(node);
     if (position === 'fixed' || position === 'sticky') return true;
+    if (
+      (scrolls(overflowY) && node.scrollHeight > node.clientHeight) ||
+      (scrolls(overflowX) && node.scrollWidth > node.clientWidth)
+    )
+      return false;
     const root = node.getRootNode();
     node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
   }
@@ -50,7 +59,7 @@ function pinned(element: Element): boolean {
 /**
  * The control to move to: the nearest within the pressed direction's cone, else the nearest anywhere ahead. From the
  * scrolling page, its own controls come before a pinned header or bar, which would otherwise stand nearest and stop the
- * walk at the edge of the screen; the bars are reached once nothing of the page lies that way.
+ * walk at the edge of the screen; the bars are reached once nothing of the page lies that way, and only straight ahead.
  */
 export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
   const origin = from.getBoundingClientRect();
@@ -61,6 +70,8 @@ export function nearest<T extends Element>(from: Element, candidates: T[], key: 
     const step = stepTo(origin, candidate.getBoundingClientRect(), key);
     if (!step) continue;
     const page = inPage && !pinned(candidate);
+    // A bar off to the side is no step in the pressed direction: from the page, a bar counts only straight ahead.
+    if (inPage && !page && !step.cone) continue;
     const rank = (item: { cone: boolean; page: boolean }) => Number(item.cone) * 2 + Number(item.page);
     const better =
       !best ||

@@ -288,4 +288,17 @@ describe('controller focus direction', () => {
     fireEvent.keyDown(row!, { key: 'ArrowDown' });
     expect(bar).toHaveFocus();
   });
+
+  it('does not jump from the end of a row to a pinned bar far off to the side', () => {
+    document.body.innerHTML = '<button>Save</button><div style="position: sticky"><button>Far tab</button></div>';
+    const [save, tab] = document.querySelectorAll('button');
+    box(save!, 300, 600, 60, 40);
+    box(tab!, 700, 85, 100, 44); // pinned at the top, well to the right
+    dispose = installControllerFocus();
+    save!.focus();
+
+    fireEvent.keyDown(save!, { key: 'ArrowRight' });
+
+    expect(save).toHaveFocus();
+  });
 });
