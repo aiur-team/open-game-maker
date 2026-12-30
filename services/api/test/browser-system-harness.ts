@@ -45,8 +45,7 @@ export async function startBrowserSystem(
     gamesPort?: number;
     onBootLog?: (line: LogLine) => void;
     checkReady?: (origin: string) => Promise<void>;
-    /** Where build jobs' workspaces live, so the outbox relay reads what their agents write. */
-    workspaces?: string;
+    workspaces?: string; // where build jobs' workspaces live, so the outbox relay reads what their agents write
   } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
@@ -74,13 +73,12 @@ export async function startBrowserSystem(
   try {
     deps = makeDeps();
     let booting = true;
-    if (options.onBootLog) {
-      const log = deps.log;
+    const log = deps.log;
+    if (options.onBootLog)
       deps.log = (line) => {
         log(line);
         if (booting) options.onBootLog?.(line);
       };
-    }
     deps.config.appOrigin = appOrigin;
     if (options.workspaces) deps.config.builderWorkspacesRoot = options.workspaces;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
@@ -93,7 +91,6 @@ export async function startBrowserSystem(
     const apiOrigin = `http://127.0.0.1:${address.port}`;
     await options.checkReady?.(apiOrigin);
     booting = false;
-    const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
       deps,
@@ -223,7 +220,7 @@ export async function startBrowserSystem(
           .prepare("UPDATE games SET visibility = 'listed', repo_url = coalesce(repo_url, ?) RETURNING owner_id")
           .get(directApi ? 'https://example.test/example/game' : null) as { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        publishBuild(game.owner_id);
+        publishBrowserSystemBuild(deps!, game.owner_id);
       },
       makePlayer() {
         const owner = 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03';
@@ -235,7 +232,7 @@ export async function startBrowserSystem(
         // The signed-in account becomes a player on the allow list, the only account type there is (core#2272).
         deps!.sqlite.prepare("UPDATE allowed_users SET role = 'player' WHERE email = 'player@example.test'").run();
         deps!.sqlite.prepare("UPDATE games SET owner_id = ?, visibility = 'listed'").run(owner);
-        publishBuild(owner);
+        publishBrowserSystemBuild(deps!, owner);
       },
       reports: () =>
         deps!.sqlite.prepare('SELECT game_id, build_hash, text FROM reports ORDER BY created_at').all() as {
