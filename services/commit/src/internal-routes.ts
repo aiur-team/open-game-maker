@@ -68,9 +68,14 @@ export function registerExternalUpdateRoute(
 export function registerGameRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
-  dependencies: Pick<OperationContext, 'app' | 'repos'> & { sourceRepos: RepositoryResolver | undefined },
+  dependencies: {
+    operations: Pick<OperationContext, 'app' | 'checkouts'>;
+    repos: RepositoryResolver;
+    sourceRepos?: RepositoryResolver;
+  },
 ): void {
-  const { app: github, repos, sourceRepos } = dependencies;
+  const { repos, sourceRepos } = dependencies;
+  const { app: github, checkouts } = dependencies.operations;
   registerExternalUpdateRoute(app, refuseCaller, { app: github, repos: sourceRepos ?? repos });
-  registerSourceRoutes(app, refuseCaller, { app: github, repos });
+  registerSourceRoutes(app, refuseCaller, { app: github, repos, checkouts });
 }

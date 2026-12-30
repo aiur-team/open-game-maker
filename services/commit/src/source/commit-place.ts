@@ -4,7 +4,7 @@ import { GitHubRequestError } from '../github-request.js';
 import type { GameRepository, GitHubRequest } from '../types.js';
 
 /** Whether `later` holds `earlier`; undefined when the repository does not know one of them. */
-async function holds(request: GitHubRequest, repository: GameRepository, earlier: string, later: string) {
+export async function holds(request: GitHubRequest, repository: GameRepository, earlier: string, later: string) {
   try {
     const { data } = await request<{ status: string }>('GET /repos/{owner}/{repo}/compare/{basehead}', {
       ...{ owner: repository.owner, repo: repository.name, per_page: 1 },

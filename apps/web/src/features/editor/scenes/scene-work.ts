@@ -4,6 +4,7 @@ import { createStore } from 'zustand/vanilla';
 
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
 
+import { refusal } from '../../../lib/api/client';
 import { pushToast } from '../../../lib/notify/slice';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 import { historyOf, record, type History } from '../map/edit';
@@ -12,7 +13,15 @@ import { restoreSceneRevision, type ListedScene, type SceneDecision } from './sc
 import { keepDraft, onOtherAccount, readDraft } from './scene-draft';
 
 /** A scene as it is drawn now: the revision its steps started from, the steps, and the pieces it can use. */
-export type SceneDrawing = { rev: number; saved: SceneDoc; history: History; sprites: Sprites; head: SceneHead };
+export type SceneDrawing = {
+  rev: number;
+  saved: SceneDoc;
+  history: History;
+  sprites: Sprites;
+  head: SceneHead;
+  /** The creator was told that somebody else changed the same pieces up to this revision. The next save replaces them. */
+  replaces?: number;
+};
 
 /**
  * Unsaved work per scene, kept while the page lives: Play leaves edit mode and closes the map and the panel, and coming
@@ -24,6 +33,8 @@ export type SceneWork = {
   saving?: boolean;
   /** What the creator changed in the scene's settings. */
   settings?: Pick<SceneDecision, 'name' | 'fields' | 'inPool'>;
+  /** The settings as they were listed when the creator began to change them. */
+  settingsFrom?: ListedScene;
   /** Why the game's own check refuses the scene as it opened it last, with settings that may not be saved yet. */
   refused?: string;
   /** The scene as it was listed when the creator deleted it. It can still come back. */
@@ -47,8 +58,8 @@ export const useSceneWork = (gameId: string, scene: string): SceneWork =>
   useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
 export const setSceneDrawing = (gameId: string, scene: string, drawing: SceneDrawing) =>
   change(keyOf(gameId, scene), { drawing });
-export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings']) =>
-  change(keyOf(gameId, scene), { settings });
+export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings'], from?: ListedScene) =>
+  change(keyOf(gameId, scene), { settings, settingsFrom: from });
 export const setSceneRefused = (gameId: string, scene: string, refused: string | undefined) =>
   change(keyOf(gameId, scene), { refused });
 export const setSceneDeleted = (gameId: string, scene: string, deleted: ListedScene | undefined) =>
@@ -154,21 +165,36 @@ export function saveScene(gameId: string, scene: string): Promise<boolean> {
     change(key, { saving: true });
     for (const watcher of told) watcher.onSaving(true);
     try {
-      const { rev, doc: saved } = await saveEditorScene(gameId, scene, {
+      const {
+        rev,
+        doc: saved,
+        saved: isNew,
+      } = await saveEditorScene(gameId, scene, {
         baseRev: drawing.rev,
         doc,
         label: 'Map maker',
+        ...(drawing.replaces === undefined ? {} : { replaces: drawing.replaces }),
       });
       const head = { rev, doc: saved };
       /* Steps made while the save was out stay on top of it. */
       const latest = workAt(key).drawing ?? drawing;
-      /* The head comes back with the creator's units locked (and any agent work merged around them). */
-      const history = latest.history.present === doc ? { ...latest.history, present: saved } : latest.history;
-      change(key, { drawing: { ...latest, rev, saved, head, history } });
+      const hasSteps = latest.history.present !== doc;
+      /* Somebody else's pieces came with it. A step from before them, saved on top of them, would take them away. */
+      const isMerged = rev > drawing.rev + (isNew ? 1 : 0);
+      if (hasSteps && isMerged) change(key, { drawing: { ...latest, head } });
+      else {
+        /* The head comes back with the creator's units locked. */
+        const history = hasSteps ? latest.history : isMerged ? historyOf(saved) : { ...latest.history, present: saved };
+        change(key, { drawing: { ...latest, rev, saved, head, history, replaces: undefined } });
+      }
       for (const watcher of told) if (watchers.get(key)?.has(watcher)) watcher.onHead(head);
       return true;
-    } catch {
-      pushToast('Not saved');
+    } catch (error) {
+      const changed = refusal(error, 'scene_changed');
+      if (changed) change(key, { drawing: { ...(workAt(key).drawing ?? drawing), replaces: Number(changed.rev) } });
+      pushToast(
+        changed ? 'Not saved: someone else changed the same pieces. Save again to replace theirs.' : 'Not saved',
+      );
       return false;
     } finally {
       change(key, { saving: false });

@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
+import type { DesignDoc } from '@ogm/contracts/browser';
+
 import {
   FRAME_OBSERVER,
   FRAME_OBSERVER_FILE,
@@ -20,7 +22,7 @@ import { bridgeState, gameFrame } from './visibility';
 const run = promisify(execFile);
 
 /** Builds a game template as a game is published, with relative addresses. */
-async function buildTemplate(template: string, dist: string): Promise<void> {
+export async function buildTemplate(template: string, dist: string): Promise<void> {
   const cwd = fileURLToPath(new URL(`../../../../templates/${template}/`, import.meta.url));
   await run(
     process.execPath,
@@ -46,9 +48,9 @@ async function buildOwnEngineGame(dist: string): Promise<void> {
 }
 
 /** Serves a built game as the games host serves it: its page gets the host's observer. */
-async function installBuiltGame(page: Page, dist: string): Promise<void> {
+export async function installBuiltGame(page: Page, dist: string, design?: DesignDoc): Promise<void> {
   await installAuthRoutes(page, { signedIn: true });
-  await installGameApi(page);
+  await installGameApi(page, design);
   await page.route('**/api/v1/artifacts/bytes/game/**', (route) => {
     const name = /\/bytes\/game\/[^/]+\/(.+)$/u.exec(new URL(route.request().url()).pathname)![1]!;
     const file = captureUrlFile(dist, name);

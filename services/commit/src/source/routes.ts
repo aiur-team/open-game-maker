@@ -1,4 +1,4 @@
-import { SourceOriginals } from '@ogm/contracts';
+import { ROOT_GAME_PATH, SourceOriginals } from '@ogm/contracts';
 import type { Hono } from 'hono';
 
 import type { RefuseCaller } from '../internal-routes.js';
@@ -15,7 +15,7 @@ const MAX_AT_ONCE = 2;
 export function registerSourceRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
-  { app: github, repos }: Pick<OperationContext, 'app' | 'repos'>,
+  { app: github, repos, checkouts }: Pick<OperationContext, 'app' | 'repos' | 'checkouts'>,
 ): void {
   let running = 0;
   const targetOf = async (gameId: string) => {
@@ -43,6 +43,19 @@ export function registerSourceRoutes(
       return context.json({ error: 'source_unavailable' }, 503);
     } finally {
       if (!handedOver) running -= 1;
+    }
+  });
+
+  app.get('/internal/games/:gameId/checkout', async (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    try {
+      const gameId = context.req.param('gameId');
+      const repository = await repos.resolve(gameId);
+      if (!checkouts || repository.path !== ROOT_GAME_PATH) return context.json({ error: 'checkout_not_kept' }, 404);
+      return context.json(await checkouts(gameId, repository));
+    } catch {
+      return context.json({ error: 'checkout_unavailable' }, 503);
     }
   });
 

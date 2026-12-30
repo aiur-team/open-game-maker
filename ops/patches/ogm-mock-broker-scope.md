@@ -39,7 +39,7 @@ After this PR merges, on the Executor host:
    and exactly one broker process is running. Do not change the auto-update command. If the replacement fails to
    start, inspect its log and repair the core checkout; do not resume the old unscoped broker.
 5. Prove the live queue refuses an out-of-scope pack. Set `WORKSPACE` to a workspace scanned by that process with
-   `docs/goblin-cellar/assets.scope.json`, and `LIBRARY` to the asset library used by its `PACKS` setting. Set
+   `games/goblin-cellar/assets.scope.json`, and `LIBRARY` to the asset library used by its `PACKS` setting. Set
    `IN_SCOPE_REF` to an image in a rights-cleared pack within that scope and `OUTSIDE_REF` to an image in a
    rights-cleared pack outside it (for example, Kenney Mini Dungeon and SmallScaleInt HD, if their current rights and
    catalog entries allow the test). Then run:
