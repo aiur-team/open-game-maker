@@ -1,5 +1,7 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { ConnectAgentScreen } from './ConnectAgentScreen';
+
+const ConnectAgentScreen = lazyScreen(() => import('./ConnectAgentScreen'), 'ConnectAgentScreen');
 
 export const route: ScreenRoute = {
   path: '/connect/agent',

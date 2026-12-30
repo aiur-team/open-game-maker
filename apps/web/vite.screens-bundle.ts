@@ -33,7 +33,9 @@ export function screensBundle(router: string): Plugin {
           styles.push(module);
           return;
         }
-        for (const next of info.importedIds) if (!this.getModuleInfo(next)?.isExternal) await visit(next);
+        /* Screens that load when they are opened (lazy-screen.tsx) keep their styles here too, in the same place. */
+        for (const next of [...info.importedIds, ...info.dynamicallyImportedIds])
+          if (!this.getModuleInfo(next)?.isExternal) await visit(next);
       };
       await visit(router);
       return styles.map((style) => `import ${JSON.stringify(style)};`).join('\n');
@@ -44,12 +46,17 @@ export function screensBundle(router: string): Plugin {
         if (!bundle) return;
         const chunk = Object.values(bundle).find((file) => file.type === 'chunk' && file.moduleIds.includes(router));
         if (!chunk) throw new Error('missing the screens bundle');
-        const link = `Object.assign(document.createElement('link'),{rel:'modulepreload',href:'/${chunk.fileName}'})`;
+        /* The files it always needs come with it; those of the entry are on the page already. */
+        const entry = Object.values(bundle).find((file) => file.type === 'chunk' && file.isEntry)!.fileName;
+        const files = [chunk.fileName, ...chunk.imports.filter((file) => file !== entry)];
+        const links = files.map(
+          (file) => `Object.assign(document.createElement('link'),{rel:'modulepreload',href:'/${file}'})`,
+        );
         return [
           {
             tag: 'script',
             injectTo: 'head',
-            children: `if(document.documentElement.dataset.ogmInitialSurface==='app')document.head.append(${link})`,
+            children: `if(document.documentElement.dataset.ogmInitialSurface==='app')document.head.append(${links.join()})`,
           },
         ];
       },
