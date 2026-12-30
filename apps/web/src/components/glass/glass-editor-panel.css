@@ -356,12 +356,6 @@
 .ev .tiles + .set {
   padding-top: 10px;
 }
-/* V2PlaceEdit has no scroll box either, so the glow of Done reaches the panel's edge. The boards of the settings have
-   one, which cuts it. */
-.ev[data-shows='properties']:not([data-size='desktop']) :is(.drawer, .rp) > .scr:last-child {
-  margin-bottom: -12px;
-  padding-bottom: 12px;
-}
 /* What no board draws ends a list. It is a scroll away, and the drawer is as high as its board without it. */
 .ev .drawer .set.beyond {
   height: 0;
@@ -369,15 +363,6 @@
 }
 .ev .drawer .set.beyond > :first-child {
   margin-top: 8px;
-}
-/* Under the panel's edge until they are scrolled to, and 12px above it at the end. */
-.ev[data-shows='properties'] .drawer .set.beyond > :first-child {
-  margin-top: 12px;
-}
-.ev[data-shows='properties'] .drawer .set.beyond::after {
-  content: '';
-  flex: none;
-  height: 4px;
 }
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);
