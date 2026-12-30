@@ -1,13 +1,22 @@
 {
-  "title": "The editor's review steps, one page for each step of the board",
+  "title": "The editor's review steps",
   "ticket": 3327,
   "source": {
-    "url": "https://github.com/aiur-team/open-game-maker/issues/3327"
+    "url": "https://github.com/its-everdred/open-game-maker/issues/3327"
   },
-  "code": ["../../../../docs/design/ux-canvas/project/EditorReviewLoop.dc.html"],
+  "date": "2026-12-30",
+  "version": "560b8b5efd62",
+  "approval": null,
+  "code": [
+    "../../../docs/design/ux-canvas/project/EditorReviewLoop.dc.html"
+  ],
   "pages": [
     {
       "name": "working-phone",
+      "shows": "The change is being built",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -22,6 +31,10 @@
     },
     {
       "name": "preview-phone",
+      "shows": "The preview is ready: the review open, no message bar",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -36,6 +49,10 @@
     },
     {
       "name": "folded-phone",
+      "shows": "The review folded, over the message bar",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -53,6 +70,10 @@
     },
     {
       "name": "open-phone",
+      "shows": "Its picture opened",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -67,6 +88,10 @@
     },
     {
       "name": "up-phone",
+      "shows": "Thumbs up",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -81,6 +106,10 @@
     },
     {
       "name": "changes-phone",
+      "shows": "Needs changes, with a note",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -95,6 +124,10 @@
     },
     {
       "name": "down-phone",
+      "shows": "Thumbs down",
+      "sizes": [
+        "390x844"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Phone\")"
@@ -109,6 +142,10 @@
     },
     {
       "name": "working-landscape",
+      "shows": "The change is being built",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -123,6 +160,10 @@
     },
     {
       "name": "preview-landscape",
+      "shows": "The preview is ready: the review open, no message bar",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -137,6 +178,10 @@
     },
     {
       "name": "folded-landscape",
+      "shows": "The review folded, over the message bar",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -154,6 +199,10 @@
     },
     {
       "name": "open-landscape",
+      "shows": "Its picture opened",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -168,6 +217,10 @@
     },
     {
       "name": "up-landscape",
+      "shows": "Thumbs up",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -182,6 +235,10 @@
     },
     {
       "name": "changes-landscape",
+      "shows": "Needs changes, with a note",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -196,6 +253,10 @@
     },
     {
       "name": "down-landscape",
+      "shows": "Thumbs down",
+      "sizes": [
+        "844x390"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Landscape\")"
@@ -210,6 +271,10 @@
     },
     {
       "name": "working-desktop",
+      "shows": "The change is being built",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -224,6 +289,10 @@
     },
     {
       "name": "preview-desktop",
+      "shows": "The preview is ready: the review open, no message bar",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -238,6 +307,10 @@
     },
     {
       "name": "folded-desktop",
+      "shows": "The review folded, over the message bar",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -255,6 +328,10 @@
     },
     {
       "name": "open-desktop",
+      "shows": "Its picture opened",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -269,6 +346,10 @@
     },
     {
       "name": "up-desktop",
+      "shows": "Thumbs up",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -283,6 +364,10 @@
     },
     {
       "name": "changes-desktop",
+      "shows": "Needs changes, with a note",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
@@ -297,6 +382,10 @@
     },
     {
       "name": "down-desktop",
+      "shows": "Thumbs down",
+      "sizes": [
+        "1440x900"
+      ],
       "steps": [
         {
           "click": "button:text-is(\"Desktop\")"
