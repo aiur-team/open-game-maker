@@ -33,8 +33,6 @@ const DEVELOPER = [
   'assets register',
   'assets list',
   'publish',
-  'versions',
-  'rollback',
 ];
 
 const rows = (registry: Registry, names: string[]) => {
@@ -50,6 +48,7 @@ export function listHelp(registry: Registry): string[] {
       DEVELOPER.filter((name) => registry.has(name)),
     ),
     'gm work, gm chat and gm review list the other commands for tickets, chats and reviews',
+    'gm versions and gm rollback show and restore what players of a game got',
     'gm help <command> for flags; gm help studio for the commands that run a studio',
   ];
 }
