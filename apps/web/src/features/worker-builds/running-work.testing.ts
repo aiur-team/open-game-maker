@@ -4,14 +4,14 @@ export const GARDEN = 'g_garden';
 export const HARBOUR = 'g_harbour';
 
 /**
- * A game's answer to `GET /games/:gameId/workers`. The API sends no `generation`, `grant` or `revision`: only the
- * package's side of the comparison has them, made up.
+ * A game's answer to `GET /games/:gameId/workers`. The cases leave out `generation`, `access_generation` and `revision`,
+ * as an API does that can't say them; a test that needs them adds them.
  */
 export type WorkAnswer = {
   workers: (WorkerBuild & { generation?: string })[];
   daemonUnavailable?: boolean;
   trackerStale?: boolean;
-  grant?: string;
+  access_generation?: string;
   revision?: string;
 };
 

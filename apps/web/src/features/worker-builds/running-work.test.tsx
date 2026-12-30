@@ -3,6 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { projectActivity } from '@aiur/build-activity-board/selection';
+
 import { runningWork, shownWork, workSnapshot } from './running-work';
 import { GARDEN, HARBOUR, WORK_CASES, type WorkAnswer, type WorkCase } from './running-work.testing';
 import { useWorkers } from './useWorkers';
@@ -51,6 +53,8 @@ async function read(given: Answers) {
   const games = [GARDEN, HARBOUR].filter((id) => id in given).map((id) => ({ id }));
   const { result } = renderHook(() => useWorkers(games, undefined, 'owner'), { wrapper });
   await waitFor(() => expect(result.current.loading).toBe(false));
+  /* The package comes in after the first rows. */
+  await act(async () => void (await import('@aiur/build-activity-board/selection')));
   return result;
 }
 type Read = Awaited<ReturnType<typeof read>>['current'];
@@ -73,10 +77,10 @@ const TODAY: Record<WorkCase, { rows: string[]; failed: string[] }> = {
 const cases = Object.keys(WORK_CASES) as WorkCase[];
 
 const switchOn = () => vi.stubEnv('VITE_AIUR_RUNNING_WORK', '1');
-/** What the API would have to send for the package to hold a page. Made up here. */
+/** The page with all three values the package needs. */
 const told = (page: WorkAnswer): WorkAnswer => ({
   ...page,
-  grant: 'access-1',
+  access_generation: 'access-1',
   revision: 'work-1',
   workers: page.workers.map((row) => ({ generation: '1', ...row })),
 });
@@ -90,18 +94,44 @@ it.each(cases)('shows today: %s', async (name) => {
   expect(aiur.calls).toBe(0);
 });
 
-it.each(cases)('shows the same with the switch on, for what the API sends now: %s', async (name) => {
+it.each(cases)('shows the same with the switch on, while the API can say none of the three: %s', async (name) => {
   switchOn();
   expect(shown((await read(WORK_CASES[name])).current)).toEqual(TODAY[name]);
   expect(aiur.calls).toBe(0);
 });
 
-it.each(cases)('lists with the package, once generation, grant and revision are known: %s', async (name) => {
+it.each(cases)('lists with the package, once generation, access and revision are sent: %s', async (name) => {
   switchOn();
   const once = { rows: ['g_garden:7 Gate', 'g_garden:8 Sky'], failed: [] };
   expect(shown((await read(toldAll(WORK_CASES[name]))).current)).toEqual(
     name === 'a repeated row' ? once : TODAY[name],
   );
+  expect(aiur.calls > 0).toBe(name !== 'all refused' && name !== 'a ticket whose state is not known');
+});
+
+const without = (part: 'generation' | 'access_generation' | 'revision'): Answers => {
+  const page = told(WORK_CASES['a repeated row'][GARDEN]);
+  if (part !== 'generation') return { [GARDEN]: { ...page, [part]: undefined } };
+  const [first, ...rest] = page.workers;
+  return { [GARDEN]: { ...page, workers: [{ ...first!, generation: undefined }, ...rest] } };
+};
+it.each(['generation', 'access_generation', 'revision'] as const)('leaves the package out without %s', async (part) => {
+  switchOn();
+  expect(shown((await read(without(part))).current)).toEqual(TODAY['a repeated row']);
+  expect(aiur.calls).toBe(0);
+});
+
+it('shows the same as before once it is off again, and leaves the package out', async () => {
+  const given = toldAll(WORK_CASES['a repeated row']);
+  switchOn();
+  expect(shown((await read(given)).current)).not.toEqual(TODAY['a repeated row']);
+  vi.unstubAllEnvs();
+  client.clear();
+  aiur.calls = 0;
+  const { current } = await read(given);
+  expect(shown(current)).toEqual(TODAY['a repeated row']);
+  expect(current.activity.map(({ worker }) => worker)).toEqual((given[GARDEN] as WorkAnswer).workers);
+  expect(aiur.calls).toBe(0);
 });
 
 it.each<[string, () => unknown]>([
@@ -126,24 +156,35 @@ it.each<[string, () => unknown]>([
 it.each([
   ['off', () => undefined],
   ['on', switchOn],
-])('takes the rows of a game away when it is refused, with the switch %s', async (_, set) => {
+])('takes the rows of a game away when it is refused, with the switch %s', async (which, set) => {
   set();
   const result = await read(toldAll(WORK_CASES['two games with one ticket number']));
+  expect(aiur.calls > 0).toBe(which === 'on');
   answers = { ...answers, [HARBOUR]: 403 };
   await act(() => client.refetchQueries());
   await waitFor(() => expect(shown(result.current)).toEqual({ rows: ['g_garden:7 Gate'], failed: [HARBOUR] }));
   expect(asked).toHaveLength(4);
   expect(new Set(asked)).toEqual(new Set([GARDEN, HARBOUR].map((game) => `GET /api/v1/games/${game}/workers`)));
+  answers = { [GARDEN]: 403, [HARBOUR]: 403 };
+  await act(() => client.refetchQueries());
+  await waitFor(() => expect(shown(result.current)).toEqual({ rows: [], failed: [GARDEN, HARBOUR] }));
 });
 
 const NOW = 1_800_000_000_000;
 const page = (name: WorkCase) => told((WORK_CASES[name] as Answers)[GARDEN] as WorkAnswer);
-const board = (name: WorkCase) => runningWork(GARDEN, page(name), NOW, NOW)?.board;
+const board = (name: WorkCase) => runningWork(GARDEN, page(name), NOW, NOW, projectActivity)?.board;
 
 it('keeps both openings of a reopened ticket apart', () => {
   const [gate] = page('a partial page').workers;
   const workers = [gate!, { ...gate!, generation: '2', title: 'Gate, reopened' }];
-  const result = runningWork(GARDEN, { ...page('a partial page'), workers }, NOW, NOW);
+  const result = runningWork(GARDEN, { ...page('a partial page'), workers }, NOW, NOW, projectActivity);
+  expect(result?.workers).toEqual(workers);
+});
+
+it("keeps the API's order", () => {
+  const [gate] = page('a partial page').workers;
+  const workers = ['30', '4', '100', '12'].map((ticket) => ({ ...gate!, ticket }));
+  const result = runningWork(GARDEN, { ...page('a partial page'), workers }, NOW, NOW, projectActivity);
   expect(result?.workers).toEqual(workers);
 });
 
@@ -159,11 +200,11 @@ it('says what it does not know instead of filling it in', () => {
   expect(board('an old copy of the tracker')!.sources[0]!.reasons).toContain('partial coverage');
 });
 
-it.each(['grant', 'revision'] as const)('gives the package nothing without a %s', (part) => {
+it.each(['access_generation', 'revision'] as const)('gives the package nothing without %s', (part) => {
   expect(workSnapshot(GARDEN, { ...page('a repeated row'), [part]: undefined }, NOW)).toBeUndefined();
 });
 
-it("hands today's rows on untouched while it is off", () => {
+it("hands today's rows on untouched without the package", () => {
   const given = page('a repeated row');
-  expect(shownWork(GARDEN, given, NOW)).toBe(given.workers);
+  expect(shownWork(GARDEN, given, NOW, undefined)).toBe(given.workers);
 });

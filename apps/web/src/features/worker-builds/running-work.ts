@@ -1,4 +1,5 @@
-import { projectActivity } from '@aiur/build-activity-board/selection';
+import type { projectActivity } from '@aiur/build-activity-board/selection';
+import { useEffect, useState } from 'react';
 
 import { workerBucket } from '../../routes/activity/useActivityGames';
 import type { WorkerBuild } from './BuildTracker';
@@ -8,17 +9,19 @@ export function aiurRunningWorkEnabled(): boolean {
   return import.meta.env.VITE_AIUR_RUNNING_WORK === '1';
 }
 
-/** Which opening of the ticket this is; a reopened ticket has another. The API doesn't send it yet. */
+/** `generation` is which opening of the ticket this is. The API leaves it out when the tracker does not say. */
 type Row = WorkerBuild & { generation?: string };
 type Page = {
   workers: Row[];
   daemonUnavailable?: boolean;
   trackerStale?: boolean;
-  /** Under which access the page was read, and which state of the work it is. The API sends neither yet. */
-  grant?: string;
+  /** The access the page was read under. Absent without a session of its own, as for a request prod passes on. */
+  access_generation?: string;
+  /** Which state of the work it is. */
   revision?: string;
 };
-type Input = Parameters<typeof projectActivity>[0];
+type Project = typeof projectActivity;
+type Input = Parameters<Project>[0];
 type Snapshot = Input['snapshots'][number];
 type Ticket = Snapshot['tickets'][number];
 
@@ -41,11 +44,11 @@ function ticketOf({ ticket, generation, title, state, held, blocked }: Row): Tic
 /** One game's page for the package, or undefined while a part the package needs is not known. */
 export function workSnapshot(gameId: string, page: Page, readAt: number): Snapshot | undefined {
   const tickets = page.workers.flatMap((row) => ticketOf(row) ?? []);
-  if (!page.grant || !page.revision || tickets.length !== page.workers.length) return undefined;
+  if (!page.access_generation || !page.revision || tickets.length !== page.workers.length) return undefined;
   return {
     // The answer names no repository, and two games may share one: the game stands for it.
     repository: gameId,
-    grant: page.grant,
+    grant: page.access_generation,
     revision: page.revision,
     observedMs: readAt,
     coverage: page.daemonUnavailable || page.trackerStale ? 'partial' : 'complete',
@@ -63,8 +66,8 @@ export function runningWork(
   page: Page,
   readAt: number,
   asOfMs: number,
-  project: typeof projectActivity = projectActivity,
-): { workers: Row[]; board: ReturnType<typeof projectActivity> } | undefined {
+  project: Project,
+): { workers: Row[]; board: ReturnType<Project> } | undefined {
   const snapshot = workSnapshot(gameId, page, readAt);
   if (!snapshot) return undefined;
   try {
@@ -79,7 +82,27 @@ export function runningWork(
   }
 }
 
-/** The rows every list of running work starts from. */
-export function shownWork(gameId: string, page: Page, readAt: number): Row[] {
-  return (aiurRunningWorkEnabled() && runningWork(gameId, page, readAt, Date.now())?.workers) || page.workers;
+/**
+ * The package, once it is here. It is a file of its own, asked for only while the switch is on: until it has loaded, and
+ * when it can't, every list shows today's rows.
+ */
+export function useRunningWork(): Project | undefined {
+  const [loaded, setLoaded] = useState<{ project: Project }>();
+  useEffect(() => {
+    if (!aiurRunningWorkEnabled()) return;
+    let mounted = true;
+    import('@aiur/build-activity-board/selection').then(
+      ({ projectActivity: project }) => mounted && setLoaded({ project }),
+      () => undefined, // The page keeps today's rows; Vite's own event already tells telemetry what failed to load.
+    );
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  return loaded?.project;
+}
+
+/** The rows every list of running work starts from: today's without the package. */
+export function shownWork(gameId: string, page: Page, readAt: number, project: Project | undefined): Row[] {
+  return (project && runningWork(gameId, page, readAt, Date.now(), project)?.workers) || page.workers;
 }
