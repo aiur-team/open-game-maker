@@ -23,7 +23,7 @@ import {
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
 import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
-import { tryPlayInput } from '../../qa-play-input.js';
+import { followsStick, reportsFields, tryPlayInput } from '../../qa-play-input.js';
 import { pressOnBeforeVerdict } from '../../qa-play-prompt.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -669,9 +669,11 @@ async function runViewport(
           const took = Date.now() - from;
           const seen = {
             ...{ page, shot, progress, exclude: () => ownControls(page, frame), inPlay: () => moveStick.isVisible() },
+            follows: () => followsStick({ ...input, progress }),
+            reportsFields: () => reportsFields(page),
             stills: ['ingame.png', 'input.png'].map((name) => join(out, name)),
             /* One more try, and what the check still does after it. */
-            hasTime: () => deadline - walkMs - Date.now() > 2 * took + 30_000,
+            hasTime: (spareMs = 0) => deadline - walkMs - Date.now() > 2 * took + 30_000 + spareMs,
           };
           const again = async () => {
             const stick = await visibleControlBox(moveStick);

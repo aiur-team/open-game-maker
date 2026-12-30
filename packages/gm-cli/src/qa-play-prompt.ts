@@ -16,6 +16,8 @@ const STAY_MS = 1_000;
 /** About as long as a press and the wait after it take. */
 const PRESS_MS = 600;
 const TAP_MS = 5_000;
+/** What pushing the stick right and left takes. */
+const FOLLOW_MS = 15_000;
 /** So often the check presses on and tries the stick again: a story has more pages than one round turns. */
 const ROUNDS = 4;
 
@@ -53,8 +55,12 @@ type Game = {
   exclude(): Promise<readonly FrameRect[]>;
   /** The move stick is still on the screen. */
   inPlay(): Promise<boolean>;
+  /** The game reports a state `follows` can read. */
+  reportsFields(): Promise<boolean>;
+  /** The game's own state follows the stick, tried at once and without an idle look first. */
+  follows(): Promise<boolean>;
   /** Time is left to press on and to try the stick again. */
-  hasTime(): boolean;
+  hasTime(spareMs?: number): boolean;
   progress(line: string): void;
   /** The files a try of the stick writes. */
   stills: string[];
@@ -126,6 +132,33 @@ async function goOn(game: Game): Promise<Pressed | undefined> {
 }
 
 /**
+ * Presses on and pushes the stick at once. `goOn` looks at the game for many seconds first, and in some games a hero
+ * who stands still that long is dead (#4988).
+ */
+async function followedAtOnce(game: Game): Promise<Pressed | undefined> {
+  if (!(await game.reportsFields())) return undefined;
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const idle = await watch(game, 0);
+    let answered: Pressed | undefined;
+    for (const name of await buttonsOf(game.page)) {
+      if (!game.hasTime(FOLLOW_MS)) return undefined;
+      if (!(await press(game, name))) {
+        if (await game.inPlay()) continue;
+        return undefined;
+      }
+      await game.page.waitForTimeout(300);
+      const first = await watch(game, 0);
+      if (!pressCounts(changedCells(idle, first), 0)) continue;
+      answered = { name, idle, first };
+      break;
+    }
+    if (!answered) return undefined;
+    if (await game.follows()) return answered;
+  }
+  return undefined;
+}
+
+/**
  * Whether what the button changed goes away again with some button: then it was a menu, and the stick only moved its
  * highlight. A prompt that was answered does not come back.
  */
@@ -161,6 +194,12 @@ export async function pressOnBeforeVerdict(
   const dead = { ...observation, steps: [...steps] };
   const stills = game.stills.map((path) => ({ path, png: readFileSync(path) }));
   try {
+    const followed = await followedAtOnce(game);
+    if (followed && !(await wasMenu(game, followed))) {
+      steps.push(`press "${followed.name}" in the game's prompt`, 'stick right and left');
+      observation.followed = true;
+      return;
+    }
     let opened: Pressed | undefined;
     for (let round = 0; round < ROUNDS && game.hasTime(); round += 1) {
       const pressed = await goOn(game);

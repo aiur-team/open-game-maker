@@ -126,6 +126,50 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
     expect(report.viewports[0]!.path).toEqual(['open the game', 'stick right']);
   });
 
+  /* The hero dies 5 s after the fight began, unless he walks: a long look at the idle game finds him dead (#4988). */
+  const place = (world: World) => ({ hero: world.prompt === undefined ? { x: world.hero } : null });
+  const deadly = (stick: PromptGame['stick']): PromptGame => {
+    let idle = 0;
+    return {
+      start: { prompt: 0, hero: 60 },
+      buttons: { a: next(1, strike) },
+      state: place,
+      time: (world) => void (idle = world.prompt === undefined ? idle + 1 : 0),
+      stick: (world, way) => {
+        if (world.prompt !== undefined || idle > 50) return;
+        const before = world.hero;
+        stick(world, way);
+        if (world.hero !== before) idle = 0;
+      },
+    };
+  };
+  it('judges the stick at once where a hero who stands still dies', async () => {
+    const report = await playCheck(deadly((world, way) => void (world.hero += 6 * way)));
+    expect(report.failures).toEqual([]);
+    expect(report.viewports[0]!.path).toContain('stick right and left');
+  });
+  it.each<[string, PromptGame]>([
+    ['the stick is dead', deadly(nothing)],
+    ['the stick only ever goes right', deadly((world) => void (world.hero = Math.min(130, world.hero + 1)))],
+    [
+      'a monster walks by itself',
+      {
+        start: { prompt: 0 },
+        buttons: { a: next(1, strike) },
+        state: place,
+        time: (world) => {
+          world.turn = ((world.turn ?? 0) + 1) % 34;
+          if (world.prompt === undefined) world.hero += world.turn < 17 ? 6 : -6;
+        },
+        stick: nothing,
+      },
+    ],
+  ])('does not take for a live stick: %s', async (_name, game) => {
+    const report = await playCheck(game);
+    expect(report.verdict).not.toBe('pass');
+    expect(report.viewports[0]!.path).not.toContain('stick right and left');
+  });
+
   /* A look that runs out of time would turn a dead stick into an inconclusive run. */
   it('presses nothing where no time is left for another try', async () => {
     const pressed = vi.fn(strike);

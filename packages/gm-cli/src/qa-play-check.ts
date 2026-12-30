@@ -63,6 +63,8 @@ export type PlayObservation = {
   /** The game's own state across the input, against its idle samples (#2143); null when the game reports none. */
   stateChange?: StateInputChange | null;
   input: PlayInput | null;
+  /** A number in the game's own state went up and down with the host's stick (see `followsStick`). */
+  followed?: boolean;
   /** WebKit's Playwright API cannot synthesize a touch drag in a game canvas. */
   mouseSwipe?: boolean;
   /** The host stick was driven with synthetic pointer events, not a physical touchscreen. */
@@ -319,6 +321,7 @@ export function judgePlay(
     const vetoed = frameMoved && stateUnmoved(state) && !state?.still; // A still state can be a save (RestoreBound).
     // To verify release input from pixels, require a settled frame and account for every sampled idle window.
     const moved =
+      observation.followed ||
       (frameMoved && !ambiguousFrameMove && !vetoed && (!requireInputEvidence || !observation.unsettled)) ||
       stateMoved(state, observation.inputChange);
     // Without a host stick or a move key the swipe is a guess at the game's controls: a still frame is not proof it broke.
