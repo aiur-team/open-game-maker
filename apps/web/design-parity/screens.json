@@ -2408,7 +2408,7 @@
           "live": ".set .two"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer", "390x844 path", "390x844 scene-picture", "390x844 refused-picture"]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 scene-picture", "390x844 refused-picture"]
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -2490,7 +2490,7 @@
           "live": ".set .two"
         }
       },
-      "known": ["390x844 frame", "390x844 drawer", "390x844 path", "390x844 floors"]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 floors"]
     },
     "admin-resources": {
       "source": "docs/design/ux-canvas/project/ResourcesAdmin.dc.html",
