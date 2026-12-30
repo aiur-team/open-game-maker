@@ -1,0 +1,161 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { energyView } from './fixtures/energy';
+import { mockGamesRoutes } from './fixtures/games-routes';
+import { catalogue, installCatalogue } from './support/catalogue-page';
+import { reviewGameId } from './support/game-menu-data';
+import { sheetTests } from './support/sheet-table';
+import { installReviewTaskFixtures } from './support/task-fixtures';
+import { openVersions } from './support/versions-window';
+
+/* The part of the table of every sheet (#4961) that opens from the games list, the catalogue and Settings. */
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.skip(({ isMobile }) => isMobile, 'each test sets its own size');
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
+const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name, exact: true });
+const { games } = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+  games: object[];
+};
+
+/** The games list of a maker or a player, with whatever a sheet over it asks for. */
+async function installList(page: Page, capability: 'creator' | 'player') {
+  await page.route('**/api/v1/**', (route) => route.fulfill({ status: 404, json: { error: 'not_found' } }));
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  const maker = capability === 'creator';
+  const answers = {
+    me: { user: { id: 'u1', email: 'kim@example.com' }, platformRole: 'none', capability, name: 'Kim' },
+    games: { games: games.map((game) => ({ ...game, canManageAccess: maker, canEdit: maker, canPlay: true })) },
+    energy: energyView,
+    'jobs?gameId=*': { jobs: [] },
+    'me/devices': { devices: [] },
+    'me/agents': { agents: [] },
+    'games/*/access': { users: [] },
+  };
+  for (const [path, json] of Object.entries(answers))
+    await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json }));
+}
+
+async function openAppMenu(page: Page, capability: 'creator' | 'player') {
+  await installList(page, capability);
+  if (capability === 'creator') await installReviewTaskFixtures(page, reviewGameId);
+  await page.goto('/all?test');
+  await button(page, 'Menu').click();
+  return dialog(page, 'Menu');
+}
+
+async function openSettings(page: Page, path = '/settings') {
+  await installList(page, 'creator');
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  return page.locator('.settings-screen');
+}
+
+async function openVersionsWindow(page: Page, who: 'maker' | 'player') {
+  await (await openVersions(page, who)).click();
+  return dialog(page, 'Versions');
+}
+
+/** A step of the Versions window, or the question above it, from a row's action. */
+async function openVersionsStep(page: Page, row: RegExp, action: RegExp) {
+  const window_ = await openVersionsWindow(page, 'maker');
+  const fold = window_.getByRole('button', { name: row });
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  await window_.getByRole('button', { name: action }).click();
+  return window_;
+}
+
+for (const { title, todo, run } of sheetTests([
+  {
+    name: "Player's menu",
+    open: (page) => openAppMenu(page, 'player'),
+    known: [{ ticket: '#4956', fault: /^d-pad \w+ leaves the sheet from / }],
+  },
+  {
+    name: "Maker's menu",
+    open: (page) => openAppMenu(page, 'creator'),
+    known: [{ ticket: '#4956', fault: /^d-pad \w+ leaves the sheet from / }],
+  },
+  {
+    name: 'Requests',
+    open: async (page) => {
+      await (await openAppMenu(page, 'creator')).getByRole('button', { name: /^Requests/ }).click();
+      return dialog(page, 'Tasks');
+    },
+  },
+  { name: 'Settings', docked: true, open: (page) => openSettings(page) },
+  { name: 'Settings, Agents', docked: true, open: (page) => openSettings(page, '/settings/agents') },
+  { name: 'Settings, Devices', docked: true, open: (page) => openSettings(page, '/settings/devices') },
+  {
+    name: 'Settings, External agent support',
+    open: async (page) => {
+      await openSettings(page);
+      await button(page, /^External agent support/).click();
+      return dialog(page, 'External agent support');
+    },
+  },
+  {
+    name: 'Settings, Access key',
+    open: async (page) => {
+      await openSettings(page, '/settings/agents');
+      await button(page, 'Create access key').click();
+      return dialog(page, 'Access key');
+    },
+  },
+  {
+    name: 'Catalogue, Filter',
+    sizes: ['phone', 'phone sideways'],
+    open: async (page) => {
+      await installCatalogue(page);
+      await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+      await button(page, 'Filter').click();
+      const sheet = dialog(page, 'Filter');
+      await expect(sheet.getByRole('checkbox')).toHaveCount(4);
+      return sheet;
+    },
+  },
+  {
+    name: 'Catalogue, filters beside the assets',
+    sizes: ['desktop'],
+    docked: true,
+    open: async (page) => {
+      await installCatalogue(page);
+      await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+      return page.getByRole('complementary', { name: 'Asset filters' });
+    },
+  },
+  { name: 'Versions, a maker', open: (page) => openVersionsWindow(page, 'maker') },
+  { name: 'Versions, a player', open: (page) => openVersionsWindow(page, 'player') },
+  { name: 'Versions, Publish', open: (page) => openVersionsStep(page, /^Main/, /^Publish/) },
+  { name: 'Versions, Roll back', open: (page) => openVersionsStep(page, /^v1\.0\.0/, /^Roll back/) },
+  {
+    name: 'Versions, New version',
+    open: async (page) => {
+      await openVersionsStep(page, /^Main/, /^New version/);
+      return dialog(page, /New version/);
+    },
+  },
+  {
+    name: 'Access',
+    open: async (page) => {
+      await openVersions(page, 'maker');
+      await page.locator('[data-menu-tool="access"]').click();
+      return dialog(page, 'Access');
+    },
+  },
+  {
+    name: 'Play on a handheld',
+    open: async (page) => {
+      await installList(page, 'player');
+      await page.goto('/all?test&spotlight=g_1');
+      await button(page, 'Midnight Crumbs settings').click();
+      await button(page, /^Download/).click();
+      return dialog(page, 'Play on a handheld');
+    },
+  },
+]))
+  (todo ? test.fixme : test)(title, ({ page }) => run(page));

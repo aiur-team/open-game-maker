@@ -17,6 +17,7 @@ type Control = {
   sideways: boolean;
   /** Its group is one Tab stop, and arrows go on inside it. */
   group?: string;
+  inside: boolean;
 };
 type Look = {
   controls: Control[];
@@ -24,8 +25,8 @@ type Look = {
   focus: { name: string; inside: boolean };
 };
 
-/** The sheet's visible, enabled controls and where the focus is. Runs in the page. */
-function lookAt(sheet: Element, focusOn: string | undefined): Look {
+/** The visible, enabled controls of the sheet, or of the whole page around it, and where the focus is. Runs in the page. */
+function lookAt(sheet: Element, { focusOn, around }: { focusOn?: string; around: boolean }): Look {
   const CONTROLS =
     'button, a[href], input:not([type="hidden"]), select, textarea, summary, [contenteditable="true"], [tabindex]:not([tabindex^="-"])';
   const GROUPS = '[role="radiogroup"], [role="tablist"], [role="listbox"], [role="menu"], [role="toolbar"]';
@@ -61,7 +62,7 @@ function lookAt(sheet: Element, focusOn: string | undefined): Look {
       if (node.shadowRoot) collect(node.shadowRoot);
     }
   };
-  collect(sheet);
+  collect(around ? document.body : sheet);
   const shown = found.filter(
     (element) =>
       !element.matches(':disabled') &&
@@ -79,6 +80,7 @@ function lookAt(sheet: Element, focusOn: string | undefined): Look {
     return {
       element,
       name: count > 1 ? `${words} (${count})` : words,
+      inside: !around || inSheet(element),
       sideways:
         element.matches('input[type="range"], select, [role="slider"], [role="combobox"]') ||
         (element instanceof HTMLInputElement && element.type === 'number'),
@@ -94,9 +96,9 @@ function lookAt(sheet: Element, focusOn: string | undefined): Look {
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   const own = named.find(({ element }) => element === active);
   return {
-    controls: named.map(({ element: _, ...control }) => control),
+    controls: named.map(({ name, sideways, group, inside }) => ({ name, sideways, group, inside })),
     focus: own
-      ? { name: own.name, inside: true }
+      ? { name: own.name, inside: own.inside }
       : !active || active === document.body
         ? { name: 'nothing', inside: false }
         : { name: say(active), inside: inSheet(active) },
@@ -109,7 +111,7 @@ type Options = {
 };
 
 export async function walkSheet(page: Page, sheet: Locator, { docked = false }: Options = {}): Promise<string[]> {
-  const look = (focusOn?: string) => sheet.evaluate(lookAt, focusOn);
+  const look = (focusOn?: string, around = false) => sheet.evaluate(lookAt, { focusOn, around });
   const start = await look();
   if (!start.controls.length) return ['the sheet has no visible, enabled control'];
   const first = docked ? start.controls[0]!.name : start.focus.name;
@@ -126,12 +128,12 @@ export async function walkSheet(page: Page, sheet: Locator, { docked = false }: 
   ];
 }
 
-type Walk = { page: Page; look(focusOn?: string): Promise<Look>; docked: boolean };
+type Walk = { page: Page; look(focusOn?: string, around?: boolean): Promise<Look>; docked: boolean };
 
 const missed = (how: string, { controls }: Look, reached: Set<string>, grouped: boolean) => {
   const groups = new Set(controls.filter(({ name }) => reached.has(name)).map(({ group }) => group));
   return controls
-    .filter(({ name, group }) => !reached.has(name) && !(grouped && group && groups.has(group)))
+    .filter(({ name, group, inside }) => inside && !reached.has(name) && !(grouped && group && groups.has(group)))
     .map(({ name }) => `${how} never reaches ${name}`);
 };
 
@@ -157,26 +159,42 @@ async function walkTab({ page, look, docked }: Walk, key: 'Tab' | 'Shift+Tab', f
   return missed(key, now, reached, true);
 }
 
-/** Tries every direction from every control the d-pad has reached, until it finds no new one. */
+/**
+ * Tries every direction from every control the d-pad has reached, until it finds no new one. From a docked panel the way
+ * to a control may lead over the page around it, so that is walked too, but only for what is still missing.
+ */
 async function walkPad({ page, look, docked }: Walk, from: string): Promise<string[]> {
   const faults: string[] = [];
-  const reached = new Set([from]);
-  let now = await look(from);
-  for (const name of reached) {
+  const see = (focusOn?: string) => look(focusOn, docked);
+  await look(from);
+  let now = await see();
+  const reached = new Set([now.focus.name]);
+  const around = new Set<string>();
+  const missing = () => now.controls.some(({ name, inside }) => inside && !reached.has(name));
+  const walkFrom = async (name: string) => {
     let left = false;
     for (const direction of Object.keys(DPAD) as Direction[]) {
-      if (now.focus.name !== name) now = await look(name);
-      const control = now.controls.find((item) => item.name === name);
+      if (now.focus.name !== name) now = await see(name);
       // An earlier press took it off the sheet, as a picker does with what it shows.
-      if (now.focus.name !== name) break;
+      if (now.focus.name !== name) return;
+      const control = now.controls.find((item) => item.name === name);
       if (control?.sideways && (direction === 'left' || direction === 'right')) continue;
       await pressPad(page, DPAD[direction]);
-      now = await look();
+      now = await see();
       if (now.focus.name !== name) left = true;
       if (now.focus.inside) reached.add(now.focus.name);
-      else if (!docked) faults.push(`d-pad ${direction} leaves the sheet from ${name} to ${now.focus.name}`);
+      else if (docked) around.add(now.focus.name);
+      else faults.push(`d-pad ${direction} leaves the sheet from ${name} to ${now.focus.name}`);
     }
-    if (!left && now.controls.length > 1 && now.focus.name === name) faults.push(`d-pad can't leave ${name}`);
+    // The page around a docked panel may keep the arrows, as the editor's canvas does.
+    if (!left && reached.has(name) && now.controls.length > 1) faults.push(`d-pad can't leave ${name}`);
+  };
+  const walked = new Set<string>();
+  for (;;) {
+    const next = [...reached, ...(missing() ? around : [])].find((name) => !walked.has(name));
+    if (next === undefined) break;
+    walked.add(next);
+    await walkFrom(next);
   }
   return [...faults, ...missed('d-pad', now, reached, false)];
 }
