@@ -1216,7 +1216,8 @@
         "apps/web/src/icons.ts",
         "apps/web/src/main.tsx",
         "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
+        "apps/web/src/tokens.css",
+        "packages/host/src/"
       ],
       "resources": [
         "docs/design/ux-canvas/project/support.js",
@@ -1228,9 +1229,25 @@
         "menu": {
           "design": ".orb",
           "live": "button[aria-label='Menu']"
+        },
+        "stick": {
+          "design": ".pad[aria-label='Move']",
+          "live": "[data-stick=move]"
+        },
+        "attack": {
+          "design": ".pad[aria-label='Attack']",
+          "live": "[data-action=attack]"
+        },
+        "roll": {
+          "design": ".pad[aria-label='Roll']",
+          "live": "[data-action=roll]"
+        },
+        "use": {
+          "design": ".pad[aria-label='Use']",
+          "live": "[data-action=use]"
         }
       },
-      "known": ["390x844 frame", "390x844 menu"]
+      "known": ["390x844 menu"]
     },
     "new-game-vibe": {
       "source": "docs/design/ux-canvas/project/NgVibe.dc.html",
