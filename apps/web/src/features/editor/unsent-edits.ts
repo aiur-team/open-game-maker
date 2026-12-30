@@ -4,7 +4,7 @@ import type { StoreApi } from 'zustand/vanilla';
 
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
-import { holdToast, pushToast } from '../../lib/notify/slice';
+import { askToast, holdToast, pushToast } from '../../lib/notify/slice';
 import type { DesignSnapshot, TransactionBody, TransactionPostResult } from './api';
 import { replayChecked } from './asset-selection';
 import type { EditorSessionOptions, EditorSessionState } from './session';
@@ -23,6 +23,9 @@ const ALL_OVER = [401, 403, 404];
 const ASSET_POST_MS = 120_000;
 
 const NOT_SAVED_YET = 'Not saved yet';
+export const MOVED_AWAY = 'Editing moved to another window, so this one can no longer save.';
+export const CANNOT_SAVE = 'This window can no longer save.';
+export const LAST_LOST = 'Your last change here was not saved.';
 
 /** An edit that the screen shows and the server has not confirmed. */
 export type UnsentEdit = {
@@ -70,6 +73,7 @@ export class UnsentEdits {
   private rev = 0;
   /** Somebody else has changed the saved design. */
   private behind = false;
+  private toldEnded = false;
   /** The last revision that the stream has brought. */
   private heard = 0;
   private sending = false;
@@ -110,7 +114,9 @@ export class UnsentEdits {
    * The editor closes: the edits in line wait in the browser for the next time, or else are lost with it, as is one that
    * did not get this far (`isLost`). Once editing has ended (`isEnded`: taken over), nothing is sent afterwards.
    */
-  drop(isLost = false, isEnded = false): void {
+  /** `ended`: editing ended here, taken over by the named holder when it is a string. */
+  drop(isLost = false, ended: boolean | string = false): void {
+    const isEnded = ended !== false;
     const { length } = this.line;
     const { logged } = this.line[0] ?? {};
     if (logged !== undefined) this.confirm(logged);
@@ -129,7 +135,12 @@ export class UnsentEdits {
       }
     }
     if (length > 0) this.session.store.setState({ saved: 'saved' });
-    if (isLost) pushToast('Not saved');
+    // A read-only editor that says so only briefly loses the next change silently, so this stays until Reload.
+    if (isEnded && !this.toldEnded) {
+      this.toldEnded = true;
+      const said = typeof ended === 'string' ? MOVED_AWAY : CANNOT_SAVE;
+      askToast(isLost ? `${said} ${LAST_LOST}` : said, [{ label: 'Reload', choose: () => location.reload() }]);
+    } else if (isLost) pushToast('Not saved');
     this.behind = false;
     this.wake();
     this.letGo();
