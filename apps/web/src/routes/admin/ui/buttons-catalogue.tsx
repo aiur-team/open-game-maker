@@ -115,7 +115,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, labelStyle="display" with it for the canvas’s a.btn, edge="cut" with it for the canvas’s .gb edge, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
       importLine: "import { GlassButton } from '../components/glass';",
       exports: ['GlassButton'],
       material: 'glass',
@@ -126,6 +126,9 @@ export const BUTTONS_COLLECTION: Collection = {
             <GlassButton material="catalogue">Skip</GlassButton>
             <GlassButton material="canvas" size="sm">
               Decline
+            </GlassButton>
+            <GlassButton material="canvas" edge="cut" labelStyle="display" tone="info">
+              Send invite
             </GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>

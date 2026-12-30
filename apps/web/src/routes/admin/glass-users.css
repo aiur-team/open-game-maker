@@ -41,7 +41,7 @@
   margin-left: 0;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-ink);
-  background: var(--access-art-13);
+  background: var(--ogm-component-count-fill);
   font: var(--ogm-component-status-font);
   letter-spacing: 0;
 }
@@ -144,6 +144,7 @@
 .glass-users-large {
   width: 64px;
   height: 64px;
+  background: var(--access-art-40), var(--access-art-52);
   font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 .glass-users-sheet-actions {
@@ -171,6 +172,10 @@
 }
 .glass-users[data-landscape] .glass-users-form {
   gap: 12px;
+}
+.glass-users[data-landscape] .glass-users-invite-pane {
+  gap: 4px;
+  background: var(--access-art-50);
 }
 .glass-users-form .game-access-caption {
   padding: 0 6px;

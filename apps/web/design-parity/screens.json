@@ -1487,6 +1487,7 @@
         "apps/web/src/routes/admin/AdminTools.tsx",
         "apps/web/src/routes/admin/Users.tsx",
         "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
         "apps/web/src/routes/admin/glass-users.css"
       ],
       "implementation": [
@@ -1559,21 +1560,17 @@
         "import": {
           "design": ".row[href='AdminImport.dc.html']",
           "live": ".admin-tool-links [href='/admin/import']"
+        },
+        "player": {
+          "design": ".g > div > .sec:nth-child(2) .u:nth-child(3)",
+          "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(3) > *"
+        },
+        "resend": {
+          "design": ".g > div > .sec:nth-child(3) .u:nth-child(2) .btn",
+          "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(2) .ogm-glass-button"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 invite",
-        "390x844 menu",
-        "390x844 maker",
-        "390x844 invited",
-        "390x844 invited-player",
-        "390x844 invited-maker",
-        "390x844 agents",
-        "390x844 mail",
-        "390x844 import"
-      ]
+      "known": ["390x844 frame", "390x844 maker", "390x844 invited-player", "390x844 import"]
     },
     "admin-users": {
       "source": "docs/design/ux-canvas/project/Users.dc.html",
@@ -1584,6 +1581,7 @@
       "own": [
         "apps/web/src/routes/admin/Users.tsx",
         "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
         "apps/web/src/routes/admin/glass-users.css"
       ],
       "implementation": [
@@ -1639,17 +1637,13 @@
         "invited-player": {
           "design": ".g > div > .sec:nth-child(3) .u",
           "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(1) > *"
+        },
+        "player": {
+          "design": ".g > div > .sec:nth-child(2) .u:nth-child(4)",
+          "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(4) > *"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 invite",
-        "390x844 menu",
-        "390x844 maker",
-        "390x844 invited",
-        "390x844 invited-player"
-      ]
+      "known": ["390x844 frame", "390x844 back", "390x844 invite", "390x844 maker", "390x844 invited-player"]
     },
     "admin-invite": {
       "source": "docs/design/ux-canvas/project/UsersInvite.dc.html",
@@ -1660,6 +1654,7 @@
       "own": [
         "apps/web/src/routes/admin/Users.tsx",
         "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
         "apps/web/src/routes/admin/glass-users.css"
       ],
       "implementation": [
@@ -1709,15 +1704,7 @@
           "live": ".glass-users-form .glass-users-primary"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 menu",
-        "390x844 card",
-        "390x844 email",
-        "390x844 type",
-        "390x844 send"
-      ]
+      "known": ["390x844 back"]
     },
     "admin-import": {
       "source": "docs/design/ux-canvas/project/AdminImport.dc.html",
@@ -1956,6 +1943,7 @@
       "own": [
         "apps/web/src/routes/admin/Users.tsx",
         "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
         "apps/web/src/routes/admin/glass-users.css"
       ],
       "implementation": [
@@ -1979,16 +1967,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": [
-        "844x390 frame",
-        "844x390 back",
-        "844x390 menu",
-        "844x390 maker",
-        "844x390 card",
-        "844x390 email",
-        "844x390 type",
-        "844x390 send"
-      ]
+      "known": ["844x390 frame", "844x390 back", "844x390 maker"]
     },
     "admin-user": {
       "source": "docs/design/ux-canvas/project/UserType.dc.html",
@@ -2025,6 +2004,7 @@
       "own": [
         "apps/web/src/routes/admin/Users.tsx",
         "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users-parts.tsx",
         "apps/web/src/routes/admin/glass-users.css"
       ],
       "implementation": [
@@ -2048,15 +2028,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 initial",
-        "390x844 name",
-        "390x844 type",
-        "390x844 remove",
-        "390x844 done"
-      ]
+      "known": ["390x844 frame"]
     },
     "admin-import-done": {
       "source": "docs/design/ux-canvas/project/AdminImportDone.dc.html",

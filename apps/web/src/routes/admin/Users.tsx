@@ -34,6 +34,7 @@ export function Users({ people = false }: { people?: boolean }) {
   const inUse = budget.data?.inUse;
   const tools = people && <AdminTools activeAgents={inUse && inUse.new_game + inUse.edit} />;
   const [pending, setPending] = useState<Pending | null>(null);
+  const [resent, setResent] = useState<string[]>([]);
   const add = useMutation({
     mutationFn: (value: { email: string; role: AllowListRole }) =>
       adminRequest('/admin/users', { method: 'POST', json: value }),
@@ -55,6 +56,7 @@ export function Users({ people = false }: { people?: boolean }) {
   const invite = useMutation({
     mutationFn: (user: AdminAllowedUser) =>
       adminRequest(`/admin/users/${encodeURIComponent(user.email)}/invite`, { method: 'POST', json: {} }),
+    onSuccess: (_, user) => setResent((emails) => [...emails, user.email]),
   });
   if (users.isPending || !me.data || users.isError || me.isError) {
     return (
@@ -87,6 +89,7 @@ export function Users({ people = false }: { people?: boolean }) {
         inviteError={add.isError ? addError(add.error) : undefined}
         roleErrorEmail={changeRole.isError ? changeRole.variables?.user.email : undefined}
         resendErrorEmail={invite.isError ? invite.variables?.email : undefined}
+        resentEmails={resent}
         onInvite={(email, role) => add.mutateAsync({ email, role })}
         onChange={(user, role) => (user.role === role ? Promise.resolve() : changeRole.mutateAsync({ user, role }))}
         onResend={(user) => invite.mutate(user)}

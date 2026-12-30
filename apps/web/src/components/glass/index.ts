@@ -1,4 +1,4 @@
-export { GlassUserChevron, GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassUserChevron, GlassUserList, GlassUserRow, userInitial } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
 export { GlassRequestButton } from './GlassRequestButton';
 export {
