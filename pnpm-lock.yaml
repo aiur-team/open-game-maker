@@ -57,6 +57,9 @@ importers:
       '@aiur/attention-inbox':
         specifier: file:vendor/aiur-attention-inbox
         version: file:apps/web/vendor/aiur-attention-inbox
+      '@aiur/build-activity-board':
+        specifier: file:vendor/aiur-build-activity-board
+        version: file:apps/web/vendor/aiur-build-activity-board
       '@aiur/conversation':
         specifier: file:vendor/aiur-conversation
         version: file:apps/web/vendor/aiur-conversation
@@ -1557,6 +1560,9 @@ packages:
 
   '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox':
     resolution: {directory: apps/web/vendor/aiur-attention-inbox, type: directory}
+
+  '@aiur/build-activity-board@file:apps/web/vendor/aiur-build-activity-board':
+    resolution: {directory: apps/web/vendor/aiur-build-activity-board, type: directory}
 
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation':
     resolution: {directory: apps/web/vendor/aiur-conversation, type: directory}
@@ -5375,6 +5381,8 @@ snapshots:
   '@adobe/css-tools@4.5.0': {}
 
   '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox': {}
+
+  '@aiur/build-activity-board@file:apps/web/vendor/aiur-build-activity-board': {}
 
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation': {}
 

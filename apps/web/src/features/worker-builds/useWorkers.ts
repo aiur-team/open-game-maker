@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { orDenied } from '../../routes/admin/last-answer';
 import type { WorkerBuild } from './BuildTracker';
+import { shownWork } from './running-work';
 import { readList } from '../../lib/api/read-list';
 
 type Game = { id: string };
@@ -34,7 +35,7 @@ export function useWorkers(games: readonly Game[], currentGameId?: string, creat
     })),
   });
   const activity = queries.flatMap((query, index) =>
-    (query.data?.workers ?? []).map((worker) => ({
+    (query.data?.workers ? shownWork(selected[index]!.id, query.data, query.dataUpdatedAt) : []).map((worker) => ({
       gameId: selected[index]!.id,
       worker,
     })),
