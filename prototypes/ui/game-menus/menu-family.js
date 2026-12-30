@@ -74,6 +74,9 @@ function renderMenu() {
   const on = S.open && (ctx === 'play' || ctx === 'edit');
   m.classList.toggle('on', on); $('#shade').classList.toggle('on', on);
   m.classList.toggle('wide', ctx === 'edit');
+  /* PauseMenu.dc.html has its panel inside the shade, so the glass takes the shade's dark too. */
+  const shade = $('#shade'), inShade = ctx === 'play';
+  if ((m.parentNode === shade) !== inShade) { if (inShade) shade.append(m); else shade.after(m); }
   m.classList.toggle('board', ctx === 'play'); m.classList.remove('scrolled');
   if (!on) { m.innerHTML = ''; m.style.height = ''; return; }
   const g = GAMES[S.game], view = S.stack.at(-1);
@@ -328,6 +331,6 @@ document.addEventListener('keydown', (e) => {
   else if (S.open) ACT.resume();
   else if ((S.screen === 'play' || S.screen === 'edit')) { S.open = true; renderMenu(); }
 });
-$('#shade').addEventListener('click', () => { if (!S.stack.length) ACT.resume(); });
+$('#shade').addEventListener('click', (e) => { if (e.target === e.currentTarget && !S.stack.length) ACT.resume(); });
 matchMedia('(orientation:landscape)').addEventListener('change', () => { S.rootH = 0; show(); });
 show();
