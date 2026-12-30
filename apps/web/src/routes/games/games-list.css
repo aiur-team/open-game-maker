@@ -482,14 +482,16 @@
 }
 
 /* Phone landscape, open (GamesLandscape.dc.html:76-95): full screen, the details in a thin left column, the cover filling
-   the right with the X in its top-right corner. The board has no top bar here: the X brings the logo and menu back. */
+   the right with the X in its top-right corner. The board has no top bar here: the X brings the logo and menu back.
+   A build's chat over it keeps the menu, which is part of its header. */
 @media (orientation: landscape) and (max-height: 599px) {
   .games-screen {
     --column: clamp(250px, 34vw, 300px);
   }
 
   .app-chrome:has(.games-screen.is-open) > .studio-logo,
-  .app-chrome:has(.games-screen.is-open) > .studio-menu-control:not(:has(> [aria-expanded='true'])),
+  .app-chrome:has(.games-screen.is-open):not(:has(.build-chat-dock > .ticket-chat))
+    > .studio-menu-control:not([data-menu]),
   .games-screen.is-open .games-grid [role='gridcell']:not(.is-selected),
   .games-screen.is-open .games-grid [role='gridcell'].is-selected > .game-cell-tile {
     display: none;
