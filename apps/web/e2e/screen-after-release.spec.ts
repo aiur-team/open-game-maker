@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { mockGamesRoutes } from './fixtures/games-routes';
+import { installGameApi } from './support/mock-game-api';
 
 // Screens load when they are opened (#4977). A release can replace a screen's script while the app is open.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -105,17 +105,18 @@ test('a script that fails in the same version says so, does not reload, and Try 
 /* Kevin, 2026-12-22: "this is the menu i expect on esc or menu button click", from the first moment (use-loading-menu). */
 test("Menu pressed before the game screen's script is there opens the pause menu", async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
+  await installGameApi(page);
+  await page.route('**/api/v1/artifacts/bytes/**', () => {});
   let arrive = () => {};
   const asked = new Promise<void>((resolve) => (arrive = resolve));
   await page.route(/\/assets\/GameScreen-[\w-]+\.js$/u, async (route) => {
     await asked;
     await route.continue();
   });
-  await page.goto('/g/g_midnight');
+  await page.goto('/g/game?test');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.locator('.game-loading-line')).toHaveCSS('opacity', '1');
-  await expect(page.locator('#studio-menu-panel')).toHaveCount(0);
+  await expect(page.locator('#studio-menu-panel')).toBeHidden();
   arrive();
   await expect(page.getByRole('dialog', { name: 'Game menu' })).toBeVisible();
 });
