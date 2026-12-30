@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,6 +12,7 @@ describe('gm command wait', () => {
     { answer: undefined, out: 'Answered without picking one option; read the answer on the decision.' },
   ])('stops waiting for an answer that picked no option: $answer', async ({ answer, out }) => {
     const root = tempDir('gm-command-wait-');
+    execFileSync('git', ['init', '-q'], { cwd: root });
     const inbox = join(root, '.gm', 'inbox', 'commands');
     mkdirSync(inbox, { recursive: true });
     writeFileSync(join(inbox, 'cp_none.json'), JSON.stringify({ status: 'answered', answer }));
