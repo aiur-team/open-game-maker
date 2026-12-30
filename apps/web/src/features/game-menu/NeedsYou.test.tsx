@@ -471,11 +471,11 @@ it('walks a controller down the Requests rows past each Dismiss, and A opens the
   };
   const first = screen.getByRole('button', { name: /^First\?/ });
   const second = screen.getByRole('button', { name: /^Second\?/ });
-  // Each Dismiss sits just under its row's right end, nearer below the first row than the next row is.
+  // Each Dismiss sits at its row's lower right end, nearer below the first row than the next row is.
   place(first, 0, 100, 300, 60);
-  place(screen.getByRole('button', { name: /Dismiss: First/ }), 250, 162, 40, 24);
+  place(screen.getByRole('button', { name: /Dismiss: First/ }), 250, 140, 40, 30);
   place(second, 0, 200, 300, 60);
-  place(screen.getByRole('button', { name: /Dismiss: Second/ }), 250, 262, 40, 24);
+  place(screen.getByRole('button', { name: /Dismiss: Second/ }), 250, 240, 40, 30);
   const dispose = installControllerFocus();
   vi.mocked(api).mockClear();
   first.focus();

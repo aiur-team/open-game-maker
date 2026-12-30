@@ -309,9 +309,9 @@ describe('controller focus on long pages and lists', () => {
       '<ul><li><button>Row 1</button><button>Remove 1</button></li><li><button>Row 2</button><button>Remove 2</button></li></ul>';
     const [row1, remove1, row2, remove2] = document.querySelectorAll('button');
     box(row1!, 0, 0, 300, 60);
-    box(remove1!, 250, 62, 40, 20);
+    box(remove1!, 250, 40, 40, 30);
     box(row2!, 0, 100, 300, 60);
-    box(remove2!, 250, 162, 40, 20);
+    box(remove2!, 250, 140, 40, 30);
     dispose = installControllerFocus();
     row1!.focus();
 
@@ -323,5 +323,36 @@ describe('controller focus on long pages and lists', () => {
     expect(row2).toHaveFocus();
     fireEvent.keyDown(row2!, { key: 'ArrowUp' });
     expect(row1).toHaveFocus();
+  });
+
+  it('goes down a column of controls inside one list item', () => {
+    document.body.innerHTML = '<ul><li><button>Select</button><button>Hand</button><button>Draw</button></li></ul>';
+    const [select, hand, draw] = document.querySelectorAll('button');
+    box(select!, 0, 0, 48, 48);
+    box(hand!, 0, 56, 48, 48);
+    box(draw!, 0, 112, 48, 48);
+    dispose = installControllerFocus();
+    select!.focus();
+
+    fireEvent.keyDown(select!, { key: 'ArrowDown' });
+    expect(hand).toHaveFocus();
+    fireEvent.keyDown(hand!, { key: 'ArrowDown' });
+    expect(draw).toHaveFocus();
+  });
+
+  it('goes down a tool column, not to a canvas the tools sit on', () => {
+    document.body.innerHTML =
+      '<div tabindex="0" aria-label="Canvas"></div><button>Select</button><button>Hand</button>';
+    const canvas = document.querySelector<HTMLElement>('[aria-label="Canvas"]')!;
+    const [select, hand] = document.querySelectorAll('button');
+    box(canvas, 0, 0, 1280, 720);
+    box(select!, 21, 101, 44, 44);
+    box(hand!, 21, 149, 44, 44);
+    dispose = installControllerFocus();
+    select!.focus();
+
+    fireEvent.keyDown(select!, { key: 'ArrowDown' });
+
+    expect(hand).toHaveFocus();
   });
 });

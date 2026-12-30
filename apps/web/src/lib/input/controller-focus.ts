@@ -27,7 +27,9 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
     : (['top', 'bottom', 'left', 'right'] as const);
   const middle = (box: Box, a: keyof Box, b: keyof Box) => (box[a] + box[b]) / 2;
   if ((middle(to, start, end) - middle(from, start, end)) * sign <= 0) return undefined;
-  const forward = Math.max(0, sign > 0 ? to[start] - from[end] : from[start] - to[end]);
+  const gap = sign > 0 ? to[start] - from[end] : from[start] - to[end];
+  // Overlapping along the way (a canvas behind a tool column): no edge to measure from, so the centres decide.
+  const forward = gap >= 0 ? gap : Math.abs(middle(to, start, end) - middle(from, start, end));
   const sideways = Math.max(0, to[side] - from[sideEnd], from[side] - to[sideEnd]);
   return {
     score: forward + sideways * 2,
@@ -38,15 +40,17 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
 
 const ROW = 'li, tr, [role="row"], [role="listitem"], [data-task-card]';
 
-/** The controls of a list row after its first one. */
+/** The controls beside a list row's first one (their heights overlap); controls below it, as in a tool column, are not. */
 function sideControls(candidates: Element[]): Set<Element> {
-  const seen = new Set<Element>();
+  const first = new Map<Element, DOMRect>();
   const side = new Set<Element>();
   for (const candidate of candidates) {
     const row = candidate.closest(ROW);
     if (!row) continue;
-    if (seen.has(row)) side.add(candidate);
-    else seen.add(row);
+    const box = candidate.getBoundingClientRect();
+    const lead = first.get(row);
+    if (!lead) first.set(row, box);
+    else if (box.top < lead.bottom && box.bottom > lead.top) side.add(candidate);
   }
   return side;
 }
