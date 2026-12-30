@@ -191,7 +191,7 @@ test('New Game actions remain clickable above the Executor chat', async ({ page 
     if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
     else await expect(page.locator('.executor-chat-bar')).toBeVisible();
     const controls = page.locator(
-      '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
+      '.new-genre-actions button, .new-game-asset-step:has(.new-head-next) .new-game-head button, .new-game-foot button, .new-logo-actions button',
     );
     await expect(controls).toHaveCount(2);
     for (const control of await controls.all()) {

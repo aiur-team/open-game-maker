@@ -10,22 +10,22 @@ import { canAccessDraft } from './grants.js';
 import { authContextFor } from '../auth/routes.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
+import { isUploadPreview } from '../uploads/store.js';
 import { roomHoldsBuild } from '../rooms/room-build.js';
 
 type GrantOptions = { existingFrame?: boolean; snapshotId?: string | undefined };
 
+/** A finished build, for all that players do with one. An upload before its release is none (#4698). */
 export function findGrantableBuild(deps: AppDeps, gameId: string, buildId: string) {
+  const build = presentBuild(deps, gameId, buildId);
+  return build?.status === 'tested' ? build : undefined;
+}
+
+function presentBuild(deps: AppDeps, gameId: string, buildId: string) {
   return deps.db
     .select()
     .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, gameId),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
+    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, gameId), eq(schema.builds.artifact, 'present')))
     .get();
 }
 
@@ -50,7 +50,7 @@ export async function authorizedGrantRole(
 ): Promise<'owner' | 'player' | null> {
   if (principal.kind !== 'user') return null;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  const build = findGrantableBuild(deps, gameId, buildId);
+  const build = presentBuild(deps, gameId, buildId);
   if (!game || !build || !(await isComplete(buildDir(deps.config.gamesRoot, game.id, build.id)))) return null;
   const access = (): 'owner' | 'player' | null => {
     const latest = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
@@ -60,11 +60,12 @@ export async function authorizedGrantRole(
       !mayReachTestGame(latest, actorFromPrincipal(principal)) ||
       !currentBuild ||
       currentBuild.gameId !== gameId ||
-      currentBuild.status !== 'tested' ||
       currentBuild.artifact !== 'present'
     )
       return null;
-    if (canAccessDraft(deps, latest, principal)) return 'owner';
+    const tested = currentBuild.status === 'tested';
+    if ((tested || isUploadPreview(deps, currentBuild)) && canAccessDraft(deps, latest, principal)) return 'owner';
+    if (!tested) return null;
     const released =
       options.snapshotId !== undefined
         ? isPlayableSnapshotBuild(deps, latest.id, buildId, options.snapshotId)

@@ -1,4 +1,7 @@
+import { UPLOAD_TIME_MS } from '@ogm/contracts';
 import { AGENT_CREDENTIAL_INVALID, AGENT_ROUTE_CLOSED } from '@ogm/contracts/agents';
+
+import { Agent } from 'undici';
 
 import { CommandError, UsageError, type GmContext } from '../command.js';
 import { request, RequestUncertain } from '../publish-request.js';
@@ -10,9 +13,18 @@ type Call = {
   body?: unknown;
   /** A file instead of a JSON body. */
   file?: { bytes: Uint8Array; type: string; name: string };
+  headers?: Record<string, string>;
   /** For an answer that takes longer than most. */
   timeoutMs?: number;
 };
+
+/** Node's `fetch` gives up after 300 seconds without an answer, also while it still sends (#4698). */
+const FETCH_LIMIT_MS = 300_000;
+let patient: Agent | undefined;
+const patience = (timeoutMs = 0): { dispatcher?: Agent } =>
+  timeoutMs > FETCH_LIMIT_MS
+    ? { dispatcher: (patient ??= new Agent({ headersTimeout: UPLOAD_TIME_MS, bodyTimeout: UPLOAD_TIME_MS })) }
+    : {};
 
 /** The `error` that an answer of the app names. */
 export const errorOf = ({ body }: Answer): string | undefined => {
@@ -25,9 +37,11 @@ const addressOf = (app: string, path: string) => `${app}${path.startsWith('/api/
 
 /** One request to an app, with a credential or without. It follows no redirect, so the credential stays with the app. */
 export async function appRequest(app: string, path: string, call: Call = {}, token?: string): Promise<Answer> {
-  const answer = await request(addressOf(app, path), {
+  const init: RequestInit & { dispatcher?: Agent } = {
+    ...patience(call.timeoutMs),
     method: call.method ?? (call.body === undefined && !call.file ? 'GET' : 'POST'),
     headers: {
+      ...call.headers,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(call.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(call.file ? { 'content-type': call.file.type, 'x-file-name': encodeURIComponent(call.file.name) } : {}),
@@ -36,7 +50,8 @@ export async function appRequest(app: string, path: string, call: Call = {}, tok
     ...(call.file ? { body: Buffer.from(call.file.bytes) } : {}),
     redirect: 'error',
     signal: AbortSignal.timeout(call.timeoutMs ?? 30_000),
-  });
+  };
+  const answer = await request(addressOf(app, path), init);
   let body: unknown;
   try {
     body = JSON.parse(answer.body);
@@ -76,9 +91,9 @@ export type FileAnswer = Answer & {
 const STALLED_MS = 60_000;
 const TRIES = 3;
 
-async function receive({ app, token }: Credential, path: string): Promise<FileAnswer> {
+async function receive({ app, token }: Credential, path: string, stalledMs: number): Promise<FileAnswer> {
   const stalled = new AbortController();
-  let timer = setTimeout(() => stalled.abort(), STALLED_MS);
+  let timer = setTimeout(() => stalled.abort(), stalledMs);
   try {
     const response = await fetch(addressOf(app, path), {
       headers: { authorization: `Bearer ${token}` },
@@ -89,7 +104,7 @@ async function receive({ app, token }: Credential, path: string): Promise<FileAn
     for await (const chunk of response.body ?? []) {
       chunks.push(chunk);
       clearTimeout(timer);
-      timer = setTimeout(() => stalled.abort(), STALLED_MS);
+      timer = setTimeout(() => stalled.abort(), stalledMs);
     }
     const bytes = Buffer.concat(chunks);
     const { status } = response;
@@ -106,13 +121,16 @@ async function receive({ app, token }: Credential, path: string): Promise<FileAn
   }
 }
 
-/** A file from the app as the signed-in user. A connection that breaks off is tried again; no half file comes back. */
-export async function userFile(ctx: GmContext, path: string): Promise<FileAnswer> {
+/**
+ * A file from the app as the signed-in user. A connection that breaks off is tried again; no half file comes back.
+ * `stalledMs` is longer for a file that the app first has to make.
+ */
+export async function userFile(ctx: GmContext, path: string, stalledMs = STALLED_MS): Promise<FileAnswer> {
   const credential = requireCredential(ctx);
   for (let attempt = 1; ; attempt += 1) {
     let answer: FileAnswer;
     try {
-      answer = await receive(credential, path);
+      answer = await receive(credential, path, stalledMs);
     } catch (error) {
       if (attempt < TRIES) continue;
       const { cause } = error as Error;

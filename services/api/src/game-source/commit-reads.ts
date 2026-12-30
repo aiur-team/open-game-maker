@@ -1,4 +1,10 @@
-import { SourceChangeStateSchema, type SourceChangeState, type SourceOriginals } from '@ogm/contracts';
+import {
+  CommitPlaceSchema,
+  SourceChangeStateSchema,
+  type CommitPlace,
+  type SourceChangeState,
+  type SourceOriginals,
+} from '@ogm/contracts';
 
 import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
@@ -45,4 +51,18 @@ export async function readChangeState(deps: AppDeps, gameId: string, change: num
   const state = SourceChangeStateSchema.safeParse(await response.json().catch(() => null));
   if (!state.success) throw new HttpError(503, 'change_unavailable');
   return state.data;
+}
+
+/** Whether a commit is on the game's main, and no older than `after`. */
+export async function readCommitPlace(
+  deps: AppDeps,
+  gameId: string,
+  sha: string,
+  after?: string,
+): Promise<CommitPlace> {
+  const path = `/internal/games/${encodeURIComponent(gameId)}/commits/${sha}${after ? `?after=${after}` : ''}`;
+  const response = await read(deps, path, 'commit_unavailable', STATE_MS);
+  const place = CommitPlaceSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!place.success) throw new HttpError(503, 'commit_unavailable');
+  return place.data;
 }

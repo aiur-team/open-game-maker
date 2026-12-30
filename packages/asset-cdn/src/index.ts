@@ -1,3 +1,4 @@
+export { CONTENT_TYPES } from './content-types.js';
 export { assertObjectKey, FsCdnTarget, OBJECT_KEY } from './target.js';
 export type { CdnTarget, ObjectHead } from './target.js';
 export { cdnTargetFromEnv, R2CdnTarget, signV4 } from './r2.js';
@@ -17,6 +18,7 @@ export {
   FRAME_FILE,
   frameEntryHtml,
   frameObjects,
+  localFrame,
   publishCardFiles,
   publishFrameObjects,
   updateReport,

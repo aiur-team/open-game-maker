@@ -19,7 +19,13 @@ export type Bucket = {
 };
 /** Cloudflare's cache at the edge the request came to, and how to go on after the answer. */
 export type Edge = { cache: Pick<Cache, 'match' | 'put'>; waitUntil(work: Promise<unknown>): void };
-export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
+export type Env = {
+  BUCKET: Bucket;
+  PLAY_TOKEN_SECRET: string;
+  APP_ORIGINS: string;
+  /** The studio's public API, for builds that are not in the bucket (#4795). Blank: those answer 404. */
+  STUDIO_API_ORIGIN?: string;
+};
 
 /** Written by the publish step (packages/asset-cdn/src/frame.ts). */
 type BuildRef = { gameId: string; buildId: string; files: string; entry: string };
@@ -256,6 +262,32 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
 }
 
 /**
+ * A build that nobody uploaded, such as one its maker edits before it is released (#4795): the studio has it, checks the
+ * same token itself (services/api/src/build-files), and its answer gets this Worker's own headers.
+ */
+async function serveFromStudio(request: Request, env: Env, path: string, name: string): Promise<Response> {
+  if (!env.STUDIO_API_ORIGIN) return refusal(404);
+  const url = new URL(request.url);
+  const address = new URL(`/api/v1/build-files/${path}`, env.STUDIO_API_ORIGIN);
+  const have = url.searchParams.get('have');
+  if (have) address.searchParams.set('have', have);
+  // In a header, because an address ends up in logs.
+  const headers = { 'x-ogm-play-token': url.searchParams.get('t') ?? '' };
+  const answer = await fetch(address, { headers, redirect: 'manual' }).catch(() => null);
+  if (answer?.status !== 200 && answer?.status !== 204) {
+    await answer?.body?.cancel();
+    return refusal(404);
+  }
+  const kept = name === 'index.html' || name === 'files.json' ? 'no-store' : 'private, max-age=31536000, immutable';
+  const response = new Headers(name === 'index.html' ? entryHeaders(env.APP_ORIGINS) : fileHeaders(kept));
+  if (!response.has('Content-Type'))
+    response.set('Content-Type', answer.headers.get('content-type') ?? 'application/octet-stream');
+  if (response.get('Content-Type')!.startsWith('text/html')) response.set('Cache-Control', `${kept}, no-transform`);
+  if (request.method === 'HEAD') await answer.body?.cancel();
+  return new Response(request.method === 'HEAD' ? null : answer.body, { status: answer.status, headers: response });
+}
+
+/**
  * Below `/g/<game>/<build>/`, `index.html` is the frame's entry, `files.json` says which object answers which path of
  * the build, and `<sha256>.<ext>` is one of those objects. All of it needs `?t=<play token>` for that game and build,
  * a listed game's too: its files hold paid packs, and the games host gives them to nobody without access either.
@@ -278,7 +310,7 @@ export async function handle(
   const claims = await verifyPlayToken(url.searchParams.get('t') ?? '', env.PLAY_TOKEN_SECRET, nowSeconds);
   if (!claims || claims.g !== gameId || claims.v !== buildId) return refusal(403);
   const ref = await loadRef(env.BUCKET, gameId, buildId, nowSeconds);
-  if (!ref) return refusal(404);
+  if (!ref) return serveFromStudio(request, env, `${gameId}/${buildId}/${name}`, name);
   if (name === 'index.html') return serve(env.BUCKET, ref.entry, head, entryHeaders(env.APP_ORIGINS));
   const list = await loadList(env.BUCKET, ref.files);
   if (!list) return refusal(404);

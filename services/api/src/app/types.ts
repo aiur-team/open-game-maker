@@ -117,6 +117,8 @@ export interface AppDeps {
     plannerTicketLimit?: number;
     intakeDir?: string;
     reportBundleMaxBytes: number;
+    /** Free disk space of the build store below which uploads from outside are refused; 50 when left out. */
+    uploadMinFreeGb?: number;
     blobPutMaxBytes: number;
   };
   /** Tests that are not about the input check (#4531) put this in its place; main.ts never does. */

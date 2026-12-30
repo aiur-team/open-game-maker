@@ -2,16 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   CatalogueIcon,
   GlassBackgroundPreview,
+  GlassBoardButton,
+  GlassBoardDots,
   GlassButton,
   GlassLogoPreview,
-  GlassOrb,
   GlassPinnedNav,
   GlassSegmented,
-  GlassStepDots,
 } from '../../components/glass';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { useSession } from '../../lib/api/session';
 import { ImageChat } from './ImageChat';
+import { BoardBackIcon } from './NewGameFrame';
 import type { NewGameImages } from './new-game-images';
 import './logo-step.css';
 
@@ -84,19 +85,21 @@ export function LogoStep({
   );
 
   return (
-    <section className="new-logo-step">
+    <section className="new-logo-step cat rim">
       <GlowBackdrop presentation="canvas" />
       <GlassPinnedNav className="new-logo-head" data-part="logo-head">
-        <GlassOrb className="new-logo-back" size="sm" aria-label="Back" onClick={onBack}>
-          <CatalogueIcon name="logoBack" size={20} />
-        </GlassOrb>
+        <GlassBoardButton className="gb round" aria-label="Back" onClick={onBack}>
+          <BoardBackIcon />
+        </GlassBoardButton>
         <div className="new-logo-heading">
           <h1>{tab === 'logo' ? 'Logo' : 'Background'}</h1>
-          <GlassStepDots step={step} total={total} />
+          <GlassBoardDots step={step} total={total} />
         </div>
       </GlassPinnedNav>
       <div className="new-logo-tabs">
         <GlassSegmented
+          className="lg-seg"
+          rim="glass"
           label="Logo or background"
           value={tab}
           options={tabs}

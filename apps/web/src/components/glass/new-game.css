@@ -16,24 +16,6 @@
   width: 22px;
   background: var(--ogm-role-working);
 }
-.new-dots[data-appearance='new-game'] {
-  gap: 8px;
-}
-.new-dots[data-appearance='new-game'] i {
-  width: var(--ogm-step-dot-size, 18px);
-  height: var(--ogm-step-dot-size, 18px);
-  border: 2px solid var(--rule);
-  border-radius: 50%;
-  background: transparent;
-}
-.new-dots[data-appearance='new-game'] i[data-state='done'] {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-.new-dots[data-appearance='new-game'] i[data-state='current'] {
-  background: var(--yellow-b);
-  border-color: var(--yellow-b);
-}
 
 .new-font-preview {
   position: relative;

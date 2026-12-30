@@ -22,6 +22,11 @@ export type WorkFacts = {
   pr?: { number: number; merged: boolean; mergedAt?: string };
   /** The ticket's title now; the worker of a bug report shortens it first (#4106). */
   title?: string;
+  /**
+   * Which opening of the ticket this is, counted as in a receipt: 1 until its first reopening. Absent when the tracker
+   * did not say, or said something that does not fit `state`.
+   */
+  generation?: number;
   updatedAt: string;
 };
 

@@ -23,6 +23,7 @@ import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { uploadKey } from '../uploads/store.js';
 import { hasPendingOperatorRelease } from './publish.js';
 import { checkRebindAccess } from './repo-access.js';
 
@@ -101,7 +102,16 @@ function requireQuiescent(db: Db, gameId: string): void {
     .select({ id: schema.builds.id })
     .from(schema.builds)
     .where(and(eq(schema.builds.gameId, gameId), eq(schema.builds.status, 'building')))
-    .get();
+    .all()
+    /* An upload that waits for its release is on no branch; its commit is looked up again before it goes out. */
+    .find(
+      ({ id }) =>
+        !db
+          .select()
+          .from(schema.appMeta)
+          .where(eq(schema.appMeta.key, uploadKey(id)))
+          .get(),
+    );
   if (activeJob || draft || build || hasPendingOperatorRelease(db, eq(schema.games.id, gameId)))
     throw new HttpError(409, 'rebind_game_busy');
 }
