@@ -206,7 +206,7 @@ export async function issueGrant(
     return issueOperatorGrant(deps, gameId, buildId, headers.get('x-ogm-internal') ?? '', PREVIEW_TTL_MS);
   const auth = authContextFor(deps)?.auth;
   if (auth) {
-    const session = await auth.api.getSession({ headers });
+    const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
     if (!session || session.user.id !== userId) throw new HttpError(404, 'artifact_grant_session');
     return issueSessionGrant(deps, session.session.id, userId, gameId, buildId, kind ?? 'owner', snapshotId);
   }
