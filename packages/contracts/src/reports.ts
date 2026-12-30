@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 
 /** A report frame stays below the bridge message limit, including its envelope. */
 export const REPORT_CAPTURE_MAX_CHARS = 3_145_728;
@@ -23,7 +23,7 @@ export const ReportError = z.object({
   frames: z.array(ReportFrame).max(50),
 });
 const reportFields = z.object({
-  gameId: Id,
+  gameId: GameId,
   liveTicket: z
     .string()
     .regex(/^[1-9]\d{0,15}$/u)
@@ -144,7 +144,7 @@ export const TriageResult = z
 export const TriageClaim = z
   .strictObject({
     reportId: Id,
-    gameId: Id,
+    gameId: GameId,
     releaseId: Id.optional(),
     buildHash: z.string().regex(/^[A-Za-z0-9:_-]{1,200}$/),
     route: z.enum(['game_repair', 'editor_hint']),
