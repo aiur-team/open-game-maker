@@ -1,15 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassMenuItem } from '../../components/glass';
+import { useAgents } from '../../lib/api/agents';
 import { useCapability } from '../../lib/api/capability';
 import { realRole } from '../../lib/api/view-as';
+import { AccessKeyDialog } from './AccessKeyDialog';
+import { CopyText } from './CopyText';
 
 /** What a person gives an agent of their own. Without a public site the page is read from this app. */
 export function externalAgentSentence(siteOrigin: string | undefined, appOrigin: string): string {
   const page = siteOrigin ? `${siteOrigin}/agent` : `${appOrigin}/agent.md`;
   return `Read ${page} and build a game with me on ${new URL(appOrigin).host}.`;
 }
+
+/** One paste is enough for an agent to start: the same sentence, and the key with the command that stores it. */
+export const withAccessKey = (sentence: string, key: string) =>
+  `${sentence} Sign in with gm login --key and this access key: ${key}`;
 
 /** For makers and admins, whether or not an agent is signed in. */
 export function SettingsExternalAgents() {
@@ -31,22 +38,10 @@ export function SettingsExternalAgents() {
 }
 
 function ExternalAgentDialog({ onClose }: { onClose(): void }) {
-  const [copied, setCopied] = useState(false);
-  const sentenceRef = useRef<HTMLParagraphElement>(null);
+  const { agents } = useAgents();
+  const [withKey, setWithKey] = useState(false);
   const sentence = externalAgentSentence(import.meta.env.VITE_SITE_ORIGIN, window.location.origin);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  /** Without the clipboard the sentence is selected, ready to copy by hand. */
-  const select = () => {
-    if (sentenceRef.current) window.getSelection()?.selectAllChildren(sentenceRef.current);
-  };
-  const copy = () => {
-    if (!navigator.clipboard) return select();
-    navigator.clipboard.writeText(sentence).then(() => setCopied(true), select);
-  };
+  if (withKey) return <AccessKeyDialog textFor={(key) => withAccessKey(sentence, key)} onClose={onClose} />;
   return (
     <GlassDialog
       className="settings-device-confirm"
@@ -55,10 +50,13 @@ function ExternalAgentDialog({ onClose }: { onClose(): void }) {
       closeOnBackdrop
       onClose={onClose}
     >
-      <p ref={sentenceRef}>{sentence}</p>
-      <div className="settings-device-actions">
-        <GlassButton onClick={copy}>{copied ? 'Copied' : 'Copy'}</GlassButton>
-      </div>
+      <CopyText text={sentence}>
+        {agents.data?.available && (
+          <GlassButton tone="ghost" onClick={() => setWithKey(true)}>
+            Copy with key
+          </GlassButton>
+        )}
+      </CopyText>
     </GlassDialog>
   );
 }

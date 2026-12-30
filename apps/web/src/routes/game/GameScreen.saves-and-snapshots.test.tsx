@@ -188,7 +188,7 @@ it.each([undefined, '12345'])(
 
 it('omits the moment sharing action for binary save builds', async () => {
   mockPublishedBuild();
-  editorApi.getOptionalSaves.mockResolvedValueOnce({ available: true, value: { slots: [] } });
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
   renderGame();
   await readyPlayFrame(
     undefined,

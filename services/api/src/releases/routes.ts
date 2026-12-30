@@ -40,6 +40,7 @@ import { musicAdded } from './music-added.js';
 import { proofOf } from '../input-checks/gate.js';
 import { isInstanceOwner } from '../input-checks/owner.js';
 import { askInputCheck } from '../input-checks/run.js';
+import { openUpload } from '../uploads/open.js';
 import { listCheckRecords } from '../builds/check-records.js';
 
 export const prefix = '/';
@@ -268,10 +269,12 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/api/v1/games/:gameId/publish', async (c) => {
     const principal = requirePublisher(c, c.req.param('gameId'));
-    const { buildId, rev, liveReleaseId, changelog } = await parseBody(c, publishBody);
+    const { buildId, liveReleaseId, changelog, ...body } = await parseBody(c, publishBody);
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     return releaseAction(c, async () => {
+      const shown = { rev: body.rev, liveReleaseId };
+      const rev = (await openUpload(deps, runtime(c), gameId, buildId, shown)) ?? body.rev;
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);

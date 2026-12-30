@@ -3827,6 +3827,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "maxTexture": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "additionalProperties": {}

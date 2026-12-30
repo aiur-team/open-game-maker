@@ -237,6 +237,15 @@
 .settings-device-confirm > p {
   overflow-wrap: anywhere;
 }
+.settings-device-confirm > p + p {
+  margin-top: 0;
+}
+.settings-device-confirm > :is(form, .chat-signin) {
+  margin-top: 16px;
+}
+.settings-device-confirm > form > p {
+  margin: 0;
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;

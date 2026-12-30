@@ -224,6 +224,8 @@ export const assetBudgetsSchema = z.looseObject({
         .looseObject({
           mobile: z.number().nonnegative().nullish(),
           desktop: z.number().nonnegative().nullish(),
+          /** Longest texture side in px, for a picture that needs it, such as a board map. */
+          maxTexture: z.number().positive().nullish(),
         })
         .nullable(),
     )

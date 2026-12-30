@@ -17,6 +17,8 @@ export type ManifestAssetEntry = {
   lod?: Partial<Record<Tier, string[]>>;
   license: LicenseEntry;
   meta?: AssetMetadata;
+  /** Built from a stand-in, because this machine may not have the original. Such a build is never published. */
+  standIn?: true;
 };
 
 export type BuiltFileInfo = {
@@ -57,6 +59,8 @@ export type BuildItem = {
   meta?: AssetMetadata;
   facts?: GltfFacts;
   sourceHash?: string;
+  /** `source` is a stand-in that `gm assets use` made. */
+  standIn?: true;
 };
 
 export type CacheIdentity = { sourceHash: string; key: string };
@@ -109,5 +113,6 @@ export function manifestAsset(
     ...extra,
     license: licenseFor(item.entry),
     ...(item.meta === undefined ? {} : { meta: item.meta }),
+    ...(item.standIn ? { standIn: true } : {}),
   };
 }

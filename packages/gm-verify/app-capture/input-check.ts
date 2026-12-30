@@ -63,10 +63,18 @@ if (!out || !planJson) throw new Error('missing input check arguments');
 const {
   dist,
   software,
+  sandbox,
   only,
   reachMs = 4 * 60_000,
   caseMs = CASE_MS,
-} = JSON.parse(planJson) as { dist: string; software: boolean; only?: string[]; reachMs?: number; caseMs?: number };
+} = JSON.parse(planJson) as {
+  dist: string;
+  software: boolean;
+  sandbox?: boolean;
+  only?: string[];
+  reachMs?: number;
+  caseMs?: number;
+};
 const buildJson = (name: string): unknown => JSON.parse(readFileSync(resolve(dist, name), 'utf8'));
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 const screenshotTimeout = software ? 30_000 : 15_000;
@@ -403,7 +411,7 @@ async function playThrough(
 }
 
 async function playCase(item: InputCase, server: { url: string }, plan: InputPlan, end: number): Promise<InputResult> {
-  const started = await (item.browser === 'webkit' ? launchWebkit() : launch(software, true)).catch(
+  const started = await (item.browser === 'webkit' ? launchWebkit() : launch(software, true, true, [], sandbox)).catch(
     (error: unknown) => error as Error,
   );
   if (started instanceof Error)

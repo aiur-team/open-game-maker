@@ -4,6 +4,9 @@ import type { AssetManifest, CachePlan, Tier } from '@ogm/contracts';
 import { budgetReport } from './budget.js';
 import type { BuiltFileInfo } from './types.js';
 
+/** The largest side a game may allow a lazy group; the Android profile's own texture limit. */
+const MAX_LAZY_TEXTURE = 2_048;
+
 export async function assetBudgetReports(
   cwd: string,
   tiers: Tier[],
@@ -11,7 +14,7 @@ export async function assetBudgetReports(
   cachePlan: CachePlan,
   details: Record<string, BuiltFileInfo>,
 ) {
-  let lazyBudgets: Record<string, { mobile?: number; desktop?: number }> = {};
+  let lazyBudgets: Record<string, { mobile?: number; desktop?: number; maxTexture?: number }> = {};
   try {
     const game = JSON.parse(await readFile(join(cwd, 'gm.manifest.json'), 'utf8')) as {
       assetBudgets?: { lazy?: typeof lazyBudgets };
@@ -51,7 +54,12 @@ export async function assetBudgetReports(
           throw new Error(
             `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
           );
-        const report = budgetReport(manifest, details, tier, phase, limit, cachePlan);
+        const texture = phase === 'boot' ? undefined : (configured?.maxTexture ?? undefined);
+        if (texture !== undefined && !(texture > 0 && texture <= MAX_LAZY_TEXTURE))
+          throw new Error(
+            `Invalid gm.manifest.json assetBudgets.lazy.${group} maxTexture (maximum ${MAX_LAZY_TEXTURE} px)`,
+          );
+        const report = budgetReport(manifest, details, tier, phase, limit, cachePlan, texture);
         if (phase === 'boot') return report;
         const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
         return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };

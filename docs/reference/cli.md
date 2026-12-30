@@ -16,7 +16,7 @@ installs the skills and prints the next steps. `gm help` lists what such a devel
 ## Sign in to an app
 
 ```text
-gm login [--app <address>] [--wait] [--for-cloud]
+gm login [--app <address>] [--wait] [--for-cloud] [--key]
 gm whoami [--json]
 gm logout
 ```
@@ -26,7 +26,10 @@ every agent of that user on the computer, with exactly the person's rights. The 
 (`security` on macOS, `secret-tool` on Linux) or, without one, in `~/.config/ogm/agent/credential.json`, which only the user
 can read. Each use renews it. `gm login --for-cloud` makes a separate one, shown once and not kept: store it in the cloud
 service as the secret `OGM_AGENT_TOKEN`, with the address of the app as `OGM_APP_ORIGIN`. Where these are set, they win over
-the computer's own sign-in. The person ends either in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
+the computer's own sign-in. `gm login --key` stores an access key that the person made in the app, in Settings > Agents or
+External agent support, instead of showing a link: it reads the key from standard input, or asks for it without showing it,
+and takes none as an argument. It is the same credential, starts with `oga1.`, and also works as `OGM_AGENT_TOKEN`. A sign-in
+that works already is kept. The person ends each of these in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
 
 These commands never use a studio's internal token, and the studio's commands never use this sign-in.
 
@@ -353,6 +356,8 @@ those made before `unlink`. A change that needs another dependency has to be mer
 
 ## Publish a game
 
+On the host of a studio. From any other machine see [below](#from-your-own-machine).
+
 ```text
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
@@ -391,6 +396,35 @@ build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&
 The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
 file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
 reports its deadline directly.
+
+### From your own machine
+
+```text
+gm publish <slug> [--checkout <game folder>] [--dry-run]
+gm publish <slug> --build <id> [--dry-run]
+gm versions <slug>
+gm rollback <slug> <version>
+```
+
+Signed in with `gm login`, and without a studio's internal token, `gm publish` builds the game in this folder and uploads
+the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
+
+1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
+   of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
+   times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
+   of the app can have a lower limit; Cloudflare's is 100 MB. While the app's disk is nearly full it takes no upload.
+3. The upload gets a build id and a preview that only the game's editors can open. It is no version yet. An upload that
+   broke off can be run again; a new one takes the place of your last one that was not released.
+4. The app checks the licences of the listed assets, then plays the files with touch, mouse, keyboard and controller in
+   browsers that reach nothing but the game. No result sent by an agent counts.
+5. `--build <id>` says where it is. A refusal (exit 1) names the check and saves its picture under `.gm/`. Exit 75 means
+   that the app is still at work; run it again later. Once it passed, the same command releases it, for whoever may publish
+   the game. Its commit has to be on the game's `main` and hold the commit of the newest build: after a squash merge, build
+   `main` and upload that.
+6. What nobody releases within 14 days is deleted, and a refused build's files at once.
+
+`gm versions` lists what players got, newest first; `gm rollback` gives them one of those again.
 
 ## Promote a game version to prod
 
@@ -1430,6 +1464,12 @@ the `--offset` shown on stderr when the catalogue has another page. With `--json
 per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
 that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
+On a machine without a library, `gm assets search`, `sheet`, `info` and `use` ask the app that it is signed in at
+([`gm login`](#sign-in-to-an-app)), with the results and rights that user has in the app. The game's family, scope and
+allowlist apply as usual. Filters that need the whole card (`--mood`, `--set`, `--pov`, `--rig-id`, `--same-rig-as`,
+`--include-draft`, `--generated`, `--tier`, `--directions`, `--collection`) are refused there. `gm assets info` ends each
+row with `original` or `stand-in`: what `gm assets use` would get on this machine.
+
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
 `--directions <count>` keeps only directional sprites whose card records exactly that many facings, so "orc that can
@@ -1523,6 +1563,20 @@ absent fields from the asset or collection card. Explicit blank or invalid manif
 licence must agree with the card. Every accepted entry copies the combined metadata into the lock and regenerates
 `CREDITS.md`; incomplete combined metadata is refused. `gm check assets` rejects older or hand-edited entries that omit
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
+Without a library on the machine, the app writes the same lock entry, and `gm assets use` keeps the files outside the
+game, in `$XDG_CACHE_HOME/ogm/library` or `~/.cache/ogm/library`. The instance's **original files** setting decides which
+files come: with `members` every original, with `licence` only those whose licence lets them be passed on. For the others it
+makes a stand-in: the preview, marked in magenta, as a picture of the same size and frames, as a box with the bounds, joint
+names and clips of the model, or as a quiet sound of the same length. The places of the joints in the box are a guess, as
+the card has only their names. An asset with no measured size and a font have no stand-in, and are refused. Each finished
+download is checked against the lock and kept, so the command can be run again after a connection broke off; the game's
+lock changes only when everything is there.
+
+`gm build assets` builds with stand-ins, names each one, and marks it with `standIn` in `public/assets/manifest.json`.
+`gm check assets --publish` refuses such a game, from its source and as a finished build (`--artifact`), and says what to
+choose: another asset, or `members` and then `gm assets use <id>` again. Remove `public/a` before the build that follows,
+since a build leaves older files there.
+
 Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
 PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
 policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.

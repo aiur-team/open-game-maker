@@ -147,7 +147,7 @@ const LOCK_FIELDS = 'phase id sha256 path source files license rights credit met
 const RIGHTS_FIELDS = 'uses audience redistribution attribution'.split(' ');
 // The lock is committed, so no string in it names a host path, carries a signed or credentialed URL, or is a token.
 const PRIVATE_VALUE =
-  /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|PRIVATE KEY/i;
+  /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|oga1\.agt_|PRIVATE KEY/i;
 export const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');

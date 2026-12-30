@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
@@ -29,6 +29,8 @@ export async function fakeApp() {
     secrets: [] as string[],
     /** What a signed-in agent is told on other routes, by method and path. */
     answers: {} as Record<string, [status: number, body?: unknown]>,
+    /** Routes that answer with something else than JSON, or that break off. */
+    raw: {} as Record<string, (response: ServerResponse) => void>,
     /** What was sent to those routes. */
     sent: [] as { line: string; type?: string; bytes: Buffer }[],
     requests: [] as { line: string; authorization?: string; internal?: string; body?: unknown }[],
@@ -99,6 +101,7 @@ export async function fakeApp() {
             games: [{ id: 'g1', slug: 'star-garden', title: 'Star Garden', abilities: ['play', 'edit'] }],
           }),
         );
+      if (state.raw[line]) return state.raw[line](response);
       const answer = state.answers[line];
       if (answer) {
         state.sent.push({ line, type: request.headers['content-type'], bytes });

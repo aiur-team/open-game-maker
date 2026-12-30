@@ -31,6 +31,15 @@ whenever another pack has the kind. For a variety lineup of one kind across the 
 `gm assets sheet <ids...> --collections --type <kind> --out <file>` (one numbered image per pack, up to 120 ids).
 A scene's palette is several kinds per category from more than one pack, not the first pack's first ten.
 
+## On a machine without the library
+
+`gm assets search`, `sheet`, `info` and `use` then ask the app the machine is signed in at (`gm login`), with that person's
+rights. `use` downloads the original when the app allows it; `gm assets info <id>` ends with `original` or `stand-in`
+to say so before. A **stand-in** is the preview, marked in magenta, with the original's size, frames and anchors: fine to
+build and play with here, but a game that still has one cannot be published. Prefer assets that may be passed on
+(`--rights cc0`). When the creator wants a restricted one, tell them the choice: another asset, or an administrator of the
+app opens the original files to members, after which `gm assets use <id>` gets it.
+
 ## Check the pack before making a piece
 
 [Inventory the pack and its siblings](../gm-asset-variants/references/pack-matching.md#check-the-pack-before-making-a-piece).

@@ -1,13 +1,10 @@
 import { join } from 'node:path';
 
-import { buildPackIndex, packOf } from '@ogm/asset-cards';
-import type { AssetsLock, Tier } from '@ogm/contracts';
+import type { Tier } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { assetGamePaths } from '../../asset-game-paths.js';
-import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
-import { entrySource } from '../../resolve.js';
 import { command as checkAssetsCommand } from '../check/assets.js';
 import { legacyViolations, printReports } from './assets/print-reports.js';
 import { buildAudio } from './assets/audio.js';
@@ -26,6 +23,7 @@ import { buildFont } from './assets/font.js';
 import { buildImage } from './assets/image.js';
 import { buildKit } from './assets/kit.js';
 import { assembleManifest, writeManifest } from './assets/manifest.js';
+import { buildLocations, warnOfStandIns } from './assets/locations.js';
 import { buildModel } from './assets/model.js';
 import { parseBudget, parseTiers } from './assets/options.js';
 import { assetBudgetReports } from './assets/budget-reports.js';
@@ -54,11 +52,6 @@ async function runAssetCheck(ctx: Parameters<GmCommand['run']>[0]): Promise<numb
     errors.forEach(ctx.err);
   }
   return code;
-}
-
-async function libraryCollections(ctx: Parameters<GmCommand['run']>[0], lock: AssetsLock) {
-  const packs = lock.assets.filter((entry) => entrySource(entry) === 'library').map((entry) => packOf(entry.id) ?? '');
-  return packs.length ? (await buildPackIndex(requireAssetsRoot(ctx), packs)).collections : {};
 }
 
 function reportBuildFailures(
@@ -134,16 +127,11 @@ export const command: GmCommand = {
     const checkCode = await runAssetCheck(ctx);
     if (checkCode !== EXIT.ok) return checkCode;
 
-    const collections = await libraryCollections(ctx, lock);
+    const locations = await buildLocations(ctx, files, lock);
     const env = ctx.env ?? {};
     const cacheDir = useCache ? await assetCacheDir(ctx.cwd, env, ctx.home) : null;
-    const planned = await planBuild(
-      lock,
-      tiers,
-      cacheDir,
-      { cwd: files, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot, collections },
-      { lod: flags.lod === true },
-    );
+    const planned = await planBuild(lock, tiers, cacheDir, locations, { lod: flags.lod === true });
+    warnOfStandIns(ctx, planned.jobs);
     const failures: BuildFailure[] = [...planned.failures];
     if (strict && failures.length > 0) {
       reportBuildFailures(ctx, { tiers, failures: failures.slice(0, 1), strict });

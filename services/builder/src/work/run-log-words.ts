@@ -11,6 +11,7 @@ const HIDDEN = '[hidden]';
 const TOKENS: RegExp[] = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})/g,
+  /\boga1\.agt_[0-9A-Z]{26}(?:\.[A-Za-z0-9_-]+)?/g,
   /\bsk-[A-Za-z0-9_-]{16,}/g,
   /\bxox[abposr]-[A-Za-z0-9-]{8,}/g,
   /\bA(?:KIA|SIA)[0-9A-Z]{16}\b/g,

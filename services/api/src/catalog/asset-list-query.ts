@@ -39,6 +39,11 @@ export function parseAssetListQuery(request: HonoRequest) {
     return { error: 'invalid_editor_kind' } as const;
   if (editorRig !== undefined && (!editorKind || editorRig.length > 200))
     return { error: 'invalid_editor_rig' } as const;
+  // The game that an agent searches for on another machine: its style family, compatibility sets and packs (#4694).
+  const gameFamily = request.query('gameFamily');
+  const [gameSets, gamePacks] = (['gameSet', 'gamePack'] as const).map((key) => request.queries(key) ?? []);
+  if ([gameSets, gamePacks].some((values) => values.length > 100) || (gameFamily?.length ?? 0) > 100)
+    return { error: 'invalid_filter' } as const;
   const query: CatalogQuery = {
     words,
     kinds: kinds.length ? (kinds as CatalogKind[]) : undefined,
@@ -53,6 +58,9 @@ export function parseAssetListQuery(request: HonoRequest) {
     editorKind: editorKind as CatalogQuery['editorKind'],
     editorRig: editorRig || undefined,
     modelRig,
+    gameFamily: gameFamily || undefined,
+    gameSets: gameSets.length ? gameSets : undefined,
+    gamePacks: gamePacks.length ? gamePacks : undefined,
   };
   return { query, limit, view, editorKind };
 }

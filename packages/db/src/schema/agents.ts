@@ -38,6 +38,10 @@ export const agents = sqliteTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     clientName: text('client_name').notNull(),
     machineName: text('machine_name').notNull(),
+    /** How it came to be: approved through a link, or an access key that its person made. Never what it calls itself. */
+    kind: text('kind', { enum: ['sign-in', 'key'] })
+      .notNull()
+      .default('sign-in'),
     tokenHash: text('token_hash').notNull(),
     sessionId: text('session_id').references(() => session.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),

@@ -19,9 +19,11 @@ import {
   assertImportedSaveCompatible,
   assertRecoverableSave,
   boundedRead,
+  fetched,
   IMPORTED_SAVE_READ_TIMEOUT_MS,
   listImportedSaveSlots,
   olderFormatRevision,
+  ONLY_COPY_TIMEOUT_MS,
   readCloudRevision,
   readImportedCloudRevision,
   saveOrder,
@@ -218,8 +220,10 @@ export class PlayerSaves {
     this.releaseId = releaseId;
   }
 
-  async cloudList(query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
-    const result = await boundedRead((signal) => getOptionalSaves(this.scope.gameId, query, this.scope.userId, signal));
+  async cloudList(query?: SaveListQuery, limitMs?: number): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
+    const { gameId, userId } = this.scope;
+    const list = (signal: AbortSignal) => getOptionalSaves(gameId, query, userId, signal, undefined, limitMs);
+    const result = await boundedRead(list, limitMs);
     if (result.available)
       for (const slot of result.value.slots)
         this.cloudHeads.set(slot.slotId, Math.max(this.cloudHeads.get(slot.slotId) ?? 0, slot.headRevision));
@@ -282,20 +286,15 @@ export class PlayerSaves {
     if (local && local.state !== 'cached') save = local.save;
     else {
       try {
-        const result = await boundedRead(
-          (signal) =>
-            getSaveWithRevision(
-              this.scope.gameId,
-              slotId,
-              this.scope.userId,
-              this.scope.branch,
-              signal,
-              requestedRevision,
-              this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
-            ),
-          // Imported save bodies can be much larger than JSON saves and slot metadata.
-          this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
-        );
+        const { gameId, userId, branch } = this.scope;
+        // Imported save bodies can be much larger than JSON saves and slot metadata.
+        const imported = this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined;
+        const patient = !local && !historical;
+        const limitMs = imported ?? (patient ? ONLY_COPY_TIMEOUT_MS : undefined);
+        const get = (signal: AbortSignal) =>
+          getSaveWithRevision(gameId, slotId, userId, branch, signal, requestedRevision, limitMs);
+        const ask = () => boundedRead(get, limitMs);
+        const result = await fetched(ask(), patient ? ask : undefined);
         save = result.save;
         revision = result.revision;
         cloudFetched = true;
