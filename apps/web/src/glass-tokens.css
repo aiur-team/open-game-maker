@@ -113,7 +113,6 @@
     transparent 92%
   );
   --ogm-component-row-fill: var(--ogm-glass-card-fill);
-  --ogm-component-window-fill: #1c1b28;
   --ogm-component-row-edge: rgba(242, 234, 214, 0.08);
   --ogm-component-save-shot-mask: linear-gradient(90deg, #000 0 34%, rgba(0, 0, 0, 0.5) 66%, transparent);
   --ogm-component-save-shot-top-mask: linear-gradient(180deg, #000 50%, transparent);

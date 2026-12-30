@@ -26,7 +26,7 @@
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .mf.mf-panel:is(:has(.mf-versions), .mf-versions-window) {
-  background: var(--ogm-component-window-fill);
+  background: var(--canvas-window-fill);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
