@@ -118,6 +118,7 @@ export function GameToolTiles({
 
 export const toolLabel = (tool: ToolName) => TOOLS[tool].label;
 
+/* Edit is not offered until an editor's changes go into their own version (#4912); whoever has it still shows it. */
 const ACCESS = [
   { value: 'hide', label: 'Hide' },
   { value: 'play', label: 'Play' },
@@ -229,10 +230,7 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
                 variant="flat"
                 value={user.access}
                 disabled={pending}
-                options={ACCESS.map((option) => ({
-                  ...option,
-                  disabled: option.value === 'edit' && user.role === 'player',
-                }))}
+                options={ACCESS.filter(({ value }) => value !== 'edit' || user.access === 'edit')}
                 onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
               />
             </div>

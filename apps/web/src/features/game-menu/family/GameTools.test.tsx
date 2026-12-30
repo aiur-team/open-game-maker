@@ -253,20 +253,17 @@ it('groups game access by owner, users and invites while keeping the access cont
     within(maker)
       .getAllByRole('button')
       .map(({ textContent }) => textContent),
-  ).toEqual(['Hide', 'Play', 'Edit']);
+  ).toEqual(['Hide', 'Play']);
   expect(maker).toHaveAttribute('data-tone', 'info');
   expect(within(members).getByText('Maker')).toBeVisible();
   expect(within(screen.getByRole('list', { name: 'Owner' })).queryByRole('group')).toBeNull();
   const invited = screen.getByRole('list', { name: 'Invited' });
   expect(within(invited).getByRole('group', { name: 'invite@example.test access' })).toBeVisible();
-  expect(
-    within(within(members).getByRole('group', { name: 'Player access' })).getByRole('button', { name: 'Edit' }),
-  ).toBeDisabled();
-  fireEvent.click(within(maker).getByRole('button', { name: 'Edit' }));
+  fireEvent.click(within(maker).getByRole('button', { name: 'Hide' }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
       '/api/v1/games/g1/access/maker%40example.test',
-      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ access: 'edit' }) }),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ access: 'hide' }) }),
     ),
   );
 });
