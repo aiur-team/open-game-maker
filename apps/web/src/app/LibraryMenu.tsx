@@ -70,6 +70,8 @@ export function LibraryMenu({
       {...sheet}
       role={dialog ? 'dialog' : undefined}
       aria-label={dialog ? 'Menu' : undefined}
+      /* The d-pad stays in the open menu instead of jumping to the page behind it. */
+      data-controller-focus-scope={dialog || undefined}
       className="studio-menu-sheet studio-library-sheet"
       onKeyDown={activateGlassOnEnter}
     >

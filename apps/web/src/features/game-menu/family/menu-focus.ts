@@ -15,7 +15,7 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
 
-  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href], ${tab ? 'input' : 'input[type="range"]'}:not(:disabled)`;
+  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href], ${tab ? 'input:not(:disabled), select:not(:disabled), textarea' : 'input[type="range"]'}:not(:disabled)`;
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
   // Up and down go from row to row. A control beside another one is part of its row.
   const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';

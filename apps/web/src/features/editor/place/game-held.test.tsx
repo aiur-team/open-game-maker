@@ -38,7 +38,7 @@ async function carry() {
   const finger = pointer(screen.getByRole('button', { name: 'Scout' }));
   finger.down(60, 700);
   await wait(450);
-  finger.move(200, 283);
+  finger.move(219, 284);
   await wait(50);
   return finger;
 }
