@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ForksTool } from './ForksTool';
-import { playerForks, type Forks } from './forks-types';
+import { playerForks, type Forks, type OfferableVersion } from './forks-types';
 
 const account = vi.hoisted(() => ({ userId: 'owner', sessionId: 'session-owner' }));
 vi.mock('../../../lib/api/session', () => ({
@@ -84,14 +84,14 @@ function setup(
   quote: unknown = estimate,
   take?: Promise<Response>,
   decline?: Promise<Response>,
+  version: OfferableVersion = { id: 'b1', name: 'main', fromRev: 1, blocked: null },
 ) {
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/forks')) return forkResponse(response);
     if (url.endsWith('/budget/estimate')) return Response.json(typeof quote === 'function' ? quote() : quote);
     if (url.endsWith('/take') && take) return take;
     if (url.endsWith('/decline') && decline) return decline;
-    if (url.endsWith('/branches'))
-      return Response.json({ branches: [{ id: 'b1', name: 'main', status: 'active', headRev: 3 }] });
+    if (url.endsWith('/offerable')) return Response.json({ versions: [version] });
     if (url.endsWith('/offers')) return Response.json({ ...data.offers[0], leftOut });
     return Response.json({});
   });
@@ -351,4 +351,33 @@ it('names what an offer leaves out to the maker who sent it', async () => {
   setup({ ...data, canOffer: true, forkedFrom: { id: 'g0', title: 'Castle' }, forks: [], offers: [] });
   fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
   expect(await screen.findByRole('status')).toHaveTextContent('Not included: scene Harbour, asset choices');
+});
+
+const copy: Forks = { ...data, canOffer: true, forkedFrom: { id: 'g0', title: 'Castle' }, forks: [], offers: [] };
+
+it('tells a copy’s maker before sending why it can’t be offered', async () => {
+  setup(copy, undefined, undefined, undefined, { id: 'b1', name: 'main', fromRev: 4, blocked: 'new_build' });
+  expect(await screen.findByRole('button', { name: /All my changes/ })).toBeDisabled();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'This copy has a new build, so its changes can’t be offered yet. Changes you make from now on can.',
+  );
+});
+
+it('offers what was changed since the last build', async () => {
+  const { fetcher } = setup(copy, undefined, undefined, undefined, {
+    ...{ id: 'b1', name: 'main', fromRev: 4, blocked: null },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /My changes since the last build/ }));
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringMatching(/\/offers$/),
+      expect.objectContaining({ body: JSON.stringify({ branchId: 'b1', fromRev: 4 }) }),
+    ),
+  );
+});
+
+it('does not tell the maker of a copy that there are no forks', async () => {
+  setup(copy);
+  expect(await screen.findByRole('heading', { name: 'Fork of Castle' })).toBeVisible();
+  expect(screen.queryByText(/No forks/)).toBeNull();
 });

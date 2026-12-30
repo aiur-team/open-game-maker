@@ -13,12 +13,14 @@ const LeftOutSchema = z.object({
     z.discriminatedUnion('kind', [
       z.object({ kind: z.enum(['scene', 'preset', 'fight']), name: z.string() }),
       z.object({ kind: z.literal('assets') }),
+      /** Design changes made before the offered ones. */
+      z.object({ kind: z.literal('earlier') }),
     ]),
   ),
   /** False when not everything could be looked at, so there may be more than `changes` names. */
   checked: z.boolean(),
 });
-/** What a copy's maker changed that an offer doesn't carry: it takes the design, nothing else (#4912). */
+/** What a copy's maker changed that an offer doesn't carry: it takes a range of the design's changes, nothing else (#4912). */
 export type LeftOut = z.infer<typeof LeftOutSchema>;
 
 const decided = ({ name, fields, inPool, deleted }: SceneSettings) =>
@@ -85,9 +87,10 @@ export async function hasAssetChoices(runtime: ReleaseRuntime, copy: GameRow): P
   }
 }
 
-export function leftOutOf(db: Db, copy: GameRow, assetChoices: boolean | undefined): string {
+export function leftOutOf(db: Db, copy: GameRow, assetChoices: boolean | undefined, earlier: boolean): string {
   const leftOut: LeftOut = {
     changes: [
+      ...(earlier ? [{ kind: 'earlier' as const }] : []),
       ...changedScenes(db, copy),
       ...savedByName(db, copy),
       ...(assetChoices ? [{ kind: 'assets' as const }] : []),

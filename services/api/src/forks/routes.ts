@@ -12,6 +12,7 @@ import { RightsCheckUnavailable } from '../releases/rights.js';
 import { BranchNotFound } from '../design/store.js';
 import { CapActive } from '../branches/service.js';
 import { MergeBuildMissing } from '../branches/merge.js';
+import { offerableVersions } from './offer-range.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
 import { forkableCards } from './forkable-cards.js';
@@ -64,6 +65,16 @@ const routes = new Hono<ApiBindings>()
     const result = listForks(deps, gameId, actor);
     const offers = pendingOffers(deps, gameId, actor);
     return c.json({ ...result, ...forkTree(deps, gameId, actor, result.forks, offers), offers });
+  })
+  .get('/games/:gameId/offerable', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    try {
+      const versions = await offerableVersions(c.get('deps'), c.req.param('gameId'), actorFromPrincipal(principal));
+      return c.json({ versions });
+    } catch (error) {
+      return errorResponse(c, error);
+    }
   })
   .post('/games/:gameId/offers', async (c) => {
     const principal = requirePrincipal(c, ['user']);

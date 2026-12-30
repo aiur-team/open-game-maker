@@ -13,6 +13,7 @@ import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
 import {
   authorizedPlayerForks,
+  blockedText,
   forkNodes,
   leftOutText,
   normalizeForks,
@@ -20,9 +21,8 @@ import {
   publisherForks,
   type ForkOffer,
   type Forks,
+  type OfferableVersion,
 } from './forks-types';
-
-type Version = { id: string; name: string; status: string; headRev: number };
 
 const gamePath = (gameId: string) => `/g/${encodeURIComponent(gameId)}`;
 // The board's back chevron and background glows (ForksTree.dc.html lines 59-61).
@@ -122,15 +122,15 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     : undefined;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
-    queryFn: () => api<{ branches: Version[] }>(`/games/${encodeURIComponent(gameId)}/branches`),
+    queryFn: () => api<{ versions: OfferableVersion[] }>(`/games/${encodeURIComponent(gameId)}/offerable`),
     enabled: Boolean(userId && accessScope) && !player && data?.canOffer === true && viewAs !== 'player',
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
-  const offerable = (!player && data?.canOffer && !versions.isError ? (versions.data?.branches ?? []) : []).filter(
-    (branch) => branch.status === 'active' && branch.headRev > 0,
-  );
+  const offerable = !player && data?.canOffer && !versions.isError ? (versions.data?.versions ?? []) : [];
   const offer = useMutation({
-    mutationFn: (branchId: string) =>
-      api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId } }),
+    mutationFn: ({ id: branchId, fromRev }: OfferableVersion) =>
+      api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId, fromRev } }),
   });
   const [offered, setOffered] = useState<ReadonlyMap<string, ForkOffer>>(new Map());
   const review = useMutation({
@@ -218,6 +218,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             onSelect={(item) => setSelected(item.id)}
             onFork={data.forkReleaseId ? () => fork.mutate(data.forkReleaseId!) : undefined}
             forking={fork.isPending}
+            copyOf={data.forkedFrom?.title}
           />
         ) : null}
         {data && !selectedFork && data.forkedFrom ? (
@@ -245,18 +246,26 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
               <GlassMenuItem
                 key={version.id}
                 className="mf-act"
-                disabled={offer.isPending || offered.has(version.id)}
+                disabled={offer.isPending || offered.has(version.id) || version.blocked !== null}
                 onClick={() =>
-                  offer.mutate(version.id, {
+                  offer.mutate(version, {
                     onSuccess: (made) => setOffered((current) => new Map([...current, [version.id, made]])),
                   })
                 }
               >
                 <Icon name="send" />
                 <span className="mf-grow">
-                  {version.name === 'main' ? 'All my changes' : version.name}
+                  {version.name !== 'main'
+                    ? version.name
+                    : version.fromRev > 1 && !version.blocked
+                      ? 'My changes since the last build'
+                      : 'All my changes'}
                   <small className="mf-sub">
-                    {offered.has(version.id) ? 'Offered' : `Offer to ${data.forkedFrom!.title}`}
+                    {offered.has(version.id)
+                      ? 'Offered'
+                      : version.blocked
+                        ? 'Can’t be offered yet'
+                        : `Offer to ${data.forkedFrom!.title}`}
                   </small>
                 </span>
               </GlassMenuItem>
@@ -264,10 +273,12 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
           </div>
         ) : null}
         {offerable.map((version) => {
-          const leftOut = leftOutText(offered.get(version.id)?.leftOut);
-          return leftOut && !selectedFork ? (
+          const note = version.blocked
+            ? blockedText(version.blocked, data?.forkedFrom?.title ?? '')
+            : leftOutText(offered.get(version.id)?.leftOut);
+          return note && data?.forkedFrom && !selectedFork ? (
             <p key={version.id} className="mf-note" role="status">
-              {leftOut}
+              {offerable.length > 1 ? `${version.name}: ${note}` : note}
             </p>
           ) : null;
         })}

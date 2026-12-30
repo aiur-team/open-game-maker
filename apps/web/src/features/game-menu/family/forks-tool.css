@@ -443,7 +443,7 @@
   margin: 18px auto 0;
 }
 
-/* What an offer leaves out, under the row that sent it. */
-.fork-screen .mf-rows ~ .mf-note[role='status'] {
+/* What an offer leaves out or what stands in its way, under its row. */
+.fork-screen .mf-rows ~ .mf-note {
   margin-top: 10px;
 }
