@@ -190,7 +190,7 @@
 .new-asset-browser .asset-browser-selection-frame[data-bulk='false'] .asset-browser-selection {
   padding-inline: 13px;
   background: color-mix(in srgb, var(--ogm-ground-night-2) 72%, transparent);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+  box-shadow: 0 6px 18px color-mix(in srgb, black 30%, transparent);
 }
 .new-asset-browser .asset-browser-review-totals svg {
   stroke-width: 2.4;
