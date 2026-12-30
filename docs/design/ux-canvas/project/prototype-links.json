@@ -1021,15 +1021,13 @@
  "links": {
   "Main": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    }
   ],
   "TitleSound": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    },
    {
@@ -1039,8 +1037,7 @@
   ],
   "TitleSoundLandscape": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    },
    {
