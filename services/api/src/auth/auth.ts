@@ -2,7 +2,6 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
-import type { CookieOptions } from 'hono/utils/cookie';
 
 import { schema, type Db } from '@ogm/db';
 
@@ -50,7 +49,7 @@ export interface Auth {
   // The QA account (#859) is created and signed in on the host, with no mail round trip.
   $context: Promise<{
     secret: string;
-    authCookies: { sessionToken: { name: string; attributes: CookieOptions } };
+    authCookies: { sessionToken: { name: string; attributes: import('hono/utils/cookie').CookieOptions } };
     internalAdapter: {
       createUser(
         user: { email: string; name: string; emailVerified: boolean },
