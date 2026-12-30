@@ -38,6 +38,15 @@ it('says a step needs nothing only when the document lists dependencies and all 
   expect(needs({ ...ORDERS['changed rank'], sources })).toEqual([null, ['11']]);
 });
 
+it('keeps what a step needs, and that it also needs something outside the list', () => {
+  const step = (said: object) => ({ ...queued('10'), ...said });
+  const needs = (said: object) => rows(answer([step(said), queued('11')]))?.[0]?.needs;
+  expect(needs({ needs: ['11'], outside: true })).toEqual(['11', 'outside this list']);
+  expect(needs({ needs: [], outside: true })).toEqual(['outside this list']);
+  // Without a list nothing is known, whatever else is said.
+  expect(needs({ outside: true })).toBeNull();
+});
+
 it("takes OGM's own word on what a step needs and how it ended, and hands on no merge as evidence", () => {
   const input = read(
     answer([

@@ -34,6 +34,9 @@ const CLOSED: Record<string, Fact> = {
   open: 'no',
 };
 
+/** Stands for whatever a step waits for outside this list. No step has this id, so the package calls it outside. */
+const OUTSIDE = 'outside this list';
+
 const field = (value: unknown, name: string): unknown =>
   value && typeof value === 'object' ? (value as Record<string, unknown>)[name] : undefined;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -78,7 +81,8 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
   const said = new Map(list(field(answer, 'tickets')).map((ticket) => [text(field(ticket, 'id')), ticket]));
   const saidNeeds = (id: string) => {
     const needs = field(said.get(id), 'needs');
-    return Array.isArray(needs) && needs.every((need) => text(need)) ? [...new Set(needs.map(text))] : undefined;
+    if (!Array.isArray(needs) || !needs.every((need) => text(need))) return undefined;
+    return [...new Set([...needs.map(text), ...(field(said.get(id), 'outside') === true ? [OUTSIDE] : [])])];
   };
   const listsNeeds = document.status === 'known' && links.some(({ kind }) => kind === 'depends_on');
   const own: OrderInput['own'] = new Map();

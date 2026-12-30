@@ -8,6 +8,7 @@ type Step = {
   wave?: number;
   /** What OGM's own plan says beside the contract. */
   needs?: unknown;
+  outside?: boolean;
   closed?: boolean;
   merged?: boolean;
 };
