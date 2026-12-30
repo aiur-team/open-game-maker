@@ -71,7 +71,7 @@ const manifest = {
   controls: [
     control('enemies.ai', 'Enemy AI', { kind: 'toggle' }, true),
     control('enemies.quickspawn', 'Quick spawn', slider(1, 5), 3),
-    control('combat.damage', 'Damage', slider(0.5, 3, '×', 0.1), 1),
+    control('combat.damage', 'Damage', slider(0, 2.5, '×', 0.1), 1),
     control('combat.hitstop', 'Hit-stop', slider(0, 200, 'ms', 10), 60),
     control('boss.shield', 'Shield window', slider(0, 5, 's', 0.5), 2),
     control(
@@ -98,6 +98,8 @@ const FRAME = `<!doctype html><meta charset="utf-8"><title>Game</title>
   const send = (...message) => port.postMessage(envelope(...message));
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
+    if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
+    if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, offscreen: true })) });
     if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);
     if (t === 'editor.arena' && /^(reset|close)$/.test(payload.phase))
       send('editor.arenaApplied', { phase: payload.phase, operationId: payload.operationId }, id);
@@ -129,7 +131,7 @@ const track = (title: string, durationSeconds: number, picture: string, wave: st
       clip: `/api/catalog/media/${name}`,
     }),
     durationSeconds,
-    waveform: { url: `/api/catalog/media/${name}`, peaks: [...wave].map((bar) => (bar.charCodeAt(0) - 48) / 60) },
+    waveform: { url: `/api/catalog/media/${name}`, peaks: [...wave].map((bar) => (bar.charCodeAt(0) - 48) / 48) },
   };
 };
 const asset = (id: string, title: string, kind: string, previews: object) => ({
@@ -174,7 +176,7 @@ const released = { schemaVersion: 1, globals: {}, entities: {} };
 const doc = { ...released, globals: { 'combat.damage': 1.4, 'combat.hitstop': 90 } };
 /** The boards' menu says that something in another game waits for an answer. */
 const id = 'dec_0000000000000001';
-const waiting = {
+export const waiting = {
   identity: {
     ...{ source: 'game', daemon: 'game', repo: 'example/game', ticket: '42', command_id: id },
     game_id: 'g_00000000-0000-4000-8000-000000000002',
@@ -207,6 +209,7 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
   },
   get: {
     '/api/v1/me/review-games': { games: [] },
+    ...Object.fromEntries(catalogue.map((entry) => [`/api/catalog/assets/${encodeURIComponent(entry.id)}`, entry])),
     '/api/v1/jobs': { jobs: [] },
     '/api/v1/me/tasks': { tasks: [waiting], incomplete: false },
     '/api/v1/energy': {
@@ -220,7 +223,9 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
     [`${own}/assets/scope`]: { resolved: { packs: ['pack'], only: [], excluded: [] } },
     [`${own}/scene-access`]: { grant: 'g' },
     [`${own}/editor/saved/preset`]: { saved: [] },
-    [`${own}/editor/saved/fight`]: { saved: [] },
+    [`${own}/editor/saved/fight`]: {
+      saved: [{ id: 'f1', label: 'Fight 1', body: [], createdBy: 'u1', updatedAt: '2026-11-20T12:00:00.000Z' }],
+    },
     [`${media}/arena.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-arena.jpg`),
     [`${media}/map.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-map.jpg`),
     ...Object.fromEntries(
@@ -252,8 +257,31 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
   'editor-arena': editor(async () => {}),
-  'editor-sound': editor((page) => page.getByRole('button', { name: 'Sound', exact: true }).click(timeout)),
-  'editor-settings': editor((page) => page.getByRole('button', { name: 'Settings', exact: true }).click(timeout)),
+  'editor-sound': editor(async (page) => {
+    await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
+    /* The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
+    await page.evaluate(() => {
+      const say = (type: 'play' | 'pause') =>
+        function (this: HTMLMediaElement) {
+          Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
+          this.dispatchEvent(new Event(type));
+          return Promise.resolve();
+        };
+      Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
+    });
+    for (const press of ['Play', 'Pause'])
+      await page.getByRole('button', { name: `${press} Dark Whispers` }).click(timeout);
+    await page.getByRole('button', { name: 'Play Dark Whispers' }).waitFor(timeout);
+  }),
+  'editor-settings': editor(async (page) => {
+    /* The board's Save layout has something to save. */
+    await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
+    const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
+    await canvas.click({ position: { x: 260, y: 200 }, ...timeout });
+    await canvas.waitFor({ state: 'detached', ...timeout });
+    await page.getByRole('button', { name: 'Settings', exact: true }).click(timeout);
+    await page.locator('.ev button:enabled', { hasText: 'Save layout' }).waitFor(timeout);
+  }),
   'editor-folded': editor(async (page) => {
     for (const name of ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'])
       await page.getByRole('button', { name }).click(timeout);

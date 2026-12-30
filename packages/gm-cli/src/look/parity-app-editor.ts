@@ -1,3 +1,4 @@
+import { waiting } from './parity-app-editor-arena.js';
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
@@ -178,6 +179,7 @@ const get = {
   [`${at}/editor/library`]: { groups: [], packs: [], items: [] },
   [`${at}/editor/fallback`]: { mode: 'request', palette: { categories: [], items: [] } },
   '/api/v1/jobs': { jobs: [] },
+  '/api/v1/me/tasks': { tasks: [waiting], incomplete: false },
   '/api/v1/energy': {
     level: 'limited',
     preference: 'balanced',

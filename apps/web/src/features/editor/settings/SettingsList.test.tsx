@@ -317,18 +317,41 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('moves between Revert, Compare and Save as default with Left and Right', () => {
+  it('has the board’s buttons first, then what the board does not draw', () => {
+    const arena = { active: true, pending: 0, layout: [], close: vi.fn() } as unknown as ArenaControls;
+    openSettings({ category: gear(['game.speed', 'game.floors'], { canvas: 'arena' }), arena });
+    const names = () =>
+      [...document.querySelectorAll('.set :is(button, input)')].map(
+        (item) => item.getAttribute('aria-label') ?? item.textContent,
+      );
+    expect(names()).toEqual([
+      ...['Speed', 'Floors', 'Reset layout', 'Load layout', 'Revert', 'Save layout'],
+      ...['Snap', 'Grid size', 'Clear all', 'Compare', 'Save as default', 'Keep these values as a preset'],
+    ]);
+    expect(screen.getByRole('button', { name: 'Save layout' })).toHaveClass('ogm-tone-go');
+  });
+
+  it('takes a slider back on its yellow value, with nothing beside the track', () => {
+    openSettings({ globals: { 'game.speed': 3, 'game.ai': false }, onPanelRevert: vi.fn() });
+    const reset = screen.getByRole('button', { name: 'Reset Speed' });
+    expect(reset).toHaveTextContent('3x');
+    expect(reset.parentElement?.tagName).toBe('OUTPUT');
+    expect(reset.closest('.ogm-dev-control')!.querySelector('svg')).toBeNull();
+    /* A switch has no value to press. */
+    expect(screen.getByRole('button', { name: 'Reset Enemy AI' })).toHaveClass('ogm-glass-reset');
+  });
+
+  it('moves between Revert and Save as default with Left and Right, and has Compare under them', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
     act(() => save.focus());
-    const compare = screen.getByRole('button', { name: 'Compare' });
     fireEvent.keyDown(save, { key: 'ArrowLeft' });
-    expect(compare).toHaveFocus();
-    fireEvent.keyDown(compare, { key: 'ArrowLeft' });
     expect(revert).toHaveFocus();
     fireEvent.keyDown(revert, { key: 'ArrowRight' });
-    expect(compare).toHaveFocus();
+    expect(save).toHaveFocus();
+    const compare = screen.getByRole('button', { name: 'Compare' });
+    expect(save.compareDocumentPosition(compare) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

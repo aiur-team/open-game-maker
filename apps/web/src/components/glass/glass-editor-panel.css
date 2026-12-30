@@ -84,12 +84,12 @@
   white-space: nowrap;
   flex: none;
 }
-/* A sideways phone's panel is the narrowest. Three steps and Search fit side by side there. */
-.ev[data-size='landscape'] .ab-crumbs {
+/* A sideways phone's panel is the narrowest. Three steps, which no board has, and Search fit side by side there. */
+.ev[data-size='landscape'] .ab-crumbs:has(.ab-crumb:nth-of-type(3)) {
   gap: 0;
   padding: 0 2px 0 4px;
 }
-.ev[data-size='landscape'] .ab-crumb {
+.ev[data-size='landscape'] .ab-crumbs:has(.ab-crumb:nth-of-type(3)) .ab-crumb {
   padding: 0 6px;
 }
 .ev .ab-crumb[aria-current='page'] {
@@ -371,7 +371,11 @@
   border-radius: 22px;
 }
 .ev .set .ogm-glass-segmented > button {
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
   overflow-wrap: normal;
+}
+.ev .set .ogm-glass-segmented > button:not([aria-pressed='true']) {
+  color: var(--muted);
 }
 .ev .set .ogm-slider-field {
   gap: 10px;

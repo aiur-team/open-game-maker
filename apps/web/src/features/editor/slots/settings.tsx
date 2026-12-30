@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { thingOf, type EditorCategory } from '@ogm/contracts/browser';
 
-import { LayoutButtons, LayoutName, SavedLayouts } from '../fights/SavedLayouts';
+import { LayoutName, LoadLayout, SavedLayouts, SaveLayout } from '../fights/SavedLayouts';
 import { PlayAnswerRow } from '../play/PlayAnswer';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { SettingsList } from '../settings/SettingsList';
@@ -12,9 +12,14 @@ import { useEditorShell } from '../shell';
 import { showsTests } from '../test-values';
 
 /** The gear of a category (V2SettingsArena.dc.html, its Landscape, and V2SettingsMap.dc.html). */
-export default function Settings({ category }: { category: EditorCategory }) {
+export default function Settings({ category, grid }: { category: EditorCategory; grid?: ReactNode }) {
   const { arena } = useEditorShell().editor;
+  const isArena = category.canvas === 'arena';
   const [layouts, setLayouts] = useState<{ open?: 'load' | 'save'; focus?: 'load' | 'save' }>({});
+  const layoutButton = (what: 'load' | 'save') => ({
+    autoFocus: layouts.focus === what,
+    onClick: () => setLayouts({ open: what }),
+  });
   const close = () => setLayouts(({ open }) => ({ focus: open }));
   /* The boards' settings of the Arena and the Map. */
   const search = category.canvas ? <SearchAssets path={[]} /> : null;
@@ -23,6 +28,7 @@ export default function Settings({ category }: { category: EditorCategory }) {
       <>
         {search}
         <SavedLayouts onClose={close} />
+        {grid}
       </>
     );
   return (
@@ -31,36 +37,50 @@ export default function Settings({ category }: { category: EditorCategory }) {
       {layouts.open === 'save' ? <LayoutName onClose={close} /> : null}
       <PlayAnswerRow />
       {showsTests(category, arena?.tests) ? <TestRows /> : null}
-      <SettingsList id={`${category.id}/settings`} {...(category.settings ?? { controls: [] })}>
-        {category.canvas === 'arena' ? (
-          <>
-            <ResetAndClear />
-            {/* Its key gives the button the focus back when the name is closed. */}
-            <LayoutButtons key={layouts.open} focus={layouts.focus} onOpen={(open) => setLayouts({ open })} />
-          </>
+      <SettingsList
+        id={`${category.id}/settings`}
+        {...(category.settings ?? { controls: [] })}
+        grid={grid}
+        save={isArena ? <SaveLayout key={layouts.open} {...layoutButton('save')} /> : undefined}
+        more={isArena ? <ClearAll /> : undefined}
+      >
+        {/* Their key gives the button the focus back when what it opened is closed. */}
+        {isArena ? (
+          <ButtonRow>
+            <ResetLayout />
+            <LoadLayout key={layouts.open} {...layoutButton('load')} />
+          </ButtonRow>
         ) : null}
       </SettingsList>
     </>
   );
 }
 
-/** Reset layout puts what is placed back where the creator placed it; Clear all takes it out. */
-function ResetAndClear() {
+function useLayout() {
   const { arena, session } = useEditorShell().editor;
-  if (!arena) return null;
-  const busy = session.readOnly || arena.pending > 0 || arena.recoveryRequired;
+  return { arena, busy: !arena || session.readOnly || arena.pending > 0 || arena.recoveryRequired };
+}
+
+/** Puts what is placed back where the creator placed it. */
+function ResetLayout() {
+  const { arena, busy } = useLayout();
   return (
-    <ButtonRow>
-      <PanelButton tone="ghost" disabled={busy || !arena.active} onClick={arena.reset}>
-        Reset layout
-      </PanelButton>
-      <PanelButton
-        tone="ghost"
-        disabled={busy || !arena.available || arena.layout.every((entry) => thingOf(entry).locked)}
-        onClick={arena.clear}
-      >
-        Clear all
-      </PanelButton>
-    </ButtonRow>
+    <PanelButton tone="ghost" disabled={busy || !arena?.active} onClick={arena?.reset}>
+      Reset layout
+    </PanelButton>
+  );
+}
+
+/** Takes out what is placed. */
+function ClearAll() {
+  const { arena, busy } = useLayout();
+  return (
+    <PanelButton
+      tone="ghost"
+      disabled={busy || !arena?.available || arena.layout.every((entry) => thingOf(entry).locked)}
+      onClick={arena?.clear}
+    >
+      Clear all
+    </PanelButton>
   );
 }
