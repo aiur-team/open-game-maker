@@ -67,7 +67,7 @@ def make_one(job) -> str | None:
         if not target.exists():
             with Image.open(io.BytesIO(picture_bytes(Path(source), member))) as im:
                 alpha = "A" in im.getbands() or "transparency" in im.info
-                small = im.convert("RGBA" if alpha else "RGB").resize((width, height), Image.LANCZOS)
+                small = im.convert("RGBA" if alpha else "RGB").resize((width, height), Image.LANCZOS, reducing_gap=3)
             target.parent.mkdir(parents=True, exist_ok=True)
             part = target.with_suffix(".part")
             small.save(part, "WEBP", quality=88, method=4)
@@ -138,14 +138,15 @@ def make(selection=None, workers=1) -> dict:
     sources = {f["path"]: str(f["source"]) for f in L.newest_files(V.ASSETS / "inbox")}
     jobs, waiting = [], 0
     for record in V.load_records().values():
-        for variation in record["variations"]:
+        for rank, variation in enumerate(record["variations"]):
             if selection and f"{record['id']}/{variation['id']}" not in selection:
                 continue
             path, _, member = variation["file"].partition("!/")
             if not card_path(record, variation).exists() or path not in sources:
                 waiting += 1
                 continue
-            jobs.append((str(V.ASSETS), record, variation, sources[path], member or None))
+            jobs.append((rank, (str(V.ASSETS), record, variation, sources[path], member or None)))
+    jobs = [job for _, job in sorted(jobs, key=lambda item: item[0])]  # one version of every layout first
     problems = L.in_parallel(make_one, jobs, workers, "game copies")
     count = len(list((pack_dir() / "cards").glob("*/*.card.json")))
     write_pack(collection, count)
