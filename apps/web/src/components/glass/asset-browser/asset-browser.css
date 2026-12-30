@@ -647,8 +647,6 @@
     grid-row: 2;
     gap: 14px;
     padding: 2px 0 calc(72px + var(--ab-foot, 0px)) 14px;
-    /* A row in focus scrolls clear of the bar that floats over the column's end. */
-    scroll-padding-bottom: calc(72px + var(--ab-foot, 0px));
     flex: none;
     overflow-y: auto;
     scrollbar-width: none;
@@ -689,13 +687,6 @@
   }
   .glass-asset-browser .asset-browser-album {
     grid-row-end: span var(--asset-browser-album-rows, 1);
-  }
-}
-
-/* These two have no board for a phone on its side: wider there, so that a pack's name has room. */
-@media (max-height: 500px) {
-  .glass-asset-browser:is([data-surface='allowlist'], [data-surface='catalogue']) {
-    --asset-browser-rail: 274px;
   }
 }
 

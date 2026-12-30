@@ -167,7 +167,7 @@ export function AssetScopeSheet() {
       placement="bottom"
       title="Allowed assets"
       className="scope-sheet"
-      backdropClassName="scope-shade"
+      backdropClassName="ogm-scrim-behind"
       onClose={close}
       heading={(id) => (
         <div className="scope-bar">

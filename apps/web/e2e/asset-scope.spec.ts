@@ -61,15 +61,11 @@ test('non-owner gets an access message, and leaves for the game without seeing i
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test('choices round-trip by tap, by keyboard and by controller, at each size', async ({ page }) => {
-  test.skip(test.info().project.name !== 'desktop', 'One browser session covers every size.');
-  test.setTimeout(240_000);
-  let saved = scopeView.scope as {
-    version: number;
-    include: Record<keyof typeof empty, string[]>;
-    exclude: Record<keyof typeof empty, string[]>;
-  };
-  let writes = 0;
+type Choices = Record<keyof typeof empty, string[]>;
+
+/** Five artists and a style, on a server that keeps what is saved. */
+async function keepScope(page: Page) {
+  const server = { saved: scopeView.scope as { version: number; include: Choices; exclude: Choices }, writes: 0 };
   const artists = ['kenney', 'kaykit', 'smallscaleint', 'quaternius', 'leartes'].map((id) => ({
     id,
     label: id,
@@ -79,11 +75,18 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
   const styles = [{ id: 'kenney-lowpoly-3d', label: 'Kenney Low Poly 3D', packs: 1, assets: 1 }];
   await page.route('**/api/v1/games/game/assets/scope', (route) => {
     if (route.request().method() !== 'PUT')
-      return route.fulfill({ json: { scope: saved, artists, styles, packs: [] } });
-    writes++;
-    saved = route.request().postDataJSON().scope;
-    return route.fulfill({ json: { scope: saved } });
+      return route.fulfill({ json: { scope: server.saved, artists, styles, packs: [] } });
+    server.writes++;
+    server.saved = route.request().postDataJSON().scope;
+    return route.fulfill({ json: { scope: server.saved } });
   });
+  return server;
+}
+
+test('choices round-trip by tap, by keyboard and by controller, at each size', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'One browser session covers every size.');
+  test.setTimeout(240_000);
+  const server = await keepScope(page);
   const opener = page.getByRole('button', { name: 'Asset scope' });
   const save = sheet(page).getByRole('button', { name: 'Save' });
   const tiles = sheet(page).getByRole('listitem').getByRole('button');
@@ -106,7 +109,7 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
   await expect(kenneyTile(page)).toHaveAttribute('data-scope-state', 'included');
   await save.click();
   await expect(sheet(page)).toHaveCount(0);
-  expect(saved.include.artists).toEqual(['kenney']);
+  expect(server.saved.include.artists).toEqual(['kenney']);
 
   // The keyboard: focus moves into the sheet, stays in it, and goes back to the button that opened it.
   await opener.focus();
@@ -127,7 +130,7 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
   await page.keyboard.press('Enter');
   await expect(sheet(page)).toHaveCount(0);
   await expect(opener).toBeFocused();
-  expect(saved.exclude.styles).toEqual(['kenney-lowpoly-3d']);
+  expect(server.saved.exclude.styles).toEqual(['kenney-lowpoly-3d']);
 
   // Sideways and on a computer it floats at the right; a tap beside it closes it, and nothing is sent.
   for (const [width, height] of [
@@ -163,5 +166,5 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
   await expect(tiles.nth(1)).toBeFocused();
   await pad('Escape');
   await expect(sheet(page)).toHaveCount(0);
-  expect(writes).toBe(2);
+  expect(server.writes).toBe(2);
 });

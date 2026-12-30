@@ -1,19 +1,4 @@
-/* The artists and styles sheet over Allowed assets: AssetScopeSheet.dc.html and AssetScopeSheetDesktop.dc.html. The
-   shade is drawn beside the sheet, not around it, so the sheet's own glass blurs the page and not the shade alone. */
-.ogm-glass-scrim.scope-shade {
-  position: absolute;
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.scope-shade::before {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  content: '';
-}
+/* The artists and styles sheet over Allowed assets: AssetScopeSheet.dc.html and AssetScopeSheetDesktop.dc.html. */
 .scope-sheet.ogm-glass-sheet.ogm-bottom {
   height: 78%;
   padding-top: 14px;
