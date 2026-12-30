@@ -7,7 +7,7 @@ A folder holding nothing but a fetch record (sources.json) is not a download. A 
 pack (installed elsewhere, a duplicate, declined, failed) is listed under "recorded" with the outcome, reason and
 ticket from assets-local/download-outcomes.json, and never raises an alert.
 
-Scope coverage (core #2382): with --games <open-games checkout>, each game's `docs/<slug>/assets.scope.json` is resolved
+Scope coverage (core #2382): with --games <open-games checkout>, each game's `games/<slug>/assets.scope.json` is resolved
 against the catalog, and the report lists the packs in its scope and which of those still have gaps. A catalog entry
 without the scope tags (`artist`, `styles`, `subpacks` from build_catalog.py) is a `scope-tags` gap: no game scope can
 match it. --pack <id> prints the games whose scope takes in that pack (the intake report line).
@@ -165,7 +165,7 @@ def scope_packs(scope: dict, entries: dict) -> list:
 def scopes(games: Path, entries: dict, packs: list) -> list:
     missing = {p["id"]: p for p in packs}
     out = []
-    for f in sorted(games.glob("docs/*/assets.scope.json")):
+    for f in sorted(games.glob("games/*/assets.scope.json")):
         scope = read_json(f)
         if scope is None:
             out.append({"game": f.parent.name, "packs": [], "gaps": [], "error": "unreadable", "age_h": 0.0})

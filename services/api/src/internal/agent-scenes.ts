@@ -12,7 +12,7 @@ import { daemonRowForGame } from '../jobs/daemons.js';
 import { sceneGameSlugs } from '../scenes/identity.js';
 import { sceneSettings } from '../scenes/settings.js';
 import { sharedSceneForAgent } from '../scenes/shared.js';
-import { readScene, seedRefusal, seedScene, writeScene } from '../scenes/store.js';
+import { nameless, readScene, seedRefusal, seedScene, writeScene } from '../scenes/store.js';
 import type { HookIdentityResolver, TicketAccess } from './bundle.js';
 
 const PushSchema = z.strictObject({
@@ -98,7 +98,7 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
         const store = await sharedSceneForAgent(c, found.game, found.scene);
         c.header('cache-control', 'no-store');
         if (!store) return c.json({ error: { code: 'not_found' } }, 404);
-        return c.json(store);
+        return c.json(nameless(store));
       })
       // Version the paths so an older API cannot perform a scoped CLI request.
       .post('/jobs/by-ticket/:identifier/scenes/:scene/scoped/seed', async (c) => {
@@ -114,7 +114,7 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
           return c.json({ error: { code: 'invalid_request', message: `cannot start the scene: ${refused}` } }, 400);
         c.header('cache-control', 'no-store');
         const existing = await sharedSceneForAgent(c, found.game, found.scene);
-        return c.json(existing ?? seedScene(c.get('deps').db, found.game.id, body.data, new Date()));
+        return c.json(nameless(existing ?? seedScene(c.get('deps').db, found.game.id, body.data, new Date())));
       })
       .post('/jobs/by-ticket/:identifier/scenes/:scene/scoped', async (c) => {
         const found = await target(c);
@@ -144,7 +144,7 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
               ...result,
               store:
                 saved && result.head.rev > 0
-                  ? { head: result.head, log: saved.log.filter((entry) => entry.rev <= result.head.rev) }
+                  ? nameless({ head: result.head, log: saved.log.filter((entry) => entry.rev <= result.head.rev) })
                   : null,
             });
           }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -24,7 +24,12 @@ function workspace() {
       ],
     }),
   );
-  return { root, game, env: { OGM_ASSETS_ROOT: assets }, file: join(root, 'docs', 'sample-game', 'assets.scope.json') };
+  return {
+    root,
+    game,
+    env: { OGM_ASSETS_ROOT: assets },
+    file: join(root, 'games', 'sample-game', 'assets.scope.json'),
+  };
 }
 
 describe('gm assets scope (#2382)', () => {
@@ -85,5 +90,27 @@ describe('gm assets scope (#2382)', () => {
     const results = await gm(['assets', 'search', 'orc', '--game', 'sample-game'], { cwd, env });
     expect(results.code, results.err.join('\n')).toBe(0);
     expect(results.out.join('\n')).toContain(ORC);
+  });
+
+  it.each(['', 'ogm'])(
+    'keeps the scope of a game with its own repository in ./%s, whatever the folder is called',
+    async (folder) => {
+      const { root, game, env } = workspace();
+      rmSync(game, { recursive: true });
+      mkdirSync(join(root, folder), { recursive: true });
+      writeFileSync(join(root, folder, 'gm.manifest.json'), '{}');
+      for (const args of [[], ['--game', 'castle']])
+        expect(
+          (await gm(['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon', ...args], { cwd: root, env })).code,
+        ).toBe(0);
+      expect(existsSync(join(root, folder, 'assets.scope.json'))).toBe(true);
+    },
+  );
+
+  it('never makes a folder for a game that is not there', async () => {
+    const { root, env } = workspace();
+    const args = ['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon', '--game', 'castel'];
+    expect((await gm(args, { cwd: root, env })).code).toBe(2);
+    expect(existsSync(join(root, 'games', 'castel'))).toBe(false);
   });
 });

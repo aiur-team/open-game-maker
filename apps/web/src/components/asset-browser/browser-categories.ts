@@ -61,6 +61,11 @@ type CategoryContext = {
   ): Pick<AssetBrowserCategory, 'review' | 'selection'>;
 };
 
+function packCount({ packs, ours }: Pick<BrowserCategory, 'packs' | 'ours'>): string {
+  if (ours && !packs) return 'Ours';
+  return `${packs} ${packs === 1 ? 'pack' : 'packs'}${ours ? ' + ours' : ''}`;
+}
+
 export function browserCategory(category: BrowserCategory, context: CategoryContext): AssetBrowserCategory {
   const { path, catalogue, taxonomy, revision, browseThumbnails, thumbnailPending, user, game, scope, open, choices } =
     context;
@@ -79,7 +84,7 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
     ...category,
     label,
     icon: item.kind,
-    subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
+    subtitle: packCount(category),
     thumb: art ? showcaseThumb(scene) : undefined,
     thumbnail:
       art && user && thumbnailPath

@@ -570,8 +570,7 @@
           "design": ".lg-gen",
           "live": "[data-part='logo-options'] .lg-gen"
         }
-      },
-      "known": ["390x844 compose"]
+      }
     },
     "games": {
       "source": "docs/design/ux-canvas/project/Games.dc.html",
@@ -748,8 +747,7 @@
           "design": ".panel .acts .orb",
           "live": ".games-settings"
         }
-      },
-      "known": ["844x390 tags"]
+      }
     },
     "sign-in": {
       "source": "docs/design/ux-canvas/project/SignIn.dc.html",
@@ -865,8 +863,7 @@
           "design": ".sh .phone:first-child a[href='#devices']",
           "live": "a[href='/settings/devices']"
         }
-      },
-      "known": ["390x844 frame", "390x844 resources", "390x844 devices"]
+      }
     },
     "play-menu": {
       "source": "docs/design/ux-canvas/project/PauseMenu.dc.html",
@@ -1098,7 +1095,6 @@
           "live": ".platform-pause-dialog .mf-toggles > :last-child"
         }
       },
-      "known": ["390x844 music", "844x390 music"],
       "page": "play-sound-dark"
     },
     "play-menu-accessibility": {
@@ -1136,7 +1132,6 @@
           "live": ".platform-pause-dialog h2"
         }
       },
-      "known": ["390x844 back", "844x390 back"],
       "page": "play-accessibility-dark"
     },
     "play-menu-controls": {
@@ -4087,6 +4082,7 @@
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "parts": {
+        "name": { "design": ".rp .sect .hd", "live": ".ogm-board.ev .rp .sect .hd" },
         "games": {
           "design": ".ctop [aria-label='Games']",
           "live": ".ogm-board.ev .ctop [aria-label='Games']"
@@ -4174,7 +4170,7 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
       ],
-      "known": ["1440x900 frame"]
+      "known": ["1440x900 name"]
     },
     "editor-sound": {
       "source": "docs/design/ux-canvas/project/V2CellarSound.dc.html",
@@ -4859,7 +4855,7 @@
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
       },
-      "known": ["390x844 frame", "390x844 path", "390x844 first-pack"]
+      "known": ["390x844 frame", "390x844 path"]
     },
     "new-game-sound": {
       "source": "docs/design/ux-canvas/project/NgSoundA.dc.html",
@@ -4998,8 +4994,7 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": "[data-part='logo-actions'] [aria-label='Next']"
         }
-      },
-      "known": ["844x390 compose"]
+      }
     },
     "new-game-logo-desktop": {
       "source": "docs/design/ux-canvas/project/NgLogoDesktop.dc.html",
@@ -5069,8 +5064,7 @@
           "design": ".lg-gen",
           "live": "[data-part='logo-options'] .lg-gen"
         }
-      },
-      "known": ["1440x900 compose"]
+      }
     },
     "versions-landscape": {
       "source": "docs/design/ux-canvas/project/VersionsLandscape.dc.html",
@@ -6214,7 +6208,7 @@
           "live": "[data-build-ticket='51'] .ogm-work-card"
         }
       },
-      "known": ["390x844 frame", "390x844 menu", "390x844 path"]
+      "known": ["390x844 frame", "390x844 menu"]
     },
     "activity-build-order-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityBuildOrderDesktop.dc.html",
@@ -6290,8 +6284,7 @@
           "design": ".bo-map > a:nth-of-type(7)",
           "live": "[data-build-ticket='51'] .ogm-work-card"
         }
-      },
-      "known": ["1440x900 frame", "1440x900 hero-base-bodies", "1440x900 dusk-and-torch"]
+      }
     },
     "activity-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityListDesktop.dc.html",
@@ -6359,8 +6352,7 @@
           "design": ".v-list > a:nth-of-type(8)",
           "live": ".activity-table tbody:nth-of-type(3) tr:nth-of-type(2)"
         }
-      },
-      "known": ["1440x900 merchant-stall"]
+      }
     },
     "versions-release": {
       "source": "docs/design/ux-canvas/project/VersionsRelease.dc.html",
@@ -11916,8 +11908,7 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ],
-      "known": ["390x844 groups"]
+      ]
     },
     "editor-place-drop": {
       "source": "docs/design/ux-canvas/project/V2PlaceDrop.dc.html",
@@ -12208,8 +12199,7 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ],
-      "known": ["390x844 frame"]
+      ]
     },
     "editor-scene-new": {
       "source": "docs/design/ux-canvas/project/V2SceneNew.dc.html",

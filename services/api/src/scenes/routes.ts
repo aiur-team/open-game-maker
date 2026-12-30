@@ -18,7 +18,14 @@ import { sceneGameSlugs } from './identity.js';
 import { publishedScenePool } from './published-pool.js';
 import { allSceneSettings, inOwnPool, sentFields } from './settings.js';
 import { assertSceneAbsent, checkoutOf, openableScene, runtimeScene } from './shared.js';
-import { blankScene, creatorAuthor, listSceneHeads, SceneAlreadyExistsError, writeScene } from './store.js';
+import {
+  blankScene,
+  creatorAuthor,
+  listSceneHeads,
+  readSceneHead,
+  SceneAlreadyExistsError,
+  writeScene,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -88,6 +95,8 @@ const SaveSchema = z.strictObject({
   baseRev: z.number().int().nonnegative(),
   doc: SceneDocSchema,
   label: z.string().max(200).optional(),
+  /** The revision that the last refusal named: the creator knows that this save replaces it. */
+  replaces: z.number().int().nonnegative().optional(),
 });
 
 export default new Hono<ApiBindings>()
@@ -142,7 +151,7 @@ export default new Hono<ApiBindings>()
     }
     const stored = listSceneHeads(c.get('deps').db, game.id);
     const known = new Set(stored.map(({ scene }) => scene));
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     if (!target) throw new HttpError(503, 'scene_source_unavailable');
     let files: Awaited<ReturnType<typeof listSceneDocs>>;
     try {
@@ -158,9 +167,15 @@ export default new Hono<ApiBindings>()
       throw new HttpError(503, 'scene_source_unavailable');
     }
     const settingsOf = allSceneSettings(c.get('deps').db, game.id);
-    const scenes = [...stored, ...files.map(({ id, rev, hash }) => ({ scene: id, rev, hash: hash! }))]
-      .filter(({ scene }) => inOwnPool(settingsOf(scene)))
-      .map((ref) => ({ ...ref, ...sentFields(settingsOf(ref.scene).fields) }))
+    const scenes = [
+      ...stored.map((ref) => ({ ref, settings: settingsOf(ref.scene) })),
+      ...files.map(({ id, rev, hash, settings }) => ({
+        ref: { scene: id, rev, hash: hash! },
+        settings: settingsOf(id, settings),
+      })),
+    ]
+      .filter(({ settings }) => inOwnPool(settings))
+      .map(({ ref, settings }) => ({ ...ref, ...sentFields(settings.fields) }))
       .sort((a, b) => a.scene.localeCompare(b.scene));
     return c.json({ scenes: forRequest(scenes, withFields) });
   })
@@ -236,7 +251,7 @@ export default new Hono<ApiBindings>()
     if (!scene.success) throw new HttpError(400, 'invalid_request');
     const store = await openableScene(c, game, scene.data);
     if (!store) throw new HttpError(404, 'scene_not_found');
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     let sprites: ReturnType<typeof spriteUrls> = {};
     let models: ReturnType<typeof modelUrls> = {};
     if (target) {
@@ -264,7 +279,7 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
-    const { doc, baseRev, label } = body.data;
+    const { doc, baseRev, label, replaces = baseRev } = body.data;
     const existing = await openableScene(c, game, scene.data);
     if (doc.scene !== scene.data || doc.game !== (existing?.head.doc.game ?? game.slug))
       throw new HttpError(400, 'invalid_request');
@@ -280,6 +295,7 @@ export default new Hono<ApiBindings>()
         label: label ?? '',
         now: new Date(),
         createOnly: !existing,
+        replaces,
       });
     } catch (error) {
       if (
@@ -291,8 +307,11 @@ export default new Hono<ApiBindings>()
       }
       throw error;
     }
-    /* A creator's write is never refused (#1207: Kevin's edit wins); a failed result here is a store bug. */
-    if (!result.ok) throw new HttpError(409, 'scene_conflict');
+    /* Somebody else, or another tab, changed the same pieces since. Saving again with this revision replaces them. */
+    if (!result.ok) {
+      const { rev } = readSceneHead(c.get('deps').db, game.id, scene.data)!;
+      throw new HttpError(409, 'scene_changed', undefined, { rev });
+    }
     if (!existing && !result.revision) throw new HttpError(400, 'invalid_request');
     c.header('Cache-Control', 'private, no-store');
     return c.json({

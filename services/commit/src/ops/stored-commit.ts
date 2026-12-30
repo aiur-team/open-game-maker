@@ -13,9 +13,13 @@ import { readGameFolder } from './game-folder.js';
  */
 export type StoredCommit = { sha: string; keeps?: (path: string) => boolean };
 
-type CommitData = { parents: { sha: string }[] };
+type CommitData = { message: string; author: { name: string }; parents: { sha: string }[] };
 
-async function findCommit(request: GitHubRequest, repository: GameRepository, sha: string): Promise<CommitData | null> {
+export async function findCommit(
+  request: GitHubRequest,
+  repository: GameRepository,
+  sha: string,
+): Promise<CommitData | null> {
   try {
     const { data } = await request<CommitData>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {
       ...repository,

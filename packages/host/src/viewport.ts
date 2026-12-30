@@ -34,14 +34,15 @@ export class ViewportTracker {
     this.dpr = options.dpr ?? (() => devicePixelRatio);
     this.visualViewport = options.visualViewport === undefined ? window.visualViewport : options.visualViewport;
     this.probe = document.createElement('div');
-    /* The page can lay its own bar over the game: `--game-cover-top` on the container is how far down that reaches. */
+    /* The page can lay its own bars over the game: `--game-cover-top` and `--game-cover-bottom` on the container are how
+       far they reach in from the safe area. */
     Object.assign(this.probe.style, {
       position: 'fixed',
       visibility: 'hidden',
       pointerEvents: 'none',
       paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--game-cover-top, 0px))',
       paddingRight: 'env(safe-area-inset-right)',
-      paddingBottom: 'env(safe-area-inset-bottom)',
+      paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--game-cover-bottom, 0px))',
       paddingLeft: 'env(safe-area-inset-left)',
     });
     options.container.append(this.probe);

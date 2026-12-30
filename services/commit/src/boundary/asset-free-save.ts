@@ -1,16 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { StrictDesignDocSchema, type AssetsLock } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, isEditorSave, StrictDesignDocSchema, type AssetsLock } from '@ogm/contracts';
 
-import { isGameAllowlistPath } from './allowlist-path.js';
 import { gameRelative } from './game-relative.js';
 import { ogmMetadataPath } from './overlay.js';
 import type { LockTransitionInput } from './pinned-files.js';
 import { isVendored } from './rules/vendored.js';
 import type { BoundaryInput } from './types.js';
 
-/** What the saves write, besides design documents and the allowed-asset files. Scenery names locked assets by id. */
-const SAVED_FILES = ['assets.lock.json', 'CREDITS.md', 'gm.manifest.json', 'scenery.json'];
+/** What the saves write, besides design documents. Scenery names locked assets by id. */
+const SAVED_FILES = ['assets.lock.json', 'CREDITS.md', 'gm.manifest.json', 'scenery.json', ...ASSET_CHOICE_FILES];
 const ASSET_FOLDER = /(?:^|\/)(?:assets|art)\//iu;
 
 /** Every entry and setting the lock had is still there unchanged, and every new entry is a library reference. */
@@ -38,7 +37,7 @@ function isDesignDocument(path: string, content = ''): boolean {
 }
 
 /**
- * Whether a commit holds nothing but what the editor's saves write (a picked asset, design values, the allowed assets).
+ * Whether a commit holds nothing but what the editor's saves write (a picked asset, design values, the allowed assets, a scene).
  * Such a commit leaves the game's own asset files alone, so there are no bytes to compare with the library (#3680).
  * This reads the files the commit writes and the lock before and after, never what the caller says it is doing. Any
  * other file may be an asset, or vouch for one as `host-media/assets.lock.json` does, so the answer is then no.
@@ -62,6 +61,6 @@ export function leavesAssetFilesAlone(input: BoundaryInput): boolean {
     const path = gameRelative(file.path, undefined);
     const inGame = gameRelative(file.path, input.gamePath);
     if (pinned.has(inGame)) return false;
-    return saved.has(path) || isGameAllowlistPath(path, input.gamePath ?? '') || isDesignDocument(inGame, file.content);
+    return saved.has(path) || isEditorSave(inGame) || isDesignDocument(inGame, file.content);
   });
 }
