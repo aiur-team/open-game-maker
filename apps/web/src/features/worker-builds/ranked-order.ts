@@ -48,7 +48,7 @@ function waits(groups: Groups, document: BuildOrderDocument): Map<string, StepNo
       for (const item of group.items) {
         const isClosed = 'lastObserved' in item ? item.lastObserved === 'closed' : group.kind === 'unconfirmed';
         const title = titleOf(item.on);
-        say(item.ticket, { on: item.on, text: isClosed ? `${title} not proven` : `Needs ${title} first` });
+        say(item.ticket, { on: item.on, text: isClosed ? `Not proven: ${title}` : `Needs ${title} first` });
       }
   }
   return notes;

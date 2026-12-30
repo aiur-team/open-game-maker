@@ -114,7 +114,7 @@ const titles = () =>
 it.each([
   ['needs a later step', ['Step 10', 'Step 11'], ['Needs Step 11 first']],
   ['prerequisite left out', ['Step 10'], ['Prerequisite outside this list']],
-  ['closed without proof', ['Step 11', 'Step 10'], ['Step 11 not proven']],
+  ['closed without proof', ['Step 11', 'Step 10'], ['Not proven: Step 11']],
   ['loop', ['Step 10', 'Step 11'], ['Needs Step 11 first', 'Loop', 'Needs Step 10 first', 'Loop']],
   ['changed rank', ['Step 11', 'Step 10'], ['Needs Step 11 first']],
   ['old copy', ['Step 11'], ['Needs unknown']],
@@ -136,10 +136,10 @@ it('calls a step done, as today, once it landed', async () => {
   const order = ORDERS['closed without proof'];
   await show({
     ...order,
-    tickets: order.tickets.map((step) => ({ ...step, ...(step.id === '11' && { landed: true }) })),
+    tickets: order.tickets.map((step) => ({ ...step, ...(step.id === '11' && { status: 'done', landed: true }) })),
   });
-  expect(screen.getByRole('button', { name: /Step 11/ })).not.toHaveTextContent('Closed');
-  expect(screen.queryByText('Step 11 not proven')).toBeNull();
+  expect(screen.getByRole('button', { name: /Step 11/ })).toHaveTextContent('Done');
+  expect(screen.queryByText('Not proven: Step 11')).toBeNull();
 });
 
 it('hands the package this game, this stretch of access and the time', async () => {
@@ -177,12 +177,12 @@ it('calls only a closed prerequisite unproven in an old copy', async () => {
   const holds = [{ ticket: '10', on: '11', reason: 'stale evidence' as const }];
   answers({ ...EXPECTED['changed rank'], stale: true, holds });
   await show(ORDERS['changed rank']);
-  expect(screen.queryByText('Step 11 not proven')).toBeNull();
+  expect(screen.queryByText('Not proven: Step 11')).toBeNull();
   expect(screen.getByText('Needs Step 11 first')).toBeVisible();
   cleanup();
   answers({ ...EXPECTED['closed without proof'], stale: true, holds });
   await show(ORDERS['closed without proof']);
-  expect(screen.getByText('Step 11 not proven')).toBeVisible();
+  expect(screen.getByText('Not proven: Step 11')).toBeVisible();
 });
 
 it('never names or counts prerequisites outside the reader’s list', async () => {
@@ -220,7 +220,7 @@ it('says what is open before what is only not proven', async () => {
   await show({ ...ORDERS['needs a later step'], tickets, waves, edges: [] });
   expect(screen.getAllByRole('link').map((wait) => wait.textContent)).toEqual([
     'Needs Step 11 first',
-    'Step 12 not proven',
+    'Not proven: Step 12',
   ]);
 });
 

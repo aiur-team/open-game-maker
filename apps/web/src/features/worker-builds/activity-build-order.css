@@ -69,7 +69,8 @@
 .activity-build-note {
   display: -webkit-box;
   max-width: 100%;
-  padding-block: 4px;
+  /* Not padding: a cut-off third line would show in it. */
+  border-block: 4px solid transparent;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

@@ -47,9 +47,9 @@ it('hides every step when one prerequisite is left out', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Build order unavailable.');
 });
 
-it('calls a step that is closed without proof done, and hides that 10 rests on it', async () => {
+it('calls a step that is closed without proof closed, and hides that 10 rests on it', async () => {
   const { card, blocked } = await present(ORDERS['closed without proof']);
-  expect(card('11')).toHaveTextContent('Done');
+  expect(card('11')).toHaveTextContent('Closed');
   expect(blocked).toEqual([]);
 });
 
