@@ -1,6 +1,45 @@
 import { posix } from 'node:path';
 
-/** Rewrite root-relative URL values without altering absolute URLs containing the same path. */
+const ENDINGS: Record<string, string | undefined> = { '<!--': '-->', '/*': '*/', 'url(': ')' };
+
+interface Block {
+  index: number;
+  tag: string;
+  kind: string;
+  content: string;
+  end: string;
+}
+
+/** The `<style>` and `<script>` elements of a page. An end that is missing once is not looked for again (#4698). */
+function rawBlocks(text: string): Block[] {
+  const blocks: Block[] = [];
+  const start = /<(style|script)\b/giu;
+  const ends = { style: /<\/style\s*>/giu, script: /<\/script\s*>/giu };
+  const missing = new Set<string>();
+  let close = -1;
+  for (let match = start.exec(text); match; match = start.exec(text)) {
+    if (close < start.lastIndex) close = text.indexOf('>', start.lastIndex);
+    if (close < 0) break;
+    const kind = /^style$/iu.test(match[1]!) ? 'style' : 'script';
+    if (missing.has(kind)) continue;
+    ends[kind].lastIndex = close + 1;
+    const end = ends[kind].exec(text);
+    if (!end) {
+      missing.add(kind);
+      continue;
+    }
+    const tag = text.slice(match.index, close + 1);
+    blocks.push({ index: match.index, tag, kind, content: text.slice(close + 1, end.index), end: end[0] });
+    start.lastIndex = end.index + end[0].length;
+  }
+  return blocks;
+}
+
+/**
+ * Rewrite root-relative URL values without altering absolute URLs containing the same path. It runs on files of other
+ * people in the API's own process, so its time has to grow with the text only: whatever lacks its end once is not looked
+ * for again.
+ */
 export function rewriteRootReferences(
   text: string,
   rewrite: (value: string, moduleRelative: boolean) => string,
@@ -8,33 +47,46 @@ export function rewriteRootReferences(
   html = false,
 ): string {
   if (html) {
-    const blocks = [...text.matchAll(/(<(style|script)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/giu)];
+    const blocks = rawBlocks(text);
     if (blocks.length) {
       let cursor = 0;
       let result = '';
       for (const block of blocks) {
         result += rewriteRootReferences(text.slice(cursor, block.index), rewrite, false, true);
         result +=
-          rewriteRootReferences(block[1]!, rewrite, false, true) +
-          rewriteRootReferences(block[3]!, rewrite, block[2]!.toLowerCase() === 'style') +
-          block[4];
-        cursor = block.index + block[0].length;
+          rewriteRootReferences(block.tag, rewrite, false, true) +
+          rewriteRootReferences(block.content, rewrite, block.kind === 'style') +
+          block.end;
+        cursor = block.index + block.tag.length + block.content.length + block.end.length;
       }
       return result + rewriteRootReferences(text.slice(cursor), rewrite, false, true);
     }
   }
   const pattern = html
-    ? /<!--[\s\S]*?-->|["'`]|url\(([^)]*)\)|(\b(?:src|href|poster)\s*=\s*)(\/(?!\/)[^\s>]+)/gsu
-    : /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|["'`]|url\(([^)]*)\)|(\b(?:src|href|poster)\s*=\s*)(\/(?!\/)[^\s>]+)/gsu;
+    ? /<!--|["'`]|url\(|(\b(?:src|href|poster)\s*=\s*)(\/(?!\/)[^\s>]+)/gsu
+    : /\/\/[^\r\n]*|\/\*|["'`]|url\(|(\b(?:src|href|poster)\s*=\s*)(\/(?!\/)[^\s>]+)/gsu;
+  const missing = new Set<string>();
   let result = '';
   let cursor = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     const offset = match.index;
     let whole = match[0];
-    const [, cssValue, attribute, attributeValue] = match;
+    const [, attribute, attributeValue] = match;
+    let cssValue: string | undefined;
     let quote: string | undefined;
     let value: string | undefined;
-    if (whole === '"' || whole === "'" || whole === '`') {
+    const ending = ENDINGS[whole.toLowerCase()];
+    if (missing.has(whole)) {
+      /* Nothing closes it: plain text. */
+    } else if (ending) {
+      const end = text.indexOf(ending, pattern.lastIndex);
+      if (end < 0) missing.add(whole);
+      else {
+        if (ending === ')') cssValue = text.slice(pattern.lastIndex, end);
+        whole = text.slice(offset, end + ending.length);
+        pattern.lastIndex = end + ending.length;
+      }
+    } else if (whole === '"' || whole === "'" || whole === '`') {
       quote = whole;
       let end = offset + 1;
       while (end < text.length && text[end] !== quote) {
@@ -44,7 +96,7 @@ export function rewriteRootReferences(
         whole = text.slice(offset, end + 1);
         value = text.slice(offset + 1, end);
         pattern.lastIndex = end + 1;
-      }
+      } else missing.add(whole);
     }
     const replacement = (() => {
       if (attribute && attributeValue) return html ? attribute + rewrite(attributeValue, false) : whole;

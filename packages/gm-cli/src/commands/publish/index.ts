@@ -56,7 +56,8 @@ import {
   copyStandaloneDependencySeed,
   resolvePublishPnpmStore,
 } from '../../publish-cache.js';
-import { publishAssetManifests } from '../../publish-inventory.js';
+import { publishAssetManifests, publishRepoFiles } from '../../publish-inventory.js';
+import { publishFromOutside } from '../../publish-upload.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
 import { assertPublishCheckout, publishSparsePaths } from '../../publish-worktree.js';
 import {
@@ -99,7 +100,6 @@ const ENV = {
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 /** `NAME=value` lines of one env file, read without sourcing it (the files also hold secrets). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -163,11 +163,12 @@ export { request };
 
 export const command: GmCommand = {
   name: 'publish',
-  summary: "build a registered game at its repository's main (or a commit) and publish it",
+  summary: 'build a game and publish it: here and through the app when signed in, or on the host of a studio',
   usage:
-    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>]',
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--build <id>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
+    build: { type: 'string', help: 'go on with a build uploaded with your sign-in: its state, then its release' },
     sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
     checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
     'expected-binding': { type: 'string', help: 'require the verified standalone registration through upload' },
@@ -189,9 +190,8 @@ export const command: GmCommand = {
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
       if (env[name] < 1)
         throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
-    if (!env.OGM_INTERNAL_TOKEN)
-      throw new UsageError('no internal token', 'set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env');
-    const token = env.OGM_INTERNAL_TOKEN;
+    const token = await publishFromOutside(ctx, slug, flags, env.OGM_INTERNAL_TOKEN);
+    if (typeof token === 'number') return token;
     let api = typeof flags.api === 'string' ? flags.api : '';
     if (!api) {
       if (!env.OGM_API_PORT) throw new UsageError('no API port', 'set OGM_API_PORT in api.env or pass --api <url>');
@@ -585,7 +585,7 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, publishRepoFiles, standalone);
         stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {

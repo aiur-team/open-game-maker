@@ -55,7 +55,7 @@ export const threadUnavailable = (error: Error | null) =>
  * An answer that takes back what was read. A server that is away says nothing about it, so a restart keeps the chat and
  * its call (#3825), and the chat asks the same person to confirm a missing sign-in.
  */
-const refuses = (error: Error) => !isTransientAdminError(error) && !needsChatConfirmation(error);
+export const refuses = (error: Error) => !isTransientAdminError(error) && !needsChatConfirmation(error);
 
 /**
  * What this visit's read last said. A lost connection or server keeps the data it already has; an answer that refuses

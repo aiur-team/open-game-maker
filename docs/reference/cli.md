@@ -356,6 +356,8 @@ those made before `unlink`. A change that needs another dependency has to be mer
 
 ## Publish a game
 
+On the host of a studio. From any other machine see [below](#from-your-own-machine).
+
 ```text
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
@@ -394,6 +396,35 @@ build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&
 The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
 file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
 reports its deadline directly.
+
+### From your own machine
+
+```text
+gm publish <slug> [--checkout <game folder>] [--dry-run]
+gm publish <slug> --build <id> [--dry-run]
+gm versions <slug>
+gm rollback <slug> <version>
+```
+
+Signed in with `gm login`, and without a studio's internal token, `gm publish` builds the game in this folder and uploads
+the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
+
+1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
+   of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
+   times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
+   of the app can have a lower limit; Cloudflare's is 100 MB. While the app's disk is nearly full it takes no upload.
+3. The upload gets a build id and a preview that only the game's editors can open. It is no version yet. An upload that
+   broke off can be run again; a new one takes the place of your last one that was not released.
+4. The app checks the licences of the listed assets, then plays the files with touch, mouse, keyboard and controller in
+   browsers that reach nothing but the game. No result sent by an agent counts.
+5. `--build <id>` says where it is. A refusal (exit 1) names the check and saves its picture under `.gm/`. Exit 75 means
+   that the app is still at work; run it again later. Once it passed, the same command releases it, for whoever may publish
+   the game. Its commit has to be on the game's `main` and hold the commit of the newest build: after a squash merge, build
+   `main` and upload that.
+6. What nobody releases within 14 days is deleted, and a refused build's files at once.
+
+`gm versions` lists what players got, newest first; `gm rollback` gives them one of those again.
 
 ## Promote a game version to prod
 
