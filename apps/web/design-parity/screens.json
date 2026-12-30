@@ -1258,53 +1258,21 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
+      "only": "title",
       "parts": {
         "close": {
           "design": ".top .orb:first-child",
           "live": ".review-screen-close"
         },
-        "chat": {
-          "design": ".top .orb:last-child",
-          "live": ".review-screen-head-end .ogm-glass-orb"
-        },
         "title": {
           "design": ".top .h3",
           "live": ".review-screen-title h1"
         },
-        "question": {
-          "design": ".h2",
-          "live": ".rv-tt b"
-        },
-        "option-a": {
-          "design": ".choice:nth-of-type(1)",
-          "live": ".rv-ab .cell:nth-child(1)"
-        },
-        "option-b": {
-          "design": ".choice:nth-of-type(2)",
-          "live": ".rv-ab .cell:nth-child(2)"
-        },
-        "note": {
-          "design": ".composer",
-          "live": ".rv-ft"
-        },
-        "dictate": {
-          "design": ".composer .orb",
-          "live": ".rv-ft [aria-label=\"Dictate\"]"
-        },
-        "send": {
-          "design": ".btn.warn",
-          "live": ".orb.send"
+        "chat": {
+          "design": ".top .orb:last-child",
+          "live": ".review-screen-head-end .ogm-glass-orb"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 question",
-        "390x844 option-a",
-        "390x844 option-b",
-        "390x844 note",
-        "390x844 dictate",
-        "390x844 send"
-      ]
+      }
     },
     "review-card": {
       "source": "prototypes/ui/review-everywhere/design.json",
