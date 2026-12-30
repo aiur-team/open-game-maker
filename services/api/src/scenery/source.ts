@@ -11,6 +11,8 @@ import {
   parseScenery,
   ROOT_GAME_PATH,
   SceneIdSchema,
+  sceneSavePaths,
+  SceneSettingsFile,
   SceneRevisionSchema,
   type AssetsLock,
   type SceneHead,
@@ -157,6 +159,8 @@ export type SceneSummary = {
   /** Content identity for a repository head, used by runtime enumeration. */
   hash?: string;
 };
+/** A scene that only the repository has yet. */
+export type CommittedScene = SceneSummary & { settings?: SceneSettingsFile };
 
 /** A scene's list entry from its committed log (revisions 1..rev in order). */
 export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSummary {
@@ -175,7 +179,18 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
     agents,
   };
 }
-export type SceneFiles = { head: SceneHead; log: SceneRevision[] };
+export type SceneFiles = { head: SceneHead; log: SceneRevision[]; settings?: SceneSettingsFile };
+
+async function readSettingsIn(dir: string, id: string): Promise<SceneSettingsFile | undefined> {
+  const path = join(dir, '..', sceneSavePaths(id).settings);
+  try {
+    await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  return SceneSettingsFile.parse(JSON.parse(await readFile(await contained(dir, path), 'utf8')));
+}
 
 /** One scene's committed head and log, read the way `gm scene pull` reads them; undefined when pull would refuse it. */
 async function readSceneIn(
@@ -203,7 +218,8 @@ async function readSceneIn(
     const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
     if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
       throw new Error('incomplete scene revision history');
-    return { head: { rev, doc }, log };
+    const settings = await readSettingsIn(dir, id);
+    return { head: { rev, doc }, log, ...(settings && { settings }) };
   } catch (error) {
     if (strict) throw error;
     return undefined;
@@ -275,17 +291,18 @@ export async function listSceneDocs(
   exclude: ReadonlySet<string> = new Set(),
   withHash = false,
   strict = false,
-): Promise<SceneSummary[]> {
+): Promise<CommittedScene[]> {
   const dir = await scenesDir(checkout, gamePath);
   if (!dir) return [];
-  const scenes: SceneSummary[] = [];
+  const scenes: CommittedScene[] = [];
   for (const name of (await readdir(dir)).sort()) {
     if (!name.endsWith('.scene.json')) continue;
     const id = name.slice(0, -'.scene.json'.length);
     if (exclude.has(id)) continue;
     const files = await readSceneIn(dir, id, game, strict);
     if (!files) continue;
-    const summary = sceneSummary(id, files.log);
+    const { settings } = files;
+    const summary = { ...sceneSummary(id, files.log), ...(settings && { settings }) };
     scenes.push(withHash ? { ...summary, hash: sha256Canonical(files.head.doc) } : summary);
   }
   return scenes;

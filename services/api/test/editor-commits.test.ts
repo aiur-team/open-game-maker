@@ -1,3 +1,6 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { CommitOp, CommitResult, SceneDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -13,8 +16,8 @@ type Head = { rev: number; doc: SceneDoc };
 type SaveOp = Extract<CommitOp, { kind: 'save_editor_files' }>;
 type Refusal = { error: string; details?: { rev: number } };
 
-async function studio() {
-  const deps = setup(checkout().root);
+async function studio(root = checkout().root) {
+  const deps = setup(root);
   deps.db.update(schema.games).set({ githubOwner: 'instance', githubRepo: 'games' }).run();
   const { app } = await makeApp(deps);
   async function call<T = unknown>(method: string, path: string, body?: unknown) {
@@ -142,6 +145,22 @@ it('commits the others when one is refused', async () => {
   );
   await tick();
   expect(waiting()).toEqual([expect.objectContaining({ kind: 'preset', id: bad.id })]);
+});
+
+it('keeps a draft a draft where only the files of the game are, as in a copy', async () => {
+  const { root, game } = checkout();
+  const settings = { name: 'Try-out', fields: { chance: 3 }, inPool: false };
+  writeFileSync(join(game, 'scenes', 'goblin-cave.settings.json'), JSON.stringify(settings));
+  const { call, open, waiting } = await studio(root);
+  const listed = async () => (await call<{ scenes: object[] }>('GET', '/scenes')).body.scenes;
+  expect(await listed()).toEqual([expect.objectContaining(settings)]);
+  await open();
+  expect(await listed()).toEqual([expect.objectContaining(settings)]);
+  /* Opening it is no change of its own: nothing to commit, and nothing an offer would leave out. */
+  expect(waiting()).toEqual([]);
+  expect(await call('PATCH', '/scenes/goblin-cave', { inPool: true })).toMatchObject({
+    body: { ...settings, inPool: true },
+  });
 });
 
 it('keeps both when two tabs save different pieces, and never replaces the earlier one unseen', async () => {

@@ -25,8 +25,8 @@ const LeftOutSchema = z.object({
 /** What a copy's maker changed that an offer doesn't carry: it takes a range of the design's changes, nothing else (#4912). */
 export type LeftOut = z.infer<typeof LeftOutSchema>;
 
-const decided = ({ name, fields, inPool, deleted }: SceneSettings) =>
-  name !== undefined || Object.keys(fields).length > 0 || !inPool || deleted;
+const decided = ({ name, fields, inPool, deleted, inherited }: SceneSettings) =>
+  !inherited && (name !== undefined || Object.keys(fields).length > 0 || !inPool || deleted);
 
 /**
  * A copy starts without the original's saved scenes, but opening one stores the history its files came with. So a scene

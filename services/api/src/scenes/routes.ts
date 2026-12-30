@@ -167,9 +167,15 @@ export default new Hono<ApiBindings>()
       throw new HttpError(503, 'scene_source_unavailable');
     }
     const settingsOf = allSceneSettings(c.get('deps').db, game.id);
-    const scenes = [...stored, ...files.map(({ id, rev, hash }) => ({ scene: id, rev, hash: hash! }))]
-      .filter(({ scene }) => inOwnPool(settingsOf(scene)))
-      .map((ref) => ({ ...ref, ...sentFields(settingsOf(ref.scene).fields) }))
+    const scenes = [
+      ...stored.map((ref) => ({ ref, settings: settingsOf(ref.scene) })),
+      ...files.map(({ id, rev, hash, settings }) => ({
+        ref: { scene: id, rev, hash: hash! },
+        settings: settingsOf(id, settings),
+      })),
+    ]
+      .filter(({ settings }) => inOwnPool(settings))
+      .map(({ ref, settings }) => ({ ...ref, ...sentFields(settings.fields) }))
       .sort((a, b) => a.scene.localeCompare(b.scene));
     return c.json({ scenes: forRequest(scenes, withFields) });
   })

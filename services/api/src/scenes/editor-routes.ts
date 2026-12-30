@@ -9,7 +9,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
-import { listSceneDocs, sceneSummary } from '../scenery/source.js';
+import { listSceneDocs, sceneSummary, type CommittedScene } from '../scenery/source.js';
 import { sceneGameSlugs } from './identity.js';
 import {
   allSceneSettings,
@@ -66,8 +66,9 @@ export const editorSceneRoutes = new Hono<ApiBindings>()
     const ids = new Set(shared.map((scene) => scene.id));
     const settingsOf = allSceneSettings(db, game.id);
     const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))]
-      .filter(({ id }) => !settingsOf(id).deleted)
-      .map((scene) => listedScene(scene, settingsOf(scene.id)))
+      .map(({ settings, ...scene }: CommittedScene) => ({ scene, settings: settingsOf(scene.id, settings) }))
+      .filter(({ settings }) => !settings.deleted)
+      .map(({ scene, settings }) => listedScene(scene, settings))
       .sort((a, b) => a.id.localeCompare(b.id));
     return c.json({ scenes });
   })

@@ -1,8 +1,8 @@
-import { namedSavePath, sceneSavePaths } from '@ogm/contracts';
+import { namedSavePath, sceneSavePaths, type SceneSettingsFile } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
-import { savedSceneSettings } from '../scenes/settings.js';
+import { savedSceneSettings, type SceneSettings } from '../scenes/settings.js';
 import { nameless, readScene } from '../scenes/store.js';
 import type { WaitingSave } from './waiting.js';
 
@@ -10,12 +10,13 @@ export type EditorFiles = { files: { path: string; content: string }[]; removed:
 
 const pretty = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
+const settingsFile = ({ name, fields, inPool }: SceneSettings): SceneSettingsFile => ({ name, fields, inPool });
+
 function sceneFiles(db: Db, gameId: string, scene: string): EditorFiles {
   const paths = sceneSavePaths(scene);
   const settings = savedSceneSettings(db, gameId, scene);
   if (settings?.deleted) return { files: [], removed: Object.values(paths) };
   const store = readScene(db, gameId, scene);
-  const { name, fields, inPool } = settings ?? {};
   return {
     files: [
       /* As `gm scene` writes them, so an agent's branch and main hold the same bytes. */
@@ -30,7 +31,7 @@ function sceneFiles(db: Db, gameId: string, scene: string): EditorFiles {
             },
           ]
         : []),
-      ...(settings ? [{ path: paths.settings, content: pretty({ name, fields, inPool }) }] : []),
+      ...(settings ? [{ path: paths.settings, content: pretty(settingsFile(settings)) }] : []),
     ],
     removed: [],
   };

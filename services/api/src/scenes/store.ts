@@ -14,7 +14,8 @@ import { schema, type Db } from '@ogm/db';
 import { commitScene, isAgent, sha256Canonical, type CommitSceneResult } from '@ogm/design-log';
 
 import { awaitCommit } from '../editor-commits/waiting.js';
-import { sceneSummary, type SceneSummary } from '../scenery/source.js';
+import { sceneSummary, type SceneFiles, type SceneSummary } from '../scenery/source.js';
+import { inheritSettings } from './settings.js';
 
 /**
  * The shared scene store (#1209): #1207's head and revision log in the API's database, so the creator's map maker and
@@ -122,7 +123,7 @@ export function seedRefusal(
 export function seedScene(
   db: Db,
   gameId: string,
-  files: SceneStore,
+  { settings, ...files }: SceneFiles,
   now: Date,
   options: { replaceUnsaved?: boolean } = {},
 ): SceneStore {
@@ -137,6 +138,7 @@ export function seedScene(
     }
     insertStore(tx, gameId, files, now);
     /* What the repository gave needs no commit; an agent's own start does. */
+    if (settings) inheritSettings(tx, gameId, scene, settings);
     if (!options.replaceUnsaved) awaitCommit(tx, gameId, 'scene', scene);
     return files;
   });

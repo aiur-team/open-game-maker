@@ -1,4 +1,4 @@
-import type { SceneFields } from '@ogm/contracts';
+import type { SceneFields, SceneSettingsFile } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { canonical } from '@ogm/design-log';
 import { and, eq } from 'drizzle-orm';
@@ -22,6 +22,8 @@ export type SceneSettings = {
   /** Why that check refused it. It stays a draft until a later check accepts it. */
   refused?: string;
   deleted: boolean;
+  /** They came with the game's files, and nobody has decided anything here yet. */
+  inherited?: boolean;
 };
 
 /** A scene from before these settings plays in the creator's own runs, as it always did. */
@@ -35,6 +37,7 @@ function fromRow(row: Row): SceneSettings {
     ...(row.checkedRev === null ? {} : { checkedRev: row.checkedRev }),
     ...(row.refused === null ? {} : { refused: row.refused }),
     deleted: row.deletedAt !== null,
+    ...(row.inherited ? { inherited: true } : {}),
   };
 }
 
@@ -53,11 +56,24 @@ export function sentFields(fields: SceneFields): { fields?: SceneFields } {
   return Object.keys(fields).length > 0 ? { fields } : {};
 }
 
-/** Reads the settings of all the game's scenes at once, for looking up one after another. */
-export function allSceneSettings(db: Conn, gameId: string): (scene: string) => SceneSettings {
+const inherited = (settings: SceneSettingsFile): SceneSettings => ({ ...settings, deleted: false, inherited: true });
+
+/** Starts a scene that only the repository had with the settings its files came with. */
+export function inheritSettings(db: Conn, gameId: string, scene: string, settings: SceneSettingsFile): void {
+  if (!savedSceneSettings(db, gameId, scene)) save(db, gameId, scene, inherited(settings));
+}
+
+/**
+ * Reads the settings of all the game's scenes at once, for looking up one after another. A scene that only the
+ * repository has yet goes by the settings that `committed` found there.
+ */
+export function allSceneSettings(
+  db: Conn,
+  gameId: string,
+): (scene: string, committed?: SceneSettingsFile) => SceneSettings {
   const rows = db.select().from(schema.sceneSettings).where(eq(schema.sceneSettings.gameId, gameId)).all();
   const decided = new Map(rows.map((row) => [row.scene, fromRow(row)]));
-  return (scene) => decided.get(scene) ?? undecided();
+  return (scene, committed) => decided.get(scene) ?? (committed ? inherited(committed) : undecided());
 }
 
 /** Undefined for a scene nobody has decided about. */
@@ -81,6 +97,7 @@ function save(db: Conn, gameId: string, scene: string, settings: SceneSettings):
     checkedRev: settings.checkedRev ?? null,
     refused: settings.refused ?? null,
     deletedAt: settings.deleted ? new Date().toISOString() : null,
+    inherited: settings.inherited ?? false,
   };
   db.insert(schema.sceneSettings)
     .values({ gameId, scene, ...row })
@@ -131,7 +148,7 @@ export function decideScene(
     const checked = !decision.fields || canonical(decision.fields) === canonical(before.fields);
     const kept = checked && checkedRev !== undefined ? { checkedRev } : {};
     awaitCommit(tx, gameId, 'scene', scene);
-    return save(tx, gameId, scene, { ...before, ...kept, ...decision });
+    return save(tx, gameId, scene, { ...before, ...kept, ...decision, inherited: false });
   });
 }
 
