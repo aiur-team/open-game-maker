@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_maps as V
 from vtt_facts import file_facts, kind, measure
+from vtt_grid import picture_grid
 
 FACTS_VERSION = 1
 SAME_WALLS = 0.6      # shared wall corners / all wall corners
@@ -320,6 +321,9 @@ def record(identifier, title, place_id, place, group, metadata) -> dict:
             **{k: x for k, x in v["picture"].items() if k not in ("edges", "member")}})
         if v["vtt"]:
             result["vtt"].append({"variant": v["look"], "platform": files[0].get("platform", "unknown"), **v["vtt"]})
+    for variation in result["variations"]:
+        grid, reason = picture_grid(result, variation)
+        variation.update({"grid": grid} if grid else {"grid": None, "no_grid": reason})
     return result
 
 

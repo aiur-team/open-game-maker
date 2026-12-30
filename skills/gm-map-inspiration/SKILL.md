@@ -34,10 +34,19 @@ with no readable shape (the first camp, 2026-11-24); every setting ticket starts
 3. Shortlist 3–5 rows. Open each row's private thumbnail (the preview path in the row) and judge the layout against the
    play needs: route shape, loops, a landmark spot, encounter spaces, edges. Keep source images private; Kevin's
    licensed maps may be shown to Kevin on private review surfaces only. Never publish a source preview or expose ids,
-   packs or paths to the creator. The illustrated battle maps have an unknown source and licence; the owner allows them
+   packs or paths to the creator. The illustrated battle maps have an unknown licence; the owner allows them
    as inspiration and as pictures in this instance's own games, which only signed-in family and friends play (a tabletop
-   game's board, for example). They never go into a public repository, a public page or trailer, an outside service
-   (image generation included) or a separate download.
+   game's board, for example). They never go into a public repository, a public page or trailer, or an outside service
+   (image generation included).
+
+## Put an illustrated map into a game
+
+An illustrated battle map `t1:vtt-maps/<layout>/<version>@v1` has a game copy `t1:battle-maps/<layout>/<version>@v1`
+of at most 2048 px. Find it with `gm assets search`, take it with `gm assets use`. The lock entry and the built manifest
+carry `meta.sprite.grid`: `cols`, `rows`, `cell_px` and `origin_px`, so a piece on square (x, y) is drawn at
+`origin_px + (x, y) * cell_px`. With `cut_off` the picture goes on past the last whole square, to the right or below.
+The phone build allows textures of 1024 px, so load a map after boot: give the lock entry `"phase": "lazy:map"` and set
+`"assetBudgets": { "lazy": { "map": { "maxTexture": 2048 } } }` in `gm.manifest.json`.
 
 ## Get the graph
 

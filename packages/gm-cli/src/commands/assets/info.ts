@@ -12,7 +12,9 @@ function size(card: ResolvedCard): string {
 
 function metadataSummary(card: ResolvedCard): string {
   const blocks = (['sprite', 'rig', 'kit', 'geometry'] as const).filter((block) => card[block] !== undefined);
-  return `meta=${blocks.join(',') || '-'}`;
+  const grid = card.sprite?.grid ?? card.map?.layout?.grid;
+  const squares = grid?.cols && grid.rows && grid.cell_px ? `  grid=${grid.cols}x${grid.rows}@${grid.cell_px}px` : '';
+  return `meta=${blocks.join(',') || '-'}${squares}`;
 }
 
 /** `id  kind/subkind  size  tris  rig  meta  license  uses`, blank (-) where a kind has no such field. */

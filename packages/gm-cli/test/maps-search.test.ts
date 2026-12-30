@@ -299,6 +299,8 @@ describe('gm maps search', () => {
       matchRow({ ...row, title: 'Other', themes: ['retreat'] }, parseRowQuery(['retreat'])).score,
     );
     expect(layoutLine(row)).toContain('private/previews/camp.webp  -  maps/Forest/Camp.png');
+    expect(layoutLine({ ...row, grid: 'square', cols: 36, rows: 48, cell_px: 140 })).toContain('  square:36x48@140  ');
+    expect(layoutLine({ ...row, grid: 'square', cols: null, rows: null, cell_px: 50 })).toContain('  square@50  ');
     expect(layoutLine({ ...row, thumbnail: undefined, source_folder: 'inspiration/sample' })).toContain(
       ' -  inspiration/sample  maps/Forest/Camp.png',
     );
@@ -340,7 +342,7 @@ describe('gm maps search', () => {
     const result = await search(['small crypt 3-5 rooms one loop secret door']);
     expect(result.code).toBe(0);
     expect(result.out).toEqual([
-      `${CC0_MAP}  crypt  crypt  battlemap  square@32  4/1/1  small  loop  road,stairs,tomb,water  private/previews/11/1111111111111111-thumb.webp  inspiration/cc0-dungeon-maps  maps/roads-of-the-old-crypt.png`,
+      `${CC0_MAP}  crypt  crypt  battlemap  square:40x30@32  4/1/1  small  loop  road,stairs,tomb,water  private/previews/11/1111111111111111-thumb.webp  inspiration/cc0-dungeon-maps  maps/roads-of-the-old-crypt.png`,
     ]);
     expect(result.err.join('\n')).not.toContain('vision-only-maps');
   });
@@ -348,7 +350,7 @@ describe('gm maps search', () => {
   it('answers a biome and feature question across maps and tilesets', async () => {
     const tilesets = await search(['--feature', 'water', '--tilesets']);
     expect(ids(tilesets)).toEqual([TILESET]);
-    expect(tilesets.out[0]).toContain('square@16');
+    expect(tilesets.out[0]).toContain('square:16x16@16');
     const crypt = await search(['--biome', 'crypt', '--feature', 'road']);
     expect(ids(crypt)).toEqual([CC0_MAP]);
   });
@@ -371,7 +373,7 @@ describe('gm maps search', () => {
     expect(ids(await search(['--rooms', '3-5', '--limit', '100']))).toEqual([CC0_MAP]);
     const seven = await search(['--rooms', '6-15', '--limit', '100']);
     expect(ids(seven)).toEqual([EXAMPLE_MAP]);
-    expect(seven.out[0]).toContain('dungeon  dungeon  -  square@50  7/1/1  medium  hub-and-spoke');
+    expect(seven.out[0]).toContain('dungeon  dungeon  -  square:48x36@50  7/1/1  medium  hub-and-spoke');
   });
 
   it('applies --loops exactly and --size as a hard filter', async () => {
