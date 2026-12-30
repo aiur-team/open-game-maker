@@ -304,7 +304,13 @@ export function PlatformHud({
     body = (
       <>
         <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
-        {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
+        {creditsFailed ? (
+          <p role="alert">Unavailable</p>
+        ) : !credits ? (
+          <p className="mf-note">Loading…</p>
+        ) : credits.packs.length || frame.state().manifest?.credits?.length ? null : (
+          <p className="mf-note">No credits for this game</p>
+        )}
       </>
     );
 
