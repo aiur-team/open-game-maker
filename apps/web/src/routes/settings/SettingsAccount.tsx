@@ -26,7 +26,7 @@ export function SettingsAccount() {
           {session.user.email}
         </small>
       </span>
-      <Icon name="caretRight" />
+      <Icon name="forward" />
     </Link>
   );
 }

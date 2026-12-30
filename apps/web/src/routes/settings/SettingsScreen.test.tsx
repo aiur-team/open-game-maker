@@ -127,8 +127,12 @@ it('keeps GitHub off Settings', () => {
 
 it('persists on-screen control visibility and disables the side selector while hidden', () => {
   open();
-  const modes = screen.getByRole('group', { name: 'On-screen' });
-  expect(within(modes).getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
+  const modes = screen.getByRole('group', { name: 'On-screen controls' });
+  expect(screen.getByText('Touch buttons')).toBeVisible();
+  // The board draws the three choices as icons, never as words (#3210).
+  expect(modes.textContent).toBe('');
+  expect(modes.querySelectorAll('svg')).toHaveLength(3);
+  expect(within(modes).getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(modes).getByRole('button', { name: 'Hide' }));
   expect(loadSettings()).toMatchObject({ onScreenControls: 'hide' });
   expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
