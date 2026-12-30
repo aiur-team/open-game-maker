@@ -9243,6 +9243,243 @@
         }
       },
       "known": ["640x480 sheet", "640x480 back", "640x480 close", "640x480 other"]
+    },
+    "voice-live-full": {
+      "source": "docs/design/ux-canvas/project/VoiceLiveFull.dc.html",
+      "route": "/g/g_cellar?mode=edit",
+      "fixture": "voice-live-full",
+      "fonts": ["Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/build-chat/VoiceLive.tsx",
+        "apps/web/src/features/build-chat/voice-live.css",
+        "apps/web/src/components/glass/glass-voice.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "timer": {
+          "design": ".vl-time",
+          "live": ".ogm-voice-timer"
+        },
+        "orb": {
+          "design": ".vl-orb .core",
+          "live": ".ogm-voice-orb-core"
+        },
+        "transcript": {
+          "design": ".vl-tx",
+          "live": ".voice-live-transcript"
+        },
+        "said": {
+          "design": ".vl-tx .msg.me:nth-child(3)",
+          "live": "[data-speaker='user']:nth-child(3)"
+        },
+        "reply": {
+          "design": ".vl-tx .msg.a:nth-child(2)",
+          "live": "[data-speaker='assistant']:nth-child(2)"
+        },
+        "speaking": {
+          "design": ".vl-tx .msg.a:nth-child(4)",
+          "live": "[data-speaker='assistant']:nth-child(4)"
+        },
+        "mute": {
+          "design": ".vl-ctl .orb:nth-child(1)",
+          "live": ".voice-live-controls button:nth-child(1)"
+        },
+        "end": {
+          "design": ".vl-ctl .orb.end",
+          "live": ".voice-live-controls button:nth-child(2)"
+        },
+        "chat": {
+          "design": ".vl-ctl .orb:nth-child(3)",
+          "live": ".voice-live-controls button:nth-child(3)"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 transcript",
+        "390x844 reply",
+        "390x844 said",
+        "390x844 speaking",
+        "390x844 mute",
+        "390x844 chat"
+      ]
+    },
+    "voice-live-full-landscape": {
+      "source": "docs/design/ux-canvas/project/VoiceLiveFullLandscape.dc.html",
+      "route": "/g/g_cellar?mode=edit",
+      "fixture": "voice-live-full",
+      "fonts": ["Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/build-chat/VoiceLive.tsx",
+        "apps/web/src/features/build-chat/voice-live.css",
+        "apps/web/src/components/glass/glass-voice.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/VoiceLiveFull.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "timer": {
+          "design": ".vl-time",
+          "live": ".ogm-voice-timer"
+        },
+        "orb": {
+          "design": ".vl-orb .core",
+          "live": ".ogm-voice-orb-core"
+        },
+        "transcript": {
+          "design": ".vl-tx",
+          "live": ".voice-live-transcript"
+        },
+        "said": {
+          "design": ".vl-tx .msg.me:nth-child(3)",
+          "live": "[data-speaker='user']:nth-child(3)"
+        },
+        "reply": {
+          "design": ".vl-tx .msg.a:nth-child(2)",
+          "live": "[data-speaker='assistant']:nth-child(2)"
+        },
+        "speaking": {
+          "design": ".vl-tx .msg.a:nth-child(4)",
+          "live": "[data-speaker='assistant']:nth-child(4)"
+        },
+        "mute": {
+          "design": ".vl-ctl .orb:nth-child(1)",
+          "live": ".voice-live-controls button:nth-child(1)"
+        },
+        "end": {
+          "design": ".vl-ctl .orb.end",
+          "live": ".voice-live-controls button:nth-child(2)"
+        },
+        "chat": {
+          "design": ".vl-ctl .orb:nth-child(3)",
+          "live": ".voice-live-controls button:nth-child(3)"
+        }
+      },
+      "known": [
+        "844x390 frame",
+        "844x390 timer",
+        "844x390 transcript",
+        "844x390 reply",
+        "844x390 said",
+        "844x390 speaking",
+        "844x390 mute",
+        "844x390 chat"
+      ]
+    },
+    "voice-live-full-desktop": {
+      "source": "docs/design/ux-canvas/project/VoiceLiveFullDesktop.dc.html",
+      "route": "/g/g_cellar?mode=edit",
+      "fixture": "voice-live-full",
+      "fonts": ["Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/features/build-chat/VoiceLive.tsx",
+        "apps/web/src/features/build-chat/voice-live.css",
+        "apps/web/src/components/glass/glass-voice.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/VoiceLiveFull.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "timer": {
+          "design": ".vl-time",
+          "live": ".ogm-voice-timer"
+        },
+        "orb": {
+          "design": ".vl-orb .core",
+          "live": ".ogm-voice-orb-core"
+        },
+        "transcript": {
+          "design": ".vl-tx",
+          "live": ".voice-live-transcript"
+        },
+        "said": {
+          "design": ".vl-tx .msg.me:nth-child(3)",
+          "live": "[data-speaker='user']:nth-child(3)"
+        },
+        "reply": {
+          "design": ".vl-tx .msg.a:nth-child(2)",
+          "live": "[data-speaker='assistant']:nth-child(2)"
+        },
+        "speaking": {
+          "design": ".vl-tx .msg.a:nth-child(4)",
+          "live": "[data-speaker='assistant']:nth-child(4)"
+        },
+        "mute": {
+          "design": ".vl-ctl .orb:nth-child(1)",
+          "live": ".voice-live-controls button:nth-child(1)"
+        },
+        "end": {
+          "design": ".vl-ctl .orb.end",
+          "live": ".voice-live-controls button:nth-child(2)"
+        },
+        "chat": {
+          "design": ".vl-ctl .orb:nth-child(3)",
+          "live": ".voice-live-controls button:nth-child(3)"
+        }
+      },
+      "known": [
+        "1440x900 frame",
+        "1440x900 transcript",
+        "1440x900 reply",
+        "1440x900 said",
+        "1440x900 speaking",
+        "1440x900 mute",
+        "1440x900 chat"
+      ]
     }
   },
   "waiting": {
