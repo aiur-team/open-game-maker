@@ -110,6 +110,10 @@ to `main`: `scenes/<id>.scene.json`, `scenes/<id>.revs.jsonl` and `scenes/<id>.s
 editor deletes its files. A creator is only ever `creator` there; who it was stays in the studio. A commit that fails is
 tried again, and after an hour the operator gets an attention line.
 
+In a repository that everyone can read, a save goes in only once a build made after it is released, and a draft scene not
+before a creator puts it in the pool. Until then it stays in the studio. The game's owner can let everything go in at
+once (`unreleasedInGit` on `PATCH /games/:id`), also when the game builds from these files.
+
 A game may build from these files, so what an agent pushes reaches `main` only with its pull request, or once a creator
 saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
 scene that an agent starts is out of the pool until a creator puts it there.

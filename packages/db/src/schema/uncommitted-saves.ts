@@ -17,6 +17,8 @@ export const uncommittedSaves = sqliteTable(
     save: text('save').notNull(),
     /** The first save that waits. */
     since: text('since').notNull(),
+    /** The newest one. */
+    savedAt: text('saved_at').notNull(),
     /** When the operator was told that it waits for too long. */
     toldAt: text('told_at'),
   },
