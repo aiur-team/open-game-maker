@@ -32,11 +32,7 @@ Read the `Viewport` from `HostApi.viewport.current()` on the `host` that `mount`
 `HostApi.viewport.onChange`; it carries size, `dpr`, orientation, and `safe` insets. Keep every HUD element inside the
 safe insets. Lay out against the manifest's `presentation.minLogical` reference size and scale uniformly from it;
 anchor elements to corners and edges, never to absolute pixels of one device; set each element's origin to its anchor
-so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation.
-A game that does all this on every screen, menus too, declares `safe-area` in the manifest's `capabilities`: the editor's
-Play then runs it under the message bar, whose room is in `safe.bottom`. Without it the game's frame ends above the bar.
-Declare it only after `OGM_TEST_GAME_BUILD=<dist> pnpm --filter @ogm/web e2e editor-message-bar --project phone` passes on
-the build and its two pictures show nothing to press under the bar.
+so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation. A game that does all this says so: [`safe-area`](references/menus-and-motion.md#under-the-editors-message-bar).
 
 Budget the HUD to at most 25% of the screen and keep the centre clear for play. Play view has no host bar (core #688):
 the host draws a glass Menu orb (50 px, 12 px inside the top safe inset) that opens pause, and Back top left on every

@@ -136,10 +136,6 @@ export const gameManifestSchema = z.looseObject({
   }),
   view: viewIdSchema,
   dimension: z.enum(['2d', '3d']),
-  /**
-   * What the game can do, by name. `safe-area`: everything it draws to read or press stays inside `viewport.safe`, so
-   * the app may run it under a bar of its own and count that bar in `safe`. Any other game's frame ends at the bar.
-   */
   capabilities: z.array(z.string()),
   palette: gamePaletteSchema,
   tools: z.array(z.enum(['select', 'place', 'brush', 'sculpt', 'erase', 'path'])),
