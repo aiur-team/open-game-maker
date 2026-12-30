@@ -19,8 +19,36 @@
       "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7893335795"
     },
     {
-      "words": "His six notes on the build round of 2026-12-22 change the chat header and the ticket tab",
+      "words": "rename Ticket -> Task anywhere mentioned",
       "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007"
+    },
+    {
+      "words": "keep the back of the full list highlighted with that orange, and let's add the orange glow drop shadow",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007"
+    },
+    {
+      "words": "Past Requests, expanded in line underneath the active requests, and the same for tasks",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007"
+    },
+    {
+      "words": "replace that with a top-level ticket context card",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007"
+    },
+    {
+      "words": "center the task title; the newest picture of the task behind it; Menu at the top right; the Task page at the left on a computer",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7983367428"
+    },
+    {
+      "words": "make all play triangles angles filled in",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/3406"
+    },
+    {
+      "words": "remove all grey background gradients from all cards across the app",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/3385"
+    },
+    {
+      "words": "Approved all 8 pictures of the task window, December 23",
+      "url": "https://github.com/its-everdred/open-game-maker/pull/3247#issuecomment-7998409566"
     }
   ],
   "code": [
@@ -143,7 +171,7 @@
     },
     {
       "name": "ticket-tab",
-      "shows": "Ticket tab: its one task and its requests",
+      "shows": "Task tab: where it stands, its requests, workflow, finished work and timeline",
       "at": "#tab",
       "sizes": [
         "390x844",
@@ -152,7 +180,7 @@
     },
     {
       "name": "ticket-tab-past",
-      "shows": "Ticket tab: a past request opened",
+      "shows": "Task tab: a past request opened",
       "at": "#tab/interact",
       "sizes": [
         "390x844",
@@ -179,7 +207,7 @@
     },
     {
       "name": "editor",
-      "shows": "Inside one game, in the editor: requests first, then tasks",
+      "shows": "Inside one game, in the editor: active requests first, then active tasks",
       "at": "#editor",
       "sizes": [
         "390x844",
