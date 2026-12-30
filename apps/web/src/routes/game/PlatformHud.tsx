@@ -130,7 +130,6 @@ export function PlatformHud({
   onAwayVote,
 }: PlatformHudProps) {
   const visible = open ?? paused;
-  const signIn = useSignInToKeepSaving(saves);
   usePausePanel(visible, frame, useOptionalGameMenu()?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
@@ -151,6 +150,8 @@ export function PlatformHud({
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const pauseTarget = () => (resumeRef.current?.disabled ? moreRef.current : resumeRef.current);
+  const signIn = useSignInToKeepSaving(saves, () => pauseTarget()?.focus());
   const saveModel = usePlatformSaves({
     frame,
     gameId,
@@ -207,8 +208,10 @@ export function PlatformHud({
   useEffect(() => {
     /* The bug page manages its own focus. */
     if (!visible || page === 'bug') return;
-    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
-    return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
+    return focusMenuControl(
+      page === 'pause' ? pauseTarget() : backRef.current,
+      page === 'pause' || page === 'controls',
+    );
   }, [page, visible]);
 
   useEffect(() => {
