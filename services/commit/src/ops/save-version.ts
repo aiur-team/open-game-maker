@@ -9,6 +9,7 @@ import { createCommit, createTreeFromFiles } from './git-data.js';
 import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { findCommit, storedCommit } from './stored-commit.js';
+import { keptFromPublic } from './unreleased-work.js';
 
 type SaveVersion = ExtractCommitOp<'save_version'>;
 
@@ -42,6 +43,8 @@ async function tipOf(request: GitHubRequest, repository: GameRepository, branch:
 export async function saveVersion(op: SaveVersion, context: OperationContext): Promise<CommitResult> {
   const effective = DesignDocSchema.parse(JSON.parse(op.design));
   const repository = await context.repos.resolve(op.gameId);
+  const kept = keptFromPublic(repository, op.unreleased);
+  if (kept) return kept;
   const { request } = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   const target = { owner: repository.owner, repo: repository.name };

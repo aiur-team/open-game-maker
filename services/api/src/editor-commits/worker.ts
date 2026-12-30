@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
 import { filesOf } from './files.js';
+import { byRelease } from './released.js';
 import { pauses, reasonOf, TOO_LONG_MS, type CommitOptions } from './retry.js';
 import { versionCommitter } from './versions.js';
 import type { WaitingSave } from './waiting.js';
@@ -21,13 +22,17 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
   const paused = pauses(now);
 
   /** Why it couldn't be committed; undefined when it was. */
-  async function commitSaves(gameId: string, saves: readonly WaitingSave[]): Promise<string | undefined> {
+  async function commitSaves(
+    gameId: string,
+    saves: readonly WaitingSave[],
+    unreleased: { unreleased?: true },
+  ): Promise<string | undefined> {
     let refusal: string | undefined;
     try {
       const all = saves.map((save) => filesOf(db, save));
       const files = all.flatMap((each) => each.files);
       const removed = all.flatMap((each) => each.removed);
-      refusal = reasonOf(await commit.execute({ kind: 'save_editor_files', gameId, files, removed }));
+      refusal = reasonOf(await commit.execute({ kind: 'save_editor_files', gameId, files, removed, ...unreleased }));
     } catch (error) {
       return (error as Error).message;
     }
@@ -49,7 +54,7 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
     /* One that is refused doesn't hold up the others. */
     const refusals: string[] = [];
     for (const save of saves) {
-      const reason = await commitSaves(gameId, [save]);
+      const reason = await commitSaves(gameId, [save], unreleased);
       if (reason !== undefined) refusals.push(reason);
     }
     return refusals.length ? refusals.join('; ') : undefined;
@@ -71,16 +76,25 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
 
   return async function commitWaiting(): Promise<void> {
     const waiting = db
-      .select({ save: uncommittedSaves })
+      .select({ save: uncommittedSaves, game: games })
       .from(uncommittedSaves)
       .innerJoin(games, eq(games.id, uncommittedSaves.gameId))
       /* A game without a repository has nowhere to commit to. */
       .where(and(isNotNull(games.githubRepo), isNotNull(games.githubPath)))
       .all();
-    for (const gameId of new Set(waiting.map(({ save }) => save.gameId))) {
+    for (const game of new Map(waiting.map((each) => [each.game.id, each.game])).values()) {
+      const gameId = game.id;
       if (paused.holds(gameId)) continue;
       const saves = waiting.map(({ save }) => save).filter((save) => save.gameId === gameId);
-      const reason = await commitSaves(gameId, saves);
+      const { ready, unreleased } = byRelease(db, game, saves);
+      const reasons = [
+        ready.length ? await commitSaves(gameId, ready, {}) : undefined,
+        /* The commit service also refuses these when the repository turns out to be public. */
+        unreleased.length && game.repoVisibility === 'private'
+          ? await commitSaves(gameId, unreleased, { unreleased: true })
+          : undefined,
+      ].filter((each) => each !== undefined);
+      const reason = reasons.length ? reasons.join('; ') : undefined;
       if (reason === undefined) {
         paused.worked(gameId);
         continue;

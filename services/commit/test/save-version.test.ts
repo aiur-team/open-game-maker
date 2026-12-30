@@ -115,3 +115,14 @@ it('writes to no branch but a version’s, and nothing the boundary refuses', as
   expect(await save(1, { design: JSON.stringify(mail) })).toMatchObject({ verdict: { reasons: [{ code: 'pii' }] } });
   expect(branches()).toEqual(['main']);
 });
+
+it('makes no branch for a version in a repository that everyone can read', async () => {
+  const { save, branches, games } = world();
+  games.g_lantern = { ...games.g_lantern!, visibility: 'public' };
+  expect(await save(4, { unreleased: true })).toMatchObject({
+    ok: false,
+    verdict: { reasons: [{ code: 'denylist' }] },
+  });
+  expect(branches()).toEqual(['main']);
+  expect(await save(4)).toMatchObject({ ok: true });
+});

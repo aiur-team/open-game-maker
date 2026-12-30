@@ -356,6 +356,10 @@
             "type": "string",
             "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
           }
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -391,6 +395,10 @@
         },
         "design": {
           "type": "string"
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
         },
         "merged": {
           "maxItems": 50,

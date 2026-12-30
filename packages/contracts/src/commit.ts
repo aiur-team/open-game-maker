@@ -100,6 +100,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       gameId: Identifier,
       files: z.array(EditorSaveFile),
       removed: z.array(EditorSavePath),
+      // Nobody but the game's makers has this yet: refused while everyone can read the repository.
+      unreleased: z.literal(true).optional(),
     })
     .strict(),
   // Makes a version's branch hold this design. The branch is made with the first design that differs from `from`.
@@ -113,6 +115,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       // The commit this service last put there. Anything else on the branch came from outside and stays.
       head: Sha.optional(),
       design: z.string(),
+      // Like in `save_editor_files`.
+      unreleased: z.literal(true).optional(),
       // Where the versions stand whose changes went into this one.
       merged: z.array(Sha).max(50).optional(),
     })

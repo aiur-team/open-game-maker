@@ -4,12 +4,14 @@ import { eq, sql } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { refuseWhilePublishing } from './publish.js';
+import { requireUnreleasedNamed } from './unreleased-work.js';
 
 type Registration = {
   title: string;
   repo: { owner: string; name: string };
   repoVisibility: 'public' | 'private';
   visibility?: 'listed' | 'private';
+  unreleasedNamed?: true;
 };
 type Daemon = { port: number; checkoutPath: string; unit: string; envFile: string };
 
@@ -26,6 +28,8 @@ export function updateOperatorRegistration(
       const liveDaemon = tx.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, current.slug)).get();
       const liveGame = tx.select().from(schema.games).where(eq(schema.games.id, existing.id)).get();
       if (!liveDaemon || !liveGame) throw new HttpError(409, 'publish_binding_changed');
+      if (body.repoVisibility === 'public' && liveGame.repoVisibility === 'private' && !body.unreleasedNamed)
+        requireUnreleasedNamed(tx, body.repo);
       const changesDaemon =
         liveDaemon.port !== daemon.port ||
         liveDaemon.checkoutPath !== daemon.checkoutPath ||

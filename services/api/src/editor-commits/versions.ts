@@ -37,7 +37,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
   const time = () => new Date(now()).toISOString();
 
   /** Why it couldn't be committed; undefined when it was. */
-  async function commitVersion(version: Version): Promise<string | undefined> {
+  async function commitVersion(version: Version, unreleased: { unreleased?: true }): Promise<string | undefined> {
     const from = sourceCommit(deps, version);
     if (!from) return 'the commit it started from is not known';
     const { rev, doc } = await snapshotAt(sqlite, source, version.id);
@@ -45,6 +45,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
       kind: 'save_version',
       ...{ gameId: version.gameId, branch: version.gitRef, from, design: JSON.stringify(doc) },
       ...(version.gitSha ? { head: version.gitSha } : {}),
+      ...unreleased,
       ...mergedVersions(sqlite, version.id, version.gitRev, rev),
     });
     if (result.ok) {
@@ -72,7 +73,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
 
   return async function commitVersions(): Promise<void> {
     const waiting = db
-      .select(getTableColumns(branches))
+      .select({ version: getTableColumns(branches), letIn: games.unreleasedInGit })
       .from(branches)
       .innerJoin(games, eq(games.id, branches.gameId))
       .where(
@@ -80,14 +81,18 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
           ...[isNotNull(games.githubRepo), isNotNull(games.githubPath)],
           ...[ne(branches.name, 'main'), isNotNull(branches.forkParentBranchId), isNotNull(branches.latestBuildId)],
           gt(branches.headRev, branches.gitRev),
+          /* In a repository that everyone can read a version stays in the studio: a release holds what is in Main. */
+          or(eq(games.repoVisibility, 'private'), games.unreleasedInGit),
           /* Nobody goes on with an archived one, so what came from outside stays there. */
           or(isNull(branches.changedOutsideAt), eq(branches.status, 'active')),
         ),
       )
       .all();
-    for (const version of waiting) {
+    for (const { version, letIn } of waiting) {
       if (paused.holds(version.id)) continue;
-      const reason = await commitVersion(version).catch((error: unknown) => (error as Error).message);
+      const reason = await commitVersion(version, letIn ? {} : { unreleased: true }).catch(
+        (error: unknown) => (error as Error).message,
+      );
       if (reason === undefined) {
         paused.worked(version.id);
         continue;

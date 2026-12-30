@@ -167,3 +167,20 @@ it('names a merged version in the next save of main, and no other version', asyn
   const folds = commit.mock.calls.flatMap(([op]) => (op.kind === 'fold_design' ? [op.merged] : []));
   expect(folds).toEqual([[row(merged!.id).gitSha], undefined]);
 });
+
+it('keeps versions out of a public repository until the owner lets them in', async () => {
+  const { deps, start, save, later, committed, tell } = studio();
+  const version = start('Try-out');
+  save(version.id, 3);
+  deps.db.update(schema.games).set({ repoVisibility: 'public' }).run();
+  await later(90);
+  expect([committed(), tell.mock.calls]).toEqual([[], []]);
+  deps.db.update(schema.games).set({ unreleasedInGit: true }).run();
+  await later(0);
+  expect(committed()).toEqual([expect.not.objectContaining({ unreleased: true })]);
+
+  deps.db.update(schema.games).set({ repoVisibility: 'private', unreleasedInGit: false }).run();
+  save(version.id, 4);
+  await later(0);
+  expect(committed()[1]).toMatchObject({ unreleased: true });
+});

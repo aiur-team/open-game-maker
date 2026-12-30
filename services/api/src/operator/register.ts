@@ -3,9 +3,8 @@ import { homedir } from 'node:os';
 import { daemonPaths, unitName } from '@ogm/builder';
 import { schema } from '@ogm/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { z } from 'zod';
+import type { z } from 'zod';
 
-import { RegisterGameBody } from '../admin/shapes.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { findGame } from '../games/games.js';
@@ -13,14 +12,11 @@ import { assertGameListable } from '../games/listing.js';
 import { mayOwnGames } from '../games/owner.js';
 import { registerExistingGame, registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
+import { OperatorRegisterBody } from './register-body.js';
 import { existingOperatorRegistration } from './register-identity.js';
 import { updateOperatorRegistration } from './register-update.js';
 
-export const OperatorRegisterBody = RegisterGameBody.extend({
-  slug: z.string().min(1).max(48),
-  createOnly: z.literal(true).optional(),
-}).strict();
-
+export { OperatorRegisterBody };
 type Input = z.infer<typeof OperatorRegisterBody>;
 
 export function registerOperatorGame(deps: AppDeps, body: Input) {

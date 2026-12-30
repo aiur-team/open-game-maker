@@ -9,6 +9,7 @@ import { readGameFolder } from './game-folder.js';
 import { createCommit, createTree, gitBlobSha, readText } from './git-data.js';
 import { metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
+import { keptFromPublic } from './unreleased-work.js';
 
 const HEAD = '.scene.json';
 const LOG = '.revs.jsonl';
@@ -21,6 +22,8 @@ export async function saveEditorFiles(
   context: OperationContext,
 ): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
+  const kept = keptFromPublic(repository, op.unreleased);
+  if (kept) return kept;
   const { request } = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   const target = { owner: repository.owner, repo: repository.name };
