@@ -2451,16 +2451,7 @@
           "live": ".set .two"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 drawer",
-        "390x844 path",
-        "390x844 pool",
-        "390x844 scene-picture",
-        "390x844 scene-name",
-        "390x844 scene-note",
-        "390x844 refused-picture"
-      ]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 path", "390x844 scene-picture", "390x844 refused-picture"]
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -3489,8 +3480,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ],
-      "known": []
+      ]
     },
     "editor-arena-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaLandscape.dc.html",
@@ -3585,8 +3575,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ],
-      "known": []
+      ]
     },
     "editor-arena-desktop": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaDesktop.dc.html",
@@ -3779,8 +3768,7 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": ["390x844 frame", "390x844 floors", "390x844 first-track", "390x844 boss-floor"]
+      ]
     },
     "editor-sound-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarSoundLandscape.dc.html",
@@ -3873,8 +3861,7 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": ["844x390 frame", "844x390 floors", "844x390 first-track"]
+      ]
     },
     "editor-sound-desktop": {
       "source": "docs/design/ux-canvas/project/V2CellarSoundDesktop.dc.html",
@@ -3971,8 +3958,7 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": ["1440x900 floors", "1440x900 first-track", "1440x900 boss-floor"]
+      ]
     },
     "editor-settings": {
       "source": "docs/design/ux-canvas/project/V2SettingsArena.dc.html",
@@ -4071,16 +4057,6 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ],
-      "known": [
-        "390x844 frame",
-        "390x844 path",
-        "390x844 panel-tools",
-        "390x844 groups",
-        "390x844 enemy-ai",
-        "390x844 quick-spawn",
-        "390x844 damage",
-        "390x844 shield-window"
       ]
     },
     "editor-settings-landscape": {
@@ -4176,8 +4152,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ],
-      "known": []
+      ]
     },
     "editor-folded": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsed.dc.html",
@@ -4248,8 +4223,7 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ],
-      "known": []
+      ]
     },
     "editor-folded-landscape": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsedLandscape.dc.html",
@@ -4320,8 +4294,7 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ],
-      "known": ["844x390 frame"]
+      ]
     },
     "new-game-assets": {
       "source": "docs/design/ux-canvas/project/ABNewGame.dc.html",
