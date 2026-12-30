@@ -9,8 +9,9 @@ import { base64, changeFixture } from './change-fixture.js';
 import { FixtureRepository } from './fixture-repository.js';
 import { contextWith, fakeRequest } from './helpers.js';
 
+const stored = { version: 1, assets: [{ id: 'one', addedBy: 'creator' }] };
+
 describe('where a game keeps its asset choices', () => {
-  const stored = { version: 1, assets: [{ id: 'one', addedBy: 'creator' }] };
   /** A game's repository: the text of its files, by commit and path. */
   const repositoryOf = (path: string, commits: Record<string, Record<string, unknown>>) => {
     const written: string[] = [];
@@ -78,35 +79,28 @@ describe('where a game keeps its asset choices', () => {
     expect(text('index.html')).toBe('one');
     expect(JSON.parse(text('assets.allow.json'))).toEqual(stored);
   });
+});
 
-  it('never lets a new choice stand in the way of a save or a change made on an earlier commit', async () => {
+describe('a new asset choice on main', () => {
+  const path = 'assets.allow.json';
+  const game = { gameId: 'g_lantern' };
+
+  it('doesn’t stand in the way of a save made on the build before it', async () => {
     const { shared, start, run } = changeFixture();
-    const gameId = 'g_lantern';
-    const path = 'assets.allow.json';
-    const choose = (value: object) => shared.commit({ [`games/lantern/${path}`]: JSON.stringify(value) });
-    const head = choose(stored);
-
-    const design = JSON.stringify({ schemaVersion: 1, globals: { lamps: 2 }, entities: {} });
-    const save = { kind: 'fold_design', gameId, base: start.shared } as const;
-    const saved = await run({ ...save, files: [{ path: 'design/design.json', content: design }] });
-    expect(saved).toMatchObject({ ok: true });
+    const head = shared.commit({ [`games/lantern/${path}`]: '{}' });
+    const content = JSON.stringify({ schemaVersion: 1, globals: { lamps: 2 }, entities: {} });
+    const files = [{ path: 'design/design.json', content }];
+    expect(await run({ ...game, kind: 'fold_design', base: start.shared, files })).toMatchObject({ ok: true });
     expect(shared.git(['rev-parse', `${shared.branch('main')}^`])).toBe(head);
+  });
 
-    const change = {
-      kind: 'submit_change',
-      gameId,
-      base: shared.branch('main')!,
-      title: 'Choose',
-      description: '',
-    } as const;
-    const next = choose({ version: 1, assets: [] });
+  it('stands in the way of a change from outside only when that is about the choices too', async () => {
+    const { shared, start, run } = changeFixture();
+    const head = shared.commit({ [`games/lantern/${path}`]: '{}' });
+    const change = { ...game, kind: 'submit_change', base: start.shared, title: 'Gate', description: '' } as const;
     const code = [{ path: 'src/main.js', content: base64('two\n') }];
     expect(await run({ ...change, files: code })).toMatchObject({ ok: true });
-    // Unless the change is about the choices themselves.
-    const choices = [{ path, content: base64('{"version":1,"assets":[]}\n') }];
-    expect(await run({ ...change, files: choices })).toMatchObject({
-      ok: false,
-      moved: { head: next, changed: [path] },
-    });
+    const choices = [{ path, content: base64(JSON.stringify(stored)) }];
+    expect(await run({ ...change, files: choices })).toMatchObject({ ok: false, moved: { head, changed: [path] } });
   });
 });
