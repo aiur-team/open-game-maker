@@ -1402,6 +1402,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/ChatComposer.dc.html"
       ],
@@ -5411,6 +5413,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5496,6 +5500,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5589,6 +5595,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5698,6 +5706,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5799,6 +5809,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5889,6 +5901,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
@@ -5968,6 +5982,8 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
         "docs/design/ux-canvas/project/workcard.css",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/Activity.dc.html"
       ],
