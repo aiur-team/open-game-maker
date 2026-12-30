@@ -55,7 +55,7 @@
   }
   .asset-browser-crumb-step:nth-child(n + 3):last-child {
     padding-inline-end: 10px;
-    margin-inline-end: -12px;
+    margin-inline-end: -10px;
   }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
