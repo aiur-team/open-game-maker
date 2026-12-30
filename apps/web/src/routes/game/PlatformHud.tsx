@@ -396,7 +396,7 @@ export function PlatformHud({
           }}
         >
           <MenuPanel
-            className="platform-pause-dialog"
+            className="platform-pause-dialog is-pause"
             label={label}
             title={page === 'pause' ? (gameTitle ?? label) : label}
             onBack={page === 'pause' ? undefined : back}
