@@ -239,7 +239,7 @@
           "live": ".games-play"
         },
         "edit": {
-          "design": ".list .acts .glassy",
+          "design": ".list .acts .new",
           "live": ".games-edit"
         },
         "settings": {
@@ -314,7 +314,7 @@
           "live": ".games-play"
         },
         "edit": {
-          "design": ".panel .acts .glassy",
+          "design": ".panel .acts .new",
           "live": ".games-edit"
         },
         "settings": {

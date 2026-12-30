@@ -72,6 +72,7 @@
 <span class="im"><sc-if value="{{k.single}}" hint-placeholder-val="{{ true }}"><img src="{{k.img}}" class="{{k.cls}}" alt=""></sc-if>
 <sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ false }}"><span class="ab-mosaic {{k.qCls}}"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
 <sc-if value="{{k.audio}}" hint-placeholder-val="{{ false }}"><span class="ab-cwave" aria-hidden="true"><svg class="ab-wv" viewBox="0 0 100 50" preserveAspectRatio="none"><path d="{{k.d}}"></path></svg></span></sc-if>
+<sc-if value="{{k.icon}}" hint-placeholder-val="{{ true }}"><span class="ab-line" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{k.icon}}"></path></svg></span></sc-if>
 <span class="kids">{{k.count}}</span></span>
 <span class="nm">{{k.name}}</span><span class="pk">{{k.sub}}</span>
 </button>
@@ -347,6 +348,11 @@ class Component extends DCLogic {
     };
     const isAlbum = (k) => !!(k.assets && k.assets.length && d.assets[k.assets[0]].audio);
     const albumNodes = kids.length && kids.every(isAlbum) ? kids : (isAlbum(n) ? [n] : []);
+    const LINE = {
+      visual: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.5 11a1 1 0 1 0 2 0 1 1 0 1 0-2 0M9 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0M14 7.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+      audio: 'M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z',
+      animation: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 5v14M17 5v14M10.5 9.5l4 2.5-4 2.5z'
+    };
     let cats = [];
     if (kids.length && !albumNodes.length) {
       cats = kids
@@ -356,15 +362,16 @@ class Component extends DCLogic {
           const first = d.assets[vis[0] || this.assetsUnder(k)[0]];
           const isAudio = !!(first && first.audio);
           const top = path.length === 0;
-          const pick = top ? this.varied(k, vis) : [];
-          const mosaic = top ? pick.length > 1 : !isAudio && !k.thumb && vis.length > 4;
+          /* the first level shows line icons, not pictures (Kevin 2026-12-20, #2538) */
+          const icon = top ? LINE[k.id] || LINE.visual : '';
+          const mosaic = !top && !isAudio && !k.thumb && vis.length > 4;
           const img = k.thumb || k.img || (first && first.img);
           const cls = k.thumb ? 'cover' : k.img ? (k.cls || '') : (first ? first.cls : '');
-          const quad = mosaic ? (top ? pick : vis.slice(0, 4)).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
+          const quad = mosaic ? vis.slice(0, 4).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
           const nPacks = new Set(vis.map((id) => d.assets[id].pack)).size;
           return {
             name: k.name, label: k.name + ', ' + vis.length, img, cls: cls === 'cover' ? 'cover' : cls,
-            single: !mosaic, mosaic, quad, qCls: 'q' + quad.length,
+            icon, single: !mosaic && !icon, mosaic, quad, qCls: 'q' + quad.length,
             audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length),
             sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? packLabel(d.assets[vis[0]].pack) : '1 pack') : nPacks + ' packs'),
             hidden: vis.length === 0,

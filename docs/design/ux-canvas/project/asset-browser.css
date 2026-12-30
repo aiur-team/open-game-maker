@@ -24,6 +24,7 @@
 .ab-pack:first-child{padding-top:2px}
 /* category cards: the catalogue tile plus a child count */
 .ab-cat .im img.cover{object-fit:cover}
+.ab-line{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
 .ab-cat .kids{left:auto;right:6px;bottom:6px}
 .ab-cwave{position:absolute;left:0;right:0;bottom:0;height:34%;display:block;background:linear-gradient(to top,rgba(15,14,22,.86),rgba(15,14,22,0));padding:4px 6px}
 .ab-cwave svg{width:100%;height:100%;display:block}
