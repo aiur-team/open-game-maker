@@ -36,6 +36,8 @@
   bottom: max(10px, var(--safe-b, 0px));
   left: max(10px, var(--safe-l, 0px));
   overflow: hidden;
+  max-width: 860px;
+  margin-inline: auto;
   border-radius: var(--ogm-radius-xl);
   color: var(--ogm-ink-ink);
 }

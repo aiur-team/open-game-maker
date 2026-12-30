@@ -703,7 +703,6 @@ textarea.ogm-glass-input {
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-no-action-glow):is(
     .ogm-tone-go,
@@ -1105,13 +1104,10 @@ textarea.ogm-glass-input {
   height: 22px;
 }
 .ogm-option-device:is(:disabled, [aria-disabled='true']) {
-  opacity: 1;
+  opacity: 0.55;
   cursor: default;
 }
-.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) {
-  opacity: 0.55;
-}
-.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
+.ogm-option-device:is(:disabled, [aria-disabled='true']) .ogm-option-icon {
   color: var(--ogm-ink-muted);
 }
 :root:not([data-focus-input='pointer']) .ogm-option-device:focus {

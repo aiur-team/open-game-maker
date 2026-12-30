@@ -149,6 +149,8 @@ test('arrow keys and a controller step a slider and reach the buttons', async ({
   /* V2SettingsArena ends in Revert and Save layout. Under them are the grid, then Compare and Save as default. */
   await button(page, 'Revert').focus();
   for (let row = 0; row < 3; row += 1) await press(page, 'ArrowDown');
+  await expect(button(page, 'Save as default')).toBeFocused();
+  await press(page, 'ArrowLeft');
   await expect(button(page, 'Compare')).toBeFocused();
   await press(page, 'ArrowRight');
   await expect(button(page, 'Save as default')).toBeFocused();
