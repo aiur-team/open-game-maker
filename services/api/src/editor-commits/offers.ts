@@ -66,6 +66,7 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
     for (const { id, gameId, sha, plan, landedAt } of landed) {
       if (paused.holds(id)) continue;
       let onMain: string | undefined;
+      let clashes = false;
       const { carries, conflicts } = MergePlanSchema.parse(JSON.parse(plan));
       const choices = conflicts.filter(({ saved }) => saved?.kind === 'asset');
       const take = choices.flatMap(({ saved, resolution }) =>
@@ -77,6 +78,7 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
       const reason = await commit.execute(op).then(
         (result) => {
           if (result.ok) onMain = result.sha;
+          else clashes = Boolean(result.clashes?.length);
           const kept = new Set(
             choices.filter(({ resolution }) => resolution === 'theirs').map(({ saved }) => saved!.id),
           );
@@ -101,9 +103,10 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
       }
       paused.failed(id);
       log({ event: 'offer_land_failed', gameId, planId: id, reason });
-      if (told.has(id) || now() - Date.parse(landedAt) < TOO_LONG_MS) continue;
-      if (await tell(`taken offer of game ${gameId} has waited over an hour for Main: ${reason?.slice(0, 300)}`))
-        told.add(id);
+      /* Trying again doesn't settle a clash with what reached Main meanwhile, and the next offers and releases wait. */
+      if (told.has(id) || (!clashes && now() - Date.parse(landedAt) < TOO_LONG_MS)) continue;
+      const waits = clashes ? 'clashes with Main and can’t get there by itself' : 'has waited over an hour for Main';
+      if (await tell(`taken offer of game ${gameId} ${waits}: ${reason?.slice(0, 300)}`)) told.add(id);
     }
   };
 }

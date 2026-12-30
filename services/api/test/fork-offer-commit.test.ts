@@ -21,7 +21,7 @@ const contents: OfferContents = {
 const refusal: CommitResult = { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'no' }] } };
 
 afterEach(() => {
-  offersAsCommits.on = true;
+  offersAsCommits.on = false;
   vi.restoreAllMocks();
 });
 
