@@ -144,6 +144,8 @@ const resources = {
   '/api/v1/energy/resources/admin': { players: spenders, assets: [] },
   '/api/v1/energy/admin': { ...energy, resources: [ledger] },
 };
+/** These two boards show a maker: only admins see dollars (#4035), as on ResourcesAdmin.dc.html. */
+const makerResources = { ...resources, '/api/v1/me': { ...base['/api/v1/me'], platformRole: 'none' } };
 /** ABCatalogue.dc.html and ABAllowlist.dc.html: the first level of all assets, and one game's approved monsters. */
 const asset = (id: string, title: string, pack: string, picture: string) => ({
   id,
@@ -198,12 +200,12 @@ const catalogue = {
 /** The resources, the assets and an imported game's source. */
 export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
   'admin-resources': { head: 'h1', locale: 'en-GB', post: {}, get: resources, arrive: showing('QA') },
-  'games-resources': { head: 'h1', locale: 'en-GB', post: {}, get: resources, arrive: showing('Goblin Cellar') },
+  'games-resources': { head: 'h1', locale: 'en-GB', post: {}, get: makerResources, arrive: showing('Goblin Cellar') },
   'game-resources': {
     head: '.rs-screen h1',
     locale: 'en-GB',
     post: {},
-    get: { ...resources, ...edited('cellar', 'Goblin Cellar', '33655e496ef4fd332a1df4deee09c1b8') },
+    get: { ...makerResources, ...edited('cellar', 'Goblin Cellar', '33655e496ef4fd332a1df4deee09c1b8') },
     arrive: showing('Torch light flicker'),
   },
   catalogue: {

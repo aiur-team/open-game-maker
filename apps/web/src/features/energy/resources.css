@@ -13,6 +13,7 @@
 }
 .ogm-board.rs-screen.rs-desk .rs-body {
   top: calc(96px + var(--safe-t));
+  bottom: calc(32px + var(--safe-b));
 }
 
 /* The board's title has no shadow (the library's pinned nav adds one). */
