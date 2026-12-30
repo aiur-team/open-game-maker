@@ -131,22 +131,12 @@
    neighbours need the board's 12 px gap; the track is painted inside it, with its two round ends. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-slider.ogm-slider-canvas {
-  --ogm-glass-gloss: linear-gradient(transparent, transparent);
+  --ogm-glass-gloss: none;
   --ogm-component-bar-radius: 0;
   --ogm-component-slider-height: 24px;
   --ogm-component-slider-track-height: 6px;
   --ogm-component-slider-shadow: none;
-  --ogm-component-slider-track:
-    radial-gradient(circle at 100% 50%, var(--ogm-slider-accent, var(--ogm-role-go)) 2.5px, transparent 3.5px) 12px 0 /
-      3px 100% no-repeat,
-    radial-gradient(circle at 0 50%, var(--ogm-component-progress-track) 2.5px, transparent 3.5px) calc(100% - 12px) 0 /
-      3px 100% no-repeat,
-    linear-gradient(
-        to right,
-        var(--ogm-slider-accent, var(--ogm-role-go)) var(--ogm-slider-fill),
-        var(--ogm-component-progress-track) var(--ogm-slider-fill)
-      )
-      50% 0 / calc(100% - 30px) 100% no-repeat;
+  --ogm-component-slider-track: var(--ogm-component-slider-track-canvas);
   margin-inline: -12px;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
