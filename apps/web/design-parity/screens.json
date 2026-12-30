@@ -2956,7 +2956,9 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "games-resources": {
@@ -3041,9 +3043,10 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 goblin-cellar", "390x844 blobs-vs-blocks", "390x844 restorebound", "390x844 dusk-helm"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "game-resources": {
       "source": "docs/design/ux-canvas/project/Resources.dc.html",
@@ -3130,9 +3133,10 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 torch-light-flicker", "390x844 cellar-door-sound", "390x844 rat-swarm"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "source": {
       "source": "docs/design/ux-canvas/project/ExternalGames.dc.html",
@@ -5483,9 +5487,10 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["1440x900 scope"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "games-resources-desktop": {
       "source": "docs/design/ux-canvas/project/ResourcesGamesDesktop.dc.html",
@@ -5565,15 +5570,9 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 scope",
-        "1440x900 goblin-cellar",
-        "1440x900 blobs-vs-blocks",
-        "1440x900 restorebound",
-        "1440x900 dusk-helm"
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "game-resources-desktop": {
@@ -5662,14 +5661,9 @@
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
         "apps/web/design-parity/fonts/",
-        "docs/design/ux-canvas/project/Resources.dc.html"
-      ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 scope",
-        "1440x900 torch-light-flicker",
-        "1440x900 cellar-door-sound",
-        "1440x900 rat-swarm"
+        "docs/design/ux-canvas/project/Resources.dc.html",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "catalogue-desktop": {
