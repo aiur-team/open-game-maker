@@ -10,7 +10,7 @@
     bottom: var(--rail-bottom);
     left: 0;
     width: calc(max(var(--pad), var(--safe-l)) + var(--rail));
-    padding: 6px 0 6px max(var(--pad), var(--safe-l));
+    padding: 6px 0 6px calc(max(var(--pad), var(--safe-l)) + 2px);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
