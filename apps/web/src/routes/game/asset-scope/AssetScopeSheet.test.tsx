@@ -63,13 +63,17 @@ const closed = async () => {
 };
 
 it('shows artists and styles by their own art, cycles a tile and saves catalogue IDs', async () => {
-  const pack = (artist: string, style: string, previews: object | null) => ({ artist, styles: [style], previews });
-  const kept = { ...empty, packs: ['kenney-castle-kit'], subpacks: ['kenney-castle-kit/walls'] };
+  const pack = (artist: string, style: string, previews: object | null) => ({
+    artist,
+    styles: [style],
+    subpacks: [],
+    previews,
+  });
   const server = answer((init) =>
     init?.method === 'PUT'
       ? Response.json({ scope: JSON.parse(String(init.body)).scope })
       : Response.json({
-          scope: { ...none, include: kept },
+          scope: none,
           artists: [
             { id: 'kaykit', label: 'KayKit', packs: 1, assets: 10 },
             { ...kenney, packs: 3 },
@@ -90,7 +94,7 @@ it('shows artists and styles by their own art, cycles a tile and saves catalogue
   const first = await screen.findByRole('button', { name: 'Kenney, 3 packs' });
   expect(screen.getByRole('dialog', { name: 'Allowed assets' })).toHaveAttribute('aria-modal', 'true');
   expect(button('Artists')).toHaveAttribute('aria-pressed', 'true');
-  // The board has these two; packs keep the approved list.
+  // The board has these two.
   expect(screen.getByRole('group', { name: 'Scope by' }).children).toHaveLength(2);
   expect([...first.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
     '/api/catalog/assets/kit/media/thumb',
@@ -123,11 +127,56 @@ it('shows artists and styles by their own art, cycles a tile and saves catalogue
     {
       scope: {
         version: 1,
-        include: { ...kept, artists: ['kenney'] },
+        include: { ...empty, artists: ['kenney'] },
         exclude: { ...empty, styles: ['kenney-tiny'] },
       },
     },
   ]);
+});
+
+it('shows a pack rule beside its artist, so nobody is held by one they cannot see, and takes it out', async () => {
+  const castle = {
+    id: 'castle-kit',
+    title: 'Castle Kit',
+    artist: 'kenney',
+    styles: [],
+    subpacks: [{ id: 'castle-kit/walls', label: 'walls' }],
+    previews: null,
+  };
+  const saved = {
+    ...none,
+    include: { ...empty, packs: ['castle-kit', 'left-the-catalogue'] },
+    exclude: { ...empty, subpacks: ['castle-kit/walls'] },
+  };
+  const server = answer((init) =>
+    init?.method === 'PUT'
+      ? Response.json({ scope: JSON.parse(String(init.body)).scope })
+      : Response.json({
+          ...small,
+          scope: saved,
+          artists: [{ id: 'kaykit', label: 'KayKit', packs: 1, assets: 1 }, kenney],
+          packs: [castle],
+        }),
+  );
+  open();
+  await screen.findByRole('button', { name: 'Kenney, 1 pack' });
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.querySelector('button')?.getAttribute('aria-label')),
+  ).toEqual([
+    'Kenney, 1 pack',
+    'Castle Kit, Kenney, included',
+    'walls, Castle Kit, excluded',
+    'KayKit, 1 pack',
+    'left-the-catalogue, included',
+  ]);
+  press('walls, Castle Kit, excluded');
+  press('left-the-catalogue, included');
+  press('left-the-catalogue, excluded');
+  // Cleared, and still there to change one's mind until the sheet closes.
+  expect(button('left-the-catalogue')).toBeInTheDocument();
+  press('Save');
+  await closed();
+  expect(server.writes()).toEqual([{ scope: { ...none, include: { ...empty, packs: ['castle-kit'] } } }]);
 });
 
 it.each<[string, () => void]>([

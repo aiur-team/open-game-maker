@@ -21,12 +21,15 @@ import './asset-scope.css';
 type Option = { id: string; label: string; packs: number; assets: number };
 type PackOption = {
   id: string;
+  title: string;
   artist: string | null;
   styles: string[];
+  subpacks: { id: string; label: string }[];
   previews: Partial<Record<'thumb' | 'specimen' | 'diorama' | 'sheet', string>> | null;
 };
 type ScopeView = { scope: AssetScope; artists: Option[]; styles: Option[]; packs: PackOption[] };
-type Key = 'artists' | 'styles';
+type Tab = 'artists' | 'styles';
+type Key = keyof AssetScope['include'];
 
 const stateOf = (scope: AssetScope, key: Key, id: string): CatalogueScopeState | undefined =>
   scope.include[key].includes(id) ? 'included' : scope.exclude[key].includes(id) ? 'excluded' : undefined;
@@ -45,7 +48,7 @@ function cycle(scope: AssetScope, key: Key, id: string): AssetScope {
 const sameScope = (a: AssetScope, b: AssetScope) =>
   JSON.stringify(normalizeAssetScope(a)) === JSON.stringify(normalizeAssetScope(b));
 
-const tabs: { value: Key; label: string }[] = [
+const tabs: { value: Tab; label: string }[] = [
   { value: 'artists', label: 'Artists' },
   { value: 'styles', label: 'Styles' },
 ];
@@ -74,14 +77,42 @@ const scopeNames = {
   ]),
 };
 
-function scopeOptions(key: Key, options: Option[]) {
+function scopeOptions(key: Tab, options: Option[]) {
   const ordered = new Map(options.map((option) => [option.id, option]));
   return [...scopeNames[key].keys(), ...options.map(({ id }) => id).filter((id) => !scopeNames[key].has(id))].flatMap(
     (id) => ordered.get(id) ?? [],
   );
 }
 
+/** The packs and pack parts a saved rule names: an agent can set one, so it stays in sight and can be taken out. */
+function packRules(saved: AssetScope, packs: PackOption[]) {
+  return (['packs', 'subpacks'] as const).flatMap((key) =>
+    [...saved.include[key], ...saved.exclude[key]].map((id) => {
+      const pack = packs.find((option) => option.id === id.split('/')[0]);
+      const part = pack?.subpacks.find((option) => option.id === id);
+      return {
+        key,
+        id,
+        artist: pack?.artist,
+        title: part?.label ?? (key === 'packs' ? pack?.title : undefined) ?? id,
+        pack,
+      };
+    }),
+  );
+}
+
 type ScopeArtwork = { images: AssetBrowserImage[]; artists: Set<string> };
+
+function packImage(pack: PackOption): AssetBrowserImage | undefined {
+  const source = pack.previews && previewUrl({ previews: pack.previews });
+  const mode =
+    !pack.previews?.thumb && pack.previews?.specimen
+      ? 'contain'
+      : !pack.previews?.thumb && !pack.previews?.diorama && pack.previews?.sheet
+        ? 'pixel'
+        : 'cover';
+  return source ? { src: source, mode } : undefined;
+}
 
 /** Keep previews independent of the current scope and only sample packs that own the option. */
 function groupPreviews(packs: PackOption[]) {
@@ -94,14 +125,7 @@ function groupPreviews(packs: PackOption[]) {
     groups.set(id, group);
   };
   for (const pack of packs) {
-    const source = pack.previews && previewUrl({ previews: pack.previews });
-    const mode =
-      !pack.previews?.thumb && pack.previews?.specimen
-        ? 'contain'
-        : !pack.previews?.thumb && !pack.previews?.diorama && pack.previews?.sheet
-          ? 'pixel'
-          : 'cover';
-    const image = source ? ({ src: source, mode } as const) : undefined;
+    const image = packImage(pack);
     if (pack.artist) add(artists, pack.artist, pack, image);
     for (const style of pack.styles) add(styles, style, pack, image);
   }
@@ -128,7 +152,7 @@ export function AssetScopeSheet() {
     enabled: !readOnly,
   });
   const [draft, setDraft] = useState<AssetScope>();
-  const [tab, setTab] = useState<Key>('artists');
+  const [tab, setTab] = useState<Tab>('artists');
   const packs = view.data?.packs;
   const previews = useMemo(() => groupPreviews(packs ?? []), [packs]);
   const artistLabels = new Map(view.data?.artists.map(({ id, label }) => [id, scopeNames.artists.get(id) ?? label]));
@@ -151,9 +175,43 @@ export function AssetScopeSheet() {
   };
   const ready = noAccess || accessUnavailable ? undefined : view.data;
   const scope = draft ?? ready?.scope;
-  const toggle = (id: string) => {
+  const toggle = (key: Key, id: string) => {
     // What is being saved stays as it is until the answer: the sheet closes on it.
-    if (scope && !save.isPending) setDraft(cycle(scope, tab, id));
+    if (scope && !save.isPending) setDraft(cycle(scope, key, id));
+  };
+  const tiles = () => {
+    if (!ready || !scope) return [];
+    const groups = scopeOptions(tab, ready[tab]).map(({ id, label, packs: amount }) => {
+      const artwork = previews[tab].get(id);
+      const artist = artwork?.artists.size === 1 ? artwork.artists.values().next().value : undefined;
+      const count = `${amount} pack${amount === 1 ? '' : 's'}`;
+      return {
+        id: `${tab}:${id}`,
+        artist: id,
+        title: scopeNames[tab].get(id) ?? label,
+        subtitle: tab === 'styles' && artist ? (artistLabels.get(artist) ?? count) : count,
+        description: count,
+        images: artwork?.images ?? [],
+        state: stateOf(scope, tab, id),
+      };
+    });
+    if (tab === 'styles') return groups;
+    // From what is saved, not the draft: a rule just cleared keeps its tile until the sheet closes.
+    const rules = packRules(ready.scope, ready.packs).map(({ key, id, artist, title, pack }) => {
+      const image = pack && packImage(pack);
+      const from = key === 'subpacks' ? (pack?.title ?? '') : ((artist && artistLabels.get(artist)) ?? '');
+      return {
+        id: `${key}:${id}`,
+        artist,
+        title,
+        subtitle: from,
+        description: from,
+        images: image ? [image] : [],
+        state: stateOf(scope, key, id),
+      };
+    });
+    const placed = groups.flatMap((group) => [group, ...rules.filter(({ artist }) => artist === group.artist)]);
+    return [...placed, ...rules.filter((rule) => !placed.includes(rule))];
   };
   const submit = () => {
     if (!ready || !scope || save.isPending) return;
@@ -177,7 +235,7 @@ export function AssetScopeSheet() {
             value={tab}
             options={tabs}
             variant="catalogue"
-            onValueChange={(value) => setTab(value as Key)}
+            onValueChange={(value) => setTab(value as Tab)}
           />
           <GlassOrb
             tone="info"
@@ -198,20 +256,11 @@ export function AssetScopeSheet() {
             {view.isError && <p role="alert">Couldn’t refresh the asset scope. Try again later.</p>}
             {save.isError && <p role="alert">Couldn’t save the asset scope. Try again.</p>}
             <CatalogueScopeTiles
-              tiles={scopeOptions(tab, ready[tab]).map(({ id, label, packs: amount }) => {
-                const artwork = previews[tab].get(id);
-                const artist = artwork?.artists.size === 1 ? artwork.artists.values().next().value : undefined;
-                const count = `${amount} pack${amount === 1 ? '' : 's'}`;
-                return {
-                  id,
-                  title: scopeNames[tab].get(id) ?? label,
-                  subtitle: tab === 'styles' && artist ? (artistLabels.get(artist) ?? count) : count,
-                  description: count,
-                  images: artwork?.images ?? [],
-                  state: stateOf(scope, tab, id),
-                };
-              })}
-              onToggle={toggle}
+              tiles={tiles()}
+              onToggle={(tile) => {
+                const split = tile.indexOf(':');
+                toggle(tile.slice(0, split) as Key, tile.slice(split + 1));
+              }}
             />
           </>
         )}
