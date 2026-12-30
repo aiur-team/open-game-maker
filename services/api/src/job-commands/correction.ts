@@ -1,4 +1,5 @@
 import type { CommandReview } from '@ogm/contracts';
+import { isAppOwned } from './app-owned.js';
 
 import type { ChatJob } from '../app/registry.js';
 import type { AppDeps } from '../app/types.js';
@@ -54,4 +55,4 @@ export async function correctAnswer(
 // Whether a Command's answer can reach the job's worker. With aiur off, app-filed work has no daemon, so only a changed
 // answer (which goes to the ticket through the work runner) is linked; a new answer needs aiur's Decision API (#3432).
 export const linkedFor = (job: ChatJob, command: StoredCommand) =>
-  job.aiur !== null || (job.work !== undefined && command.status === 'answered');
+  isAppOwned(command) || job.aiur !== null || (job.work !== undefined && command.status === 'answered');
