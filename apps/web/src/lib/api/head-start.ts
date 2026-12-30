@@ -15,12 +15,22 @@ const FRESH_MS = 5_000;
 
 const started = performance.now();
 const reads = new Map<string, number>();
+let over = false;
+
+/** The early answers are from before a change, or before the page was left: every question goes to the API from now on. */
+export function endHeadStart(): void {
+  over = true;
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', endHeadStart, { once: true });
+  document.addEventListener('visibilitychange', () => document.hidden && endHeadStart());
+}
 
 /** Nothing when there is no head start. Else its answer, or undefined when that is no use and the caller has to ask. */
 export function headStart(path: string, signal?: AbortSignal | null): Promise<Response | undefined> | undefined {
   const answer = (window as { ogmHeadStart?: HeadStart }).ogmHeadStart?.[path];
   const read = reads.get(path) ?? 0;
-  if (!answer || apiOrigin || read >= READERS || performance.now() - started > FRESH_MS) return undefined;
+  if (over || !answer || apiOrigin || read >= READERS || performance.now() - started > FRESH_MS) return undefined;
   reads.set(path, read + 1);
   return untilAborted(
     answer.then(
