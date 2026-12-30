@@ -10110,10 +10110,6 @@
           "design": ".drawer",
           "live": ".ogm-board.ev .drawer"
         },
-        "thing": {
-          "design": ".ent",
-          "live": ".ev-canvas .ent:not(:has(.msg))"
-        },
         "facing": {
           "design": ".ctl:has([aria-label='Facing'])",
           "live": ".ogm-dev-control:has([aria-label='Facing'])"
