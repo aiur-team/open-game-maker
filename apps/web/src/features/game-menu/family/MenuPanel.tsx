@@ -10,6 +10,7 @@ import {
 
 import { GlassOrb, GlassPinnedNav, GlassSheet } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import { keepTabInside } from './menu-focus';
 import { MenuLongBody } from './MenuLongBody';
 import './menu-family.css';
 import './menu-pinned-nav.css';
@@ -24,24 +25,7 @@ export function MenuShade({ label, hidden, ...props }: ComponentPropsWithoutRef<
   useEffect(() => {
     const container = shade.current;
     if (!container || hidden) return;
-    const trapTab = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented) return;
-      const elements = [
-        ...container.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
-      const first = elements[0];
-      const last = elements.at(-1);
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    container.addEventListener('keydown', trapTab);
-    return () => container.removeEventListener('keydown', trapTab);
+    return keepTabInside(container);
   }, [hidden]);
   return <div {...props} ref={shade} hidden={hidden} {...dialogAttributes(label)} />;
 }

@@ -2,7 +2,7 @@
 import { fireEvent } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
-import { moveMenuFocus } from './menu-focus';
+import { keepTabInside, moveMenuFocus } from './menu-focus';
 
 it('moves vertically past the paired Resume and Leave actions', () => {
   const panel = document.createElement('div');
@@ -48,4 +48,34 @@ it('moves up and down from row to row, and sideways to the control beside one', 
   press('ArrowUp');
   expect(last).toHaveFocus();
   panel.remove();
+});
+
+it('keeps Tab inside an open menu, also when no control has the keyboard', () => {
+  const menu = document.createElement('div');
+  menu.innerHTML = '<button>Back</button><select></select><input type="range">';
+  const game = document.createElement('button');
+  document.body.append(menu, game);
+  // jsdom has no layout, so every control says that it is on the screen.
+  for (const control of menu.children) control.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
+  const release = keepTabInside(menu, true);
+  const [back, , last] = menu.children as unknown as HTMLElement[];
+  const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+  last!.focus();
+  tab();
+  expect(back).toHaveFocus();
+  tab(true);
+  expect(last).toHaveFocus();
+  last!.blur();
+  tab();
+  expect(back).toHaveFocus();
+  // Another window over the menu keeps the keyboard.
+  game.focus();
+  tab();
+  expect(game).toHaveFocus();
+  release();
+  last!.focus();
+  tab();
+  expect(last).toHaveFocus();
+  menu.remove();
+  game.remove();
 });

@@ -74,33 +74,55 @@ function renderMenu() {
   const on = S.open && (ctx === 'play' || ctx === 'edit');
   m.classList.toggle('on', on); $('#shade').classList.toggle('on', on);
   m.classList.toggle('wide', ctx === 'edit');
+  /* PauseMenu.dc.html has its panel inside the shade, so the glass takes the shade's dark too. */
+  const shade = $('#shade'), inShade = ctx === 'play' && S.theme === 'dark';
+  if ((m.parentNode === shade) !== inShade) { if (inShade) shade.append(m); else shade.after(m); }
+  m.classList.toggle('board', ctx === 'play'); m.classList.remove('scrolled');
   if (!on) { m.innerHTML = ''; m.style.height = ''; return; }
   const g = GAMES[S.game], view = S.stack.at(-1);
   m.setAttribute('aria-label', view ? (TITLES[view] || TOOLS[view]?.label) : g.title + ' menu');
   if (!view) {
-    m.style.height = '';
+    m.style.height = ''; m.style.minHeight = '';
     m.innerHTML = `<div class="ph"><h2>${g.title}</h2></div><div class="pb root">${ctx === 'play' ? playRoot() : editRoot(g)}${soundBlock()}</div>`;
     m.style.top = ''; m.style.maxHeight = '';
     if (!S.sound) S.rootH = m.offsetHeight;
     else { const s = m.querySelector('.sound'); s.style.transition = 'none'; s.classList.remove('on'); S.rootH = m.offsetHeight; s.classList.add('on'); void s.offsetHeight; s.style.transition = ''; }
-    pin(m);
+    if (ctx === 'play') grow(m); else pin(m);
     return;
   }
   /* More, its pages, the bug report and the game tools replace the contents of the same-sized panel. */
   if (!S.rootH) { const keep = S.stack; S.stack = []; renderMenu(); S.stack = keep; }
-  m.style.height = S.rootH + 'px'; pin(m);
+  if (ctx === 'play') m.style.cssText = `min-height:${S.rootH}px`; else { m.style.height = S.rootH + 'px'; pin(m); }
   const back = `<button class="orb sm glass" data-act="back" aria-label="Back">${I('caretLeft')}</button>`;
   const title = TITLES[view] || TOOLS[view].label;
   m.innerHTML = `<div class="ph sub">${back}<h2>${title}</h2></div><div class="pb">${page(view, g)}</div>`;
+  if (ctx === 'play') grow(m);
 }
 /* The panel's top edge stays put so Sound grows it downward only; the root is centred. */
 function pin(m) {
   const top = Math.max(10, Math.round((innerHeight - S.rootH) / 2));
   m.style.top = top + 'px'; m.style.maxHeight = innerHeight - top - 10 + 'px';
 }
+/* Creator, 2026-12-22 (#3745): "expand down to show full list without scrolling". The top edge stays; it gives way only to
+   a list that would not fit below it. Rows that pass under the name fade out there (#2974, #3365). */
+function grow(m) {
+  const body = m.querySelector('.pb'), tail = m.querySelector('.sound.on');
+  m.style.maxHeight = innerHeight - 20 + 'px';
+  m.style.top = Math.max(10, Math.min(Math.round((innerHeight - S.rootH) / 2), innerHeight - 10 - m.offsetHeight)) + 'px';
+  const mark = () => m.classList.toggle('scrolled', body.scrollTop > 0);
+  body.addEventListener('scroll', mark);
+  const show = () => { if (tail) body.scrollTop += tail.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom; mark(); };
+  show(); document.fonts?.ready.then(show);
+}
+/* The door and the pencil of PauseMenu.dc.html, whose first page this is: Play and Leave side by side (the approved
+   picture of 2026-12-22, #3774: "this is the menu i expect on esc or menu button click"), and Edit filled yellow. */
+const DOOR = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(10.667)" stroke-width="1.8"><path d="M5 21V5l8-2v18l-8-2M5 21h11M16 8l4 4-4 4M20 12h-7"></path></g></g></svg>';
+const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"></path></svg>';
+const AGAIN = '<svg viewBox="-2 23 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M192 72v48h-48M190 118a72 72 0 1 0 4 72"></path></g></svg>';
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5v13l11-6.5z" fill="currentColor"></path></svg>';
 function playRoot() {
-  return `<button class="gbtn go" data-act="resume">${I('play')}Resume</button>
-  <div class="pair"><button class="gbtn glass" data-act="restart">${I('replay')}Restart</button><button class="gbtn glass" data-act="leave">${I('signOut')}Leave</button></div>
+  return `<div class="pair"><button class="gbtn go" data-act="resume" aria-label="Resume">${PLAY}</button><button class="gbtn go leave" data-act="leave" aria-label="Leave game">${DOOR}</button></div>
+  <button class="gbtn glass" data-act="restart"><span class="i">${AGAIN}</span>Restart</button>
   <div class="quiet">${quietOrbs(true)}</div>`;
 }
 function editRoot(g) {
@@ -111,7 +133,7 @@ function editRoot(g) {
 }
 function quietOrbs(play) {
   return `<button class="orb glass" data-act="sound" aria-label="Sound" aria-expanded="${S.sound}">${I(S.muted ? 'volumeOff' : 'volume')}</button>
-  ${play && S.editor ? `<button class="orb glass" data-act="to-edit" aria-label="Edit">${I('edit')}</button>` : ''}
+  ${play && S.editor ? `<button class="orb new" data-act="to-edit" aria-label="Edit"><span class="i">${PEN}</span></button>` : ''}
   <button class="orb glass" data-act="bug" aria-label="Report a bug">${I('bug')}</button>
   <button class="orb glass" data-act="more" aria-label="More">${I('more')}</button>`;
 }
@@ -133,7 +155,9 @@ function page(view, g) {
   if (view === 'a11y') {
     const sl = (k, t, min, max) => `<label class="ctl"><span>${t}</span><input type="range" min="${min}" max="${max}" value="${S.a11y[k]}" data-a11y="${k}" aria-label="${t}" style="--v:${(S.a11y[k] - min) / (max - min) * 100}%"><span class="v">${S.a11y[k]}%</span></label>`;
     const sw = (k, t) => `<div class="ctl"><span>${t}</span><button class="switch" role="switch" aria-checked="${S.a11y[k]}" data-sw="${k}" aria-label="${t}"></button></div>`;
-    return `${sl('text', 'Text size', 80, 160)}${sw('motion', 'Reduce motion')}${sw('flash', 'Reduce flashing')}${sl('shake', 'Screen shake', 0, 100)}${sl('fx', 'Effect intensity', 0, 100)}`;
+    /* One text-size slider, shared with Settings (#2041, approved 2026-12-09), as on SettingsHierarchy (#3359, approved 2026-12-18). */
+    const v = S.a11y.text, size = `<label class="ts"><span aria-hidden="true">A</span><span class="trk" style="--v:${(v - 75) / 125 * 100}%"><b></b><i></i><input type="range" min="75" max="200" step="5" value="${v}" data-a11y="text" aria-label="Text size"></span><span class="big" aria-hidden="true">A</span></label>`;
+    return `${size}${sw('motion', 'Reduce motion')}${sw('flash', 'Reduce flashing')}${sl('shake', 'Screen shake', 0, 100)}${sl('fx', 'Effect intensity', 0, 100)}`;
   }
   if (view === 'credits') return `<div class="rows">${g.credits.map(([n, url, lic, s]) =>
     `<div class="credit"><span class="t"><a href="${url}" target="_blank" rel="noopener">${n}${I('link')}</a><span class="lic">${lic}</span></span><span class="s">${s}</span></div>`).join('')}</div>`;
@@ -297,7 +321,7 @@ document.addEventListener('input', (e) => {
   const t = e.target; if (t.type !== 'range') return;
   const min = +t.min, max = +t.max; t.style.setProperty('--v', (t.value - min) / (max - min) * 100 + '%');
   if (t.dataset.vol) { S.vol[t.dataset.vol] = +t.value; if (S.muted && +t.value > 0) { S.muted = false; const c = $('#menu [data-act=mute]'); c.setAttribute('aria-pressed', false); $('#menu [data-act=sound]').innerHTML = I('volume'); } }
-  if (t.dataset.a11y) { S.a11y[t.dataset.a11y] = +t.value; t.nextElementSibling.textContent = t.value + '%'; }
+  if (t.dataset.a11y) { S.a11y[t.dataset.a11y] = +t.value; if (t.dataset.a11y === 'text') t.parentNode.style.setProperty('--v', t.style.getPropertyValue('--v')); else t.nextElementSibling.textContent = t.value + '%'; }
 });
 document.addEventListener('keydown', (e) => {
   const l = document.querySelector('[data-listen]');
@@ -307,6 +331,6 @@ document.addEventListener('keydown', (e) => {
   else if (S.open) ACT.resume();
   else if ((S.screen === 'play' || S.screen === 'edit')) { S.open = true; renderMenu(); }
 });
-$('#shade').addEventListener('click', () => { if (!S.stack.length) ACT.resume(); });
+$('#shade').addEventListener('click', (e) => { if (e.target === e.currentTarget && !S.stack.length) ACT.resume(); });
 matchMedia('(orientation:landscape)').addEventListener('change', () => { S.rootH = 0; show(); });
 show();

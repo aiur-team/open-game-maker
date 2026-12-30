@@ -7,8 +7,11 @@ const timeout = { timeout: 10_000 };
 const at = '/api/v1/games/g_cellar';
 /** The picture of the game under the boards' menus. */
 const VALLEY = '1f72e615416034c1804c3659c388f6d7';
-/** The grey that stands in for the game under the pages of the prototype "One menu family", which is in the dark theme. */
-const PLAIN = '#4d4c50';
+/**
+ * The grey that stands in for the game under the pages of the prototype "One menu family", which is in the dark theme:
+ * under the menu's shade it is the prototype's own.
+ */
+const PLAIN = '#777774';
 const dark = (page: Page) => page.emulateMedia({ colorScheme: 'dark' });
 
 /** GameControls.dc.html: a game with a stick and two buttons, which a controller plays with its own. */
@@ -21,6 +24,22 @@ const CONTROLS = {
       buttons: [
         { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
         { action: 'drink', icon: 'heart', label: 'Drink potion', behavior: 'tap' },
+      ],
+    },
+  },
+};
+
+/** PlayView.dc.html: a stick, and Attack, Roll and Use. The app draws them, at the places and sizes of its own. */
+const TOUCH = {
+  actions: { move: 'stick', attack: 'button', roll: 'button', use: 'button' },
+  controls: {
+    gameplay: {
+      layout: 'stick',
+      stick: 'move',
+      buttons: [
+        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+        { action: 'roll', icon: 'roll', label: 'Roll', behavior: 'tap' },
+        { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
       ],
     },
   },
@@ -82,6 +101,11 @@ export const PLAY_FIXTURES: Record<string, AppFixture> = {
       await page.getByRole('slider', { name: 'Music' }).fill('70', timeout);
       await page.getByRole('slider', { name: 'Game effects' }).fill('85', timeout);
       await rest(page);
+      /* On a short screen the sliders come into view once they have opened, and the name's fade a frame later. */
+      await page.locator('.mf-sound.is-on').evaluate(async (sound) => {
+        await Promise.all(sound.getAnimations().map((opening) => opening.finished));
+        for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+      });
     },
   },
   'play-menu-accessibility': {
@@ -106,9 +130,18 @@ export const PLAY_FIXTURES: Record<string, AppFixture> = {
     },
   },
   playing: {
-    ...cellar(runningGame(VALLEY, CONTROLS), player),
+    ...cellar(runningGame(VALLEY, TOUCH), player),
     async arrive(page) {
       await page.locator('button[aria-label="Menu"]').waitFor(timeout);
+      /* The app shows its on-screen controls to a finger; the check's browser has a mouse. */
+      const attack = page.getByRole('button', { name: 'Attack', includeHidden: true });
+      await attack.waitFor({ ...timeout, state: 'attached' });
+      await page
+        .locator('.game-frame iframe')
+        .evaluate((frame) =>
+          frame.parentElement!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })),
+        );
+      await attack.waitFor(timeout);
       await rest(page);
     },
   },
