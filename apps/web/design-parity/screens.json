@@ -10144,7 +10144,8 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
         }
-      }
+      },
+      "known": ["390x844 frame", "390x844 preview", "390x844 heading"]
     },
     "new-game-fonts-picked": {
       "source": "docs/design/ux-canvas/project/NgFontsPicked.dc.html",
@@ -10209,7 +10210,8 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
         }
-      }
+      },
+      "known": ["390x844 frame", "390x844 preview", "390x844 heading", "390x844 search"]
     },
     "new-game-fonts-landscape": {
       "source": "docs/design/ux-canvas/project/NgFontsLandscape.dc.html",
@@ -10270,7 +10272,8 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
         }
-      }
+      },
+      "known": ["844x390 frame", "844x390 preview", "844x390 search", "844x390 tabs"]
     },
     "new-game-fonts-desktop": {
       "source": "docs/design/ux-canvas/project/NgFontsDesktop.dc.html",
@@ -10335,7 +10338,8 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
         }
-      }
+      },
+      "known": ["1440x900 frame", "1440x900 preview", "1440x900 heading", "1440x900 search", "1440x900 tabs"]
     },
     "new-game-effects": {
       "source": "docs/design/ux-canvas/project/NgSoundAEffects.dc.html",
@@ -10480,9 +10484,7 @@
       }
     }
   },
-  "waiting": {
-    "/new": ["NgFonts"]
-  },
+  "waiting": {},
   "none": {
     "/welcome": "No board was ever drawn",
     "/connect/github": "No board was ever drawn",
