@@ -166,7 +166,7 @@ describe('the list', () => {
     listed = [
       scene('bridge', { name: 'Bridge', ...made }),
       scene('tower', { name: 'Tower', ...made, author: 'creator' }),
-      scene('gate', { name: 'Gate', ...made, refused: 'no doorway' }),
+      scene('gate', { name: 'Gate', ...made, inPool: true, refused: 'no doorway' }),
       scene('hall', { name: 'Hall', ...made, inPool: true }),
       scene('attic', { name: 'Attic', author: 'agent:1208' }),
     ];
