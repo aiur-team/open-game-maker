@@ -1,0 +1,133 @@
+import { expect, it } from 'vitest';
+import { answer, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
+import { orderInput } from './order-input';
+
+const read = (order: object, game = 'game-a') => orderInput(order, game, 'viewer');
+const rows = (order: object) => read(order)?.snapshot.rows;
+const queued = (id: string, number = Number(id)) => ({ id, number, title: `Step ${id}`, status: 'queued' });
+
+it('keeps every step in the order given, with its rank', () => {
+  const ranks = (order: object) => rows(order)?.map(({ id, rank }) => [id, rank]);
+  expect(ranks(ORDERS['needs a later step'])).toEqual([
+    ['10', 0],
+    ['11', 1],
+  ]);
+  expect(ranks(ORDERS['changed rank'])).toEqual([
+    ['11', 0],
+    ['10', 1],
+  ]);
+});
+
+it('keeps a step and the reference when its prerequisite is not in the answer, and does not call it readable', () => {
+  const waves = [{ index: 1, tickets: ['10', '11'] }];
+  for (const order of [ORDERS['prerequisite left out'], { ...ORDERS['prerequisite left out'], waves }]) {
+    expect(rows(order)).toMatchObject([{ id: '10', needs: ['11'] }]);
+    expect(read(order)?.reader.readable).toEqual(['10']);
+  }
+});
+
+it('passes a loop on instead of refusing it', () => {
+  expect(rows(ORDERS.loop)?.map(({ needs }) => needs)).toEqual([['11'], ['10']]);
+});
+
+it('says a step needs nothing only when the document lists dependencies and all its sources are known', () => {
+  const needs = (order: object) => rows(order)?.map((row) => row.needs);
+  expect(needs(answer([queued('10'), queued('11')]))).toEqual([null, null]);
+  expect(needs(ORDERS['changed rank'])).toEqual([[], ['11']]);
+  const sources = { ...ORDERS['changed rank'].sources, pack: { status: 'unknown' } };
+  expect(needs({ ...ORDERS['changed rank'], sources })).toEqual([null, ['11']]);
+});
+
+it("takes OGM's own word on what a step needs and how it ended, and hands on no merge as evidence", () => {
+  const input = read(
+    answer([
+      { ...queued('10'), needs: ['11', '12'] },
+      { ...queued('11'), status: 'failed', needs: [], closed: true, merged: true },
+      { ...queued('13'), needs: 'broken' },
+    ]),
+  );
+  expect(input?.snapshot.rows.map(({ needs, closed }) => [needs, closed])).toEqual([
+    [['11', '12'], false],
+    [[], true],
+    [null, false],
+  ]);
+  expect(input?.own.get('11')?.facts).toEqual({
+    closed: 'yes',
+    merged: 'yes',
+    released: 'unknown',
+    playable: 'unknown',
+  });
+  expect(input?.snapshot.evidence).toBeUndefined();
+});
+
+it('keeps a group and its work apart when they share a ticket number', () => {
+  const order = answer([queued('group', 11), queued('work', 11)]);
+  expect(rows(order)?.map(({ id }) => id)).toEqual(['group', 'work']);
+});
+
+it.each([
+  ['done', 'yes', true],
+  ['closed', 'yes', true],
+  ['not_planned', 'yes', true],
+  ['running', 'no', false],
+  ['failed', 'unknown', undefined],
+  ['unknown', 'unknown', undefined],
+  ['a new word', 'unknown', undefined],
+])('takes no merge, release or playable build from the status %s', (status, closed, sent) => {
+  const input = read(answer([{ ...queued('11'), status }]));
+  expect(input?.own.get('11')?.facts).toEqual({
+    closed,
+    merged: 'unknown',
+    released: 'unknown',
+    playable: 'unknown',
+  });
+  expect(input?.snapshot.rows[0]?.closed).toBe(sent);
+  expect(input?.snapshot.evidence).toBeUndefined();
+});
+
+it('says when the tracker was read, not when the answer was written, and compares nothing without a time', () => {
+  expect(read(ORDERS['needs a later step'])?.snapshot.observedMs).toBe(Date.parse(OBSERVED));
+  expect(read(ORDERS['old copy'])?.snapshot.observedMs).toBe(Date.parse('2026-11-01T00:00:00Z'));
+  const sources = { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } };
+  expect(read(answer([], [], { generated_at: 'yesterday', sources }))).toBeUndefined();
+});
+
+it('gives an order a new revision when anything compared changes, not when it is read again', () => {
+  const revision = (order: object, game?: string) => read(order, game)?.snapshot.revision;
+  const first = answer([queued('10')], [], { root: { plan_version: 3 } });
+  const changed = (step: object) => ({ ...first, tickets: [{ ...queued('10'), ...step }] });
+  expect(revision({ ...first, generated_at: '2026-12-29T13:00:00Z' })).toBe(revision(first));
+  const revisions = [
+    revision(first),
+    revision(first, 'game-b'),
+    revision({ ...first, root: { plan_version: 4 } }),
+    revision(changed({ needs: [] })),
+    revision(changed({ closed: true })),
+    revision({ ...first, edges: [{ kind: 'gates', from: '10', to: 'art' }] }),
+    revision(ORDERS['needs a later step']),
+    revision(ORDERS['changed rank']),
+  ];
+  expect(new Set(revisions).size).toBe(revisions.length);
+});
+
+it('keeps the gates a step waits for on our side, also one that is not in the answer', () => {
+  const edges = ['art', 'gone'].map((to) => ({ kind: 'gates', from: '10', to }));
+  const input = read(answer([queued('10')], edges, { gates: [{ key: 'art', status: 'open' }] }));
+  expect(input?.own.get('10')?.holds).toEqual([
+    { key: 'art', status: 'open' },
+    { key: 'gone', status: 'unknown' },
+  ]);
+  expect(input?.snapshot.rows[0]?.needs).toBeNull();
+});
+
+it('scopes the same ticket number to its game', () => {
+  const pins = ['game-a', 'game-b'].map((game) => read(ORDERS.loop, game));
+  expect(pins.map((input) => [input?.snapshot.project, input?.reader.project])).toEqual([
+    ['game-a', 'game-a'],
+    ['game-b', 'game-b'],
+  ]);
+});
+
+it.each(Object.entries(MALFORMED))('gives nothing for %s', (_name, order) => {
+  expect(read(order)).toBeUndefined();
+});

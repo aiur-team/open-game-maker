@@ -2,6 +2,7 @@
 
 import { noteSessionUser } from './asset-pass';
 import { apiUrl } from './origin';
+import { noteServerTime } from './server-clock';
 
 export type ApiInit = RequestInit & {
   json?: unknown;
@@ -71,6 +72,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     credentials: 'include',
     headers,
   });
+  noteServerTime(response.headers);
   if (reauthenticate && response.status === 401 && typeof window !== 'undefined') {
     const body: unknown = await response
       .clone()

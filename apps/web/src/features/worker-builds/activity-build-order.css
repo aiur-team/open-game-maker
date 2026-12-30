@@ -55,6 +55,22 @@
   width: 100%;
   height: 100%;
 }
+.activity-build-notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* The ranked order's notices stand under their card: on phones the card hides its status beside a progress bar. */
+.activity-build-noted {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.activity-build-noted > .ogm-work-card {
+  flex: 1;
+}
 .activity-build-path {
   display: flex;
   align-items: center;

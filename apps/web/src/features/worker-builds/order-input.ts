@@ -1,0 +1,123 @@
+import {
+  parseBuildOrder,
+  type BuildOrderDocument,
+  type BuildOrderGate,
+} from '../../../vendor/aiur-build-order/src/index.js';
+import type { OrderReader, RankedOrder } from './compare-order';
+
+/** `unknown` whenever OGM holds no evidence; it never means no. */
+type Fact = 'yes' | 'no' | 'unknown';
+
+export type OrderInput = {
+  snapshot: RankedOrder;
+  reader: Pick<OrderReader, 'project' | 'revision' | 'grant' | 'readable'>;
+  /** What stays OGM's, by ticket id. */
+  own: Map<
+    string,
+    {
+      facts: { closed: Fact; merged: Fact; released: Fact; playable: Fact };
+      holds: { key: string; status: BuildOrderGate['status'] }[];
+    }
+  >;
+  /** The rows as they are drawn. */
+  document: BuildOrderDocument;
+};
+
+/* `failed` is left out: the plan says it of a closed step without a result and of an open one whose agent stopped. */
+const CLOSED: Record<string, Fact> = {
+  done: 'yes',
+  closed: 'yes',
+  not_planned: 'yes',
+  planned: 'no',
+  queued: 'no',
+  running: 'no',
+  open: 'no',
+};
+
+const field = (value: unknown, name: string): unknown =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>)[name] : undefined;
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/**
+ * The build order answer as Aiur's comparison takes it. The present reader refuses a whole answer when a prerequisite is
+ * not in it, so those links are taken out before it reads the rest, and kept as references. Waves and the critical path
+ * are the producer's own order, which the comparison does not use. Undefined when the reader refuses what is left, or
+ * nothing says when it was observed.
+ */
+export function orderInput(answer: object, gameId: string, grant: string): OrderInput | undefined {
+  const tickets = new Set(list(field(answer, 'tickets')).map((ticket) => text(field(ticket, 'id'))));
+  const gates = new Set(list(field(answer, 'gates')).map((gate) => text(field(gate, 'key'))));
+  const edges = field(answer, 'edges');
+  const links = list(edges).map((edge) => ({
+    edge,
+    kind: field(edge, 'kind'),
+    from: text(field(edge, 'from')),
+    to: text(field(edge, 'to')),
+  }));
+  const isAbsent = ({ kind, from, to }: (typeof links)[number]) =>
+    (kind === 'depends_on' || kind === 'gates') && tickets.has(from) && to !== '' && !tickets.has(to) && !gates.has(to);
+  const parsed = parseBuildOrder({
+    ...answer,
+    edges: Array.isArray(edges) ? links.filter((link) => !isAbsent(link)).map(({ edge }) => edge) : edges,
+    waves: [],
+    critical_path: { status: 'unknown' },
+  });
+  if (!parsed.ok) return undefined;
+  const { document } = parsed;
+  const observedMs = Date.parse(document.sources.tracker.observed_at ?? document.generated_at);
+  if (Number.isNaN(observedMs)) return undefined;
+
+  const targets = (id: string, wanted: string) => [
+    ...new Set(links.filter(({ kind, from }) => kind === wanted && from === id).map(({ to }) => to)),
+  ];
+  /* What OGM's own plan says of a step beside the contract; its list of dependencies is always empty. Without that word
+     only a document that lists dependencies can say that a step needs nothing. */
+  const said = new Map(list(field(answer, 'tickets')).map((ticket) => [text(field(ticket, 'id')), ticket]));
+  const saidNeeds = (id: string) => {
+    const needs = field(said.get(id), 'needs');
+    return Array.isArray(needs) && needs.every((need) => text(need)) ? [...new Set(needs.map(text))] : undefined;
+  };
+  const listsNeeds = document.status === 'known' && links.some(({ kind }) => kind === 'depends_on');
+  const own: OrderInput['own'] = new Map();
+  const rows = document.tickets.map(({ id, status }, rank) => {
+    const listed = targets(id, 'depends_on');
+    const needs = saidNeeds(id) ?? (listed.length > 0 || listsNeeds ? listed : null);
+    const word = (name: string): Fact => {
+      const value = field(said.get(id), name);
+      return typeof value === 'boolean' ? (value ? 'yes' : 'no') : 'unknown';
+    };
+    const isClosed = word('closed');
+    const closed = isClosed === 'unknown' ? (CLOSED[status] ?? 'unknown') : isClosed;
+    own.set(id, {
+      /* Nothing here says released or playable. A merge is one of a pull request that names the ticket, which is too
+         weak to hand on as evidence that the work landed. */
+      facts: { closed, merged: word('merged'), released: 'unknown', playable: 'unknown' },
+      holds: targets(id, 'gates').map((key) => ({ key, status: document.gatesByKey.get(key)?.status ?? 'unknown' })),
+    });
+    return {
+      id,
+      rank,
+      needs,
+      ...(closed !== 'unknown' && { closed: closed === 'yes' }),
+    };
+  });
+  const pin = {
+    project: gameId,
+    /* A plan's version does not change with its steps, so the revision is made from everything that is compared. */
+    revision: JSON.stringify([
+      gameId,
+      document.build_order_id,
+      document.root?.plan_version ?? null,
+      rows.map(({ id, rank, needs, closed }) => [id, rank, needs, closed ?? null, own.get(id)?.holds]),
+    ]),
+    grant,
+  };
+  return {
+    snapshot: { ...pin, observedMs, rows },
+    /* The server lists only what this reader may see and does not say why something is absent. */
+    reader: { ...pin, readable: rows.map(({ id }) => id) },
+    own,
+    document,
+  };
+}

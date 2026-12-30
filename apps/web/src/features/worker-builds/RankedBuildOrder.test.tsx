@@ -1,0 +1,163 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api, ApiError } from '../../lib/api/client';
+import { noteServerTime, serverNow } from '../../lib/api/server-clock';
+import { BuildOrder } from './BuildOrder';
+import { EXPECTED, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
+import type { CompareOrder, OrderResult } from './compare-order';
+
+vi.mock('./TicketConversation', () => ({
+  TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
+}));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
+const pinned = vi.hoisted(() => ({ compareOrder: undefined as unknown }));
+vi.mock('./compare-order', () => pinned);
+
+const answers = (result: OrderResult) => {
+  const compare = vi.fn<CompareOrder>(() => result);
+  pinned.compareOrder = compare;
+  return compare;
+};
+beforeEach(() => {
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  noteServerTime(new Headers({ date: new Date(OBSERVED).toUTCString() }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  pinned.compareOrder = undefined;
+});
+
+async function show(order: object) {
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.endsWith('/build-order') ? { features: [], plan: 'plan', source: 'off' } : order,
+  );
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game-a" creatorId="owner" presentation="activity" />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+  return { ...view, client };
+}
+
+/** The view's markup, without the ids React numbers per render. */
+async function markup(order: object) {
+  const { container, unmount } = await show(order);
+  const html = container.innerHTML.replaceAll(/[:«_]r[\w]+[:»_]/gu, 'id');
+  unmount();
+  return html;
+}
+
+const cases = Object.entries({ ...ORDERS, ...MALFORMED });
+
+it.each(cases)(
+  'shows today’s view of %s with the switch off, without a package, and when it fails',
+  async (_n, order) => {
+    vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
+    const compare = answers({ kind: 'invalid' });
+    const today = await markup(order);
+    expect(compare).not.toHaveBeenCalled();
+
+    vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+    expect(await markup(order)).toBe(today);
+    pinned.compareOrder = undefined;
+    expect(await markup(order)).toBe(today);
+    pinned.compareOrder = () => {
+      throw new Error('broken');
+    };
+    expect(await markup(order)).toBe(today);
+    pinned.compareOrder = () => ({ ok: true, countIn: 1, countOut: 1 });
+    expect(await markup(order)).toBe(today);
+  },
+);
+
+it.each([
+  ['lost a step', { rows: [{ id: '10', rank: 0 }] }],
+  ['sorted the steps again', { rows: ['11', '10'].map((id, rank) => ({ id, rank })) }],
+  ['changed a rank', { rows: ['10', '11'].map((id) => ({ id, rank: 0 })) }],
+  ['counted fewer out than in', { counts: { input: 2, output: 1 } }],
+])('shows today’s view when the package %s', async (_name, wrong) => {
+  const order = ORDERS['needs a later step'];
+  const today = await markup(order);
+  answers({ ...EXPECTED['needs a later step'], ...wrong } as OrderResult);
+  expect(await markup(order)).toBe(today);
+});
+
+const titles = () =>
+  screen.getAllByRole('button').map((card) => card.querySelector('.ogm-work-card-title')?.textContent);
+
+it.each([
+  ['needs a later step', ['Step 10', 'Step 11'], ['Needs #11 first']],
+  ['prerequisite left out', ['Step 10'], ['Needs an unknown task']],
+  ['closed without proof', ['Step 11', 'Step 10'], ['#11 not proven']],
+  ['loop', ['Step 10', 'Step 11'], ['Needs #11 first', 'Loop', 'Loop']],
+  ['changed rank', ['Step 11', 'Step 10'], []],
+  ['old copy', ['Step 11'], ['Old copy', 'Needs unknown']],
+] as const)('draws the package’s answer for: %s', async (name, rows, notices) => {
+  answers(EXPECTED[name]);
+  const { container } = await show(ORDERS[name]);
+  expect(titles()).toEqual(rows);
+  expect([...container.querySelectorAll('.ogm-glass-tag')].map((tag) => tag.textContent)).toEqual(notices);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('never calls a closed step done or playable', async () => {
+  answers(EXPECTED['closed without proof']);
+  const { container } = await show(ORDERS['closed without proof']);
+  expect(screen.getByRole('button', { name: /Step 11/ })).toHaveTextContent('Closed');
+  expect(container.querySelector('.activity-build-order')).not.toHaveTextContent(/done|playable|complete/iu);
+});
+
+it('hands the package this game, this stretch of access and the time', async () => {
+  const compare = answers(EXPECTED.loop);
+  await show(ORDERS.loop);
+  const [snapshot, reader] = compare.mock.lastCall!;
+  const { project, revision, grant } = snapshot;
+  expect(reader).toMatchObject({ project, revision, grant, readable: ['10', '11'] });
+  expect(project).toBe('game-a');
+  expect(grant).toMatch(/^[\da-f-]{36}$/u);
+});
+
+it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that thinks it is %s', async (phone) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(phone) });
+  const compare = answers(EXPECTED.loop);
+  await show(ORDERS.loop);
+  const [snapshot, reader] = compare.mock.lastCall!;
+  expect(reader!.asOfMs).toBeGreaterThanOrEqual(snapshot.observedMs);
+  expect(serverNow()! - reader!.asOfMs).toBeLessThan(60_000);
+});
+
+it('opens a step that today’s view cannot show', async () => {
+  answers(EXPECTED['prerequisite left out']);
+  await show(ORDERS['prerequisite left out']);
+  fireEvent.click(screen.getByRole('button', { name: /Step 10/ }));
+  expect(screen.getByText('Chat: Step 10')).toBeVisible();
+});
+
+it('takes the steps away when the server refuses the reader', async () => {
+  answers(EXPECTED.loop);
+  const { client } = await show(ORDERS.loop);
+  expect(titles()).toHaveLength(2);
+  client
+    .getQueryCache()
+    .find({ queryKey: ['build-order', 'owner', 'game-a', 'plan'] })!
+    .setState({ status: 'error', error: new ApiError(403, null) });
+  await waitFor(() => expect(screen.queryAllByRole('button', { name: /Step/ })).toEqual([]));
+  expect(screen.getByRole('alert')).toBeVisible();
+});
+
+it('reads nothing the present view does not read', async () => {
+  answers(EXPECTED.loop);
+  vi.mocked(api).mockClear();
+  await show(ORDERS.loop);
+  expect(vi.mocked(api).mock.calls.map(([path]) => path)).toEqual([
+    '/games/game-a/build-order',
+    '/games/game-a/build-order/plan',
+  ]);
+});

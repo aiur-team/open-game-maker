@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
+import { useAccessGrant } from './access-grant';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
@@ -46,6 +47,10 @@ export function useBuildOrder(
     refetchInterval: (query) => untilAnswered(query) || (live && off ? 30_000 : false),
   });
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
+  const grant = useAccessGrant(
+    creatorId && gameId ? JSON.stringify([creatorId, gameId]) : undefined,
+    listKnown && known,
+  );
   const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
   // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
   const waiting = features.isPending || (Boolean(feature) && order.isPending);
@@ -53,6 +58,10 @@ export function useBuildOrder(
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
+    /* What the server said, for the comparison that also takes an answer this reader refuses (#4797). */
+    answer: known ? order.data : undefined,
+    grant,
+    unreadable: parsed?.ok === false && !features.isError && !order.isError,
     /* With no game picked the reads are switched off, which counts as pending too. */
     loading: plan ? waiting : Boolean(gameId) && waiting,
     error: features.isError || order.isError || parsed?.ok === false,
