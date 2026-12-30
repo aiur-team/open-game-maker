@@ -48,8 +48,7 @@ function fakePlayer(seed: number, game: Game) {
   const grid = Array.from({ length: CELLS }, () => Math.floor(rand() * 256));
   let nextBurst = 0;
   let roundEnd = clock + game.roundMs;
-  let cards = game.cards ?? 0;
-  let faded = false;
+  let [cards, faded] = [game.cards ?? 0, false];
   const state = { x: 0, hp: 100 };
   const scramble = (cells: number) => {
     for (let i = 0; i < cells; i += 1) grid[Math.floor(rand() * CELLS)] = Math.floor(rand() * 256);
@@ -138,9 +137,7 @@ function fakePlayer(seed: number, game: Game) {
       await wait(game.restartMs);
       box = false;
       roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
-      cards = game.cards && rand() < 0.2 ? game.cards : 0;
-      faded = false;
-      Object.assign(state, { hp: 100 });
+      [cards, faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
     doing: () => undefined,
     away: () => undefined,
@@ -156,13 +153,18 @@ async function verdict(seed: number, game: Game): Promise<string> {
   );
 }
 
-describe('play in gm qa inputs', () => {
+/** Runs the play of each test in the virtual clock, quietly. */
+function inVirtualClock(): void {
   beforeEach(() => {
     clock = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => clock);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
+}
+
+describe('play in gm qa inputs', () => {
+  inVirtualClock();
 
   it('never passes a game that moves by itself in uneven bursts, with rounds of 5 s and dead controls', async () => {
     const passes: string[] = [];
@@ -252,43 +254,44 @@ describe('play in gm qa inputs', () => {
       );
     expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
   });
+});
 
-  describe('brief rounds that open with cards and end in a fade (#4791)', () => {
-    const brief = { burst: 20, gapMs: 1_500, roundMs: 5_000, restartMs: 12_000, endFade: 400 };
-    const never = async (game: Game, seeds: number) => {
-      const passes: string[] = [];
-      for (let seed = 1; seed <= seeds; seed += 1) {
-        const result = await verdict(seed, game);
-        if (result.startsWith('pass')) passes.push(`seed ${seed}: ${result}`);
-      }
-      return passes;
-    };
+describe('brief rounds that open with cards and end in a fade (#4791)', () => {
+  inVirtualClock();
+  const brief = { burst: 20, gapMs: 1_500, roundMs: 5_000, restartMs: 12_000, endFade: 400 };
+  const never = async (game: Game, seeds: number) => {
+    const passes: string[] = [];
+    for (let seed = 1; seed <= seeds; seed += 1) {
+      const result = await verdict(seed, game);
+      if (result.startsWith('pass')) passes.push(`seed ${seed}: ${result}`);
+    }
+    return passes;
+  };
 
-    it('never passes dead controls where each round ends in a fade', async () => {
-      expect(await never({ ...brief, answer: 0 }, 50)).toEqual([]);
-    });
+  it('never passes dead controls where each round ends in a fade', async () => {
+    expect(await never({ ...brief, answer: 0 }, 50)).toEqual([]);
+  });
 
-    it('never passes dead controls where each round opens with cards that a button of the way into play turns', async () => {
-      expect(await never({ ...brief, answer: 0, cards: 2 }, 50)).toEqual([]);
-    });
+  it('never passes dead controls where each round opens with cards that a button of the way into play turns', async () => {
+    expect(await never({ ...brief, answer: 0, cards: 2 }, 50)).toEqual([]);
+  });
 
-    it('never passes dead controls of a game that reports its state, where rounds are brief', async () => {
-      expect(await never({ ...brief, answer: 0, state: true }, 50)).toEqual([]);
-      expect(await never({ ...brief, answer: 0, state: true, cards: 2 }, 30)).toEqual([]);
-    });
+  it('never passes dead controls of a game that reports its state, where rounds are brief', async () => {
+    expect(await never({ ...brief, answer: 0, state: true }, 50)).toEqual([]);
+    expect(await never({ ...brief, answer: 0, state: true, cards: 2 }, 30)).toEqual([]);
+  });
 
-    it('passes a live control by its state where the picture moves too much to tell, in brief rounds', async () => {
-      const results: string[] = [];
-      for (let seed = 1; seed <= 10; seed += 1)
-        results.push(await verdict(seed, { ...brief, burst: 250, answer: 150, state: true }));
-      expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
-    });
+  it('passes a live control by its state where the picture moves too much to tell, in brief rounds', async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 10; seed += 1)
+      results.push(await verdict(seed, { ...brief, burst: 250, answer: 150, state: true }));
+    expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
 
-    it('never refuses a live control where rounds may open with cards that a button of the way into play turns', async () => {
-      const results: string[] = [];
-      for (let seed = 1; seed <= 10; seed += 1) results.push(await verdict(seed, { ...brief, answer: 150, cards: 2 }));
-      expect(results.filter((result) => result.startsWith('fail'))).toEqual([]);
-      expect(results.filter((result) => result.startsWith('pass')).length).toBeGreaterThanOrEqual(8);
-    });
+  it('never refuses a live control where rounds may open with cards that a button of the way into play turns', async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 10; seed += 1) results.push(await verdict(seed, { ...brief, answer: 150, cards: 2 }));
+    expect(results.filter((result) => result.startsWith('fail'))).toEqual([]);
+    expect(results.filter((result) => result.startsWith('pass')).length).toBeGreaterThanOrEqual(8);
   });
 });
