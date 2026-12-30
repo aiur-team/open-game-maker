@@ -102,7 +102,11 @@ export function ReviewCommandCard({
           {withoutLinks(command.options.find(({ id }) => id === command.recommend)?.label ?? '')}
         </p>
       )}
-      {sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>}
+      {sending.takenBy ? (
+        <p role="status">{sending.takenBy}</p>
+      ) : (
+        sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>
+      )}
       {sending.advanceFailed && (
         <p role="alert" ref={scrollToMessage}>
           Answer saved. The phase advance is pending and will retry automatically.
