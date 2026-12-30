@@ -26,3 +26,10 @@ export function assetChoicePaths(folder: string) {
   const at = (file: string) => gameSourcePath(folder, file);
   return [at(allow), at(rules), at(dislikes), at(scope), at(decisions)] as const;
 }
+
+/**
+ * Whether a file of a game, named from its folder, holds asset choices. They say what to use next and are no part of
+ * the game that was built, so a new one never stands in the way of a save, a change or an earlier version.
+ */
+export const isAssetChoice = (path: string): boolean =>
+  ASSET_CHOICE_FILES.some((file) => path === file || path === `ogm/${file}`);
