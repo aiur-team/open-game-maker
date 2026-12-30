@@ -291,11 +291,15 @@ export class InputMerger {
     const bySource = this.held.get(playerIndex) ?? new Map<Source, Actions>();
     const previous = bySource.get(source) ?? {};
     const presses: Actions = {};
+    const pushed = this.pendingPresses.get(playerIndex)?.get(source);
     for (const [action, value] of Object.entries(actions)) {
       if (cancelPending) continue;
       if (value === true && previous[action] !== true) presses[action] = true;
       // A D-pad is a stick action; preserve a direction that begins and ends between fixed steps.
-      if (source === 'touch' && typeof value === 'object' && (value.x !== 0 || value.y !== 0)) presses[action] = value;
+      if (typeof value !== 'object' || !active(value)) continue;
+      // A controller's stick moves on while it is held, so only a push that began since the last step counts.
+      const began = !active(previous[action]) || pushed?.[action] !== undefined;
+      if (source === 'touch' || (source === 'gamepad' && began)) presses[action] = value;
     }
     if (Object.keys(presses).length) {
       const pending = this.pendingPresses.get(playerIndex) ?? new Map<Source, Actions>();
