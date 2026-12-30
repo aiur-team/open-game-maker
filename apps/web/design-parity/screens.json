@@ -466,16 +466,7 @@
           "live": "a[href='/settings/devices']"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 account",
-        "390x844 text-size",
-        "390x844 light-mode",
-        "390x844 on-screen-controls",
-        "390x844 touch-buttons",
-        "390x844 resources",
-        "390x844 devices"
-      ]
+      "known": ["390x844 frame", "390x844 text-size", "390x844 resources", "390x844 devices"]
     },
     "play-menu": {
       "source": "docs/design/ux-canvas/project/PauseMenu.dc.html",
@@ -3068,11 +3059,11 @@
         },
         "passkeys": {
           "design": "#account .body > .sec:nth-of-type(4) .row:nth-of-type(2)",
-          "live": "[aria-labelledby='account-sign-in'] > div:nth-of-type(1)"
+          "live": "[aria-labelledby='account-sign-in'] > h2 + *"
         },
         "email": {
           "design": "#account .body > .sec:nth-of-type(4) .row:nth-of-type(3)",
-          "live": "[aria-labelledby='account-sign-in'] > div:nth-of-type(2)"
+          "live": "[aria-labelledby='account-sign-in'] > h2 + * + *"
         },
         "sign-out": {
           "design": "#account button.row",
@@ -3097,8 +3088,7 @@
         "docs/design/ux-canvas/project/proto.js",
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 passkeys", "390x844 email"]
+      ]
     },
     "devices": {
       "source": "docs/design/ux-canvas/project/SettingsHierarchy.dc.html",
