@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import * as forkSha from '../src/branches/fork-sha.js';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { snapshotAt } from '../src/design/snapshot.js';
+import { offersAsCommits } from '../src/forks/offer-switch.js';
 import { forker, offeredWorld } from './forks-offer-fixtures.js';
 import { asUser } from './helpers.js';
 import { ids } from './release-fixtures.js';
@@ -17,6 +18,7 @@ export const MAIN = 'a'.repeat(40);
 
 /** A copy and its original, each with a repository of its own. */
 export async function ownRepositories() {
+  offersAsCommits.on = true;
   const context = await offeredWorld();
   const { deps, forkId, commit, operations } = context;
   const place = (id: string, githubRepo: string) =>
