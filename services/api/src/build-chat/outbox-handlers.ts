@@ -19,6 +19,8 @@ export interface OutboxContext {
   publish: (jobId: string) => void;
   notify: (trigger: NotificationTrigger) => void;
   log: (line: LogLine) => void;
+  /** Whether the app keeps this job's questions itself, because no Aiur link answers them (#4919). Absent: Aiur does. */
+  appOwnsQuestions?: () => Promise<boolean>;
 }
 
 export interface OutboxHandler {

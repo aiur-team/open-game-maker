@@ -59,6 +59,8 @@ export const sceneSettings = sqliteTable(
     /** The revision the game's own check last saw with these fields, and why it refused the scene, if it did. */
     checkedRev: integer('checked_rev'),
     refused: text('refused'),
+    /** They came with the game's files, as a copy's do, and nobody has decided anything here yet. */
+    inherited: integer('inherited', { mode: 'boolean' }).notNull().default(false),
     /** A deleted scene keeps its history and its id, because the game's repository may still hold a copy. */
     deletedAt: text('deleted_at'),
   },

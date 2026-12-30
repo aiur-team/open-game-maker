@@ -380,19 +380,21 @@
 .edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
   --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
 }
-/* In Edit the game fills the screen and shows through the bar, as on V2CellarArena. In Play it ends above the bar, which
-   then covers none of the game's own buttons (issue 4271). Its touch controls stay where they were: they add the safe
-   area themselves, and still take touches only on themselves. A framed game already stands clear of the bar. */
-.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed])):has(> .library-composer) {
+/* In Edit the game fills the screen and shows through the bar, as on V2CellarArena. In Play a game that
+   keeps its buttons in the safe area runs on under the bar, as on V2PlacePlay, and hears of the bar in safe.bottom, in
+   Edit as in Play. Any other game ends above the bar, which then covers none of its own buttons (issue 4271). Its touch
+   controls stay where they were: they add the safe area themselves, and still take touches only on themselves. A framed
+   game already stands clear of the bar. */
+.edit-workspace:has(> .ogm-board.ev[data-safe-area]:not([data-framed])):has(> .library-composer) .game-frame {
+  --game-cover-bottom: calc(16px + var(--edit-chat-height, 52px));
+}
+.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed], [data-safe-area])):has(> .library-composer) {
   --edit-game-height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
 }
-.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed])):has(> .library-composer) .game-frame {
+.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed], [data-safe-area])):has(> .library-composer)
+  .game-frame {
   height: var(--edit-game-height);
   --ogm-controls-bottom: calc(-1 * var(--safe-b));
-}
-/* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
-  --ogm-component-rim: var(--board-rim);
 }
 /* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
 @media (orientation: landscape) and (max-height: 500px) {

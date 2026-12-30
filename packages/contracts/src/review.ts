@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 import { FidelityPhase } from './review-rounds.js';
 
 // The review deck (A3): a Command whose options carry media is reviewed one card at a time. The creator swipes or
@@ -102,7 +102,7 @@ export const ReviewLedgerDislike = ReviewLedgerCard.extend({ reason: ReviewReaso
 
 export const CommandReviewEntry = z.object({
   id: Id,
-  game_id: Id,
+  game_id: GameId,
   // The job that owns the Command; null for a registered game's Command, which no job owns (#573).
   job_id: Id.nullable(),
   // The aiur ticket the Command belongs to; null until the job is linked.

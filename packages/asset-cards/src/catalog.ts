@@ -522,7 +522,7 @@ export type CatalogQuery = {
   gameFamily?: string;
   gameSets?: string[];
   gamePacks?: string[];
-  /** A game's resolved asset scope (`docs/<slug>/assets.scope.json`, #2382). */
+  /** A game's resolved asset scope (`assets.scope.json` in its folder, #2382). */
   scope?: ResolvedAssetScope;
   /** Alternative discovery scope for tool cards; non-tool assets still use `scope`. */
   toolScope?: ResolvedAssetScope;

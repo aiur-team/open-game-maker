@@ -66,6 +66,7 @@ export function ComposerVoiceTranscript({
               className={`build-chat-row text ${speaker === 'user' ? 'creator' : 'agent'}`}
               key={id}
               tone={speaker === 'user' ? 'self' : 'agent'}
+              spoken
               aria-label={speaker === 'user' ? 'you' : 'agent'}
             >
               {text}

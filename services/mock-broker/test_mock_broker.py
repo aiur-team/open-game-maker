@@ -72,10 +72,10 @@ def setUpModule():
         {'id': 'kenney-town', 'artist': 'kenney', 'styles': ['kenney-lowpoly-3d'], 'subpacks': []},
         {'id': 'ok-card', 'artist': 'someone', 'styles': [], 'subpacks': []},
         {'id': 'ok-pack-json', 'artist': 'someone', 'styles': [], 'subpacks': []}]})
-    write(WS / 'docs' / 'cellar' / 'assets.scope.json', {'version': 1,
+    write(WS / 'games' / 'cellar' / 'assets.scope.json', {'version': 1,
           'include': {'artists': ['kenney'], 'styles': [], 'packs': [], 'subpacks': []},
           'exclude': {'artists': [], 'styles': [], 'packs': [], 'subpacks': []}})
-    write(WS / 'docs' / 'nomatch' / 'assets.scope.json', {'version': 1,
+    write(WS / 'games' / 'nomatch' / 'assets.scope.json', {'version': 1,
           'include': {'artists': ['nobody'], 'styles': [], 'packs': [], 'subpacks': []},
           'exclude': {'artists': [], 'styles': [], 'packs': [], 'subpacks': []}})
 
@@ -179,7 +179,7 @@ class HandleRequest(unittest.TestCase):
 
 class AssetScope(unittest.TestCase):
     """A game's asset scope is enforced, not a verbal directive (Kevin 2026-12-10, core #2382): a mock for a game
-    may only attach packs its docs/<slug>/assets.scope.json takes in, so mocks match what the game can be built from."""
+    may only attach packs its assets.scope.json takes in, so mocks match what the game can be built from."""
 
     setUp, tearDown, run_request = HandleRequest.setUp, HandleRequest.tearDown, HandleRequest.run_request
 

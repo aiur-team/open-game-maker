@@ -452,8 +452,7 @@ describe.each(PLACES)('the inventory and preferences of an overlay fork, from %s
  * not. A command that reads those wants `gameMetadataDir`. Say here why a file needs the owned folder instead.
  */
 const OWNED_FOLDER: Record<string, string> = {
-  'asset-scope.ts': 'not checked on an overlay (#3111)',
-  'assets-allowlist.ts': 'not checked on an overlay (#3111)',
+  'asset-scope.ts': 'resolves the overlay itself',
   'check-game-location.ts': 'resolves the overlay itself',
   'commands/check/index.ts': 'the creative ticket gate, not checked on an overlay (#3111)',
   'commands/live-build/index.ts': 'the host serves the live build from the registered folder',

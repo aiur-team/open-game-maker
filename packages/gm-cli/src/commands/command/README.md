@@ -15,8 +15,9 @@ gm command wait <command-id> --timeout 600
 ```
 
 `request` writes `.gm/outbox/command.jsonl`. `wait` reads `.gm/inbox/commands/<id>.json` and prints the picked option id, or
-the creator's words when they picked none of the options; it exits 3 on timeout
-and 4 when the Command is moot. Every `gm command request` Command is raised blocking; `gm decide` raises picks
+the creator's words when they picked none of the options, then any words of their review; it exits 3 on timeout
+and 4 when the Command is moot. The server first writes a `stored` receipt there, or `refused` with a reason; `wait`
+exits 1 with that reason, and exits 1 when a question in the outbox has no receipt after 30 seconds (no server reads it). Every `gm command request` Command is raised blocking; `gm decide` raises picks
 non-blocking unless `--blocking` marks a question the ticket cannot proceed without.
 Every option must carry image, audio or video media; incomplete review cards are rejected.
 For audio, pass `--audio <option>=<workspace-file>` for each choice; the file is decoded and copied into the current

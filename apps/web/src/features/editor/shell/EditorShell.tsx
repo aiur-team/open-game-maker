@@ -212,6 +212,7 @@ export function EditorShell({
           data-shows={shows}
           data-framed={framed || undefined}
           data-playing={bar.playing || undefined}
+          data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
