@@ -51,9 +51,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 20px 20px 0 0;
-  background: var(--surface-card);
-  box-shadow: var(--pop-sm);
+  border-radius: 28px 28px 0 0;
+  background: var(--ogm-glass-fill-strong);
+  box-shadow: var(--ogm-component-pane-shadow);
 }
 
 .edit-workspace-chat[hidden] {
@@ -146,11 +146,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 .edit-workspace-chat-handle::before {
   content: '';
   display: block;
-  width: 40px;
-  height: 4px;
-  margin: 9px auto 0;
-  border-radius: 2px;
-  background: var(--border);
+  width: 44px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 35%, transparent);
 }
 
 /* Lifted above the host's touch controls in its column (EditWorkspace measures them), or above the open sheet. */
@@ -251,7 +251,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  background: var(--surface-card);
+  background: transparent;
   color: var(--text);
   --aiur-composer-bg: var(--surface-page);
   --aiur-composer-fg: var(--text);
@@ -277,7 +277,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 /* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over.
    A task's thread has its own sides in ticket-chat.css. */
 .edit-workspace-chat .build-chat-messages:not(.history-thread) {
-  padding-inline: 14px;
+  padding: 4px 14px 10px;
+}
+/* ChatA.dc.html's `.msg.a`, flat like every other card (Kevin 12-18). */
+.edit-workspace-chat .ogm-message-agent {
+  background: var(--ogm-component-voice-card-fill);
 }
 
 .edit-workspace-editor .editor-chrome {

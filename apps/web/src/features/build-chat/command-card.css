@@ -1,6 +1,5 @@
 .command-note,
-.command-state,
-.command-budget {
+.command-state {
   display: block;
   margin-top: 8px;
   color: var(--muted);
@@ -22,8 +21,30 @@
   min-width: 0;
 }
 
-@media (max-width: 600px) {
-  .build-chat-options {
-    grid-template-columns: 1fr;
-  }
+/* AgentChat.dc.html's "Which one?": a message as wide as the thread, and its pictures side by side (`.pick`). */
+.build-chat-row.command .ogm-choice-picture {
+  padding: 2px;
+  border-radius: 14px;
+}
+.build-chat-row.command .ogm-choice-picture[aria-pressed='true'] {
+  box-shadow: none;
+}
+.build-chat-row.command .ogm-choice-picture[aria-pressed='true']::before {
+  padding: 2px;
+}
+.build-chat-row.command .ogm-choice-media {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+.build-chat-options .ogm-choice-letter {
+  top: 6px;
+  left: 6px;
+  width: 28px;
+  height: 28px;
+  background: var(--ogm-glass-gloss), var(--ogm-role-needs-you);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+.build-chat-row.command.command-answered .ogm-choice-picture:disabled {
+  opacity: 1;
 }
