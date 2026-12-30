@@ -18,6 +18,10 @@
   aspect-ratio: 4 / 3;
   border-color: var(--catalogue-tile-edge);
 }
+/* A single cover keeps the canvas's `.cover` corner inside the tile's own. */
+.catalogue-scope-tile .catalogue-image > img.asset-browser-image-cover {
+  border-radius: var(--ogm-radius-lg);
+}
 .catalogue-scope-tile .catalogue-name {
   font-size: calc(15px * var(--ogm-text-scale, 1));
 }
