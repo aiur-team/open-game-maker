@@ -56,7 +56,7 @@ function story(): Line[] {
   return lines;
 }
 
-async function mockTask(page: Page) {
+async function mockTask(page: Page, detail: Record<string, string> = {}) {
   await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
@@ -65,7 +65,7 @@ async function mockTask(page: Page) {
   await mockGamesRoutes(page);
   await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
   await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [] } }),
+    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [], ...detail } }),
   );
   await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
   await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
@@ -242,4 +242,60 @@ test('WebKit phone: a long task history keeps its place through three older page
   } finally {
     await browser.close();
   }
+});
+
+// The opening and the access value are made up here. CI builds without the switch, so this runs where it is set.
+test('with Aiur’s ticket details a reader further up keeps their place through many new lines', async ({
+  page,
+}, info) => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
+  info.setTimeout(240_000);
+  const line = (n: number): Line => ({
+    id: `l${n}`,
+    at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
+    text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
+  });
+  const lines = Array.from({ length: 500 }, (_, index) => line(index + 1));
+  const again: string[] = [];
+  await mockTask(page, { generation: '1', version: 'v1', issueUrl: 'https://github.com/owner/blobs/issues/1' });
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const before = searchParams.get('before');
+    if (searchParams.has('limit')) again.push(before!);
+    const end = before ? lines.findIndex(({ id }) => id === before) : lines.length;
+    const start = Math.max(0, end - Number(searchParams.get('limit') ?? pageSize));
+    return route.fulfill({
+      json: {
+        messages: lines.slice(start, end),
+        ...(start > 0 ? { older: lines[start]!.id } : {}),
+        workerUnavailable: false,
+        access_generation: 'a',
+      },
+    });
+  });
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const log = page.getByRole('dialog').first().getByRole('log');
+  const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+  await expect(shown(500)).toBeInViewport();
+  for (const first of [381, 321, 261]) {
+    await log.evaluate((element) => (element.scrollTop = 0));
+    await expect(shown(first)).toHaveCount(1);
+  }
+  const reading = shown(300);
+  await reading.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const top = () => reading.evaluate((element) => element.getBoundingClientRect().top);
+  const before = await top();
+  for (const next of [501, 502, 503]) {
+    lines.push(line(next));
+    await expect(shown(next)).toHaveCount(1, { timeout: 30_000 });
+    expect(Math.abs((await top()) - before), `line ${next} should not move the reader`).toBeLessThan(2);
+    await expect(shown(261)).toHaveCount(1);
+  }
+  // Only the package's reader asks for exact lines again, so it was in charge.
+  expect(again.length).toBeGreaterThan(0);
+  const numbers = (await log.locator('.ogm-glass-message').allTextContents()).map((text) => /\d+/u.exec(text)![0]);
+  expect(numbers).toEqual(Array.from({ length: 243 }, (_, index) => String(261 + index)));
+  await page.screenshot({ path: info.outputPath('reader-kept-place.png') });
 });

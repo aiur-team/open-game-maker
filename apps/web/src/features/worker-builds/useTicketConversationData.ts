@@ -7,7 +7,7 @@ import { useTicketHistory, type TicketConversationPage } from './useTicketHistor
 import { useTicketSend } from './useTicketSend';
 import { useTicketSignIn } from './useTicketSignIn';
 
-const conversationPath = (target: ConversationTarget | undefined) =>
+export const conversationPath = (target: ConversationTarget | undefined) =>
   !target
     ? ''
     : 'source' in target
@@ -70,6 +70,8 @@ export function useTicketConversationData(
     // The sign-in step says what a refused read needs, and what was read stays.
     failed: error !== null && !loading && !(missing && (confirmation.confirming || messages.length > 0)),
     chat,
+    /** When the newest page was last read. */
+    readAt: conversation.dataUpdatedAt,
     history,
     messages,
     canReadReviews: Boolean(target && !core && creatorId && (chat || threadUnavailable(error))),
@@ -81,4 +83,7 @@ export function useTicketConversationData(
     resend,
   };
 }
-export type TicketConversationData = ReturnType<typeof useTicketConversationData>;
+export type TicketConversationData = ReturnType<typeof useTicketConversationData> & {
+  /** Set while earlier messages are missing: asks for them once more. Nothing does so by itself. */
+  reloadOlder?: () => void;
+};

@@ -3,7 +3,7 @@ export type TicketDetailView = {
   ticket: string;
   /** Aiur's snapshot of the ticket. Not every source has one. */
   version?: string;
-  /** Which opening of the ticket this is; a reopened ticket has another. The API doesn't send it yet (#4798). */
+  /** Which opening of the ticket this is; a reopened ticket has another. Absent when not known (#4811). */
   generation?: string;
   title: string;
   status: string;

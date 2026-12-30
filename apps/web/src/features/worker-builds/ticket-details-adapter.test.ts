@@ -1,7 +1,7 @@
 import { projectDetail } from '@aiur/ticket-details/detail';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
-import { CONVERSATION, shownTaskDetail, ticketDetailReader, ticketKey, ticketSources } from './ticket-details-adapter';
+import { CONVERSATION, ticketDetailReader, ticketKey, ticketSources } from './ticket-details-adapter';
 import type { TicketDetailView } from './TicketDetail';
 
 const task = { gameId: 'g', ticket: '12' };
@@ -34,7 +34,6 @@ const signal = new AbortController().signal;
 it('names a task only when its project, repository, ticket and generation are all known', () => {
   expect(ticketKey(task, view)).toEqual(key);
   expect(ticketKey(task, undefined)).toBeUndefined();
-  // Every answer of today's API is like this one.
   expect(ticketKey(task, { ...view, generation: undefined })).toBeUndefined();
   for (const issueUrl of [
     null,
@@ -64,7 +63,8 @@ it.each([{ status: 'unknown' }, { version: undefined }])('leaves the state out w
 
 it.each([
   ['refused', read(undefined, true, true), 'denied'],
-  ['unanswered', read({}, true), 'unavailable'],
+  // What was read stays, with the time it was read.
+  ['read before the connection was lost', read({}, true), 'read'],
   ['not read yet', read(), 'unavailable'],
   ['without a generation', read({ generation: undefined }), 'unavailable'],
   ['answered', read({}), 'read'],
@@ -95,41 +95,49 @@ it('does not hand over a page without ids, which the package cannot hold', async
   expect(await reader.earlier(key, CONVERSATION, 'b', signal)).toEqual({ status: 'unavailable' });
 });
 
-const project = vi.fn(projectDetail);
-beforeEach(() => {
-  project.mockReset().mockImplementation(projectDetail);
-  vi.stubEnv('VITE_AIUR_TICKET_DETAILS', '1');
+const line = (n: number) => ({ id: `l${n}`, text: `Line ${n}` });
+const lines = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, n) => line(from + n));
+const chat = (from: number, to: number, access_generation = 'a') => ({
+  messages: lines(from, to),
+  older: from > 1 ? `before-${from}` : undefined,
+  workerUnavailable: false,
+  access_generation,
 });
-afterEach(() => vi.unstubAllEnvs());
+/** The conversation route over lines 1 to `last`. */
+const route = (last: number, grant = 'a') =>
+  vi.fn(async (cursor: string, _signal: AbortSignal, limit = 60) => {
+    const end = Number(cursor.replace('before-', '')) - 1;
+    expect(end).toBeLessThanOrEqual(last);
+    return chat(Math.max(1, end - limit + 1), end, grant);
+  });
+const ids = (from: number, to: number) => lines(from, to).map(({ id }) => id);
+const readFrom = async (earlier: ReturnType<typeof route>, shown: string[], oldest?: string) => {
+  const reader = ticketDetailReader(
+    () => ({ task, detail: read({}), page: chat(442, 501), revision: 2, shown }),
+    earlier,
+  );
+  const answer = await reader.read(key, signal, (source, grant, attempt) =>
+    source === CONVERSATION && grant === 'a' && attempt === null ? oldest : undefined,
+  );
+  if (answer.status !== 'read') throw new Error(answer.status);
+  const { entries, cursor } = answer.history[CONVERSATION]!;
+  return { ids: entries.map(({ id }) => id), cursor, grant: answer.historyGrant };
+};
 
-it.each([undefined, '', '0', 'yes'])('leaves the present answer alone while the switch is %s', (value) => {
-  vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
-  const present = read({});
-  expect(shownTaskDetail(task, present, project)).toBe(present);
-  expect(project).not.toHaveBeenCalled();
+it('reads again exactly the lines from the reader’s oldest one to now', async () => {
+  const earlier = route(501);
+  expect(await readFrom(earlier, ids(101, 500), 'l101')).toEqual({
+    ids: ids(101, 501),
+    cursor: 'before-101',
+    grant: 'a',
+  });
+  expect(earlier.mock.calls.map(([, , limit]) => limit)).toEqual([200, 141]);
 });
 
 it.each([
-  ['nothing is read', read()],
-  ['access is refused', read(undefined, true, true)],
-  ['the generation is not known', read({ generation: undefined })],
-])('leaves the present answer alone when %s', (_when, present) => {
-  expect(shownTaskDetail(task, present, project)).toBe(present);
-  expect(project).not.toHaveBeenCalled();
-});
-
-it('leaves the present answer alone when the package fails or refuses the key', () => {
-  const present = read({});
-  project.mockReturnValueOnce('invalid').mockImplementationOnce(() => {
-    throw new Error('broken');
-  });
-  expect(shownTaskDetail(task, present, project)).toBe(present);
-  expect(shownTaskDetail(task, present, project)).toBe(present);
-});
-
-it('adds the package’s reading beside the present answer', () => {
-  const present = read({});
-  const { aiur, ...rest } = shownTaskDetail(task, present, project);
-  expect(rest).toEqual(present);
-  expect(aiur).toMatchObject({ key, lifecycle: { status: 'current', value: { state: 'Active' } } });
+  ['nobody scrolled back', route(501), undefined],
+  ['the access changed on the way', route(501, 'b'), 'l101'],
+  ['the line is gone', route(501), 'taken-back'],
+])('gives the newest page when %s', async (_when, earlier, oldest) => {
+  expect((await readFrom(earlier, ids(101, 500), oldest)).ids).toEqual(ids(442, 501));
 });

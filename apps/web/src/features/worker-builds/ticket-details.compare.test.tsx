@@ -1,39 +1,26 @@
-import { TicketDetailController } from '@aiur/ticket-details/controller';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../../lib/api/client';
-import { CONVERSATION, ticketDetailReader, ticketKey } from './ticket-details-adapter';
 import type { TicketDetailView } from './TicketDetail';
+import { useShownTask } from './useShownTask';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
-import { useTicketConversationData } from './useTicketConversationData';
-import type { TicketConversationPage } from './useTicketHistory';
+import { useTicketConversationData, type TicketConversationData } from './useTicketConversationData';
 
 /*
- * The present view and Aiur's package on the same answers, for each case of #4798. Fixtures only: the generation is
- * made up here, because no API answer has one, so the app itself cannot open the package yet.
+ * The present view beside the one Aiur's package leads, on the same answers, for each case of #4798. Everything here is
+ * made up, the ticket's opening and the access value included.
  */
 
-vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
+const session = vi.hoisted(() => ({ user: 'owner' }));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: session.user } } }) }));
 
-type Answer = () => Response | Promise<Response>;
-let answers: Record<string, Answer>;
+type Answer = (url: URL) => Response | Promise<Response>;
+/** One game's ticket 12 as the API has it. */
+type Server = { detail: Answer; chat: Answer; lines: number; grant: string };
+let games: Record<string, Server>;
+let requests: string[];
 let client: QueryClient;
-beforeEach(() => {
-  client = new QueryClient();
-  answers = {};
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      const [, name] = /games\/(\w+)\/tickets\/12\/(?:detail|conversation.*)$/u.exec(String(url)) ?? [];
-      return name
-        ? answers[String(url).replace('/api/v1/games/', '').replace('/tickets/12', '')]!()
-        : Response.json({});
-    }),
-  );
-});
-afterEach(() => vi.unstubAllGlobals());
 
 const detail =
   (over: Partial<TicketDetailView> = {}): Answer =>
@@ -48,213 +35,286 @@ const detail =
       timeline: [],
       ...over,
     });
-const page =
-  (numbers: number[], older?: string): Answer =>
-  () =>
-    Response.json({
-      messages: numbers.map((n) => ({ id: `log:${n}`, at: `2026-12-18T10:0${n}:00.000Z`, text: `Line ${n}` })),
-      older,
-      workerUnavailable: false,
-    });
 const refused: Answer = () => Response.json({ error: 'forbidden' }, { status: 403 });
 const lost: Answer = () => {
   throw new TypeError('Failed to fetch');
 };
-function late() {
-  let send!: (answer: Answer) => void;
-  const answer = new Promise<Response>((resolve) => (send = (next) => resolve(next() as Response)));
-  return { answer: () => answer, send };
-}
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+/** The route's own paging: 60 lines, `limit` for more, and a cursor. */
+const pages =
+  (name: string): Answer =>
+  ({ searchParams }) => {
+    const { lines, grant } = games[name]!;
+    const end = Number(searchParams.get('before') ?? lines + 1) - 1;
+    const from = Math.max(1, end - Number(searchParams.get('limit') ?? 60) + 1);
+    return Response.json({
+      messages: Array.from({ length: end - from + 1 }, (_, index) => ({
+        id: `${name}:${from + index}`,
+        at: new Date(Date.UTC(2026, 11, 18, 10, 0, from + index)).toISOString(),
+        text: `${name} ${from + index}`,
+      })),
+      older: from > 1 ? String(from) : undefined,
+      workerUnavailable: false,
+      access_generation: grant,
+    });
+  };
+const server = (name: string, lines: number): Server => ({ detail: detail(), chat: pages(name), lines, grant: 'a' });
+/** Answers the newest page as before, and an earlier one with `answer`. */
+const earlier =
+  (name: string, answer: Answer): Answer =>
+  (url) =>
+    (url.searchParams.has('before') ? answer : pages(name))(url);
 
-/** Opens ticket 12 of a game in both. The host's part for the package is small: open, close, and one read per poll. */
-async function open(first: string) {
-  let gameId = first;
-  let revision = 0;
+beforeEach(() => {
+  client = new QueryClient();
+  games = { one: server('one', 3), two: server('two', 2) };
+  requests = [];
+  session.user = 'owner';
+  vi.stubEnv('VITE_AIUR_TICKET_DETAILS', '1');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), location.origin);
+      const [, name, read] = /games\/(\w+)\/tickets\/12\/(detail|conversation)$/u.exec(url.pathname) ?? [];
+      if (!name) return Response.json({});
+      if (read === 'conversation') requests.push(url.search);
+      return games[name]![read === 'detail' ? 'detail' : 'chat'](url);
+    }),
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+const range = (name: string, from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => `${name} ${from + index}`);
+
+async function open() {
   const view = renderHook(
     ({ gameId }) => {
       const task = { gameId, ticket: '12', title: '' };
-      return { task: useTaskDetail(useTaskRead(task, 'owner')), chat: useTicketConversationData(task, 'owner') };
+      const read = useTaskRead(task, 'owner');
+      const present = { detail: useTaskDetail(read), data: useTicketConversationData(task, 'owner') };
+      return { present, aiur: useShownTask(task, read, present.detail, present.data) };
     },
     {
-      initialProps: { gameId },
+      initialProps: { gameId: 'one' },
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     },
   );
   const now = () => view.result.current;
-  const held = () => ({ task: { gameId, ticket: '12' }, detail: now().task, page: now().chat.chat, revision });
-  const controller = new TicketDetailController(
-    ticketDetailReader(held, (cursor, signal) =>
-      api<TicketConversationPage>(`/games/${gameId}/tickets/12/conversation?before=${cursor}`, { signal }),
-    ),
-  );
-  let opened: string | undefined;
-  /** The host tells the package that what it holds changed. */
-  async function follow() {
-    const key = ticketKey({ gameId, ticket: '12' }, now().task.data);
-    revision += 1;
-    if (key && JSON.stringify(key) !== opened) {
-      opened = JSON.stringify(key);
-      controller.open(key);
-    } else controller.reconnect();
-    await settle();
-  }
-  await settle();
-  await follow();
-  return {
-    present: () => {
-      const { task, chat } = now();
-      return { status: task.data?.status, failed: task.failed, lines: chat.messages.map(({ text }) => text) };
-    },
-    aiur: () => {
-      const { status, history, key } = controller.state;
-      const lifecycle = controller.detail(Date.now())?.lifecycle;
-      return {
-        status,
-        project: key?.project,
-        state: lifecycle?.status === 'current' ? lifecycle.value.state : undefined,
-        lines: history[CONVERSATION]?.entries.map(({ text }) => text) ?? [],
-        gap: history[CONVERSATION]?.gap ?? false,
-      };
-    },
-    follow,
-    async switchTo(next: string) {
-      gameId = next;
-      opened = undefined;
-      controller.close();
+  const shown = ({ detail, data }: ReturnType<typeof now>['present']) => ({
+    status: detail.data?.status,
+    failed: detail.failed,
+    lines: data.messages.map(({ text }) => text),
+  });
+  const task = {
+    present: () => shown(now().present),
+    aiur: () => shown(now().aiur),
+    /** Whether the package leads: only its history has its own way to earlier lines. */
+    led: () => now().aiur.data !== now().present.data,
+    reload: () => now().aiur.data.reloadOlder,
+    chat: (): TicketConversationData => now().aiur.data,
+    async switchTo(gameId: string) {
       view.rerender({ gameId });
       await settle();
     },
     async poll() {
       await act(async () => void (await client.refetchQueries()));
       await settle();
-      await follow();
     },
-    /** Whether the package took the page. It settles on its own, so a test can switch meanwhile. */
-    startOlder() {
-      let reading!: Promise<unknown[]>;
-      act(() => {
-        reading = Promise.all([now().chat.history.loadOlder(), controller.loadEarlier(CONVERSATION)]);
-      });
-      return reading.then(([, added]) => added);
-    },
-    async loadOlder() {
-      const added = await this.startOlder();
+    startOlder: () => act(() => void now().aiur.data.history.loadOlder()),
+    async loadOlder(which: 'present' | 'aiur') {
+      await act(() => now()[which].data.history.loadOlder());
       await settle();
-      return added;
     },
   };
+  await waitFor(() => expect(task.present().lines.length).toBeGreaterThan(0));
+  await settle();
+  return task;
 }
-const shown = { status: 'working', failed: false };
-const ready = { status: 'ready', state: 'Active', gap: false };
+const working = { status: 'working', failed: false };
 
 it('same number in two games: neither shows anything of the first game in the second', async () => {
-  answers = { 'one/detail': detail(), 'one/conversation': page([3]) };
-  const task = await open('one');
-  expect(task.present()).toEqual({ ...shown, lines: ['Line 3'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'one', lines: ['Line 3'] });
-  const [second, chat] = [late(), late()];
-  answers = { 'two/detail': second.answer, 'two/conversation': chat.answer };
+  const task = await open();
+  expect(task.led()).toBe(true);
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ ...working, lines: range('one', 1, 3) });
+  let send!: () => void;
+  const gate = new Promise<void>((resolve) => (send = resolve));
+  games.two!.chat = async (url) => gate.then(() => pages('two')(url));
   await task.switchTo('two');
-  expect(task.present()).toEqual({ status: undefined, failed: false, lines: [] });
-  expect(task.aiur()).toEqual({ status: 'closed', project: undefined, state: undefined, lines: [], gap: false });
-  second.send(detail({ status: 'done', running: false }));
-  chat.send(page([7]));
-  await waitFor(() => expect(task.present().lines).toEqual(['Line 7']));
-  await task.follow();
-  expect(task.present()).toEqual({ status: 'done', failed: false, lines: ['Line 7'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'two', state: 'Done', lines: ['Line 7'] });
-});
-
-it('late answer: both drop an earlier page of the first game', async () => {
-  const older = late();
-  answers = { 'one/detail': detail(), 'one/conversation': page([3], 'b'), 'one/conversation?before=b': older.answer };
-  answers = { ...answers, 'two/detail': detail(), 'two/conversation': page([7], 'c') };
-  const task = await open('one');
-  const reading = task.startOlder();
-  await task.switchTo('two');
-  await task.follow();
-  older.send(page([2]));
-  expect(await reading).toBe(false);
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ ...working, lines: [] });
+  send();
   await settle();
-  expect(task.present()).toEqual({ ...shown, lines: ['Line 7'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'two', lines: ['Line 7'] });
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ ...working, lines: range('two', 1, 2) });
+  expect(task.led()).toBe(true);
 });
 
-it('access taken away: both hide the task and its lines, and a lost connection brings nothing back', async () => {
-  answers = { 'one/detail': detail(), 'one/conversation': page([3]) };
-  const task = await open('one');
-  const hidden = { status: undefined, failed: true, lines: [] };
-  const denied = { status: 'denied', project: 'one', state: undefined, lines: [], gap: false };
-  for (const answer of [refused, lost]) {
-    answers = { 'one/detail': answer, 'one/conversation': answer };
+it('late answer: an earlier page of the first game never reaches the second', async () => {
+  games.one = server('one', 100);
+  let send!: () => void;
+  const gate = new Promise<void>((resolve) => (send = resolve));
+  games.one.chat = earlier('one', async (url) => gate.then(() => pages('one')(url)));
+  const task = await open();
+  task.startOlder();
+  await task.switchTo('two');
+  send();
+  await settle();
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ ...working, lines: range('two', 1, 2) });
+});
+
+it('long chat with many updates: whoever reads further up keeps every line in both', async () => {
+  games.one = server('one', 500);
+  const task = await open();
+  for (let page = 0; page < 5; page += 1) for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 141, 500));
+  for (let update = 1; update <= 20; update += 1) {
+    games.one.lines += update === 10 ? 90 : 1;
     await task.poll();
-    expect(task.present()).toEqual(hidden);
-    expect(task.aiur()).toEqual(denied);
+    expect(task.led()).toBe(true);
+    // After 90 new lines at once the read goes back in whole blocks, here one line too far, until the next.
+    expect(task.aiur().lines).toEqual(range('one', update === 10 ? 140 : 141, games.one.lines));
   }
-});
-
-// The present view hides the chat and leaves the task to its own read; the package has one access for both.
-it('access taken away on an earlier page: both drop the lines at once, the package the task too', async () => {
-  answers = { 'one/detail': detail(), 'one/conversation': page([3], 'b'), 'one/conversation?before=b': refused };
-  const task = await open('one');
-  expect(await task.loadOlder()).toBe(false);
-  expect(task.present()).toEqual({ ...shown, lines: [] });
-  expect(task.aiur()).toEqual({ status: 'denied', project: 'one', state: undefined, lines: [], gap: false });
-});
-
-it('long history: both page back to the start, but a change makes only the package forget earlier pages', async () => {
-  answers = {
-    'one/detail': detail(),
-    'one/conversation': page([3], 'b'),
-    'one/conversation?before=b': page([2], 'a'),
-    'one/conversation?before=a': page([1]),
-  };
-  const task = await open('one');
-  expect([await task.loadOlder(), await task.loadOlder(), await task.loadOlder()]).toEqual([true, true, false]);
-  const all = ['Line 1', 'Line 2', 'Line 3'];
-  expect(task.present().lines).toEqual(all);
-  expect(task.aiur()).toMatchObject({ lines: all, gap: false });
-  answers['one/conversation'] = page([3, 4], 'b');
+  expect(task.present().lines).toEqual(range('one', 141, games.one.lines));
+  // Without a change the package asks for nothing.
+  requests = [];
   await task.poll();
-  expect(task.present().lines).toEqual([...all, 'Line 4']);
-  expect(task.aiur()).toMatchObject({ status: 'ready', lines: ['Line 3', 'Line 4'] });
+  expect(requests).toEqual(['']);
+  await task.loadOlder('aiur');
+  expect(task.aiur().lines).toEqual(range('one', 81, games.one.lines));
+});
+
+it('access taken away and given back: both hide everything at once, and start again from the newest page', async () => {
+  games.one = server('one', 100);
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  const { detail: answer, chat } = games.one;
+  Object.assign(games.one, { detail: refused, chat: refused });
+  await task.poll();
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ status: undefined, failed: true, lines: [] });
+  Object.assign(games.one, { detail: lost, chat: lost });
+  await task.poll();
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual([]);
+  Object.assign(games.one, { detail: answer, chat, grant: 'b' });
+  await task.poll();
+  expect(task.led()).toBe(true);
+  expect(task.aiur()).toEqual({ ...working, lines: range('one', 41, 100) });
+  // The present view cannot tell the new access from the old one.
+  expect(task.present()).toEqual({ ...working, lines: range('one', 1, 100) });
+});
+
+it('access that changed unseen between two reads: only the package lets go of the older lines', async () => {
+  games.one = server('one', 100);
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  games.one.grant = 'b';
+  await task.poll();
+  expect(task.aiur().lines).toEqual(range('one', 41, 100));
+  expect(task.present().lines).toEqual(range('one', 1, 100));
+});
+
+it('refused earlier page: the package hides task, lines and message bar at once, until access is back', async () => {
+  games.one = server('one', 100);
+  games.one.chat = earlier('one', refused);
+  const task = await open();
+  await task.loadOlder('aiur');
+  expect(task.aiur()).toEqual({ status: undefined, failed: true, lines: [] });
+  expect(task.chat()).toMatchObject({ chat: undefined, composer: undefined, canReadReviews: false });
+  await task.poll();
+  expect(task.aiur()).toEqual({ ...working, lines: range('one', 41, 100) });
+});
+
+it('an answer that arrives after the refusal brings nothing back', async () => {
+  games.one = server('one', 100);
+  let send!: () => void;
+  const gate = new Promise<void>((resolve) => (send = resolve));
+  games.one.chat = earlier('one', async (url) => gate.then(() => pages('one')(url)));
+  const task = await open();
+  task.startOlder();
+  Object.assign(games.one, { detail: refused, chat: refused });
+  await task.poll();
+  send();
+  await settle();
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual([]);
+});
+
+it('another person: the package starts again and shows nothing of the one before', async () => {
+  const task = await open();
+  Object.assign(games.one!, { detail: refused, chat: refused });
+  session.user = 'other';
+  await task.switchTo('one');
+  for (const view of [task.present, task.aiur]) expect(view()).toMatchObject({ status: undefined, lines: [] });
 });
 
 it('disconnect and return: both keep what they had, say so, and take the newer answer', async () => {
-  answers = { 'one/detail': detail(), 'one/conversation': page([3]) };
-  const task = await open('one');
-  answers = { 'one/detail': lost, 'one/conversation': lost };
+  const task = await open();
+  const { detail: answer, chat } = games.one!;
+  Object.assign(games.one!, { detail: lost, chat: lost });
   await task.poll();
-  expect(task.present()).toEqual({ status: 'working', failed: true, lines: ['Line 3'] });
-  expect(task.aiur()).toEqual({ ...ready, status: 'unavailable', project: 'one', lines: ['Line 3'] });
-  answers = { 'one/detail': detail({ status: 'done', running: false }), 'one/conversation': page([3, 4]) };
+  const kept = { status: 'working', failed: true, lines: range('one', 1, 3) };
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual(kept);
+  Object.assign(games.one!, { detail: answer, chat, lines: 4 });
   await task.poll();
-  expect(task.present()).toEqual({ status: 'done', failed: false, lines: ['Line 3', 'Line 4'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'one', state: 'Done', lines: ['Line 3', 'Line 4'] });
+  for (const view of [task.present, task.aiur]) expect(view()).toEqual({ ...working, lines: range('one', 1, 4) });
 });
 
-it('lost connection on an earlier page: the present view says nothing, the package marks a gap', async () => {
-  answers = { 'one/detail': detail(), 'one/conversation': page([3], 'b'), 'one/conversation?before=b': lost };
-  const task = await open('one');
-  expect(await task.loadOlder()).toBe(false);
-  expect(task.present()).toEqual({ ...shown, lines: ['Line 3'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'one', lines: ['Line 3'], gap: true });
+it('gap: only the package says so, asks once more by hand and never by itself', async () => {
+  games.one = server('one', 100);
+  games.one.chat = earlier('one', lost);
+  const task = await open();
+  expect(task.reload()).toBeUndefined();
+  await task.loadOlder('aiur');
+  expect(task.aiur().lines).toEqual(range('one', 41, 100));
+  expect(task.chat().history.hasOlder).toBe(false);
+  requests = [];
+  await task.poll();
+  expect(requests).toEqual(['']);
+  games.one.chat = pages('one');
+  await act(async () => task.reload()!());
+  await settle();
+  expect(task.aiur().lines).toEqual(range('one', 1, 100));
+  expect(task.reload()).toBeUndefined();
+});
+
+it('while the newest lines cannot be read, asking for earlier ones waits instead of spinning', async () => {
+  games.one = server('one', 200);
+  const task = await open();
+  await task.loadOlder('aiur');
+  // The newest page answers, but reading back to the reader's line does not.
+  games.one.lines = 201;
+  games.one.chat = earlier('one', lost);
+  await task.poll();
+  requests = [];
+  const before = task.chat();
+  await task.loadOlder('aiur');
+  expect(requests).toEqual([]);
+  expect(task.chat()).toBe(before);
+  expect(task.aiur().lines).toEqual(range('one', 81, 200));
+  games.one.chat = pages('one');
+  await task.poll();
+  await settle();
+  expect(task.aiur().lines).toEqual(range('one', 21, 201));
 });
 
 it('reopened ticket: the present view goes on as one task, the package starts a new opening', async () => {
-  answers = {
-    'one/detail': detail({ status: 'done', running: false }),
-    'one/conversation': page([3], 'b'),
-    'one/conversation?before=b': page([2]),
-  };
-  const task = await open('one');
-  await task.loadOlder();
-  expect(task.aiur()).toMatchObject({ state: 'Done', lines: ['Line 2', 'Line 3'] });
-  answers['one/detail'] = detail({ generation: '2', version: 'v2' });
+  games.one = server('one', 100);
+  games.one.detail = detail({ status: 'done', running: false });
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  games.one.detail = detail({ generation: '2' });
   await task.poll();
-  expect(task.present()).toEqual({ ...shown, lines: ['Line 2', 'Line 3'] });
-  expect(task.aiur()).toEqual({ ...ready, project: 'one', lines: ['Line 3'] });
+  expect(task.present()).toEqual({ ...working, lines: range('one', 1, 100) });
+  expect(task.aiur()).toEqual({ ...working, lines: range('one', 41, 100) });
+});
+
+it('switched off again: the present view, untouched', async () => {
+  const task = await open();
+  expect(task.led()).toBe(true);
+  vi.stubEnv('VITE_AIUR_TICKET_DETAILS', '');
+  await task.switchTo('one');
+  expect(task.led()).toBe(false);
+  expect(task.aiur()).toEqual(task.present());
 });

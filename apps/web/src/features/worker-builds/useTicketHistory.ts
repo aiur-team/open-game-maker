@@ -7,6 +7,8 @@ export type TicketConversationPage = {
   messages: TicketMessage[];
   older?: string;
   workerUnavailable: boolean;
+  /** Names the access this page was read under, only to compare. The API doesn't send it here yet (#4798). */
+  access_generation?: string;
   workerState?: string;
 };
 

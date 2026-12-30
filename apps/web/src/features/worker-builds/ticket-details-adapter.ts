@@ -1,5 +1,5 @@
-import type { DetailReader, Entry, History } from '@aiur/ticket-details/controller';
-import { projectDetail, type Detail, type Sources, type TicketKey } from '@aiur/ticket-details/detail';
+import type { DetailReader, Entry, History, HistoryAnchor } from '@aiur/ticket-details/controller';
+import type { Sources, TicketKey } from '@aiur/ticket-details/detail';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { TicketDetailView } from './TicketDetail';
 import { refuses, type useTaskDetail } from './useTaskReads';
@@ -50,64 +50,97 @@ function ticketHistory({ messages, older }: TicketConversationPage): History | u
   return entries.length === messages.length ? { entries, cursor: older ?? null, gap: false } : undefined;
 }
 
-/** What OGM holds of the open task. `revision` rises with every change of it. */
-export type HeldTask = { task: Task; detail: TaskDetail; page?: TicketConversationPage; revision: number };
 export const CONVERSATION = 'conversation';
+/** The most lines the conversation route gives at once, and how many times one read may ask for more. */
+const MOST_LINES = 200;
+const MOST_PAGES = 10;
 
-/** Gives the package what OGM already read. Only an earlier page is asked for, through the conversation's own route. */
-export function ticketDetailReader(
-  held: () => HeldTask,
-  earlierPage: (cursor: string, signal: AbortSignal) => Promise<TicketConversationPage>,
-): DetailReader {
+/** What OGM holds of the open task. `revision` rises with every change of it. */
+export type HeldTask = {
+  task: Task;
+  detail: TaskDetail;
+  page?: TicketConversationPage;
+  revision: number;
+  /** The ids of the lines on screen, oldest first. */
+  shown?: readonly string[];
+};
+export type EarlierPage = (cursor: string, signal: AbortSignal, limit?: number) => Promise<TicketConversationPage>;
+
+/**
+ * The newest page, or everything from the reader's oldest line to now, read again: a line that changed or was taken
+ * back must not stay from an earlier read. Without that line, or with another access on the way, it is the newest page.
+ */
+async function currentPage(
+  { page, shown = [] }: HeldTask,
+  earlierPage: EarlierPage,
+  signal: AbortSignal,
+  anchor?: HistoryAnchor,
+) {
+  const grant = page?.access_generation;
+  const oldest = grant && anchor?.(CONVERSATION, grant, null);
+  if (!page || !oldest) return page;
+  let { messages, older } = page;
+  // Asking for just the lines between keeps the window from growing with every read.
+  let between = shown.indexOf(messages[0]?.id ?? '');
+  for (let pages = 0; !messages.some(({ id }) => id === oldest); pages += 1) {
+    if (!older || pages === MOST_PAGES) return page;
+    const next = await earlierPage(older, signal, between > 0 ? Math.min(between, MOST_LINES) : MOST_LINES);
+    if (next.access_generation !== grant) return page;
+    messages = [...next.messages, ...messages];
+    between -= next.messages.length;
+    older = next.older;
+  }
+  return { ...page, messages, older };
+}
+
+// A refusal must be named: the package takes any error for a lost connection and keeps the lines.
+const failure = (error: unknown) =>
+  ({ status: error instanceof Error && refuses(error) ? 'denied' : 'unavailable' }) as const;
+
+/** Gives the package what OGM already read, and asks the conversation's own route for the lines before it. */
+export function ticketDetailReader(held: () => HeldTask, earlierPage: EarlierPage): DetailReader {
   return {
-    async read(): ReturnType<DetailReader['read']> {
-      const { task, detail, page, revision } = held();
+    async read(_key, signal, anchor): ReturnType<DetailReader['read']> {
+      const now = held();
+      const { task, detail, revision } = now;
       if (detail.refused) return { status: 'denied' };
       const key = ticketKey(task, detail.data);
-      // Without an answer to the last read the package keeps what it has and says so.
-      if (detail.failed || !detail.data || !key) return { status: 'unavailable' };
-      const history = page && ticketHistory(page);
-      const histories: Record<string, History> = history ? { [CONVERSATION]: history } : {};
-      return {
-        status: 'read',
-        key,
-        revision,
-        sources: ticketSources(key, detail.data, detail.readAt),
-        history: histories,
-      };
+      if (!detail.data || !key) return { status: 'unavailable' };
+      try {
+        const page = await currentPage(now, earlierPage, signal, anchor);
+        const history = page && ticketHistory(page);
+        const histories: Record<string, History> = history ? { [CONVERSATION]: history } : {};
+        return {
+          status: 'read',
+          key,
+          revision,
+          historyGrant: page?.access_generation,
+          sources: ticketSources(key, detail.data, detail.readAt),
+          history: histories,
+        };
+      } catch (error) {
+        return failure(error);
+      }
     },
     async earlier(key, source, cursor, signal) {
       if (source !== CONVERSATION) return { status: 'missing' };
       const { revision } = held();
       try {
-        const history = ticketHistory(await earlierPage(cursor, signal));
-        return history
-          ? { status: 'read', key, source, asked: cursor, revision, ...history }
-          : { status: 'unavailable' };
+        const page = await earlierPage(cursor, signal);
+        const history = ticketHistory(page);
+        if (!history) return { status: 'unavailable' };
+        return {
+          status: 'read',
+          key,
+          source,
+          asked: cursor,
+          revision,
+          historyGrant: page.access_generation,
+          ...history,
+        };
       } catch (error) {
-        // A refusal must be named: the package takes any error for a lost connection and keeps the lines.
-        return { status: error instanceof Error && refuses(error) ? 'denied' : 'unavailable' };
+        return failure(error);
       }
     },
   };
-}
-
-/**
- * The present view's answer, with the package's own reading of it when the switch is on. Off, refused, without a full
- * key or after a failure it is exactly the present answer.
- */
-export function shownTaskDetail(
-  task: Task | undefined,
-  present: TaskDetail,
-  project: typeof projectDetail = projectDetail,
-): TaskDetail & { aiur?: Detail } {
-  if (!aiurTicketDetailsEnabled() || !task || !present.data) return present;
-  const key = ticketKey(task, present.data);
-  if (!key) return present;
-  try {
-    const aiur = project(key, Date.now(), ticketSources(key, present.data, present.readAt));
-    return aiur === 'invalid' ? present : { ...present, aiur };
-  } catch {
-    return present;
-  }
 }

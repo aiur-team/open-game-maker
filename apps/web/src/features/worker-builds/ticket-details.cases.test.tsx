@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { taskPercent, taskStatus } from './task-overview';
 import type { TicketDetailView } from './TicketDetail';
-import { shownTaskDetail } from './ticket-details-adapter';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
+import { useShownTask } from './useShownTask';
+import { useTicketConversationData } from './useTicketConversationData';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
 /* What the present view does in the cases of #4798, on record before Aiur's ticket details stand beside it. */
@@ -22,7 +23,12 @@ beforeEach(() => {
   answers = {};
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: RequestInfo | URL) => answers[String(url).replace('/api/v1/games/', '')]!()),
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url).replace('/api/v1/games/', '');
+      return path.endsWith('/conversation')
+        ? Response.json({ messages: [], workerUnavailable: false, access_generation: 'a' })
+        : answers[path]!();
+    }),
   );
 });
 afterEach(() => {
@@ -30,9 +36,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const broken = () => {
+const broken = vi.fn(() => {
   throw new Error('broken');
-};
+});
 const issueUrl = 'https://github.com/owner/blobs/issues/12';
 const detail = (over: Partial<TicketDetailView>) =>
   Response.json({
@@ -59,8 +65,9 @@ const settle = () => act(async () => void (await new Promise((resolve) => setTim
 
 function open(gameId: string) {
   const useShown = ({ gameId }: { gameId: string }) => {
-    const task = { gameId, ticket: '12' };
-    return shownTaskDetail(task, useTaskDetail(useTaskRead(task, 'owner')), broken);
+    const task = { gameId, ticket: '12', title: '' };
+    const read = useTaskRead(task, 'owner');
+    return useShownTask(task, read, useTaskDetail(read), useTicketConversationData(task, 'owner'), broken).detail;
   };
   const view = renderHook(useShown, {
     initialProps: { gameId },
@@ -189,4 +196,22 @@ it('drops an earlier page that arrives after switching', async () => {
   older.send(Response.json(page(2, 'a')));
   await act(() => reading);
   expect([history.lines(), history.hasOlder()]).toEqual([['Line 7'], false]);
+});
+
+it('really asks the package in the third state, and only there', async () => {
+  answers['one/tickets/12/detail'] = () => detail({});
+  for (const [value, known, calls] of [
+    ['', '1', false],
+    ['1', undefined, false],
+    ['1', '1', true],
+  ] as const) {
+    vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
+    generation = known;
+    broken.mockClear();
+    client = new QueryClient();
+    const task = open('one');
+    await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
+    await settle();
+    expect(broken.mock.calls.length > 0).toBe(calls);
+  }
 });
