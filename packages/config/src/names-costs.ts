@@ -34,7 +34,7 @@ export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
   },
   {
     name: 'OGM_COST_STOPS_FILE',
-    unit: 'api',
+    unit: 'shared',
     kind: 'path',
     doc: "the paid services an admin stopped, written by the API for this host's deploy scripts, image broker and worker launcher",
   },

@@ -64,8 +64,10 @@ function setup(tickets: unknown[] = [T1, T2]) {
     events: createWorkEventLog(db),
     wakeWorker: wake,
   });
+  const stopped = vi.fn(() => false);
   const intake = createIntake({
     db,
+    stopped,
     ...workRunnerIntake(runner, issues, github.request, REPO, wake),
     skillPack: skillPack(),
     failJob,
@@ -83,7 +85,7 @@ function setup(tickets: unknown[] = [T1, T2]) {
       .run();
   const job = () => db.select().from(schema.jobs).get()!;
   const rows = () => db.select().from(schema.jobTickets).all();
-  return { db, github, runner, intake, blockBy, unblockBy, wake, failJob, revise, job, rows };
+  return { db, stopped, github, runner, intake, blockBy, unblockBy, wake, failJob, revise, job, rows };
 }
 
 const queueLabels = (labels: string[]) => labels.filter((label) => /^(agent:|source:|slot:)|:todo$/u.test(label));
@@ -132,6 +134,15 @@ it('follows a revision: rewrites, adds, drops and takes back tickets', async () 
   t.revise([T1, { ...T2, dependsOn: [] }, T3]);
   await t.intake.fileJob('j_1');
   expect(t.unblockBy).toHaveBeenCalledWith(REPO, 3, 2);
+});
+
+it('files nothing while an admin has stopped the agents (#3721)', async () => {
+  const t = setup();
+  t.stopped.mockReturnValue(true);
+  expect(await t.intake.fileJob('j_1')).toEqual({ deferred: 'stopped' });
+  expect([t.job().state, t.github.issues.size]).toEqual(['admitted', 0]);
+  t.stopped.mockReturnValue(false);
+  expect(await t.intake.fileJob('j_1')).toMatchObject({ filed: true });
 });
 
 it('goes on after GitHub failed half way, without a second ticket', async () => {

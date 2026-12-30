@@ -180,6 +180,7 @@ export async function fileByWorker(
   now: () => Date,
   studio: (jobId: string) => Promise<FileResult>,
 ): Promise<FileResult> {
+  if (deps.stopped?.()) return { deferred: 'stopped' };
   const found = deps.db
     .select({ job: schema.jobs, game: schema.games })
     .from(schema.jobs)

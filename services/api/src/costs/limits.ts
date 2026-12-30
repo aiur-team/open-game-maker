@@ -1,5 +1,5 @@
 import type { AppDeps } from '../app/types.js';
-import { adminEmails } from '../energy/threshold-mail.js';
+import { adminEmails } from '../energy/admin-emails.js';
 import { controlRows, markAlerted } from './controls.js';
 import { type CostTarget, PROVIDERS, TOTAL } from './providers.js';
 import { isStopped } from './stops.js';

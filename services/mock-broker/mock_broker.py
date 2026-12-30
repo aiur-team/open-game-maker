@@ -14,6 +14,7 @@ Host paths come from the environment (~/.config/ogm/env/mock-broker.env):
   OGM_NEW_GAME_LOGO_WORKSPACE  private API queue for player-created game logos; never runs a paid bake-off
   MOCK_STATE_DIR     log and lock (default ~/.local/state/ogm/mock-broker); MOCK_LOG overrides the log file
   MOCK_SECRETS_ENV   file holding OPENROUTER_API_KEY / ELEVENLABS_API_KEY (default ~/.aiur/.env)
+  OGM_COST_STOPS_FILE  what an admin paused, written by the API (default ~/.local/share/ogm/cost-stops.json)
   MOCK_CODEX_BIN, MOCK_CODEX_HOME  the signed-in Codex CLI used for images
   MOCK_IMAGE_MODEL   the Codex model, effort and API prices for every image (default ~/.config/ogm/image-model.json)
 """
@@ -39,9 +40,17 @@ BAKEOFF_CAP = int(os.environ.get('MOCK_BAKEOFF_DAILY_CAP', '40'))
 BAKEOFF_PER_TICKET = int(os.environ.get('MOCK_BAKEOFF_PER_TICKET', '4'))  # per workspace (ticket) per UTC day; Kevin 2026-12-15: masters only
 NO_BAKEOFF = re.compile(r'(?<![a-z])(sheets?|frames?|variants?|strips?|anim\w*|walk\w*|cycles?)(?![a-z])')  # id or out path
 BAKEOFF_LOCK = threading.Lock(); BAKEOFF_PENDING = {}  # in-flight bake-offs per workspace, so parallel requests can't overrun a cap
+COST_STOPS = os.environ.get('OGM_COST_STOPS_FILE') or os.path.join(HOME, '.local/share/ogm/cost-stops.json')
 CAP = int(os.environ.get('MOCK_DAILY_CAP', '400'))  # images are free through Codex now; 80 stalled seven creative tickets (2026-11-21)
 LOGO_MAX_AGE_SECONDS = 20 * 60
 FREE = {'CC0-1.0', 'CC-BY-4.0', 'MIT'}
+
+def not_stopped(provider):
+    """Refuse while an admin has paused this provider on Admin > Resources (core #3721). A file that cannot be read refuses too."""
+    try: stopped = json.load(open(COST_STOPS))['stopped']
+    except FileNotFoundError: return  # nothing was ever paused
+    except (OSError, ValueError, KeyError, TypeError): stopped = [provider]
+    if provider in stopped: raise RuntimeError('paused by an admin (%s); try again once it is back on' % provider)
 
 def log(m):
     open(LOG, 'a').write(datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ ') + m + '\n')
@@ -230,6 +239,7 @@ def generate_openrouter(req, refs):
     if model not in MODELS: raise RuntimeError('model not allowed: ' + model + '; allowed: ' + ', '.join(sorted(MODELS)))
     body = {'model': model, 'modalities': ['image', 'text'], 'messages': [{'role': 'user', 'content': content}],
             'image_config': {'aspect_ratio': req.get('aspect', '9:16')}}
+    not_stopped('openrouter')
     r = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions', json.dumps(body).encode(),
                                {'Authorization': 'Bearer ' + key(), 'Content-Type': 'application/json'})
     d = json.load(urllib.request.urlopen(r, timeout=240))
@@ -387,6 +397,7 @@ def handle(ws, f):
                         if expires_ms is None else expires_ms / 1000)
             if deadline <= time.time():
                 raise RuntimeError('queued logo request expired')
+        if req.get('kind') != 'voices': not_stopped({'voice': 'elevenlabs', 'look': 'agents'}.get(req.get('kind'), 'images'))
         if req.get('kind') == 'voice': return voice(ws, req, done)
         if req.get('kind') == 'look': return look(ws, req, done)
         if req.get('kind') == 'voices': return list_voices(ws, req, done)

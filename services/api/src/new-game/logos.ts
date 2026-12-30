@@ -199,6 +199,11 @@ async function requestImages(deps: AppDeps, input: LogoInput, baseHash?: string,
   };
 }
 
+function refusal(deps: AppDeps): LogoFailureReason | undefined {
+  if (!deps.config.newGameLogoWorkspace) return 'not_configured';
+  return isStopped(deps.db, 'images') ? 'paused_by_admin' : undefined;
+}
+
 export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoResult> {
   const { newGameLogoWorkspace } = deps.config;
   const kind = input.kind ?? 'logo';
@@ -210,8 +215,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   };
   const baseHash = imageHash(input.base, kind);
   const logoHash = kind === 'background' ? imageHash(input.logo, 'logo') : undefined;
-  const stopped = isStopped(deps.db, 'images');
-  const configured = !!newGameLogoWorkspace && !stopped;
+  const refused = refusal(deps);
   const request = deps.sqlite
     .transaction(() => {
       if (input.requestKey) {
@@ -231,7 +235,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
         const existing = recentRequest(deps, ownerId, input);
         if (existing) return { request: existing, enqueue: false };
       }
-      const countRecent = configured
+      const countRecent = !refused
         ? (deps.db
             .select({ value: count() })
             .from(table)
@@ -245,19 +249,13 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             )
             .get()?.value ?? 0)
         : 0;
-      const enqueue = configured && countRecent < maxQueuedPerHour;
-      const reason: LogoFailureReason | undefined = !newGameLogoWorkspace
-        ? 'not_configured'
-        : stopped
-          ? 'paused_by_admin'
-          : !enqueue
-            ? 'hourly_limit'
-            : undefined;
+      const enqueue = !refused && countRecent < maxQueuedPerHour;
+      const reason: LogoFailureReason | undefined = refused ?? (enqueue ? undefined : 'hourly_limit');
       const request: LogoResult = { ...writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), reason };
       return { request, enqueue };
     })
     .immediate();
-  if (!newGameLogoWorkspace || stopped || (!request.enqueue && !request.recover))
+  if (!newGameLogoWorkspace || refused || (!request.enqueue && !request.recover))
     return settleLogoOptions(deps, request.request);
   const id = request.request.id;
   let active = submissions.get(deps);

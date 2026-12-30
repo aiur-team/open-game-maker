@@ -228,3 +228,26 @@ it('adds the progress question to a working ticket’s resume note only when the
   expect(output).toHaveLength(3);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it('starts nothing while an admin has stopped the agents, and loses no message (#3721)', async () => {
+  const root = tempDir('gm-work-ingest-stopped-');
+  const bin = fakeGh(root, { [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])] });
+  const stops = join(root, 'cost-stops.json');
+  const run = async (stopped?: string) => {
+    if (stopped !== undefined) writeFileSync(stops, stopped);
+    const output: string[] = [];
+    const ctx = {
+      cwd: root,
+      env: { PATH: `${bin}:/usr/bin:/bin`, OGM_COST_STOPS_FILE: stops },
+      json: true,
+      out: (line: string) => output.push(line),
+      err() {},
+    } as unknown as GmContext;
+    expect(await command.run(ctx, [], { state: 'ingest.json', repo: ['core=o/core'] })).toBe(0);
+    return (JSON.parse(output.join('')) as { lines: string[] }).lines;
+  };
+  expect(await run('{"stopped":["agents"]}')).toEqual([]);
+  expect(await run('half a fi')).toEqual([]);
+  expect(readdirSync(root)).not.toContain('ingest.json');
+  expect(await run('{"stopped":["netlify"]}')).toEqual(['core 12']);
+});

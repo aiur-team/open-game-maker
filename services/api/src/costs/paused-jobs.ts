@@ -72,7 +72,11 @@ export async function syncPausedJobs(deps: Deps, lifecycle: LifecycleDeps, now: 
   const stopped = isStopped(db, 'agents');
   if (stopped) {
     for (const { id } of db.select({ id: jobs.id }).from(jobs).where(eq(jobs.state, 'running')).all()) {
-      db.insert(costPausedJobs).values({ jobId: id, pausedAt: now.toISOString() }).onConflictDoNothing().run();
+      // One that something started again in between is stopped again.
+      db.insert(costPausedJobs)
+        .values({ jobId: id, pausedAt: now.toISOString() })
+        .onConflictDoUpdate({ target: costPausedJobs.jobId, set: { workers: null } })
+        .run();
       markPaused(lifecycle, id, 'admin');
     }
   }

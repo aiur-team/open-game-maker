@@ -162,13 +162,15 @@ async function ticketFacts(
   }
 }
 
-/** What the runner can say and do only while it keeps an event history. */
-function withHistory(
-  { events, issues, request }: GitHubWorkRunnerDeps,
+/** What the runner can say and do only with an event history, or with a worker on this host. */
+function optionalParts(
+  { events, issues, request, stopWorker }: GitHubWorkRunnerDeps,
   view: (ref: WorkRef) => Promise<IssueView>,
 ): Partial<WorkRunner> {
-  if (!events) return {};
+  const pause = stopWorker ? { pause: stopWorker } : {};
+  if (!events) return pause;
   return {
+    ...pause,
     timeline: async (ref) => events.timeline(ref),
     ...createOutsideClaims({ issues, request, events, view }),
   };
@@ -210,8 +212,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   return {
     ...(deps.history ? { history: deps.history } : {}),
     ...(deps.workflow ? { workflow: deps.workflow } : {}),
-    ...(deps.stopWorker ? { pause: deps.stopWorker } : {}),
-    ...withHistory(deps, async (ref) => issueView((await getIssue(ref)).data)),
+    ...optionalParts(deps, async (ref) => issueView((await getIssue(ref)).data)),
     file: (input) => fileOnce(deps, input),
     contains: createContains(deps.request),
 

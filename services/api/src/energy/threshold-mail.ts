@@ -3,20 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { EnergyResource } from '@ogm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { MailMessage } from '../auth/mail.js';
-
-/** Where admins get their alerts: everyone on the allow list as an admin, and the host's maintainers on it. */
-export function adminEmails(db: Db, maintainers: ReadonlySet<string> = new Set()): string[] {
-  const admins = db
-    .select({ email: schema.allowedUsers.email })
-    .from(schema.allowedUsers)
-    .where(eq(schema.allowedUsers.role, 'admin'))
-    .all();
-  const allowed = db.select({ email: schema.allowedUsers.email }).from(schema.allowedUsers).all();
-  for (const { email } of allowed) {
-    if (maintainers.has(email.toLowerCase()) && !admins.some((admin) => admin.email === email)) admins.push({ email });
-  }
-  return admins.map(({ email }) => email);
-}
+import { adminEmails } from './admin-emails.js';
 
 // Mail each current platform admin once per resource/reset period. Unknown or stale readings cannot trigger a warning.
 export async function sendResourceThresholdMail(

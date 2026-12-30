@@ -8,6 +8,7 @@ import { buildRefKey, frameObjects, FsCdnTarget, type BuildRef, type FrameList }
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stopTarget } from '../../src/costs/controls.js';
 import { FsBaseDocSource } from '../../src/design/base-doc.js';
 import { releaseRuntimeFor } from '../../src/releases/routes.js';
 import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
@@ -280,4 +281,21 @@ describe('publishing the CDN game frame', () => {
     expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_frame_runtime_missing' });
     expect(latestBuildId(deps)).toBeFalsy();
   });
+});
+
+it('publishes from this host while an admin has stopped Cloudflare, so the game goes on (#3721)', async () => {
+  const { deps, app } = world();
+  const dir = mkdtempSync(join(tmpdir(), 'api-cdn-'));
+  vi.stubEnv('OGM_ASSET_CDN_ATTENTION', join(dir, 'attention.md'));
+  const store = new FsCdnTarget(dir);
+  const put = vi.spyOn(store, 'put');
+  deps.assetCdn = store;
+  deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+  makePublic(deps);
+  completeRun(deps);
+  stopTarget(deps.db, 'cloudflare', { userId: 'u-admin' }, new Date());
+  const response = await upload(app, archiveOf(builtFiles()));
+  expect(response.status).toBe(201);
+  expect(latestBuildId(deps)).toBe(((await response.json()) as { buildId: string }).buildId);
+  expect(put).not.toHaveBeenCalled();
 });

@@ -52,6 +52,7 @@ export type PushDeps = BriefingDeps & {
 };
 
 const SIZES = ['small', 'medium', 'large', 'huge'] as const;
+const PAUSED_BY_ADMIN = 'Build paused by an admin: its work is kept, and it goes on when they turn the agents back on';
 const PAUSED = 'Build paused at its reservation: ask an admin to raise it, or trim';
 
 export function localTime(at: string, zone: string): string {
@@ -190,8 +191,11 @@ export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Pr
     // A missing budget source is not permission to guess. Progress still reaches the host, which adds a gap.
   }
   const paused = job?.state === 'paused_budget';
-  const waitingOn = pendingWaitingOn(target) ?? (paused ? PAUSED : undefined);
-  const budgetSummary = budget ? `${paused ? 'Build paused at its reservation. ' : ''}${budget.remaining}` : undefined;
+  const waitingOn =
+    pendingWaitingOn(target) ?? (paused ? (job.pausedReason === 'admin' ? PAUSED_BY_ADMIN : PAUSED) : undefined);
+  const budgetSummary = budget
+    ? `${paused && job.pausedReason !== 'admin' ? 'Build paused at its reservation. ' : ''}${budget.remaining}`
+    : undefined;
   const progress = session
     ? `${session.commands.length} product questions queued`
     : target.kind === 'ticket'

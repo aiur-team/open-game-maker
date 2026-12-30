@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
+import { stopTarget } from '../src/costs/controls.js';
 import { SAVED } from '../src/executor-thread/ogm-thread.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
 import { element, ids, inboxLines, messages, send, setup } from './executor-thread-ogm-fixture.js';
@@ -161,4 +162,14 @@ describe('the Executor thread while aiur is off: access, Executor replies and me
     );
     expect(bogus.status).toBe(400);
   });
+});
+
+it('asks no model while an admin has stopped the agents, and hands the message to the Executor (#3721)', async () => {
+  const { deps, model, inbox } = setup(async () => ({ reply: 'Hi!', handoff: false }));
+  const { app } = await makeApp(deps);
+  stopTarget(deps.db, 'agents', { userId: 'u-admin' }, new Date());
+  await app.request('/api/v1/me/executor/thread/messages', send({ text: 'hi', client_request_id: 'c1' }));
+  expect(model).not.toHaveBeenCalled();
+  expect(await messages(app)).toHaveLength(2);
+  expect(inboxLines(inbox)).toHaveLength(1);
 });
