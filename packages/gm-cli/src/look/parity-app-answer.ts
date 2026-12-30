@@ -18,7 +18,7 @@ export async function answerFixture(
   const request = route.request();
   const method = request.method();
   const frame = fixtureFrame(fixture);
-  if (frame && pathname.startsWith('/frame-bootstrap/docs/')) {
+  if (frame && /^\/frame-bootstrap\/(?:docs|_blob)\//u.test(pathname)) {
     const app = new URL(request.frame().page().url()).origin;
     await route.fulfill({ response: await route.fetch({ url: app + pathname.slice('/frame-bootstrap'.length) }) });
     return true;
