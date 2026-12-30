@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
-import { capturePhone } from './support/capture-phone';
+import { capturePhone, openGamesPage } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { installReviewTaskFixtures, linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
@@ -496,7 +496,7 @@ for (const [orientation, viewport] of [
     await installAuthRoutes(page, { signedIn: true });
     await stubBrandArt(page);
     await installGamesMenuApi(page, blobsDecisions().slice(1));
-    await page.goto('/all');
+    await openGamesPage(page);
 
     const trigger = page.getByRole('button', { name: 'Menu', exact: true });
     await expect(trigger).toHaveAttribute('data-building', 'true');
