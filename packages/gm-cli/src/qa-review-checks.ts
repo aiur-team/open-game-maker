@@ -57,10 +57,9 @@ function mediaStates(root: Element): MediaState[] {
 /** Open the menu. Sideways on a phone an opened game covers it, as on its board, so that game is closed first. */
 async function openMenu(page: Page, timeout: number) {
   const menu = page.locator('button[aria-label="Menu"]');
-  const sideways = (page.viewportSize()?.height ?? 0) < 600;
-  await reviewStep('wait for Menu button', () => menu.waitFor({ state: sideways ? 'attached' : 'visible', timeout }));
+  await reviewStep('wait for Menu button', () => menu.waitFor({ state: 'attached', timeout }));
   if ((await menu.getAttribute('aria-expanded')) === 'true') return;
-  if (sideways) {
+  if ((page.viewportSize()?.height ?? Infinity) < 600) {
     /* A small library opens its game by itself a moment after the page shows: whichever comes, the menu is next. */
     const close = page.getByRole('button', { name: 'Close game' });
     await close.click({ timeout: 5_000 }).catch(() => undefined);
