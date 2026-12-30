@@ -1,21 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseBuildOrder } from '../../../../apps/web/vendor/aiur-build-order/src/index.js';
-import {
-  ids,
-  ticket,
-  REQUEST,
-  STEP,
-  NEXT,
-  DUSK,
-  EDIT,
-  FINISHED,
-  LANDED,
-  ISSUES,
-  setup,
-  type Issue,
-  type Filed,
-} from './planned-game.js';
+import { ids, REQUEST, STEP, NEXT, DUSK, EDIT, FINISHED, LANDED, ISSUES, setup, type Issue } from './planned-game.js';
 
 /** GitHub fails every read of titles and labels, though not the runner's own. */
 function failTracker({ registry }: { registry: Awaited<ReturnType<typeof setup>>['deps']['registry'] }) {
