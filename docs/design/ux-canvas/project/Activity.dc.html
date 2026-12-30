@@ -331,7 +331,7 @@ class Component extends DCLogic {
         pctTxt: t.pct + '%', showPct: t.st === 'work' || t.st === 'you', showPill: t.st === 'queued' || t.st === 'done', pillCls: p[0], pill: p[1],
         numStyle: 'color:' + (t.st === 'you' ? '#ff9133' : t.st === 'done' ? '#94d742' : t.st === 'queued' ? '#c4beb0' : '#74c8ed'), numStyleSm: 'font-size:16px;color:' + (t.st === 'you' ? '#ff9133' : '#74c8ed'),
         barStyle: 'width:' + t.pct + '%;background:' + k, rimStyle: t.st === 'you' ? '--rim-grad:linear-gradient(180deg,#ff9133,rgba(255,145,51,.45))' : '',
-        /* every state shows its bar and percent, its label at the bottom left (Kevin 2026-12-22, #2598) */
+        /* every state shows its bar and percent, its label at the bottom left (creator 2026-12-22, #2598) */
         big: true, small: false,
         rowCls: 'row lr wk pic wr',
         lrowCls: 'row lrow' + (cur ? ' sel' : ''),

@@ -14,7 +14,7 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* Asset scope (core #2382; wave 9, Kevin 2026-12-12: "players will not know these names, they should be cards with
+/* Asset scope (core #2382; wave 9, creator 2026-12-12: "players will not know these names, they should be cards with
    thumbnails"): which artists and styles a game draws from, as catalogue tiles showing that artist's or style's own
    assets with the name under them. Tap once to include (blue ring, tick), again to exclude (red ring), again to clear.
    The check saves. Packs keep the approved list. */
@@ -59,7 +59,7 @@ class Component extends DCLogic {
     var view = st.view || this.props.view || 'artists';
     var B = '/_blob/';
     /* each card's thumbnail is that artist's or style's own assets (asset browser stills); Goblin Cellar's scope is
-       artist Kenney and style Kenney low-poly 3D (Kevin 2026-12-10) */
+       artist Kenney and style Kenney low-poly 3D (creator 2026-12-10) */
     var A = {
       kmOrc: ['056aaed7ecce762762715d9cde576db7', 'mdl'], kmHuman: ['99f92816ee0e411ec1b83a7b11ba1cc2', 'mdl'], kmWall: ['d8ccd9bbef9b1b620ccddfc08aecfa50', 'mdl'],
       kmGate: ['105dd5d9bdcceea15c3382ef641e6171', 'mdl'], kmSword: ['c5a20232ffc041b09d324701314c045d', 'mdl'],

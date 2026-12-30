@@ -271,12 +271,12 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-bar .ab-cur.gf{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;border-radius:26px}
 .ab-bar.split .ab-act{width:38px;height:38px}
 .ab-bar.split .fb.ic{width:34px;min-width:34px}
-/* What opens more assets is a small stack of cards with an arrow; the corner button opens its review (Kevin 2026-12-25,
+/* What opens more assets is a small stack of cards with an arrow; the corner button opens its review (creator 2026-12-25,
    approved 2026-12-26, #4048). Same values as the app's asset-browser-stack.css. */
 .ab-cat{--st-e:color-mix(in srgb,var(--ink) 72%,var(--night-2));--st-b:color-mix(in srgb,var(--ink) 42%,var(--night-2))}
 .cat.ab .tile.ab-cat .im,.ab .tile.ab-cat .im{border:2px solid var(--st-e);box-shadow:0 -11px 0 -8px var(--night-2),0 -11px 0 -7px var(--st-e),0 -21px 0 -14px var(--night-2),0 -21px 0 -13px var(--st-b)}
 .ab-grid:has(.ab-cat){padding-top:8px}
 .ab-cat .nm{display:flex;align-items:center;gap:3px}.ab-cat .nm>span{overflow:hidden;text-overflow:ellipsis}.ab-cat .nm>svg{flex:none}
 .ab-rv:has(>svg):not(.up,.down,.sel,.mixed){color:var(--ink)}
-/* Cards have no grey gradient (Kevin 2026-12-18, #3385). */
+/* Cards have no grey gradient (creator 2026-12-18, #3385). */
 .cat .mgrp.mcard{background:var(--card-fill)}
