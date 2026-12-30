@@ -64,8 +64,7 @@ export const repositoryUrl = ({ owner, name }: Place) => `https://github.com/${o
 /** Undefined when a copy may have everything before the release too. Its repository is always a private one. */
 async function reasonToLeave(
   directory: string,
-  from: Original,
-  to: Place,
+  { from, to, studio }: { from: Original; to: Place; studio: GitHubIdentity },
   lists: Lists,
 ): Promise<PastLeft | undefined> {
   /* Who reads a private repository follows from its account. */
@@ -73,7 +72,7 @@ async function reasonToLeave(
   const [blocklist, names] = await Promise.all([lists.blocklist(), lists.names(from.gameId)]);
   if (!blocklist) return { why: 'unchecked', found: [] };
   const found = await pastFindings(directory, from.sha, {
-    ...{ blocklist, names },
+    ...{ blocklist, names, studio },
     reviewed: lists.reviewed(from.gameId),
   });
   return found.length || readers ? { why: found.length ? 'found' : 'readers', found: found.slice(0, 100) } : undefined;
@@ -111,7 +110,7 @@ export function historyCopier(options: GitAccess & Lists): CopyHistory {
       const source = await options.token(from.owner);
       await git(directory, source, ['init', '--quiet', '--bare']);
       await git(directory, source, ['fetch', '--quiet', '--no-tags', url(from), from.sha]);
-      const pastLeft = await reasonToLeave(directory, from, to, options);
+      const pastLeft = await reasonToLeave(directory, { from, to, studio: alone.identity }, options);
       const sha = pastLeft ? await commitAlone(directory, from.sha, alone) : from.sha;
       await git(directory, await options.token(to.owner), ['push', '--quiet', url(to), `+${sha}:${FORKED_FROM}`]);
       return { sha, pastLeft };

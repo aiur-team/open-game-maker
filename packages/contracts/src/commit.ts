@@ -294,9 +294,14 @@ export const CommitOp = z.discriminatedUnion('kind', [
 
 export type CommitOp = z.infer<typeof CommitOp>;
 
-/** Something in an old commit of a game that a copy may not get. `path` and `sha256` are empty for the commit's message. */
+/** Something in an old commit of a game that a copy may not get. `path` and `sha256` are empty for the commit itself. */
 export const PastFinding = z
-  .object({ path: z.string(), commit: Sha, sha256: z.string(), what: z.enum(['key', 'random', 'asset', 'personal']) })
+  .object({
+    path: z.string(),
+    commit: Sha,
+    sha256: z.string(),
+    what: z.enum(['key', 'random', 'asset', 'personal', 'excluded', 'author']),
+  })
   .strict();
 export type PastFinding = z.infer<typeof PastFinding>;
 
