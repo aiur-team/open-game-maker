@@ -49,6 +49,14 @@
 }
 
 @container (width < 650px) {
+  /* As on the board, a trail may run over by its end margin and scroll; only a longer one shortens its names. */
+  .asset-browser-crumbs {
+    padding-inline-end: 0;
+  }
+  .asset-browser-crumb-step:nth-child(n + 3):last-child {
+    padding-inline-end: 10px;
+    margin-inline-end: -12px;
+  }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
     min-width: 0;
@@ -88,6 +96,10 @@
 
 /* Narrower than any board: smaller words, so that the longest pack name still fits whole while it has the focus. */
 @container (max-width: 345px) {
+  .asset-browser-crumb-step:nth-child(n + 3):last-child {
+    padding-inline-end: 0;
+    margin-inline-end: 0;
+  }
   .asset-browser-crumbs .asset-browser-crumb {
     padding-inline: 6px;
     font-size: calc(14px * var(--ogm-text-scale, 1));

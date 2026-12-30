@@ -65,7 +65,7 @@
   color: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
 }
 /* The board's heavier icon in a corner circle, and the space between a tile's count and its icon. */
-.asset-browser-review-circle svg {
+.asset-browser-review-circle[data-vote] svg {
   stroke-width: 2.4;
 }
 .asset-browser-child-count {
