@@ -111,7 +111,7 @@ export const SAVES_FIXTURES: Record<string, AppFixture> = {
       await page.locator('.ogm-save-sheet').getByRole('button', { name: 'Back' }).click(timeout);
       await press(page, 'Saves');
       await settle(page);
-      await showPictures(page, ['camp']);
+      await showPictures(page, ['meadow', 'camp']);
       await rest(page);
     },
   },
@@ -125,7 +125,7 @@ async function keepCopy(page: Page) {
       const stream = new Response(save).body!.pipeThrough(new CompressionStream('gzip'));
       const body = new Uint8Array(await new Response(stream).arrayBuffer());
       const scope = { userId: 'u1', gameId: 'g_cellar', branchId: 'main' };
-      const headers = { 'x-save-user': 'u1', 'x-save-branch': 'main', 'x-save-schema': '14' };
+      const headers = { 'x-save-user': 'u1', 'x-save-branch': 'main', 'x-save-schema': '14', 'if-match': '5' };
       await new Promise<void>((resolve, reject) => {
         const opened = indexedDB.open('ogm-saves-v2');
         opened.onerror = () => reject(opened.error);
