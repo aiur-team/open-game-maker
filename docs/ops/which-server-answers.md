@@ -86,6 +86,10 @@ on by itself, unless its address is under `neverPassedOn` in `roles.ts`.
   so.
 - **A game that production doesn't have,** one without a version for players, is asked for there too: all of
   `/api/v1/games/:id/…`. A game that production has never waits for the home server.
+- **A version that production doesn't have,** one that isn't released, plays in the editor too. Production passes the
+  request for its play token on, the home server decides, and the games Worker gets the files from there
+  ([asset CDN](asset-cdn.md#a-version-that-was-never-uploaded)). This needs a games Worker that was deployed after
+  `OGM_STUDIO_API_URL` was set.
 - **When the home server doesn't answer** within five seconds, the answer is 503 `studio_unavailable`, and the app says
   "Editing isn’t available right now." A change is sent only after a sign of life.
   When its answer is lost on the way, or takes more than five minutes, that is 504 `studio_answer_lost`: the change may have
@@ -107,7 +111,7 @@ Not on the public address, also with the settings on:
 
 | What | Why |
 | --- | --- |
-| The running picture of a version that players don't have yet, in the editor and in a review; pictures from the home server's blob store, such as those in chats | these are files, which production never serves, and their passes (`/api/v1/artifacts/…`) hold a session of the home server |
+| The running picture of a preview in a review; pictures from the home server's blob store, such as those in chats | these are files, which production never serves, and their passes (`/api/v1/artifacts/…`) hold a session of the home server |
 | Live voice | the token arrives; the call then goes straight to the address in `OGM_VOICE_WS_URL`, so it works only if that address is public |
 | A new game in the games list before its first version | the list is production's own. The game's address and its tasks open |
 | Publish | the request is passed on, but the page before it (`/releases`, `/publish-preview`, `/publish-checks`) is production's own, which knows only released versions |
