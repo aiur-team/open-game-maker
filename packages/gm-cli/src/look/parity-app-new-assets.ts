@@ -23,7 +23,16 @@ const pack = (label: string, count: number, packs: number, first: [string, strin
   };
 };
 const PACKS = [
-  pack('SSI (SmallScaleInt)', 21, 6, ['Knight', 'SSI 2D HD Character Knight'], ['d5643adb720286764f0cf965c93dcf50']),
+  {
+    ...pack(
+      'SSI (SmallScaleInt)',
+      21,
+      6,
+      ['Knight', 'SSI 2D HD Character Knight'],
+      ['d5643adb720286764f0cf965c93dcf50'],
+    ),
+    ours: true,
+  },
   pack(
     'Kenney Tiny Dungeon',
     7,
@@ -115,7 +124,7 @@ const NAMES: Record<string, string> = {
   music: 'Music',
   chip: 'Chiptune',
 };
-type Category = { id: string; label: string; count: number; packs: number; samples: Asset[] };
+type Category = { id: string; label: string; count: number; packs: number; ours?: boolean; samples: Asset[] };
 const level = (path: string[], categories: Category[], packs: Record<string, number>, assets: Asset[] = []) => ({
   trail: path.map((id) => ({ id, label: NAMES[id] ?? id })),
   ...{ categories, packs, assets, nextCursor: null },
