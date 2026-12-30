@@ -1,6 +1,6 @@
 import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
-import type { StateInputChange } from './qa-play-state.js';
+import { stateMoved, type StateInputChange } from './qa-play-state.js';
 import { THUMB, thumbnail } from './qa-play-thumbnail.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
@@ -188,21 +188,6 @@ export function gameApiAnswer(input: {
     return { status: 200, body: { rev: input.designRev ?? 1, buildId: input.buildId, doc: input.doc } };
   if (input.path === '/saves') return { status: 200, body: { slots: [] } };
   return { status: 404, body: { error: 'not_found' } };
-}
-
-/**
- * The input moved the game by its own state: it changed a field no idle sample changed, the idle samples covered at
- * least `INPUT_OVER_IDLE` times the input's ticks (time for the game's own periodic changes, such as a piece landing,
- * to show), and the frame visibly changed. Short idle cover proves nothing, so it does not pass.
- */
-export function stateMoved(change: StateInputChange | null | undefined, inputChange: number): boolean {
-  return (
-    !!change &&
-    change.novel.length > 0 &&
-    change.inputTicks > 0 &&
-    change.idleTicks >= INPUT_OVER_IDLE * change.inputTicks &&
-    inputChange >= MIN_SMALL_INPUT_CHANGE
-  );
 }
 
 /**

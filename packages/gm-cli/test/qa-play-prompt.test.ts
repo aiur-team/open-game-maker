@@ -80,6 +80,9 @@ const strike = (world: World) => void (world.blows += 1);
 const DEAD = 'one stick did not change the frame';
 
 /* Each case plays whole games shot by shot: seconds on a busy machine. */
+const open = (world: World) => void (world.menu ??= 0);
+const shut = (world: World) => void (world.menu = undefined);
+
 describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, () => {
   it.each<[string, PromptGame['buttons']]>([
     ['"A: FIGHT", then A strikes', { a: next(1, strike) }],
@@ -107,8 +110,6 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
   const deaf = (world: World) => {
     if (world.menu !== undefined) world.menu = (world.menu + 1) % 5;
   };
-  const open = (world: World) => void (world.menu ??= 0);
-  const shut = (world: World) => void (world.menu = undefined);
   it.each<[string, PromptGame]>([
     ['no button does anything', { buttons: { a: nothing }, stick: nothing }],
     ['A strikes', { buttons: { a: strike }, stick: nothing }],
@@ -126,6 +127,18 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
     expect(report.viewports[0]!.path).toEqual(['open the game', 'stick right']);
   });
 
+  /* A look that runs out of time would turn a dead stick into an inconclusive run. */
+  it('presses nothing where no time is left for another try', async () => {
+    const pressed = vi.fn(strike);
+    const game = { buttons: { a: pressed }, stick: nothing };
+    expect((await playCheck(game, 75)).failures[0]).toContain(DEAD);
+    expect(pressed).not.toHaveBeenCalled();
+    await playCheck(game);
+    expect(pressed).toHaveBeenCalled();
+  });
+});
+
+describe('qa play-check where a hero soon dies (#4988)', { timeout: 60_000 }, () => {
   /* The hero dies 5 s after the fight began, unless he walks: a long look at the idle game finds him dead (#4988). */
   const place = (world: World) => ({ hero: world.prompt === undefined ? { x: world.hero } : null });
   const deadly = (stick: PromptGame['stick']): PromptGame => {
@@ -176,15 +189,5 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
     const report = await playCheck(game);
     expect(report.verdict).not.toBe('pass');
     expect(report.viewports[0]!.path).not.toContain('stick right and left');
-  });
-
-  /* A look that runs out of time would turn a dead stick into an inconclusive run. */
-  it('presses nothing where no time is left for another try', async () => {
-    const pressed = vi.fn(strike);
-    const game = { buttons: { a: pressed }, stick: nothing };
-    expect((await playCheck(game, 75)).failures[0]).toContain(DEAD);
-    expect(pressed).not.toHaveBeenCalled();
-    await playCheck(game);
-    expect(pressed).toHaveBeenCalled();
   });
 });
