@@ -4936,8 +4936,7 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".new-game-foot [aria-label='Next']"
         }
-      },
-      "known": ["390x844 frame", "390x844 album"]
+      }
     },
     "new-game-logo-landscape": {
       "source": "docs/design/ux-canvas/project/NgLogoLandscape.dc.html",
@@ -5793,7 +5792,7 @@
           "live": ".asset-browser-audio-rail .ogm-glass-segmented"
         }
       },
-      "known": ["844x390 frame", "844x390 album"]
+      "known": ["844x390 frame"]
     },
     "activity-board": {
       "source": "docs/design/ux-canvas/project/ActivityBoard.dc.html",
