@@ -10,11 +10,21 @@ type Options = {
   input?: HTMLTextAreaElement | null;
   activeDictation: RefObject<Dictation | undefined>;
   dictationFailed: RefObject<boolean>;
+  spoken: RefObject<boolean>;
   cancelDictation: RefObject<(() => void) | undefined>;
   microphoneMuted: RefObject<boolean>;
   setCaption(settled?: string, interim?: string): void;
   setError(message: string): void;
 };
+
+/** Typing into an empty box, or over everything in it, makes the message a typed one again. */
+export function watchTypedOver(input: HTMLTextAreaElement | null | undefined, spoken: RefObject<boolean>): () => void {
+  const typing = () => {
+    if (input?.selectionStart === 0 && input.selectionEnd === input.value.length) spoken.current = false;
+  };
+  input?.addEventListener('beforeinput', typing);
+  return () => input?.removeEventListener('beforeinput', typing);
+}
 
 export function composerDictationStart({
   dictation,
@@ -22,6 +32,7 @@ export function composerDictationStart({
   input,
   activeDictation,
   dictationFailed,
+  spoken,
   cancelDictation,
   microphoneMuted,
   setCaption,
@@ -32,6 +43,7 @@ export function composerDictationStart({
     setError('');
     setCaption();
     const replacesDraft = input?.selectionStart === 0 && input.selectionEnd === input.value.length;
+    const spokenBefore = spoken.current;
     let hadDictationText = false;
     let stopRequested = false;
     let resolveCancelled: () => void = () => {};
@@ -43,6 +55,7 @@ export function composerDictationStart({
         resolve('');
       };
       const offTranscript = dictation.on('transcript', (value) => {
+        if (value.text.trim()) spoken.current = true;
         if (value.kind !== 'final') {
           hadDictationText = Boolean(value.text.trim());
           onPartial(value.text);
@@ -77,6 +90,8 @@ export function composerDictationStart({
     void result.catch(() => {});
     cancelDictation.current = () => {
       dictation.cancel();
+      // Called again after it ended, a dictation leaves its words in the box.
+      if (activeDictation.current === dictation) spoken.current = spokenBefore;
       cleanup();
       resolveCancelled();
     };

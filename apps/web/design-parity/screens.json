@@ -1581,7 +1581,7 @@
           "live": ".scope-controls .btn.new"
         }
       },
-      "known": ["390x844 frame", "390x844 back", "390x844 question", "390x844 answer"]
+      "known": ["390x844 back"]
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
@@ -4846,7 +4846,7 @@
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
       },
-      "known": ["390x844 frame", "390x844 path", "390x844 tools", "390x844 views", "390x844 first-pack"]
+      "known": ["390x844 frame", "390x844 path", "390x844 first-pack"]
     },
     "new-game-sound": {
       "source": "docs/design/ux-canvas/project/NgSoundA.dc.html",
@@ -4920,15 +4920,7 @@
           "live": ".new-game-foot [aria-label='Next']"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 title",
-        "390x844 path",
-        "390x844 tools",
-        "390x844 album",
-        "390x844 wanted-track",
-        "390x844 skip"
-      ]
+      "known": ["390x844 frame", "390x844 album"]
     },
     "new-game-logo-landscape": {
       "source": "docs/design/ux-canvas/project/NgLogoLandscape.dc.html",
@@ -5784,16 +5776,7 @@
           "live": ".asset-browser-audio-rail .ogm-glass-segmented"
         }
       },
-      "known": [
-        "844x390 frame",
-        "844x390 title",
-        "844x390 progress",
-        "844x390 search",
-        "844x390 path",
-        "844x390 sort",
-        "844x390 album",
-        "844x390 wanted-track"
-      ]
+      "known": ["844x390 frame", "844x390 album"]
     },
     "activity-board": {
       "source": "docs/design/ux-canvas/project/ActivityBoard.dc.html",

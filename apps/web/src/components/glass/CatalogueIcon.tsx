@@ -194,8 +194,14 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 11v5m0-8h.01" />
     </>
   ),
-  play: <path d="M6.5 5v14l11-7z" fill="currentColor" stroke="none" />,
-  pause: <path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" fill="currentColor" stroke="none" />,
+  /* AssetBrowser.dc.html:114-115, on a track's cover. */
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
+  pause: (
+    <g fill="currentColor" stroke="none">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </g>
+  ),
   like: (
     <>
       <path d="M7 11v9H4v-9z" />

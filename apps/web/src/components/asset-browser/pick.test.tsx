@@ -111,7 +111,7 @@ it('lists what the game approved by album, and adds a whole album at once', asyn
     allowed: { ids: ['dark-whispers', 'enemy-ahead', 'twilight-sanctuary'] },
   });
   expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
-  fireEvent.click(button('Select all of dungeon album'));
+  fireEvent.click(button('Select all of dungeon album, thumbs up'));
   await screen.findByRole('group', { name: 'Asset selection' });
   // Everything here is approved already, so there is nothing to allow.
   expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'true');
@@ -139,7 +139,7 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
   const music = vi.fn();
   open({ pick: { label: 'Use for Boss floor', single: true, onPick: music } });
   fireEvent.click(await screen.findByRole('checkbox', { name: /Select dark-whispers/u }));
-  fireEvent.click(button('Select enemy-ahead'));
+  fireEvent.click(button('Select enemy-ahead, thumbs up'));
   expect(screen.queryByRole('checkbox', { name: /Select all of/u })).toBeNull();
   fireEvent.click(button('Use for Boss floor'));
   expect(music.mock.calls).toEqual([[[expect.objectContaining({ id: 'enemy-ahead' })]]]);
@@ -155,8 +155,8 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
     },
     [track('slash', 'moves', 'animation'), track('thrust', 'moves', 'animation')],
   );
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select slash' }));
-  fireEvent.click(button('Select thrust'));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select slash, thumbs up' }));
+  fireEvent.click(button('Select thrust, thumbs up'));
   fireEvent.click(button('Use for Attack'));
   expect(browsed[0]).toMatchObject({ editorKind: 'animation', editorRig: 'humanoid', results: true });
   expect(animation.mock.calls).toEqual([[[expect.objectContaining({ id: 'thrust' })]]]);
@@ -167,7 +167,7 @@ it('sorts and filters what fits a slot, although that list starts above every ca
     { editorKind: 'animation', initialPath: [], pick: { label: 'Use for Attack', single: true, onPick: vi.fn() } },
     [track('slash', 'swords', 'animation'), track('thrust', 'spears', 'animation')],
   );
-  expect(await screen.findByRole('checkbox', { name: 'Select slash' })).toBeVisible();
+  expect(await screen.findByRole('checkbox', { name: 'Select slash, thumbs up' })).toBeVisible();
   fireEvent.click(button('Sort: pack order'));
   await waitFor(() => expect(browsed.at(-1)).toMatchObject({ sort: 'az' }));
   // The list and its filters stay while the sorted one loads.
@@ -175,8 +175,8 @@ it('sorts and filters what fits a slot, although that list starts above every ca
   const filter = within(screen.getByRole('dialog', { name: 'Filter' }));
   fireEvent.click(await filter.findByRole('checkbox', { name: 'spears' }));
   fireEvent.click(filter.getByRole('button', { name: 'Apply filters' }));
-  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select slash' })).toBeNull());
-  expect(await screen.findByRole('checkbox', { name: 'Select thrust' })).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^Select slash/u })).toBeNull());
+  expect(await screen.findByRole('checkbox', { name: 'Select thrust, thumbs up' })).toBeVisible();
 });
 
 it('offers nothing for a slot when an older API did not keep what does not fit out of the list', async () => {
@@ -211,11 +211,11 @@ it.each([
   ['no longer approves', 'Thumbs up'],
 ])('drops an asset it %s, so that asset cannot go in the slot', async (_, thumb) => {
   const { names } = open({});
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead, thumbs up' }));
   fireEvent.click(button(`${thumb} on the selection`));
   fireEvent.click(button('Apply to the selection'));
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
-  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select enemy-ahead' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^Select enemy-ahead/u })).toBeNull());
   expect(names()).toEqual([]);
 });
 
@@ -261,7 +261,7 @@ it('keeps the selection and its thumb when saving fails, so the check works agai
 
 it('gives the check back to the slot when a thumb returns to what the game already has', async () => {
   const { names } = open({});
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead, thumbs up' }));
   fireEvent.click(button('Thumbs down on the selection'));
   expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
   fireEvent.click(button('Thumbs up on the selection'));
@@ -276,23 +276,23 @@ it('leaves the slot alone when the note window closes, but applies a thumb that 
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   };
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers, thumbs up' }));
   note();
   expect(names()).toEqual([]);
-  expect(button('Select dark-whispers')).toHaveAttribute('aria-checked', 'true');
+  expect(button('Select dark-whispers, thumbs up')).toHaveAttribute('aria-checked', 'true');
 
   fireEvent.click(button('Thumbs down on the selection'));
   note();
-  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select dark-whispers' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^Select dark-whispers/u })).toBeNull());
   expect(names()).toEqual([]);
 });
 
 it('does not carry a thumb over to the asset that takes the place of another', async () => {
   const onPick = vi.fn();
   open({ pick: { label: 'Use for Boss floor', single: true, onPick } });
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers, thumbs up' }));
   fireEvent.click(button('Thumbs down on the selection'));
-  fireEvent.click(button('Select enemy-ahead'));
+  fireEvent.click(button('Select enemy-ahead, thumbs up'));
   expect(button('Thumbs down on the selection')).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(button('Use for Boss floor'));
   expect(onPick.mock.calls).toEqual([[[expect.objectContaining({ id: 'enemy-ahead' })]]]);
