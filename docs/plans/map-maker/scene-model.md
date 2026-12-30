@@ -114,6 +114,11 @@ A game may build from these files, so what an agent pushes reaches `main` only w
 saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
 scene that an agent starts is out of the pool until a creator puts it there.
 
+A version other than Main keeps its design on a branch of its own, `branch/<version id>`, made with its first change from
+the commit it started at. Its name and its maker stay in the studio. If somebody else pushes to that branch, the studio
+stops committing there and says so in the Versions window; the changes stay saved in the studio. Saving Main after a
+merge names the merged version's branch as a parent.
+
 A copy of a game starts with the scenes, settings, presets and fights that the copied release's commit holds.
 
 **Two creators, or two tabs.** Saves that change different pieces are put together. A save that would undo a piece

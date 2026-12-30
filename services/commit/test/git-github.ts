@@ -36,7 +36,12 @@ function commands(directory: string) {
       return missing('Not Found');
     }
   };
-  return { run, git, has, at };
+  const commit = (sha: string) => {
+    const [name, message, tree, parents] = git(['log', '-1', '--format=%an%x00%B%x00%T%x00%P', sha]).split('\0');
+    const above = parents!.split(' ').filter(Boolean);
+    return { sha, tree: { sha: tree }, message, author: { name }, parents: above.map((sha) => ({ sha })) };
+  };
+  return { run, git, has, at, commit };
 }
 
 /**
@@ -44,7 +49,7 @@ function commands(directory: string) {
  * git's own, so two repositories share a file's id and never a commit's.
  */
 export function gitRepository(directory: string): GitRepository {
-  const { run, git, has, at } = commands(directory);
+  const { run, git, has, at, commit } = commands(directory);
 
   const createTree = (base: string | undefined, entries: Record<string, string | null>[]) => {
     const index = { GIT_INDEX_FILE: `${directory}/.git/github-index` };
@@ -93,11 +98,7 @@ export function gitRepository(directory: string): GitRepository {
         return { object: { sha: at(`refs/${text('ref')}`), type: 'commit' } };
       case 'GET git/commits/{commit_sha}': {
         const sha = text('commit_sha');
-        if (!has(sha, 'commit')) return missing('No commit found');
-        const [, ...parents] = git(['rev-list', '--parents', '-n', '1', sha]).split(' ');
-        const [name, message] = git(['log', '-1', '--format=%an%x00%B', sha]).split('\0');
-        const tree = { sha: git(['rev-parse', `${sha}^{tree}`]) };
-        return { sha, tree, message, author: { name }, parents: parents.map((sha) => ({ sha })) };
+        return has(sha, 'commit') ? commit(sha) : missing('No commit found');
       }
       case 'GET git/trees/{tree_sha}':
         return readTree(text('tree_sha'));
