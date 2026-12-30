@@ -59,7 +59,10 @@ function routeParam(c: Context<ApiBindings>, name: string): string {
   return value;
 }
 
-function authorizedGame(c: Context<ApiBindings>, action: 'game.edit' | 'game.play'): { game: GameRow; userId: string } {
+function authorizedGame(
+  c: Context<ApiBindings>,
+  action: 'game.edit' | 'game.play' | 'game.publish',
+): { game: GameRow; userId: string } {
   const principal = requirePrincipal(c, ['user']);
   return { game: authorizeGame(c, action), userId: principal.userId };
 }
@@ -155,7 +158,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges', async (c) => {
-    const { game } = authorizedGame(c, 'game.edit');
+    const { game } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, createMergeBody);
     try {
       const target = getBranch(c.get('deps').sqlite, game.id, routeParam(c, 'branchId'));
@@ -180,7 +183,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/conflicts/:conflictId', async (c) => {
-    const { game } = authorizedGame(c, 'game.edit');
+    const { game } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, resolveMergeBody);
     try {
       planForTarget(c, game.id);
@@ -198,7 +201,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/resolve-all', async (c) => {
-    const { game } = authorizedGame(c, 'game.edit');
+    const { game } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, resolveAllBody);
     try {
       planForTarget(c, game.id);
@@ -208,7 +211,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/preview', async (c) => {
-    const { game } = authorizedGame(c, 'game.edit');
+    const { game } = authorizedGame(c, 'game.publish');
     try {
       planForTarget(c, game.id);
       return c.json(
@@ -224,7 +227,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/land', async (c) => {
-    const { game, userId } = authorizedGame(c, 'game.edit');
+    const { game, userId } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, mergeLeaseBody);
     try {
       planForTarget(c, game.id);
@@ -242,7 +245,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/abandon', (c) => {
-    const { game } = authorizedGame(c, 'game.edit');
+    const { game } = authorizedGame(c, 'game.publish');
     try {
       planForTarget(c, game.id);
       return c.json(abandonMergePlan(c.get('deps').sqlite, game.id, routeParam(c, 'planId')));
@@ -251,7 +254,7 @@ const routes = new Hono<ApiBindings>()
     }
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/rollback', async (c) => {
-    const { game, userId } = authorizedGame(c, 'game.edit');
+    const { game, userId } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, mergeLeaseBody);
     try {
       planForTarget(c, game.id);

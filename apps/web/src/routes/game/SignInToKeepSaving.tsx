@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { GlassButton, GlassDialog } from '../../components/glass';
@@ -13,8 +13,14 @@ import './sign-in-to-keep-saving.css';
 
 export const SIGN_IN_TO_SAVE = 'Sign in to keep saving';
 
-/** The sign-in ended during play: says so once, and signs in over the paused game. `button` says it in the pause menu. */
-export function useSignInToKeepSaving(saves: boolean | undefined): { step: ReactNode; button: ReactNode } {
+/**
+ * The sign-in ended during play: says so once, and signs in over the paused game. `button` says it in the pause menu.
+ * That button is gone once the player is signed in, so the focus then goes to the first of `menuButtons` that works.
+ */
+export function useSignInToKeepSaving(
+  saves: boolean | undefined,
+  menuButtons: readonly RefObject<HTMLButtonElement | null>[],
+): { step: ReactNode; button: ReactNode } {
   const active = useKeepsSession() && saves === true;
   const ended = useSignInEnded() && active;
   const { open: paused, setOpen: setMenuOpen } = useOptionalGameMenu() ?? {};
@@ -27,8 +33,9 @@ export function useSignInToKeepSaving(saves: boolean | undefined): { step: React
     if (!ended) setOpen(false);
     else if (!open && !paused) return askToast(SIGN_IN_TO_SAVE, [{ label: 'Sign in', choose: start }]);
   }, [ended, open, paused, start]);
+  const focusMenu = () => menuButtons.find(({ current }) => current && !current.disabled)?.current?.focus();
   return {
-    step: active && <SignInStep open={open && ended} onClose={() => setOpen(false)} />,
+    step: active && <SignInStep open={open && ended} onClose={() => setOpen(false)} focusMenu={focusMenu} />,
     button: ended && (
       <GlassButton block onClick={start}>
         Sign in
@@ -37,7 +44,7 @@ export function useSignInToKeepSaving(saves: boolean | undefined): { step: React
   };
 }
 
-function SignInStep({ open, onClose }: { open: boolean; onClose(): void }) {
+function SignInStep({ open, onClose, focusMenu }: { open: boolean; onClose(): void; focusMenu(): void }) {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const ended = useSignInEnded();
@@ -62,6 +69,10 @@ function SignInStep({ open, onClose }: { open: boolean; onClose(): void }) {
       backdropClassName="sign-in-step-scrim"
       gameOverlay
       onClose={onClose}
+      returnFocus={(invoker) => {
+        if (invoker?.isConnected && invoker !== document.body) invoker.focus();
+        else focusMenu();
+      }}
     >
       <ChatSignIn
         viewerId={session.user.id}

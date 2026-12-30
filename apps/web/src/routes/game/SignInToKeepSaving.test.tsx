@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { KeptSessionContext, type KeptSession } from '../../lib/api/kept-session';
 import { Toasts } from '../../lib/notify';
+import type { GameFrameController } from '../../features/editor/frame';
+import { PlatformHud } from './PlatformHud';
 import { SIGN_IN_TO_SAVE, useSignInToKeepSaving } from './SignInToKeepSaving';
 
 const auth = vi.hoisted(() => ({ magicLink: vi.fn(), emailOtp: vi.fn() }));
@@ -20,7 +22,7 @@ afterEach(cleanup);
 const session = { user: { id: 'u1', email: 'player@example.test' }, session: { id: 's1' } } as KeptSession['session'];
 const client = new QueryClient();
 function Hud({ saves }: { saves: boolean }) {
-  const { step, button } = useSignInToKeepSaving(saves);
+  const { step, button } = useSignInToKeepSaving(saves, []);
   return (
     <>
       {step}
@@ -77,4 +79,45 @@ it('says it again when the player closes the sign-in, and nothing in a game with
   expect(screen.getByRole('button', { name: 'Send sign-in code' })).toBeVisible();
   view.rerender(screenWith(true, false));
   expect(screen.queryByText(SIGN_IN_TO_SAVE)).toBeNull();
+});
+
+it('leaves the keyboard on Resume after signing in from the pause menu', () => {
+  const frame = {
+    onEvent: () => () => undefined,
+    onSaveLoadError: () => () => undefined,
+    onSaveWrite: () => () => undefined,
+    pause: vi.fn(),
+    resume: vi.fn(),
+    setSettings: vi.fn(),
+    state: () => ({ bridgeState: 'ready', dropped: 0 }),
+  } as unknown as GameFrameController;
+  const onResume = vi.fn();
+  const saveApi = {
+    list: vi.fn().mockResolvedValue({ available: true, value: { slots: [] } }),
+    read: vi.fn(),
+    write: vi.fn(),
+  };
+  const paused = (ended: boolean) => (
+    <QueryClientProvider client={client}>
+      <KeptSessionContext value={{ session, ended, playing: true }}>
+        <PlatformHud
+          {...{ build: 'published', frame, gameId: 'game', paused: true, saves: true, saveApi, onResume }}
+          saveContext={{ branch: 'main', buildId: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ' }}
+          onLeave={vi.fn()}
+          onRestart={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      </KeptSessionContext>
+    </QueryClientProvider>
+  );
+  const view = render(paused(true));
+  const signIn = screen.getByRole('button', { name: 'Sign in' });
+  signIn.focus();
+  fireEvent.click(signIn);
+  expect(screen.getByRole('dialog', { name: 'Sign in' })).toContainElement(document.activeElement as HTMLElement);
+
+  view.rerender(paused(false));
+  expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onResume).toHaveBeenCalledOnce();
 });
