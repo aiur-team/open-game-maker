@@ -176,6 +176,21 @@ it('lands nothing when Main changed after its owner chose, or can’t hold the f
   expect(await start()).toEqual({ status: 409, body: { error: 'offer_code_clash', clashes: ['src/main.js'] } });
 });
 
+it('tells the operator at once, and only once, when what reached Main meanwhile clashes', async () => {
+  const { deps, answers, commit, start, land } = await takenVersion([]);
+  await land((await start()).body.id);
+  const verdict = { allowed: false, reasons: [{ code: 'path' as const, path: 'src/main.js', detail: 'both' }] };
+  answers.land_offer = { ok: false, clashes: ['src/main.js'], verdict };
+  let clock = Date.now();
+  const tell = vi.fn<(text: string) => Promise<boolean>>(async () => true);
+  const tick = offerLander(deps, { commit: { execute: commit }, now: () => clock, tell });
+  await tick();
+  expect(tell).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('clashes with Main'));
+  clock += 61 * 60_000;
+  await tick();
+  expect(tell).toHaveBeenCalledOnce();
+});
+
 it('tries the merge in git until it works, and tells the operator once after an hour', async () => {
   const { deps, answers, commit, start, land, merged } = await takenVersion([]);
   const { body: plan } = await start();
