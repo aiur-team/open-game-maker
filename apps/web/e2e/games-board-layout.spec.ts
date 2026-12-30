@@ -41,7 +41,10 @@ type Box = [x: number, y: number, width: number, height: number];
 const LOGO = '.studio-logo img';
 const MENU = "button[aria-label='Menu']";
 
-/** Each board's own boxes, in pixels, as `gm design parity` measures them. */
+/**
+ * Each board's own boxes, in pixels, as `gm design parity` measures them, held to its 2px: browsers round the width of
+ * text differently.
+ */
 const boards: Array<{ board: string; size: [number, number]; path: string; boxes: Record<string, Box> }> = [
   {
     board: 'Games.dc.html',
@@ -140,7 +143,7 @@ for (const { board, size, path, boxes } of boards) {
         for (const [selector, box] of Object.entries(expected)) {
           const rect = document.querySelector(selector)?.getBoundingClientRect();
           const found = rect ? [rect.x, rect.y, rect.width, rect.height] : [];
-          if (!rect || box.some((value, index) => Math.abs(value - found[index]!) > 0.6))
+          if (!rect || box.some((value, index) => Math.abs(value - found[index]!) > 2))
             failures.push(
               `${selector}: board ${box.join(', ')}; app ${found.map((value) => value.toFixed(1)).join(', ')}`,
             );

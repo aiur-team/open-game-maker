@@ -497,6 +497,8 @@ for (const [orientation, viewport] of [
     await stubBrandArt(page);
     await installGamesMenuApi(page, blobsDecisions().slice(1));
     await page.goto('/all');
+    /* A small library opens its first game. Sideways it fills the screen, as on its board; its X leads to the menu. */
+    if (orientation === 'landscape') await page.getByRole('button', { name: 'Close game' }).click();
 
     const trigger = page.getByRole('button', { name: 'Menu', exact: true });
     await expect(trigger).toHaveAttribute('data-building', 'true');

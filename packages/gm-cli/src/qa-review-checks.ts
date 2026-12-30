@@ -54,13 +54,27 @@ function mediaStates(root: Element): MediaState[] {
   });
 }
 
-export async function openTicketBuilds(page: Page, timeout = 20_000) {
+/** Open the menu. Sideways on a phone an opened game covers it, as on its board, so that game is closed first. */
+async function openMenu(page: Page, timeout: number) {
   const menu = page.locator('button[aria-label="Menu"]');
-  await reviewStep('wait for Menu button', () =>
-    menu.waitFor({ state: 'visible', timeout: Math.max(timeout, 60_000) }),
-  );
-  if ((await menu.getAttribute('aria-expanded')) !== 'true')
-    await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
+  const close = page.getByRole('button', { name: 'Close game' });
+  const deadline = Date.now() + timeout;
+  await reviewStep('wait for Menu button', () => menu.or(close).filter({ visible: true }).first().waitFor({ timeout }));
+  /* A small library opens its game by itself a moment after the page shows, so look again until the menu is open. */
+  while ((await menu.getAttribute('aria-expanded')) !== 'true') {
+    const left = Math.max(1, deadline - Date.now());
+    if (!(await menu.isVisible()) && (await close.isVisible())) await close.click({ timeout: left });
+    try {
+      await menu.click({ timeout: Math.min(5_000, left) });
+      return;
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+    }
+  }
+}
+
+export async function openTicketBuilds(page: Page, timeout = 20_000) {
+  await openMenu(page, Math.max(timeout, 60_000));
   await reviewStep('open Activity', () =>
     page.getByRole('button', { name: 'Activity', exact: true }).click({ timeout }),
   );
@@ -152,12 +166,7 @@ export async function openReviewDeck(
   }
   const group = page.getByRole('dialog', { name: 'Tasks' });
   if (!(await group.isVisible())) {
-    const menu = page.locator('button[aria-label="Menu"]');
-    await reviewStep('wait for Menu button', () =>
-      menu.waitFor({ state: 'visible', timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) }),
-    );
-    if ((await menu.getAttribute('aria-expanded')) !== 'true')
-      await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
+    await openMenu(page, Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS));
     await reviewStep('open Requests', () =>
       page.getByRole('button', { name: /^(Tasks|Requests), \d+ open/ }).click({ timeout }),
     );

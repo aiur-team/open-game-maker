@@ -32,6 +32,8 @@ async function openChat(page: Page, system: System) {
   system.seedChat();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible({ timeout: 30_000 });
+  /* The only game opens by itself. Sideways it fills the screen, as on its board; its X leads to the menu. */
+  if (page.viewportSize()!.height < 600) await page.getByRole('button', { name: 'Close game' }).tap();
   await page.getByRole('button', { name: 'Menu', exact: true }).tap();
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   await page.getByRole('button', { name: 'Activity', exact: true }).tap();
