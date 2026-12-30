@@ -35,7 +35,7 @@ import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '.
 import { latestTaskRound } from '../review-rounds/task-links.js';
 import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
-import { requireCommandOwner } from './owner.js';
+import { requireCommandOwner, requireReviewOwner } from './owner.js';
 import {
   dismissInbox,
   gameInboxSource,
@@ -176,14 +176,19 @@ export default new Hono<ApiBindings>()
   // A Command with no job: the player answered one the game's own aiur instance holds. Aiur's canonical Decision API
   // validates the option and the version, so an answer from here lands exactly as one from the aiur dashboard would.
   .post('/games/:gameId/commands/:decisionId/answer', async (c) => {
+    const decisionId = c.req.param('decisionId');
+    // A question the app keeps itself takes #4914's rule: the game's owner, an administrator, or an agent of either.
+    // Aiur's keep the instance owner until #4915 moves them too.
+    if (isAppDecision(decisionId)) {
+      const game = requireReviewOwner(c);
+      return answerAppOwned(c, game, decisionId, await parseBody(c, AnswerCommandBody));
+    }
     requireCommandOwner(c);
     const game = authorizedCreatorReviewGame(c);
     const deps = c.get('deps');
     const body = await parseBody(c, AnswerCommandBody);
-    const decisionId = c.req.param('decisionId');
     const kept = await answerKept(c, game, decisionId, body);
     if (kept) return kept;
-    if (isAppDecision(decisionId)) return answerAppOwned(c, game, decisionId, body);
     // A game with no daemon row has no aiur instance to answer to; that is a conflict, not a server error.
     const client = await deps.aiurClientForGame(game.id).catch((error: unknown) => {
       if (error instanceof HttpError) throw new HttpError(409, aiurOff(deps) ? 'aiur_off' : 'daemon_not_found');

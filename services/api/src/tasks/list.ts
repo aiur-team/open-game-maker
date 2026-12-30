@@ -3,7 +3,7 @@ import { TaskItem, type Principal, type TasksPage } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
-import { listCreatorCommands } from '../commands/list.js';
+import { listCreatorCommands, waitsForVoice } from '../commands/list.js';
 import { questionSnapshot } from '../commands/dismissals.js';
 import { readsNoDaemon } from '../commands/scope.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
@@ -174,14 +174,21 @@ async function gameTasks(
 
 /** What an agent from outside raised (#4697), or asked where the app owns questions (#4919): OGM keeps it itself, so
  * no daemon has to confirm it. */
-function raisedTask(deps: AppDeps, command: CreatorPage['commands'][number]): TaskItem | undefined {
+function raisedTask(
+  deps: AppDeps,
+  command: CreatorPage['commands'][number],
+  sessions: CreatorPage['question_sessions'],
+): TaskItem | undefined {
   const { game_id: gameId, ticket, decision_id: id, game_title: title } = command;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   const place = game && ticketRepo(deps, game);
   if (!place) return undefined;
   const repo = `${place.owner}/${place.name}`.toLowerCase();
   const identity = { source: 'game', daemon: 'outside', repo, ticket, command_id: id, game_id: gameId };
-  return TaskItem.safeParse({ identity, command, game_title: title }).data;
+  // A product question that waits for a voice talk opens that game's talk, as Aiur's do (#4919).
+  const session = waitsForVoice(deps, command) ? sessions?.find((item) => item.game_id === gameId) : undefined;
+  return TaskItem.safeParse({ identity, command, game_title: title, ...(session ? { question_session: session } : {}) })
+    .data;
 }
 
 export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: string): Promise<TasksPage> {
@@ -193,7 +200,7 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
     if (command.decision_id.startsWith('report:')) continue;
     // The app keeps an agent's question itself where no Aiur link answers its job (#4919): no daemon confirms it either.
     if (isAppDecision(command.decision_id) || findRaised(deps.db, command.game_id, command.decision_id)) {
-      const raised = raisedTask(deps, command);
+      const raised = raisedTask(deps, command, page.question_sessions);
       if (raised) tasks.push(raised);
       continue;
     }

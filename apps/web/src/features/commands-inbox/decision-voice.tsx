@@ -6,6 +6,7 @@ import { VoiceClient, type VoiceClientOptions } from '@ogm/voice-client';
 import { Icon } from '../../components/Icon';
 import { withDeadline } from '../../lib/api/deadline';
 import { probeVoice, voiceReconnectToken } from '../build-chat/voice';
+import { codedError, reportVoiceFailure as voiceFailed } from '../build-chat/composer-errors';
 import { loadVoicePreferences } from '../voice-preferences/settings';
 
 // Two-way voice from inside a decision (#597). The voice target names the decision, so the agent is briefed on its
@@ -99,6 +100,7 @@ export function useDecisionVoice({
       if (!mounted.current || attempt !== startAttempt.current) return;
       if (!voice.available) {
         setNotice('Voice is not available right now.');
+        voiceFailed(codedError('voice_unavailable', 'voice host unavailable'), target.kind);
         return;
       }
       const created = createVoiceClient({
@@ -117,7 +119,10 @@ export function useDecisionVoice({
       created.on('transcript', (frame) => {
         if (frame.kind === 'final') callbacks.current.onHeard();
       });
-      created.on('error', (frame) => setNotice(frame.message));
+      created.on('error', (frame) => {
+        setNotice(frame.message);
+        voiceFailed(codedError('provider_error', frame.message), target.kind);
+      });
       created.on('ended', () => {
         speech.stop();
         stop(created);
@@ -131,8 +136,9 @@ export function useDecisionVoice({
       if (clientRef.current !== created) return;
       setClient(created);
       callbacks.current.onLive(true);
-    } catch {
+    } catch (error) {
       if (attempt !== startAttempt.current) return;
+      voiceFailed(error, target.kind);
       const failed = clientRef.current;
       failed?.end();
       if (failed) stop(failed);
