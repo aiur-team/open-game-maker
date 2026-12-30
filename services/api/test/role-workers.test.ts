@@ -30,7 +30,8 @@ const studioLoops = [
   'api/jobs/planner-terminals',
   'api/budget/estimate',
   'api/builds/app-check-queue',
-  'api/builds/publish', // build sweep
+  'api/builds/publish',
+  'api/editor-commits/worker', // build sweep
   'api/review-rounds/task-retirement',
   'api/input-checks/start',
   'api/published-design/store',
