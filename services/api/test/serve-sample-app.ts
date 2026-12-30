@@ -4,6 +4,9 @@
  *   pnpm --filter @ogm/api exec tsx test/serve-sample-app.ts <out folder>
  *   OGM_API_PORT=8897 pnpm --filter @ogm/web exec vite preview --host 127.0.0.1 --port 23290 --strictPort
  *
+ * With OGM_SAMPLE_HOST=localhost (and the preview opened at http://localhost:23290), passkeys work too: browsers refuse
+ * an IP address as a passkey's relying party, and localhost counts as a secure page without HTTPS.
+ *
  * It writes one Playwright storage state per account type to the folder: admin.json, maker.json, player.json. Nothing
  * leaves the machine: mail stays in the database, GitHub and the agents are answered by sample-data.ts.
  */
@@ -15,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { startBrowserSystem } from './browser-system-harness.js';
 import { fillSampleData, people } from './sample-data.js';
 
-const appOrigin = `http://127.0.0.1:${env.OGM_WEB_E2E_PORT ?? '23290'}`;
+const host = env.OGM_SAMPLE_HOST ?? '127.0.0.1';
+const appOrigin = `http://${host}:${env.OGM_WEB_E2E_PORT ?? '23290'}`;
 const out = resolve(argv[2] ?? '.');
 const cards = join(out, 'requests');
 mkdirSync(cards, { recursive: true });
@@ -43,7 +47,7 @@ async function signIn(role: keyof typeof people) {
     const [pair] = line.split(';');
     const at = pair!.indexOf('=');
     return {
-      ...{ name: pair!.slice(0, at), value: pair!.slice(at + 1), domain: '127.0.0.1', path: '/', expires: -1 },
+      ...{ name: pair!.slice(0, at), value: pair!.slice(at + 1), domain: host, path: '/', expires: -1 },
       ...{ httpOnly: true, secure: false, sameSite: 'Lax' },
     };
   });
