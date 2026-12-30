@@ -1,0 +1,23 @@
+import { z } from 'zod';
+
+const named = z.strictObject({
+  kind: z.enum(['scene', 'preset', 'fight']),
+  name: z.string(),
+  change: z.enum(['new', 'changed', 'deleted']),
+});
+
+/** What a copy offers to its original, compared with the last commit that both have (#4912). */
+export const OfferContents = z.strictObject({
+  /** How many values of the design differ. */
+  values: z.number().int().nonnegative(),
+  saved: z.array(named),
+  assets: z.boolean(),
+  /** Everything else is code: taking the offer runs it in the original. `files` stops at a limit, `count` doesn't. */
+  code: z.strictObject({ files: z.array(z.string()), count: z.number().int().nonnegative() }),
+  /** The commits that go along, newest first, up to a limit. */
+  history: z.strictObject({
+    commits: z.array(z.strictObject({ subject: z.string(), at: z.string() })),
+    count: z.number().int().nonnegative(),
+  }),
+});
+export type OfferContents = z.infer<typeof OfferContents>;

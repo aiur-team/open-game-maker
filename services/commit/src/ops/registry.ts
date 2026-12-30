@@ -5,7 +5,7 @@ import { refused } from '../result.js';
 import type { CommitOp, CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { archiveGameRepository } from './archive-game-repository.js';
-import { bringOffer, dropOffer } from './bring-offer.js';
+import { bringOffer, dropOffer, readOffer } from './bring-offer.js';
 import { createBranch } from './create-branch.js';
 import { createGame } from './create-game.js';
 import { createGameRepository } from './create-game-repository.js';
@@ -35,6 +35,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await saveVersion(op, context);
       case 'bring_offer':
         return await bringOffer(op, context);
+      case 'read_offer':
+        return await readOffer(op, context);
       case 'drop_offer':
         return await dropOffer(op, context);
       case 'create_game':

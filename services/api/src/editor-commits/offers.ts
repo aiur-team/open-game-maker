@@ -24,7 +24,10 @@ export function offerDropper({ db, log }: Pick<AppDeps, 'db' | 'log'>, { commit,
         .execute({ kind: 'drop_offer', gameId, copyId, offer: offerBranch(id) })
         .then(reasonOf, (error: unknown) => (error as Error).message);
       if (reason === undefined) {
-        db.update(forkOffers).set({ offeredCommit: null, broughtAt: null }).where(eq(forkOffers.id, id)).run();
+        db.update(forkOffers)
+          .set({ offeredCommit: null, broughtAt: null, contents: null })
+          .where(eq(forkOffers.id, id))
+          .run();
         paused.worked(id);
         continue;
       }

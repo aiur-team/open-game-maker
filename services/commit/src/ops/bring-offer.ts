@@ -8,11 +8,13 @@ import type { OperationContext } from './context.js';
 import { distributeDesign } from './distribute-design.js';
 import { changedPaths, readGameFolder } from './game-folder.js';
 import { createCommit, createTree, type TreeEntry } from './git-data.js';
+import { offerContents } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf, tipOf } from './save-version.js';
 import { findCommit } from './stored-commit.js';
 
 type BringOffer = ExtractCommitOp<'bring_offer'>;
+type ReadOffer = ExtractCommitOp<'read_offer'>;
 type DropOffer = ExtractCommitOp<'drop_offer'>;
 type Repositories = { copy: GameRepository; original: GameRepository; carrier: OfferCarrier };
 
@@ -26,7 +28,7 @@ const nameOf = ({ owner, name }: GameRepository) => `${owner}/${name}`.toLowerCa
 
 /** Undefined when one of them has no repository of its own: then nothing of one can be brought into the other. */
 async function repositoriesOf(
-  op: BringOffer | DropOffer,
+  op: BringOffer | ReadOffer | DropOffer,
   context: OperationContext,
 ): Promise<Repositories | undefined> {
   const [original, copy] = [await context.repos.resolve(op.gameId), await context.repos.resolve(op.copyId)];
@@ -63,16 +65,24 @@ async function savedSince(request: GitHubRequest, copy: GameRepository, version:
   });
 }
 
-/** The commit that holds what is offered, on a branch of the copy that nothing changes afterwards. */
-async function commitOffer(op: BringOffer, context: OperationContext, copy: GameRepository) {
+/** Where the offer starts from, and what has to change there for it to hold all that is offered. */
+async function prepare(op: BringOffer | ReadOffer, context: OperationContext, copy: GameRepository) {
   const { request } = await context.app.forOwner(copy.owner);
-  const made = await tipOf(request, copy, op.offer);
-  if (made !== undefined) return made;
   if (op.from !== undefined && !(await findCommit(request, copy, op.from)))
     return refused('denylist', 'the repository lacks the offered version');
   const base = op.from ?? (await mainHead(request, copy));
   const files = await distributeDesign(request, copy, base, DesignDocSchema.parse(JSON.parse(op.design)));
   const saves = op.from === undefined ? [] : await savedSince(request, copy, base);
+  return { request, base, files, saves };
+}
+
+/** The commit that holds what is offered, on a branch of the copy that nothing changes afterwards. */
+async function commitOffer(op: BringOffer, context: OperationContext, copy: GameRepository) {
+  const made = await tipOf((await context.app.forOwner(copy.owner)).request, copy, op.offer);
+  if (made !== undefined) return made;
+  const prepared = await prepare(op, context, copy);
+  if (!('base' in prepared)) return prepared;
+  const { request, base, files, saves } = prepared;
   const checked = { kind: op.kind, gameId: op.copyId, repository: copy, sha: base, files, gamePath: copy.path };
   const verdict = await context.gate.evaluate(checked);
   if (!verdict.allowed) return { ok: false as const, verdict };
@@ -107,12 +117,29 @@ export async function bringOffer(op: BringOffer, context: OperationContext): Pro
   const { copy, original, carrier } = repositories;
   const sha = await commitOffer(op, context, copy);
   if (typeof sha !== 'string') return sha;
+  const ancestor = await carrier.ancestor({ ...copy, sha }, original);
+  if (ancestor === undefined) {
+    await removeBranch(context, copy, op.offer);
+    return unrelated;
+  }
   const stays = original.visibility === 'public' && copy.visibility !== 'public';
-  const answer: CommitResult = { ok: true, sha, ...(stays ? { stays: true as const } : {}) };
-  if (sha === op.waiting) return answer;
-  if (await carrier.bring(copy, original, op.offer, stays)) return answer;
-  await removeBranch(context, copy, op.offer);
-  return unrelated;
+  if (!stays && sha !== op.waiting) await carrier.bring(copy, original, op.offer);
+  const { request } = await context.app.forOwner(copy.owner);
+  const contents = await offerContents({ request, copy, ancestor, base: sha, files: [], saves: [] });
+  return { ok: true, sha, contents, ...(stays ? { stays } : {}) };
+}
+
+/** What an offer of this would hold, for its maker to see before sending it. */
+export async function readOffer(op: ReadOffer, context: OperationContext): Promise<CommitResult> {
+  const repositories = await repositoriesOf(op, context);
+  if (!repositories) return unrelated;
+  const { copy, original, carrier } = repositories;
+  const prepared = await prepare(op, context, copy);
+  if (!('base' in prepared)) return prepared;
+  const { base: sha } = prepared;
+  const ancestor = await carrier.ancestor({ ...copy, sha }, original);
+  if (ancestor === undefined) return unrelated;
+  return { ok: true, sha, contents: await offerContents({ ...prepared, copy, ancestor }) };
 }
 
 export async function dropOffer(op: DropOffer, context: OperationContext): Promise<CommitResult> {

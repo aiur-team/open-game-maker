@@ -1,23 +1,26 @@
-import { ROOT_GAME_PATH, type Branch } from '@ogm/contracts';
+import { ROOT_GAME_PATH, type Branch, type OfferContents } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import type { Actor } from '@ogm/policy';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { getBranch } from '../branches/service.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { offerBranch } from '../editor-commits/offers.js';
 import { reasonOf } from '../editor-commits/retry.js';
 import { versionCommitter } from '../editor-commits/versions.js';
 import { editorCommitter } from '../editor-commits/worker.js';
-import type { GameRow } from '../games/games.js';
+import { findVisibleGame, type GameRow } from '../games/games.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
 import { offersAsCommits } from './offer-switch.js';
+import { mayOfferChange } from './permissions.js';
 
 const { branches, forkOffers, uncommittedSaves } = schema;
 
-export type OfferCommit = Pick<typeof forkOffers.$inferSelect, 'offeredCommit' | 'broughtAt'>;
-const none: OfferCommit = { offeredCommit: null, broughtAt: null };
+export type OfferCommit = Pick<typeof forkOffers.$inferSelect, 'offeredCommit' | 'broughtAt' | 'contents'>;
+const none: OfferCommit = { offeredCommit: null, broughtAt: null, contents: null };
 
 const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== null && githubPath === ROOT_GAME_PATH;
 
@@ -49,6 +52,34 @@ async function commitSaves(deps: AppDeps, { commit }: ReleaseRuntime, copy: Game
   return version.gitSha;
 }
 
+/** What a copy offers now, as the commit service is asked for it. */
+async function offeredState(deps: AppDeps, runtime: ReleaseRuntime, copy: GameRow, original: GameRow, branch: Branch) {
+  const from = await commitSaves(deps, runtime, copy, branch);
+  const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id, branch.headRev);
+  const design = JSON.stringify(doc);
+  return { gameId: original.id, copyId: copy.id, design, ...(from === null ? {} : { from }) };
+}
+
+/** What an offer of this version would hold, for its maker to see first; null when git can't say. */
+export async function readOffer(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  input: { gameId: string; branchId: string; actor: Actor },
+): Promise<OfferContents | null> {
+  const copy = findVisibleGame(deps.db, input.gameId, input.actor);
+  if (!mayOfferChange(deps.db, copy, input.actor)) throw new ForkError('not_owner', 403);
+  if (copy.forkedFromGameId === null) throw new ForkError('not_a_fork', 409);
+  const original = findVisibleGame(deps.db, copy.forkedFromGameId, input.actor);
+  const branch = getBranch(deps.sqlite, copy.id, input.branchId);
+  if (!offersInGit(copy, original)) return null;
+  const offered = await offeredState(deps, runtime, copy, original, branch);
+  const result = await runtime.commit.execute({ kind: 'read_offer', ...offered });
+  if (result.ok) return result.contents ?? null;
+  if (result.unrelated) return null;
+  deps.log({ event: 'offer_read_failed', gameId: original.id, copyId: copy.id, reason: reasonOf(result) });
+  throw new ForkError('offer_not_committed', 409);
+}
+
 /** Makes the offer a commit of the copy and brings it to the original; nothing when git can't hold it. */
 export async function commitOffer(
   deps: AppDeps,
@@ -58,8 +89,7 @@ export async function commitOffer(
   const { offerId, copy, original, branch, fromRev, toRev } = offer;
   /* Git holds the version as it stands now, not an earlier state of it. */
   if (!offersInGit(copy, original) || toRev !== branch.headRev) return none;
-  const from = await commitSaves(deps, runtime, copy, branch);
-  const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id, toRev);
+  const offered = await offeredState(deps, runtime, copy, original, branch);
   const waiting = deps.db
     .select()
     .from(forkOffers)
@@ -74,11 +104,16 @@ export async function commitOffer(
     .get();
   const result = await runtime.commit.execute({
     kind: 'bring_offer',
-    ...{ gameId: original.id, copyId: copy.id, offer: offerBranch(offerId), design: JSON.stringify(doc) },
-    ...(from === null ? {} : { from }),
+    ...offered,
+    offer: offerBranch(offerId),
     ...(waiting ? { waiting: waiting.offeredCommit! } : {}),
   });
-  if (result.ok) return { offeredCommit: result.sha, broughtAt: result.stays ? null : runtime.now().toISOString() };
+  if (result.ok)
+    return {
+      offeredCommit: result.sha,
+      broughtAt: result.stays ? null : runtime.now().toISOString(),
+      contents: result.contents ? JSON.stringify(result.contents) : null,
+    };
   if (result.unrelated) return none;
   deps.log({ event: 'offer_commit_failed', gameId: original.id, copyId: copy.id, reason: reasonOf(result) });
   throw new ForkError('offer_not_committed', 409);

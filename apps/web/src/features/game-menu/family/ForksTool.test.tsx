@@ -1,3 +1,4 @@
+import type { OfferContents } from '@ogm/contracts/browser';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -56,6 +57,20 @@ const leftOut: NonNullable<Forks['offers'][number]['leftOut']> = {
   changes: [{ kind: 'scene', name: 'Harbour' }, { kind: 'assets' }],
   checked: true,
 };
+const contents: OfferContents = {
+  ...{ values: 3, assets: true },
+  saved: [
+    { kind: 'scene', name: 'Harbour', change: 'new' },
+    { kind: 'preset', name: 'Fast', change: 'deleted' },
+  ],
+  code: { files: ['src/main.ts'], count: 1 },
+  history: { commits: [{ subject: 'editor: save castle', at: '2026-12-22T10:00:00Z' }], count: 1 },
+};
+const send = async () => {
+  const button = await screen.findByRole('button', { name: 'Offer to Castle' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+};
 const estimate = {
   sizeClass: 'small',
   rangeUnits: [2, 4],
@@ -86,13 +101,16 @@ function setup(
   decline?: Promise<Response>,
   version: OfferableVersion = { id: 'b1', name: 'main', fromRev: 1, blocked: null },
   becomesPublic = false,
+  contents?: OfferContents,
 ) {
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/forks')) return forkResponse(response);
     if (url.endsWith('/budget/estimate')) return Response.json(typeof quote === 'function' ? quote() : quote);
     if (url.endsWith('/take') && take) return take;
     if (url.endsWith('/decline') && decline) return decline;
-    if (url.endsWith('/offerable')) return Response.json({ versions: [version], becomesPublic });
+    if (url.endsWith('/offerable'))
+      return Response.json({ versions: [version], becomesPublic, listed: contents !== undefined });
+    if (url.includes('/offerable/')) return Response.json({ contents });
     if (url.endsWith('/offers')) return Response.json({ ...data.offers[0], leftOut });
     return Response.json({});
   });
@@ -351,7 +369,7 @@ it('tells the owner when an offer could not be checked', async () => {
 it('names what an offer leaves out to the maker who sent it', async () => {
   setup({ ...data, canOffer: true, forkedFrom: { id: 'g0', title: 'Castle' }, forks: [], offers: [] });
   fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Not included: scene Harbour, asset choices');
+  expect(await screen.findByText(/Not included/)).toHaveTextContent('Not included: scene Harbour, asset choices');
 });
 
 const copy: Forks = { ...data, canOffer: true, forkedFrom: { id: 'g0', title: 'Castle' }, forks: [], offers: [] };
@@ -386,6 +404,43 @@ it('offers what was changed since the last build', async () => {
       expect.objectContaining({ body: JSON.stringify({ branchId: 'b1', fromRev: 4 }) }),
     ),
   );
+});
+
+const listed = () => screen.getAllByRole('listitem').map((item) => item.textContent);
+
+it('shows a copy’s maker what goes along before anything is sent', async () => {
+  const { fetcher } = setup(copy, undefined, undefined, undefined, undefined, false, contents);
+  fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
+  expect(await screen.findByText('Code: 1 file')).toBeVisible();
+  expect(listed()).toEqual(expect.arrayContaining(['3 settings', 'Scene Harbour new', 'Preset Fast deleted']));
+  expect(listed()).toEqual(expect.arrayContaining(['Asset choices', 'src/main.ts', 'Dec 22 · editor: save castle']));
+  expect(screen.getByText('1 save goes along')).toBeVisible();
+  expect(screen.queryByText(/runs .* code in your game/)).toBeNull();
+  const sent = [expect.stringMatching(/\/offers$/), expect.anything()] as const;
+  expect(fetcher).not.toHaveBeenCalledWith(...sent);
+  await send();
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith(...sent));
+});
+
+it('names code as code to the owner before taking an offer', async () => {
+  setup({ ...data, offers: [{ ...data.offers[0]!, contents }] });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByText('Code: 1 file')).toBeVisible();
+  expect(listed()).toContain('src/main.ts');
+  expect(screen.getByText(/^Taking the offer runs .+’s code in your game\.$/)).toBeVisible();
+  cleanup();
+  setup({ ...data, offers: [{ ...data.offers[0]!, contents: { ...contents, code: { files: [], count: 0 } } }] });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.queryByText(/code in your game/)).toBeNull();
+});
+
+it('lets the owner read and decline, not take, an offer whose maker lost access', async () => {
+  setup({ ...data, offers: [{ ...data.offers[0]!, contents, senderLostAccess: true }] });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByText(/no longer has access to this copy/)).toBeVisible();
+  expect(screen.getByText('Code: 1 file')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Review offer' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Decline / })).toBeEnabled();
 });
 
 it('does not tell the maker of a copy that there are no forks', async () => {

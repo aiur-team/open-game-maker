@@ -59,8 +59,8 @@ export async function planOffer(deps: AppDeps, original: GameRow, range: Offered
   }
 }
 
-/** What a maker is told before sending: the versions with changes, and whether taking one lets everyone read it. */
-export type Offerable = { versions: OfferableVersion[]; becomesPublic: boolean };
+/** What a maker is told before sending: the versions with changes, whether taking one lets everyone read it, and whether git can list what is in one. */
+export type Offerable = { versions: OfferableVersion[]; becomesPublic: boolean; listed: boolean };
 export type OfferableVersion = {
   id: string;
   name: string;
@@ -110,5 +110,5 @@ export async function offerableVersions(deps: AppDeps, gameId: string, actor: Ac
       return { ...version, blocked: error.code === 'offer_build_missing' ? 'no_build' : 'unsupported' } as const;
     }
   });
-  return { versions: await Promise.all(offered), becomesPublic: becomesPublic(copy, original) };
+  return { versions: await Promise.all(offered), becomesPublic: becomesPublic(copy, original), listed: inGit };
 }

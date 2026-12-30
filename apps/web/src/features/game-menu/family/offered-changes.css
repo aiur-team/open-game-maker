@@ -1,0 +1,18 @@
+.offered-changes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.offered-changes small {
+  color: var(--muted);
+}
+.offered-changes .fd-feature ul {
+  padding: 0 0 12px;
+}
+.offered-changes .fd-feature svg {
+  width: 18px;
+  height: 18px;
+}

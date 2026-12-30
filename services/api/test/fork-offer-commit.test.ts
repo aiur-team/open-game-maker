@@ -1,4 +1,4 @@
-import type { CommitOp, CommitResult, DesignDoc } from '@ogm/contracts';
+import type { CommitOp, CommitResult, DesignDoc, OfferContents } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -8,12 +8,17 @@ import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { offerDropper } from '../src/editor-commits/offers.js';
 import { awaitCommit } from '../src/editor-commits/waiting.js';
 import { offersAsCommits } from '../src/forks/offer-switch.js';
-import { forker, offeredWorld } from './forks-offer-fixtures.js';
+import { forker, offeredWorld, viewer } from './forks-offer-fixtures.js';
 import { asUser } from './helpers.js';
 import { ids, now } from './release-fixtures.js';
 
 type BringOffer = Extract<CommitOp, { kind: 'bring_offer' }>;
 const OFFERED = 'e'.repeat(40);
+const contents: OfferContents = {
+  ...{ values: 1, assets: false, saved: [{ kind: 'scene', name: 'Well', change: 'new' }] },
+  code: { files: ['src/main.js'], count: 1 },
+  history: { commits: [{ subject: 'editor: save spooky', at: now }], count: 1 },
+};
 const refusal: CommitResult = { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'no' }] } };
 
 beforeEach(() => {
@@ -148,6 +153,26 @@ it('keeps today’s way for a copy that git can’t compare with its original', 
   open.set(open.forkId, { repoVisibility: 'public' });
   expect((await open.offer()).status).toBe(201);
   expect(open.brought()).toEqual([]);
+});
+
+it('says to the maker before sending, and to the owner, what is in the offer', async () => {
+  const { app, deps, forkId, answers, offer, offersOf, decide, rows, brought } = await ownRepositories();
+  answers.read_offer = { ok: true, sha: OFFERED, contents };
+  answers.bring_offer = { ok: true, sha: OFFERED, contents };
+  const read = (userId: string) => app.request(`/api/v1/games/${forkId}/offerable/main`, { headers: asUser(userId) });
+  expect(await (await read(forker.userId)).json()).toEqual({ contents });
+  expect((await read(viewer.userId)).status).not.toBe(200);
+  expect([rows(), brought()]).toEqual([[], []]);
+
+  const { id } = (await (await offer()).json()) as { id: string };
+  expect(await offersOf(ids.user)).toMatchObject([{ id, contents, leftOut: { changes: [], checked: true } }]);
+  expect((await offersOf(ids.user))[0]).not.toHaveProperty('senderLostAccess');
+
+  /* Its maker lost the copy since then. */
+  deps.db.update(schema.games).set({ ownerId: viewer.userId }).where(eq(schema.games.id, forkId)).run();
+  expect(await offersOf(ids.user)).toMatchObject([{ id, contents, senderLostAccess: true }]);
+  expect((await decide(id, 'take')).status).toBe(409);
+  expect((await decide(id, 'decline')).status).toBe(200);
 });
 
 it('takes a declined offer out of the repositories, and tries until that works', async () => {

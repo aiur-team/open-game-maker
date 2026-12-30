@@ -80,6 +80,7 @@ it('upgrades a database already on the test flag and preserves offers and QA tag
         left_out: null,
         offered_commit: null,
         brought_at: null,
+        contents: null,
       })),
     );
     expect(sqlite.prepare("SELECT test FROM games WHERE id = 'original'").pluck().get()).toBe(1);

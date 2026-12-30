@@ -1,3 +1,5 @@
+import type { OfferContents } from '@ogm/contracts/browser';
+
 export type ForkOffer = {
   id: string;
   title: string;
@@ -9,6 +11,8 @@ export type ForkOffer = {
   baseVersion?: string | null;
   /** The copy's changes this offer doesn't carry; older API deployments leave it out. */
   leftOut?: LeftOut;
+  contents?: OfferContents;
+  senderLostAccess?: true;
 };
 type LeftOut = {
   changes: Array<{ kind: 'scene' | 'preset' | 'fight'; name: string } | { kind: 'assets' | 'earlier' }>;

@@ -14,6 +14,7 @@ import { RightsCheckUnavailable } from '../releases/rights.js';
 import { BranchNotFound } from '../design/store.js';
 import { CapActive } from '../branches/service.js';
 import { MergeBuildMissing } from '../branches/merge.js';
+import { readOffer } from './offer-commit.js';
 import { offerableVersions } from './offer-range.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
@@ -73,6 +74,21 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     try {
       return c.json(await offerableVersions(c.get('deps'), c.req.param('gameId'), actorFromPrincipal(principal)));
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .get('/games/:gameId/offerable/:branchId', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    try {
+      const contents = await readOffer(deps, releaseRuntimeFor(deps), {
+        gameId: c.req.param('gameId'),
+        branchId: c.req.param('branchId'),
+        actor: actorFromPrincipal(principal),
+      });
+      return c.json({ contents });
     } catch (error) {
       return errorResponse(c, error);
     }

@@ -463,6 +463,37 @@
       "properties": {
         "kind": {
           "type": "string",
+          "const": "read_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
           "const": "drop_offer"
         },
         "gameId": {

@@ -121,7 +121,9 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
     queryFn: () =>
-      api<{ versions: OfferableVersion[]; becomesPublic?: boolean }>(`/games/${encodeURIComponent(gameId)}/offerable`),
+      api<{ versions: OfferableVersion[]; becomesPublic?: boolean; listed?: boolean }>(
+        `/games/${encodeURIComponent(gameId)}/offerable`,
+      ),
     enabled: Boolean(userId && accessScope) && !player && data?.canOffer === true && viewAs !== 'player',
     staleTime: 0,
     refetchOnMount: 'always',
@@ -239,6 +241,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
           original={selectedFork ? undefined : data?.forkedFrom?.title}
           versions={offerable}
           becomesPublic={versions.data?.becomesPublic === true}
+          listed={versions.data?.listed === true}
         />
         {data?.forkRefusal && !selectedFork ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>

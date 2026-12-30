@@ -1,24 +1,30 @@
-import { useMutation } from '@tanstack/react-query';
+import type { OfferContents } from '@ogm/contracts/browser';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { GlassMenuItem } from '../../../components/glass';
+import { GlassButton, GlassMenuItem } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api, ApiError, refusal } from '../../../lib/api/client';
+import { OfferedChanges } from './OfferedChanges';
 import { blockedText, leftOutText, type ForkOffer, type OfferableVersion } from './forks-types';
 
-function offerErrorText(error: Error): string {
+function offerErrorText(error: Error, otherwise: string): string {
   if (error instanceof ApiError && error.status === 422) return 'This uses assets the original’s players can’t have';
   if (refusal(error, 'offer_saves_waiting'))
     return 'Your last changes are still being saved. Try again in a few minutes.';
-  return 'Couldn’t offer this change';
+  return otherwise;
 }
 
-/** A copy's versions with changes, each offered back to the original with a tap. It keeps what was sent while hidden. */
+const nameOf = ({ name, fromRev, blocked }: OfferableVersion) =>
+  name !== 'main' ? name : fromRev > 1 && !blocked ? 'My changes since the last build' : 'All my changes';
+
+/** A copy's versions with changes: a tap shows what is in one, and there it is sent. It keeps what was sent while hidden. */
 export function OfferBack({
   gameId,
   original,
   versions,
   becomesPublic,
+  listed,
 }: {
   gameId: string;
   /** The original's title; nothing shows without it. */
@@ -26,12 +32,34 @@ export function OfferBack({
   versions: OfferableVersion[];
   /** Everyone can read the original's files, and not this copy's. */
   becomesPublic: boolean;
+  /** A tap on a version first shows what is in it; without this it sends at once. */
+  listed: boolean;
 }) {
   const offer = useMutation({
     mutationFn: ({ id: branchId, fromRev }: OfferableVersion) =>
       api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId, fromRev } }),
   });
   const [offered, setOffered] = useState<ReadonlyMap<string, ForkOffer>>(new Map());
+  const [open, setOpen] = useState<string>();
+  const chosen = versions.find(({ id, blocked }) => id === open && blocked === null);
+  const contents = useQuery({
+    queryKey: ['game', gameId, 'offerable-versions', 'contents', open],
+    queryFn: () =>
+      api<{ contents: OfferContents | null }>(
+        `/games/${encodeURIComponent(gameId)}/offerable/${encodeURIComponent(open!)}`,
+      ),
+    enabled: chosen !== undefined && original !== undefined,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const send = (version: OfferableVersion) =>
+    offer.mutate(version, {
+      onSuccess: (made) => {
+        setOffered((current) => new Map([...current, [version.id, made]]));
+        setOpen(undefined);
+      },
+    });
   if (original === undefined) return null;
   return (
     <>
@@ -42,30 +70,41 @@ export function OfferBack({
               key={version.id}
               className="mf-act"
               disabled={offer.isPending || offered.has(version.id) || version.blocked !== null}
+              aria-expanded={
+                listed && version.blocked === null && !offered.has(version.id) ? version.id === open : undefined
+              }
               onClick={() =>
-                offer.mutate(version, {
-                  onSuccess: (made) => setOffered((current) => new Map([...current, [version.id, made]])),
-                })
+                listed ? setOpen((current) => (current === version.id ? undefined : version.id)) : send(version)
               }
             >
-              <Icon name="send" />
+              {listed ? null : <Icon name="send" />}
               <span className="mf-grow">
-                {version.name !== 'main'
-                  ? version.name
-                  : version.fromRev > 1 && !version.blocked
-                    ? 'My changes since the last build'
-                    : 'All my changes'}
-                <small className="mf-sub">
-                  {offered.has(version.id)
-                    ? 'Offered'
-                    : version.blocked
-                      ? 'Can’t be offered yet'
-                      : `Offer to ${original}`}
-                </small>
+                {nameOf(version)}
+                {listed && !offered.has(version.id) && !version.blocked ? null : (
+                  <small className="mf-sub">
+                    {offered.has(version.id)
+                      ? 'Offered'
+                      : version.blocked
+                        ? 'Can’t be offered yet'
+                        : `Offer to ${original}`}
+                  </small>
+                )}
               </span>
+              {listed ? <Icon name={version.id === open ? 'caretDown' : 'caretRight'} /> : null}
             </GlassMenuItem>
           ))}
         </div>
+      ) : null}
+      {chosen ? (
+        <section className="mf-offer" aria-label={nameOf(chosen)}>
+          {contents.isPending ? <p role="status">Looking at your changes…</p> : null}
+          {contents.isError ? <p role="alert">{offerErrorText(contents.error, 'Couldn’t read your changes')}</p> : null}
+          {contents.data?.contents ? <OfferedChanges contents={contents.data.contents} /> : null}
+          <GlassButton tone="go" block disabled={offer.isPending || !contents.isSuccess} onClick={() => send(chosen)}>
+            <Icon name="send" />
+            Offer to {original}
+          </GlassButton>
+        </section>
       ) : null}
       {becomesPublic && versions.some(({ blocked }) => blocked === null) ? (
         <p className="mf-note">Everyone can read the files of {original}, so also your change once it is taken.</p>
@@ -80,7 +119,7 @@ export function OfferBack({
           </p>
         ) : null;
       })}
-      {offer.isError ? <p role="alert">{offerErrorText(offer.error)}</p> : null}
+      {offer.isError ? <p role="alert">{offerErrorText(offer.error, 'Couldn’t offer this change')}</p> : null}
     </>
   );
 }

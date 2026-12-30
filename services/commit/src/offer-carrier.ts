@@ -6,11 +6,10 @@ import { join } from 'node:path';
 import { git, repositoryUrl, type GitAccess, type Place } from './copy-history.js';
 
 export type OfferCarrier = {
-  /**
-   * Brings a branch of the copy with its history into the original's repository, unless it only looks. False when the
-   * two share no history: then nothing is brought.
-   */
-  bring(copy: Place, original: Place, branch: string, onlyLook: boolean): Promise<boolean>;
+  /** The last commit that the original's `main` and a commit of the copy share; undefined when there is none. */
+  ancestor(copy: Place & { sha: string }, original: Place): Promise<string | undefined>;
+  /** Brings a branch of the copy with its history into the original's repository. */
+  bring(copy: Place, original: Place, branch: string): Promise<void>;
   drop(original: Place, branch: string): Promise<void>;
 };
 
@@ -31,21 +30,26 @@ export function offerCarrier(options: GitAccess): OfferCarrier {
       await rm(directory, { recursive: true, force: true });
     }
   }
+  const fetch = ['fetch', '--quiet', '--no-tags'];
   return {
-    bring: (copy, original, branch, onlyLook) =>
+    ancestor: (copy, original) =>
       inRepository(async (directory) => {
-        const token = await options.token(original.owner);
-        const fetch = ['fetch', '--quiet', '--no-tags'];
-        await git(directory, token, [...fetch, url(original), 'refs/heads/main:refs/heads/main']);
+        const ours = 'refs/heads/main';
+        await git(directory, await options.token(original.owner), [...fetch, url(original), `${ours}:${ours}`]);
+        await git(directory, await options.token(copy.owner), [...fetch, url(copy), copy.sha]);
+        const roots = async (commit: string) =>
+          (await git(directory, '', ['rev-list', '--max-parents=0', commit])).split('\n');
+        const shared = await roots(ours);
+        /* `merge-base` fails without a word when there is none, as it does when git itself goes wrong. */
+        if (!(await roots(copy.sha)).some((root) => shared.includes(root))) return undefined;
+        return git(directory, '', ['merge-base', ours, copy.sha]);
+      }),
+    bring: (copy, original, branch) =>
+      inRepository(async (directory) => {
         const source = `refs/heads/${branch}`;
         await git(directory, await options.token(copy.owner), [...fetch, url(copy), `${source}:${source}`]);
-        /* `merge-base` fails without a word when there is none. */
-        const roots = async (ref: string) =>
-          (await git(directory, '', ['rev-list', '--max-parents=0', ref])).split('\n');
-        const ours = await roots('refs/heads/main');
-        if (!(await roots(source)).some((root) => ours.includes(root))) return false;
-        if (!onlyLook) await git(directory, token, ['push', '--quiet', url(original), `${source}:${offerRef(branch)}`]);
-        return true;
+        const push = ['push', '--quiet', url(original), `${source}:${offerRef(branch)}`];
+        await git(directory, await options.token(original.owner), push);
       }),
     drop: (original, branch) =>
       inRepository(async (directory) => {

@@ -49,6 +49,7 @@ it.each([false, true])('renames offers and preserves existing foreign key violat
         left_out: null,
         offered_commit: null,
         brought_at: null,
+        contents: null,
       })),
     );
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'variant_offers%'").all()).toEqual([]);

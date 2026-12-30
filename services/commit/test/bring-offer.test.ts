@@ -21,7 +21,7 @@ const WELL = 'scenes/well.scene.json';
 function world({ related = true } = {}) {
   const fixture = changeFixture();
   const { own: original, shared: copy, games } = fixture;
-  original.commit({ 'design/design.json': text(9), [WELL]: '{"rev":1}\n' });
+  original.commit({ 'design/design.json': text(9), [WELL]: '{"rev":1}\n', 'saves/slot.json': '{}\n' });
   games.g_copy = { owner: 'studio', name: 'games', visibility: 'private', path: '', slug: 'copy' };
   if (related) {
     copy.git(['fetch', '-q', original.directory, 'main']);
@@ -118,6 +118,47 @@ it('refuses a copy with another history or without a repository of its own, and 
   expect(other.refs(other.original.directory)).toEqual(['refs/heads/main']);
   expect(other.refs(other.copy.directory)).toEqual(['refs/heads/main']);
   expect(await other.bring(4, { copyId: 'g_lantern' })).toMatchObject({ ok: false, unrelated: true });
+});
+
+it('says what is in an offer, and writes nothing when only asked', async () => {
+  const { original, copy, run, brought, bring, refs } = world();
+  copy.commit({ 'saves/slot.json': null, 'scenes/old.scene.json': '{"rev":1}\n' });
+  const settings = { name: 'Old well', fields: {}, inPool: false };
+  copy.commit({ [WELL]: '{"rev":2}\n', 'scenes/well.settings.json': JSON.stringify(settings) });
+  copy.commit({ 'editor/presets/p1.json': JSON.stringify({ label: 'Fast', body: {} }), 'scenes/old.scene.json': null });
+  copy.commit({
+    'src/main.js': 'two\n',
+    '.github/workflows/new.yml': 'on: push\n',
+    'assets.allow.json': '{"version":1,"assets":[]}\n',
+  });
+  const before = [refs(original.directory), refs(copy.directory)];
+  const names = { gameId: 'g_harbour', copyId: 'g_copy' };
+  const read = (gravity: number) => run({ kind: 'read_offer', ...names, design: JSON.stringify(design(gravity)) });
+  const contents = {
+    ...{ values: 1, assets: true },
+    saved: [
+      { kind: 'preset', name: 'Fast', change: 'new' },
+      { kind: 'scene', name: 'Old well', change: 'changed' },
+    ],
+    code: { files: ['.github/workflows/new.yml', 'src/main.js'], count: 2 },
+  };
+  expect(await read(4)).toMatchObject({ ok: true, contents: { ...contents, history: { count: 4 } } });
+  expect(await read(9)).toMatchObject({ contents: { values: 0 } });
+  expect([refs(original.directory), refs(copy.directory)]).toEqual(before);
+
+  const sent = await bring(4);
+  expect(sent).toMatchObject({ ok: true, contents: { ...contents, history: { count: 5 } } });
+  /* Once the original has taken it, the next offer holds only what came after it. */
+  original.git(['update-ref', 'refs/heads/main', await brought(4)]);
+  original.git(['reset', '-q', '--hard']);
+  copy.git(['reset', '-q', '--hard', OFFER]);
+  copy.commit({ 'editor/fights/f1.json': JSON.stringify({ label: 'Boss', body: {} }) });
+  expect(await read(4)).toMatchObject({
+    contents: {
+      ...{ values: 0, assets: false, code: { count: 0 }, history: { count: 1 } },
+      saved: [{ kind: 'fight', name: 'Boss', change: 'new' }],
+    },
+  });
 });
 
 it('takes a declined offer out of both repositories, also when it is gone already', async () => {

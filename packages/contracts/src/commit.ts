@@ -9,6 +9,7 @@ import {
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
 import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
+import { OfferContents } from './offer-contents.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
@@ -139,6 +140,16 @@ export const CommitOp = z.discriminatedUnion('kind', [
       design: z.string(),
       // An offer of the same version that still waits: its commit is answered when it holds the same.
       waiting: Sha.optional(),
+    })
+    .strict(),
+  // Says what a `bring_offer` would bring, and writes nothing.
+  z
+    .object({
+      kind: z.literal('read_offer'),
+      gameId: Identifier,
+      copyId: Identifier,
+      from: Sha.optional(),
+      design: z.string(),
     })
     .strict(),
   // Takes an offer out of both repositories again.
@@ -282,6 +293,8 @@ export const CommitResult = z.discriminatedUnion('ok', [
       saves: z.array(EditorSaveFile).optional(),
       // Set for a `bring_offer` that stays with the copy until it is taken: everyone can read the original's repository.
       stays: z.literal(true).optional(),
+      // What is in the offer of a `bring_offer` or a `read_offer`.
+      contents: OfferContents.optional(),
     })
     .strict(),
   // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.

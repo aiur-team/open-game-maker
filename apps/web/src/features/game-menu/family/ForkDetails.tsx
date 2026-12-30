@@ -7,6 +7,7 @@ import { GlassButton, GlassComposerCost, GlassMenuItem, GlassOrb, GlassStatus } 
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { estimateQuote } from '../../build-chat/useEditComposerEstimate';
+import { OfferedChanges } from './OfferedChanges';
 import { leftOutText, STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
 
 export function ForkDetails({
@@ -143,9 +144,10 @@ export function ForkDetails({
               <p>{feature.description ?? 'No further details recorded.'}</p>
             </details>
           ))
-        ) : (
+        ) : canManage && offer?.contents ? null : (
           <p className="sub">No feature summaries available.</p>
         )}
+        {canManage && offer?.contents ? <OfferedChanges contents={offer.contents} from={fork.creatorName} /> : null}
         {leftOut ? <p className="sub">{leftOut}</p> : null}
       </section>
       <div className="fd-actions">
@@ -206,7 +208,18 @@ export function ForkDetails({
               <GlassButton tone="go" className="btn" block disabled aria-describedby={stagingId}>
                 Merge into main
               </GlassButton>
-              <GlassButton className="btn" block disabled={declining} onClick={() => onReview(offer.id)}>
+              {offer.senderLostAccess ? (
+                <p className="sub">
+                  {fork.creatorName} no longer has access to this copy. You can read and decline the offer, but not take
+                  it.
+                </p>
+              ) : null}
+              <GlassButton
+                className="btn"
+                block
+                disabled={declining || offer.senderLostAccess}
+                onClick={() => onReview(offer.id)}
+              >
                 Review offer
               </GlassButton>
               <GlassOrb

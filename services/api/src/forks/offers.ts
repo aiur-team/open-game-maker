@@ -1,4 +1,4 @@
-import type { MergePlan, Release } from '@ogm/contracts';
+import { OfferContents, type MergePlan, type Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 import { and, desc, eq, isNull } from 'drizzle-orm';
@@ -37,6 +37,10 @@ export type ForkOffer = {
   features: Array<{ text: string; version: string }>;
   estimateSummary: string | null;
   leftOut: LeftOut;
+  /** What is in it; absent for one that is only a range of design changes. */
+  contents?: OfferContents;
+  /** Set when who sent it lost access to the copy since then: it can be read and declined, and not taken. */
+  senderLostAccess?: true;
 };
 
 const BRANCH_NAME_MAX = 60;
@@ -163,6 +167,8 @@ function offerViews(deps: AppDeps, rows: OfferRow[], actor: Actor): ForkOffer[] 
       creatorName: names.get(row.sourceGameId) ?? 'Player',
       status: row.status,
       leftOut: parseLeftOut(row.leftOut),
+      ...(row.contents === null ? {} : { contents: OfferContents.parse(JSON.parse(row.contents)) }),
+      ...(userHasOwnerRights(deps.db, source, row.offeredBy) ? {} : { senderLostAccess: true as const }),
       ...offerFacts(deps, row, source, actor, cache),
     };
   });
@@ -250,7 +256,7 @@ export async function offerChange(
           ),
         )
         .get();
-      const leftOut = leftOutOf(deps.db, copy, assetsChanged, fromRev > 1 || (branch.forkPoint?.parentRev ?? 0) > 0);
+      const leftOut = leftOutOf(deps.db, copy, assetsChanged, { ...inGit, branch, fromRev });
       if (existing) {
         deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
         return { ...existing, leftOut };

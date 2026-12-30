@@ -42,6 +42,8 @@ export const forkOffers = sqliteTable(
     offeredCommit: text('offered_commit'),
     /** Since when the original's repository has that commit; null while it stays with the copy. */
     broughtAt: text('brought_at'),
+    /** JSON: what is in that commit, as it was when the offer was made. */
+    contents: text('contents'),
   },
   (table) => [
     index('fork_offers_target_game_index').on(table.targetGameId, table.status),
