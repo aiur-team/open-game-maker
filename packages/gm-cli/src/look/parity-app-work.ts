@@ -221,6 +221,11 @@ export const WORK_FIXTURES: Record<string, AppFixture> = {
     get: review,
     async arrive(page) {
       await page.getByRole('button', { name: 'B, thumbs up' }).click(timeout);
+      /* The board tints its one sample picture for each answer. */
+      await page.addStyleTag({
+        content: `.rv .cell:nth-child(1) img { filter: sepia(0.3) saturate(1.25); }
+          .rv .cell:nth-child(2) img { filter: hue-rotate(15deg) brightness(0.8) saturate(0.9); }`,
+      });
       await rest(page);
     },
   },

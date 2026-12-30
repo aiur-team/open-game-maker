@@ -2,6 +2,7 @@ import { HOST_BUTTONS, MAX_PLAYERS, type ActionValue, type HostButton, type Menu
 
 import type { StandardPad } from './input-profile.js';
 import { GamepadActivity } from './gamepad-activity.js';
+import { PadReader, padReader } from './pad-reader.js';
 import { readGamepadBinding, readMenuPad } from './gamepad-read.js';
 import {
   browserGamepads,
@@ -82,8 +83,7 @@ export class GamepadPoller {
   private readonly captureGroup: CaptureGroup;
   private readonly ownerDocument: Document | undefined;
   private readonly getGamepads: () => readonly (StandardPad | null)[];
-  private readonly raf: (callback: FrameRequestCallback) => number;
-  private readonly cancelRaf: (handle: number) => void;
+  private readonly reader: PadReader;
   private readonly now: () => number;
   private mapping: ExternalGamepadMapping = {};
   private mappedBindings = new Set<GamepadBinding>();
@@ -96,7 +96,7 @@ export class GamepadPoller {
   private mode: 'play' | 'edit' = 'play';
   private continuous = false;
   private appHasPad: boolean;
-  private rafHandle: number | undefined;
+  private stopReading: (() => void) | undefined;
 
   constructor(private readonly options: GamepadPollerOptions = {}) {
     const document = options.document ?? globalThis.document;
@@ -106,8 +106,9 @@ export class GamepadPoller {
     if (document) documentCaptures.set(document, this.captureGroup);
     const view = document?.defaultView ?? globalThis.window;
     this.getGamepads = options.getGamepads ?? (() => browserGamepads(view));
-    this.raf = options.raf ?? view.requestAnimationFrame.bind(view);
-    this.cancelRaf = options.cancelRaf ?? view.cancelAnimationFrame.bind(view);
+    const { getGamepads, raf, cancelRaf } = options;
+    this.reader =
+      getGamepads || raf || cancelRaf ? new PadReader(view, { getGamepads, raf, cancelRaf }) : padReader(view);
     this.now = options.now ?? (() => performance.now());
   }
 
@@ -306,14 +307,9 @@ export class GamepadPoller {
   }
 
   start(): void {
-    if (this.rafHandle !== undefined) return;
+    if (this.stopReading) return;
     this.captureGroup.pollers.add(this);
-    const loop = () => {
-      const current = this.rafHandle;
-      this.poll();
-      if (current !== undefined && this.rafHandle === current) this.rafHandle = this.raf(loop);
-    };
-    this.rafHandle = this.raf(loop);
+    this.stopReading = this.reader.subscribe((pads) => this.poll(this.now(), pads));
     this.ownerDocument?.addEventListener('visibilitychange', this.rescanVisible);
     this.ownerDocument?.addEventListener('resume', this.rescanVisible);
     this.ownerDocument?.defaultView?.addEventListener('pageshow', this.onPageShow);
@@ -323,9 +319,9 @@ export class GamepadPoller {
     this.captureGroup.pollers.delete(this);
     const capture = this.captureGroup.capture;
     if (capture?.poller === this) this.releaseCapture(capture);
-    if (this.rafHandle === undefined) return;
-    this.cancelRaf(this.rafHandle);
-    this.rafHandle = undefined;
+    if (!this.stopReading) return;
+    this.stopReading();
+    this.stopReading = undefined;
     this.ownerDocument?.removeEventListener('visibilitychange', this.rescanVisible);
     this.ownerDocument?.removeEventListener('resume', this.rescanVisible);
     this.ownerDocument?.defaultView?.removeEventListener('pageshow', this.onPageShow);
@@ -339,9 +335,8 @@ export class GamepadPoller {
     if (event.persisted) this.rescanVisible();
   };
 
-  poll(at = this.now()): void {
+  poll(at = this.now(), pads: readonly (StandardPad | null)[] = Array.from(this.getGamepads())): void {
     const capture = this.captureGroup.capture;
-    const pads = Array.from(this.getGamepads());
     const freshActivity = this.options.onActivity ? this.activity.sample(pads, this.analogButtonIndices) : undefined;
     const sampledAt = performance.timeOrigin + at;
     const connected = new Map(pads.flatMap((pad) => (pad?.connected ? [[pad.index, pad.id] as const] : [])));
