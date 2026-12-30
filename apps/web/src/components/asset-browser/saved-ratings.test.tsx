@@ -405,8 +405,8 @@ describe.each(ways)('%s', (_, onAttach) => {
     onSave = async ({ ids }) =>
       ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
     open(onAttach);
-    await press('Select Knight 1, thumbs down, has a note');
-    await press('Select Knight 2, thumbs up');
+    await press(/^Select Knight 1/);
+    await press(/^Select Knight 2/);
     fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
     fireEvent.click(bar('Apply to the selection'));
     await sendIfItWaits(onAttach);

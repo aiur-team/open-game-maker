@@ -4,7 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
 import { attachmentType, inlineTextAttachment, uploadChatAttachment, type UploadAttachment } from './attachments';
-import { optimisticMessage, postConfirmed, uploadDraftAttachments } from './composer-send';
+import { optimisticMessage, postConfirmed, postShown, uploadDraftAttachments } from './composer-send';
 import { readChatAssets, removeChatAssets, withChatAssetIds, type ChatAsset } from './asset-draft';
 import { bindComposerAttachments } from './composer-attachments';
 import type { ComposerAssetGame } from './ComposerAssetDrawer';
@@ -14,7 +14,6 @@ import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voi
 import { VoiceLive } from './VoiceLive';
 import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
-import { ApiError } from '../../lib/api/client';
 import { composerGameVoice } from './composer-game-voice';
 import { composerDictationStart, watchTypedOver } from './composer-dictation';
 import { bindLiveEvents } from './composer-live-events';
@@ -564,34 +563,18 @@ export function AiurComposer({
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
       const uploaded = await uploadDraftAttachments(target, attachments, uploadAttachment, uploadedFiles.current);
       if (message || uploaded.length) {
-        const wasSpoken = spoken.current && Boolean(text.trim());
-        const optimistic =
-          opening ??
-          optimisticMessage(
-            target,
-            message,
-            attachments.map(({ file }) => file as File),
-            wasSpoken,
-          );
-        if (!opening) onOptimistic?.(optimistic);
-        try {
-          const ids = uploaded.length ? uploaded.map(({ id }) => id) : undefined;
-          const posted = await (wasSpoken ? postText(target, message, ids, true) : postText(target, message, ids));
-          if (posted && typeof posted === 'object' && 'id' in posted) {
-            onFailed?.(optimistic.id);
-            onPosted?.(posted as Parameters<NonNullable<Props['onPosted']>>[0]);
-          }
-        } catch (error) {
-          // A refused attachment id cannot be posted again. Keep the cached uploads for transient failures.
-          if (
-            error instanceof ApiError &&
-            error.status === 422 &&
-            (error.body as { error?: unknown } | null)?.error === 'attachment_not_found'
-          )
-            for (const attachment of attachments) uploadedFiles.current.delete(attachment);
-          onFailed?.(optimistic.id);
-          throw error;
-        }
+        await postShown(postText, {
+          target,
+          message,
+          opening,
+          attachments,
+          uploaded,
+          uploadedFiles: uploadedFiles.current,
+          spoken: spoken.current && Boolean(text.trim()),
+          onOptimistic,
+          onFailed,
+          onPosted,
+        });
       }
       removeChatAssets(assetsKey, taggedAssets);
       pendingAdmission.current = undefined;

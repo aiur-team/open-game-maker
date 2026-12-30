@@ -627,12 +627,6 @@
 .asset-browser-album .asset-browser-track-wave {
   height: 22px;
 }
-.asset-browser-album .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-player img {
-  opacity: 0.5;
-}
-.asset-browser-album .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-name {
-  color: var(--ogm-ink-muted);
-}
 
 @container (min-width: 650px) {
   .asset-browser-game ~ .catalogue-search {

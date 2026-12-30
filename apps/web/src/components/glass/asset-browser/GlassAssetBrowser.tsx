@@ -15,6 +15,7 @@ import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
@@ -78,12 +79,7 @@ export function GlassAssetBrowser({
   const [bulkOn, setBulkOn] = useState(startInBulk);
   // Something that is selected, such as by an earlier visit, must show where it is.
   const bulk = bulkOn || selected.length > 0;
-  // Names and buttons that arrive after the path leave its row less room, so its end is shown again then.
-  const trail = [...breadcrumbs.map(({ label }) => label), !!(packs || siblings), !!sort].join('/');
-  useLayoutEffect(() => {
-    const nav = crumbRef.current;
-    if (nav) nav.scrollLeft = nav.scrollWidth;
-  }, [pathKey, trail]);
+  usePathEnd(crumbRef, breadcrumbs, packs || siblings, sort);
   useLayoutEffect(() => {
     if (focusBreadcrumb.current) crumbRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     focusBreadcrumb.current = false;

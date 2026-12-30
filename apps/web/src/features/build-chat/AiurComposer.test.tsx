@@ -682,9 +682,7 @@ it.each([true, false])('allows complete re-dictation when it replaces the interr
     expect(await sending).toBe(replace);
   });
 
-  if (replace)
-    expect(postText).toHaveBeenCalledExactlyOnceWith('executor-thread', 'Replace the button', undefined, true);
-  else expect(postText).not.toHaveBeenCalled();
+  expect(postText.mock.calls).toEqual(replace ? [['executor-thread', 'Replace the button', undefined, true]] : []);
 });
 
 it('mutes the active dictation when the job connects during recording', async () => {
