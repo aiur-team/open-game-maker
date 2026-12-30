@@ -19,7 +19,7 @@ ap.add_argument('--style', default='', help='v2 only: 0.0-1.0 style exaggeration
 ap.add_argument('--out', required=True, help='workspace-relative output directory')
 ap.add_argument('--ref', action='append', default=[], help='workspace-relative reference image; a pack file passes only when the pack rights include style-reference (references/broker.md)')
 ap.add_argument('--aspect', default='9:16', choices=['9:16', '2:3', '16:9', '3:2', '1:1'], help='the Codex route renders 1024x1536, 1536x1024 or 1024x1024; other ratios silently fell back to portrait')
-ap.add_argument('--game', default=None, help='game slug whose asset scope (docs/<slug>/assets.scope.json) limits pack refs; default: the games/<slug> folder you run from')
+ap.add_argument('--game', default=None, help='game slug whose asset scope (assets.scope.json in its folder) limits pack refs; default: the games/<slug> folder you run from')
 ap.add_argument('--any-scope', default='', metavar='REASON', help='send pack refs outside the game\'s asset scope; the broker logs the reason')
 ap.add_argument('--model', default=None, help='image model id (default: the broker\'s)')
 ap.add_argument('--name', default=None, help='file stem for the image (default: a random id)')

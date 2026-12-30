@@ -1216,7 +1216,8 @@
         "apps/web/src/icons.ts",
         "apps/web/src/main.tsx",
         "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
+        "apps/web/src/tokens.css",
+        "packages/host/src/"
       ],
       "resources": [
         "docs/design/ux-canvas/project/support.js",
@@ -1228,9 +1229,25 @@
         "menu": {
           "design": ".orb",
           "live": "button[aria-label='Menu']"
+        },
+        "stick": {
+          "design": ".pad[aria-label='Move']",
+          "live": "[data-stick=move]"
+        },
+        "attack": {
+          "design": ".pad[aria-label='Attack']",
+          "live": "[data-action=attack]"
+        },
+        "roll": {
+          "design": ".pad[aria-label='Roll']",
+          "live": "[data-action=roll]"
+        },
+        "use": {
+          "design": ".pad[aria-label='Use']",
+          "live": "[data-action=use]"
         }
       },
-      "known": ["390x844 frame", "390x844 menu"]
+      "known": ["390x844 menu"]
     },
     "new-game-vibe": {
       "source": "docs/design/ux-canvas/project/NgVibe.dc.html",
@@ -8298,6 +8315,880 @@
           "live": ".costs-allowances"
         }
       }
+    },
+    "game-page-player": {
+      "source": "docs/design/ux-canvas/project/GamesOpenPlayer.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-page-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/games/GameDetail.tsx", "apps/web/src/routes/games/game-detail-board.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "cover": {
+          "design": ".list .art.hero",
+          "live": ".games-spotlight-media"
+        },
+        "close": {
+          "design": ".list .orb.x",
+          "live": ".games-close"
+        },
+        "title": {
+          "design": ".list .trow h2",
+          "live": ".games-title-row h1"
+        },
+        "plays": {
+          "design": ".list .plays",
+          "live": ".games-plays-pill"
+        },
+        "description": {
+          "design": ".list .desc",
+          "live": ".games-tagline"
+        },
+        "tags": {
+          "design": ".list .tags",
+          "live": ".games-detail-tags"
+        },
+        "play": {
+          "design": ".list .acts .go",
+          "live": ".games-play"
+        },
+        "settings": {
+          "design": ".list .acts .orb",
+          "live": ".games-settings"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 title",
+        "390x844 plays",
+        "390x844 description",
+        "390x844 tags",
+        "390x844 play",
+        "390x844 settings"
+      ]
+    },
+    "game-settings": {
+      "source": "docs/design/ux-canvas/project/GameSettings.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-settings",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/GameTools.tsx",
+        "apps/web/src/routes/games/game-detail-board.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "cover": {
+          "design": ".gs-cover",
+          "live": ".games-spotlight-media"
+        },
+        "close": {
+          "design": ".gs-x",
+          "live": ".games-close"
+        },
+        "settings": {
+          "design": ".gs-orbs .on",
+          "live": ".games-settings"
+        },
+        "activity": {
+          "design": ".gs-tile:nth-of-type(1)",
+          "live": "[data-menu-tool='activity']"
+        },
+        "versions": {
+          "design": ".gs-tile:nth-of-type(2)",
+          "live": "[data-menu-tool='versions']"
+        },
+        "forks": {
+          "design": ".gs-tile:nth-of-type(3)",
+          "live": "[data-menu-tool='forks']"
+        },
+        "access": {
+          "design": ".gs-tile:nth-of-type(4)",
+          "live": "[data-menu-tool='access']"
+        },
+        "assets": {
+          "design": ".gs-tile:nth-of-type(5)",
+          "live": "[data-menu-tool='assets']"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 cover",
+        "390x844 close",
+        "390x844 settings",
+        "390x844 activity",
+        "390x844 versions",
+        "390x844 forks",
+        "390x844 access",
+        "390x844 assets"
+      ]
+    },
+    "game-access": {
+      "source": "docs/design/ux-canvas/project/Access.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-access",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/AccessWindow.tsx",
+        "apps/web/src/features/game-menu/family/access-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .orb",
+          "live": ".mf-access-top .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".mf-access-top h1"
+        },
+        "owner": {
+          "design": ".top + div > .ulist",
+          "live": ".mf-access-page .ogm-user-list-canvas:has([aria-label='Owner'])"
+        },
+        "users": {
+          "design": ".cap",
+          "live": ".mf-access-section"
+        },
+        "people": {
+          "design": ".sec .ulist",
+          "live": ".mf-access-page .ogm-user-list-canvas:has([aria-label='Users'])"
+        }
+      },
+      "known": ["390x844 frame"]
+    },
+    "game-access-landscape": {
+      "source": "docs/design/ux-canvas/project/AccessLandscape.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-access",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/AccessWindow.tsx",
+        "apps/web/src/features/game-menu/family/access-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .orb",
+          "live": ".mf-access-top .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".mf-access-top h1"
+        },
+        "owner": {
+          "design": ".top + div > .ulist:nth-child(1)",
+          "live": ".mf-access-page .ogm-user-list-canvas:has([aria-label='Owner'])"
+        },
+        "first": {
+          "design": ".top + div > .ulist:nth-child(2)",
+          "live": ".mf-access-body > div:first-child .ogm-user-list-canvas:nth-child(2)"
+        },
+        "people": {
+          "design": ".top + div + div .ulist",
+          "live": ".mf-access-body > div:last-child .ogm-user-list-canvas"
+        }
+      },
+      "known": ["844x390 frame"]
+    },
+    "download-device": {
+      "source": "docs/design/ux-canvas/project/ExportDevice.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-download",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/handheld-export/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/handheld-export/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/Export.dc.html"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".deck-export-sheet"
+        },
+        "back": {
+          "design": ".ex-hd .orb:first-child",
+          "live": ".deck-export-header [aria-label='Back']"
+        },
+        "title": {
+          "design": ".ex-hd h1",
+          "live": ".deck-export-header h2"
+        },
+        "close": {
+          "design": ".ex-hd .orb:last-child",
+          "live": ".deck-export-header [aria-label='Close']"
+        },
+        "miyoo": {
+          "design": ".dv .opt:nth-child(1)",
+          "live": ".deck-export-devices > :nth-child(1)"
+        },
+        "steam-deck": {
+          "design": ".dv .opt:nth-child(2)",
+          "live": ".deck-export-devices > :nth-child(2)"
+        },
+        "android": {
+          "design": ".dv .opt:nth-child(3)",
+          "live": ".deck-export-devices > :nth-child(3)"
+        },
+        "other": {
+          "design": ".dv .opt:nth-child(4)",
+          "live": ".deck-export-devices > :nth-child(4)"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 sheet",
+        "390x844 back",
+        "390x844 close",
+        "390x844 miyoo",
+        "390x844 steam-deck"
+      ]
+    },
+    "download-device-landscape": {
+      "source": "docs/design/ux-canvas/project/ExportDeviceLandscape.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-download",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": ["apps/web/src/features/handheld-export/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/handheld-export/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/Export.dc.html"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".deck-export-sheet"
+        },
+        "back": {
+          "design": ".ex-hd .orb:first-child",
+          "live": ".deck-export-header [aria-label='Back']"
+        },
+        "title": {
+          "design": ".ex-hd h1",
+          "live": ".deck-export-header h2"
+        },
+        "close": {
+          "design": ".ex-hd .orb:last-child",
+          "live": ".deck-export-header [aria-label='Close']"
+        },
+        "miyoo": {
+          "design": ".dv .opt:nth-child(1)",
+          "live": ".deck-export-devices > :nth-child(1)"
+        },
+        "steam-deck": {
+          "design": ".dv .opt:nth-child(2)",
+          "live": ".deck-export-devices > :nth-child(2)"
+        },
+        "android": {
+          "design": ".dv .opt:nth-child(3)",
+          "live": ".deck-export-devices > :nth-child(3)"
+        },
+        "other": {
+          "design": ".dv .opt:nth-child(4)",
+          "live": ".deck-export-devices > :nth-child(4)"
+        }
+      },
+      "known": [
+        "844x390 frame",
+        "844x390 sheet",
+        "844x390 back",
+        "844x390 close",
+        "844x390 miyoo",
+        "844x390 steam-deck"
+      ]
+    },
+    "download-deck": {
+      "source": "docs/design/ux-canvas/project/ExportDeck.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-download",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/handheld-export/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/handheld-export/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/Export.dc.html"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".deck-export-sheet"
+        },
+        "back": {
+          "design": ".ex-hd .orb:first-child",
+          "live": ".deck-export-header [aria-label='Back']"
+        },
+        "title": {
+          "design": ".ex-hd h1",
+          "live": ".deck-export-header h2"
+        },
+        "close": {
+          "design": ".ex-hd .orb:last-child",
+          "live": ".deck-export-header [aria-label='Close']"
+        },
+        "miyoo": {
+          "design": ".dv .opt:nth-child(1)",
+          "live": ".deck-export-devices > :nth-child(1)"
+        },
+        "steam-deck": {
+          "design": ".dv .opt:nth-child(2)",
+          "live": ".deck-export-devices > :nth-child(2)"
+        },
+        "android": {
+          "design": ".dv .opt:nth-child(3)",
+          "live": ".deck-export-devices > :nth-child(3)"
+        },
+        "other": {
+          "design": ".dv .opt:nth-child(4)",
+          "live": ".deck-export-devices > :nth-child(4)"
+        }
+      },
+      "known": ["390x844 sheet", "390x844 back", "390x844 close"]
+    },
+    "download-deck-done": {
+      "source": "docs/design/ux-canvas/project/ExportDeckDone.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-download-done",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/handheld-export/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/handheld-export/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/Export.dc.html"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".deck-export-sheet"
+        },
+        "back": {
+          "design": ".ex-hd .orb:first-child",
+          "live": ".deck-export-header [aria-label='Back']"
+        },
+        "title": {
+          "design": ".ex-hd h1",
+          "live": ".deck-export-header h2"
+        },
+        "close": {
+          "design": ".ex-hd .orb:last-child",
+          "live": ".deck-export-header [aria-label='Close']"
+        },
+        "file": {
+          "design": ".ulist",
+          "live": ".deck-export-file"
+        },
+        "steps": {
+          "design": ".gd",
+          "live": ".deck-export-guide"
+        },
+        "done": {
+          "design": ".ex-ft .btn",
+          "live": ".deck-export-footer button"
+        }
+      },
+      "known": ["390x844 back", "390x844 close"]
+    },
+    "limit-reached": {
+      "source": "docs/design/ux-canvas/project/LimitReached.dc.html",
+      "route": "/g/g_cellar?mode=edit",
+      "fixture": "limit-reached",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/energy/LimitReached.tsx", "apps/web/src/features/energy/limit-reached.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".pane",
+          "live": ".limit-reached"
+        },
+        "art": {
+          "design": ".pane > img",
+          "live": ".limit-reached-art"
+        },
+        "title": {
+          "design": ".pane h1",
+          "live": ".limit-reached > h2"
+        },
+        "when": {
+          "design": ".pane > p",
+          "live": ".limit-reached-when"
+        },
+        "saved": {
+          "design": ".pane .well",
+          "live": ".limit-reached-saved"
+        },
+        "remind": {
+          "design": ".pane button.btn",
+          "live": ".limit-reached-actions > button:first-child"
+        },
+        "edit": {
+          "design": ".pane a.btn",
+          "live": ".limit-reached-actions > button:last-child"
+        }
+      },
+      "known": ["390x844 frame", "390x844 sheet"]
+    },
+    "bug-report": {
+      "source": "docs/design/ux-canvas/project/BugReport.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "bug-report",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/BugReportSheet.tsx",
+        "apps/web/src/features/game-menu/PlayBugReportForm.tsx",
+        "apps/web/src/features/game-menu/bug-report-sheet.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".play-bug-sheet"
+        },
+        "mark": {
+          "design": ".sheet span.orb.sm",
+          "live": ".play-bug-mark"
+        },
+        "title": {
+          "design": ".sheet h1",
+          "live": ".play-bug-heading > h2"
+        },
+        "cancel": {
+          "design": ".sheet a.orb.sm",
+          "live": ".play-bug-heading > button"
+        },
+        "shot-now": {
+          "design": ".shot:nth-child(1)",
+          "live": ".play-bug-stills > :nth-child(1)"
+        },
+        "shot-5": {
+          "design": ".shot:nth-child(2)",
+          "live": ".play-bug-stills > :nth-child(2)"
+        },
+        "shot-10": {
+          "design": ".shot:nth-child(3)",
+          "live": ".play-bug-stills > :nth-child(3)"
+        },
+        "game": {
+          "design": ".sheet .tag:nth-child(1)",
+          "live": ".play-bug-tags > :nth-child(1)"
+        },
+        "errors": {
+          "design": ".sheet .tag:nth-child(2)",
+          "live": ".play-bug-tags > :nth-child(2)"
+        },
+        "logs": {
+          "design": ".sheet .tag:nth-child(3)",
+          "live": ".play-bug-tags > :nth-child(3)"
+        },
+        "private": {
+          "design": ".sheet .tag:nth-child(4)",
+          "live": ".play-bug-tags > :nth-child(4)"
+        },
+        "said": {
+          "design": ".thread > .msg",
+          "live": ".play-bug-thread > :first-child"
+        },
+        "status": {
+          "design": ".thread > .step",
+          "live": ".play-bug-status"
+        },
+        "wave": {
+          "design": ".wave",
+          "live": ".play-bug-wave"
+        },
+        "stop": {
+          "design": "button.orb.rec",
+          "live": ".play-bug-entry > button:nth-of-type(1)"
+        },
+        "type": {
+          "design": "button.orb.rec + button",
+          "live": ".play-bug-entry > button:nth-of-type(2)"
+        }
+      },
+      "known": ["390x844 frame", "390x844 sheet", "390x844 status"]
+    },
+    "handheld-keyboard": {
+      "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
+      "page": "[data-state='email-keyboard'][data-width='640']",
+      "route": "/signin",
+      "fixture": "handheld-keyboard",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["640x480"],
+      "own": ["apps/web/src/lib/input/ControllerKeyboard.tsx", "apps/web/src/lib/input/controller-keyboard.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/lib/input/",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .keyboard",
+          "live": ".controller-keyboard"
+        },
+        "title": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .keyboard h2",
+          "live": ".controller-keyboard > strong"
+        },
+        "value": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .keyboard .input",
+          "live": ".controller-keyboard-value"
+        },
+        "row-numbers": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(1)",
+          "live": ".controller-keyboard-row:nth-child(1)"
+        },
+        "row-top": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(2)",
+          "live": ".controller-keyboard-row:nth-child(2)"
+        },
+        "row-home": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(3)",
+          "live": ".controller-keyboard-row:nth-child(3)"
+        },
+        "row-bottom": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(4)",
+          "live": ".controller-keyboard-row:nth-child(4)"
+        },
+        "row-signs": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(5)",
+          "live": ".controller-keyboard-row:nth-child(5)"
+        },
+        "one": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-row:nth-child(1) .key:nth-child(1)",
+          "live": ".controller-keyboard-row:nth-child(1) > button:nth-child(1)"
+        },
+        "shift": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(1)",
+          "live": ".controller-keyboard-actions > button:nth-child(1)"
+        },
+        "symbols": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(2)",
+          "live": ".controller-keyboard-actions > button:nth-child(2)"
+        },
+        "cancel": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(3)",
+          "live": ".controller-keyboard-actions > button:nth-child(3)"
+        },
+        "delete": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(4)",
+          "live": ".controller-keyboard-actions > button:nth-child(4)"
+        },
+        "done": {
+          "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(5)",
+          "live": ".controller-keyboard-actions > button:nth-child(5)"
+        }
+      },
+      "known": [
+        "640x480 frame",
+        "640x480 sheet",
+        "640x480 title",
+        "640x480 value",
+        "640x480 row-numbers",
+        "640x480 one",
+        "640x480 row-top",
+        "640x480 row-home",
+        "640x480 row-bottom",
+        "640x480 row-signs",
+        "640x480 shift",
+        "640x480 symbols",
+        "640x480 cancel",
+        "640x480 delete",
+        "640x480 done"
+      ]
+    },
+    "handheld-library": {
+      "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
+      "page": "[data-state='library'][data-width='640']",
+      "route": "/all",
+      "fixture": "games",
+      "fonts": ["Nunito"],
+      "viewports": ["640x480"],
+      "own": ["docs/design/ux-canvas/project/Handheld2933.dc.html"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css",
+        "docs/design/ux-canvas/project/Handheld2933.dc.html"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "menu": {
+          "design": "[data-state='library'][data-width='640'] .head .orb",
+          "live": ".studio-menu-button"
+        },
+        "logo": {
+          "design": "[data-state='library'][data-width='640'] .head .logo",
+          "live": ".studio-logo img"
+        },
+        "new-game": {
+          "design": "[data-state='library'][data-width='640'] .new-game",
+          "live": "button[aria-label='New game'], a[aria-label='New game']"
+        }
+      },
+      "known": ["640x480 frame", "640x480 logo", "640x480 menu", "640x480 new-game"]
+    },
+    "handheld-device-picker": {
+      "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
+      "page": "[data-state='device-picker'][data-width='640']",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-download",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["640x480"],
+      "own": ["apps/web/src/features/handheld-export/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/handheld-export/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": "[data-state='device-picker'][data-width='640'] .sheet",
+          "live": ".deck-export-sheet"
+        },
+        "back": {
+          "design": "[data-state='device-picker'][data-width='640'] .sheet-head .orb:first-child",
+          "live": ".deck-export-header [aria-label='Back']"
+        },
+        "title": {
+          "design": "[data-state='device-picker'][data-width='640'] .sheet-head h2",
+          "live": ".deck-export-header h2"
+        },
+        "close": {
+          "design": "[data-state='device-picker'][data-width='640'] .sheet-head .orb:last-child",
+          "live": ".deck-export-header [aria-label='Close']"
+        },
+        "miyoo": {
+          "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(1)",
+          "live": ".deck-export-devices > :nth-child(1)"
+        },
+        "steam-deck": {
+          "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(2)",
+          "live": ".deck-export-devices > :nth-child(2)"
+        },
+        "android": {
+          "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(3)",
+          "live": ".deck-export-devices > :nth-child(3)"
+        },
+        "other": {
+          "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(4)",
+          "live": ".deck-export-devices > :nth-child(4)"
+        }
+      },
+      "known": [
+        "640x480 frame",
+        "640x480 sheet",
+        "640x480 back",
+        "640x480 title",
+        "640x480 close",
+        "640x480 miyoo",
+        "640x480 steam-deck",
+        "640x480 android",
+        "640x480 other"
+      ]
     }
   },
   "waiting": {

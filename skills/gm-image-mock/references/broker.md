@@ -39,7 +39,7 @@ Exact viewport ratios come from cropping a larger plate or recomposing layers, n
   `usage_rights.uses`) lists `style-reference`. A pack with no recorded rights is refused. Find usable refs up front with
   `gm assets search <words> --use style-reference`; `gm assets info <id>` shows a card's rights.
 - **Asset scope:** a request for a game (`--game <slug>`, default the `games/<slug>` folder you run from) may attach
-  only packs that game's `docs/<slug>/assets.scope.json` takes in; `gm assets search <words> --game <slug>` lists them.
+  only packs that game's `assets.scope.json` takes in; `gm assets search <words> --game <slug>` lists them.
   Sets, review files and workspace files are not scoped. To leave the scope on purpose, pass `--any-scope "<reason>"`
   (the broker logs it). A game without a scope file, or a scope that matches no catalogued pack, keeps the rules above.
 - **Kit rule:** 2+ refs under packs or sets, or a file under `assets-local/review/<slug>/` with `logo` in its name.

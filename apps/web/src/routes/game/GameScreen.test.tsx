@@ -864,20 +864,20 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished.mockResolvedValue({
       available: true,
       modified: true,
-      value: { gameId: 'game', buildId: 'build', id: 'release-v1', version: 'v1' },
+      value: { gameId: 'game', buildId: 'build', id: 'release-v1', version: '1.0.0' },
     });
     renderGame();
     await readyPublishedPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    expect(screen.getByText('Goblin Cellar · v1')).toBeVisible();
+    expect(screen.getByText('Goblin Cellar · v1.0.0')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
 
     editorApi.getOptionalPublished.mockResolvedValue({
       available: true,
       modified: true,
-      value: { gameId: 'game', buildId: 'new-build', id: 'release-v2', version: 'v2' },
+      value: { gameId: 'game', buildId: 'new-build', id: 'release-v2', version: '2.0.0' },
     });
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     fireEvent(document, new Event('visibilitychange'));
@@ -885,7 +885,7 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
 
-    expect(screen.getByText('Goblin Cellar · v1')).toBeVisible();
+    expect(screen.getByText('Goblin Cellar · v1.0.0')).toBeVisible();
   });
 
   it('counts faults reported by the current Play frame', async () => {

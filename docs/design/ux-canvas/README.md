@@ -373,7 +373,8 @@ The repository preview carries local corrections to the canvas files. `Export.dc
 layout and device artboards, keeps Credits as a placeholder and shows the selected firmware label, zip and launcher folder.
 `Saves.dc.html`, `Admin.dc.html` and `AdminImport.dc.html` link only the rows represented by the available save history,
 member and mail detail artboards. `Sync.dc.html` keeps the Dot Chase action disabled until the matching destination
-artboard exists.
+artboard exists. `Access.dc.html` and `AccessLandscape.dc.html` have no grey sheen on their cards (creator 2026-12-18, #3385),
+and the people on them, on `GamesOpenPlayer.dc.html` and on `Handheld2933.dc.html` have invented names.
 
 ## Changes in 1797066771-e729
 

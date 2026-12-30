@@ -379,19 +379,7 @@ async function expectGamesSpotlightEdge(page: Page) {
   await page.route('**/api/v1/games', (route) =>
     route.fulfill({ json: { games: fixture.games.map((game) => ({ ...game, canManageAccess: true })) } }),
   );
-  await page.route('**/api/v1/games/*/access', (route) =>
-    route.fulfill({
-      json: {
-        users: Array.from({ length: 40 }, (_, index) => ({
-          userId: `u${index + 10}`,
-          name: `User ${index}`,
-          email: `user${index}@example.test`,
-          role: 'maker',
-          access: 'play',
-        })),
-      },
-    }),
-  );
+  await page.route('**/api/v1/games/*/access', (route) => route.fulfill({ json: { users: [] } }));
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
@@ -427,8 +415,10 @@ async function expectGamesSpotlightEdge(page: Page) {
     await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
     await page
       .locator('.mf-tool')
-      .getByRole('button', { name: /^Access/ })
+      .getByRole('button', { name: /^Activity/ })
       .click();
+    /* Activity opens in place under the cog (Access is a page of its own), here as tall as a long list. */
+    await page.addStyleTag({ content: '.mf-tool { padding-bottom: 2400px; }' });
     const back = page.locator('.mf-tool-head').getByRole('button', { name: 'Back', exact: true });
     await expect(back).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -440,7 +430,6 @@ async function expectGamesSpotlightEdge(page: Page) {
     }
     await expectAboveStudioEdge(page, back);
     if (viewport.width === 1440) {
-      await expect(page.getByText('User 39', { exact: true })).toHaveCount(1);
       const copy = page.locator('.games-spotlight-copy');
       await copy.evaluate((el) => {
         el.scrollTop += el.querySelector('h1')!.getBoundingClientRect().top - 25;

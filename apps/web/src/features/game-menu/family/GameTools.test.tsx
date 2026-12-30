@@ -243,6 +243,10 @@ it('builds every tool from the UI library', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   expect(await screen.findByRole('group', { name: 'Ari access' })).toHaveClass('ogm-glass-segmented');
   expect(rawControls(container)).toEqual([]);
+  // Access.dc.html is a page over the tiles (#4861): Back closes it.
+  const page = screen.getByRole('dialog', { name: 'Access' });
+  fireEvent.click(within(page).getByRole('button', { name: 'Back' }));
+  expect(page).not.toBeInTheDocument();
 });
 
 it('groups game access by owner, users and invites while keeping the access controls', async () => {
@@ -297,7 +301,7 @@ it('sends a play invitation for this game and only submits once while sending', 
 
   finishSend(new Response(null, { status: 201 }));
   expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Invite by email' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Access' })).toBeVisible();
 });
 

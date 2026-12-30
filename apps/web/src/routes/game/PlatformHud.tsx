@@ -130,7 +130,6 @@ export function PlatformHud({
   onAwayVote,
 }: PlatformHudProps) {
   const visible = open ?? paused;
-  const signIn = useSignInToKeepSaving(saves);
   usePausePanel(visible, frame, useOptionalGameMenu()?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
@@ -151,6 +150,7 @@ export function PlatformHud({
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const signIn = useSignInToKeepSaving(saves, [resumeRef, moreRef]);
   const saveModel = usePlatformSaves({
     frame,
     gameId,
