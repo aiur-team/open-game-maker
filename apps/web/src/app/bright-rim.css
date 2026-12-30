@@ -1,11 +1,14 @@
 /*
  * Glass has one edge, `--ogm-component-rim`. Three things keep the brighter edge of 2026-12-16 (#2156), because the newest
  * approval of each shows it: Activity (pictures of 2026-12-22, #4889), the pause menu's first page (2026-12-22, #3774) and
- * the Menu button on every page (2026-12-18, #3412). The boards mark them with `.edge`.
+ * the Menu button on every page (2026-12-18, #3412). The boards mark them with `.edge`,
+ * which also gives buttons the small shadow without a light line inside.
  */
 .activity-screen,
 .platform-pause-dialog:has(> .mf-head:not(.is-sub)),
 .studio-menu-button:not(.studio-back-button) {
   --ogm-component-rim: var(--bright-rim);
   --ogm-glass-edge: var(--bright-rim);
+  --ogm-component-orb-shadow: var(--ogm-component-shadow-soft);
+  --ogm-component-button-shadow: var(--ogm-component-shadow-soft);
 }
