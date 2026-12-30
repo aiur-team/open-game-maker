@@ -173,7 +173,6 @@ for (const width of [320, 390]) {
     await expectBreadcrumbsInView(nav, ['Assets', 'Visual', 'Low Poly', 'SIDEKICK Goblin Fighters']);
     await nav.getByRole('button', { name: 'Low Poly', exact: true }).click();
     await expect(nav.getByRole('button', { name: 'Low Poly', exact: true })).toHaveAttribute('aria-current', 'page');
-
     await page.goto(`/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`);
     await packCrumb.focus();
     await page.keyboard.press('Enter');

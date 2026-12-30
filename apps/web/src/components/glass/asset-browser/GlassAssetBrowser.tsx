@@ -78,12 +78,14 @@ export function GlassAssetBrowser({
   const [bulkOn, setBulkOn] = useState(startInBulk);
   // Something that is selected, such as by an earlier visit, must show where it is.
   const bulk = bulkOn || selected.length > 0;
+  // Names and buttons that arrive after the path leave its row less room, so its end is shown again then.
+  const trail = [...breadcrumbs.map(({ label }) => label), !!(packs || siblings), !!sort].join('/');
   useLayoutEffect(() => {
     const nav = crumbRef.current;
-    if (nav) {
-      nav.scrollLeft = nav.scrollWidth;
-      if (focusBreadcrumb.current) nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-    }
+    if (nav) nav.scrollLeft = nav.scrollWidth;
+  }, [pathKey, trail]);
+  useLayoutEffect(() => {
+    if (focusBreadcrumb.current) crumbRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     focusBreadcrumb.current = false;
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);

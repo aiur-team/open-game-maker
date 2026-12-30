@@ -336,7 +336,7 @@ it('keeps exactly what a failed batch left unsent, and sends only that the next 
   await press('Load more');
   await press('Load more');
   await state('Select Villager 100, thumbs down', 'false');
-  await state('Select Villager 101', 'true');
+  await state('Select Villager 101, thumbs down', 'true');
 
   await press('Apply to the selection');
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());

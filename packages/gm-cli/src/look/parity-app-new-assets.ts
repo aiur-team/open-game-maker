@@ -30,11 +30,11 @@ const PACKS = [
   ]),
   pack('chierit Bosses', 1, 1, ['809544ab3918ea74706c715480763b72']),
 ];
-/** The board shows SSI by its cover, which the app takes from the showcase of the style. */
+/** The board shows SSI by its cover, which the app takes from the showcase of the isometric look. */
 const COVER = '/api/catalog/style-sets/ssi/cover.png';
 const covered = (styles: { id: string }[]) =>
   styles.map((style) =>
-    style.id === 'pixel-art'
+    style.id === 'isometric-2d'
       ? {
           ...style,
           sets: [{ ...PACKS[0], packs: [], traits: {}, showcase: { stops: [{ region: { posterUrl: COVER } }] } }],
