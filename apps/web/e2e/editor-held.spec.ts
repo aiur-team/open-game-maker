@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, mode, openArena, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, creator, middle, mode, openArena, pointAt, type Point } from './support/editor-arena';
 
 /* A game that declares it draws the held thing gets it while a card is dragged (#3772). */
 
@@ -14,10 +14,8 @@ async function lift(page: Page, touch: boolean) {
   await expect.poll(() => arenaGame(page)).toMatchObject({ arena: [] });
   const hand = await creator(page, touch);
   await hand.down(await middle(card(page, 'Goblin Brute')));
-  /* A finger holds the thing 39 pixels under the spot it is for. */
   const over = async (column: number, row: number): Promise<Point> => {
-    const { x, y } = await cell(page, column, row);
-    return { x, y: touch ? y + 39 : y };
+    return pointAt(await cell(page, column, row), touch);
   };
   if (touch) await expect(held(page)).toBeVisible();
   await hand.move(await over(3, 4));
@@ -60,7 +58,7 @@ for (const way of ['Escape', 'a second finger', 'leaving the canvas'] as const) 
     else if (way === 'leaving the canvas') {
       /* Back over the cards, which lie over the game. */
       const { x, y } = await middle(card(page, 'Goblin Scout'));
-      await hand.move({ x, y: touch ? y + 39 : y });
+      await hand.move(pointAt({ x, y }, touch));
     } else {
       const first = await over(3, 4);
       const cdp = await page.context().newCDPSession(page);
