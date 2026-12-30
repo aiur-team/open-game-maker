@@ -1458,7 +1458,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 summary",
@@ -5459,13 +5458,11 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 in-progress",
         "390x844 forest-road",
-        "390x844 in-review",
-        "390x844 dusk-and-torch"
+        "390x844 in-review"
       ]
     },
     "activity-board-desktop": {
@@ -5653,7 +5650,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 timeline",
@@ -5847,7 +5843,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 summary",
@@ -5943,7 +5938,7 @@
     "activity-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityListDesktop.dc.html",
       "route": "/all/activity?game=activity",
-      "fixture": "activity-wide",
+      "fixture": "activity",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "own": ["apps/web/src/routes/activity/"],
