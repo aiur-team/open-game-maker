@@ -29,6 +29,7 @@ export async function fakeApp() {
     secrets: [] as string[],
     /** What a signed-in agent is told on other routes, by method and path. */
     answers: {} as Record<string, [status: number, body?: unknown]>,
+    games: [{ id: 'g1', slug: 'star-garden', title: 'Star Garden', abilities: ['play', 'edit'] }],
     /** Routes that answer with something else than JSON, or that break off. */
     raw: {} as Record<string, (response: ServerResponse) => void>,
     /** What was sent to those routes. */
@@ -98,7 +99,7 @@ export async function fakeApp() {
             displayName: 'Kim',
             role: 'maker',
             expiresAt: '2027-01-28T12:00:00.000Z',
-            games: [{ id: 'g1', slug: 'star-garden', title: 'Star Garden', abilities: ['play', 'edit'] }],
+            games: state.games,
           }),
         );
       if (state.raw[line]) return state.raw[line](response);

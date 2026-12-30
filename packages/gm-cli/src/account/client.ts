@@ -76,9 +76,9 @@ export type FileAnswer = Answer & {
 const STALLED_MS = 60_000;
 const TRIES = 3;
 
-async function receive({ app, token }: Credential, path: string): Promise<FileAnswer> {
+async function receive({ app, token }: Credential, path: string, stalledMs: number): Promise<FileAnswer> {
   const stalled = new AbortController();
-  let timer = setTimeout(() => stalled.abort(), STALLED_MS);
+  let timer = setTimeout(() => stalled.abort(), stalledMs);
   try {
     const response = await fetch(addressOf(app, path), {
       headers: { authorization: `Bearer ${token}` },
@@ -89,7 +89,7 @@ async function receive({ app, token }: Credential, path: string): Promise<FileAn
     for await (const chunk of response.body ?? []) {
       chunks.push(chunk);
       clearTimeout(timer);
-      timer = setTimeout(() => stalled.abort(), STALLED_MS);
+      timer = setTimeout(() => stalled.abort(), stalledMs);
     }
     const bytes = Buffer.concat(chunks);
     const { status } = response;
@@ -106,13 +106,16 @@ async function receive({ app, token }: Credential, path: string): Promise<FileAn
   }
 }
 
-/** A file from the app as the signed-in user. A connection that breaks off is tried again; no half file comes back. */
-export async function userFile(ctx: GmContext, path: string): Promise<FileAnswer> {
+/**
+ * A file from the app as the signed-in user. A connection that breaks off is tried again; no half file comes back.
+ * `stalledMs` is longer for a file that the app first has to make.
+ */
+export async function userFile(ctx: GmContext, path: string, stalledMs = STALLED_MS): Promise<FileAnswer> {
   const credential = requireCredential(ctx);
   for (let attempt = 1; ; attempt += 1) {
     let answer: FileAnswer;
     try {
-      answer = await receive(credential, path);
+      answer = await receive(credential, path, stalledMs);
     } catch (error) {
       if (attempt < TRIES) continue;
       const { cause } = error as Error;

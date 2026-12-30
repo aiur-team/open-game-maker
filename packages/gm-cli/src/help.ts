@@ -48,6 +48,7 @@ export function listHelp(registry: Registry): string[] {
       DEVELOPER.filter((name) => registry.has(name)),
     ),
     'gm work, gm chat and gm review list the other commands for tickets, chats and reviews',
+    'gm game open gets the source of a game that exists; gm change submit and gm change status hand a change in',
     'gm help <command> for flags; gm help studio for the commands that run a studio',
   ];
 }
