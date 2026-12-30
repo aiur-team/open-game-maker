@@ -6,6 +6,14 @@
   padding: 0;
   overflow: hidden;
 }
+/* The edge runs over the picture too. */
+.ogm-option-picture::before {
+  z-index: 1;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-option-picture:not([aria-pressed='true'])::before {
+  background: var(--access-pane-edge);
+}
 .ogm-option-picture > .ogm-option-icon {
   display: block;
   width: 100%;
