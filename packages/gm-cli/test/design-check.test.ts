@@ -1,12 +1,12 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { differences, exceptionsIn, quotes, screenFailures, summary } from '../../../scripts/design/gate.mjs';
 import { behind } from '../../../scripts/design/live.mjs';
-import { designLines, lineProblem } from '../../../scripts/design/pages.mjs';
+import { allPages, designLines, lineProblem } from '../../../scripts/design/pages.mjs';
 import { greyBox, maybePackPicture, sha256 } from '../../../scripts/design/public-copy.mjs';
 import { outdated, review } from '../../../scripts/design/ticket.mjs';
 
@@ -183,4 +183,12 @@ test('the check is red for a screen that left its design, and for one that was n
 
 test('a screen without a design passes untouched', () => {
   expect(runGate('apps/web/src/credits/Credits.tsx', [])).toMatchObject({ status: 0 });
+});
+
+test('every design the check compares is a page that a `Design:` line can name', () => {
+  const registry = fileURLToPath(new URL('../../../apps/web/design-parity/screens.json', import.meta.url));
+  const { screens } = JSON.parse(readFileSync(registry, 'utf8')) as { screens: Record<string, { source: string }> };
+  const pages = new Set(allPages().map(({ path }) => path.split('#')[0]));
+  const sources = Object.values(screens).map(({ source }) => source.replace(/\/design\.json$/, ''));
+  expect(sources.filter((source) => !pages.has(source))).toEqual([]);
 });
