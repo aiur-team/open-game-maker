@@ -81,7 +81,16 @@ function MenuButton({
 }) {
   const { ref } = useFocusable();
   return (
-    <GlassButton ref={ref} tone="go" size="lg" block compactLandscape aria-label={accessibleName} onClick={onClick}>
+    <GlassButton
+      ref={ref}
+      tone="go"
+      size="lg"
+      material="canvas"
+      block
+      compactLandscape
+      aria-label={accessibleName}
+      onClick={onClick}
+    >
       {children}
     </GlassButton>
   );

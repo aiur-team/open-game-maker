@@ -83,6 +83,7 @@ export function MenuPanel({
   const panel = useRef<HTMLDivElement>(null);
   const [rootHeight, setRootHeight] = useState<number>();
   const sub = Boolean(onBack) || bare;
+  const [scrolled, setScrolled] = useState(false);
   const [viewport, setViewport] = useState(() => window.innerHeight);
   useEffect(() => {
     const resize = () => setViewport(window.innerHeight);
@@ -95,6 +96,8 @@ export function MenuPanel({
     if (!element || sub || element.querySelector('.mf-sound.is-on')) return;
     if (element.offsetHeight > 0) setRootHeight(element.offsetHeight);
   }, [sub, children, viewport, rootHeight]);
+  // Another kind of page brings a new list, which starts at its top.
+  useLayoutEffect(() => setScrolled(false), [bare, moreLabel]);
   const top = rootHeight ? Math.max(10, Math.round((viewport - rootHeight) / 2)) : undefined;
   const place = top ? ({ '--mf-top': `${top}px` } as React.CSSProperties) : undefined;
 
@@ -114,7 +117,7 @@ export function MenuPanel({
           children
         ) : (
           <>
-            <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
+            <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}${scrolled ? ' is-scrolled' : ''}`}>
               {onBack ? (
                 <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
                   <Icon name="caretLeft" />
@@ -125,7 +128,9 @@ export function MenuPanel({
             {moreLabel ? (
               <MenuLongBody moreLabel={moreLabel}>{children}</MenuLongBody>
             ) : (
-              <div className="mf-body">{children}</div>
+              <div className="mf-body" onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}>
+                {children}
+              </div>
             )}
           </>
         )}
