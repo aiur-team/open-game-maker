@@ -2,17 +2,17 @@
 
 The unpacked files of `@aiur/group-build-order`, unchanged. Replace the whole folder to update; never edit a file here.
 
-- Source: `aiur-team/aiur`, commit `fcf5e78d45134cf21e0411769a6e8f8d93a7e565`, `components/group-build-order`, Apache-2.0
+- Source: `aiur-team/aiur`, commit `f119b2b68ecfdb97699afb5f1b73e8dc41b9641a`, `components/group-build-order`, Apache-2.0
 - Packed alone: `node scripts/packages/pack.mts <empty folder> group-build-order`, umask 022, Node 24, with the tools locked in its `.github/ci`
-- Archive: 22519 bytes, `sha512-syiVIz50xQCoeQKFG4OYmXogo271TWh17RMzTlPz5yog6oPczRI90GhHltQn3dWKbNb8Vo7m0Vsn/2rScZqBLw==`
+- Archive: 23285 bytes, `sha512-XHuS29a5et4gL5xrAXpzR2RHXGwSjfsw7Ups7AWz4qSOIJ6QbXRXL9QiZOfrrVy2MR7o6mHVet90ompfNuTiuA==`
 
 ```sha256
 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  LICENSE
 55eada78087a20f8d2c93f6dfb69540f542ef8167c807be9fb8e2192b6cdd553  NOTICE
 7e28c32df1067ca94cf586b3f864a812570cbc184c181b1543783a215b988d00  dist/analyzeOrder.d.ts
 b49f479b949a1fdf7b6418dce7f1f4eb47e6fde9a4ce8179b8aa85c7c0d1ea2a  dist/analyzeOrder.js
-ce0b4f8026f823470f4d0a04c26de63598aa3295068e04e05887629bac006a79  dist/compareOrder.d.ts
-a70562228c2b8cda27a877897a291d7fe23a7553e81ce0d188a2f93a0a20ff1b  dist/compareOrder.js
+af106a40671e5b241c1234b58c0265105107a75b01387e5458e52498abbef937  dist/compareOrder.d.ts
+d740dd6733e0e3ca59a37a88d84fd1867c36015c049ae3b2e146ff8a8f0dd2ec  dist/compareOrder.js
 5f61ff243cafb2f2213272b3536b79396213ef214d72882a19a80288ea0b9529  dist/orderReader.d.ts
 2c5a4f4b2d63d4aa4accd10e3558076a750b2395754f799da674d94f5a106c3c  dist/orderReader.js
 19560c9962f6e1025fa2b9741b4ef38bb662c029380f8d21c2c7549fa403539a  dist/orderShow.d.ts

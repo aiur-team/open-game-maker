@@ -62,7 +62,7 @@ export function RankedBuildOrder({
               />
               {notes.map(({ text, on }) =>
                 on ? (
-                  <a key={text} className="activity-build-note" href={`#step-${on}`} onClick={goTo(on)}>
+                  <a key={on} className="activity-build-note" href={`#step-${on}`} onClick={goTo(on)}>
                     {text}
                   </a>
                 ) : (

@@ -92,4 +92,54 @@ export declare function compareOrder(snapshot: RankedOrder, reader: OrderReader 
     readonly conflicts: Conflict[];
     readonly kind: "compared";
 };
+type Link = {
+    ticket: string;
+    on: string;
+};
+type HistoricalLink = Link & {
+    lastObserved: 'closed' | 'open' | 'unknown';
+};
+/**
+ * Group holds for display, with observed open prerequisites first.
+ * @param result - The unchanged result of a current, authorized compareOrder call.
+ * @returns Nonempty groups in display order, or the original refusal.
+ */
+export declare function summarizePrerequisites(result: ReturnType<typeof compareOrder>): {
+    readonly kind: "denied";
+} | {
+    readonly kind: "invalid";
+} | {
+    kind: "cycle" | "compared";
+    revision: string;
+    stale: boolean;
+    groups: ({
+        readonly kind: "open";
+        readonly label: "Open prerequisite";
+        readonly items: Link[];
+    } | {
+        readonly kind: "stale";
+        readonly label: "Stale evidence";
+        readonly items: HistoricalLink[];
+    } | {
+        readonly kind: "unknown";
+        readonly label: "Prerequisite status unknown";
+        readonly items: Link[];
+    } | {
+        readonly kind: "unknown-list";
+        readonly label: "Prerequisites unknown";
+        readonly items: {
+            ticket: string;
+        }[];
+    } | {
+        readonly kind: "outside";
+        readonly label: "Prerequisite outside this list";
+        readonly items: {
+            ticket: string;
+        }[];
+    } | {
+        readonly kind: "unconfirmed";
+        readonly label: "Landing unconfirmed";
+        readonly items: Link[];
+    })[];
+};
 export {};

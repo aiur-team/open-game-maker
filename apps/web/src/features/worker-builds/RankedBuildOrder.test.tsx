@@ -5,7 +5,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { noteServerTime, serverNow } from '../../lib/api/server-clock';
 import { BuildOrder } from './BuildOrder';
 import { ACCESS, EXPECTED, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
-import { loadCompareOrder, type CompareOrder, type OrderResult } from './compare-order';
+import { loadOrderPackage, type CompareOrder, type OrderResult } from './compare-order';
 
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
@@ -15,16 +15,16 @@ vi.mock('../../lib/api/client', async (original) => ({
   api: vi.fn(),
 }));
 vi.mock('./compare-order');
-const { loadCompareOrder: loadPackage } = await vi.importActual<typeof import('./compare-order')>('./compare-order');
-const load = vi.mocked(loadCompareOrder);
+const { loadOrderPackage: loadPackage } = await vi.importActual<typeof import('./compare-order')>('./compare-order');
+const load = vi.mocked(loadOrderPackage);
 
-/** Puts something else in the package's place. */
+/** Puts something else in the place of the package's comparison. */
 const instead = (compare: (...args: Parameters<CompareOrder>) => unknown) =>
-  load.mockImplementation(async () => compare as CompareOrder);
+  load.mockImplementation(async () => ({ ...(await loadPackage()), compareOrder: compare as CompareOrder }));
 const answers = (result: OrderResult) => instead(() => result);
 /** The package itself, watched. */
 async function watched() {
-  const compare = vi.fn<CompareOrder>(await loadPackage());
+  const compare = vi.fn<CompareOrder>((await loadPackage()).compareOrder);
   instead(compare);
   return compare;
 }
@@ -196,6 +196,32 @@ it('never names or counts prerequisites outside the reader’s list', async () =
   expect(screen.getAllByText('Prerequisite outside this list')).toHaveLength(1);
   expect(container).not.toHaveTextContent('secret');
   expect(screen.queryByRole('link')).toBeNull();
+});
+
+it('asks the package once for the waits, with its own result as it came', async () => {
+  const real = await loadPackage();
+  const compareOrder = vi.fn(real.compareOrder);
+  const summarizePrerequisites = vi.fn(real.summarizePrerequisites);
+  load.mockResolvedValue({ compareOrder, summarizePrerequisites });
+  await show(ORDERS['needs a later step']);
+  expect(summarizePrerequisites).toHaveBeenCalledTimes(compareOrder.mock.calls.length);
+  expect(summarizePrerequisites.mock.lastCall?.[0]).toBe(compareOrder.mock.results.at(-1)?.value);
+});
+
+it('says what is open before what is only not proven', async () => {
+  const [ten, eleven] = ORDERS['needs a later step'].tickets;
+  const step = (id: string, said: object) => ({ ...eleven, id, number: Number(id), title: `Step ${id}`, ...said });
+  const tickets = [
+    { ...ten, needs: ['12', '11'] },
+    step('11', { status: 'queued', needs: [] }),
+    step('12', { status: 'closed', needs: [] }),
+  ];
+  const waves = [{ index: 1, tickets: ['10', '11', '12'] }];
+  await show({ ...ORDERS['needs a later step'], tickets, waves, edges: [] });
+  expect(screen.getAllByRole('link').map((wait) => wait.textContent)).toEqual([
+    'Needs Step 11 first',
+    'Step 12 not proven',
+  ]);
 });
 
 it('goes from a wait to the step it names, and says nothing of what a closed step waited for', async () => {
