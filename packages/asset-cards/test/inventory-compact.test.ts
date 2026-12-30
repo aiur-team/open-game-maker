@@ -23,6 +23,7 @@ it('refuses private source metadata but preserves public attribution URLs', () =
     'download https://example.test/download/file.zip',
     'https://example.test/file?X-Amz-Signature=secret',
     `ghp_${'x'.repeat(30)}`,
+    `oga1.agt_01JF0000000000000000000000.${'x'.repeat(43)}`,
     'a'.repeat(64),
   ]) {
     expect(() =>

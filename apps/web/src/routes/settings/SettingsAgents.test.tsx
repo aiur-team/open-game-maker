@@ -16,6 +16,7 @@ const agent: AgentSummary = {
   agentId: 'agt_01JF0000000000000000000000',
   clientName: 'Claude Code',
   machineName: 'Test laptop',
+  kind: 'sign-in',
   createdAt: '2026-12-11T10:00:00.000Z',
   lastSeenAt: '2026-12-12T11:50:00.000Z',
   expiresAt: '2027-01-11T11:50:00.000Z',
@@ -55,6 +56,21 @@ it('opens from Settings and lists each agent with its computer and last use', as
   expect(within(list).getByText('Claude Code')).toBeVisible();
   expect(within(list).getByText(/Test laptop/)).toBeVisible();
   expect(within(list).getAllByText(/Last seen/)[0]).toHaveAttribute('datetime', agent.lastSeenAt);
+});
+
+it('says which one is a key by its kind, so that no agent can call itself one', async () => {
+  const key = { ...agent, clientName: 'My agent', machineName: 'Access key', kind: 'key' };
+  const posing = { ...second, clientName: 'Access key', machineName: 'Access key' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => json({ agents: [key, posing] })),
+  );
+  open();
+  const row = async (end: string) => (await screen.findByRole('button', { name: end })).parentElement!;
+  expect(await row('End My agent')).toHaveTextContent(/^My agentAccess key · Last seen/);
+  expect(await row('End Access key on Access key')).toHaveTextContent(/^Access keySigned in on Access key · Last seen/);
+  fireEvent.click(screen.getByRole('button', { name: 'End Access key on Access key' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Every agent on Access key that uses this sign-in stops');
 });
 
 it('shows no Agents row while agents cannot sign in', async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { readAgentUserCode, type AgentSignInDetails } from '@ogm/contracts/agents';
@@ -12,6 +12,7 @@ import { ApiError } from '../../lib/api/client';
 import { useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
 import { realRole, type AppRole } from '../../lib/api/view-as';
+import { timeAgo } from '../../lib/time-ago';
 import './connect-agent.css';
 
 /** What this person's agent can do, in plain words: all that they can do themselves. */
@@ -73,6 +74,16 @@ function EnterCode({ onCode }: { onCode(code: string): void }) {
   );
 }
 
+/** The person knows when they asked their agent; the words stay true while the page is open. */
+function Started({ at }: { at: string }) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => redraw((count) => count + 1), 10_000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time dateTime={at}>{timeAgo(at)}</time>;
+}
+
 function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(approved: boolean): void }) {
   const { data: session } = useSession();
   const account = useRealAccount();
@@ -101,6 +112,10 @@ function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(appro
         <dd>“{signIn.clientName}”</dd>
         <dt>Computer</dt>
         <dd>“{signIn.machineName}”</dd>
+        <dt>Started</dt>
+        <dd>
+          <Started at={signIn.createdAt} />
+        </dd>
         {session?.user && (
           <>
             <dt>Acts as</dt>
@@ -108,7 +123,7 @@ function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(appro
           </>
         )}
       </dl>
-      <p>The agent gave these two names itself.</p>
+      <p>The agent gave its name and its computer’s name itself.</p>
       <div className="agent-rights">
         <h2>It can do everything you can do here, in your name</h2>
         {account.data && (

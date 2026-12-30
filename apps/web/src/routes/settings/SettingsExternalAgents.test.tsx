@@ -5,6 +5,8 @@ import { externalAgentSentence, SettingsExternalAgents } from './SettingsExterna
 
 const account = vi.hoisted(() => ({ data: undefined as { capability: string; platformRole: string } | undefined }));
 vi.mock('../../lib/api/capability', () => ({ useCapability: () => account }));
+// Agents cannot sign in here; with them, AccessKey.test.tsx has the second button.
+vi.mock('../../lib/api/agents', () => ({ useAgents: () => ({ agents: { data: { available: false } } }) }));
 
 const writeText = vi.fn();
 beforeEach(() => {

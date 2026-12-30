@@ -44,6 +44,7 @@ it.each([
   ['GET', '/api/v1/me/devices'],
   ['POST', '/api/v1/agents/sign-ins/:userCode/approve'],
   ['GET', '/api/v1/me/agents'],
+  ['POST', '/api/v1/me/agents'],
   ['DELETE', '/api/v1/me/agents/:agentId'],
   ['POST', '/api/v1/voice/token'],
   ['POST', '/api/v1/voice/dictation-token'],
