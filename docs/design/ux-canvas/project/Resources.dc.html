@@ -17,7 +17,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
 /* no grey sheen on any card (creator 2026-12-18, approved 2026-12-20, #3385) */
-.g{--card-gloss:linear-gradient(transparent,transparent)}</style>
+.g{--card-gloss:linear-gradient(transparent,transparent)}
+/* the text stands over the middle of the light, so the light sinks there (the app's glass-work-card-gradients.css) */
+.g .wk>.wk-img.ph{--ph-pool:var(--row-pool);--ph-sink:46%}</style>
 </helmet>
 <div class="g {{rootCls}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
