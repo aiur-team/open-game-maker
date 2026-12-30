@@ -6,6 +6,7 @@ import {
   cutOuts,
   parityImage,
   scoreParityFrame,
+  partOff,
 } from '../src/look/parity-parts.js';
 
 const image = (value: number) => ({ width: 10, height: 10, pixels: Buffer.alloc(300, value) });
@@ -19,6 +20,18 @@ describe('design parity', () => {
     expect(compareParts({ board: box }, { board: { ...box, x: 3 } }, image(10), image(10)).board).toMatchObject({
       pass: true,
     });
+  });
+
+  it('says what is off in a part', () => {
+    const box = { x: 0, y: 0, w: 4, h: 4 };
+    const image = { ssim: 0.9, meanColour: 4, pass: false };
+    const delta = { x: 0, y: 1, w: 0, h: 0 };
+    expect(partOff({ expected: box, actual: box, delta, image, pass: false })).toBe(
+      'x 0.00 y 1.00 w 0.00 h 0.00, likeness 0.900, colour 4.00',
+    );
+    expect(partOff({ expected: box, actual: null, error: 'missing or invalid box', pass: false })).toBe(
+      'missing or invalid box',
+    );
   });
 
   it('fails colour differences even when shape is unchanged', () => {

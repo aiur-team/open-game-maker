@@ -12,6 +12,12 @@ export type PartResult = {
   error?: string;
   pass: boolean;
 };
+/** What is off in one part, for the log: CI's pictures can't be opened everywhere. */
+export function partOff({ delta, image, error }: PartResult): string {
+  if (error || !delta || !image) return error ?? 'not measured';
+  const moved = Object.entries(delta).map(([side, by]) => `${side} ${by.toFixed(2)}`);
+  return `${moved.join(' ')}, likeness ${image.ssim.toFixed(3)}, colour ${image.meanColour.toFixed(2)}`;
+}
 export type ParityFrame = {
   width: number;
   height: number;
