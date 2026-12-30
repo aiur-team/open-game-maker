@@ -15,7 +15,7 @@ const settingsFile = ({ name, fields, inPool }: SceneSettings): SceneSettingsFil
 
 /** The scene as a creator last saved it: what an agent did since comes with its pull request. */
 function creatorsScene(store: SceneStore | undefined): SceneStore | undefined {
-  const last = store?.log.findLast(({ author }) => !isAgent(author));
+  const last = store?.log.filter(({ author }) => !isAgent(author)).at(-1);
   if (!store || !last) return undefined;
   const { rev } = last;
   if (rev === store.head.rev) return store;
