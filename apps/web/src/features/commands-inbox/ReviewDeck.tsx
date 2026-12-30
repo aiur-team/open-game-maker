@@ -11,6 +11,7 @@ type ReviewDeckProps = {
   command: GameCommand;
   onAnswered?(choice?: string): void;
   voice?: ReactNode;
+  round?: number;
   owner?: { creatorId: string; sessionId?: string };
   onSendingChange?(sending: boolean): void;
   correcting?: boolean;
@@ -41,6 +42,7 @@ function ReviewDeckCard({
   command,
   onAnswered,
   voice,
+  round,
   owner,
   onSendingChange,
   correcting = false,
@@ -87,6 +89,7 @@ function ReviewDeckCard({
       readOnly={readOnly || Boolean(prior.pendingToken && token.current === undefined) || (prior.sent && !correcting)}
       disabled={Boolean(owner && draftLoading)}
       actions={voice}
+      round={round}
       initialChoice={{ optionId: prior.picture, note: prior.deck.note }}
       initialDraft={initialDraft}
       onDraftChange={(draft) => {

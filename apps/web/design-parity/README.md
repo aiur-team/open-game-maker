@@ -14,7 +14,12 @@ test of the web app compares the three with the router, so a new page has to say
 `waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/`, one `parity-app-*.ts` for each part of the
 app) and one part per thing a person would notice. One entry has one board, so a landscape or
 desktop board gets its own entry. A board is compared at the size it was drawn for.
-When a board draws several pages side by side, `page` is the selector of the one to compare.
+When a board draws several pages side by side, `page` is the selector of the one to compare. When the source is a
+`design.json` of `prototypes/ui/`, `page` is the name of one of its pages; the check opens it with that page's own steps.
+
+`only` names the part that is compared in place of the whole frame, for a design approved for that part and not for the
+page around it. With `from`, the parts are measured from a box that the app shows at another place on its page.
+The other parts are compared as always. An entry with `only` does not hold what no part names: say so on the PR.
 
 `known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
 difference (black where they are the same). It is the check's own sheet, `parity-<screen>-<size>.png`, saved as WebP.

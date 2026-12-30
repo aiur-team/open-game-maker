@@ -75,6 +75,16 @@ describe('the decision screen with voice', () => {
   });
 });
 
+describe('the header of a question', () => {
+  it('has close, its title and the chat, and its place only beside other questions', () => {
+    renderScreen();
+    const head = screen.getByRole('button', { name: 'Show in chat' }).closest('.review-screen-head')!;
+    expect(within(head as HTMLElement).getByRole('button', { name: 'Close' })).toBeVisible();
+    expect(within(head as HTMLElement).getByRole('heading', { level: 1 })).toBeVisible();
+    expect(head).not.toHaveTextContent(/\d of \d/);
+  });
+});
+
 describe('the chat opened from the decision screen', () => {
   const creatorCommand = { ...command, game_id: 'g_1', game_title: 'Blobs' };
   afterEach(() => sessionStorage.clear());
