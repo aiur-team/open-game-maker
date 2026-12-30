@@ -81,7 +81,9 @@ it('opens the allowed assets from the game list cog, and Back opens that cog aga
   press('Assets');
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   press('Asset scope');
-  fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Allowed assets' }), { key: 'Escape' });
+  expect(await screen.findByRole('dialog', { name: 'Allowed assets' })).toBeVisible();
+  press('Back');
+  expect(screen.queryByRole('dialog', { name: 'Allowed assets' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   press('Back');
   expect(screen.getByText('/all?spotlight=g1')).toBeVisible();

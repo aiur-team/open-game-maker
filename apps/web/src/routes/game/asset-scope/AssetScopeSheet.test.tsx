@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { rawControls } from '../../../test/library-controls';
@@ -9,359 +9,195 @@ import { AssetScopeSheet } from './AssetScopeSheet';
 afterEach(() => vi.unstubAllGlobals());
 
 const empty = { artists: [], styles: [], packs: [], subpacks: [] };
+const none = { version: 1, include: empty, exclude: empty };
+const kenney = { id: 'kenney', label: 'Kenney', packs: 1, assets: 1 };
+const small = { scope: none, artists: [kenney], styles: [], packs: [] };
 
-it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
-  const view = {
-    scope: { version: 1, include: empty, exclude: empty },
-    artists: [
-      { id: 'kaykit', label: 'KayKit', packs: 1, assets: 10 },
-      { id: 'kenney', label: 'Kenney', packs: 3, assets: 45 },
-    ],
-    styles: [
-      { id: 'kenney-lowpoly-3d', label: 'Kenney low poly', packs: 2, assets: 35 },
-      { id: 'kenney-tiny', label: 'Kenney Tiny', packs: 1, assets: 10 },
-    ],
-    packs: [
-      {
-        id: 'kenney-castle-kit',
-        title: 'Castle Kit',
-        artist: 'kenney',
-        styles: ['kenney-lowpoly-3d'],
-        subpacks: [{ id: 'kenney-castle-kit/walls', label: 'walls', assets: 4 }],
-        assets: 20,
-        previews: { thumb: '/api/catalog/assets/kit/media/thumb' },
-      },
-      {
-        id: 'kenney-tiny-dungeon',
-        title: 'Tiny Dungeon',
-        artist: 'kenney',
-        styles: ['kenney-tiny'],
-        subpacks: [],
-        assets: 10,
-        previews: null,
-      },
-      {
-        id: 'kenney-village-kit',
-        title: 'Village Kit',
-        artist: 'kenney',
-        styles: ['kenney-lowpoly-3d'],
-        subpacks: [],
-        assets: 15,
-        previews: { sheet: '/api/catalog/assets/village/media/sheet' },
-      },
-      {
-        id: 'kaykit-dungeon-pack',
-        title: 'Dungeon Pack',
-        artist: 'kaykit',
-        styles: ['kaykit'],
-        subpacks: [],
-        assets: 10,
-        previews: { thumb: 'https://example.test/thumbnail.png' },
-      },
-    ],
-  };
-  let saved = view.scope;
+/** Answers the scope's address with what the test says; a signed-out session and a game for the rest. */
+function answer(scope: (init?: RequestInit) => Response | Promise<Response>) {
   const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith('/assets/scope') && init?.method === 'PUT') {
-      saved = JSON.parse(String(init.body)).scope;
-      return Response.json({ scope: saved });
-    }
-    if (url.endsWith('/assets/scope')) return Response.json({ ...view, scope: saved });
-    if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Sample' });
-    return new Response(null, { status: 404 });
+    if (url.includes('get-session')) return Response.json(null);
+    return url.endsWith('/assets/scope') ? scope(init) : Response.json({ id: 'game', title: 'Sample' });
   });
   vi.stubGlobal('fetch', fetcher);
+  return {
+    writes: () =>
+      fetcher.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init!.body))),
+    reads: () => fetcher.mock.calls.filter(([url, init]) => String(url).endsWith('/assets/scope') && !init?.method),
+  };
+}
+
+function Page({ access }: { access?: object }) {
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <output>{pathname + search}</output>
+      <Outlet context={access} />
+    </>
+  );
+}
+
+function open(access?: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope?mode=edit']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
+          <Route path="/g/:gameId/assets" element={<Page access={access} />}>
+            <Route path="scope" element={<AssetScopeSheet />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const select = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-  const kenney = await screen.findByRole('button', { name: 'Kenney, 3 packs' });
-  expect(screen.getByRole('group', { name: 'Scope by' })).toHaveClass('ogm-glass-segmented');
-  expect(screen.getByRole('button', { name: 'Artists' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
-  expect(kenney.closest('.catalogue-scope-tiles')).toHaveClass('asset-browser-grid');
-  expect(kenney.querySelector('.asset-browser-mosaic')).toHaveAttribute('data-size', '2');
-  expect(kenney.querySelectorAll('img')[0]).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
-  expect(kenney.querySelectorAll('img')[1]).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
-  expect(screen.getByRole('button', { name: 'KayKit, 1 pack' }).querySelector('img')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toHaveClass('ogm-glass-orb', 'ogm-tone-info');
-  fireEvent.click(kenney);
-  expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toHaveAttribute('aria-pressed', 'true');
+  return client;
+}
 
-  select('Styles');
-  expect(screen.queryByRole('region', { name: 'Artists' })).not.toBeInTheDocument();
-  const lowPoly = screen.getByRole('button', { name: 'Low-poly 3D, 2 packs' });
-  expect(lowPoly).toHaveTextContent('Kenney');
-  fireEvent.click(lowPoly);
-  expect(lowPoly).toHaveAttribute('data-scope-state', 'included');
-  fireEvent.click(lowPoly);
-  expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
-  fireEvent.click(lowPoly);
-  expect(lowPoly).not.toHaveAttribute('data-scope-state');
-  fireEvent.error(lowPoly.querySelector('img')!);
-  expect(lowPoly.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
-  fireEvent.error(lowPoly.querySelector('img')!);
-  expect(lowPoly.querySelector('img')).toBeNull();
-  expect(lowPoly.querySelector('.catalogue-image-fallback')).toBeInTheDocument();
-  const tiny = screen.getByRole('button', { name: 'Kenney Tiny, 1 pack' });
-  fireEvent.click(tiny);
-  fireEvent.click(tiny);
-  expect(screen.getByRole('button', { name: 'Kenney Tiny, 1 pack, excluded' })).toBeInTheDocument();
+const button = (name: string) => screen.getByRole('button', { name });
+const press = (name: string) => fireEvent.click(button(name));
+const closed = async () => {
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByText('/g/game/assets?mode=edit')).toBeInTheDocument();
+};
 
-  select('Packs');
-  expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
-  const castle = screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' });
-  expect(castle).toHaveClass('ogm-glass-menu-item');
-  expect(castle.closest('.catalogue-scope-pack')).toHaveAttribute('data-in-scope');
-  expect(castle.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
-  expect(screen.getByRole('button', { name: 'walls, 4 assets' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Tiny Dungeon, 10 assets' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Tiny Dungeon, 10 assets, in scope' })).not.toBeInTheDocument();
-  expect(rawControls()).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Save asset scope' }));
-  await waitFor(() =>
-    expect(fetcher).toHaveBeenCalledWith(
-      '/api/v1/games/game/assets/scope',
-      expect.objectContaining({
-        method: 'PUT',
-        body: JSON.stringify({
-          scope: {
-            version: 1,
-            include: { ...empty, artists: ['kenney'] },
-            exclude: { ...empty, styles: ['kenney-tiny'] },
-          },
+it('shows artists and styles by their own art, cycles a tile and saves catalogue IDs', async () => {
+  const pack = (artist: string, style: string, previews: object | null) => ({ artist, styles: [style], previews });
+  const kept = { ...empty, packs: ['kenney-castle-kit'], subpacks: ['kenney-castle-kit/walls'] };
+  const server = answer((init) =>
+    init?.method === 'PUT'
+      ? Response.json({ scope: JSON.parse(String(init.body)).scope })
+      : Response.json({
+          scope: { ...none, include: kept },
+          artists: [
+            { id: 'kaykit', label: 'KayKit', packs: 1, assets: 10 },
+            { ...kenney, packs: 3 },
+          ],
+          styles: [
+            { id: 'kenney-lowpoly-3d', label: 'Kenney low poly', packs: 2, assets: 35 },
+            { id: 'kenney-tiny', label: 'Kenney Tiny', packs: 1, assets: 10 },
+          ],
+          packs: [
+            pack('kenney', 'kenney-lowpoly-3d', { thumb: '/api/catalog/assets/kit/media/thumb' }),
+            pack('kenney', 'kenney-tiny', null),
+            pack('kenney', 'kenney-lowpoly-3d', { sheet: '/api/catalog/assets/village/media/sheet' }),
+            pack('kaykit', 'kaykit', { thumb: 'https://example.test/thumbnail.png' }),
+          ],
         }),
-      }),
-    ),
   );
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled());
-  select('Artists');
-  expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toBeInTheDocument();
+  open();
+  const first = await screen.findByRole('button', { name: 'Kenney, 3 packs' });
+  expect(screen.getByRole('dialog', { name: 'Allowed assets' })).toHaveAttribute('aria-modal', 'true');
+  expect(button('Artists')).toHaveAttribute('aria-pressed', 'true');
+  // The board has these two; packs keep the approved list.
+  expect(screen.getByRole('group', { name: 'Scope by' }).children).toHaveLength(2);
+  expect([...first.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+    '/api/catalog/assets/kit/media/thumb',
+    '/api/catalog/assets/village/media/sheet',
+  ]);
+  expect(button('KayKit, 1 pack').querySelector('img')).toBeNull();
+  fireEvent.click(first);
+  expect(button('Kenney, 3 packs, included')).toHaveAttribute('aria-pressed', 'true');
+
+  press('Styles');
+  expect(screen.queryByRole('button', { name: /^KayKit/u })).toBeNull();
+  const lowPoly = button('Low-poly 3D, 2 packs');
+  expect(lowPoly).toHaveTextContent('Kenney');
+  const states = [1, 2, 3].map(() => {
+    fireEvent.click(lowPoly);
+    return lowPoly.getAttribute('data-scope-state');
+  });
+  expect(states).toEqual(['included', 'excluded', null]);
+  fireEvent.error(lowPoly.querySelector('img')!);
+  fireEvent.error(lowPoly.querySelector('img')!);
+  expect(lowPoly.querySelector('.catalogue-image-fallback')).toBeInTheDocument();
+  press('Kenney Tiny, 1 pack');
+  press('Kenney Tiny, 1 pack, included');
+  expect(button('Kenney Tiny, 1 pack, excluded')).toBeInTheDocument();
+  expect(rawControls()).toEqual([]);
+
+  press('Save');
+  await closed();
+  expect(server.writes()).toEqual([
+    {
+      scope: {
+        version: 1,
+        include: { ...kept, artists: ['kenney'] },
+        exclude: { ...empty, styles: ['kenney-tiny'] },
+      },
+    },
+  ]);
 });
 
-it('keeps a newer draft through an earlier save and a catalogue refresh', async () => {
-  type Scope = {
-    version: 1;
-    include: Record<keyof typeof empty, string[]>;
-    exclude: Record<keyof typeof empty, string[]>;
-  };
-  let saved: Scope = { version: 1, include: empty, exclude: empty };
-  let kayKitPacks = 1;
-  let releaseSave: (response: Response) => void = () => {};
-  const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = String(input);
-    if (url.endsWith('/assets/scope') && init?.method === 'PUT') {
-      saved = JSON.parse(String(init.body)).scope;
-      return new Promise<Response>((resolve) => {
-        releaseSave = resolve;
-      });
-    }
-    if (url.endsWith('/assets/scope'))
-      return Response.json({
-        scope: saved,
-        artists: [
-          { id: 'kenney', label: 'Kenney', packs: 1, assets: 5 },
-          { id: 'kaykit', label: 'KayKit', packs: kayKitPacks, assets: 5 },
-        ],
-        styles: [],
-        packs: [],
-      });
-    if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Sample' });
-    return Response.json(null);
-  });
-  vi.stubGlobal('fetch', fetcher);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+it.each<[string, () => void]>([
+  ['the check', () => press('Save')],
+  ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+  ['a tap beside the sheet', () => fireEvent.click(screen.getByRole('dialog').parentElement!)],
+])('closes with %s, and sends nothing when nothing changed', async (_, leave) => {
+  const server = answer(() => Response.json(small));
+  open();
+  await screen.findByRole('button', { name: 'Kenney, 1 pack' });
+  leave();
+  await closed();
+  expect(server.writes()).toEqual([]);
+});
+
+it('keeps the choice when saving fails, and takes no other choice while it saves', async () => {
+  const answers: ((response: Response) => void)[] = [];
+  const server = answer((init) =>
+    init?.method === 'PUT' ? new Promise((resolve) => answers.push(resolve)) : Response.json(small),
   );
+  open();
   fireEvent.click(await screen.findByRole('button', { name: 'Kenney, 1 pack' }));
-  const save = screen.getByRole('button', { name: 'Save asset scope' });
-  fireEvent.click(save);
-  await waitFor(() => expect(saved.include.artists).toEqual(['kenney']));
-  expect(save).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack' }));
-  await act(async () => releaseSave(Response.json({ scope: saved })));
-  await waitFor(() => expect(save).toBeEnabled());
-  expect(screen.getByRole('button', { name: 'Kenney, 1 pack, included' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
-  kayKitPacks = 2;
-  await act(async () => {
-    await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
-  });
-  const refreshed = await screen.findByRole('button', { name: 'KayKit, 2 packs, included' });
-  expect(save).toBeEnabled();
-
-  fireEvent.click(refreshed);
-  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 2 packs, excluded' }));
-  expect(save).toBeDisabled();
-  saved = { ...saved, exclude: { ...empty, artists: ['kaykit'] } };
-  await act(async () => {
-    await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
-  });
-  expect(await screen.findByRole('button', { name: 'KayKit, 2 packs, excluded' })).toBeInTheDocument();
-  expect(save).toBeDisabled();
-});
-
-it('explains when the scope is inaccessible', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) =>
-      String(input).includes('get-session')
-        ? Response.json(null)
-        : String(input).endsWith('/assets/scope')
-          ? Response.json({ error: 'not_owner' }, { status: 403 })
-          : Response.json({ id: 'game', title: 'Sample' }),
-    ),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access to this asset scope.');
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
+  press('Save');
+  await waitFor(() => expect(answers).toHaveLength(1));
+  press('Kenney, 1 pack, included');
+  press('Save');
+  await act(async () => answers[0]!(Response.json({ error: 'offline' }, { status: 503 })));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save the asset scope');
+  expect(button('Kenney, 1 pack, included')).toBeInTheDocument();
+  press('Save');
+  await waitFor(() => expect(answers).toHaveLength(2));
+  await act(async () => answers[1]!(Response.json({ scope: server.writes()[1].scope })));
+  await closed();
+  expect(server.writes().map(({ scope }) => scope.include.artists)).toEqual([['kenney'], ['kenney']]);
 });
 
 it('retries an unavailable scope and opens the empty scope for editing', async () => {
-  let scopeReads = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('get-session')) return Response.json(null);
-      if (url.endsWith('/assets/scope')) {
-        scopeReads++;
-        if (scopeReads === 1) return Response.json({ error: 'catalog_unavailable' }, { status: 503 });
-        return Response.json({
-          scope: { version: 1, include: empty, exclude: empty },
-          artists: [{ id: 'kenney', label: 'Kenney', packs: 1, assets: 1 }],
-          styles: [],
-          packs: [],
-        });
-      }
-      return Response.json({ id: 'game', title: 'Sample' });
-    }),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  let reads = 0;
+  answer(() => (reads++ ? Response.json(small) : Response.json({ error: 'catalog_unavailable' }, { status: 503 })));
+  open();
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Kenney, 1 pack' }));
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
+  expect(button('Save')).toBeEnabled();
 });
 
-it('hides cached scope when a refresh reports revoked access', async () => {
-  let scopeReads = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('get-session')) return Response.json(null);
-      if (url.endsWith('/assets/scope')) {
-        scopeReads++;
-        if (scopeReads > 1) return Response.json({ error: 'forbidden' }, { status: 403 });
-        return Response.json({
-          scope: { version: 1, include: empty, exclude: empty },
-          artists: [{ id: 'kenney', label: 'Kenney', packs: 1, assets: 1 }],
-          styles: [],
-          packs: [],
-        });
-      }
-      return Response.json({ id: 'game', title: 'Sample' });
-    }),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('button', { name: 'Kenney, 1 pack' })).toBeInTheDocument();
+it('hides the scope when a refresh reports revoked access', async () => {
+  let reads = 0;
+  answer(() => (reads++ ? Response.json({ error: 'forbidden' }, { status: 403 }) : Response.json(small)));
+  const client = open();
+  await screen.findByRole('button', { name: 'Kenney, 1 pack' });
   await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
   expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access');
-  expect(screen.queryByRole('button', { name: 'Kenney, 1 pack' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Kenney, 1 pack' })).toBeNull();
+  expect(button('Save')).toBeDisabled();
 });
 
-it('takes a read-only visitor back to the game without fetching the scope', async () => {
-  const fetcher = vi.fn(async (input: string | URL | Request) =>
-    String(input).includes('get-session') ? Response.json(null) : Response.json({ id: 'game', title: 'Sample' }),
-  );
-  vi.stubGlobal('fetch', fetcher);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route path="/g/:gameId" element={<Outlet context={{ readOnly: true }} />}>
-            <Route index element={<p>Game destination</p>} />
-            <Route path="assets/scope" element={<AssetScopeSheet />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+it('tells a read-only visitor without fetching the scope', async () => {
+  const server = answer(() => Response.json(small));
+  open({ readOnly: true });
   expect(screen.getByRole('alert')).toHaveTextContent('You do not have access');
-  expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/assets/scope'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(await screen.findByText('Game destination')).toBeInTheDocument();
+  expect(button('Save')).toBeDisabled();
+  expect(server.reads()).toEqual([]);
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await closed();
 });
 
-it('offers an access retry when game metadata is unavailable', async () => {
+it('offers an access retry when the game is unavailable', () => {
   const retryAccess = vi.fn();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string | URL | Request) =>
-      String(input).includes('get-session')
-        ? Response.json(null)
-        : Response.json({ error: 'offline' }, { status: 503 }),
-    ),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
-        <Routes>
-          <Route element={<Outlet context={{ readOnly: true, accessUnavailable: true, retryAccess }} />}>
-            <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  answer(() => Response.json(small));
+  open({ readOnly: true, accessUnavailable: true, retryAccess });
   expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load the asset scope');
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  press('Try again');
   expect(retryAccess).toHaveBeenCalledOnce();
 });
