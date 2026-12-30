@@ -34,7 +34,8 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.cat .gb::before {
+.cat .gb::before,
+.new-game-screen.cat .gb::before {
   content: '';
   position: absolute;
   inset: -1px;
