@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { taskPercent, taskStatus } from './task-overview';
 import type { TicketDetailView } from './TicketDetail';
+import { shownTaskDetail, type TicketDetailsReader } from './ticket-details-adapter';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
@@ -14,6 +15,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 type Answer = () => Response | Promise<Response>;
 let answers: Record<string, Answer>;
 let client: QueryClient;
+let reader: TicketDetailsReader | undefined;
 beforeEach(() => {
   client = new QueryClient();
   answers = {};
@@ -22,7 +24,10 @@ beforeEach(() => {
     vi.fn(async (url: RequestInfo | URL) => answers[String(url).replace('/api/v1/games/', '')]!()),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 const detail = (over: Partial<TicketDetailView>) =>
   Response.json({ title: 'Fix doors', status: 'working', running: true, media: [], timeline: [], ...over });
@@ -39,7 +44,11 @@ function late() {
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve))));
 
 function open(gameId: string) {
-  const view = renderHook(({ gameId }) => useTaskDetail(useTaskRead({ gameId, ticket: '12' }, 'owner')), {
+  const useShown = ({ gameId }: { gameId: string }) => {
+    const task = { gameId, ticket: '12' };
+    return shownTaskDetail(task, useTaskDetail(useTaskRead(task, 'owner')), undefined, reader);
+  };
+  const view = renderHook(useShown, {
     initialProps: { gameId },
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -56,64 +65,78 @@ function open(gameId: string) {
   };
 }
 
-it('shows nothing of one game under the same ticket number of another', async () => {
-  const second = late();
-  answers['one/tickets/12/detail'] = () => detail({ title: 'Doors of one' });
-  answers['two/tickets/12/detail'] = second.answer;
-  const task = open('one');
-  await waitFor(() => expect(task.shown().title).toBe('Doors of one'));
-  task.switchTo('two');
-  expect(task.shown()).toEqual({ title: undefined, failed: false });
-  second.send(detail({ title: 'Doors of two' }));
-  await waitFor(() => expect(task.shown().title).toBe('Doors of two'));
-});
+const broken = () => {
+  throw new Error('broken');
+};
+describe.each<[string, string, TicketDetailsReader | undefined]>([
+  ['off', '', broken],
+  ['on without the package', '1', undefined],
+  ['on with a failing package', '1', broken],
+])('the present view, switch %s', (_state, value, installed) => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
+    reader = installed;
+  });
 
-it('drops an answer that arrives after switching', async () => {
-  const first = late();
-  answers['one/tickets/12/detail'] = first.answer;
-  answers['two/tickets/12/detail'] = () => detail({ title: 'Doors of two' });
-  const task = open('one');
-  task.switchTo('two');
-  await waitFor(() => expect(task.shown().title).toBe('Doors of two'));
-  first.send(detail({ title: 'Doors of one' }));
-  await settle();
-  expect(task.shown()).toEqual({ title: 'Doors of two', failed: false });
-});
+  it('shows nothing of one game under the same ticket number of another', async () => {
+    const second = late();
+    answers['one/tickets/12/detail'] = () => detail({ title: 'Doors of one' });
+    answers['two/tickets/12/detail'] = second.answer;
+    const task = open('one');
+    await waitFor(() => expect(task.shown().title).toBe('Doors of one'));
+    task.switchTo('two');
+    expect(task.shown()).toEqual({ title: undefined, failed: false });
+    second.send(detail({ title: 'Doors of two' }));
+    await waitFor(() => expect(task.shown().title).toBe('Doors of two'));
+  });
 
-it('hides the task when access is taken away while it is open', async () => {
-  answers['one/tickets/12/detail'] = () => detail({});
-  const task = open('one');
-  await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
-  answers['one/tickets/12/detail'] = refused;
-  await task.poll();
-  expect(task.shown()).toEqual({ title: undefined, failed: true });
-});
+  it('drops an answer that arrives after switching', async () => {
+    const first = late();
+    answers['one/tickets/12/detail'] = first.answer;
+    answers['two/tickets/12/detail'] = () => detail({ title: 'Doors of two' });
+    const task = open('one');
+    task.switchTo('two');
+    await waitFor(() => expect(task.shown().title).toBe('Doors of two'));
+    first.send(detail({ title: 'Doors of one' }));
+    await settle();
+    expect(task.shown()).toEqual({ title: 'Doors of two', failed: false });
+  });
 
-it('keeps the task through a lost connection and shows the newer answer on return', async () => {
-  answers['one/tickets/12/detail'] = () => detail({});
-  const task = open('one');
-  await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
-  answers['one/tickets/12/detail'] = dropped;
-  await task.poll();
-  expect(task.shown()).toEqual({ title: 'Fix doors', failed: true });
-  answers['one/tickets/12/detail'] = () => detail({ title: 'Fix every door' });
-  await task.poll();
-  expect(task.shown()).toEqual({ title: 'Fix every door', failed: false });
-});
+  it('hides the task when access is taken away while it is open', async () => {
+    answers['one/tickets/12/detail'] = () => detail({});
+    const task = open('one');
+    await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
+    answers['one/tickets/12/detail'] = refused;
+    await task.poll();
+    expect(task.shown()).toEqual({ title: undefined, failed: true });
+  });
 
-// The answer carries no generation, so the present view cannot tell the second run from the first.
-it('shows a reopened ticket as the same task, with the history of both runs together', async () => {
-  const closed = { at: '2026-12-01T10:00:00Z', kind: 'closed', label: 'Closed', quote: null };
-  const started = { at: '2026-12-02T10:00:00Z', kind: 'round_started', label: null, quote: null };
-  answers['one/tickets/12/detail'] = () => detail({ status: 'done', running: false, timeline: [closed] });
-  const task = open('one');
-  await waitFor(() => expect(taskStatus(task.data()!.status).label).toBe('Done'));
-  expect(taskPercent({ detail: task.data() })).toBe(100);
-  answers['one/tickets/12/detail'] = () => detail({ timeline: [closed, started] });
-  await task.poll();
-  expect(taskStatus(task.data()!.status).label).toBe('Working');
-  expect(taskPercent({ detail: task.data() })).toBe(0);
-  expect(task.data()!.timeline).toEqual([closed, started]);
+  it('keeps the task through a lost connection and shows the newer answer on return', async () => {
+    answers['one/tickets/12/detail'] = () => detail({});
+    const task = open('one');
+    await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
+    answers['one/tickets/12/detail'] = dropped;
+    await task.poll();
+    expect(task.shown()).toEqual({ title: 'Fix doors', failed: true });
+    answers['one/tickets/12/detail'] = () => detail({ title: 'Fix every door' });
+    await task.poll();
+    expect(task.shown()).toEqual({ title: 'Fix every door', failed: false });
+  });
+
+  // The answer carries no generation, so the present view cannot tell the second run from the first.
+  it('shows a reopened ticket as the same task, with the history of both runs together', async () => {
+    const closed = { at: '2026-12-01T10:00:00Z', kind: 'closed', label: 'Closed', quote: null };
+    const started = { at: '2026-12-02T10:00:00Z', kind: 'round_started', label: null, quote: null };
+    answers['one/tickets/12/detail'] = () => detail({ status: 'done', running: false, timeline: [closed] });
+    const task = open('one');
+    await waitFor(() => expect(taskStatus(task.data()!.status).label).toBe('Done'));
+    expect(taskPercent({ detail: task.data() })).toBe(100);
+    answers['one/tickets/12/detail'] = () => detail({ timeline: [closed, started] });
+    await task.poll();
+    expect(taskStatus(task.data()!.status).label).toBe('Working');
+    expect(taskPercent({ detail: task.data() })).toBe(0);
+    expect(task.data()!.timeline).toEqual([closed, started]);
+  });
 });
 
 const page = (n: number, older?: string): TicketConversationPage => ({

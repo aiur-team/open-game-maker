@@ -12,6 +12,7 @@ import { TaskThread } from './TaskThread';
 import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 import { useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
 import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { shownTaskDetail } from './ticket-details-adapter';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketConversationData } from './useTicketConversationData';
 import { WindowMenuLink } from './WindowMenuLink';
@@ -51,7 +52,7 @@ export function TicketConversationBody({
   const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
   const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId, showArtifacts);
-  const detail = useTaskDetail(read);
+  const detail = shownTaskDetail(task, useTaskDetail(read), data.chat && data.history);
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);
   const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
   const count = useRequestsElsewhere(ticket, creatorId);
