@@ -36,7 +36,7 @@ export type BrowseParams = {
   names?: Readonly<Record<string, string>>;
 };
 export type BrowserNode = { id: string; label: string };
-export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number };
+export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number; ours?: true };
 export type BrowserPage = {
   trail: BrowserNode[];
   categories: BrowserCategory[];

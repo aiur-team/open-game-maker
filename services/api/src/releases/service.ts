@@ -209,7 +209,7 @@ async function prepareSnapshot(
     eq(schema.overrideSnapshots.sha256, folded.sha256),
   );
   const prior = deps.db
-    .select({ foldSha: schema.overrideSnapshots.foldSha, sha256: schema.overrideSnapshots.sha256 })
+    .select()
     .from(schema.overrideSnapshots)
     .where(
       and(
@@ -261,8 +261,8 @@ async function prepareSnapshot(
   const result = await runtime.commit.execute({
     kind: 'fold_design',
     gameId: build.gameId,
-    base: saved.after(prior?.foldSha),
     files: folded.files,
+    ...saved.after(prior, workingSet.headRev),
   });
   if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
   return savedAs(deps, snapshot, result.sha);

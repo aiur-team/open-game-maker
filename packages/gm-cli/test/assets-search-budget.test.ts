@@ -32,12 +32,10 @@ it.skipIf(!library)(
     const root = testTempDir('gm-assets-search-budget-');
     execFileSync('git', ['init', '-q', root]);
     const cwd = join(root, 'games', 'search-budget');
-    const docs = join(root, 'docs', 'search-budget');
     mkdirSync(cwd, { recursive: true });
-    mkdirSync(docs, { recursive: true });
     writeFileSync(join(cwd, 'gm.manifest.json'), '{}');
     writeFileSync(
-      join(docs, 'assets.pack-rules.json'),
+      join(cwd, 'assets.pack-rules.json'),
       JSON.stringify({ version: 1, packs: [{ id: pack, addedBy: 'test' }], excluded: [] }),
     );
 

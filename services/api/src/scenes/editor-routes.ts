@@ -9,9 +9,16 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
-import { listSceneDocs, sceneSummary } from '../scenery/source.js';
+import { listSceneDocs, sceneSummary, type CommittedScene } from '../scenery/source.js';
 import { sceneGameSlugs } from './identity.js';
-import { allSceneSettings, decideScene, listedScene, recordSceneCheck, sceneSettings } from './settings.js';
+import {
+  allSceneSettings,
+  decideScene,
+  listedScene,
+  recordSceneCheck,
+  sceneSettings,
+  SceneSettingsChangedError,
+} from './settings.js';
 import { checkoutOf, freeSceneId, openableScene, sharedScene } from './shared.js';
 import { blankScene, creatorAuthor, listScenes, writeScene, type SceneStore } from './store.js';
 
@@ -25,6 +32,8 @@ const DecisionBody = z.strictObject({
   fields: Fields.optional(),
   inPool: z.boolean().optional(),
   deleted: z.boolean().optional(),
+  /** The settings the creator started from. */
+  seen: z.strictObject({ name: Name.optional(), fields: Fields, inPool: z.boolean() }).optional(),
 });
 const CheckBody = z.strictObject({ rev: Rev, fields: Fields, refused: z.string().min(1).max(200).nullable() });
 const RestoreBody = z.strictObject({ rev: Rev });
@@ -45,7 +54,7 @@ function saved(store: SceneStore | undefined): SceneStore {
 export const editorSceneRoutes = new Hono<ApiBindings>()
   .get('/games/:gameId/editor/scenes', async (c) => {
     const game = authorizedGame(c, 'game.edit');
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     const { db } = c.get('deps');
     c.header('Cache-Control', 'private, no-store');
     const files = target
@@ -57,8 +66,9 @@ export const editorSceneRoutes = new Hono<ApiBindings>()
     const ids = new Set(shared.map((scene) => scene.id));
     const settingsOf = allSceneSettings(db, game.id);
     const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))]
-      .filter(({ id }) => !settingsOf(id).deleted)
-      .map((scene) => listedScene(scene, settingsOf(scene.id)))
+      .map(({ settings, ...scene }: CommittedScene) => ({ scene, settings: settingsOf(scene.id, settings) }))
+      .filter(({ settings }) => !settings.deleted)
+      .map(({ scene, settings }) => listedScene(scene, settings))
       .sort((a, b) => a.id.localeCompare(b.id));
     return c.json({ scenes });
   })
@@ -92,9 +102,15 @@ export const editorSceneRoutes = new Hono<ApiBindings>()
   .patch('/games/:gameId/editor/scenes/:scene', async (c) => {
     const game = authorizedGame(c, 'game.edit');
     const scene = sceneParam(c);
-    const decision = await parseBody(c, DecisionBody);
+    const { seen, ...decision } = await parseBody(c, DecisionBody);
     const { log } = saved(await (decision.deleted === false ? sharedScene : openableScene)(c, game, scene));
-    const settings = decideScene(c.get('deps').db, game.id, scene, decision);
+    let settings;
+    try {
+      settings = decideScene(c.get('deps').db, game.id, scene, decision, seen);
+    } catch (error) {
+      if (error instanceof SceneSettingsChangedError) throw new HttpError(409, 'scene_settings_changed');
+      throw error;
+    }
     c.header('Cache-Control', 'private, no-store');
     return c.json(listedScene(sceneSummary(scene, log), settings));
   })

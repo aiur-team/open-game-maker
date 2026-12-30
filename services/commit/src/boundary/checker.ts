@@ -7,7 +7,6 @@ import { BoundaryCheckPoster } from './check-run.js';
 import { pinsUnrecorded, withVerifiedPins, type CoreEvidence } from './vendored-pins.js';
 import { evaluateDiff } from './evaluate.js';
 import { readFileGrants } from './file-grants.js';
-import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
 import { withChangedLockfile } from './changed-lockfile.js';
 import { withVerifiedSources } from './verified-sources.js';
@@ -25,10 +24,7 @@ export function gameForChangedFiles(changed: { filename: string }[], games: Boun
   const owners = games.filter((game) =>
     gameFiles.every(
       (file) =>
-        game.path === ROOT_GAME_PATH ||
-        file.filename === game.path ||
-        file.filename.startsWith(`${game.path}/`) ||
-        isGameAllowlistPath(file.filename, game.path),
+        game.path === ROOT_GAME_PATH || file.filename === game.path || file.filename.startsWith(`${game.path}/`),
     ),
   );
   return owners.length === 1 ? (owners[0] ?? null) : null;

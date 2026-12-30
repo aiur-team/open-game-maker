@@ -22,7 +22,7 @@ const blocklist: BlocklistLoader = {
   },
 };
 
-/** A monorepo game whose selection files live in `docs/<slug>/`, checked by the real publish gate. */
+/** A monorepo game checked by the real publish gate. */
 function gameRepository(extra: Record<string, string> = {}) {
   const files = new Map<string, string>([
     ['games/castle-game/assets.lock.json', JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] })],
@@ -81,10 +81,10 @@ describe('update asset allowlist through the publish gate', () => {
       context,
     );
     expect(disliked).toMatchObject({ ok: true, sha: 'next-sha' });
-    expect(JSON.parse(files.get('docs/castle-game/assets.allow.json')!)).toMatchObject({
+    expect(JSON.parse(files.get('games/castle-game/assets.allow.json')!)).toMatchObject({
       assets: [{ id: 'kenney/barrel' }],
     });
-    expect(files.get('docs/castle-game/assets.decisions.json')).toContain('Too shiny');
+    expect(files.get('games/castle-game/assets.decisions.json')).toContain('Too shiny');
   });
 
   it('still refuses a secret in the selection files', async () => {
@@ -110,26 +110,5 @@ describe('update asset allowlist through the publish gate', () => {
       ok: false,
       verdict: { allowed: false, reasons: [expect.objectContaining({ code: 'secret' })] },
     });
-  });
-});
-
-describe('publish gate for selection files', () => {
-  it('admits only the game’s own selection files outside its folder', async () => {
-    const { context } = gameRepository();
-    const verdict = await context.gate.evaluate({
-      kind: 'update_asset_allowlist',
-      gameId: 'game-1',
-      repository: { owner: 'alice', name: 'instance', visibility: 'private' },
-      sha: 'main-sha',
-      gamePath: 'games/castle-game',
-      files: [
-        { path: 'docs/castle-game/assets.allow.json', content: '{"version":1,"assets":[]}\n' },
-        { path: 'docs/castle-game/notes.md', content: 'notes\n' },
-        { path: 'docs/other-game/assets.allow.json', content: '{"version":1,"assets":[]}\n' },
-      ],
-    });
-    expect(verdict.allowed).toBe(false);
-    const refused = verdict.reasons.filter(({ code }) => code === 'path').map(({ path }) => path);
-    expect(refused.sort()).toEqual(['docs/castle-game/notes.md', 'docs/other-game/assets.allow.json']);
   });
 });

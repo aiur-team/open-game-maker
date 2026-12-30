@@ -209,3 +209,18 @@ describe('forking each kind of game', () => {
     expect(instance.calls.filter(({ route }) => !route.startsWith('GET '))).toEqual([]);
   });
 });
+
+it('hands over what the original had saved in its editor at the copied release', async () => {
+  const preset = '{ "label": "Calm" }\n';
+  const setup = await world({
+    files: {
+      'games/original/title.txt': 'Original',
+      'games/original/editor/presets/p1.json': preset,
+      'games/original/editor/notes.txt': 'not a save',
+    },
+  });
+  await commitFiles(setup.instance, { 'games/original/editor/presets/p2.json': preset });
+  const saves = [{ path: 'editor/presets/p1.json', content: preset }];
+  expect(await executeOperation(setup.op, setup.context)).toMatchObject({ ok: true, saves });
+  expect(textAt(setup.instance, 'games/my-fork/editor/presets/p1.json')).toBe(preset);
+});
