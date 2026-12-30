@@ -261,6 +261,24 @@ it('opens an image without voting, navigates next and back, and retains a vote',
   expect(api).not.toHaveBeenCalled();
 });
 
+it('changes the option when a finger swipes the viewer sideways, and not for a mouse or a short drag', () => {
+  render(card());
+  const drag = (pointerType: string, from: number, to: number, y = 100) => {
+    const media = screen.getByRole('dialog').querySelector('.vw-m')!;
+    fireEvent.pointerDown(media, { pointerType, clientX: from, clientY: 100 });
+    fireEvent.pointerUp(media, { pointerType, clientX: to, clientY: y });
+  };
+  open('A', 'First');
+  drag('touch', 300, 100);
+  expect(screen.getByRole('dialog', { name: 'Second' })).toBeInTheDocument();
+  drag('touch', 100, 300);
+  expect(screen.getByRole('dialog', { name: 'First' })).toBeInTheDocument();
+  drag('mouse', 300, 100);
+  drag('touch', 300, 270);
+  drag('touch', 300, 200, 300);
+  expect(screen.getByRole('dialog', { name: 'First' })).toBeInTheDocument();
+});
+
 it('uses the PC daemon route and keeps its ticket state', async () => {
   render(card({ command: { ...command, source: 'core', daemon: 'pc' } }));
   vote('A');
