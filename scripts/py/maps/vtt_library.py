@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_maps as V
-from vtt_facts import file_facts, kind, measure
+from vtt_facts import file_facts, kind, measure, member_look
 from vtt_grid import picture_grid
 
 FACTS_VERSION = 1
@@ -264,7 +264,7 @@ def variations_of(place: dict, facts: dict) -> list[dict]:
             for m in known["members"]:
                 if "variant" not in m:
                     continue
-                v = look(m["variant"])
+                v = look(member_look(m["name"]))
                 v["files"].append({**base, "kind": "zip", "member": m["name"], "bytes": m["bytes"], "gridded": f["name"]["gridded"],
                                    "source": f["source"], "cells": f["name"]["cells"]})
             continue

@@ -7,6 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_game_maps as G
+from vtt_facts import member_look
 from vtt_grid import picture_grid
 
 
@@ -65,6 +66,12 @@ class GameSize(unittest.TestCase):
 
     def test_without_a_grid_only_the_size_changes(self):
         self.assertEqual(G.game_size(4096, 1024, None), (2048, 512, None))
+
+
+class ZipNames(unittest.TestCase):
+    def test_an_apostrophe_in_the_place_name_does_not_split_a_look_from_its_export(self):
+        self.assertEqual(member_look("maps/GL_Captain'sCave_Second_Floor_Day.jpg"), "Second Floor Day")
+        self.assertEqual(member_look("GL_TidePool_Original.png"), "Original")
 
 
 class Rights(unittest.TestCase):
