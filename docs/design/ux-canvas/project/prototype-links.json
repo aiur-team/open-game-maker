@@ -201,6 +201,12 @@
    "route": "/new (players)"
   },
   {
+   "board": "ABNewGame",
+   "name": "New Game 6: packs",
+   "group": "New Game",
+   "route": "/new (adjust)"
+  },
+  {
    "board": "AssetBrowser",
    "name": "New Game 6: assets",
    "group": "New Game",
