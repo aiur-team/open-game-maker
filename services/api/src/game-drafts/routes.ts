@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { Hono, type Context } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
+import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { AgreedScope, IsoTime, ScopeChoices, withoutOutsideNames } from '@ogm/contracts';
@@ -20,6 +19,7 @@ import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-bu
 import { DraftScopeBody } from '../new-game/draft-conversation.js';
 import { gameDrafts, readDraftChoices } from '../new-game/drafts.js';
 import { draftTurnPending, scheduleDraftTurn } from '../new-game/draft-turns.js';
+import { createBodyLimit } from './body-limit.js';
 import { discardGameDraft } from './cleanup.js';
 import { requireOwner } from './owner.js';
 import { createExternalDraft, reviseExternalDraft } from './external.js';
@@ -37,9 +37,6 @@ export const prefix = '/api/v1/game-drafts';
 const attachGameBody = z.object({ gameId: z.string().min(1) }).strict();
 /** With a `plan` the draft comes from an outside agent, and starts agreed. */
 const createBody = z.object({ choices: ScopeChoices, plan: DraftScopeBody.optional() }).strict();
-const tooLarge = (c: Context) =>
-  c.json({ error: 'invalid_request', message: 'The plan and its choices are too long. Shorten the texts.' }, 413);
-const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: tooLarge });
 const routes = new Hono<ApiBindings>()
   .post('/', createBodyLimit, async (c) => {
     const principal = requirePrincipal(c, ['user']);

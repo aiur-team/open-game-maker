@@ -2,6 +2,7 @@ import { request as octokitRequest } from '@octokit/request';
 
 import { blocker, blockerNumbers, containsBlocker, record, splitRepo } from './blockers.js';
 import { closeAsNotPlanned } from './close-issue.js';
+import { findByMarkers, labelNames } from './find-ticket.js';
 
 export type GitHubResponse = {
   status: number;
@@ -152,32 +153,7 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       return { number: data.number, url: typeof data.html_url === 'string' ? data.html_url : '' };
     },
 
-    async findByMarkers(repo, jobId, key) {
-      const { owner, name } = splitRepo(repo);
-      const marker = `gm-job:${jobId} gm-ticket:${key} `;
-      // A long plan has more issues than one page holds, and one filed twice would be a second ticket.
-      for (let page = 1; ; page += 1) {
-        const { data } = await call('GET /repos/{owner}/{repo}/issues', {
-          owner,
-          repo: name,
-          labels: `feature:gm-${jobId}`,
-          state: 'all',
-          per_page: 100,
-          ...(page > 1 ? { page } : {}),
-        });
-        if (!Array.isArray(data)) return null;
-        const issue = data.map(record).find(({ number, body }) => {
-          return typeof number === 'number' && typeof body === 'string' && body.includes(marker);
-        });
-        if (issue)
-          return {
-            number: issue.number as number,
-            url: typeof issue.html_url === 'string' ? issue.html_url : '',
-            labels: labelNames(issue.labels),
-          };
-        if (data.length < 100) return null;
-      }
-    },
+    findByMarkers: (repo, jobId, key) => findByMarkers(call, repo, jobId, key),
 
     async ensureLabel(repo, name, color = '0e8a16', description = '') {
       const parts = splitRepo(repo);
@@ -299,15 +275,6 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       if (!current.includes(target)) await this.addLabel(repo, issueNumber, target);
     },
   };
-}
-
-function labelNames(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((label) => {
-    if (typeof label === 'string') return [label];
-    const name = record(label).name;
-    return typeof name === 'string' ? [name] : [];
-  });
 }
 
 function markers(body: string): { jobId: string; key: string } {

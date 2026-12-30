@@ -35,7 +35,8 @@ import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
-import { requireStudioPlan } from './studio-plan.js';
+import { plannerContent } from './planner-content.js';
+import { requireBuildable } from './studio-plan.js';
 
 export class AdmissionRefused extends Error {
   constructor(readonly body: AllowanceExceeded) {
@@ -64,12 +65,6 @@ export function sizeFor(kind: JobKind, complexity: number): SizeClass {
   const size = SIZE_BY_COMPLEXITY[complexity] ?? 'huge';
   if (kind === 'new_game' && (size === 'small' || size === 'medium')) return 'large';
   return size;
-}
-
-function plannerContent(plan: unknown): string {
-  const copy = { ...(plan as Record<string, unknown>) };
-  delete copy._plannerBase;
-  return JSON.stringify(copy);
 }
 
 function reservationFor(db: Db, kind: JobKind, complexity: number): Reservation {
@@ -126,8 +121,7 @@ export function requireJobAdmissionGame(db: Db, request: Pick<CreateJobRequest, 
 export async function admit(deps: AdmissionDeps, request: CreateJobRequest, actor: Actor): Promise<CreateJobAccepted> {
   const now = (deps.now ?? (() => new Date()))();
   const game = requireJobAdmissionGame(deps.db, request, actor);
-  if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
-  requireStudioPlan(request.kind, request.plan);
+  requireBuildable(request);
   const outcome = deps.sqlite
     .transaction(() => {
       if (request.idempotencyKey?.startsWith('planner:')) {

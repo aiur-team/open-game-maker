@@ -1,4 +1,4 @@
-import { MAX_STUDIO_STEPS, ticketReference, type JobKind, type JobPlan } from '@ogm/contracts';
+import { MAX_STUDIO_STEPS, ticketReference, type CreateJobRequest, type JobKind, type JobPlan } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 
@@ -23,4 +23,10 @@ export function requireStudioPlan(kind: JobKind, plan: JobPlan): void {
       'plan_refused',
       `Step "${waits.key}" waits for a ticket outside this request, which the studio cannot do yet.`,
     );
+}
+
+/** What a new job must be, whatever is left to spend: on the main branch, with a plan the studio can carry. */
+export function requireBuildable(request: Pick<CreateJobRequest, 'branchId' | 'kind' | 'plan'>): void {
+  if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
+  requireStudioPlan(request.kind, request.plan);
 }
