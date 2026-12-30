@@ -33,7 +33,7 @@
   --cost-bar-fill: var(--ogm-role-danger);
 }
 .ogm-cost-bar[data-tone='off'] {
-  --cost-bar-fill: #8d8799;
+  --cost-bar-fill: var(--ogm-component-cost-bar-stopped);
 }
 .ogm-cost-bar[data-empty] {
   border: 1.5px dashed color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
