@@ -499,9 +499,11 @@ for (const viewport of [
       .getByRole('button', { name: /Access/ })
       .first()
       .click();
-    const logo = (await page.locator('.studio-logo').boundingBox())!;
+    // Sideways the board has no logo over the opened game, so the heading only stays on screen.
+    const logo = await page.locator('.studio-logo').boundingBox();
+    expect(logo === null).toBe(viewport.height < 600);
     const heading = (await page.getByRole('heading', { name: 'Access', exact: true }).boundingBox())!;
-    expect(heading.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+    expect(heading.y).toBeGreaterThanOrEqual(logo ? logo.y + logo.height : 0);
     await expect(page.locator('.mf-tool').getByRole('button', { name: 'Back' })).toBeVisible();
   });
 }

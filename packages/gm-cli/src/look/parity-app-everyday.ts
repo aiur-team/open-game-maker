@@ -41,8 +41,8 @@ const GAMES = [
     slug: 'goblin-cellar',
     title: 'Goblin Cellar',
     tagline: 'Build a dungeon and escape.',
-    choices: { genre: ['RPG', 'battle'], vibe: ['cozy', 'epic'] },
-    tags: ['solo', 'Toy 3D', 'dungeon'],
+    choices: { genre: ['RPG', 'battle'] },
+    tags: ['solo', 'cozy', 'epic', 'Toy 3D', 'dungeon'],
     stats: { plays: 1400, version: '126.0.0' },
     coverUrl: art('cba57211a7252590dd9c2d98e1da74a3'),
     logoInArt: true,
@@ -96,11 +96,17 @@ async function rest(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
+/** The boards draw the cards flat; with motion on, the app leans each card with the scroll. */
+async function restGames(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await rest(page);
+}
+
 const gamePage = (title: string): AppFixture => ({
   ...gamesList,
   async arrive(page) {
     await page.getByRole('region', { name: `${title} spotlight` }).waitFor(timeout);
-    await rest(page);
+    await restGames(page);
   },
 });
 
@@ -131,7 +137,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     ...gamesList,
     async arrive(page) {
       await page.getByRole('button', { name: /^Restorebound/u }).waitFor(timeout);
-      await rest(page);
+      await restGames(page);
     },
   },
   'game-page': gamePage('Blobs VS Blocks'),
