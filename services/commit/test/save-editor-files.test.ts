@@ -76,3 +76,12 @@ it('doesn’t stand in the way of a design save made on the build before it', as
   expect(await run(design)).toMatchObject({ ok: true });
   expect(shared.text('main', 'games/lantern/scenes/cave.scene.json')).toBe(head(2));
 });
+
+it('leaves unreleased work out of a repository that everyone can read, whatever the studio takes it for', async () => {
+  const { shared, start, games, run } = changeFixture();
+  games.g_lantern = { ...games.g_lantern!, visibility: 'public' };
+  const unreleased = { ...op('g_lantern', cave), unreleased: true } as CommitOp;
+  expect(await run(unreleased)).toMatchObject({ ok: false, verdict: { reasons: [{ code: 'denylist' }] } });
+  expect(shared.branch('main')).toBe(start.shared);
+  expect(await run(op('g_lantern', cave))).toMatchObject({ ok: true });
+});

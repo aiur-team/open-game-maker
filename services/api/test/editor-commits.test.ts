@@ -5,6 +5,7 @@ import type { CommitOp, CommitResult, SceneDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ensureMainBranch } from '../src/design/store.js';
 import { editorCommitter } from '../src/editor-commits/worker.js';
 import { blankScene, writeScene } from '../src/scenes/store.js';
 import { ids } from './budget/fixture.js';
@@ -244,4 +245,82 @@ it('never replaces a preset that somebody else saved unseen', async () => {
   expect(first.status).toBe(200);
   expect(await save(9, updatedAt)).toMatchObject({ status: 409, body: { error: 'saved_changed' } });
   expect((await save(9, first.body.updatedAt)).status).toBe(200);
+});
+
+/** Releases the main version as a build made at `builtAt`. */
+function release({ db, sqlite }: ReturnType<typeof setup>, seq: number, builtAt: string) {
+  const main = ensureMainBranch(sqlite, ids.game);
+  const [id, hash] = [`build-r${seq}`, 'a'.repeat(64)];
+  const common = { gameId: ids.game, branchId: main.id, createdAt: builtAt };
+  db.insert(schema.builds)
+    .values({
+      ...{ ...common, id, gitSha: 'b'.repeat(40), manifestHash: hash, artifactHash: hash, artifactPath: `/a/${id}` },
+      ...{
+        sdkVersion: '1.0.0',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: hash,
+        status: 'tested' as const,
+        artifact: 'present' as const,
+      },
+    })
+    .run();
+  db.insert(schema.overrideSnapshots)
+    .values({
+      ...{ ...common, id: `snap-r${seq}`, buildId: id, headRev: 0, sha256: String(seq).repeat(64) },
+      ...{ entriesJson: '[]', entityOpsJson: '[]' },
+    })
+    .run();
+  db.insert(schema.releases)
+    .values({
+      ...{ id: `rel-r${seq}`, gameId: ids.game, seq, version: `9.${seq}.0`, buildId: id, snapshotId: `snap-r${seq}` },
+      ...{ gitTag: `gm/r${seq}`, kind: 'publish' as const, changelogJson: '{}', publishedBy: ids.creator },
+      publishedAt: builtAt,
+    })
+    .run();
+}
+
+it('keeps unreleased work out of a public repository until it is released, and a draft until it is one no more', async () => {
+  const { deps, call, open, paint, later, committed, tell, waiting } = await studio();
+  deps.db.update(schema.games).set({ repoVisibility: 'public' }).run();
+  await paint(await open(), '2,2', 'E');
+  expect((await call('POST', '/scenes', { name: 'Try-out' })).status).toBeLessThan(300);
+  await later(90);
+  expect(committed()).toEqual([]);
+  expect(tell).not.toHaveBeenCalled();
+
+  release(deps, 7, new Date(Date.now() - 60_000).toISOString());
+  await later(10);
+  expect(committed()).toEqual([]);
+  release(deps, 8, new Date(Date.now() + 1_000).toISOString());
+  await later(10);
+  expect(committed().map(({ files }) => files[0]!.path)).toEqual(['scenes/goblin-cave.scene.json']);
+  expect(waiting()).toEqual([expect.objectContaining({ kind: 'scene' })]);
+});
+
+it('lets only the owner put unreleased work in a public repository', async () => {
+  const { deps, open, paint, tick, waiting, committed } = await studio();
+  deps.db.update(schema.games).set({ repoVisibility: 'public' }).run();
+  await paint(await open(), '2,2', 'E');
+  const { app } = await makeApp(deps);
+  const letIn = (userId: string) =>
+    app.request(`/api/v1/games/${ids.game}`, {
+      method: 'PATCH',
+      headers: { ...asUser(userId), 'content-type': 'application/json' },
+      body: JSON.stringify({ unreleasedInGit: true }),
+    });
+  expect((await letIn('u-stranger')).ok).toBe(false);
+  await tick();
+  expect(waiting()).toHaveLength(1);
+  expect((await letIn(ids.creator)).status).toBe(200);
+  await tick();
+  expect([waiting(), committed()[0]]).toEqual([[], expect.not.objectContaining({ unreleased: true })]);
+});
+
+it('marks unreleased work, and tells the operator when a repository taken for private turns out to be public', async () => {
+  const { open, paint, later, execute, committed, tell } = await studio();
+  await paint(await open(), '2,2', 'E');
+  execute.mockResolvedValue(refused('everyone can read this repository'));
+  await later(61);
+  expect(committed()[0]).toMatchObject({ unreleased: true });
+  expect(tell).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('everyone can read this repository'));
 });
