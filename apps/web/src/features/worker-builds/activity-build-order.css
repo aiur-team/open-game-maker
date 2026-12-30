@@ -80,7 +80,7 @@
   overflow-wrap: anywhere;
 }
 a.activity-build-note:is(:hover, :focus-visible) {
-  color: var(--ogm-ink);
+  color: var(--ogm-ink-ink);
 }
 .activity-build-path {
   display: flex;
