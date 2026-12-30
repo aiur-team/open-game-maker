@@ -15,6 +15,10 @@
   object-fit: contain;
   padding: 12%;
 }
+/* The mouse that carries it is not over it. */
+.ev .tile.lift {
+  filter: none;
+}
 .ev .tile.lift .im {
   box-shadow:
     0 0 0 3px var(--acc),
