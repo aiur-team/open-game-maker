@@ -103,7 +103,7 @@ async function catchUp(ctx: GmContext, copy: Copy): Promise<number> {
     return EXIT.ok;
   }
   const { git } = copy;
-  if (mergeHead(copy) !== undefined || git.text(['status', '--porcelain']) !== '') {
+  if (mergeHead(copy) !== undefined || git.text(['status', '--porcelain', '--untracked-files=normal']) !== '') {
     git.bytes(['add', '--all', '--', ':/']);
     git.bytes([...QUIET, 'commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'Work before main moved']);
   }

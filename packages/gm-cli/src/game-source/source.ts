@@ -57,7 +57,7 @@ export async function downloadSource(ctx: GmContext, gameId: string): Promise<So
 export const withheldPaths = ({ files }: SourceManifest) =>
   files.filter((file) => file.withheld).map(({ path }) => path);
 
-/** Writes the source as a commit of the repository at `root`; git itself refuses a path that leaves the folder. */
+/** Writes the source as a commit of the repository at `root`. */
 export function commitSource(
   ctx: GmContext,
   { root, gitDir }: { root: string; gitDir: string },
@@ -76,6 +76,9 @@ export function commitSource(
     .filter((file) => !file.withheld)
     .map(({ mode, sha, path }) => `${mode} ${sha}\t${path}\0`);
   git.bytes(['update-index', '-z', '--index-info'], lines.join(''));
+  /* Git leaves out a path that leads out of the folder or into .git, and still ends well. */
+  const taken = git.bytes(['ls-files', '-z']).toString('utf8').split('\0').length - 1;
+  if (taken !== lines.length) throw new CommandError('the app sent a source with paths that git does not take');
   const message = `Source of ${manifest.slug} at ${manifest.commit}`;
   const tree = git.text(['write-tree']);
   return git.text([...QUIET, 'commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', message]);

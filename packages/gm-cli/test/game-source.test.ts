@@ -1,93 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
 
-import { SourceChangeRequestSchema, type CommitResult } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { createCommitApp } from '../../../services/commit/src/server.js';
-import { changeFixture } from '../../../services/commit/test/change-fixture.js';
-import { fakeApp, filesBelow } from './account.fixture.js';
+import { openGame } from '../src/game-source/open.js';
+import { commitSource } from '../src/game-source/source.js';
+import { filesBelow } from './account.fixture.js';
+import { studio } from './game-source.fixture.js';
 import { gm, tempDir } from './helpers.js';
-
-const SERVICE = 't'.repeat(32);
-const GAMES = { lantern: 'g_lantern', harbour: 'g_harbour' };
-type Name = keyof typeof GAMES;
-
-/** An app whose two games lie in real git repositories behind the real commit service, and an agent signed in at it. */
-async function studio() {
-  const fixture = changeFixture();
-  const { origin, state } = await fakeApp();
-  const token = `oga1.agt_01KDN0000000000000000000A1.${'s'.repeat(43)}`;
-  state.live.add(token);
-  state.games = Object.entries(GAMES).map(([slug, id]) => ({ id, slug, title: slug, abilities: ['play', 'edit'] }));
-  const { repos, ...operations } = fixture.context;
-  const service = createCommitApp({
-    ...{ serviceToken: SERVICE, operations, repos, audit: { append: async () => {} } },
-    remoteAddress: () => '127.0.0.1',
-  });
-  const forward = (path: string) => (response: ServerResponse) =>
-    void (async () => {
-      const answer = await service.request(`/internal${path}`, { headers: { authorization: `Bearer ${SERVICE}` } });
-      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type')! });
-      response.end(Buffer.from(await answer.arrayBuffer()));
-    })();
-  const submitted: unknown[] = [];
-  const accept = (response: ServerResponse, id: string, body: unknown) =>
-    void (async () => {
-      const change = SourceChangeRequestSchema.parse(body);
-      submitted.push(change);
-      const result: CommitResult = await fixture.run({ kind: 'submit_change', gameId: id, ...change });
-      const send = (status: number, answer: unknown) => {
-        response.writeHead(status, { 'content-type': 'application/json' });
-        response.end(JSON.stringify(answer));
-      };
-      /* As `services/api/src/game-source/routes.ts` answers. */
-      if (result.ok) return send(201, { change: result.change, ticket: result.ticket, commit: result.sha });
-      if (result.moved) return send(409, { error: 'main_moved', details: { base: change.base, ...result.moved } });
-      return send(422, { error: 'change_refused', details: { reasons: result.verdict.reasons } });
-    })();
-  for (const id of Object.values(GAMES)) {
-    const at = `/api/v1/games/${id}`;
-    state.raw[`GET ${at}/source`] = forward(`/games/${id}/source?originals=free`);
-    state.raw[`POST ${at}/changes`] = (response) => accept(response, id, state.requests.at(-1)!.body);
-    for (let number = 101; number < 110; number += 1)
-      state.raw[`GET ${at}/changes/${number}`] = forward(`/games/${id}/changes/${number}`);
-  }
-  const home = tempDir('gm-source-home-');
-  const env = { PATH: process.env.PATH, OGM_AGENT_TOKEN: token, OGM_APP_ORIGIN: origin };
-  const agent =
-    (cwd: string) =>
-    async (...argv: string[]) => {
-      const result = await gm(argv, { cwd, home, env });
-      return { ...result, text: [...result.out, ...result.err].join('\n') };
-    };
-  /** Opens the game in a new folder, as another agent on another computer would. */
-  const open = async (name: Name) => {
-    const cwd = tempDir('gm-source-');
-    const opened = await agent(cwd)('game', 'open', name);
-    expect(opened.err).toEqual([]);
-    const root = join(cwd, name, name === 'lantern' ? 'games/lantern' : '.');
-    const write = (path: string, text: string) => writeFileSync(join(root, path), text);
-    const read = (path: string) => readFileSync(join(root, path), 'utf8');
-    return { cwd, root, opened, run: agent(root), outsideOf: agent(cwd), write, read };
-  };
-  const repository = (name: Name) => (name === 'lantern' ? fixture.shared : fixture.own);
-  const inRepository = (name: Name, path: string) => (name === 'lantern' ? `games/lantern/${path}` : path);
-  const push = (name: Name, files: Record<string, string>) =>
-    repository(name).commit(
-      Object.fromEntries(Object.entries(files).map(([path, text]) => [inRepository(name, path), text])),
-    );
-  const merged = (name: Name) => {
-    const { git, pulls } = repository(name);
-    const pull = pulls.at(-1)!;
-    git(['merge', '-q', '--squash', pull.head.ref]);
-    git(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'merged']);
-    Object.assign(pull, { state: 'closed', merged: true });
-  };
-  return { ...{ fixture, state, token, env, home, agent, open, repository, inRepository, push, merged, submitted } };
-}
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
@@ -143,7 +65,9 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
     expect(studioSide.pulls).toHaveLength(1);
     expect(at('src/main.js')).toBe('three\n');
   });
+});
 
+describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
   it('is put on main when that moved meanwhile, and says where both sides changed a file', async () => {
     const { open, push, repository, merged, inRepository } = await studio();
     const { outsideOf, root, run, write, read } = await open(name);
@@ -194,97 +118,151 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
   });
 });
 
-describe('what does not go in', () => {
-  it('leaves nothing behind for a user who may only play', async () => {
-    const { state, agent } = await studio();
-    state.raw['GET /api/v1/games/g_harbour/source'] = (response) => {
-      response.writeHead(403, { 'content-type': 'application/json' });
-      response.end('{"error":"forbidden"}');
-    };
-    const cwd = tempDir('gm-source-');
-    expect(await agent(cwd)('game', 'open', 'harbour')).toMatchObject({
-      code: 1,
-      text: expect.stringMatching(/right to edit/u),
-    });
-    expect((await agent(cwd)('game', 'open', 'secret')).text).toMatch(/no game secret.*gm whoami/u);
-    expect(filesBelow(cwd)).toEqual([]);
+it('leaves nothing behind for a user who may only play', async () => {
+  const { state, agent } = await studio();
+  state.raw['GET /api/v1/games/g_harbour/source'] = (response) => {
+    response.writeHead(403, { 'content-type': 'application/json' });
+    response.end('{"error":"forbidden"}');
+  };
+  const cwd = tempDir('gm-source-');
+  expect(await agent(cwd)('game', 'open', 'harbour')).toMatchObject({
+    code: 1,
+    text: expect.stringMatching(/right to edit/u),
   });
+  expect((await agent(cwd)('game', 'open', 'secret')).text).toMatch(/no game secret.*gm whoami/u);
+  expect(filesBelow(cwd)).toEqual([]);
+});
 
-  it('says why the checks refused a change, and takes it once that is put right', async () => {
-    const { open, repository } = await studio();
-    const { root, run, write } = await open('harbour');
-    write('src/main.js', `const key = 'ghp_${'a1B2'.repeat(9)}';\n`);
-    const refused = await run('change', 'submit', '--title', 'Key');
-    expect(refused).toMatchObject({
-      code: 1,
-      text: expect.stringMatching(/checks refused it:\n {2}src\/main\.js: \S/u),
-    });
-    expect(repository('harbour').pulls).toEqual([]);
-    write('src/main.js', 'two\n');
-    symlinkSync('main.js', join(root, 'src/link.js'));
-    expect((await run('change', 'submit', '--title', 'Key')).text).toMatch(/src\/link\.js is a symbolic link/u);
-    git(root, 'config', 'core.excludesFile', join(root, '.git/info/mine'));
-    writeFileSync(join(root, '.git/info/mine'), 'link.js\n');
-    expect((await run('change', 'submit', '--title', 'Key')).code).toBe(0);
+it('says why the checks refused a change, and takes it once that is put right', async () => {
+  const { open, repository } = await studio();
+  const { root, run, write } = await open('harbour');
+  write('src/main.js', `const key = 'ghp_${'a1B2'.repeat(9)}';\n`);
+  const refused = await run('change', 'submit', '--title', 'Key');
+  expect(refused).toMatchObject({
+    code: 1,
+    text: expect.stringMatching(/checks refused it:\n {2}src\/main\.js: \S/u),
   });
+  expect(repository('harbour').pulls).toEqual([]);
+  write('src/main.js', 'two\n');
+  symlinkSync('main.js', join(root, 'src/link.js'));
+  expect((await run('change', 'submit', '--title', 'Key')).text).toMatch(/src\/link\.js is a symbolic link/u);
+  git(root, 'config', 'core.excludesFile', join(root, '.git/info/mine'));
+  writeFileSync(join(root, '.git/info/mine'), 'link.js\n');
+  expect((await run('change', 'submit', '--title', 'Key')).code).toBe(0);
+});
 
-  it('keeps the work when the sign-in ended, and goes on after the next one', async () => {
-    const { open, state, token, home, agent } = await studio();
-    const { root, run, write, read } = await open('harbour');
-    write('src/main.js', 'two\n');
-    state.live.delete(token);
-    for (const command of [
-      ['change', 'submit', '--title', 'Two'],
-      ['change', 'status', '7'],
-      ['game', 'open'],
-    ])
-      expect(await run(...command)).toMatchObject({
-        code: 2,
-        text: expect.stringMatching(/ended or expired.*gm login/u),
-      });
-    expect(read('src/main.js')).toBe('two\n');
-    state.live.add(token);
-    expect((await run('change', 'submit', '--title', 'Two')).code).toBe(0);
-    const elsewhere = await gm(['change', 'status'], {
-      ...{ cwd: root, home },
-      env: { PATH: process.env.PATH, OGM_AGENT_TOKEN: token, OGM_APP_ORIGIN: 'https://other.example' },
-    });
-    expect(elsewhere.err.join()).toMatch(/this source is from http.*other\.example/u);
-    expect((await agent(home)('change', 'status')).text).toMatch(/no game that gm opened/u);
-  });
-
-  it('never takes back what is new on main after a merge that was given up', async () => {
-    const { open, push, repository } = await studio();
-    const { root, run, write } = await open('harbour');
-    write('src/main.js', 'mine\n');
-    push('harbour', { 'src/main.js': 'theirs\n', 'src/other.js': 'theirs\n' });
-    expect((await run('game', 'open')).code).toBe(1);
-    git(root, 'merge', '--abort');
-    expect((await run('change', 'submit', '--title', 'Mine')).text).toMatch(/not on the source.*gm game open/u);
-    expect(repository('harbour').pulls).toEqual([]);
-    expect((await run('game', 'open')).text).toMatch(/both sides/u);
-  });
-
-  it('names originals that stay at the studio, and their absence is no change', async () => {
-    const { open, push } = await studio();
-    push('harbour', { 'assets/hero.png': 'art without a licence entry' });
-    const { root, opened, run, write } = await open('harbour');
-    expect(opened.text).toMatch(/stay at the studio.*assets\/hero\.png/u);
-    expect(existsSync(join(root, 'assets'))).toBe(false);
-    write('src/main.js', 'two\n');
-    expect((await run('change', 'submit', '--title', 'Two')).out[0]).toMatch(/1 file$/u);
-  });
-
-  it('does not write over a folder that holds something else', async () => {
-    const { agent } = await studio();
-    const cwd = tempDir('gm-source-');
-    mkdirSync(join(cwd, 'harbour'));
-    writeFileSync(join(cwd, 'harbour/notes.txt'), 'mine\n');
-    expect(await agent(cwd)('game', 'open', 'harbour')).toMatchObject({
+it('keeps the work when the sign-in ended, and goes on after the next one', async () => {
+  const { open, state, token, home, agent } = await studio();
+  const { root, run, write, read } = await open('harbour');
+  write('src/main.js', 'two\n');
+  state.live.delete(token);
+  for (const command of [
+    ['change', 'submit', '--title', 'Two'],
+    ['change', 'status', '7'],
+    ['game', 'open'],
+  ])
+    expect(await run(...command)).toMatchObject({
       code: 2,
-      text: expect.stringMatching(/not empty.*--dir/u),
+      text: expect.stringMatching(/ended or expired.*gm login/u),
     });
-    expect((await agent(cwd)('game', 'open', 'harbour', '--dir', 'other')).code).toBe(0);
-    expect(readFileSync(join(cwd, 'other/src/main.js'), 'utf8')).toBe('one\n');
+  expect(read('src/main.js')).toBe('two\n');
+  state.live.add(token);
+  expect((await run('change', 'submit', '--title', 'Two')).code).toBe(0);
+  const elsewhere = await gm(['change', 'status'], {
+    ...{ cwd: root, home },
+    env: { PATH: process.env.PATH, OGM_AGENT_TOKEN: token, OGM_APP_ORIGIN: 'https://other.example' },
   });
+  expect(elsewhere.err.join()).toMatch(/this source is from http.*other\.example/u);
+  expect((await agent(home)('change', 'status')).text).toMatch(/no game that gm opened/u);
+});
+
+it('never takes back what is new on main after a merge that was given up', async () => {
+  const { open, push, repository } = await studio();
+  const { root, run, write } = await open('harbour');
+  write('src/main.js', 'mine\n');
+  push('harbour', { 'src/main.js': 'theirs\n', 'src/other.js': 'theirs\n' });
+  expect((await run('game', 'open')).code).toBe(1);
+  git(root, 'merge', '--abort');
+  expect((await run('change', 'submit', '--title', 'Mine')).text).toMatch(/not on the source.*gm game open/u);
+  expect(repository('harbour').pulls).toEqual([]);
+  expect((await run('game', 'open')).text).toMatch(/both sides/u);
+});
+
+it('names originals that stay at the studio, and their absence is no change', async () => {
+  const { open, push } = await studio();
+  push('harbour', { 'assets/hero.png': 'art without a licence entry' });
+  const { root, opened, run, write } = await open('harbour');
+  expect(opened.text).toMatch(/stay at the studio.*assets\/hero\.png/u);
+  expect(existsSync(join(root, 'assets'))).toBe(false);
+  write('src/main.js', 'two\n');
+  expect((await run('change', 'submit', '--title', 'Two')).out[0]).toMatch(/1 file$/u);
+});
+
+it('does not write over a folder that holds something else', async () => {
+  const { agent } = await studio();
+  const cwd = tempDir('gm-source-');
+  mkdirSync(join(cwd, 'harbour'));
+  writeFileSync(join(cwd, 'harbour/notes.txt'), 'mine\n');
+  expect(await agent(cwd)('game', 'open', 'harbour')).toMatchObject({
+    code: 2,
+    text: expect.stringMatching(/not empty.*--dir/u),
+  });
+  expect((await agent(cwd)('game', 'open', 'harbour', '--dir', 'other')).code).toBe(0);
+  expect(readFileSync(join(cwd, 'other/src/main.js'), 'utf8')).toBe('one\n');
+});
+
+it('hands in names git would quote and files added against an ignore rule', async () => {
+  const { open, submitted } = await studio();
+  const { root, run, write } = await open('harbour');
+  write('src/ein "Tor" ü.js', 'x\n');
+  mkdirSync(join(root, 'dist'));
+  write('dist/kept.txt', 'x\n');
+  write('dist/built.js', 'x\n');
+  git(root, 'add', '--force', 'dist/kept.txt');
+  git(root, '-c', 'user.name=Me', '-c', 'user.email=me@example.invalid', 'commit', '-qm', 'mine');
+  /* The git repository behind the test's GitHub quotes such a name, so only what is sent counts here. */
+  await run('change', 'submit', '--title', 'Names');
+  const [{ files }] = submitted as [{ files: { path: string; content: string }[] }];
+  expect(files.map(({ path }) => path)).toEqual(['dist/kept.txt', 'src/ein "Tor" ü.js']);
+  expect(Buffer.from(files[1]!.content, 'base64').toString()).toBe('x\n');
+});
+
+it.each(['../out.txt', '.git/hooks/post-checkout', '/etc/out.txt'])('refuses a source with the path %s', (path) => {
+  const root = tempDir('gm-source-');
+  git(root, 'init', '-q');
+  const bytes = Buffer.from('x');
+  const sha = createHash('sha1').update('blob 1\0x').digest('hex');
+  const manifest = {
+    ...{ gameId: 'g', slug: 'g', commit: 'a'.repeat(40) },
+    files: [{ path, sha, mode: '100644', size: 1 }],
+  };
+  const ctx = { env: { PATH: process.env.PATH } } as never;
+  const source = { manifest, contents: new Map([[sha, bytes]]) };
+  expect(() => commitSource(ctx, { root, gitDir: join(root, '.git') }, source)).toThrow(
+    /paths that git does not take/u,
+  );
+});
+
+it('puts the packages of gm around a game of a shared repository, so that it installs', async () => {
+  const { home, env } = await studio();
+  const core = tempDir('gm-core-');
+  const file = 'vendor/core/abc/gm-sdk.tgz';
+  const integrity = `sha512-${createHash('sha512').update('sdk').digest('base64')}`;
+  writeFileSync(join(core, 'gm-sdk.tgz'), 'sdk');
+  writeFileSync(
+    join(core, 'core.json'),
+    JSON.stringify({ v: 1, core: { sha: 'abc', packages: { '@gm/sdk': { file, integrity } } } }),
+  );
+  const cwd = tempDir('gm-source-');
+  const out: string[] = [];
+  const ctx = { cwd, home, env, limit: 10, out: (line: string) => out.push(line), emit: () => {} };
+  expect(await openGame(ctx as never, ['lantern'], {}, { core })).toBe(0);
+  const around = join(cwd, 'lantern');
+  expect(JSON.parse(readFileSync(join(around, 'package.json'), 'utf8'))).toMatchObject({
+    pnpm: { overrides: { '@gm/sdk': `file:${file}` } },
+  });
+  expect(readFileSync(join(around, file), 'utf8')).toBe('sdk');
+  expect(readFileSync(join(around, 'pnpm-workspace.yaml'), 'utf8')).toContain('games/*');
+  expect(existsSync(join(around, 'tsconfig.base.json'))).toBe(true);
+  expect(out.join('\n')).toMatch(/shares its repository[\s\S]*cd lantern\/games\/lantern[\s\S]*pnpm install/u);
 });
