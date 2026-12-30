@@ -489,7 +489,7 @@
     --column: clamp(250px, 34vw, 300px);
   }
 
-  .app-chrome:has(.games-screen.is-open) > .studio-logo,
+  .app-chrome:has(.games-screen.is-open) > :is(.studio-logo, .studio-scroll-edge),
   .app-chrome:has(.games-screen.is-open):not(:has(.build-chat-dock > .ticket-chat))
     > .studio-menu-control:not([data-menu]),
   .games-screen.is-open .games-grid [role='gridcell']:not(.is-selected),

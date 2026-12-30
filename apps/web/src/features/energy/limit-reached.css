@@ -1,8 +1,7 @@
-/* prototypes/ogm-glass/LimitReached.html: the scrim leaves the top bar clear; the pane sits 12 px in from the edges.
+/* docs/design/ux-canvas/project/LimitReached.dc.html: the scrim covers the top bar too; the pane sits 12 px in from the edges.
    The sheet is a GlassDialog; these rules only place it and lay out its content. */
 .ogm-glass-scrim.limit-reached-scrim {
-  top: 76px;
-  height: calc(var(--screen-h) - 76px);
+  height: var(--screen-h, auto);
 }
 .ogm-glass-sheet.limit-reached {
   position: absolute;
@@ -50,6 +49,9 @@
   font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
   text-align: left;
 }
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark']) .limit-reached-saved {
+  background: var(--ogm-glass-card-fill);
+}
 .limit-reached-saved > span {
   flex: 1;
   min-width: 0;
@@ -84,12 +86,8 @@
   }
 }
 
-/* screens.md: phone landscape (≤540 px tall) uses two columns under a 60 px top bar. */
+/* screens.md: phone landscape (≤540 px tall) uses two columns. */
 @media (max-height: 540px) and (orientation: landscape) {
-  .ogm-glass-scrim.limit-reached-scrim {
-    top: 60px;
-    height: calc(var(--screen-h) - 60px);
-  }
   .ogm-glass-sheet.limit-reached {
     display: grid;
     grid-template-columns: 1fr 1fr;

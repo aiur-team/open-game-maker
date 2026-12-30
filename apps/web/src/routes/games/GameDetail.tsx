@@ -320,7 +320,10 @@ export function GameDetail({
         ) : null}
         {downloadOpen &&
           createPortal(
-            <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
+            <div
+              className="ogm-glass-scrim ogm-scrim-behind ogm-scrim-screen deck-export-scrim"
+              data-gm-overlay-allowed
+            >
               <DeckExportSheet onBack={() => setDownloadOpen(false)} onClose={() => setDownloadOpen(false)} />
             </div>,
             document.body,

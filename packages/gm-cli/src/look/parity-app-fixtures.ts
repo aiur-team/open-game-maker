@@ -1,5 +1,6 @@
 import { EDITOR_FIXTURES } from './parity-app-editor.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
+import { GAME_PAGE_FIXTURES } from './parity-app-game-pages.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 import { ADMIN_FIXTURES } from './parity-app-admin.js';
@@ -17,6 +18,7 @@ type Page = Awaited<ReturnType<Browser['newPage']>>;
 const FIXTURES: Record<string, AppFixture> = {
   ...LOGO_FIXTURES,
   ...EVERYDAY_FIXTURES,
+  ...GAME_PAGE_FIXTURES,
   ...EDITOR_FIXTURES,
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,

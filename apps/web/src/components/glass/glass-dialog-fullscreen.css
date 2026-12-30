@@ -7,6 +7,14 @@
   border-radius: 0;
 }
 
+/* A whole page over the one that opened it, on the canvas board's own ground and glows. */
+.ogm-board.ogm-page-dialog {
+  position: fixed;
+  z-index: var(--ogm-component-overlay-z);
+  inset: 0;
+  outline: none;
+}
+
 /* AssetScopeSheet.dc.html: the shade lies behind the sheet, not around it, so the sheet's own glass blurs the page and
    not the shade alone. For a dialog that stands inside its page (`inline`). */
 .ogm-glass-scrim.ogm-scrim-behind {
@@ -22,4 +30,13 @@
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   content: '';
+}
+/* The same over the whole screen, with the usual shade. */
+.ogm-glass-scrim.ogm-scrim-behind.ogm-scrim-screen {
+  position: fixed;
+}
+.ogm-scrim-behind.ogm-scrim-screen::before {
+  background: var(--ogm-component-scrim-fill);
+  -webkit-backdrop-filter: var(--ogm-component-scrim-blur);
+  backdrop-filter: var(--ogm-component-scrim-blur);
 }
