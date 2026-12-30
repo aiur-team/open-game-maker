@@ -4,13 +4,20 @@ import { ANIMATION_VIEW, barSound, MODEL_VIEW, pictureModel } from './parity-app
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
 
+/** Three frames: one already on its way with its own time, one that steps to the held time, and one that stands still. */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame++) await new Promise((done) => window.requestAnimationFrame(done));
+  });
 /** The previews move with every drawn frame, so from here each frame gets the same time and the picture holds still. */
-const hold = (page: Page) =>
-  page.evaluate(() => {
+async function hold(page: Page) {
+  await page.evaluate(() => {
     const draw = window.requestAnimationFrame.bind(window);
     const now = document.timeline.currentTime as number;
     window.requestAnimationFrame = (step) => draw(() => step(now));
   });
+  await settle(page);
+}
 async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -111,6 +118,7 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
       await page.getByRole('button', { name: 'Rogue' }).waitFor(timeout);
       await hold(page);
       await page.getByRole('slider', { name: 'Rotation' }).fill('108', timeout);
+      await settle(page);
       await rest(page);
     },
   },
@@ -154,6 +162,7 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
       await page.getByRole('button', { name: 'Hero' }).waitFor(timeout);
       await hold(page);
       await page.getByRole('slider').first().fill('0.6', timeout);
+      await settle(page);
       await rest(page);
     },
   },
