@@ -35,7 +35,6 @@
     "ticket-chat": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "chat",
-      "only": "heading",
       "route": "/all",
       "fixture": "ticket-chat",
       "fonts": ["Fredoka", "Nunito"],
@@ -119,7 +118,6 @@
     "ticket-chosen": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "chosen",
-      "only": "heading",
       "route": "/all",
       "fixture": "ticket-chosen",
       "fonts": ["Fredoka", "Nunito"],
@@ -175,7 +173,6 @@
     "ticket-collapsed": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "collapsed",
-      "only": "card",
       "route": "/all",
       "fixture": "ticket-collapsed",
       "fonts": ["Fredoka", "Nunito"],
@@ -223,7 +220,6 @@
     "ticket-thread": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "collapsed",
-      "only": "earlier-picture",
       "route": "/all",
       "fixture": "ticket-collapsed",
       "fonts": ["Fredoka", "Nunito"],
@@ -275,7 +271,6 @@
     "ticket-tabs": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "collapsed",
-      "only": "messages-tab",
       "route": "/all",
       "fixture": "ticket-collapsed",
       "fonts": ["Fredoka", "Nunito"],
@@ -1260,7 +1255,6 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
-      "only": "title",
       "parts": {
         "close": {
           "design": ".top .orb:first-child",
@@ -1279,7 +1273,6 @@
     "review-card": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "all-games-open",
-      "only": "note",
       "from": {
         "design": ".rv",
         "live": ".rv"
