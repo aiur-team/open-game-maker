@@ -55,7 +55,7 @@
   }
   .asset-browser-crumb-step:nth-child(n + 3):last-child {
     padding-inline-end: 10px;
-    margin-inline-end: -10px;
+    margin-inline-end: -10.25px; /* the quarter is for rounding: without it a trail that fits is shortened */
   }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
