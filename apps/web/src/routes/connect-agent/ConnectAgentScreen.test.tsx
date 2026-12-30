@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +27,7 @@ const signIn: AgentSignInDetails = {
   userCode: 'BCDF-GHJK',
   clientName: 'Claude Code',
   machineName: 'Test laptop',
+  createdAt: '2026-12-29T12:00:00.000Z',
   expiresAt: '2026-12-29T12:10:00.000Z',
 };
 const json = (value: unknown, status = 200) =>
@@ -51,6 +52,7 @@ const posts = (fetch: ReturnType<typeof open>) =>
 afterEach(() => {
   account.data = { capability: 'creator', platformRole: 'none' };
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -67,6 +69,16 @@ describe('the approval page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/^Approved/);
     expect(posts(fetch)).toEqual([['/api/v1/agents/sign-ins/BCDF-GHJK/approve', undefined]]);
+  });
+
+  it('says when the request started, and keeps that true while the page stays open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.parse(signIn.createdAt) + 3 * 60_000 });
+    open('/connect/agent?code=BCDF-GHJK', () => json(signIn));
+    const started = await screen.findByText('3 minutes ago');
+    expect(started).toHaveAttribute('datetime', signIn.createdAt);
+    expect(screen.getByText('Started')).toBeVisible();
+    act(() => void vi.advanceTimersByTime(2 * 60_000));
+    expect(started).toHaveTextContent('5 minutes ago');
   });
 
   it.each([

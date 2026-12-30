@@ -41,14 +41,19 @@ export async function whoIs(credential: Credential): Promise<AgentSelfResponse> 
   return self.data;
 }
 
-function saySignedIn(ctx: GmContext, { app, from }: Credential, { displayName }: AgentSelfResponse, already = false) {
+export function saySignedIn(
+  ctx: GmContext,
+  { app, from }: Credential,
+  { displayName }: AgentSelfResponse,
+  already = false,
+) {
   if (ctx.json) return ctx.out(JSON.stringify({ signedIn: true, app, displayName }));
   const shared = from === 'computer' ? '; every agent on this computer shares it' : '';
   ctx.out(`${already ? 'already ' : ''}signed in at ${app} as ${plain(displayName)}${shared}`);
 }
 
 /** The sign-in that works already, if there is one. One that ended on this computer makes room for the next. */
-async function working(ctx: GmContext, credential: Credential): Promise<AgentSelfResponse | undefined> {
+export async function working(ctx: GmContext, credential: Credential): Promise<AgentSelfResponse | undefined> {
   try {
     return await whoIs(credential);
   } catch (error) {

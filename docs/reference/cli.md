@@ -16,7 +16,7 @@ installs the skills and prints the next steps. `gm help` lists what such a devel
 ## Sign in to an app
 
 ```text
-gm login [--app <address>] [--wait] [--for-cloud]
+gm login [--app <address>] [--wait] [--for-cloud] [--key]
 gm whoami [--json]
 gm logout
 ```
@@ -26,7 +26,10 @@ every agent of that user on the computer, with exactly the person's rights. The 
 (`security` on macOS, `secret-tool` on Linux) or, without one, in `~/.config/ogm/agent/credential.json`, which only the user
 can read. Each use renews it. `gm login --for-cloud` makes a separate one, shown once and not kept: store it in the cloud
 service as the secret `OGM_AGENT_TOKEN`, with the address of the app as `OGM_APP_ORIGIN`. Where these are set, they win over
-the computer's own sign-in. The person ends either in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
+the computer's own sign-in. `gm login --key` stores an access key that the person made in the app, in Settings > Agents or
+External agent support, instead of showing a link: it reads the key from standard input, or asks for it without showing it,
+and takes none as an argument. It is the same credential, starts with `oga1.`, and also works as `OGM_AGENT_TOKEN`. A sign-in
+that works already is kept. The person ends each of these in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
 
 These commands never use a studio's internal token, and the studio's commands never use this sign-in.
 

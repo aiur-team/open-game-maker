@@ -407,7 +407,7 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
   });
 
   it('answers 500 rather than serve a token- or email-shaped value', async () => {
-    for (const title of ['ghp_abcdefghijkl', 'kevin@example.com']) {
+    for (const title of ['ghp_abcdefghijkl', 'oga1.agt_01JF0000000000000000000000', 'kevin@example.com']) {
       const { deps, get } = await setup([job({ game: { ...job().game, title } })]);
       const response = await get('/internal/jobs/by-ticket/12/bundle', SECRET_A);
       expect(response.status).toBe(500);
