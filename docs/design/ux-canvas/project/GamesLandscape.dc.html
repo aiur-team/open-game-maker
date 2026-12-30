@@ -30,6 +30,9 @@ html,body{margin:0;height:100%;background:#0f0e16}
 /* Top bar: the menu's controls, in their own strip so nothing sits on a game's art. */
 .gl .bar{position:absolute;left:0;right:0;top:0;height:var(--bar);padding:10px var(--pad) 0;display:flex;align-items:center;gap:10px;z-index:5}
 .gl .bar .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+/* Kevin, 2026-12-14 (#2974): the blur comes with scrolling, so a list at rest has no band. */
+.gl .bar{border-radius:0;background:none;overflow:visible}
+.gl .bar.pinned-nav::before{display:none}
 .gl .bar .sp{flex:1}
 .gl .bar .orb{width:44px;height:44px}
 
@@ -165,28 +168,22 @@ html,body{margin:0;height:100%;background:#0f0e16}
   <ul class="tags" aria-label="Tags"><li style="--t:#7fe39a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg>Puzzle</li><li style="--t:#b6e36b"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"></path></svg>Versus</li><li style="--t:#74c8ed"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Online</li></ul>
   <div class="acts"><a class="btn go lg" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><a class="btn new lg" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"></path></svg></a><a class="orb" href="GameSettings.dc.html" aria-label="Blobs VS Blocks settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
 </div></section><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
-  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div><div class="unit"><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art cs" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
   <span class="pill soon">Coming soon</span></button></div></div>
 <div class="grid" id="grid"><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
   </button><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button><button class="art" type="button" aria-label="Restorebound">
-  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button><button class="art cs" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
   <span class="pill soon">Coming soon</span></button></div>
 <div class="stage" id="stage"><div class="rail" id="rail"><button class="art" type="button" aria-label="Blobs VS Blocks">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
   </button><div class="tab" style="--k:#6fd6b4"><button class="art" type="button" aria-label="Goblin Cellar" aria-expanded="true">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button></div><button class="art" type="button" aria-label="Restorebound">
-  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button></div><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button><button class="art cs" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
   <span class="pill soon">Coming soon</span></button></div><div class="panel" id="panel" style="--k:#6fd6b4;"><img class="amb" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="" aria-hidden="true"><button class="art hero" type="button" aria-label="Goblin Cellar" aria-expanded="true">
   <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
