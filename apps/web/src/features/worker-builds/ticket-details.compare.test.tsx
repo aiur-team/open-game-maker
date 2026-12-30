@@ -279,6 +279,25 @@ it('gap: only the package says so, asks once more by hand and never by itself', 
   expect(task.reload()).toBeUndefined();
 });
 
+it('the reader’s oldest line is taken back: only the package lets go of it, and marks the gap', async () => {
+  games.one = server('one', 100);
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  expect(task.aiur().lines).toEqual(range('one', 1, 100));
+  games.one.lines = 101;
+  games.one.chat = async (url) => {
+    const page = await (await pages('one')(url)).json();
+    return Response.json({ ...page, messages: page.messages.filter(({ id }: { id: string }) => id !== 'one:1') });
+  };
+  await task.poll();
+  expect(task.present().lines).toEqual(range('one', 1, 101));
+  expect(task.aiur().lines).toEqual(range('one', 42, 101));
+  expect(task.chat().history.hasOlder).toBe(false);
+  await act(async () => task.reload()!());
+  await settle();
+  expect(task.aiur().lines).toEqual(range('one', 2, 101));
+});
+
 it('while the newest lines cannot be read, asking for earlier ones waits instead of spinning', async () => {
   games.one = server('one', 200);
   const task = await open();

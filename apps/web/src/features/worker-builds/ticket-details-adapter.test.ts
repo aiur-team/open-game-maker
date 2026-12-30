@@ -120,8 +120,8 @@ const readFrom = async (earlier: ReturnType<typeof route>, shown: string[], olde
     source === CONVERSATION && grant === 'a' && attempt === null ? oldest : undefined,
   );
   if (answer.status !== 'read') throw new Error(answer.status);
-  const { entries, cursor } = answer.history[CONVERSATION]!;
-  return { ids: entries.map(({ id }) => id), cursor, grant: answer.historyGrant };
+  const { entries, cursor, gap } = answer.history[CONVERSATION]!;
+  return { ids: entries.map(({ id }) => id), cursor, gap, grant: answer.historyGrant };
 };
 
 it('reads again exactly the lines from the reader’s oldest one to now', async () => {
@@ -129,15 +129,16 @@ it('reads again exactly the lines from the reader’s oldest one to now', async 
   expect(await readFrom(earlier, ids(101, 500), 'l101')).toEqual({
     ids: ids(101, 501),
     cursor: 'before-101',
+    gap: false,
     grant: 'a',
   });
   expect(earlier.mock.calls.map(([, , limit]) => limit)).toEqual([200, 141]);
 });
 
 it.each([
-  ['nobody scrolled back', route(501), undefined],
-  ['the access changed on the way', route(501, 'b'), 'l101'],
-  ['the line is gone', route(501), 'taken-back'],
-])('gives the newest page when %s', async (_when, earlier, oldest) => {
-  expect((await readFrom(earlier, ids(101, 500), oldest)).ids).toEqual(ids(442, 501));
+  ['nobody scrolled back', route(501), undefined, false],
+  ['the access changed on the way', route(501, 'b'), 'l101', true],
+  ['the line is gone', route(501), 'taken-back', true],
+])('gives the newest page when %s, with a gap if lines went missing', async (_when, earlier, oldest, gap) => {
+  expect(await readFrom(earlier, ids(101, 500), oldest)).toMatchObject({ ids: ids(442, 501), gap });
 });

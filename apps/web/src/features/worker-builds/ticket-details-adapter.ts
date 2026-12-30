@@ -45,9 +45,9 @@ const entry = ({ id, at, text }: TicketMessage & { id: string }): Entry => {
 };
 
 /** A page of the conversation. One without ids predates paging, and the package cannot hold it. */
-function ticketHistory({ messages, older }: TicketConversationPage): History | undefined {
+function ticketHistory({ messages, older }: TicketConversationPage, gap = false): History | undefined {
   const entries = messages.flatMap((message) => (message.id ? [entry({ ...message, id: message.id })] : []));
-  return entries.length === messages.length ? { entries, cursor: older ?? null, gap: false } : undefined;
+  return entries.length === messages.length ? { entries, cursor: older ?? null, gap } : undefined;
 }
 
 export const CONVERSATION = 'conversation';
@@ -68,29 +68,30 @@ export type EarlierPage = (cursor: string, signal: AbortSignal, limit?: number) 
 
 /**
  * The newest page, or everything from the reader's oldest line to now, read again: a line that changed or was taken
- * back must not stay from an earlier read. Without that line, or with another access on the way, it is the newest page.
+ * back must not stay from an earlier read. Without that line, or with another access on the way, it is the newest page
+ * with a gap, as the package's guide asks.
  */
 async function currentPage(
   { page, shown = [] }: HeldTask,
   earlierPage: EarlierPage,
   signal: AbortSignal,
   anchor?: HistoryAnchor,
-) {
+): Promise<{ page?: TicketConversationPage; gap: boolean }> {
   const grant = page?.access_generation;
   const oldest = grant && anchor?.(CONVERSATION, grant, null);
-  if (!page || !oldest) return page;
+  if (!page || !oldest) return { page, gap: false };
   let { messages, older } = page;
   // Asking for just the lines between keeps the window from growing with every read.
   let between = shown.indexOf(messages[0]?.id ?? '');
   for (let pages = 0; !messages.some(({ id }) => id === oldest); pages += 1) {
-    if (!older || pages === MOST_PAGES) return page;
+    if (!older || pages === MOST_PAGES) return { page, gap: true };
     const next = await earlierPage(older, signal, between > 0 ? Math.min(between, MOST_LINES) : MOST_LINES);
-    if (next.access_generation !== grant) return page;
+    if (next.access_generation !== grant) return { page, gap: true };
     messages = [...next.messages, ...messages];
     between -= next.messages.length;
     older = next.older;
   }
-  return { ...page, messages, older };
+  return { page: { ...page, messages, older }, gap: false };
 }
 
 // A refusal must be named: the package takes any error for a lost connection and keeps the lines.
@@ -107,8 +108,8 @@ export function ticketDetailReader(held: () => HeldTask, earlierPage: EarlierPag
       const key = ticketKey(task, detail.data);
       if (!detail.data || !key) return { status: 'unavailable' };
       try {
-        const page = await currentPage(now, earlierPage, signal, anchor);
-        const history = page && ticketHistory(page);
+        const { page, gap } = await currentPage(now, earlierPage, signal, anchor);
+        const history = page && ticketHistory(page, gap);
         const histories: Record<string, History> = history ? { [CONVERSATION]: history } : {};
         return {
           status: 'read',
