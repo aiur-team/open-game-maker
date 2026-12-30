@@ -9,6 +9,7 @@ import { createCommit, createTreeFromFiles } from './git-data.js';
 import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { findCommit, storedCommit } from './stored-commit.js';
+import { checkTaken, mergeTaken } from './take-offer.js';
 import { keptFromPublic } from './unreleased-work.js';
 
 type SaveVersion = ExtractCommitOp<'save_version'>;
@@ -71,18 +72,29 @@ export async function saveVersion(op: SaveVersion, context: OperationContext): P
     if (base === undefined) return outside;
     const [newer] = await mergedCommits(request, repository, base, [from]);
     const parents = [base, ...(await mergedCommits(request, repository, base, [from, ...(op.merged ?? [])]))];
-    const source = newer ?? base;
+    const change = { gameId: op.gameId, repository, request };
+    const [taken] = op.taken ? await mergedCommits(request, repository, base, [op.taken.sha]) : [];
+    const merged = taken ? await mergeTaken(context, change, op.taken!, newer ?? base) : undefined;
+    if (merged && !('merged' in merged)) return merged;
+    const source = merged?.sha ?? newer ?? base;
+    if (taken) parents.push(taken);
     const files = await distributeDesign(request, repository, source, effective);
     if (!files.length && parents.length === 1) return { ok: true, sha: base };
     const checked = { kind: op.kind, gameId: op.gameId, repository, sha: source, files, gamePath: repository.path };
-    const verdict = await context.gate.evaluate(checked);
-    if (!verdict.allowed) return { ok: false, verdict };
+    if (!merged) {
+      const verdict = await context.gate.evaluate(checked);
+      if (!verdict.allowed) return { ok: false, verdict };
+    }
     const { data } = await request<{ tree: { sha: string } }>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {
       ...target,
       commit_sha: source,
     });
     const tree = await createTreeFromFiles(request, repository, files, data.tree.sha);
     const sha = await createCommit(request, repository, MESSAGE, tree, identity, parents);
+    if (merged) {
+      const verdict = await checkTaken(context, change, { sha, onto: base });
+      if (!verdict.allowed) return { ok: false, verdict };
+    }
     try {
       if (tip === undefined)
         await request('POST /repos/{owner}/{repo}/git/refs', { ...target, ref: `refs/heads/${op.branch}`, sha });

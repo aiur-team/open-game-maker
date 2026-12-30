@@ -353,6 +353,17 @@ describe('what else a merge can do', () => {
     expect(await screen.findByRole('button', { name: /Gate/ })).toBeVisible();
   });
 
+  it('shows a scene that both changed by its name, without a picture that says nothing of it', async () => {
+    const side = (after: string) => ({ path: '/saved/scene/cave', before: null, after, txId: 'tx_1' });
+    const saved = { kind: 'scene', id: 'cave', name: 'Old well', here: 'deleted', offered: 'changed' };
+    const scene = { ...difference(1), saved, ours: side('Changed'), theirs: side('Deleted') };
+    plan = { ...plan, conflicts: [scene] } as unknown as MergePlan;
+    open(at1);
+    const sides = await screen.findByRole('group', { name: 'Scene Old well' });
+    expect(within(sides).getByRole('button', { name: /Deleted/ })).toBeInTheDocument();
+    expect(sides.querySelector('iframe')).toBeNull();
+  });
+
   it("opens a code conflict's build after a failed lookup, and keeps Merge off", async () => {
     plan = { ...plan, conflicts: [], code: { conflictJobId: 'job1' } };
     editor.listJobs

@@ -21,3 +21,21 @@ export const OfferContents = z.strictObject({
   }),
 });
 export type OfferContents = z.infer<typeof OfferContents>;
+
+/** A scene, preset or fight that both changed since the last commit that both have: one of the two is taken whole. */
+export const SavedClash = z.strictObject({
+  kind: named.shape.kind,
+  id: z.string(),
+  name: z.string(),
+  here: z.enum(['changed', 'deleted']),
+  offered: z.enum(['changed', 'deleted']),
+});
+export type SavedClash = z.infer<typeof SavedClash>;
+
+/** What the original's owner decided about an offer, besides the design. */
+export const OfferTake = z.strictObject({
+  sha: z.string().regex(/^[0-9a-f]{40}$/u),
+  /** The clashes where theirs stays, as `scene/<id>`. */
+  keep: z.array(z.string()),
+});
+export type OfferTake = z.infer<typeof OfferTake>;

@@ -258,6 +258,47 @@
             }
           ]
         },
+        "saved": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "scene",
+                "preset",
+                "fight"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "here": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "deleted"
+              ]
+            },
+            "offered": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "deleted"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "here",
+            "offered"
+          ],
+          "additionalProperties": false
+        },
         "resolution": {
           "anyOf": [
             {
@@ -333,6 +374,10 @@
               "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
             }
           ]
+        },
+        "offeredCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
         },
         "targetBranchId": {
           "type": "string",
@@ -472,6 +517,47 @@
                     "const": "removed_by_build"
                   }
                 ]
+              },
+              "saved": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "preset",
+                      "fight"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "here": {
+                    "type": "string",
+                    "enum": [
+                      "changed",
+                      "deleted"
+                    ]
+                  },
+                  "offered": {
+                    "type": "string",
+                    "enum": [
+                      "changed",
+                      "deleted"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "here",
+                  "offered"
+                ],
+                "additionalProperties": false
               },
               "resolution": {
                 "anyOf": [

@@ -423,10 +423,12 @@ it('shows a copy’s maker what goes along before anything is sent', async () =>
 });
 
 it('names code as code to the owner before taking an offer', async () => {
-  setup({ ...data, offers: [{ ...data.offers[0]!, contents }] });
+  const code = { files: ['.github/workflows/ci.yml', 'src/main.ts'], count: 2 };
+  setup({ ...data, offers: [{ ...data.offers[0]!, contents: { ...contents, code } }] });
   fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
   expect(screen.getByText('Code: 1 file')).toBeVisible();
   expect(listed()).toContain('src/main.ts');
+  expect(screen.getByText('Code that isn’t taken: 1 GitHub workflow file')).toBeVisible();
   expect(screen.getByText(/^Taking the offer runs .+’s code in your game\.$/)).toBeVisible();
   cleanup();
   setup({ ...data, offers: [{ ...data.offers[0]!, contents: { ...contents, code: { files: [], count: 0 } } }] });

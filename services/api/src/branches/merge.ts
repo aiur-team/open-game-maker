@@ -218,7 +218,8 @@ export function resolveMergeConflict(
   if (plan.status !== 'resolving') throw new WrongMergeStatus(plan.status);
   const conflict = plan.conflicts.find((candidate) => candidate.id === conflictId);
   if (!conflict) throw new MergePlanNotFound();
-  if (resolution === 'both' && conflict.kind !== 'delete_vs_edit') {
+  const whole = resolution === 'ours' || resolution === 'theirs';
+  if ((conflict.saved && !whole) || (resolution === 'both' && conflict.kind !== 'delete_vs_edit')) {
     throw new InvalidResolution(conflict.id);
   }
   conflict.resolution = resolution;

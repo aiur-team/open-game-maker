@@ -28,6 +28,9 @@ function Fold({ summary, lines, rest }: { summary: string; lines: string[]; rest
 export function OfferedChanges({ contents, from }: { contents: OfferContents; from?: string }) {
   const { values, saved, assets, code, history } = contents;
   const { commits } = history;
+  const automation = code.files.filter((file) => file.startsWith('.github/'));
+  const files = code.files.filter((file) => !automation.includes(file));
+  const count = code.count - automation.length;
   return (
     <div className="offered-changes">
       <ul>
@@ -39,15 +42,18 @@ export function OfferedChanges({ contents, from }: { contents: OfferContents; fr
         ))}
         {assets ? <li>Asset choices</li> : null}
       </ul>
-      {code.count > 0 ? (
+      {count > 0 ? (
         <>
-          <Fold
-            summary={`Code: ${counted(code.count, 'file')}`}
-            lines={code.files}
-            rest={code.count - code.files.length}
-          />
+          <Fold summary={`Code: ${counted(count, 'file')}`} lines={files} rest={count - files.length} />
           {from === undefined ? null : <p className="sub">Taking the offer runs {from}’s code in your game.</p>}
         </>
+      ) : null}
+      {automation.length > 0 ? (
+        <Fold
+          summary={`Code that isn’t taken: ${counted(automation.length, 'GitHub workflow file')}`}
+          lines={automation}
+          rest={0}
+        />
       ) : null}
       {history.count > 0 ? (
         <Fold

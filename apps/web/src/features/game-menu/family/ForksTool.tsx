@@ -47,6 +47,16 @@ const GLOWS = (
     <i />
   </div>
 );
+/** Why an offer can't be taken. It stays open, so its owner can try again once that is settled. */
+function takeErrorText(error: Error): string {
+  if (!(error instanceof ApiError)) return 'Couldn’t open this change';
+  const body = error.body as
+    { clashes?: string[]; verdict?: { reasons: { path?: string; detail: string }[] } } | undefined;
+  if (body?.clashes) return `Both of you changed the same code, so this can’t be taken yet: ${body.clashes.join(', ')}`;
+  if (body?.verdict)
+    return `Your game can’t hold this: ${body.verdict.reasons.map(({ path, detail }) => (path ? `${path} (${detail})` : detail)).join('; ')}`;
+  return error.status === 422 ? 'This change uses assets your game’s players can’t have' : 'Couldn’t open this change';
+}
 /** A row that is a link takes the list row's look. */
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
 
@@ -228,13 +238,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             </Link>
           </div>
         ) : null}
-        {review.isError ? (
-          <p role="alert">
-            {review.error instanceof ApiError && review.error.status === 422
-              ? 'This change uses assets your game’s players can’t have'
-              : 'Couldn’t open this change'}
-          </p>
-        ) : null}
+        {review.isError ? <p role="alert">{takeErrorText(review.error)}</p> : null}
         {decline.isError ? <p role="alert">Couldn’t decline this change.</p> : null}
         <OfferBack
           gameId={gameId}

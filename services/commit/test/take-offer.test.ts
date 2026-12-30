@@ -1,0 +1,170 @@
+import type { CommitOp, LockEntry } from '@ogm/contracts';
+import { expect, it } from 'vitest';
+
+import { OFFER, WELL, design, offerWorld, text } from './offer-fixture.js';
+
+type SaveVersion = Extract<CommitOp, { kind: 'save_version' }>;
+const TAKEN = 'branch/b_01KDTAKEN';
+const lines = (...changed: [number, string][]) =>
+  `${Array.from({ length: 12 }, (_, at) => changed.find(([line]) => line === at)?.[1] ?? `line ${at}`).join('\n')}\n`;
+
+function world(files: Record<string, string> = {}) {
+  const fixture = offerWorld({ files });
+  const { run, original } = fixture;
+  const compare = (sha: string) => {
+    const names = { gameId: 'g_harbour', copyId: 'g_copy', offer: OFFER };
+    return run({ kind: 'compare_offer', ...names, sha, from: original.branch('main') });
+  };
+  const take = (sha: string, keep: string[] = [], more: Partial<SaveVersion> = {}) =>
+    run({
+      ...{ kind: 'save_version', gameId: 'g_harbour', branch: TAKEN, from: original.branch('main') },
+      ...{ design: JSON.stringify(design(4)), taken: { sha, keep }, ...more },
+    });
+  const taken = async (...args: Parameters<typeof take>) => {
+    const result = await take(...args);
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    return result.sha;
+  };
+  const filesAt = (sha: string) => original.git(['ls-tree', '-r', '--name-only', sha]).split('\n');
+  return { ...fixture, compare, take, taken, filesAt };
+}
+
+it('merges an offer into a version of an untouched original without a question', async () => {
+  const { original, copy, brought, compare, taken, refs, filesAt } = world();
+  const main = original.branch('main');
+  copy.commit({ [WELL]: '{"rev":2}\n', 'src/main.js': 'two\n', 'src/new.js': 'new\n', 'src/old.js': null });
+  copy.commit({ 'editor/presets/p1.json': '{"label":"Fast","body":{}}\n', 'saves/slot.json': null });
+  const offered = await brought(4);
+
+  const compared = await compare(offered);
+  expect(compared).toMatchObject({ ok: true, comparison: { saved: [] } });
+  expect(JSON.parse(compared.ok ? compared.comparison!.design : '')).toEqual(design(9));
+  /* Asking changes nothing that anybody sees. */
+  expect(refs(original.directory)).toEqual(['refs/heads/main', `refs/ogm/${OFFER}`]);
+
+  const sha = await taken(offered);
+  expect(original.branch(TAKEN)).toBe(sha);
+  expect(original.branch('main')).toBe(main);
+  expect(original.git(['log', '-1', '--format=%P', sha])).toBe(`${main} ${offered}`);
+  expect(filesAt(sha)).toEqual(expect.arrayContaining(['src/new.js', 'editor/presets/p1.json', 'saves/slot.json']));
+  expect(filesAt(sha)).not.toContain('src/old.js');
+  expect([original.text(sha, WELL), original.text(sha, 'src/main.js')]).toEqual(['{"rev":2}\n', 'two\n']);
+  expect(original.text(sha, 'design/design.json')).toBe(text(4));
+  /* Once more, because the answer got lost. */
+  expect(await taken(offered)).toBe(sha);
+});
+
+it('leaves the workflows of the copy out, so that none of them runs in the original', async () => {
+  const { original, copy, brought, taken, filesAt } = world();
+  const ci = original.text('main', '.github/workflows/ci.yml');
+  copy.commit({
+    '.github/workflows/new.yml': 'on: push\n',
+    '.github/workflows/ci.yml': 'on: push\n',
+    'src/a.js': 'a\n',
+  });
+  const sha = await taken(await brought(4));
+  expect(filesAt(sha)).toContain('src/a.js');
+  expect(filesAt(sha)).not.toContain('.github/workflows/new.yml');
+  expect(original.text(sha, '.github/workflows/ci.yml')).toBe(ci);
+});
+
+it('asks for each scene that both changed, and takes or keeps it whole', async () => {
+  const { original, copy, brought, compare, taken, filesAt } = world({
+    'scenes/well.settings.json': JSON.stringify({ name: 'Old well', fields: {}, inPool: true }),
+    'scenes/cave.scene.json': '{"rev":1}\n',
+    'scenes/same.scene.json': '{"rev":1}\n',
+  });
+  copy.commit({
+    [WELL]: '{"rev":2}\n',
+    'scenes/cave.scene.json': '{"rev":2}\n',
+    'scenes/same.scene.json': '{"rev":3}\n',
+  });
+  const settings = JSON.stringify({ name: 'Deep well', fields: {}, inPool: true });
+  original.commit({ 'scenes/well.settings.json': settings, 'scenes/cave.scene.json': null });
+  original.commit({ 'scenes/same.scene.json': '{"rev":3}\n', 'src/released.js': 'since then\n' });
+  const offered = await brought(4);
+  expect(await compare(offered)).toMatchObject({
+    comparison: {
+      saved: [
+        { kind: 'scene', id: 'cave', name: 'cave', here: 'deleted', offered: 'changed' },
+        { kind: 'scene', id: 'well', name: 'Deep well', here: 'changed', offered: 'changed' },
+      ],
+    },
+  });
+
+  const kept = await taken(offered, ['scene/well']);
+  expect([original.text(kept, WELL), original.text(kept, 'scenes/well.settings.json')]).toEqual([
+    '{"rev":1}\n',
+    settings,
+  ]);
+  expect(original.text(kept, 'scenes/cave.scene.json')).toBe('{"rev":2}\n');
+  expect(original.text(kept, 'src/released.js')).toBe('since then\n');
+  const theirs = await taken(offered, ['scene/cave'], { branch: 'branch/b_other' });
+  expect(original.text(theirs, WELL)).toBe('{"rev":2}\n');
+  expect(original.text(theirs, 'scenes/well.settings.json')).toContain('Old well');
+  expect(filesAt(theirs)).not.toContain('scenes/cave.scene.json');
+});
+
+it('joins code that both changed at different places, and names what it can’t join', async () => {
+  const { original, copy, brought, taken } = world({ 'src/game.js': lines() });
+  copy.commit({ 'src/game.js': lines([1, 'theirs']) });
+  original.commit({ 'src/game.js': lines([10, 'ours']) });
+  const sha = await taken(await brought(4));
+  expect(original.text(sha, 'src/game.js')).toBe(lines([1, 'theirs'], [10, 'ours']));
+
+  const other = world({ 'src/game.js': lines() });
+  other.copy.commit({ 'src/game.js': lines([1, 'theirs']), 'src/main.js': null });
+  other.original.commit({ 'src/game.js': lines([1, 'ours']), 'src/main.js': 'changed\n' });
+  const offered = await other.brought(4);
+  expect(await other.compare(offered)).toMatchObject({ ok: false, clashes: ['src/game.js', 'src/main.js'] });
+  expect(await other.take(offered)).toMatchObject({ ok: false });
+  expect(other.refs(other.original.directory)).not.toContain(`refs/heads/${TAKEN}`);
+});
+
+const asset = (id: string, audience: 'private' | 'public' = 'public'): LockEntry => ({
+  ...{ id: `t1:pack/${id}@1`, sha256: 'a'.repeat(64), path: `${id}.png`, source: 'library', license: 'CC0-1.0' },
+  rights: { uses: ['in-game'], audience, redistribution: 'free', attribution: null },
+  credit: { pack: `pack-${id}`, title: `Pack ${id}`, licenseSource: 'x', attribution: 'x', source: { label: 'x' } },
+  added: '2026-12-01',
+});
+const lock = (...assets: LockEntry[]) =>
+  `${JSON.stringify({ version: 1, minor: 0, family: 'any', pov: 'side', assets }, null, 2)}\n`;
+const allow = (...ids: string[]) =>
+  `${JSON.stringify({ version: 1, assets: ids.map((id) => ({ id, addedBy: 'creator' })) }, null, 2)}\n`;
+
+it('joins the asset lists of both and writes the credits of what they hold together', async () => {
+  const fixture = world({ 'assets.lock.json': lock(asset('b')), 'assets.allow.json': allow('b', 'gone') });
+  const { original, copy, brought, context } = fixture;
+  copy.commit({ 'assets.lock.json': lock(asset('a'), asset('b')), 'assets.allow.json': allow('a', 'b') });
+  original.commit({ 'assets.lock.json': lock(asset('b'), asset('c')), 'assets.allow.json': allow('b', 'c', 'gone') });
+  const offered = await brought(4);
+  /* Whether the library holds these is not what this test asks. */
+  context.gate.evaluate = async () => ({ allowed: true, reasons: [] });
+  const sha = await fixture.taken(offered);
+  const ids = (path: string) =>
+    (JSON.parse(original.text(sha, path)) as { assets: { id: string }[] }).assets.map(({ id }) => id);
+  expect(ids('assets.lock.json')).toEqual(['t1:pack/a@1', 't1:pack/b@1', 't1:pack/c@1']);
+  expect(ids('assets.allow.json')).toEqual(['a', 'b', 'c']);
+  for (const id of ['a', 'b', 'c']) expect(original.text(sha, 'CREDITS.md')).toContain(`Pack ${id}`);
+});
+
+it('names an asset that the original may not hold, and takes nothing', async () => {
+  const { original, copy, games, brought, compare, take, refs } = world({ 'assets.lock.json': lock() });
+  copy.commit({ 'assets.lock.json': lock(asset('secret', 'private')) });
+  const offered = await brought(4);
+  games.g_harbour!.visibility = 'public';
+  for (const result of [await compare(offered), await take(offered)]) {
+    expect(result).toMatchObject({ ok: false });
+    expect(JSON.stringify(result)).toContain('t1:pack/secret@1');
+  }
+  expect(refs(original.directory)).not.toContain(`refs/heads/${TAKEN}`);
+});
+
+it('brings an offer that waited in a private copy only when it is taken', async () => {
+  const { original, games, brought, compare, refs } = world();
+  games.g_harbour!.visibility = 'public';
+  const offered = await brought(4);
+  expect(refs(original.directory)).toEqual(['refs/heads/main']);
+  expect(await compare(offered)).toMatchObject({ ok: true });
+  expect(refs(original.directory)).toContain(`refs/ogm/${OFFER}`);
+});

@@ -1,12 +1,18 @@
-import type { MergeConflict, MergePlan } from '@ogm/contracts';
+import type { DesignDoc, MergeConflict, MergePlan, SavedClash } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { planMerge } from '@ogm/design-log';
+import { apply, applyResolutions, docDelta, externalSideDelta, planMerge } from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { resolveBranch, stableId } from '../design/store.js';
 import { InvalidBranchPair, manifestFor } from './merge.js';
-import { assertOfferTargetSafe, finalizeOfferPlan, offerSideDelta, offerTargetDelta } from './offer-delta.js';
+import {
+  UnsafeOfferDelta,
+  assertOfferTargetSafe,
+  finalizeOfferPlan,
+  offerSideDelta,
+  offerTargetDelta,
+} from './offer-delta.js';
 
 /** Prepare against the captured target without creating a branch or persisting a plan. */
 export async function prepareOfferMergePlan(
@@ -84,5 +90,79 @@ export async function prepareOfferMergePlan(
     conflicts: merge.conflicts,
     code: 'clean',
     status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
+  };
+}
+
+const SCENERY = /^scenery\.(?:settings|lighting|terrain|backdrop)$/u;
+
+/** A repository holds scenery as the studio wrote it, not as values: those are compared with how the copy started. */
+function withScenery(base: DesignDoc, start: DesignDoc): DesignDoc {
+  const globals = Object.entries(start.globals).filter(([key]) => SCENERY.test(key));
+  const entities = Object.entries(start.entities).filter(([, { prefab }]) => prefab.startsWith('scenery:'));
+  return {
+    ...base,
+    globals: { ...Object.fromEntries(globals), ...base.globals },
+    entities: { ...Object.fromEntries(entities), ...base.entities },
+  };
+}
+
+const SIDE = { changed: 'Changed', deleted: 'Deleted' } as const;
+
+function savedConflict(saved: SavedClash, now: Date): MergeConflict {
+  const path = `/saved/${saved.kind}/${saved.id}`;
+  const side = (change: keyof typeof SIDE) => {
+    return { path, before: null, after: SIDE[change], txId: 'tx_00000000000000000000000000' };
+  };
+  const sides = { ours: side(saved.offered), theirs: side(saved.here) };
+  return { id: stableId('conflict', now), path, kind: 'both_changed', saved, ...sides };
+}
+
+/**
+ * Plans an offer that is a commit: compared by the last design that both games have, so that only what both changed
+ * since then is asked, and nothing that the original's owner decided about an earlier offer.
+ */
+export async function prepareTakenPlan(
+  sqlite: Sqlite,
+  source: BaseDocSource,
+  input: {
+    gameId: string;
+    targetBranchId: string;
+    sourceGameId: string;
+    sourceBranchId: string;
+    toRev: number;
+    sourceBuildId: string;
+    offeredCommit: string;
+    /** The design of the last commit that both have. */
+    base: DesignDoc;
+    saved: SavedClash[];
+  },
+  now: Date,
+): Promise<MergePlan> {
+  const sourceBranch = resolveBranch(sqlite, input.sourceGameId, input.sourceBranchId);
+  const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
+  const [start, end, { doc: target }, manifest] = await Promise.all([
+    snapshotAt(sqlite, source, resolveBranch(sqlite, input.sourceGameId, 'main').id, 0),
+    snapshotAt(sqlite, source, sourceBranch.id, input.toRev),
+    snapshotAt(sqlite, source, targetBranch.id),
+    manifestFor(source, targetBranch),
+  ]);
+  const baseDoc = withScenery(input.base, start.doc);
+  const ours = docDelta(baseDoc, end.doc);
+  const theirs = externalSideDelta(baseDoc, target, ours);
+  const merge = planMerge({ baseDoc, ours, theirs, oursManifest: manifest, theirsManifest: manifest });
+  finalizeOfferPlan(merge);
+  try {
+    const all = merge.conflicts.map((conflict) => ({ ...conflict, resolution: 'ours' as const }));
+    apply(target, applyResolutions({ auto: merge.auto, conflicts: all }, []));
+  } catch {
+    throw new UnsafeOfferDelta();
+  }
+  const conflicts = [...merge.conflicts, ...input.saved.map((saved) => savedConflict(saved, now))];
+  return {
+    id: stableId('merge', now),
+    ...{ gameId: input.gameId, sourceBranchId: sourceBranch.id, sourceGameId: input.sourceGameId },
+    ...{ sourceHeadRev: input.toRev, sourceBuildId: input.sourceBuildId, offeredCommit: input.offeredCommit },
+    ...{ targetBranchId: targetBranch.id, baseRev: 0, auto: merge.auto, conflicts, code: 'clean' as const },
+    status: conflicts.length > 0 ? 'resolving' : 'planned',
   };
 }

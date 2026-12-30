@@ -14,11 +14,12 @@ import { gitBlobSha, readText, type TreeEntry } from './git-data.js';
 const FILES_SHOWN = 100;
 const COMMITS_SHOWN = 50;
 /* The lock and the credits follow from the assets that were chosen. */
-const ASSET_FILES = new Set<string>([...ASSET_CHOICE_FILES, 'assets.lock.json', 'CREDITS.md']);
+export const isAssetFile = (path: string) =>
+  [...ASSET_CHOICE_FILES, 'assets.lock.json', 'CREDITS.md'].includes(path.replace(/^ogm\//u, ''));
 /** `scenes/cave.revs.jsonl` and its other files are the scene `cave`; `editor/fights/x.json` is a fight. */
 const SAVED = /^(?:ogm\/)?(?:(scenes)\/([^/.]+)\.|editor\/(preset|fight)s\/([^/.]+)\.)/u;
 
-type State = { entries: FolderEntry[]; text(entry: FolderEntry): Promise<string> };
+export type State = { entries: FolderEntry[]; text(entry: FolderEntry): Promise<string> };
 type Offered = {
   request: GitHubRequest;
   copy: GameRepository;
@@ -30,10 +31,10 @@ type Offered = {
   saves: TreeEntry[];
 };
 
-async function stateAt({ request, copy }: Offered, sha: string): Promise<State> {
-  const { entries, truncated } = await readGameFolder({ request, repository: copy, sha, gamePath: copy.path });
+export async function stateAt(request: GitHubRequest, repository: GameRepository, sha: string): Promise<State> {
+  const { entries, truncated } = await readGameFolder({ request, repository, sha, gamePath: repository.path });
   if (truncated) throw new Error('game source tree is too large');
-  return { entries, text: (entry) => readText(request, copy, entry.sha) };
+  return { entries, text: (entry) => readText(request, repository, entry.sha) };
 }
 
 function withChanges(state: State, { files, saves }: Offered): State {
@@ -50,23 +51,34 @@ function withChanges(state: State, { files, saves }: Offered): State {
   };
 }
 
-/** Every value of the design by its section and key, whichever document holds it. */
-async function designOf({ request, copy }: Offered, state: State): Promise<Map<string, string>> {
-  const { entries } = await designFiles(request, copy, state.entries);
+/** The design in one document, whichever files hold it. */
+export async function designOf(request: GitHubRequest, repository: GameRepository, state: State): Promise<DesignDoc> {
+  const { entries } = await designFiles(request, repository, state.entries);
   const docs = await Promise.all(
     entries.map(async (entry): Promise<DesignDoc> => StrictDesignDocSchema.parse(JSON.parse(await state.text(entry)))),
   );
-  return new Map(
-    docs.flatMap((doc) =>
-      (['globals', 'entities'] as const).flatMap((section) =>
-        Object.entries(doc[section]).map(([key, value]): [string, string] => [`${section}/${key}`, canonical(value)]),
-      ),
+  return {
+    schemaVersion: docs[0]?.schemaVersion ?? 1,
+    globals: Object.assign({}, ...docs.map(({ globals }) => globals)) as DesignDoc['globals'],
+    entities: Object.assign({}, ...docs.map(({ entities }) => entities)) as DesignDoc['entities'],
+  };
+}
+
+const valuesOf = (doc: DesignDoc) =>
+  new Map(
+    (['globals', 'entities'] as const).flatMap((section) =>
+      Object.entries(doc[section]).map(([key, value]): [string, string] => [`${section}/${key}`, canonical(value)]),
     ),
   );
+
+/** `scene/cave` for a file of that scene; undefined for a file that is not of a scene, preset or fight. */
+export function savedItem(path: string): string | undefined {
+  const [, scenes, scene, kind, id] = SAVED.exec(path) ?? [];
+  return scenes ? `scene/${scene}` : kind && `${kind}/${id}`;
 }
 
 /** The name that its maker gave to a scene, preset or fight; its id without one. */
-async function nameOf(state: State, kind: string, id: string): Promise<string> {
+export async function nameOf(state: State, kind: string, id: string): Promise<string> {
   const file = kind === 'scene' ? `scenes/${id}.settings.json` : `editor/${kind}s/${id}.json`;
   const entry = state.entries.find(({ path }) => path === file || path === `ogm/${file}`);
   if (!entry) return id;
@@ -75,17 +87,8 @@ async function nameOf(state: State, kind: string, id: string): Promise<string> {
 }
 
 async function savedChanges(paths: string[], before: State, after: State): Promise<OfferContents['saved']> {
-  const keys = new Set(
-    paths.map((path) => {
-      const [, scenes, scene, kind, id] = SAVED.exec(path)!;
-      return scenes ? `scene/${scene}` : `${kind}/${id}`;
-    }),
-  );
-  const has = (state: State, key: string) =>
-    state.entries.some(({ path }) => {
-      const [, scenes, scene, kind, id] = SAVED.exec(path) ?? [];
-      return (scenes ? `scene/${scene}` : `${kind}/${id}`) === key;
-    });
+  const keys = new Set(paths.map((path) => savedItem(path)!));
+  const has = (state: State, key: string) => state.entries.some(({ path }) => savedItem(path) === key);
   return Promise.all(
     [...keys].sort().map(async (key) => {
       const [kind, id] = key.split('/') as ['scene' | 'preset' | 'fight', string];
@@ -120,25 +123,27 @@ async function historyOf({ request, copy, ancestor, base }: Offered): Promise<Of
 
 /** Compares what is offered with the last commit that the original has too. */
 export async function offerContents(offered: Offered): Promise<OfferContents> {
-  const before = await stateAt(offered, offered.ancestor);
-  const after = withChanges(await stateAt(offered, offered.base), offered);
+  const { request, copy } = offered;
+  const before = await stateAt(request, copy, offered.ancestor);
+  const after = withChanges(await stateAt(request, copy, offered.base), offered);
   /* A copy starts without what never travels, which is no change of its maker. */
   const changed = changedPaths(before.entries, after.entries).filter((path) => !excludedFromCopy(path));
-  const [was, is] = [await designOf(offered, before), await designOf(offered, after)];
+  const [was, is] = [valuesOf(await designOf(request, copy, before)), valuesOf(await designOf(request, copy, after))];
   const design = new Set(
     [
-      ...(await designFiles(offered.request, offered.copy, before.entries)).entries,
-      ...(await designFiles(offered.request, offered.copy, after.entries)).entries,
+      ...(await designFiles(request, copy, before.entries)).entries,
+      ...(await designFiles(request, copy, after.entries)).entries,
     ].map(({ path }) => path),
   );
-  const isAsset = (path: string) => ASSET_FILES.has(path.replace(/^ogm\//u, ''));
   const scenery = 'scenery.json';
-  const code = changed.filter((path) => !design.has(path) && !isEditorSave(path) && !isAsset(path) && path !== scenery);
+  const code = changed.filter(
+    (path) => !design.has(path) && !isEditorSave(path) && !isAssetFile(path) && path !== scenery,
+  );
   const values = [...new Set([...was.keys(), ...is.keys()])].filter((key) => was.get(key) !== is.get(key)).length;
   return {
     values: values + (changed.includes(scenery) ? 1 : 0),
     saved: await savedChanges(changed.filter(isEditorSave), before, after),
-    assets: changed.some(isAsset),
+    assets: changed.some(isAssetFile),
     code: { files: code.slice(0, FILES_SHOWN), count: code.length },
     history: await historyOf(offered),
   };

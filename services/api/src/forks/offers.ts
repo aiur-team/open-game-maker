@@ -20,6 +20,7 @@ import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './le
 import { commitOffer } from './offer-commit.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
+import { planCommittedOffer } from './taken-commit.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
 type Snapshot = { id: string; branchId: string; rev: number };
@@ -372,14 +373,16 @@ export async function takeOffer(
   recheckOffer(deps, game, offer, input.actor);
   const main = getBranch(deps.sqlite, game.id, 'main');
   const forkGitSha = await forkGitShaFor(deps, game, main);
-  const prepared = await planOffer(deps, game, {
-    sourceGameId: offer.sourceGameId,
-    sourceBranchId: offer.sourceBranchId,
-    fromRev: offer.fromRev,
-    toRev: offer.toRev,
-    sourceBuildId: sourceBuild.id,
-    sourceBaseBuildId: baseBuild?.id ?? null,
-  });
+  const prepared = offer.offeredCommit
+    ? await planCommittedOffer(deps, runtime, offer, { targetBranchId: main.id, from: forkGitSha })
+    : await planOffer(deps, game, {
+        sourceGameId: offer.sourceGameId,
+        sourceBranchId: offer.sourceBranchId,
+        fromRev: offer.fromRev,
+        toRev: offer.toRev,
+        sourceBuildId: sourceBuild.id,
+        sourceBaseBuildId: baseBuild?.id ?? null,
+      });
   const { plan, decided } = deps.sqlite
     .transaction(() => {
       recheckOffer(deps, game, offer, input.actor);
@@ -392,7 +395,11 @@ export async function takeOffer(
       const decided = { status: 'taken' as const, targetBranchId: version.id, mergePlanId: plan.id };
       const result = deps.db
         .update(schema.forkOffers)
-        .set({ ...decided, decidedAt: runtime.now().toISOString() })
+        .set({
+          ...decided,
+          decidedAt: runtime.now().toISOString(),
+          ...(offer.offeredCommit ? { broughtAt: offer.broughtAt ?? runtime.now().toISOString() } : {}),
+        })
         .where(and(eq(schema.forkOffers.id, offer.id), eq(schema.forkOffers.status, 'offered')))
         .run();
       if (result.changes !== 1) throw new ForkError('offer_decided', 409);

@@ -9,7 +9,7 @@ import {
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
 import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
-import { OfferContents } from './offer-contents.js';
+import { OfferContents, OfferTake, SavedClash } from './offer-contents.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
@@ -121,6 +121,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       unreleased: z.literal(true).optional(),
       // Where the versions stand whose changes went into this one.
       merged: z.array(Sha).max(50).optional(),
+      // The offer that was taken into it. The repository has had its commit since `compare_offer`.
+      taken: OfferTake.optional(),
     })
     .strict(),
   /*
@@ -150,6 +152,17 @@ export const CommitOp = z.discriminatedUnion('kind', [
       copyId: Identifier,
       from: Sha.optional(),
       design: z.string(),
+    })
+    .strict(),
+  // Says what taking the offer into the commit `from` meets, and refuses what the original may not hold. Changes no branch.
+  z
+    .object({
+      kind: z.literal('compare_offer'),
+      gameId: Identifier,
+      copyId: Identifier,
+      offer: OfferRef,
+      sha: Sha,
+      from: Sha,
     })
     .strict(),
   // Takes an offer out of both repositories again.
@@ -295,10 +308,16 @@ export const CommitResult = z.discriminatedUnion('ok', [
       stays: z.literal(true).optional(),
       // What is in the offer of a `bring_offer` or a `read_offer`.
       contents: OfferContents.optional(),
+      // What a `compare_offer` met: the design of the last commit that both have, and what its owner has to choose.
+      comparison: z
+        .object({ design: z.string(), saved: z.array(SavedClash) })
+        .strict()
+        .optional(),
     })
     .strict(),
   // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
   // `unrelated` says that a `bring_offer` was refused because the repositories share no history.
+  // `clashes` names the files of code that a `compare_offer` could not join.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
   z
     .object({
@@ -307,6 +326,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       moved: MainMovedSchema.optional(),
       outside: z.literal(true).optional(),
       unrelated: z.literal(true).optional(),
+      clashes: z.array(z.string()).optional(),
     })
     .strict(),
 ]);
