@@ -96,10 +96,17 @@ async function rest(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
-/** The boards draw the cards flat; with motion on, the app leans each card with the scroll. */
+/**
+ * The boards draw the cards flat; with motion on, the app leans each card with the scroll. The background drifts to
+ * random places, and the check ends every animation, so hold it at the first frame a player sees.
+ */
 async function restGames(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await rest(page);
+  await page.evaluate(() => {
+    for (const glow of document.querySelectorAll('.games-backdrop span'))
+      for (const drift of glow.getAnimations()) drift.cancel();
+  });
 }
 
 const gamePage = (title: string): AppFixture => ({
