@@ -166,6 +166,27 @@ export async function failedImages(): Promise<string[]> {
   return errors;
 }
 
+/** The families of apps/web/design-parity/fonts/fonts.css. */
+const OFFLINE_FONTS = [
+  'fredoka',
+  'nunito',
+  'lilita one',
+  'luckiest guy',
+  'alegreya',
+  'almendra',
+  'cinzel',
+  'grenze gotisch',
+  'im fell english',
+  'medievalsharp',
+  'patrick hand',
+  'pirata one',
+  'press start 2p',
+  'spectral',
+  'uncial antiqua',
+  'unifrakturmaguntia',
+  'vt323',
+];
+
 /** Detect a requested Google font that the offline fixture does not supply but visible text actually uses. */
 export function unsupportedFonts(families: string[]): string[] {
   const missing = new Set(families.map((name) => name.toLowerCase()));
@@ -201,7 +222,7 @@ export function unsupportedGoogleFonts(url: URL): string[] {
   return url.searchParams
     .getAll('family')
     .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
-    .filter((family) => !['fredoka', 'nunito', 'lilita one', 'luckiest guy'].includes(family.toLowerCase()));
+    .filter((family) => !OFFLINE_FONTS.includes(family.toLowerCase()));
 }
 
 /**

@@ -10081,6 +10081,404 @@
         "390x844 cloud",
         "390x844 actions"
       ]
+    },
+    "new-game-fonts": {
+      "source": "docs/design/ux-canvas/project/NgFonts.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      }
+    },
+    "new-game-fonts-picked": {
+      "source": "docs/design/ux-canvas/project/NgFontsPicked.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      }
+    },
+    "new-game-fonts-landscape": {
+      "source": "docs/design/ux-canvas/project/NgFontsLandscape.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "[aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": "h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      }
+    },
+    "new-game-fonts-desktop": {
+      "source": "docs/design/ux-canvas/project/NgFontsDesktop.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      }
+    },
+    "new-game-effects": {
+      "source": "docs/design/ux-canvas/project/NgSoundAEffects.dc.html",
+      "route": "/new?step=sound",
+      "fixture": "new-game-effects",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/new/NewGameAssetStep.tsx", "apps/web/src/components/asset-browser/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/routes/new/NewGameAssetStep.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".top .dots",
+          "live": ".new-game-head .new-dots"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".catalogue-search"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "tools": {
+          "design": ".ab-tools",
+          "live": ".asset-browser-tools"
+        },
+        "album": {
+          "design": ".ab-album:nth-child(1) .ab-ahead",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-album-head"
+        },
+        "wanted-track": {
+          "design": ".ab-album:nth-child(1) .ab-track:nth-child(2)",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-track:nth-child(2)"
+        },
+        "skip": {
+          "design": "button.gb:not([aria-label])",
+          "live": ".new-game-foot button:first-child"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".new-game-foot [aria-label='Next']"
+        }
+      }
+    },
+    "new-game-effects-landscape": {
+      "source": "docs/design/ux-canvas/project/NgSoundAEffectsLandscape.dc.html",
+      "route": "/new?step=sound",
+      "fixture": "new-game-effects",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": ["apps/web/src/routes/new/NewGameAssetStep.tsx", "apps/web/src/components/asset-browser/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/routes/new/NewGameAssetStep.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "[aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": "h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".new-game-head .new-dots"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".catalogue-search"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "album": {
+          "design": ".ab-album:nth-child(1) .ab-ahead",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-album-head"
+        },
+        "wanted-track": {
+          "design": ".ab-album:nth-child(1) .ab-track:nth-child(2)",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-track:nth-child(2)"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".new-game-foot [aria-label='Next']"
+        },
+        "sort": {
+          "design": ".ab-rail .ab-sortseg",
+          "live": ".asset-browser-audio-rail .ogm-glass-segmented"
+        }
+      }
     }
   },
   "waiting": {

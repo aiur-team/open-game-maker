@@ -51,11 +51,18 @@ const covered = (styles: { id: string }[]) =>
   );
 
 /** NgSoundA.dc.html: three albums, some of it already wanted or turned down. The waves are the board's own. */
-const track = (title: string, album: string, picture: string, durationSeconds: number, wave: string) => {
+const track = (
+  title: string,
+  album: string,
+  picture: string,
+  durationSeconds: number,
+  wave: string,
+  kind = 'music',
+) => {
   const id = title.toLowerCase().replaceAll(' ', '-');
   const clip = `/api/catalog/media/${id}`;
   const peaks = wave.split(' ').map((peak) => Number(peak) / 1000);
-  return asset(id, title, 'music', album, picture, {
+  return asset(id, title, kind, album, picture, {
     previews: { thumb: art(picture), clip },
     waveform: { url: clip, peaks },
     durationSeconds,
@@ -93,19 +100,73 @@ const TRACKS: [Asset, string?][] = [
   [track('Achieving Victory 16-bit', ...platformer, 118, WAVES.achieving), 'want'],
   [track('Enemy Ahead 16-bit', ...platformer, 122, WAVES.enemy)],
 ];
-const rated = Object.fromEntries(
-  TRACKS.flatMap(([{ id, title }, kind]) =>
-    kind
-      ? [[id, { id, name: title, kind, at: '2026-12-01T11:00:00.000Z', pending: false, item: { id, name: title } }]]
-      : [],
-  ),
-);
+
+/** NgSoundAEffects.dc.html: two packs of fighting sounds. */
+const effect = (title: string, [album, picture]: readonly [string, string], seconds: number, wave: string) =>
+  track(title, album, picture, seconds, wave, 'sfx');
+const fist = ['Fist & Fury Ultimate Fight', '60e282679c1e5b62eada4efa48484385'] as const;
+const foley = ['Kenney Foley Sounds', '1409f4846e171a6b3086cbecb222382a'] as const;
+const EFFECTS: [Asset, string?][] = [
+  [
+    effect(
+      'Fire swoosh attack 4',
+      fist,
+      0.8,
+      '35 35 35 60 155 130 185 280 190 230 355 390 340 885 745 715 885 730 1000 355 560 170 185 160 160 185 105 90 100 70 85 35 35 50 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35',
+    ),
+    'want',
+  ],
+  [
+    effect(
+      'Shimmery spell cast 5',
+      fist,
+      1.5,
+      '155 600 1000 930 370 580 540 365 390 475 405 365 255 240 315 235 185 205 185 170 155 135 120 115 100 100 75 60 70 50 60 40 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35',
+    ),
+  ],
+  [
+    effect(
+      'Bladed spell hit 1',
+      fist,
+      0.6,
+      '40 95 130 145 485 680 545 915 1000 635 590 645 370 275 305 320 360 395 240 190 180 150 115 110 105 85 70 70 60 55 50 50 40 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35',
+    ),
+    'avoid',
+  ],
+  [
+    effect(
+      'Hit helmet 5',
+      foley,
+      0.4,
+      '35 35 35 35 35 35 35 35 355 610 465 425 385 295 1000 985 705 575 430 400 335 265 230 210 165 135 130 90 75 55 45 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35',
+    ),
+    'want',
+  ],
+  [
+    effect(
+      'Sword metal 7',
+      foley,
+      0.4,
+      '35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 35 495 865 390 275 250 225 355 505 1000 735 520 425 370 240 170 105 65 45 40 35 35 35 35 35 35 35 35 35 35 35 35 35 55',
+    ),
+  ],
+];
+const rated = (tracks: [Asset, string?][]) =>
+  Object.fromEntries(
+    tracks.flatMap(([{ id, title }, kind]) =>
+      kind
+        ? [[id, { id, name: title, kind, at: '2026-12-01T11:00:00.000Z', pending: false, item: { id, name: title } }]]
+        : [],
+    ),
+  );
 
 /** NgSoundALandscape.dc.html: the names in its pack filter; the albums' second lines come from the vendors. */
 const SOUND_PACKS = [
   { id: 'chiptune', title: 'Abstraction: Chiptune', vendor: 'abstraction' },
   { id: 'barbarian-chiptune-(drive)', title: 'Barbarian Chiptune (Drive)', vendor: 'barbarian-chiptune' },
   { id: '16-bit-action-platformer', title: '16-Bit Action Platformer' },
+  { id: 'fist-&-fury-ultimate-fight', title: fist[0] },
+  { id: 'kenney-foley-sounds', title: foley[0] },
 ];
 
 const NAMES: Record<string, string> = {
@@ -114,6 +175,8 @@ const NAMES: Record<string, string> = {
   audio: 'Audio',
   music: 'Music',
   chip: 'Chiptune',
+  sfx: 'SFX',
+  combat: 'Combat',
 };
 type Category = { id: string; label: string; count: number; packs: number; samples: Asset[] };
 const level = (path: string[], categories: Category[], packs: Record<string, number>, assets: Asset[] = []) => ({
@@ -125,7 +188,7 @@ const folder = (id: string, label: string, count: number, packs: number): Catego
   ...{ id, label, count, packs, samples: [] },
 });
 const SOUNDS = [
-  [folder('music', 'Music', 20, 7)],
+  [folder('music', 'Music', 20, 7), folder('sfx', 'SFX', 7, 2)],
   [
     folder('dark', 'Dark & tense', 6, 2),
     folder('chip', 'Chiptune', 9, 3),
@@ -138,6 +201,13 @@ const browse = ({ path, packs }: { path: string[]; packs?: string[] }) => {
   if (path[0] === 'vfx') return level(path, [], {});
   if (path[0] !== 'audio') return level(path, PACKS, Object.fromEntries(PACKS.map(({ id, count }) => [id, count])));
   const albums = Object.fromEntries(songs.map((song) => [song.pack.id, 3]));
+  if (path[1] === 'sfx') {
+    const sounds = EFFECTS.map(([item]) => item).filter((item) => !packs || packs.includes(item.pack.id));
+    const counts = { [EFFECTS[0]![0].pack.id]: 3, [EFFECTS[4]![0].pack.id]: 2 };
+    return path[2]
+      ? level(path, [], counts, sounds)
+      : level(path, [folder('combat', 'Combat', 5, 2), folder('foley', 'Foley', 2, 1)], counts);
+  }
   // The pack filter asks for the pictures of one pack.
   if (packs)
     return level(
@@ -165,6 +235,12 @@ const step = (styles: { id: string }[], values: object, arrive: AppFixture['arri
   },
 });
 
+const effects = async (page: Page) => {
+  const browser = page.locator('.new-asset-browser');
+  for (const name of [/^SFX/u, /^Combat/u]) await browser.getByRole('button', { name }).last().click(timeout);
+  await page.getByText('Fire swoosh attack 4').waitFor(timeout);
+};
+
 /** The two steps of New Game that open the asset browser. */
 export const newGameAssets = (styles: { id: string }[]): Record<string, AppFixture> => ({
   'new-game-assets': step(styles, { choices: { family: { picks: ['pixel-art'] } } }, (page) =>
@@ -173,9 +249,10 @@ export const newGameAssets = (styles: { id: string }[]): Record<string, AppFixtu
       .last()
       .waitFor(timeout),
   ),
-  'new-game-sound': step(styles, { soundRatings: rated }, async (page) => {
+  'new-game-sound': step(styles, { soundRatings: rated(TRACKS) }, async (page) => {
     const browser = page.locator('.new-asset-browser');
     for (const name of [/^Music/u, /^Chiptune/u]) await browser.getByRole('button', { name }).last().click(timeout);
     await page.getByText('Heroic Victory 1').waitFor(timeout);
   }),
+  'new-game-effects': step(styles, { soundRatings: rated(EFFECTS) }, effects),
 });
