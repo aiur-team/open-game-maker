@@ -110,7 +110,7 @@ const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
-    `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
+    `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
 const pointerOutput = await format(

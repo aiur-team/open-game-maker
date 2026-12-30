@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 
 import { NO_BUILD_ID } from '../../features/editor/api';
+import { useSignInEnded } from '../../lib/api/kept-session';
+import { useSession } from '../../lib/api/session';
 import { pushToast } from '../../lib/notify/slice';
 import { PlayerSaves } from './player-saves';
 
@@ -38,5 +40,15 @@ export function usePlayerSaves(options: {
     void saves.start().catch(() => pushToast('Saves unavailable'));
     return () => saves.suspend();
   }, [saves, mode, wantsEdit, isSlice, snapshotId, scenario]);
+  const askWhoIsSignedIn = useEffectEvent(useSession().refetch);
+  const signInEnded = useSignInEnded();
+  const waits = useRef(false);
+  useEffect(() => {
+    if (saves) saves.onSignedOut = () => void askWhoIsSignedIn();
+  }, [saves]);
+  useEffect(() => {
+    if (waits.current && !signInEnded) saves?.takeOver();
+    waits.current = signInEnded;
+  }, [saves, signInEnded]);
   return saves;
 }

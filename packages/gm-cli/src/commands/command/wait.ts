@@ -7,12 +7,25 @@ import { workspaceRoot } from '../../outbox.js';
 
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-function answer(file: string): { status: 'answered'; optionId: string } | { status: 'moot' } | null {
+function answer(file: string): { status: 'answered'; text: string } | { status: 'moot' } | null {
   try {
-    const value = JSON.parse(readFileSync(file, 'utf8')) as { status?: unknown; option_id?: unknown };
+    const value = JSON.parse(readFileSync(file, 'utf8')) as {
+      status?: unknown;
+      option_id?: unknown;
+      answer?: unknown;
+    };
     if (value.status === 'moot') return { status: 'moot' };
     if (value.status === 'answered' && typeof value.option_id === 'string' && value.option_id)
-      return { status: 'answered', optionId: value.option_id };
+      return { status: 'answered', text: value.option_id };
+    // An answer without an option is still the answer: the creator turned every option down or wrote their own (#4850).
+    if (value.status === 'answered')
+      return {
+        status: 'answered',
+        text:
+          typeof value.answer === 'string' && value.answer
+            ? value.answer
+            : 'Answered without picking one option; read the answer on the decision.',
+      };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT' || error instanceof SyntaxError) {
       // The writer may not have created or finished replacing the file yet.
@@ -43,7 +56,7 @@ export const command: GmCommand = {
     for (;;) {
       const found = answer(file) ?? answer(legacy);
       if (found?.status === 'answered') {
-        ctx.out(found.optionId);
+        ctx.out(found.text);
         return EXIT.ok;
       }
       if (found?.status === 'moot') {

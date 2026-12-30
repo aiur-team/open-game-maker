@@ -15,12 +15,9 @@ export function PanelContent({ slots, category }: { slots: Partial<EditorSlots>;
     return <slots.sceneSettings category={category} scene={scene} />;
   if (settings) {
     const Settings = slots.settings ?? standIns.settings;
-    return (
-      <>
-        {category.settings || showsTests(category, editor.arena?.tests) ? <Settings category={category} /> : null}
-        {category.canvas ? <GridSettings snap={snap} setSnap={setSnap} /> : null}
-      </>
-    );
+    const grid = category.canvas ? <GridSettings snap={snap} setSnap={setSnap} /> : null;
+    const hasSettings = category.settings || showsTests(category, editor.arena?.tests);
+    return hasSettings ? <Settings category={category} grid={grid} /> : grid;
   }
   if (!subcategory) return null;
   const name = panelSlot(subcategory, controls);

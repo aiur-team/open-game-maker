@@ -86,6 +86,9 @@ against the job's Command and calls aiur's canonical Decision API with the Comma
 from the inbox, from the job conversation modal and from an inline Command card are the same operation. A `409`
 means another writer answered first and the returned status is the winner's.
 
+A review (`{ "review": { "likes": [], "dislikes": [...] } }`) without a like picks nothing. It needs no `option_id`, and one
+sent beside it is ignored: the stored Command and the worker's inbox name no option, and aiur gets the review itself.
+
 ## Builds review inbox
 
 The Builds badge opens the Builds popover. Its need-review button filters the list to the creator's game Commands, core Commands, and unanswered review rounds; select an item to open its review. Swipe a round right to approve or left to add a change note; the thumbs and undo buttons
@@ -157,6 +160,7 @@ it affects and what it superseded. An answer on an edit's feature ticket is not 
   keeps the answer the Command was first given; the decision history carries the later choice, and the Executor is
   messaged with the decision id and affected tickets so it can re-plan with `gm-new-game`. The answer route returns
   `200` with `status: "superseded"` and the earlier decision's id in `supersedes`.
+- **None of these.** A review that likes no option is a decision too: `chosen` is `null`, in both reads.
 - A repeat of the same answer for the same Command records nothing and answers `200` with the answer already standing.
 
 `GET /internal/games/:gameId/design-decisions` returns the whole history, oldest first, to the shared internal secret

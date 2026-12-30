@@ -9,7 +9,7 @@ import { answerCommand } from '../job-commands/answer.js';
 import { authorizedGame } from '../games/authorize.js';
 import { contextTokenSecret, verifyContextToken } from '../new-game/token.js';
 import { createDesignDefaultSweep, designDefaultInterval } from './defaults.js';
-import { listDesignDecisions } from './store.js';
+import { chosenLabel, listDesignDecisions } from './store.js';
 
 // Two surfaces in one module: the private history under `/internal` and the player's summary under `/api/v1`, so the
 // prefix stays `/` and each route carries its full path.
@@ -79,7 +79,7 @@ export default new Hono<ApiBindings>()
         id: decision.id,
         question: decision.question,
         chosen: decision.chosen,
-        chosen_label: decision.options.find(({ id }) => id === decision.chosen)?.label ?? decision.chosen,
+        chosen_label: chosenLabel(decision),
         origin: decision.origin,
         skipped: decision.skipped,
         supersedes: decision.supersedes,

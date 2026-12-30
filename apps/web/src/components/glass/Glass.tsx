@@ -187,6 +187,7 @@ type PlayButtonProps = Omit<
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
   'aria-label'?: string;
+  material?: 'canvas';
   wide?: never;
   fill?: never;
   label?: never;
@@ -201,21 +202,23 @@ export function GlassPlayButton({
   fill,
   label,
   tone,
+  material,
   ...props
 }: PlayButtonProps | PlayLinkProps) {
   const playClass = classes('ogm-glass-play', className);
+  const linkClass = classes(playClass, material && `ogm-orb-${material}`);
   const icon = <GlassPlayIcon size={wide ? 28 : 24} />;
 
   if (props.to !== undefined) {
     return (
-      <Link {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
+      <Link {...props} className={orbClasses('go', size, linkClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </Link>
     );
   }
   if (props.href !== undefined) {
     return (
-      <a {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
+      <a {...props} className={orbClasses('go', size, linkClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </a>
     );
@@ -226,6 +229,7 @@ export function GlassPlayButton({
     return (
       <GlassButton
         {...props}
+        material={material}
         className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
@@ -238,6 +242,7 @@ export function GlassPlayButton({
   return (
     <GlassOrb
       {...props}
+      material={material}
       className={playClass}
       tone={tone ?? 'go'}
       size={size}

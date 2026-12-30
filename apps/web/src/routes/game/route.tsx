@@ -6,9 +6,7 @@ import { GamesBackdrop } from '../games/GamesBackdrop';
 import { GamesScreen } from '../games/GamesScreen';
 import { clearEditTransition, readEditTransition } from '../games/edit-transition';
 import { GameScreen } from './GameScreen';
-import { mergeRoute } from './merge/route';
-import { releasesRoute } from './releases/route';
-import { versionsRoute } from './versions/route';
+import { versionsRoutes } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
 import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
 import { GameAccountLoading } from './GameLoading';
@@ -107,9 +105,7 @@ export const route: ScreenRoute = {
   chrome: 'app',
   auth: 'required',
   children: [
-    versionsRoute,
-    releasesRoute,
-    mergeRoute,
+    ...versionsRoutes,
     { path: 'assets', element: <AllowlistScreen /> },
     { path: 'assets/scope', element: <AssetScopeScreen /> },
     { path: 'resources', element: <GameResources /> },

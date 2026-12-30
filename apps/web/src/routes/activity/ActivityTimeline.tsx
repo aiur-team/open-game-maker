@@ -6,7 +6,7 @@ import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { ActivityPlay, openPercent, percentText, rowLooks, statusTone, type ActivityEntry } from './ActivityViews';
-import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
+import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry, waitsOn } from './activity-order';
 import './activity-timeline.css';
 
 const HOUR = 3_600_000;
@@ -48,13 +48,10 @@ function buildRows(
           : estimate !== null && estimate > 0
             ? start + estimate * HOUR
             : (activityTime(wave?.ends_at) ?? (entry.bucket === 'work' ? now : undefined)));
-      const dependencies = ticket.edges.filter((edge) => edge.kind === 'depends_on' && edge.from === ticket.id);
       return {
         entry: { ...entry, start, end },
         phase: ticket.phase,
-        waits: dependencies
-          .filter((edge) => edge.state === 'blocking' || edge.state === 'terminal_unsatisfied')
-          .map((edge) => order.byId.get(edge.to)?.title ?? order.gatesByKey.get(edge.to)?.title ?? edge.to),
+        waits: waitsOn(order, ticket.id),
       };
     });
   return [

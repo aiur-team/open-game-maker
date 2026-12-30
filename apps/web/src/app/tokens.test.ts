@@ -67,7 +67,7 @@ describe('shared design tokens', () => {
     const gameResponsiveCss = readFileSync(resolve(sourceRoot, 'routes/games/games-responsive.css'), 'utf8');
     expect(gameResponsiveCss).toMatch(/\.game-tile:focus-visible\s*{[^}]*var\(--focus-ring\)/);
     expect(gameResponsiveCss).not.toMatch(/\.game-tile:hover\s*{[^}]*var\(--yellow-b\)/);
-    expect(readFileSync(resolve(sourceRoot, 'routes/game/releases/releases.css'), 'utf8')).toMatch(
+    expect(readFileSync(resolve(sourceRoot, 'routes/game/versions/versioning.css'), 'utf8')).toMatch(
       /\.release-public-note\s*{[^}]*color: var\(--text-muted\)/,
     );
     expect(readFileSync(resolve(sourceRoot, 'routes/game/versions/versioning.css'), 'utf8')).toMatch(

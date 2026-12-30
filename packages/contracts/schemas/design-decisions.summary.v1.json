@@ -17,8 +17,15 @@
             "maxLength": 8000
           },
           "chosen": {
-            "type": "string",
-            "pattern": "^[a-z0-9_-]{1,32}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,32}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "chosen_label": {
             "type": "string",
