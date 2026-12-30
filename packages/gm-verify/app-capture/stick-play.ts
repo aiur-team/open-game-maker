@@ -61,10 +61,11 @@ export async function stickMovesHero(play: StickPlay): Promise<string | undefine
     lives += 1;
     for (let push = 0; push < PUSHES && !play.over(); push += 1) {
       await play.page.waitForTimeout(PAUSES_MS[push % PAUSES_MS.length]!);
-      const control = pair[push % 2]!;
+      const way = follow.next;
+      const control = pair[way > 0 ? 0 : 1];
       await control.ready?.();
       if (!(await control.press()) || (state = await now()) === undefined) break;
-      follow.push(push % 2 ? -1 : 1, state);
+      follow.push(way, state);
       if (follow.followed) return pair.map(({ name }) => name).join(' and ');
     }
     /* A hero who lives on has shown all there is to see: one at a wall, or in a talk, is no dead stick. */

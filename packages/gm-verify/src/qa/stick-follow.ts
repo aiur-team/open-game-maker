@@ -21,6 +21,11 @@ export const reportsHero = (state: unknown): boolean =>
  */
 export class StickFollow {
   pushes = 0;
+  /**
+   * The way of the next push: always the other one, also in the next life. Were each life's first push to the right, a
+   * hero who is carried right as a life begins, and dies before the second push, would seem to follow.
+   */
+  next: 1 | -1 = 1;
   #last = new Map<string, number>();
   readonly #row = new Map<string, number>();
   readonly #places = new Map<string, Set<number>>();
@@ -46,19 +51,30 @@ export class StickFollow {
     return this.#last.size > 0;
   }
 
-  /** The state after a push to the right (1) or the left (-1). Gives the numbers that followed every push since they last did not. */
+  /** The state after a push to the right (1) or the left (-1); it counts only when it went the `next` way. Gives the numbers that followed every push since they last did not. */
   push(way: 1 | -1, state: unknown): string[] {
     const now = this.placesIn(state);
+    if (way !== this.next) {
+      this.#last = now;
+      return this.#following();
+    }
     this.pushes += 1;
+    this.next = way > 0 ? -1 : 1;
     for (const path of new Set([...now.keys(), ...this.#row.keys()])) {
       const step = way * (now.get(path)! - this.#last.get(path)!);
       this.#row.set(path, step > 0 ? (this.#row.get(path) ?? 0) + 1 : 0);
       const steps = this.#steps.get(path) ?? { right: [], left: [] };
       steps[way > 0 ? 'right' : 'left'].push(Math.sign(step) || 0);
       this.#steps.set(path, steps);
-      if (now.has(path)) this.#place(path, now.get(path)!);
+      /* Where it stood before the row began says nothing about the row. */
+      if (step > 0) this.#place(path, now.get(path)!);
+      else this.#places.set(path, new Set(now.has(path) ? [now.get(path)!] : []));
     }
     this.#last = now;
+    return this.#following();
+  }
+
+  #following(): string[] {
     return [...this.#row].filter(([, row]) => row > 0).map(([path]) => path);
   }
 

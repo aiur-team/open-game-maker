@@ -53,6 +53,35 @@ describe('StickFollow', () => {
     ['.x', false],
   ])('knows a place of the hero: %s %s', (path, hero) => expect(heroPlace(path)).toBe(hero));
 
+  it('counts no two pushes the same way in a row, as where a hero carried right dies before the second push', () => {
+    const follow = new StickFollow(6);
+    for (let life = 0; life < 20; life += 1) {
+      follow.from({ hero: { x: 100 } });
+      follow.push(1, { hero: { x: 107 + life } });
+    }
+    expect(follow.pushes).toBe(1);
+    expect(follow.followed).toBeUndefined();
+  });
+
+  it('asks for the other way in the next life', () => {
+    const follow = new StickFollow(6);
+    for (let life = 0; life < 20; life += 1) {
+      follow.from({ hero: { x: 100 } });
+      follow.push(follow.next, { hero: { x: 107 + life } });
+    }
+    expect(follow.followed).toBeUndefined();
+    expect(follow.share).toBe(0);
+  });
+
+  it('forgets the lines a highlight stood on before the row began', () => {
+    const follow = new StickFollow(6);
+    follow.from({ line: 5 });
+    for (const line of [4, 3]) follow.push(follow.next, { line });
+    follow.push(follow.next, { line: 3 });
+    for (let push = 0; push < 12; push += 1) follow.push(follow.next, { line: follow.next > 0 ? 4 : 3 });
+    expect(follow.followed).toBeUndefined();
+  });
+
   it('knows a game with a hero also while he is dead', () => {
     expect(reportsHero({ save: 'x', hero: null })).toBe(true);
     expect(reportsHero({ world: { players: [] } })).toBe(true);
