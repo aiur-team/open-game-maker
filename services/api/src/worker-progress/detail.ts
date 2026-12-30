@@ -17,6 +17,8 @@ export type TicketDetailView = {
   ticket: string;
   // Aiur's snapshot version. OGM media copies can finish without a new Aiur snapshot.
   version?: string;
+  // Which opening of the ticket this is, for comparing only. Another after each reopening; absent when not known.
+  generation?: string;
   title: string;
   status: string;
   phase: string | null;

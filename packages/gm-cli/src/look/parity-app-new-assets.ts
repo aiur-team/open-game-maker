@@ -51,6 +51,12 @@ const rated = Object.fromEntries(
   ),
 );
 
+/** NgSoundALandscape.dc.html: the names in its pack filter. */
+const SOUND_PACKS = [
+  { id: 'chiptune', title: 'Abstraction: Chiptune' },
+  { id: 'barbarian-chiptune-(drive)', title: 'Barbarian Chiptune (Drive)' },
+];
+
 const NAMES: Record<string, string> = {
   visual: 'Visual',
   pixel: 'Pixel art',
@@ -80,7 +86,7 @@ const browse = ({ path }: { path: string[] }) => {
 const step = (styles: unknown, values: object, arrive: AppFixture['arrive']): AppFixture => ({
   head: '.new-asset-browser',
   post: { '/api/catalog/browser': browse },
-  get: { '/api/catalog/style-families': styles, '/api/catalog/packs': { packs: [] } },
+  get: { '/api/catalog/style-families': styles, '/api/catalog/packs': { packs: SOUND_PACKS } },
   session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', values }) },
   async arrive(page: Page) {
     await arrive(page);

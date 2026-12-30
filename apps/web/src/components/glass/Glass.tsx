@@ -327,15 +327,25 @@ export function GlassRow({
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  /** The UX canvas's plain `.switch`. Dark theme only. */
+  material?: 'canvas';
 };
-export function GlassSwitch({ checked, onCheckedChange, className, type = 'button', onClick, ...props }: SwitchProps) {
+export function GlassSwitch({
+  checked,
+  onCheckedChange,
+  material,
+  className,
+  type = 'button',
+  onClick,
+  ...props
+}: SwitchProps) {
   return (
     <button
       {...props}
       type={type}
       role="switch"
       aria-checked={checked}
-      className={classes('ogm-glass-switch', className)}
+      className={classes('ogm-glass-switch', material === 'canvas' && 'ogm-switch-canvas', className)}
       onClick={glassActivation(props['aria-disabled'], (event) => {
         onClick?.(event);
         if (!event.defaultPrevented) onCheckedChange(!checked);

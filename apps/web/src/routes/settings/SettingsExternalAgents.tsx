@@ -30,7 +30,7 @@ export function SettingsExternalAgents() {
           <Icon name="agent" />
         </span>
         <span className="settings-grow">External agent support</span>
-        <Icon name="caretRight" />
+        <Icon name="forward" />
       </GlassMenuItem>
       {open && <ExternalAgentDialog onClose={() => setOpen(false)} />}
     </>

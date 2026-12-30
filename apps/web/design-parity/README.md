@@ -35,10 +35,12 @@ The `new-game-logo` entry uses the [NgLogo canvas](../../../docs/design/ux-canva
 Its fixture visits `/new?step=logo` and reaches the board's sample state: it generates
 from "Chunky storybook letters, warm orange and gold", and answers with
 the two "Cozy Adventure" word marks. The board draws them as live text at each slot's size, so `new-game-logo/` has
-one image per slot (preview, option 1, option 2) for the 390 and 1440 boards, each rendered from the board's
+one image per slot (preview, option 1, option 2) for the 390, 844 and 1440 boards, each rendered from the board's
 `.lgo-t a` / `.lgo-t d` at that slot's content box (whole pixels, 1x, transparent), and the fixture shows each slot its
 own image unscaled. The app path for generated logos is unchanged: one image per option. The opening request stays
-pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header, preview, composer and Skip/Next row.
+pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header,
+its Back, title and switch, the preview, the options, the composer and Skip/Next. Sideways the options are not a part of their own:
+the board's AI badges, which the creator had removed, are too large a share of the smaller tiles.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the

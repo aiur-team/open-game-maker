@@ -222,6 +222,7 @@ function ScopeChatView({
         suggestionsDisabled={submitting || Boolean(refusal) || waitingForAdmin}
         onSuggestion={chooseSuggestion}
         confirming={confirmation.confirming}
+        planReady={planReady || submitting}
         onSignIn={() => void confirmation.ask()}
       />
     </Conversation>

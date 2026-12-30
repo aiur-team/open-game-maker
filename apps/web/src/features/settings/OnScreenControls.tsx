@@ -10,11 +10,22 @@ import { designerFits } from '../controller-editor/designer/design-layout';
 import { useControllerDesign } from '../controller-editor/designer/useControllerDesign';
 import './on-screen-controls.css';
 
+const MODE_WORDS = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'show', label: 'Show' },
+  { value: 'hide', label: 'Hide' },
+];
+const MODE_ICONS = [
+  { value: 'auto', label: <Icon name="sparkle" />, ariaLabel: 'Automatic' },
+  { value: 'show', label: <Icon name="eye" />, ariaLabel: 'Show' },
+  { value: 'hide', label: <Icon name="eyeOff" />, ariaLabel: 'Hide' },
+];
+
 type Game = { id: string; title: string };
 
-/* The On-screen and Buttons rows of the GameControls and SettingsControls boards
-   (GameControls.dc.html:37-38, SettingsControls.dc.html:53-54). The game board's frame is .rim, so its rows are rim
-   cards and its segments carry the glass rim (glass.css:237-243); Settings rows and segments are plain. */
+/* The On-screen and Buttons rows. A game's sheet copies GameControls.dc.html:37-38: short names, words to choose from,
+   and a .rim frame, so its rows are rim cards and its segments carry the glass rim (glass.css:237-243). Settings copies
+   SettingsHierarchy.dc.html: full names, icons to choose from (core 3210), and plain rows and segments. */
 export function OnScreenControls({
   settings,
   onChange,
@@ -33,21 +44,22 @@ export function OnScreenControls({
   groupClassName?: string;
 }) {
   const hidden = settings.onScreenControls === 'hide';
+  const sheet = material === 'card';
   const wrap = (rows: ReactNode) => (groupClassName ? <div className={groupClassName}>{rows}</div> : rows);
   const rows = (
     <>
       <GlassRow material={material} className="settings-row on-screen-controls-row row">
-        <span className="on-screen-controls-label lbl">On-screen</span>
+        <span className={sheet ? 'on-screen-controls-label lbl' : 'on-screen-controls-name'}>
+          {sheet ? 'On-screen' : 'On-screen controls'}
+        </span>
         <GlassSegmented
-          label="On-screen"
+          label={sheet ? 'On-screen' : 'On-screen controls'}
           className="seg"
-          rim={material === 'card' ? 'glass' : 'line'}
+          appearance={sheet ? 'default' : 'touch-icons'}
+          rim={sheet ? 'glass' : 'line'}
+          material={sheet ? undefined : 'canvas'}
           value={settings.onScreenControls ?? 'auto'}
-          options={[
-            { value: 'auto', label: 'Auto' },
-            { value: 'show', label: 'Show' },
-            { value: 'hide', label: 'Hide' },
-          ]}
+          options={sheet ? MODE_WORDS : MODE_ICONS}
           onValueChange={(value) => onChange({ onScreenControls: value as 'auto' | 'show' | 'hide' })}
         />
       </GlassRow>
@@ -56,11 +68,14 @@ export function OnScreenControls({
         className="settings-row on-screen-controls-row row"
         data-disabled={hidden || undefined}
       >
-        <span className="on-screen-controls-label lbl">Buttons</span>
+        <span className={sheet ? 'on-screen-controls-label lbl' : 'on-screen-controls-name'}>
+          {sheet ? 'Buttons' : 'Touch buttons'}
+        </span>
         <GlassSegmented
           label="Touch button side"
           className="seg"
-          rim={material === 'card' ? 'glass' : 'line'}
+          rim={sheet ? 'glass' : 'line'}
+          material={sheet ? undefined : 'canvas'}
           value={settings.touchSide ?? 'right'}
           disabled={hidden}
           options={[

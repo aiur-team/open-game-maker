@@ -27,11 +27,12 @@ const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
 /**
  * The board draws its word marks as live text at each slot's size, so each slot gets its own image, rendered from the
  * board's `.lgo-t a` / `.lgo-t d` at that slot's content box (whole pixels, 1x) and shown unscaled.
- * ponytail: rendered for the 390 and 1440 boards only; other widths scale the nearer set.
+ * One set for each board: phone, landscape and desktop.
  */
 const WORD_MARKS = '/apps/web/design-parity/new-game-logo';
 async function showBoardWordMarks(page: Page) {
-  const width = (page.viewportSize()?.width ?? 390) >= 1024 ? 1440 : 390;
+  const size = page.viewportSize()?.width ?? 390;
+  const width = size >= 960 ? 1440 : size > 600 ? 844 : 390;
   await page.evaluate(
     ({ dir, width }) => {
       const preview = document.querySelectorAll<HTMLImageElement>("[data-part='logo-preview'] img");

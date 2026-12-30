@@ -80,10 +80,10 @@ function entry(
 export const USER_LIST_ENTRY = entry(
   'glass-user-list',
   ['GlassUserList', 'GlassUserRow', 'GlassUserChevron'],
-  'Users, members and invitations use divided glass lists with role-coloured avatars.',
+  'Users, members and invitations use divided glass lists with role-coloured avatars. material="canvas" is the plain hairline card, for a page whose board has no glass rim.',
   'glass',
   () => (
-    <GlassUserList label="Example user list">
+    <GlassUserList label="Example user list" material="canvas">
       <GlassUserRow name="Alexis" role="owner" detail="Owner" />
       <GlassUserRow name="Kevin" role="admin" detail="Admin" />
       <GlassUserRow name="Kim" role="maker" detail="Maker" />
@@ -171,7 +171,7 @@ function DamageControl() {
 export const SLIDER_ENTRY = entry(
   'glass-slider',
   ['GlassSlider'],
-  'A range input with an optional value and reset action for changed settings.',
+  'A range input with an optional value and reset action for changed settings. material="canvas" is the thin track and flat knob of the Settings text size; give it a 12 px gap on both sides.',
   'flat',
   () => <DamageControl />,
   'preferred',

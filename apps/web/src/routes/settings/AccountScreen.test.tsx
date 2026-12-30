@@ -107,7 +107,11 @@ it.each([
   renderAccount();
   const signIn = screen.getByRole('region', { name: 'Sign-in' });
   expect(await within(signIn).findByText('This phone')).toBeVisible();
-  await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: 'Add a passkey' })).toHaveLength(count));
+  await waitFor(() => expect(within(signIn).queryAllByRole('button', { name: /add a passkey/ })).toHaveLength(count));
+  // The board's row has no button of its own: the row adds the passkey, and its words stay the board's.
+  const row = within(signIn).getByText('Passkeys').closest('.ogm-glass-row')!;
+  expect(row).toHaveTextContent(/^PasskeysThis phone$/);
+  expect(row.tagName).toBe(count ? 'BUTTON' : 'DIV');
   // The preview never asks whether passkey enrollment is offered.
   expect(providers).toHaveBeenCalledTimes(count);
 });

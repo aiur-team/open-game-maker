@@ -37,7 +37,7 @@ export function SettingsPage({
         <i />
       </div>
       {alignWithMenu ? (
-        <StudioPageHeader title={title} onBack={goBack} />
+        <StudioPageHeader bar="top" title={title} onBack={goBack} />
       ) : (
         <GlassPinnedNav className="settings-glass-header">
           <GlassOrb size="sm" aria-label="Back" onClick={goBack}>

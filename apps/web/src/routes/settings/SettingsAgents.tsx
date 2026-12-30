@@ -36,7 +36,7 @@ export function SettingsAgentsRow() {
             : `${signedIn.length} signed in · ${lastSeen(signedIn[0]!.lastSeenAt)}`}
         </small>
       </span>
-      <Icon name="caretRight" />
+      <Icon name="forward" />
     </Link>
   );
 }
@@ -124,7 +124,7 @@ export function SettingsAgents() {
               <Icon name="passkey" />
             </span>
             <span className="settings-grow">Create access key</span>
-            <Icon name="caretRight" />
+            <Icon name="forward" />
           </GlassMenuItem>
         )}
       </div>
