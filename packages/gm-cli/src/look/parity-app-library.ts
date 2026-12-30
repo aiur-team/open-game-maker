@@ -257,8 +257,8 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
       },
       '/api/v1/games/blobs/upstream-update': {
         status: 'available',
-        currentRevision: 'a'.repeat(40),
-        upstreamRevision: 'b'.repeat(40),
+        currentRevision: 'v2.4',
+        upstreamRevision: 'v2.5',
       },
     },
     arrive: showing('Integrate with an agent'),

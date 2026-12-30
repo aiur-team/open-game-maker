@@ -26,6 +26,7 @@ type Issue = {
   reason?: string;
   blockers?: number;
   pr?: { number: number; merged: boolean };
+  landed?: { commit: string; branch: string; at: string };
 };
 type Filed = {
   id: string;
@@ -88,6 +89,7 @@ const EDIT: Filed = {
   issues: [['edit', 64]],
 };
 const FINISHED = { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' } as const;
+const LANDED = { landed: { commit: 'c'.repeat(40), branch: 'main', at: AT } };
 const ISSUES: Record<number, Issue> = {
   59: { title: 'Firefly Night', labels: ['request:new-game'] },
   60: { title: 'Plan firefly-night', labels: ['game:firefly', 'agent:queued'], state: 'closed', reason: 'completed' },
@@ -156,7 +158,7 @@ async function setup(jobs: Filed[], issues = ISSUES) {
   }
   const read = vi.fn(async ({ issue }: WorkRef) => {
     const view = issues[issue]!;
-    return workFacts(
+    const facts = workFacts(
       {
         state: view.state ?? 'open',
         stateReason: view.reason ?? null,
@@ -166,6 +168,7 @@ async function setup(jobs: Filed[], issues = ISSUES) {
       },
       view.pr,
     );
+    return { ...facts, ...(view.landed && { landed: view.landed }) };
   });
   deps.registry.workRunner = { read } as unknown as WorkRunner;
   const rows = Object.entries(issues).map(([number, issue]) => ({
@@ -317,7 +320,7 @@ describe('Build order while aiur is off', () => {
   it("counts the planner's steps, each in its own state, and leaves later requests out", async () => {
     const { get } = await setup([...PLANNED, NEXT], {
       ...ISSUES,
-      62: { ...FINISHED, pr: { number: 5, merged: true } },
+      62: { ...FINISHED, ...LANDED },
     });
     const { body } = await get('/build-order/plan');
     // An edit (64) asked for in chat is not a step of the plan, however busy it is.
@@ -396,14 +399,16 @@ describe('what a planned step says beside its status', () => {
   });
 
   it.each([
-    ['done once merged', 'done', 100, { number: 5, merged: true }],
-    ['closed when closed by hand beside an open pull request', 'closed', 0, { number: 5, merged: false }],
-    ['closed when closed without a pull request', 'closed', 0, undefined],
-  ])('calls a finished step %s', async (_how, status, percent, pr) => {
-    const { get } = await setup([REQUEST, STEP], { 62: { ...FINISHED, pr } });
+    ['done once its commit is on the main branch', 'done', 100, LANDED],
+    ['closed when a merged pull request only mentions it', 'closed', 0, { pr: { number: 5, merged: true } }],
+    ['closed when closed without a pull request', 'closed', 0, {}],
+  ])('calls a finished step %s', async (_how, status, percent, proof) => {
+    const { get } = await setup([REQUEST, STEP], { 62: { ...FINISHED, ...proof } });
     const { tickets, progress } = (await get('/build-order/plan')).body;
     expect(tickets).toMatchObject([{ status, closed: true }]);
-    expect(tickets[0].merged).toBe(pr?.merged);
+    expect(tickets[0].landed).toBe('landed' in proof ? true : undefined);
+    // No version is served yet, so nothing says whether players have it.
+    expect(tickets[0]).not.toHaveProperty('live');
     expect(progress).toMatchObject({ open: 0, percent });
     expect((await get('/tickets/62/detail')).body.status).toBe(status);
   });
@@ -463,7 +468,7 @@ describe('both screens while GitHub is slow or failing', () => {
   it('names a finished step without waiting for the list of everything that ever closed', async () => {
     // What blocked it may still be open, which no longer matters.
     const { get, deps } = await setup([REQUEST, STEP], {
-      62: { ...FINISHED, pr: { number: 5, merged: true }, blockers: 1 },
+      62: { ...FINISHED, ...LANDED, blockers: 1 },
     });
     const lists = deps.registry.trackerTickets!;
     // With 2,000 closed tickets that list takes about 35 s, and the app's proxy gives up on an answer after 26 s.

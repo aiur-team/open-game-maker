@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -26,6 +26,42 @@ it('compares the selected screens with their designs even when PR body validatio
   // A pull request has no switch to turn its own check into a warning (#3945).
   expect(jobs.app_parity['continue-on-error']).toBeUndefined();
   expect(scope).not.toHaveProperty('continue-on-error');
+});
+
+it.each(['pr_body', 'app_parity'])('%s counts only the pull request, not what main changed after its base', (job) => {
+  const all = jobs[job].steps as { name?: string; run?: string; env?: Record<string, string> }[];
+  const step = all.find(({ name }) => name === 'Compare with the main this merge was made from')!;
+  const used = all.findIndex(({ run }) => run?.includes('$PR_BASE'));
+  expect(all.indexOf(step)).toBeLessThan(used);
+  // A step's or a job's own PR_BASE would hide the one set here.
+  expect([jobs[job], ...all].filter(({ env }) => env?.PR_BASE)).toEqual([]);
+
+  const dir = mkdtempSync(join(tmpdir(), 'design-base-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).trim();
+  const commit = (file: string) => {
+    writeFileSync(join(dir, file), file);
+    git('add', file);
+    git('commit', '-qm', file);
+  };
+  try {
+    git('init', '-q', '-b', 'main');
+    commit('start');
+    git('checkout', '-qb', 'topic');
+    commit('service.ts');
+    git('checkout', '-q', 'main');
+    commit('board.html');
+    git('merge', '-q', '--no-ff', '-m', 'merge', 'topic');
+    const env = { ...process.env, GITHUB_ENV: join(dir, 'env') };
+    expect(spawnSync('bash', ['-e', '-c', step.run!], { cwd: dir, env }).status).toBe(0);
+    const base = readFileSync(join(dir, 'env'), 'utf8').trim().replace('PR_BASE=', '');
+    expect(git('diff', '--name-only', `${base}...HEAD`)).toBe('service.ts');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 it('reserves time for the selection beyond the original ten-minute PR body deadline', () => {

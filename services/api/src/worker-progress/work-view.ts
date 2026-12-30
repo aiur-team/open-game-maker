@@ -69,8 +69,8 @@ export function boardState(
   return states.includes('parked') ? 'parked' : null;
 }
 
-/** Anybody can close a ticket as completed. Without a merge nothing shows that its work was done. */
-export const closedWithoutMerge = ({ outcome, pr }: WorkFacts) => outcome === 'delivered' && !pr?.merged;
+/** Anybody can close a ticket as completed. Only a commit on the main branch shows that its work was done. */
+export const closedWithoutProof = ({ outcome, landed }: WorkFacts) => outcome === 'delivered' && !landed;
 
 export function withTimeout<R>(read: Promise<R>, ms = READ_TIMEOUT_MS): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -263,7 +263,7 @@ export async function workDetail(
   // Until a planner's step starts, its own request's issue blocks it. It reads as queued or parked, as in Build order.
   const blocked = facts.blocked && !(facts.state === 'open' && plannedStep(deps.db, job));
   // Only for a step of the plan: a planner, for one, is done without ever merging anything.
-  const closed = closedWithoutMerge(facts) && isPlanStep(deps.db, job, Number(ticket)) ? 'closed' : board;
+  const closed = closedWithoutProof(facts) && isPlanStep(deps.db, job, Number(ticket)) ? 'closed' : board;
   const status = open && blocked ? 'blocked' : open && facts.held ? 'held' : closed;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {

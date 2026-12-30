@@ -724,42 +724,42 @@
       "parts": {
         "menu-panel": {
           "design": ".mf-panel",
-          "live": "[role='dialog'][aria-label='Game menu']"
+          "live": "[role='dialog'][aria-label='Paused']"
         },
         "name": {
-          "design": ".mf-head h2",
-          "live": "[role='dialog'][aria-label='Game menu'] .mf-head h2"
+          "design": ".mf-head",
+          "live": "[role='dialog'][aria-label='Paused'] .mf-head"
         },
         "resume": {
           "design": ".mf-panel .ogm-tone-go",
-          "live": "[role='dialog'][aria-label='Game menu'] .ogm-tone-go"
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-go"
         },
         "leave-game": {
           "design": ".mf-panel .ogm-tone-danger",
-          "live": "[role='dialog'][aria-label='Game menu'] .ogm-tone-danger"
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-danger"
         },
         "restart": {
           "design": "[data-part='restart']",
-          "live": "[role='dialog'][aria-label='Game menu'] [data-part='restart']"
+          "live": "[role='dialog'][aria-label='Paused'] [data-part='restart']"
         },
         "sound": {
           "design": ".mf-panel [aria-label='Sound']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='Sound']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Sound']"
         },
         "edit": {
           "design": ".mf-panel [aria-label^='Edit']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label^='Edit']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label^='Edit']"
         },
         "report": {
           "design": ".mf-panel [aria-label='Report a bug']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='Report a bug']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Report a bug']"
         },
         "more": {
           "design": ".mf-panel [aria-label='More']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='More']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='More']"
         }
       },
-      "known": ["390x844 frame", "390x844 menu-panel", "390x844 name", "390x844 restart", "390x844 edit"]
+      "known": ["390x844 restart", "390x844 edit"]
     },
     "play-menu-landscape": {
       "source": "docs/design/ux-canvas/project/PauseLandscape.dc.html",
@@ -788,42 +788,42 @@
       "parts": {
         "menu-panel": {
           "design": ".mf-panel",
-          "live": "[role='dialog'][aria-label='Game menu']"
+          "live": "[role='dialog'][aria-label='Paused']"
         },
         "name": {
-          "design": ".mf-head h2",
-          "live": "[role='dialog'][aria-label='Game menu'] .mf-head h2"
+          "design": ".mf-head",
+          "live": "[role='dialog'][aria-label='Paused'] .mf-head"
         },
         "resume": {
           "design": ".mf-panel .ogm-tone-go",
-          "live": "[role='dialog'][aria-label='Game menu'] .ogm-tone-go"
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-go"
         },
         "leave-game": {
           "design": ".mf-panel .ogm-tone-danger",
-          "live": "[role='dialog'][aria-label='Game menu'] .ogm-tone-danger"
+          "live": "[role='dialog'][aria-label='Paused'] .ogm-tone-danger"
         },
         "restart": {
           "design": "[data-part='restart']",
-          "live": "[role='dialog'][aria-label='Game menu'] [data-part='restart']"
+          "live": "[role='dialog'][aria-label='Paused'] [data-part='restart']"
         },
         "sound": {
           "design": ".mf-panel [aria-label='Sound']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='Sound']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Sound']"
         },
         "edit": {
           "design": ".mf-panel [aria-label^='Edit']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label^='Edit']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label^='Edit']"
         },
         "report": {
           "design": ".mf-panel [aria-label='Report a bug']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='Report a bug']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='Report a bug']"
         },
         "more": {
           "design": ".mf-panel [aria-label='More']",
-          "live": "[role='dialog'][aria-label='Game menu'] [aria-label='More']"
+          "live": "[role='dialog'][aria-label='Paused'] [aria-label='More']"
         }
       },
-      "known": ["844x390 frame", "844x390 menu-panel", "844x390 name", "844x390 restart", "844x390 edit"]
+      "known": ["844x390 restart", "844x390 edit"]
     },
     "new-game-vibe": {
       "source": "docs/design/ux-canvas/project/NgVibe.dc.html",
@@ -1502,8 +1502,7 @@
           "design": ".btn.go",
           "live": ".title-menu button"
         }
-      },
-      "known": ["390x844 frame", "390x844 tap-for-sound", "390x844 play"]
+      }
     },
     "join": {
       "source": "docs/design/ux-canvas/project/Join.dc.html",
@@ -1554,8 +1553,7 @@
           "design": ".btn.ghost",
           "live": ".btn.ghost"
         }
-      },
-      "known": ["390x844 frame", "390x844 card"]
+      }
     },
     "report-list": {
       "source": "docs/design/ux-canvas/project/ReportReviewList.dc.html",
@@ -2787,8 +2785,7 @@
         "docs/design/ux-canvas/project/chat.css",
         "apps/web/design-parity/fonts/",
         "docs/design/ux-canvas/project/ChatComposer.dc.html"
-      ],
-      "known": ["390x844 back", "390x844 update"]
+      ]
     },
     "catalogue": {
       "source": "docs/design/ux-canvas/project/ABCatalogue.dc.html",
@@ -4697,8 +4694,7 @@
           "design": ".btn.go",
           "live": ".title-menu button"
         }
-      },
-      "known": ["844x390 frame", "844x390 tap-for-sound", "844x390 play"]
+      }
     },
     "admin-import-desktop": {
       "source": "docs/design/ux-canvas/project/AdminImportDesktop.dc.html",

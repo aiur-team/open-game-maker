@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { runningGame } from './parity-app-running-game.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -171,8 +172,8 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
   },
   'play-menu': {
     head: 'button[aria-label="Menu"]',
-    // The game itself stays loading: the menu over it is the design, and a game's picture is not the app's.
-    frame: '<!doctype html><title>Game</title>',
+    // PauseMenu.dc.html and PauseLandscape.dc.html: the menu over the running game.
+    frame: runningGame('1f72e615416034c1804c3659c388f6d7'),
     post: {
       '/api/v1/games/g_cellar/play': { played: true },
       '/api/v1/games/g_cellar/saves/lease': { token: 1, expiresAt: '2099-01-01T00:00:00.000Z' },
@@ -187,7 +188,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     },
     async arrive(page) {
       await page.locator('button[aria-label="Menu"]').click(timeout);
-      await page.getByRole('dialog', { name: 'Game menu' }).waitFor(timeout);
+      await page.getByRole('dialog', { name: 'Paused' }).waitFor(timeout);
       await rest(page);
     },
   },
