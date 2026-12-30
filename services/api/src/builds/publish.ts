@@ -27,10 +27,11 @@ import {
 } from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { withJobLock } from './job-lock.js';
-import { BuildCacheError, completeBuildCache } from './cache-plan.js';
+import { BuildCacheError } from './cache-plan.js';
 import { buildListing, carryManifestTitle } from './build-listing.js';
 import { BadArchive, untarGz } from './untar.js';
-import { makeDisplayImages, writePendingDisplay, type DisplayImage } from './display-images.js';
+import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { displayMarker, displayQueue, queueDisplayImages, storeBuildFiles } from './store-files.js';
 import { arrivedLate, recordLateBuild } from './newer-build.js';
 import {
   LegacyAssetRightsFailure,
@@ -52,38 +53,6 @@ const SWITCH_ATTEMPTS = 3;
 export const stagingRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.staging');
 const stagedDir = (deps: AppDeps, jobId: string) => join(stagingRoot(deps), jobId);
 const completedRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.completed');
-const displayQueue = (deps: AppDeps) => join(deps.config.gamesRoot, '.display-pending');
-const displayMarker = (deps: AppDeps, buildId: string) => join(displayQueue(deps), buildId);
-
-/** Puts a checked build where it is served from. Nothing points at it yet; `last` can still stop it. */
-export async function storeBuildFiles(
-  deps: AppDeps,
-  build: {
-    gameId: string;
-    buildId: string;
-    previousBuildId: string | null;
-    files: string;
-    manifest: Awaited<ReturnType<typeof prepareBuildArchive>>;
-  },
-  last: () => Promise<void> = async () => undefined,
-): Promise<void> {
-  const { files, manifest, ...ids } = build;
-  const root = deps.config.gamesRoot;
-  const target = buildDir(root, build.gameId, build.buildId);
-  await mkdir(join(root, build.gameId), { recursive: true });
-  await completeBuildCache({
-    ...{ root, files, ...ids, sdkVersion: manifest.sdk, privateAssets: true, uiLibrary: manifest.uiLibrary },
-  });
-  await last();
-  await rename(files, target);
-  await writePendingDisplay(target, manifest);
-}
-
-/** Notes that the build's display images are to be made; the sweep makes those that nobody else does. */
-export async function queueDisplayImages(deps: AppDeps, gameId: string, buildId: string): Promise<void> {
-  await mkdir(displayQueue(deps), { recursive: true });
-  await writeFile(displayMarker(deps, buildId), JSON.stringify({ gameId, buildId }));
-}
 
 function jobRow(deps: AppDeps, jobId: string) {
   return deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();

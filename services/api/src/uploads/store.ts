@@ -63,7 +63,11 @@ export const buildRow = (deps: AppDeps, buildId: string): BuildRow | undefined =
 export const setBuild = (deps: AppDeps, buildId: string, values: Partial<BuildRow>): void =>
   void deps.db.update(schema.builds).set(values).where(eq(schema.builds.id, buildId)).run();
 
-/** Whether this build was uploaded and nobody released it yet. */
+/** Whether a branch has this build; a release that broke off may have left it there, to be run again. */
+export const isBranchBuild = (deps: AppDeps, buildId: string): boolean =>
+  deps.db.select().from(schema.branches).where(eq(schema.branches.latestBuildId, buildId)).get() !== undefined;
+
+/** Whether this build was uploaded and nobody released it yet: only its release may make it main's. */
 export const isHeldUpload = (deps: AppDeps, buildId: string): boolean =>
   uploadRecord(deps, buildId) !== undefined && buildRow(deps, buildId)?.status === 'building';
 

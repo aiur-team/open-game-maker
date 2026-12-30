@@ -16,11 +16,12 @@ import {
 } from '@ogm/contracts';
 
 import { errorOf, requireCredential, userRequest, type Answer } from './account/client.js';
+import { readCredential } from './account/store.js';
 import { plain } from './account/sign-in.js';
 import { CommandError, EXIT, UsageError, type GmContext } from './command.js';
 import { checkPublishDist } from './dist-validation.js';
 import { publishBuildArgs } from './publish-build-args.js';
-import { publishAssetManifests } from './publish-inventory.js';
+import { publishAssetManifests, publishRepoFiles } from './publish-inventory.js';
 import { publishChildEnv } from './publish-sandbox.js';
 import { assertPublishCheckout } from './publish-worktree.js';
 import { stagePublishMetadata } from './stage-game-manifest.js';
@@ -43,7 +44,30 @@ export function refusedBy(answer: Answer): CommandError {
   return new CommandError(plain(`the app refused: ${why.join(': ')}`));
 }
 
+/**
+ * Publishes through the app for whoever is signed in, and answers the exit code. On the host of a studio, which has its
+ * internal token, it answers that token instead, unless an upload is named.
+ */
+export async function publishFromOutside(
+  ctx: GmContext,
+  slug: string,
+  flags: Record<string, unknown>,
+  token: string | undefined,
+): Promise<number | { token: string }> {
+  const { build, checkout } = flags as { build?: string; checkout?: string };
+  if (build === undefined && token) return { token };
+  if (build === undefined && !readCredential(ctx))
+    throw new UsageError(
+      'not signed in, and no internal token of a studio',
+      'gm login; on the host of a studio set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env',
+    );
+  if (flags.sha || flags.api || flags.keep || flags['expected-binding'])
+    throw new UsageError('--sha, --api, --keep and --expected-binding are for the host of a studio', 'gm help publish');
+  return publishUpload(ctx, slug, { build, checkout, look: flags['dry-run'] === true });
+}
+
 function uploadOf(answer: Answer): BuildUpload {
+  if (answer.status === 413) throw new CommandError('this build is larger than the address of the app takes');
   if (answer.status >= 400) throw refusedBy(answer);
   const parsed = BuildUploadSchema.safeParse(answer.body);
   if (!parsed.success) throw new CommandError('the app answered something this gm does not know; update gm');
@@ -121,8 +145,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
   const files = mkdtempSync(join(tmpdir(), 'gm-upload-'));
   try {
     cpSync(join(game, 'dist'), files, { recursive: true });
-    const metadata = ['manifest.json', 'design/design.json', 'achievements.json', ...publishAssetManifests];
-    stagePublishMetadata(game, files, metadata, true);
+    stagePublishMetadata(game, files, [...publishRepoFiles, ...publishAssetManifests], true);
     const wrong = checkPublishDist(files);
     if (wrong.length) throw new CommandError(wrong.join('\n'));
     return { commit, archive: pack(files, env) };
@@ -136,7 +159,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
  * finished files. With `--build <id>` it goes on with such an upload: says where it is, and releases it once it has
  * passed. 75 means that the app is at work, and that the same command goes on later.
  */
-export async function publishUpload(
+async function publishUpload(
   ctx: GmContext,
   slug: string,
   flags: { build?: string; checkout?: string; look: boolean },
@@ -188,9 +211,15 @@ export async function publishUpload(
   const answer = await userRequest(ctx, `/games/${encodeURIComponent(id)}/publish`, {
     ...{ body: { buildId: upload.buildId }, timeoutMs: 5 * 60_000 },
   });
-  if (answer.status >= 400) throw refusedBy(answer);
+  /* A game that never had a version has to be released again after that check; a later one goes out by itself. */
+  const waits = errorOf(answer) === 'release_check_required';
+  if (answer.status >= 400 && !waits) throw refusedBy(answer);
   upload = uploadOf(await userRequest(ctx, path));
   const live = upload.state === 'released';
-  say(live ? `published as ${plain(upload.version ?? '')}` : 'the app does the last check of the release');
+  say(
+    live
+      ? `published as ${plain(upload.version ?? '')}`
+      : 'the app does the last check of the release; run this again later',
+  );
   return done(live ? EXIT.ok : EXIT.host);
 }

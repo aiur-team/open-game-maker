@@ -6,14 +6,14 @@ import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { carryManifestTitle } from '../builds/build-listing.js';
 import { readJson } from '../builds/build-validation.js';
 import { withJobLock } from '../builds/job-lock.js';
-import { queueDisplayImages, switchToBuild } from '../builds/publish.js';
+import { switchToBuild } from '../builds/publish.js';
+import { queueDisplayImages } from '../builds/store-files.js';
 import { uploadOrServeLocally } from '../builds/publish-failure.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { resolveBranch } from '../design/store.js';
 import { readCommitPlace } from '../game-source/commit-reads.js';
 import { findGame } from '../games/games.js';
 import { requireInputCheck } from '../input-checks/gate.js';
-import { recordReleaseCheck, releaseCheckEnabled } from '../releases/release-check-store.js';
 import { requireReleasePolicy } from '../releases/release-policy.js';
 import { updateBuild, type ReleaseRuntime } from '../releases/service.js';
 import { buildRow, uploadLock, uploadRecord } from './store.js';
@@ -21,10 +21,16 @@ import { buildRow, uploadLock, uploadRecord } from './store.js';
 /**
  * The step before the release of an upload (#4698): makes it main's build, as a build of our own is before its release.
  * Until then no release takes it. It has to have passed its checks, and its commit has to be on main and no older than
- * the build it replaces, so that nobody's work is lost. Does nothing for any other build, or when run again.
+ * the build it replaces, so that nobody's work is lost. Does nothing for any other build, or when run again. Answers the
+ * design revision to release, which lets the release wait for its release check as the app's own button does.
  */
-export async function openUpload(deps: AppDeps, runtime: ReleaseRuntime, gameId: string, buildId: string) {
-  if (!uploadRecord(deps, buildId)) return;
+export async function openUpload(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  gameId: string,
+  buildId: string,
+): Promise<number | undefined> {
+  if (!uploadRecord(deps, buildId)) return undefined;
   await withJobLock(uploadLock(gameId), async () => {
     const record = uploadRecord(deps, buildId);
     const build = buildRow(deps, buildId);
@@ -47,6 +53,9 @@ export async function openUpload(deps: AppDeps, runtime: ReleaseRuntime, gameId:
     await withArtifactMutation(async () => {
       await uploadOrServeLocally(deps, directory, gameId, buildId);
       await queueDisplayImages(deps, gameId, buildId);
+      /* A build of our own may have arrived since its commit was asked about. */
+      if (resolveBranch(deps.sqlite, gameId, 'main').latestBuildId !== main.latestBuildId)
+        throw new HttpError(409, 'build_superseded', 'the game got another build just now; try again');
       if (main.latestBuildId === buildId) return;
       const { transaction } = await switchToBuild(deps, design, gameId, main.id, buildId);
       design.stream.publish(main.id, transaction);
@@ -54,7 +63,8 @@ export async function openUpload(deps: AppDeps, runtime: ReleaseRuntime, gameId:
     await updateBuild(deps, runtime, buildId, 'tested');
     const manifest = (await readJson(`${directory}/manifest.json`)) as { title: string };
     carryManifestTitle(deps, gameId, manifest.title);
-    if (releaseCheckEnabled(deps)) recordReleaseCheck(deps, buildId, 'pending');
     deps.log({ event: 'upload_opened', gameId, buildId });
   });
+  const main = resolveBranch(deps.sqlite, gameId, 'main');
+  return main.latestBuildId === buildId ? main.headRev : undefined;
 }

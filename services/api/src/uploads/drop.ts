@@ -7,6 +7,7 @@ import { collectBuildArtifact } from '../releases/gc.js';
 import {
   buildRow,
   forgetUpload,
+  isBranchBuild,
   setBuild,
   uploadExpired,
   uploadLock,
@@ -22,6 +23,7 @@ async function dropFiles(deps: AppDeps, { buildId }: UploadRecord): Promise<void
 }
 
 export async function dropUpload(deps: AppDeps, record: UploadRecord): Promise<void> {
+  if (isBranchBuild(deps, record.buildId)) return;
   await dropFiles(deps, record);
   await rm(picturesOf(deps, record.buildId), { recursive: true, force: true });
   forgetUpload(deps, record.buildId);

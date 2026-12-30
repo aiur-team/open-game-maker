@@ -142,8 +142,17 @@ it can be read on a small screen; look at it. `gm-verify` and `gm-playtest` say 
 
 ## Publish
 
-A plan can be handed in, a finished build not yet. Commit the game to a repository the person owns, and tell them it is
-ready to play on their machine. Never invite players, and never publish without the person's clear yes.
+For a game in the app:
+
+```sh
+gm publish star-garden              # with the change on main: builds and uploads it
+gm publish star-garden --build <id> # releases it once it passed; exit 75: not yet checked
+gm versions star-garden             # what players got so far
+gm rollback star-garden 1.4.0       # gives them that version again
+```
+
+It prints a preview link. Show it, and release only with the person's clear yes. Never invite players. A game not
+in the app goes to a repository the person owns.
 
 ## If something is wrong
 

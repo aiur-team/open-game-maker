@@ -14,6 +14,7 @@ import { currentPublishedBuild, newestBuild } from '../src/artifacts/published.j
 import { ensureMainBranch } from '../src/design/store.js';
 import { cleared } from '../src/input-checks/gate.js';
 import { inputCheckTurn, runInputCheck, type PlayInputs } from '../src/input-checks/run.js';
+import { recordReleasePass } from '../src/releases/release-check-store.js';
 import { defaultReleaseRuntime, setReleaseRuntime } from '../src/releases/routes.js';
 import { checkNextUpload } from '../src/uploads/check.js';
 import { dropOldUploads } from '../src/uploads/drop.js';
@@ -290,6 +291,21 @@ describe('the release of an upload', () => {
     /* A released one is a build like any other, however old. */
     await dropOldUploads(deps, Date.now() + 2 * DAYS);
     expect(existsSync(files(buildId))).toBe(true);
+  });
+
+  it('waits for the release check where the host has one, and goes out when that passes', async () => {
+    const { deps, ready, publish, status, operations } = await fixture();
+    Object.assign(deps.config, { gameReleaseCheck: true, artifactReleaseGate: true });
+    deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+    const buildId = await ready();
+    for (let turn = 0; turn < 2; turn += 1) {
+      expect((await publish(buildId)).status).toBe(202);
+      expect((await status(buildId)).state).toBe('ready');
+    }
+    expect(operations).toEqual([]);
+    const { headRev } = deps.db.select().from(schema.branches).where(eq(schema.branches.latestBuildId, buildId)).get()!;
+    recordReleasePass(deps, buildId, headRev);
+    expect((await publish(buildId)).status).toBe(201);
   });
 
   it('is refused before the check has passed, and for a commit that is not on main or too old', async () => {

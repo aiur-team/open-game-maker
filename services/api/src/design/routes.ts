@@ -59,9 +59,8 @@ import {
   resolveBranch,
   StaleBaseRev,
 } from './store.js';
-import { createDesignStreamHub, formatTransactionFrame, type DesignStreamHub } from './stream.js';
-
 import { isHeldUpload } from '../uploads/store.js';
+import { createDesignStreamHub, formatTransactionFrame, type DesignStreamHub } from './stream.js';
 
 export const prefix = '/api/v1';
 
@@ -764,16 +763,12 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:gameId/branches/:branch/switch', async (c) => {
     const { principal, game } = ownedGame(c);
     const branch = branchFor(c, game.id);
-    const body = await parseBody(c, switchBody);
+    const { buildId, ...lease } = await parseBody(c, switchBody);
     const runtime = getDesignRuntime(c.get('deps'));
-    /* Only a release makes an upload main's build. */
-    if (isHeldUpload(c.get('deps'), body.buildId)) throw new HttpError(409, 'build_not_tested');
+    if (isHeldUpload(c.get('deps'), buildId)) throw new HttpError(409, 'build_not_tested');
     try {
-      const switched = await switchBranchBuild(c.get('deps').sqlite, runtime.source, branch, body.buildId, {
-        actor: principal.userId,
-        sessionId: body.sessionId,
-        token: body.token,
-      });
+      const by = { actor: principal.userId, ...lease };
+      const switched = await switchBranchBuild(c.get('deps').sqlite, runtime.source, branch, buildId, by);
       runtime.stream.publish(branch.id, switched.transaction);
       return c.json({ rev: switched.transaction.rev, report: switched.report });
     } catch (error) {

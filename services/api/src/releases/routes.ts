@@ -269,11 +269,12 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/api/v1/games/:gameId/publish', async (c) => {
     const principal = requirePublisher(c, c.req.param('gameId'));
-    const { buildId, rev, liveReleaseId, changelog } = await parseBody(c, publishBody);
+    const { buildId, liveReleaseId, changelog, ...body } = await parseBody(c, publishBody);
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     return releaseAction(c, async () => {
-      await openUpload(deps, runtime(c), gameId, buildId);
+      const uploaded = await openUpload(deps, runtime(c), gameId, buildId);
+      const rev = body.rev ?? uploaded;
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);
