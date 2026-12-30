@@ -181,7 +181,7 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
 }
 export type SceneFiles = { head: SceneHead; log: SceneRevision[]; settings?: SceneSettingsFile };
 
-async function readSettingsIn(dir: string, id: string): Promise<SceneSettingsFile | undefined> {
+async function readSettingsIn(dir: string, id: string): Promise<string | undefined> {
   const path = join(dir, '..', sceneSavePaths(id).settings);
   try {
     await lstat(path);
@@ -189,7 +189,35 @@ async function readSettingsIn(dir: string, id: string): Promise<SceneSettingsFil
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
-  return SceneSettingsFile.parse(JSON.parse(await readFile(await contained(dir, path), 'utf8')));
+  return readFile(await contained(dir, path), 'utf8');
+}
+
+/** The committed files of one scene; undefined for another game's scene and one nobody has saved. */
+export async function parseSceneFiles(
+  id: string,
+  read: { head: () => Promise<string>; log: () => Promise<string>; settings: () => Promise<string | undefined> },
+  game?: string | ReadonlySet<string>,
+): Promise<SceneFiles | undefined> {
+  const head = JSON.parse(await read.head()) as { rev?: unknown; doc?: unknown };
+  const rev = head.rev;
+  if (rev === 0) return undefined;
+  if (typeof rev !== 'number' || !Number.isSafeInteger(rev) || rev < 1) throw new Error('invalid scene revision');
+  const doc = migrateScene(head.doc).doc;
+  if (typeof game === 'string' ? doc.game !== game : game !== undefined && !game.has(doc.game)) return undefined;
+  if (doc.scene !== id) throw new Error('scene document does not match its filename');
+  const lines = (await read.log())
+    .split('\n')
+    .filter((line) => line.trim())
+    .slice(0, rev);
+  const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
+  if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
+    throw new Error('incomplete scene revision history');
+  const settings = await read.settings();
+  return {
+    head: { rev, doc },
+    log,
+    ...(settings === undefined ? {} : { settings: SceneSettingsFile.parse(JSON.parse(settings)) }),
+  };
 }
 
 /** One scene's committed head and log, read the way `gm scene pull` reads them; undefined when pull would refuse it. */
@@ -200,26 +228,17 @@ async function readSceneIn(
   strict = false,
 ): Promise<SceneFiles | undefined> {
   if (!SceneIdSchema.safeParse(id).success) return undefined;
+  const text = async (name: string) => readFile(await contained(dir, name), 'utf8');
   try {
-    const head = JSON.parse(await readFile(await contained(dir, `${id}.scene.json`), 'utf8')) as {
-      rev?: unknown;
-      doc?: unknown;
-    };
-    const rev = head.rev;
-    if (rev === 0) return undefined;
-    if (typeof rev !== 'number' || !Number.isSafeInteger(rev) || rev < 1) throw new Error('invalid scene revision');
-    const doc = migrateScene(head.doc).doc;
-    if (typeof game === 'string' ? doc.game !== game : game !== undefined && !game.has(doc.game)) return undefined;
-    if (doc.scene !== id) throw new Error('scene document does not match its filename');
-    const lines = (await readFile(await contained(dir, `${id}.revs.jsonl`), 'utf8'))
-      .split('\n')
-      .filter((line) => line.trim())
-      .slice(0, rev);
-    const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
-    if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
-      throw new Error('incomplete scene revision history');
-    const settings = await readSettingsIn(dir, id);
-    return { head: { rev, doc }, log, ...(settings && { settings }) };
+    return await parseSceneFiles(
+      id,
+      {
+        head: () => text(`${id}.scene.json`),
+        log: () => text(`${id}.revs.jsonl`),
+        settings: () => readSettingsIn(dir, id),
+      },
+      game,
+    );
   } catch (error) {
     if (strict) throw error;
     return undefined;

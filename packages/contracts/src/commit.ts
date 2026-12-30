@@ -8,7 +8,7 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
-import { EditorSavePath } from './editor-saves.js';
+import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
@@ -97,7 +97,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('save_editor_files'),
       gameId: Identifier,
-      files: z.array(z.object({ path: EditorSavePath, content: z.string() }).strict()),
+      files: z.array(EditorSaveFile),
       removed: z.array(EditorSavePath),
     })
     .strict(),
@@ -234,6 +234,8 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ owner: z.string().min(1), name: z.string().min(1) })
         .strict()
         .optional(),
+      // What the original of a copy had saved in its editor at the copied commit, named like in `save_editor_files`.
+      saves: z.array(EditorSaveFile).optional(),
     })
     .strict(),
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.

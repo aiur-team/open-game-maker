@@ -3,10 +3,10 @@ import { gameSourcePath, gameSourcePrefix } from '@ogm/contracts';
 import { mainHead } from '../boundary/inputs.js';
 import { GitHubRequestError } from '../github-request.js';
 import { refused } from '../result.js';
-import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
+import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { readGameFolder } from './game-folder.js';
-import { createCommit, createTree, gitBlobSha } from './git-data.js';
+import { createCommit, createTree, gitBlobSha, readText } from './git-data.js';
 import { metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
@@ -14,15 +14,6 @@ const HEAD = '.scene.json';
 const LOG = '.revs.jsonl';
 
 const revisionOf = (content: string): number => (JSON.parse(content) as { rev: number }).rev;
-
-async function readText(request: GitHubRequest, repository: GameRepository, sha: string): Promise<string> {
-  const blob = await request<{ content: string }>('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', {
-    owner: repository.owner,
-    repo: repository.name,
-    file_sha: sha,
-  });
-  return Buffer.from(blob.data.content, 'base64').toString('utf8');
-}
 
 /** Makes `main` hold these files as the editor has them. Nothing is committed when it already does. */
 export async function saveEditorFiles(

@@ -12,13 +12,14 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
-import { findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
+import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
 import { copySource } from './copy-source.js';
 import { ForkError, requireRelease } from './fork-source.js';
 import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
+import { readInheritedSaves, storeInheritedSaves } from './inherited-saves.js';
 import { mayOfferChange } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
@@ -99,7 +100,7 @@ export async function forkGame(
   };
   // The registry row has to exist first: the commit service reads the new game's folder from it.
   deps.db.insert(schema.games).values(game).run();
-  const { sha, repository } = await copySource(deps, runtime, {
+  const { sha, repository, saves } = await copySource(deps, runtime, {
     kind: 'create_game',
     gameId,
     slug,
@@ -125,6 +126,8 @@ export async function forkGame(
     artifactPath: source.build.artifactPath,
     createdAt,
   };
+  const copy = findGame(deps.db, gameId);
+  const inherited = await readInheritedSaves(deps, copy, saves ?? []);
   const cleanupArtifact = await aliasArtifact(deps.config.gamesRoot, source.build.artifactPath, gameId, buildId);
   try {
     deps.db.transaction((tx) => {
@@ -132,6 +135,7 @@ export async function forkGame(
       tx.insert(schema.builds).values(build).run();
       tx.update(schema.branches).set({ latestBuildId: buildId }).where(eq(schema.branches.id, branch.id)).run();
       copyCatalog(deps.db, sourceGame.id, gameId, source.release.id, createdAt, source.release.id);
+      storeInheritedSaves(deps, copy, inherited);
     });
   } catch (error) {
     await cleanupArtifact();

@@ -34,7 +34,7 @@ const changes = <Body extends z.ZodType>(body: Body) =>
     /** The `updatedAt` of the entry this replaces, as the creator knows it. */
     seen: z.string().max(40).optional(),
   });
-const KINDS = {
+export const KINDS = {
   fight: { added: z.strictObject({ label: Label, body: Fight }), changed: changes(Fight) },
   preset: { added: z.strictObject({ list: List, label: Label, body: Preset }), changed: changes(Preset) },
 };

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { schema, type Db } from '@ogm/db';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { GameRow } from '../games/games.js';
@@ -9,6 +9,7 @@ import { CommitUnavailable } from '../releases/commit-client.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { allSceneSettings, type SceneSettings } from '../scenes/settings.js';
 import { readScene } from '../scenes/store.js';
+import { FROM_ORIGINAL } from './inherited-saves.js';
 
 const LeftOutSchema = z.object({
   changes: z.array(
@@ -29,8 +30,8 @@ const decided = ({ name, fields, inPool, deleted, inherited }: SceneSettings) =>
   !inherited && (name !== undefined || Object.keys(fields).length > 0 || !inPool || deleted);
 
 /**
- * A copy starts without the original's saved scenes, but opening one stores the history its files came with. So a scene
- * was changed here when it has a revision younger than the copy, or a decision of its maker.
+ * A copy starts with the scenes of its original and their history. So a scene was changed here when it has a revision
+ * younger than the copy, or a decision of its maker.
  */
 function changedScenes(db: Db, copy: GameRow): LeftOut['changes'] {
   const settingsOf = allSceneSettings(db, copy.id);
@@ -48,13 +49,21 @@ function changedScenes(db: Db, copy: GameRow): LeftOut['changes'] {
   });
 }
 
-/** A copy starts without saved presets and fights, so each one was made in it. */
+/** Presets and fights that were made or changed in the copy, and those of the original that were deleted in it. */
 function savedByName(db: Db, copy: GameRow): LeftOut['changes'] {
   const { editorSaved } = schema;
   return db
     .select({ kind: editorSaved.kind, name: editorSaved.label })
     .from(editorSaved)
-    .where(and(eq(editorSaved.gameId, copy.id), isNull(editorSaved.deletedAt)))
+    .where(
+      and(
+        eq(editorSaved.gameId, copy.id),
+        or(
+          and(isNull(editorSaved.deletedAt), ne(editorSaved.createdBy, FROM_ORIGINAL)),
+          and(eq(editorSaved.createdBy, FROM_ORIGINAL), ne(editorSaved.updatedAt, copy.createdAt)),
+        ),
+      ),
+    )
     .orderBy(asc(editorSaved.kind), asc(editorSaved.label))
     .all();
 }

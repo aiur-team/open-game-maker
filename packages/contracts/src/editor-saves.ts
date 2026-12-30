@@ -9,6 +9,9 @@ export const EditorSavePath = z
     /^(?:scenes\/[a-z0-9][a-z0-9_-]{0,63}\.(?:scene\.json|revs\.jsonl|settings\.json)|editor\/(?:presets|fights)\/[a-z0-9][a-z0-9_-]{0,63}\.json)$/u,
   );
 
+export const EditorSaveFile = z.strictObject({ path: EditorSavePath, content: z.string() });
+export type EditorSaveFile = z.infer<typeof EditorSaveFile>;
+
 /** What a creator decided about a scene, as its settings file holds it. */
 export const SceneSettingsFile = z.object({
   /** Empty until the creator names a new scene; absent for one that goes by its id. */

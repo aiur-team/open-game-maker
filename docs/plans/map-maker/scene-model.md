@@ -114,6 +114,8 @@ A game may build from these files, so what an agent pushes reaches `main` only w
 saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
 scene that an agent starts is out of the pool until a creator puts it there.
 
+A copy of a game starts with the scenes, settings, presets and fights that the copied release's commit holds.
+
 **Two creators, or two tabs.** Saves that change different pieces are put together. A save that would undo a piece
 somebody else saved since is refused with `409 scene_changed` and the newest revision; sending that revision as
 `replaces` says that the creator knows. Settings, presets and fights work the same way with `seen`.

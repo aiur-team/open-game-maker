@@ -1,5 +1,6 @@
 import { EMPTY_ASSET_SCOPE, type CommitResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { CommitUnavailable } from '../src/releases/commit-client.js';
@@ -35,7 +36,7 @@ async function copyWorld() {
       label: 'Saved',
       now: new Date(at),
     });
-  const saved = (kind: 'preset' | 'fight', label: string, deletedAt: string | null = null) =>
+  const saved = (kind: 'preset' | 'fight', label: string, deletedAt: string | null = null, more: object = {}) =>
     deps.db
       .insert(schema.editorSaved)
       .values({
@@ -47,6 +48,7 @@ async function copyWorld() {
         createdBy: forker.userId,
         updatedAt: now,
         deletedAt,
+        ...more,
       })
       .run();
   const leftOut = async () => {
@@ -90,6 +92,21 @@ it('names each scene, preset, fight and asset choice the copy changed, to its ma
   };
   expect(await world.leftOut()).toEqual(leftOut);
   expect(await world.shownToOwner()).toEqual([leftOut]);
+});
+
+it('names a preset of the original only once it was changed or deleted in the copy', async () => {
+  const world = await copyWorld();
+  const [copy] = world.deps.db.select().from(schema.games).where(eq(schema.games.id, world.forkId)).all();
+  const came = { createdBy: 'original', updatedAt: copy!.createdAt };
+  world.saved('preset', 'Night', null, came);
+  world.saved('fight', 'Two bats', after, { ...came, updatedAt: after });
+  world.saved('preset', 'Calm', null, { ...came, updatedAt: after });
+
+  const changes = [
+    { kind: 'fight', name: 'Two bats' },
+    { kind: 'preset', name: 'Calm' },
+  ];
+  expect(await world.leftOut()).toEqual({ changes, checked: true });
 });
 
 it('names nothing that came with the game, or that its maker removed again', async () => {
