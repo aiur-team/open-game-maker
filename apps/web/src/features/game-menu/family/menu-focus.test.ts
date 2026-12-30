@@ -102,3 +102,18 @@ it('stops on a slider going up and down, and leaves its left and right to the sl
   expect(sound).toHaveFocus();
   panel.remove();
 });
+
+it('lets Tab go on from a picker instead of jumping back to the first control', () => {
+  const panel = document.createElement('div');
+  // jsdom lists every button, then inputs, selects and textareas, so the picker sits before a textarea here.
+  panel.innerHTML =
+    '<button>Back</button><select aria-label="Edit"><option>One</option></select><textarea aria-label="Note"></textarea>';
+  document.body.append(panel);
+  panel.addEventListener('keydown', (event) => moveMenuFocus(event, true));
+  const picker = panel.querySelector('select')!;
+  picker.focus();
+  // Inside the list Tab is left to the browser, so the handler must not take it.
+  expect(fireEvent.keyDown(picker, { key: 'Tab' })).toBe(true);
+  expect(picker).toHaveFocus();
+  panel.remove();
+});
