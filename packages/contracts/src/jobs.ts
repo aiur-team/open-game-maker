@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime, MicroUsd } from './api.js';
+import { GameId, Id, IsoTime, MicroUsd } from './api.js';
 import { EditorContext } from './editor-context.js';
 
 export const JobKind = z.enum(['new_game', 'feature', 'repair', 'scope']);
@@ -60,7 +60,7 @@ export const JobStage = z.enum([
   'cancelled',
 ]); // R27 creator words; OGM-032 maps
 export const CreateJobRequest = z.object({
-  gameId: Id,
+  gameId: GameId,
   branchId: z.string().default('main'),
   kind: JobKind,
   complexity: z.number().int().min(1).max(5),
@@ -95,7 +95,7 @@ export const MemberAllowanceExceeded = AllowanceExceeded.omit({ remainingMicroUs
 });
 export const Job = z.object({
   id: Id,
-  gameId: Id,
+  gameId: GameId,
   branchId: z.string(),
   creatorId: Id,
   kind: JobKind,
@@ -162,7 +162,7 @@ export const JOB_STAGE_WORDS = {
   cancelled: 'Stopped',
 } as const satisfies Record<z.infer<typeof JobStage>, string>;
 export const JOB_WAITING_FOR_ANSWER = 'Waiting for your answer';
-export const JobTokenClaims = z.object({ jobId: Id, gameId: Id, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
+export const JobTokenClaims = z.object({ jobId: Id, gameId: GameId, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
 
 export type JobKind = z.infer<typeof JobKind>;
 export type JobState = z.infer<typeof JobState>;

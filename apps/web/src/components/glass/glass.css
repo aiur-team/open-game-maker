@@ -703,7 +703,6 @@ textarea.ogm-glass-input {
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-no-action-glow):is(
     .ogm-tone-go,

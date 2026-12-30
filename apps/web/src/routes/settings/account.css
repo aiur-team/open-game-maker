@@ -8,7 +8,6 @@
   content: none;
 }
 .account-screen .ogm-glass-button.ogm-size-sm {
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
   font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);

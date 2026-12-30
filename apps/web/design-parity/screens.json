@@ -1053,8 +1053,7 @@
           "design": ".mf-panel [aria-label='More']",
           "live": "[role='dialog'][aria-label='Paused'] [aria-label='More']"
         }
-      },
-      "known": ["390x844 restart"]
+      }
     },
     "play-menu-sound": {
       "source": "prototypes/ui/game-menus/design.json",
@@ -1195,8 +1194,7 @@
           "design": ".cv",
           "live": ".game-controls-sheet .ogm-design-canvas"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "playing": {
       "source": "docs/design/ux-canvas/project/PlayView.dc.html",
@@ -1597,8 +1595,7 @@
           "design": ".btn.new",
           "live": ".scope-controls .btn.new"
         }
-      },
-      "known": ["390x844 back"]
+      }
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
@@ -2523,8 +2520,7 @@
           "design": ".at-body > .btn",
           "live": ".settings-glass-content > .ogm-glass-button"
         }
-      },
-      "known": ["390x844 mark-opened"]
+      }
     },
     "admin-users-landscape": {
       "source": "docs/design/ux-canvas/project/UsersLandscape.dc.html",
@@ -5791,8 +5787,7 @@
           "design": ".ab-rail .ab-sortseg",
           "live": ".asset-browser-audio-rail .ogm-glass-segmented"
         }
-      },
-      "known": ["844x390 frame"]
+      }
     },
     "activity-board": {
       "source": "docs/design/ux-canvas/project/ActivityBoard.dc.html",
@@ -8700,8 +8695,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "download-device-landscape": {
       "source": "docs/design/ux-canvas/project/ExportDeviceLandscape.dc.html",
@@ -8762,8 +8756,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": ["844x390 back", "844x390 close"]
+      }
     },
     "download-deck": {
       "source": "docs/design/ux-canvas/project/ExportDeck.dc.html",
@@ -8824,8 +8817,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "download-deck-done": {
       "source": "docs/design/ux-canvas/project/ExportDeckDone.dc.html",
@@ -8882,8 +8874,7 @@
           "design": ".ex-ft .btn",
           "live": ".deck-export-footer button"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "limit-reached": {
       "source": "docs/design/ux-canvas/project/LimitReached.dc.html",
@@ -8940,7 +8931,7 @@
           "live": ".limit-reached-actions > button:last-child"
         }
       },
-      "known": ["390x844 frame", "390x844 sheet"]
+      "known": ["390x844 frame"]
     },
     "bug-report": {
       "source": "docs/design/ux-canvas/project/BugReport.dc.html",
@@ -9036,8 +9027,7 @@
           "design": "button.orb.rec + button",
           "live": ".play-bug-entry > button:nth-of-type(2)"
         }
-      },
-      "known": ["390x844 frame", "390x844 sheet"]
+      }
     },
     "handheld-keyboard": {
       "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
@@ -9240,8 +9230,7 @@
           "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": ["640x480 sheet", "640x480 back", "640x480 close", "640x480 other"]
+      }
     },
     "editor-settings-map": {
       "source": "docs/design/ux-canvas/project/V2SettingsMap.dc.html",
