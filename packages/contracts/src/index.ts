@@ -105,3 +105,4 @@ export * from './editor-change.js';
 export * from './chat-settings.js';
 export * from './agents.js';
 export * from './source-change.js';
+export * from './build-upload.js';

@@ -5,6 +5,7 @@ export const publishingEnvSpec = {
   OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
   OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
   OGM_INSTANCE_AUDIENCE: { kind: 'string', default: 'public' },
+  OGM_UPLOAD_MIN_FREE_GB: { kind: 'int', default: '50' },
 } as const;
 
 export function validatePublishingEnv(env: EnvValues<typeof publishingEnvSpec>): {
@@ -16,6 +17,9 @@ export function validatePublishingEnv(env: EnvValues<typeof publishingEnvSpec>):
   }
   if (audience === 'private' && env.OGM_REQUIRE_GAME_GRANTS === false) {
     throw new ConfigError('api', [], [{ name: 'OGM_INSTANCE_AUDIENCE', reason: 'requires OGM_REQUIRE_GAME_GRANTS' }]);
+  }
+  if (env.OGM_UPLOAD_MIN_FREE_GB < 0) {
+    throw new ConfigError('api', [], [{ name: 'OGM_UPLOAD_MIN_FREE_GB', reason: 'must be a non-negative integer' }]);
   }
   if (env.OGM_GAME_RELEASE_CHECK && !env.OGM_ARTIFACT_RELEASE_GATE) {
     throw new ConfigError(

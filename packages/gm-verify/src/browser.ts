@@ -81,11 +81,18 @@ export function launch(
   disableGpuCompositing = false,
   handleSIGINT = true,
   extraArgs: readonly string[] = [],
+  /** Chromium's own sandbox, which Playwright leaves off: for pages from outside the studio (#4698). */
+  chromiumSandbox = false,
 ): Promise<Browser> {
   const args = software
     ? [...SOFTWARE_ARGS, ...(disableGpuCompositing ? ['--disable-gpu-compositing'] : [])]
     : GPU_ARGS;
-  return launchScoped(chromium, { headless: true, args: [...args, ...MUTE_AUDIO_ARGS, ...extraArgs], handleSIGINT });
+  return launchScoped(chromium, {
+    headless: true,
+    args: [...args, ...MUTE_AUDIO_ARGS, ...extraArgs],
+    handleSIGINT,
+    chromiumSandbox,
+  });
 }
 
 /**
