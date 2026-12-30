@@ -66,8 +66,11 @@
 .new-game-screen .new-canvas-head > h1 {
   justify-self: center;
   max-width: 100%;
-  letter-spacing: 0.005em;
   transform: translateX(calc((var(--new-right-inset) - var(--new-left-inset)) / 2));
+}
+/* The boards space the title; Genre's own design does not. */
+.new-game-screen:not([data-step='genre']) .new-canvas-head > h1 {
+  letter-spacing: 0.005em;
 }
 .new-game-screen .new-canvas-head > .new-dots {
   grid-area: 2 / 2;
