@@ -188,6 +188,10 @@
 }
 /* A computer (AdminMailDesktop.dc.html): the bar 38 px down and 40 px in, one column of 640 px in the middle. */
 @media (width >= 900px) and (height > 600px) {
+  /* As wide as the list behind it. */
+  .glass-users-overlay .glass-users-sheet {
+    max-width: 640px;
+  }
   .app-chrome:has(.game-access.glass-users) {
     --studio-orb-top: calc(var(--safe-t) + 38px);
     --studio-orb-left: max(40px, var(--safe-l));
