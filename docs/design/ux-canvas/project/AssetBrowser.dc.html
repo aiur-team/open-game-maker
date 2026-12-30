@@ -591,7 +591,7 @@ class Component extends DCLogic {
     } : null;
     return {
       rootCls: (p.wide ? 'wide' : '') + (showRail ? ' rail' : '') + (showFilterSheet ? ' filter-open' : ''),
-      crumbRef: (el) => { if (el) queueMicrotask(() => { if (el.isConnected) el.scrollLeft = el.scrollWidth; }); },
+      crumbRef: (el) => { if (!el) return; const end = () => { if (el.isConnected) el.scrollLeft = el.scrollWidth; }; queueMicrotask(() => { end(); if (el.crumbEnd || !el.lastElementChild) return; /* fonts load after the first scroll and widen the names */ el.crumbEnd = new ResizeObserver(end); el.crumbEnd.observe(el.lastElementChild); }); },
       hasGame: !!p.game, gameName: d.game.name, gameImg: d.game.img,
       scopeAllowed: s.scope === 'allowed' ? 'true' : 'false', scopeAll: s.scope === 'all' ? 'true' : 'false',
       showAllowed: () => this.set({ scope: 'allowed' }), showAll: () => this.set({ scope: 'all' }),
