@@ -18,6 +18,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  bottom: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), 40px));
   z-index: -1;
   pointer-events: none;
   background: var(--catalogue-art-1);

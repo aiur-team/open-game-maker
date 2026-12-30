@@ -13,8 +13,16 @@
           "pattern": "^[1-9]\\d{0,18}$"
         },
         "command_id": {
-          "type": "string",
-          "pattern": "^dec_[a-f0-9]{16}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^dec_[a-f0-9]{16}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^app_cp_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+            }
+          ]
         },
         "source": {
           "type": "string",
@@ -95,8 +103,16 @@
           "pattern": "^[1-9]\\d{0,18}$"
         },
         "command_id": {
-          "type": "string",
-          "pattern": "^dec_[a-f0-9]{16}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^dec_[a-f0-9]{16}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^app_cp_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+            }
+          ]
         },
         "source": {
           "type": "string",

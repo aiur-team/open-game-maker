@@ -177,7 +177,7 @@
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: var(--board-rim);
+  background: var(--ogm-component-rim);
   pointer-events: none;
   content: '';
   mask:

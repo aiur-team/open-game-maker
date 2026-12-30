@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime, MicroUsd } from './api.js';
+import { GameId, Id, IsoTime, MicroUsd } from './api.js';
 
 export const Activity = z.enum([
   'asset_pipeline',
@@ -27,7 +27,7 @@ export const ActivityMeta = z
   .strict();
 export const ActivityEvent = z.object({
   ts: IsoTime,
-  gameId: Id,
+  gameId: GameId,
   jobId: Id.optional(),
   aiurRunId: z.string().max(80).optional(),
   attemptId: z.string().max(80).optional(),
