@@ -336,6 +336,65 @@ describe('merge', () => {
   });
 });
 
+describe('a merge that is refused because a version changed', () => {
+  const custom = () => screen.getByRole('textbox', { name: 'Custom value' });
+
+  it('starts again with one press, and keeps what was typed and chosen where nothing else is new', async () => {
+    const resolution = { value: 'Tower' };
+    const chosen = [
+      difference(1, { resolution }),
+      difference(2, { resolution: 'ours' }),
+      difference(3, { resolution: 'ours' }),
+    ];
+    plan = { ...plan, status: 'previewing', previewBuildId: 'joined', conflicts: chosen } as unknown as MergePlan;
+    const old = plan;
+    const changed = (n: number, more = {}) => ({ ...difference(n, more), id: `n${n}` });
+    const later = { ours: { path: '/locked', before: 'Hall', after: 'Bridge', txId: 'later' } };
+    let next = {
+      ...plan,
+      id: 'm2',
+      status: 'resolving',
+      conflicts: [changed(1, later), changed(2), changed(3, later)],
+    };
+    const picked: unknown[] = [];
+    answers['/m1'] = () => old;
+    answers['/m2'] = () => next;
+    const wait = [json({ error: 'offer_waits_for_main' }, 409)];
+    answers['/merges'] = () => wait.pop() ?? next;
+    answers['/land'] = () => json({ error: 'source_moved' }, 409);
+    const answer = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input, init) => {
+      const id = /m2\/conflicts\/(\w+)/u.exec(String(input))?.[1];
+      if (!id) return answer(input, init);
+      const body = JSON.parse(String(init!.body)) as { resolution: unknown };
+      picked.push([id, body.resolution]);
+      next = { ...next, conflicts: next.conflicts.map((each) => (each.id === id ? { ...each, ...body } : each)) };
+      return json(next);
+    });
+    open(at1);
+    await waitFor(() => expect(custom()).toHaveValue('Tower'));
+    fireEvent.click(merge());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The version changed since you started this merge. Start again');
+    expect(custom()).toHaveValue('Tower');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Start again' }));
+    expect(await screen.findByText(/Another offer is still being added/u)).toBeVisible();
+    expect([at, custom()]).toEqual([`/g/g1${at1}`, expect.objectContaining({ value: 'Tower' })]);
+    fireEvent.click(button('Start again'));
+    await waitFor(() => expect(at).toContain('plan=m2'));
+    expect(bodyOf('/merges')).toEqual({ sourceBranchId: 'forest' });
+    expect(picked).toEqual([
+      ['n1', resolution],
+      ['n2', 'ours'],
+    ]);
+    await waitFor(() => expect(custom()).toHaveValue('Tower'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    /* The third has a side that nobody has seen yet. */
+    expect(merge()).toHaveAttribute('aria-disabled', 'true');
+    expect(sent('/m1/abandon')).toHaveLength(1);
+  });
+});
+
 describe('what else a merge can do', () => {
   it("shows a fork's offer against this game's own version, never the fork's", async () => {
     plan = { ...plan, sourceGameId: 'copy', sourceBranchId: 'copy_main' };

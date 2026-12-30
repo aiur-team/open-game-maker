@@ -228,6 +228,8 @@ Games flagged as test and their New Game jobs are excluded from this daily count
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
 `OGM_OFFERS_AS_COMMITS=true` lets a copy offer its scenes, presets, fights, assets and code with its design (#4912). Off until
 the full run is accepted: leave it unset. Any other value is off too, and a copy then offers design changes only, as before.
+Turning it off stops new offers only. One that was sent while it was on can still be taken, and what was taken still goes
+into Main; its owner declines it to stop it.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
