@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type Place = { owner: string; name: string };
+export type Place = { owner: string; name: string };
 export type CopyHistory = (from: Place & { sha: string }, to: Place) => Promise<void>;
 
 /** Outside refs/heads and refs/tags, so the push starts no workflow of the copy. */
@@ -29,15 +29,18 @@ function gitEnvironment(token: string): Record<string, string> {
   };
 }
 
-function git(directory: string, token: string, args: string[]): Promise<void> {
+/** Runs git as the App and gives what it prints. */
+export function git(directory: string, token: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const options = { cwd: directory, env: gitEnvironment(token), timeout: TIMEOUT_MS, maxBuffer: 1024 * 1024 };
-    execFile('git', args, options, (error, _stdout, stderr) => {
-      if (error === null) return resolve();
+    execFile('git', args, options, (error, stdout, stderr) => {
+      if (error === null) return resolve(stdout.trim());
       reject(new Error(`git ${args[0]} failed: ${stderr.trim().split(/\r?\n/u).slice(-3).join(' ').slice(0, 400)}`));
     });
   });
 }
+
+export const repositoryUrl = ({ owner, name }: Place) => `https://github.com/${owner}/${name}.git`;
 
 /**
  * Brings one commit and its whole history from a repository into another, as the App. The commits keep their ids, and
@@ -48,7 +51,7 @@ export function historyCopier(options: {
   url?: (place: Place) => string;
   temporary?: () => string;
 }): CopyHistory {
-  const url = options.url ?? (({ owner, name }) => `https://github.com/${owner}/${name}.git`);
+  const url = options.url ?? repositoryUrl;
   return async (from, to) => {
     const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-fork-'));
     try {

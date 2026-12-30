@@ -5,6 +5,7 @@ import {
   type SourceChangeState,
   type SourceOriginals,
 } from '@ogm/contracts';
+import { z } from 'zod';
 
 import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
@@ -51,6 +52,17 @@ export async function readChangeState(deps: AppDeps, gameId: string, change: num
   const state = SourceChangeStateSchema.safeParse(await response.json().catch(() => null));
   if (!state.success) throw new HttpError(503, 'change_unavailable');
   return state.data;
+}
+
+const CheckoutSchema = z.object({ path: z.string().min(1), commit: z.string() });
+
+/** Where the studio keeps `main` of a game in a repository of its own, brought up to date. */
+export async function readStudioCheckout(deps: AppDeps, gameId: string): Promise<string> {
+  const path = `/internal/games/${encodeURIComponent(gameId)}/checkout`;
+  const response = await read(deps, path, 'checkout_unavailable', SOURCE_MS);
+  const checkout = CheckoutSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
+  if (!checkout.success) throw new HttpError(503, 'checkout_unavailable');
+  return checkout.data.path;
 }
 
 /** Whether a commit is on the game's main, and no older than `after`. */

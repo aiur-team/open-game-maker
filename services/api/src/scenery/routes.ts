@@ -13,24 +13,23 @@ import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
-import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
 import { readGameLock, readSceneryFile, readScenerySource, requireLockedOriginal } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
-import { sceneCheckout } from '../scenes/identity.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
 
 export const prefix = '/api/v1';
 
 export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
-  function checkout(c: Parameters<typeof requirePrincipal>[0]) {
+  async function checkout(c: Parameters<typeof requirePrincipal>[0]) {
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     if (!gameId) throw new HttpError(400, 'invalid_request');
     const game = authorizedGame(c, 'game.edit');
-    const target = sceneCheckout(deps.db, game);
+    const target = await gameCheckout(deps, game);
     if (!target) throw new HttpError(404, 'scenery_source_unavailable');
     return { game, ...target };
   }
@@ -40,7 +39,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     branchName?: string,
     buildId?: string,
   ) {
-    const target = checkout(c);
+    const target = await checkout(c);
     const read = (ref?: string) => readScenerySource(target.checkout, target.path, includeUpdatedAt, ref);
     if (buildId) {
       const build = c
@@ -130,11 +129,11 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     .get('/games/:gameId/editor/fallback', async (c) => {
       const game = authorizedGame(c, 'game.edit');
       const deps = c.get('deps');
-      const daemon = daemonRowForGame(deps.db, game.id);
+      const target = await gameCheckout(deps, game);
       let assets: AssetsLock['assets'] = [];
-      if (daemon && game.githubPath != null) {
+      if (target) {
         try {
-          assets = (await readGameLock(daemon.checkoutPath, game.githubPath)).lock.assets;
+          assets = (await readGameLock(target.checkout, target.path)).lock.assets;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new HttpError(404, 'editor_assets_unavailable');
         }
@@ -262,7 +261,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       if (match[3]) {
         bundle = await source(c, false, match[2] ? undefined : selection, match[2] ? selection : undefined);
       } else {
-        const target = checkout(c);
+        const target = await checkout(c);
         try {
           bundle = await readGameLock(target.checkout, target.path);
         } catch {

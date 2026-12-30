@@ -54,7 +54,7 @@ function saved(store: SceneStore | undefined): SceneStore {
 export const editorSceneRoutes = new Hono<ApiBindings>()
   .get('/games/:gameId/editor/scenes', async (c) => {
     const game = authorizedGame(c, 'game.edit');
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     const { db } = c.get('deps');
     c.header('Cache-Control', 'private, no-store');
     const files = target

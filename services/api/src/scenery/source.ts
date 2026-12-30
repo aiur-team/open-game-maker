@@ -61,6 +61,11 @@ async function branchFile(root: string, sha: string, path: string): Promise<Buff
   return result.stdout;
 }
 
+async function metadataFolderAt(root: string, sha: string): Promise<string> {
+  const args = ['-C', root, 'ls-tree', '--name-only', sha, '--', 'ogm/gm.manifest.json'];
+  return (await runFile('git', args, { timeout: 5_000 })).stdout.trim() ? 'ogm/' : '';
+}
+
 async function sceneUpdatedAt(root: string, path: string): Promise<string> {
   const modified = (await stat(path)).mtime.toISOString();
   try {
@@ -88,11 +93,16 @@ export async function contained(root: string, path: string): Promise<string> {
 }
 
 /** Read only the registered game's lock and scenery, never arbitrary checkout paths. */
-export async function readGameLock(checkout: string, gamePath: string): Promise<{ root: string; lock: AssetsLock }> {
+export async function readGameLock(
+  checkout: string,
+  gamePath: string,
+): Promise<{ root: string; metadata: string; lock: AssetsLock }> {
   const root = await contained(checkout, gamePath);
-  const lockFile = await contained(root, 'assets.lock.json');
+  /* The lock of an imported game names its files from the repository's root all the same. */
+  const metadata = await metadataRoot(checkout, gamePath);
+  const lockFile = await contained(metadata, 'assets.lock.json');
   const lock = AssetsLockSchema.parse(JSON.parse(await readFile(lockFile, 'utf8')));
-  return { root, lock };
+  return { root, metadata, lock };
 }
 
 export async function readScenerySource(
@@ -104,12 +114,13 @@ export async function readScenerySource(
   if (ref) {
     const root = await gitGameRoot(checkout, gamePath);
     const commit = await branchObject(root, ref);
+    const folder = gamePath === ROOT_GAME_PATH ? await metadataFolderAt(root, commit) : '';
     const lock = AssetsLockSchema.parse(
-      JSON.parse((await branchFile(root, commit, 'assets.lock.json')).toString('utf8')),
+      JSON.parse((await branchFile(root, commit, `${folder}assets.lock.json`)).toString('utf8')),
     );
     let sceneFile: Buffer | undefined;
     try {
-      sceneFile = await branchFile(root, commit, 'scenery.json');
+      sceneFile = await branchFile(root, commit, `${folder}scenery.json`);
     } catch (error) {
       const stderr = (error as { stderr?: Buffer | string }).stderr;
       if (!stderr || !String(stderr).includes('does not exist in')) throw error;
@@ -126,13 +137,13 @@ export async function readScenerySource(
         };
     return { root, lock, scene: parseScenery(data, lock.assets), commit };
   }
-  const { root, lock } = await readGameLock(checkout, gamePath);
+  const { root, metadata, lock } = await readGameLock(checkout, gamePath);
   let data: unknown;
   let updatedAt: string | undefined;
   try {
-    const path = await contained(root, 'scenery.json');
+    const path = await contained(metadata, 'scenery.json');
     data = JSON.parse(await readFile(path, 'utf8'));
-    if (includeUpdatedAt) updatedAt = await sceneUpdatedAt(root, path);
+    if (includeUpdatedAt) updatedAt = await sceneUpdatedAt(metadata, path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     data = {
@@ -246,13 +257,13 @@ async function readSceneIn(
 }
 
 /** An imported game keeps them in `ogm/`, with the other files we add to it. */
-async function sceneRoot(checkout: string, gamePath: string): Promise<string> {
+async function metadataRoot(checkout: string, gamePath: string): Promise<string> {
   const root = await contained(checkout, gamePath);
   return (gamePath === ROOT_GAME_PATH && overlayDirectory(root)) || root;
 }
 
 async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
-  const root = await sceneRoot(checkout, gamePath);
+  const root = await metadataRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {
@@ -278,7 +289,7 @@ export async function readSceneFiles(
 /** Reserve even invalid or incomplete repository scenes; creating over one would hide its history. */
 export async function sceneFilesExist(checkout: string, gamePath: string, id: string): Promise<boolean> {
   if (!SceneIdSchema.safeParse(id).success) throw new Error('invalid scene id');
-  const root = await sceneRoot(checkout, gamePath);
+  const root = await metadataRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {

@@ -8,6 +8,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
 import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
@@ -117,6 +118,8 @@ export async function forkGame(
     await cleanupArtifact();
     throw error;
   }
+  /* The first checkout can take a while, and the maker opens the editor next. */
+  void gameCheckout(deps, copy);
 
   return {
     game: {

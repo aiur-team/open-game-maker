@@ -151,7 +151,7 @@ export default new Hono<ApiBindings>()
     }
     const stored = listSceneHeads(c.get('deps').db, game.id);
     const known = new Set(stored.map(({ scene }) => scene));
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     if (!target) throw new HttpError(503, 'scene_source_unavailable');
     let files: Awaited<ReturnType<typeof listSceneDocs>>;
     try {
@@ -251,7 +251,7 @@ export default new Hono<ApiBindings>()
     if (!scene.success) throw new HttpError(400, 'invalid_request');
     const store = await openableScene(c, game, scene.data);
     if (!store) throw new HttpError(404, 'scene_not_found');
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     let sprites: ReturnType<typeof spriteUrls> = {};
     let models: ReturnType<typeof modelUrls> = {};
     if (target) {

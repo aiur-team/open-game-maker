@@ -77,6 +77,7 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
   const refuseCaller = internalCallerGuard(dependencies.serviceToken, remoteAddress);
   registerGameRoutes(app, refuseCaller, {
     ...{ app: dependencies.operations.app, repos: dependencies.repos, sourceRepos: dependencies.sourceRepos },
+    checkouts: dependencies.operations.checkouts,
   });
 
   app.get('/internal/catalogue/capabilities', (context) => {
