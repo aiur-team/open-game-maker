@@ -37,7 +37,7 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
     write('.env', 'KEY=1\n');
     const handed = await run('change', 'submit', '--title', 'Open the gate', '--description', 'Played it.');
     expect(handed.err).toEqual([]);
-    expect(handed.out[0]).toBe('handed in change 102 for ticket #101: 3 files');
+    expect(handed.out[0]).toBe('handed in change 101 for ticket #101: 3 files');
     const studioSide = repository(name);
     const [pull] = studioSide.pulls;
     const at = (path: string) => studioSide.text(pull!.head.ref, inRepository(name, path));
@@ -48,20 +48,20 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
 
     expect(await run('change', 'status')).toMatchObject({
       code: 3,
-      text: expect.stringMatching(/102: open[\s\S]*waiting/u),
+      text: expect.stringMatching(/101: open[\s\S]*waiting/u),
     });
     studioSide.checks.push(
       { id: 1, name: 'ogm/boundary', status: 'completed', conclusion: 'success' },
       { id: 2, name: 'required', status: 'completed', conclusion: 'failure' },
     );
-    expect(await run('change', 'status', '#102')).toMatchObject({
+    expect(await run('change', 'status', '#101')).toMatchObject({
       code: 1,
       text: expect.stringMatching(/failed +required/u),
     });
 
     /* Handed in again it is the same change, not a second one. */
     write('src/main.js', 'three\n');
-    expect((await run('change', 'submit', '--title', 'Open the gate')).out[0]).toMatch(/^replaced change 102/u);
+    expect((await run('change', 'submit', '--title', 'Open the gate')).out[0]).toMatch(/^replaced change 101/u);
     expect(studioSide.pulls).toHaveLength(1);
     expect(at('src/main.js')).toBe('three\n');
   });
@@ -107,14 +107,14 @@ describe.each(['harbour', 'lantern'] as const)('a change to %s', (name) => {
       });
     write('src/main.js', 'both\n');
     git(root, 'add', 'src/main.js');
-    expect((await run('change', 'submit', '--title', 'Mine')).out[0]).toMatch(/^replaced change 102.* 1 file$/u);
+    expect((await run('change', 'submit', '--title', 'Mine')).out[0]).toMatch(/^replaced change 101.* 1 file$/u);
 
     merged(name);
     expect(await run('change', 'status')).toMatchObject({ code: 0, text: expect.stringMatching(/merged/u) });
     expect((await run('game', 'open')).code).toBe(0);
     expect((await run('change', 'submit', '--title', 'Mine')).text).toMatch(/nothing changed/u);
     write('src/main.js', 'next\n');
-    expect((await run('change', 'submit', '--title', 'Next')).out[0]).toMatch(/^handed in change 104/u);
+    expect((await run('change', 'submit', '--title', 'Next')).out[0]).toMatch(/^handed in change 102/u);
   });
 });
 

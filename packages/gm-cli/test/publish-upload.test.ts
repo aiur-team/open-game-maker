@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import type { BuildUpload } from '@ogm/contracts';
 import { expect, it, onTestFinished } from 'vitest';
 
+import { saveState } from '../src/game-source/copy.js';
 import { gm, tempDir } from './helpers.js';
 
 const release = (seq: number, version: string) => ({
@@ -123,6 +124,25 @@ it('uploads nothing that is in no commit, and nothing with --dry-run', async () 
   const { code, err } = await run('publish', 'star-garden');
   expect([code, err.join('\n')]).toEqual([1, expect.stringContaining('src/new.js')]);
   expect(calls).toEqual([]);
+});
+
+it('names the commit on main in a folder of gm game open, where git has only commits of its own', async () => {
+  const { run, calls, cwd, commit, origin } = await app();
+  const onMain = 'a'.repeat(40);
+  const state = { v: 1, app: origin, gameId: 'g1', slug: 'star-garden', commit: onMain, source: commit } as const;
+  saveState({ gitDir: join(cwd, '.git') }, state);
+  expect((await run('publish', 'star-garden')).code).toBe(75);
+  expect(calls).toEqual([`POST g1/uploads ${onMain}`]);
+  writeFileSync(join(cwd, 'src/new.js'), 'new');
+  const git = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args]);
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'not on main');
+  const early = await run('publish', 'star-garden');
+  expect([early.code, early.err.join()]).toEqual([
+    2,
+    expect.stringMatching(/not on main.*gm change submit.*gm game open/u),
+  ]);
+  expect(calls).toHaveLength(1);
 });
 
 it('says where an upload is, and releases it once it has passed', async () => {

@@ -435,6 +435,8 @@ Signed in with `gm login`, and without a studio's internal token, `gm publish` b
 the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
 
 1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+   In a folder of `gm game open` it names the commit on `main` that the source came from, so your change has to be merged
+   first, and `gm game open` run again.
 2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
    of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
    times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
