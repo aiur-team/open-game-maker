@@ -332,3 +332,21 @@ for (const viewport of [
     });
   });
 }
+
+test('sideways: the arrow keys go through the pack checkboxes to the count of thumbs', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await installCatalogue(page);
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(cards(page)).toHaveCount(5);
+  await page.getByRole('button', { name: /^Review Player/ }).click();
+  const review = page.getByRole('dialog', { name: 'Player' });
+  await review.getByRole('button', { name: /thumbs up/i }).click();
+  await review.getByRole('button', { name: 'Done' }).click();
+  const ratings = page.getByRole('button', { name: /^Edit ratings/ });
+  await expect(ratings).toBeVisible();
+  await page.locator('.asset-browser-audio-rail').getByRole('checkbox').first().focus();
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(ratings).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
+});

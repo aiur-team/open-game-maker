@@ -132,6 +132,14 @@
   color: inherit;
   cursor: pointer;
 }
+/* It listens while it is held: the same light as the message box's microphone (chat-composer.css). */
+:is(.catalogue-dictate, .search .fb.ic)[data-listening][data-listening] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  box-shadow:
+    var(--ogm-component-composer-glow-rim),
+    0 0 18px -2px var(--ogm-role-chat);
+}
 .catalogue-search:has(input:focus-visible),
 .catalogue-dictate:focus-visible,
 .catalogue-chip:focus-visible {
