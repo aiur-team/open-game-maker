@@ -29,15 +29,16 @@ const CONTROLS = {
   },
 };
 
-/** PlayView.dc.html: a stick, and Attack, Roll and Use. The app draws them, at the places and sizes of its own. */
+/** PlayView.dc.html: a stick, and Attack, Roll and Use in the host's diamond, Attack large at the bottom (#3401). */
 const TOUCH = {
   actions: { move: 'stick', attack: 'button', roll: 'button', use: 'button' },
   controls: {
     gameplay: {
       layout: 'stick',
+      buttonLayout: 'diamond',
       stick: 'move',
       buttons: [
-        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap', primary: true, slot: 'bottom' },
         { action: 'roll', icon: 'roll', label: 'Roll', behavior: 'tap' },
         { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
       ],
