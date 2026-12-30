@@ -12,7 +12,7 @@ export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_COSTS_RAILWAY_TOKEN',
     unit: 'api',
     kind: 'secret',
-    doc: 'optional Railway workspace token for the bill (Railway has no read-only token; a project token cannot read it)',
+    doc: 'leave empty: Railway has no read-only token, so its line keeps No reading',
   },
   {
     name: 'OGM_COSTS_RAILWAY_WORKSPACE_ID',

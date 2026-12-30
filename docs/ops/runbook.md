@@ -1116,9 +1116,9 @@ the table names; a restart of the API picks them up.
 | OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
 | ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
 | Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |
-| Railway | the workspace's usage and billing period | `OGM_COSTS_RAILWAY_TOKEN`, a workspace token (Railway has no read-only one), and `OGM_COSTS_RAILWAY_WORKSPACE_ID` |
+| Railway | nothing, so the line keeps "No reading": Railway has no read-only token, and one that reads the bill can also change things | none; leave `OGM_COSTS_RAILWAY_TOKEN` and `OGM_COSTS_RAILWAY_WORKSPACE_ID` empty |
 | Image generation | the calls booked in `OGM_FAL_LEDGER` this month at list price, an estimate | none |
-| Cloudflare R2 and Workers | billable usage of the period, without a plan's base fee | `OGM_COSTS_CLOUDFLARE_TOKEN` with Billing Read, and `OGM_ASSET_CDN_R2_ACCOUNT_ID`. Without the token: the R2 estimate of the hourly CDN report (`docs/ops/asset-cdn.md`) |
+| Cloudflare R2 and Workers | billable usage of the period, without a plan's base fee | `OGM_COSTS_CLOUDFLARE_TOKEN` with Billing Read, and `OGM_ASSET_CDN_R2_ACCOUNT_ID`. Without the token: the R2 estimate of the hourly CDN report (`docs/ops/asset-cdn.md`), with no Workers in it |
 | GitHub Actions | the month's Actions charges after included minutes | `OGM_COSTS_GITHUB_TOKEN` with organization Administration read (Plan read for a user account), and `OGM_COSTS_GITHUB_ACCOUNT` as `orgs/<organization>` or `users/<user>` |
 
 ### Limits and emergency stops
