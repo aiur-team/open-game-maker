@@ -175,7 +175,7 @@
           "live": "[aria-label='New game']"
         }
       },
-      "known": ["390x844 frame", "390x844 logo", "390x844 menu", "390x844 first-game", "390x844 new-game"]
+      "known": ["390x844 frame", "390x844 logo", "390x844 menu", "390x844 new-game"]
     },
     "game-page": {
       "source": "docs/design/ux-canvas/project/GamesOpen.dc.html",
