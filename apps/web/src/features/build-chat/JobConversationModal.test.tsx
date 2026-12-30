@@ -1,15 +1,12 @@
 import type { AiurComposer } from '@aiur/conversation';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { calls, jobModal, renderModal, state } from './JobConversationModal.test.fixture';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
 import { leaveWindow, useWindowMenu } from '../worker-builds/window-menu';
 import { useConversation } from './conversation';
-import { loadAllWindows } from '../../test/load-screens';
-
-beforeAll(loadAllWindows);
+import '../../test/all-windows';
 
 describe('JobConversationModal', () => {
   it('stays closed until a job is opened', () => {

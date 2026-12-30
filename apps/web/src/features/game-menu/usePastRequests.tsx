@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { GlassTaskCard, type GlassTaskListRow } from '../../components/glass';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { useAnsweredReviews, type AnsweredCommand, type AnsweredScope } from '../worker-builds/useAnsweredReviews';
-import { buildAnswerRows } from '../worker-builds/ReviewInboxAnswers';
+import { buildAnswerRows } from '../worker-builds/answer-rows';
 import { OpenPastRequest, TicketConversation } from '../../app/windows';
 import type { ConversationTarget } from '../worker-builds/review-conversation-target';
 import { commandConversation } from '../worker-builds/review-conversation-target';
 import { commandReviewKey } from '../worker-builds/review-row-key';
 import { roundAsks } from '../worker-builds/ticket-rounds';
 import { choiceLabel, ledgerChoice, pairLedgerAnswers } from '../worker-builds/decision-choice';
-import { commandCardDraft, commandCardItems } from '../worker-builds/command-card-adapter';
+import { commandCardDraft, optionFacts, orderedOptions } from '../worker-builds/command-card-facts';
 import { reviewOutcome } from '../worker-builds/review-card-model';
 import type { CommandReviewEntry } from '@ogm/contracts';
 import type { Round } from '../../routes/review/RoundReviews';
@@ -162,7 +162,7 @@ function pastRequest({ saved, session, choice }: PastAnswer) {
     ) : (
       <GlassReviewOutcome verdict={verdict} />
     );
-  const items = session && commandCardItems(session.command);
+  const items = session && orderedOptions(session.command).map(optionFacts);
   const chosen = items?.find((item) => item.id === (session?.review?.optionId ?? session?.review?.likes[0]));
   return { badge, items, image: chosen?.image ?? items?.find((item) => item.image)?.image };
 }

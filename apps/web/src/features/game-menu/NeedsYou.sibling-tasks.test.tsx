@@ -1,16 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { TaskItem } from '@ogm/contracts/browser';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { useTaskReviewHistory } from '../worker-builds/useTaskReviewHistory';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { NeedsYou } from './NeedsYou';
 import { reviewCards } from './model';
 import { taskCardMatches, taskFeedRows } from './taskFeedRows';
-import { loadAllWindows } from '../../test/load-screens';
-
-beforeAll(loadAllWindows);
+import '../../test/all-windows';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', async (original) => ({

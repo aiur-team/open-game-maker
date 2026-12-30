@@ -1,11 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { useWindowMenu } from '../worker-builds/window-menu';
 import { NeedsYou } from './NeedsYou';
-import { loadAllWindows } from '../../test/load-screens';
-
-beforeAll(loadAllWindows);
+import '../../test/all-windows';
 
 vi.mock('../worker-builds/ReviewInbox', () => ({
   ReviewInbox: ({ commands }: { commands: CreatorCommand[] }) => (

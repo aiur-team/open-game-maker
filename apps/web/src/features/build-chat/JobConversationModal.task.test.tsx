@@ -1,13 +1,10 @@
 import type { AiurComposer } from '@aiur/conversation';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeAll, expect, it, vi } from 'vitest';
-
+import { expect, it, vi } from 'vitest';
 import { calls, jobModal, renderModal, state } from './JobConversationModal.test.fixture';
 import { openTask, useConversation } from './conversation';
-import { loadAllWindows } from '../../test/load-screens';
-
-beforeAll(loadAllWindows);
+import '../../test/all-windows';
 
 // A finished build has no worker to answer, but its task does: the message goes to the task's own conversation.
 it('sends a finished task’s message to the task when private chat is off', async () => {

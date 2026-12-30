@@ -4,14 +4,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MergePlan } from '@ogm/contracts/browser';
-
 import { versionsRoutes } from '../../../routes/game/versions/route';
 import { rawControls } from '../../../test/library-controls';
 import { loadScreens } from '../../../test/load-screens';
 import { useDock } from '../../build-chat/dock';
-import { loadAllWindows } from '../../../test/load-screens';
-
-beforeAll(loadAllWindows);
+import '../../../test/all-windows';
 
 const session = vi.hoisted(() => ({ user: 'owner' }));
 const editor = vi.hoisted(() => ({

@@ -22,8 +22,8 @@ import type { ToolGame, ToolName } from './GameTools';
 import { VersionsTool, type VersionsHead } from './VersionsTool';
 import { PreviewsTool } from './PreviewRows';
 import { accessPath, gameAccessKey, useAccess, type AccessUser as User } from './game-access';
-import './access-tool.css';
 import './menu-family.css';
+import './access-tool.css';
 
 const ACCESS = [
   { value: 'hide', label: 'Hide' },

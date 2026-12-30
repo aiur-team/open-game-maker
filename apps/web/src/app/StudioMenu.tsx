@@ -34,12 +34,13 @@ import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs
 import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import { useCreatorCommands } from '../features/commands-inbox/commands';
+/* Before ChatBar: this order is the order of their styles. */
+import { BuildPanel, DecisionDeck, ExecutorThread, QuestionSession, useMenuWindowsAhead } from './menu-windows';
 import { ChatBar } from '../features/chat-bar/ChatBar';
 import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
-  useThreadStore,
   useThreadAccess,
   useThreadPolling,
   useUnreadReplies,
@@ -50,7 +51,6 @@ import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
 import { useAdminMe } from '../routes/admin/api';
 import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
-import { picturesThere } from '../routes/games/pictures-there';
 import type { GameSummary } from '../routes/games/types';
 import { playerExtras, useGameMenu, useMenuOnArrival } from './GameMenu';
 import { LibraryMenu, type LibraryMenuRows } from './LibraryMenu';
@@ -59,7 +59,6 @@ import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
-import { BuildPanel, DecisionDeck, ExecutorThread, loadWindows, QuestionSession } from './menu-windows';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
@@ -135,17 +134,7 @@ export function StudioMenu() {
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
   const canCreate = reviewPrincipal !== undefined;
-  // The menu's windows come after the list's pictures, or with the menu when that is opened first.
-  useEffect(() => {
-    if (!canCreate) return;
-    const fetchAhead = () => void loadWindows().catch(() => {});
-    if (open) fetchAhead();
-    else void picturesThere.then(fetchAhead);
-  }, [open, canCreate]);
-  const threadOpen = useThreadStore((state) => state.open);
-  // Kept from its first opening on: it holds the files of a message that is not sent yet.
-  const [threadKept, setThreadKept] = useState(threadOpen);
-  if (threadOpen && !threadKept) setThreadKept(true);
+  useMenuWindowsAhead(open, canCreate);
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);
@@ -897,7 +886,7 @@ export function StudioMenu() {
       {canCreate && threadAccess && creatorId && !noChatBar && dockView === 'collapsed' && !open && !deck && !questions
         ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
         : null}
-      {threadKept && canCreate && threadAccess && creatorId ? (
+      {canCreate && threadAccess && creatorId ? (
         <ExecutorThread
           creatorId={creatorId}
           title={(gameId && gameTitles.get(gameId)) || 'Executor'}

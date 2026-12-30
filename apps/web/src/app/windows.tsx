@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 
 import { GlassTaskLoading } from '../components/glass';
@@ -36,11 +36,17 @@ const inList = <RequestLoading />;
 export const inPanel = <p className="mf-note">Loading…</p>;
 const inChat = <p role="status">Loading build conversation…</p>;
 
-export const ReviewInbox = lazyScreen(script, 'ReviewInbox', overPage);
 export const TicketConversation = lazyScreen(script, 'TicketConversation', overPage);
 export const OpenPastRequest = lazyScreen(script, 'OpenPastRequest', inList);
-export const RequestInbox = lazyScreen(script, 'ReviewInbox', inList);
 export const GameTool = lazyScreen(script, 'GameTool', inPanel);
 export const Chat = lazyScreen(script, 'Chat', inChat);
 export const GameConversation = lazyScreen(script, 'GameConversation', inChat);
 export const JobChat = lazyScreen(script, 'JobChat', inChat);
+
+const InboxOverPage = lazyScreen(script, 'ReviewInbox', overPage);
+const InboxInList = lazyScreen(script, 'ReviewInbox', inList);
+/** A request opens in the list; a report, and the editor menu's requests, over the page. */
+export function ReviewInbox(props: ComponentProps<typeof InboxOverPage>) {
+  return props.inline ? <InboxInList {...props} /> : <InboxOverPage {...props} />;
+}
+ReviewInbox.load = () => Promise.all([InboxInList.load(), InboxOverPage.load()]).then(() => {});

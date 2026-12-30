@@ -1,55 +1,24 @@
 import type { CommandReview } from '@ogm/contracts';
-import { withoutLinks, mediaKindOf } from '../commands-inbox/review';
 import { PlayableCard } from '../commands-inbox/playable';
 import '../commands-inbox/review-deck.css';
 import { MediaMeta } from './MediaMeta';
 import { commandSource, type ReviewCommand } from './review-command';
 import { commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
-import { letter, type ReviewCardDraft, type ReviewCardItem } from './review-card-model';
-import type { SentReview } from './useAnsweredReviews';
+import { optionFacts, orderedOptions } from './command-card-facts';
+import type { ReviewCardDraft, ReviewCardItem } from './review-card-model';
 
 export function commandCardItems(command: ReviewCommand): ReviewCardItem[] {
   const options = command.options;
   const rows = matrixRows(options);
-  const ordered = rows
-    ? rows.flatMap((row) => row.cells.map((cell) => options.find((option) => option.id === cell.optionId)!))
-    : options;
-  return ordered.map((option, index) => {
-    const media = option.media;
-    const kind = media ? mediaKindOf(media) : undefined;
-    return {
-      id: option.id,
-      label: withoutLinks(option.label) || `Option ${letter(index)}`,
-      image: kind === 'image' ? media?.url : media?.poster,
-      video: kind === 'video' ? media?.url : undefined,
-      audio: option.audio?.url ?? (kind === 'audio' ? media?.url : undefined),
-      audioClips: option.audioClips?.map((clip) => clip.url),
-      playable: option.playable ? (
-        <PlayableCard gameId={commandSource(command)} card={option} options={options} />
-      ) : undefined,
-      original: isOriginal(option),
-      group: rows ? (option.layout?.row ?? option.label) : undefined,
-      detail: option.meta ? <MediaMeta meta={option.meta} /> : undefined,
-    };
-  });
-}
-
-export function commandCardDraft(answer: SentReview): ReviewCardDraft {
-  const votes = answer.votes ?? {
-    ...Object.fromEntries(answer.likes.map((id) => [id, 'up' as const])),
-    ...Object.fromEntries(
-      answer.dislikes.map(({ option_id, reason }) => [
-        option_id,
-        reason?.startsWith('Needs changes') ? ('changes' as const) : ('down' as const),
-      ]),
-    ),
-  };
-  const notes = {
-    ...Object.fromEntries((answer.liked_notes ?? []).map(({ option_id, reason }) => [option_id, reason])),
-    ...Object.fromEntries(answer.dislikes.flatMap(({ option_id, reason }) => (reason ? [[option_id, reason]] : []))),
-  };
-  return { votes, notes, note: answer.notes ?? '', again: answer.reReview ?? false };
+  return orderedOptions(command).map((option, index) => ({
+    ...optionFacts(option, index),
+    playable: option.playable ? (
+      <PlayableCard gameId={commandSource(command)} card={option} options={options} />
+    ) : undefined,
+    group: rows ? (option.layout?.row ?? option.label) : undefined,
+    detail: option.meta ? <MediaMeta meta={option.meta} /> : undefined,
+  }));
 }
 
 /** The current answer transport supports likes/dislikes and a round-level change request.
