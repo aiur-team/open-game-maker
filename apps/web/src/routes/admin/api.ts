@@ -38,6 +38,7 @@ export const adminKeys = {
   users: () => ['admin', 'users'] as const,
   settings: () => ['admin', 'settings'] as const,
   budget: () => ['admin', 'budget'] as const,
+  costs: () => ['admin', 'costs'] as const,
   gameplay: () => ['admin', 'gameplay'] as const,
   assets: () => ['admin', 'assets'] as const,
   games: () => ['admin', 'games'] as const,
