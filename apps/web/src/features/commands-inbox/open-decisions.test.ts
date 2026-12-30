@@ -41,6 +41,7 @@ it('names a decision by its game, ticket and canonical id, never by an alias or 
         revision: 1,
         open: true,
         createdMs: Date.parse(command.opened_at),
+        blocking: false,
       },
     ],
   });

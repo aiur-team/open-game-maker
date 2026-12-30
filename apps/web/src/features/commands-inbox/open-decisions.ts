@@ -15,11 +15,12 @@ type Inbox = Exclude<ReturnType<typeof inbox>, 'denied'>;
  */
 const objectOf = ({ ticket, decision_id }: CreatorCommand) => JSON.stringify([ticket, decision_id]);
 
-/** One game's decisions for the package. */
+/** One game's decisions for the package. Whether one blocks is handed on only from a page that is complete. */
 export function gameCases(gameId: string, { commands, unavailable }: Page): CasePage {
+  // The answer says that some game could not be read, not which: then none counts as complete.
+  const complete = unavailable !== true;
   return {
-    // The answer says that some game could not be read, not which: then none counts as complete.
-    complete: unavailable !== true,
+    complete,
     items: commands
       .filter((command) => command.game_id === gameId)
       .map((command) => {
@@ -31,6 +32,7 @@ export function gameCases(gameId: string, { commands, unavailable }: Page): Case
           revision: command.version,
           open: true,
           createdMs: Number.isFinite(createdMs) ? createdMs : null,
+          ...(complete ? { blocking: command.blocking } : {}),
         };
       }),
   };
@@ -68,7 +70,7 @@ export function openDecisions(
     const listed = new Set(
       rows.map(({ link }) => key(link.project, link.object, link.revision)).filter((row) => !replaced.has(row)),
     );
-    // The API's order stays, blocking first: the package knows only the age. Each row is taken once.
+    // The API's order stays, blocking first. The package can do that too, but not for a partial page. Each row once.
     const shown = commands.filter((command) => listed.delete(key(command.game_id, objectOf(command), command.version)));
     const decision = (command: CreatorCommand) => JSON.stringify([command.game_id, objectOf(command)]);
     const kept = new Map(shown.map((command) => [decision(command), command.version]));
