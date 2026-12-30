@@ -10,6 +10,7 @@ import {
 import { startDictationSystemServer } from '../../../packages/voice-client/e2e/dictation-system-server';
 
 import { completeNameSetup, signIn, test, type System } from './support/auth-system';
+import { openGamesMenu } from './support/capture-phone';
 import { launchArgs } from './support/gpu';
 import { bridgeOrigin } from './support/visibility';
 
@@ -32,8 +33,7 @@ async function openChat(page: Page, system: System) {
   system.seedChat();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Menu', exact: true }).tap();
-  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  await openGamesMenu(page);
   await page.getByRole('button', { name: 'Activity', exact: true }).tap();
   await page
     .getByRole('list', { name: 'Build progress' })

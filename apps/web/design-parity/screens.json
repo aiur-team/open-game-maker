@@ -420,7 +420,7 @@
           "live": "[aria-label='New game']"
         }
       },
-      "known": ["390x844 frame", "390x844 logo", "390x844 menu", "390x844 first-game", "390x844 new-game"]
+      "known": ["390x844 frame", "390x844 logo", "390x844 menu", "390x844 new-game"]
     },
     "game-page": {
       "source": "docs/design/ux-canvas/project/GamesOpen.dc.html",
@@ -500,9 +500,7 @@
         "390x844 plays",
         "390x844 description",
         "390x844 tags",
-        "390x844 play",
-        "390x844 edit",
-        "390x844 settings"
+        "390x844 edit"
       ]
     },
     "game-page-landscape": {
@@ -575,7 +573,6 @@
         "844x390 plays",
         "844x390 description",
         "844x390 tags",
-        "844x390 play",
         "844x390 edit",
         "844x390 settings"
       ]
