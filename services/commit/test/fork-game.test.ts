@@ -150,21 +150,6 @@ describe('forking each kind of game', () => {
     expect(textAt(instance, 'games/original/package.json')).toBe(manifest({ left: '^1.0.0' }));
   });
 
-  it('hands over what the original had saved in its editor at the copied release', async () => {
-    const preset = '{ "label": "Calm" }\n';
-    const setup = await world({
-      files: {
-        'games/original/title.txt': 'Original',
-        'games/original/editor/presets/p1.json': preset,
-        'games/original/editor/notes.txt': 'not a save',
-      },
-    });
-    await commitFiles(setup.instance, { 'games/original/editor/presets/p2.json': preset });
-    const saves = [{ path: 'editor/presets/p1.json', content: preset }];
-    expect(await executeOperation(setup.op, setup.context)).toMatchObject({ ok: true, saves });
-    expect(textAt(setup.instance, 'games/my-fork/editor/presets/p1.json')).toBe(preset);
-  });
-
   it('marks the commit that changes the shared lockfile, so a retried fork finds it', async () => {
     const { instance, context, op } = await world({
       files: { 'pnpm-lock.yaml': lockfile, 'games/original/package.json': manifest({ left: '^1.0.0' }) },
@@ -223,4 +208,19 @@ describe('forking each kind of game', () => {
     });
     expect(instance.calls.filter(({ route }) => !route.startsWith('GET '))).toEqual([]);
   });
+});
+
+it('hands over what the original had saved in its editor at the copied release', async () => {
+  const preset = '{ "label": "Calm" }\n';
+  const setup = await world({
+    files: {
+      'games/original/title.txt': 'Original',
+      'games/original/editor/presets/p1.json': preset,
+      'games/original/editor/notes.txt': 'not a save',
+    },
+  });
+  await commitFiles(setup.instance, { 'games/original/editor/presets/p2.json': preset });
+  const saves = [{ path: 'editor/presets/p1.json', content: preset }];
+  expect(await executeOperation(setup.op, setup.context)).toMatchObject({ ok: true, saves });
+  expect(textAt(setup.instance, 'games/my-fork/editor/presets/p1.json')).toBe(preset);
 });

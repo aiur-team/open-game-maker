@@ -1,9 +1,5 @@
-import { mkdir, realpath, rmdir, symlink, unlink } from 'node:fs/promises';
-import { dirname } from 'node:path';
-
 import { gameFolder, type Build } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { buildDir } from '@ogm/games-host/layout';
 import type { Actor } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
 
@@ -15,6 +11,7 @@ import { ensureMainBranch, stableId } from '../design/store.js';
 import { findGame, findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import type { ReleaseRuntime } from '../releases/service.js';
+import { aliasArtifact } from './alias-artifact.js';
 import { buildResponse } from './build-response.js';
 import { copySource } from './copy-source.js';
 import { ForkError, requireRelease } from './fork-source.js';
@@ -36,27 +33,6 @@ export type ForkResult = {
   build: Build;
   release: null;
 };
-
-async function aliasArtifact(
-  gamesRoot: string,
-  sourceArtifactPath: string,
-  gameId: string,
-  buildId: string,
-): Promise<() => Promise<void>> {
-  const source = await realpath(sourceArtifactPath);
-  const target = buildDir(gamesRoot, gameId, buildId);
-  const gameDirectory = dirname(target);
-  await mkdir(gameDirectory, { recursive: true });
-  await symlink(source, target, 'dir');
-  return async () => {
-    await unlink(target).catch((error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    });
-    await rmdir(gameDirectory).catch((error: unknown) => {
-      if (!['ENOENT', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-    });
-  };
-}
 
 export async function forkGame(
   deps: AppDeps,
