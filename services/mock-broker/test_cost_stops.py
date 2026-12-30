@@ -1,6 +1,7 @@
 """The broker refuses what an admin has paused (core #3721) before anything is sent."""
 
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -16,7 +17,7 @@ class PausedByAnAdmin(base.HandleRequest):
 
     def setUp(self):
         super().setUp()
-        patched = mock.patch.object(mb, 'COST_STOPS', str(STOPS))
+        patched = mock.patch.dict(os.environ, {'OGM_COST_STOPS_FILE': str(STOPS)})
         patched.start()
         self.addCleanup(patched.stop)
 

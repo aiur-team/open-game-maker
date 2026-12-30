@@ -40,17 +40,9 @@ BAKEOFF_CAP = int(os.environ.get('MOCK_BAKEOFF_DAILY_CAP', '40'))
 BAKEOFF_PER_TICKET = int(os.environ.get('MOCK_BAKEOFF_PER_TICKET', '4'))  # per workspace (ticket) per UTC day; Kevin 2026-12-15: masters only
 NO_BAKEOFF = re.compile(r'(?<![a-z])(sheets?|frames?|variants?|strips?|anim\w*|walk\w*|cycles?)(?![a-z])')  # id or out path
 BAKEOFF_LOCK = threading.Lock(); BAKEOFF_PENDING = {}  # in-flight bake-offs per workspace, so parallel requests can't overrun a cap
-COST_STOPS = os.environ.get('OGM_COST_STOPS_FILE') or os.path.join(HOME, '.local/share/ogm/cost-stops.json')
 CAP = int(os.environ.get('MOCK_DAILY_CAP', '400'))  # images are free through Codex now; 80 stalled seven creative tickets (2026-11-21)
 LOGO_MAX_AGE_SECONDS = 20 * 60
 FREE = {'CC0-1.0', 'CC-BY-4.0', 'MIT'}
-
-def not_stopped(provider):
-    """Refuse while an admin has paused this provider on Admin > Resources (core #3721). A file that cannot be read refuses too."""
-    try: stopped = json.load(open(COST_STOPS))['stopped']
-    except FileNotFoundError: return  # nothing was ever paused
-    except (OSError, ValueError, KeyError, TypeError): stopped = [provider]
-    if provider in stopped: raise RuntimeError('paused by an admin (%s); try again once it is back on' % provider)
 
 def log(m):
     open(LOG, 'a').write(datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ ') + m + '\n')
@@ -227,6 +219,8 @@ def _load(name, path):  # by path: the unit runs python3 -I, which leaves this d
     spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), path))
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
+
+def not_stopped(provider): _load('ogm_cost_stops', 'cost_stops.py').not_stopped(provider)  # core #3721
 
 def _provenance():  # receipts in the shared asset-provenance shape (core #3218)
     return _load('ogm_mock_provenance', 'provenance.py')
