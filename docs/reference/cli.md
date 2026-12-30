@@ -72,7 +72,8 @@ gm new submit <plan.json> [--choices <choices.json>] [--json]
 After `gm login`, it hands in the plan that an agent agreed with its owner. The plan is `scope.agreed.v1` and the choices are
 `scope.choices.v1`, the same as in New Game ([examples](../../skills/gm-new-game/references/hand-in.md)). The app then makes
 the game as it does for any other: it decides the quota, the name, the rights and the repository, and files the request and
-one ticket for each ticket of the plan. The command writes the draft's `session_id` into the plan file. To revise the plan,
+one ticket for each ticket of the plan. A plan holds up to 200 of them, and one may also wait for a ticket outside the plan
+(`#12`, `owner/name#12`). The command writes the draft's `session_id` into the plan file. To revise the plan,
 edit that file, add one to `revision` and run the command again; it needs no choices then. Running it again unchanged goes
 on where a lost connection stopped it.
 

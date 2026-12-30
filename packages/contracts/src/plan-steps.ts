@@ -1,7 +1,7 @@
 /**
  * How many steps one plan can hold. Contracts, API, `gm` and the hand-in page (`gm-new-game/references/hand-in.md`)
- * all use this number. GitHub takes about 500 new issues and links from one account in an hour, so a plan of this size
- * with its waits is still filed in one go.
+ * all use this number. Filing writes one issue for each step and one link for each wait, and GitHub slows an account down
+ * after some hundreds of writes in an hour; a filing that it stops goes on later from where it was.
  */
 export const MAX_PLAN_STEPS = 200;
 
