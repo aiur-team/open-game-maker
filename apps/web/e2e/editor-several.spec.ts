@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, openArena } from './support/editor-arena';
+import { arenaGame, card, cell, creator, middle, openArena, pointAt } from './support/editor-arena';
 
 /* Issue 4451: Select pressed twice adds each thing that is tapped, in a running SDK game. */
 
@@ -17,8 +17,7 @@ test('taps add things one by one, and Delete takes them out as one step', async 
   for (const [index, spot] of spots.entries()) {
     await hand.down(await middle(card(page, 'Goblin Brute')));
     if (touch) await expect(page.locator('.ev .overlay .held')).toBeVisible();
-    const { x, y } = await cell(page, ...spot);
-    await hand.move({ x, y: touch ? y + 39 : y });
+    await hand.move(pointAt(await cell(page, ...spot), touch));
     await hand.up();
     await expect.poll(placed).toBe(index + 1);
   }

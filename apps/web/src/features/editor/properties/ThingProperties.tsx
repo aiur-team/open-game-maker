@@ -8,7 +8,7 @@ import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { Action } from './Action';
 import { OneOrAll, useOneOrAll } from './OneOrAll';
 import { hasInput } from '../settings/control-inputs';
-import { keepInputKeys } from '../settings/keys';
+import { listKeys } from '../settings/keys';
 import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
 import { useEditorShell } from '../shell';
@@ -22,8 +22,9 @@ const idsOf = (things: readonly PlacedThing[]) => things.map(({ id }) => id);
 const NO_FIELDS: readonly EditorField[] = [];
 
 /**
- * A placed thing, with the same rows and actions on every canvas (prototypes/ui/editor-properties). A row is missing
- * only where the game cannot do it. A locked thing stays where it is and as large as it is.
+ * A placed thing, with the same rows and actions on every canvas, in the order of V2PlaceEdit.dc.html. What that board
+ * does not draw (prototypes/ui/editor-properties) ends the list. A row is missing only where the game cannot do it. A
+ * locked thing stays where it is and as large as it is.
  */
 export function ThingProperties({ things, thing }: { things: CanvasThings; thing: PlacedThing }) {
   const { editor, openProperties, size } = useEditorShell();
@@ -36,12 +37,12 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
   /* Other rows for the other choice, so a value that still rests is saved for the things it was made for. */
   const whom = isAll ? 'all' : 'one';
   const entity = things.map ? undefined : editor.session.doc.entities[id];
-  return (
-    <div className="set" onKeyDown={keepInputKeys}>
+  const remove = { disabled: fixed, onClick: () => things.remove([id]) };
+  const rows = (
+    <>
       {things.error ? <p role="alert">{things.error}</p> : null}
       <OneOrAll {...oneOrAll} />
       <div className="fixed" data-locked={locked || undefined}>
-        {isAll ? null : <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />}
         {isAll ? null : typeof facing === 'number' ? (
           <SliderRow
             {...{ things, thing, among, disabled: fixed }}
@@ -77,35 +78,65 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
       </div>
       <Fields key={`fields ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {entity ? <Settings key={`settings ${whom}`} entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
+      {isAll ? null : (
+        <div className="fixed" data-locked={locked || undefined}>
+          <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />
+        </div>
+      )}
+    </>
+  );
+  const rest = (
+    <>
       <Tags key={`tags ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {isAll ? null : (
-        <>
-          <ButtonRow>
-            <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
-              Copy
-            </Action>
-            <Action
-              icon={locked ? 'unlock' : 'lock'}
-              aria-pressed={locked}
-              disabled={disabled}
-              onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
-            >
-              {locked ? 'Unlock' : 'Lock'}
-            </Action>
-            <Action icon="trash" disabled={fixed} onClick={() => things.remove([id])}>
+        <ButtonRow>
+          <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
+            Copy
+          </Action>
+          <Action
+            icon={locked ? 'unlock' : 'lock'}
+            aria-pressed={locked}
+            disabled={disabled}
+            onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
+          >
+            {locked ? 'Unlock' : 'Lock'}
+          </Action>
+          {size === 'desktop' ? (
+            <Action icon="trash" {...remove}>
               Delete
             </Action>
-          </ButtonRow>
-          {size === 'desktop' ? null : (
-            <ButtonRow>
-              <PanelButton tone="go" onClick={() => openProperties(undefined)}>
-                Done
-              </PanelButton>
-            </ButtonRow>
-          )}
-        </>
+          ) : null}
+        </ButtonRow>
       )}
-    </div>
+    </>
+  );
+  /* The computer's boards have no Done: the cards stay beside the thing. */
+  if (size === 'desktop')
+    return (
+      <div className="set" onKeyDown={listKeys}>
+        {rows}
+        {rest}
+      </div>
+    );
+  return (
+    <>
+      <div className="set" onKeyDown={listKeys}>
+        {rows}
+        {isAll ? null : (
+          <ButtonRow>
+            <PanelButton tone="ghost" {...remove}>
+              Delete
+            </PanelButton>
+            <PanelButton tone="go" onClick={() => openProperties(undefined)}>
+              Done
+            </PanelButton>
+          </ButtonRow>
+        )}
+      </div>
+      <div className="set beyond" onKeyDown={listKeys}>
+        {rest}
+      </div>
+    </>
   );
 }
 

@@ -113,7 +113,7 @@ export function SettingsList({
       {set}
       {grid}
       {hasActions || more ? (
-        <div className="set" onKeyDown={listKeys}>
+        <div className="set beyond" onKeyDown={listKeys}>
           <ButtonRow>
             {more}
             {hasActions ? <CompareButton compare={compare} /> : null}

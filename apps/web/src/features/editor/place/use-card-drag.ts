@@ -18,8 +18,8 @@ import type { PlaceTarget } from './target';
 const LONG_PRESS_MS = 450;
 /** A press that moves this far is a drag, or a finger's scroll. */
 const DRAG_PX = 6;
-/** Half the held thing (V2PlaceDrag). The spot it is for is at the middle of its top edge. */
-const HELD_HALF = 39;
+/** From the spot a held thing is for to the middle of that thing (V2PlaceDrag), which is where a finger is. */
+const HELD = { x: 19, y: 40 };
 
 /** Follows one pointer over the whole page, until it lets go or something takes it away. Returns how to stop. */
 function follow(
@@ -101,8 +101,8 @@ export function useCardDrag(target: PlaceTarget | undefined) {
     usePlacing.setState({ near: card });
 
     const carry = () => {
-      const aim = { x: at.x, y: mouse ? at.y : at.y - HELD_HALF };
-      usePlacing.setState({ held: { x: aim.x, y: aim.y + HELD_HALF }, aim });
+      const aim = mouse ? at : { x: at.x - HELD.x, y: at.y - HELD.y };
+      usePlacing.setState({ held: { x: aim.x + HELD.x, y: aim.y + HELD.y }, aim });
       return aim;
     };
     const lift = () => {

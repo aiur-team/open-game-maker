@@ -68,7 +68,7 @@ describe('a card on an open scene', () => {
     await wait(450);
     // The spot is above the finger, and here a little beside the middle of the cell.
     const [x, y] = middle(1, 2);
-    finger.move(x + 4, y + 39 + 3);
+    finger.move(x + 19 + 4, y + 40 + 3);
     await wait(50);
     const [wide, high] = [128, 64].map((size) => size * useOpenMap.getState().map!.view.scale) as [number, number];
     const mark = ghost()!;
@@ -76,7 +76,7 @@ describe('a card on an open scene', () => {
     expect(parseFloat(mark.style.top)).toBeCloseTo(y + high / 2 - 44);
     expect(parseFloat(mark.style.width)).toBeCloseTo(wide);
     expect(mark).not.toHaveAttribute('data-refused');
-    finger.up(x + 4, y + 39 + 3);
+    finger.up(x + 19 + 4, y + 40 + 3);
     await wait(50);
     expect(pieces()).toEqual(['floor 1,2']);
     expect(ghost()).toBeNull();
