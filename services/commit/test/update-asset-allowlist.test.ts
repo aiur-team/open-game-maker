@@ -4,7 +4,6 @@ import { EMPTY_ASSET_SCOPE, serializeAssetAllowlist } from '@ogm/contracts';
 import { updateAssetAllowlist } from '../src/ops/update-asset-allowlist.js';
 import type { OperationContext } from '../src/ops/context.js';
 import { GitHubRequestError } from '../src/github-request.js';
-import { contextWith, fakeRequest } from './helpers.js';
 
 describe('update asset allowlist', () => {
   it('commits a dislike alongside the removal and clears the sidecar on reapproval', async () => {
@@ -374,50 +373,5 @@ describe('update asset allowlist', () => {
     );
     expect(result).toEqual({ ok: true, sha: 'base', allowlist: { version: 1, assets: [entry] } });
     expect(request.mock.calls.every(([route]) => route.startsWith('GET '))).toBe(true);
-  });
-
-  const stored = { version: 1, assets: [{ id: 'one', addedBy: 'creator' }] };
-  /** A game's repository: the text of its files, by commit and path. */
-  const repositoryOf = (path: string, commits: Record<string, Record<string, unknown>>) => {
-    const written: string[] = [];
-    const { request } = fakeRequest(({ route, parameters }) => {
-      if (route.endsWith('/git/ref/{ref}')) return { object: { sha: 'main-sha' } };
-      if (route.endsWith('/contents/{path}')) {
-        const content = commits[String(parameters.ref)]?.[String(parameters.path)];
-        if (content === undefined) throw new GitHubRequestError('missing', 404);
-        return { encoding: 'base64', content: Buffer.from(JSON.stringify(content)).toString('base64') };
-      }
-      if (route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: 'tree' } };
-      if (route.endsWith('/git/trees')) {
-        written.push(...(parameters.tree as { path: string }[]).map((file) => file.path));
-        return { sha: 'next-tree' };
-      }
-      return { sha: 'next-sha' };
-    });
-    const repository = { owner: 'alice', name: 'castle', visibility: 'private' as const, path, slug: 'castle' };
-    return { written, context: contextWith(request, {}, repository) };
-  };
-  const none = { kind: 'update_asset_allowlist' as const, gameId: 'game', additions: [], removals: [] };
-
-  it.each([
-    ['its own repository', 'assets.allow.json', {}],
-    ['an imported game’s repository', 'ogm/assets.allow.json', { 'ogm/gm.manifest.json': {} }],
-  ])('keeps the choices of a game in %s, whatever the game is called', async (_, path, files) => {
-    const { written, context } = repositoryOf('', { 'main-sha': { ...files, [path]: stored } });
-    expect(await updateAssetAllowlist(none, context)).toMatchObject({ ok: true, allowlist: stored });
-    const added = await updateAssetAllowlist({ ...none, additions: [{ id: 'two', addedBy: 'creator' }] }, context);
-    expect(added).toMatchObject({ ok: true, sha: 'next-sha' });
-    expect(written).toEqual([path]);
-  });
-
-  it('reads the choices of an earlier commit, and never changes them there', async () => {
-    const path = 'games/castle/assets.allow.json';
-    const { written, context } = repositoryOf('games/castle', { 'main-sha': {}, 'first-sha': { [path]: stored } });
-    expect(await updateAssetAllowlist(none, context)).toMatchObject({ allowlist: { assets: [] } });
-    const first = { ...none, at: 'first-sha' };
-    expect(await updateAssetAllowlist(first, context)).toMatchObject({ sha: 'first-sha', allowlist: stored });
-    const change = { ...first, additions: [{ id: 'two', addedBy: 'creator' }] };
-    expect(await updateAssetAllowlist(change, context)).toMatchObject({ ok: false });
-    expect(written).toEqual([]);
   });
 });

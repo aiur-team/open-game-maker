@@ -10,6 +10,7 @@ import {
   type AssetScopePack,
   type ResolvedAssetScope,
 } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { CommandError, UsageError } from './command.js';
 import { gameDir, hasRootGame, workspaceRoot } from './outbox.js';

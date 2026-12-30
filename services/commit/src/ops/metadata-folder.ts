@@ -1,4 +1,4 @@
-import { gameSourcePath, ROOT_GAME_PATH } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, gameSourcePath, ROOT_GAME_PATH } from '@ogm/contracts';
 
 import { GitHubRequestError } from '../github-request.js';
 import type { GameRepository, GitHubRequest } from '../types.js';
@@ -18,4 +18,11 @@ export async function metadataFolder(request: GitHubRequest, repository: GameRep
     if (error instanceof GitHubRequestError && error.status === 404) return ROOT_GAME_PATH;
     throw error;
   }
+}
+
+/** In the order of `ASSET_CHOICE_FILES`. */
+export function assetChoicePaths(folder: string) {
+  const [allow, rules, dislikes, scope, decisions] = ASSET_CHOICE_FILES;
+  const at = (file: string) => gameSourcePath(folder, file);
+  return [at(allow), at(rules), at(dislikes), at(scope), at(decisions)] as const;
 }

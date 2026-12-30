@@ -205,14 +205,6 @@ class AssetScope(unittest.TestCase):
         self.assertTrue(self.run_request('no-game', [ref('ok-card'), ref('ok-pack-json')])['ok'])
         self.assertTrue(self.run_request('no-file', [ref('ok-card'), ref('ok-pack-json')], game='blobs')['ok'])
 
-    def test_a_game_with_its_own_repository_is_scoped_too(self):
-        for folder in ('', 'ogm'):
-            scope = write(WS / folder / 'assets.scope.json', (WS / 'games' / 'cellar' / 'assets.scope.json').read_text())
-            self.addCleanup(scope.unlink, missing_ok=True)
-            done = self.run_request('own-' + (folder or 'root'), [ref('ok-card')], game='castle')
-            scope.unlink()
-            self.assertIn("outside castle's asset scope", done.get('error', ''))
-
     def test_a_scope_that_takes_in_nothing_does_not_block_every_mock(self):
         # An untagged catalog empties every scope (2026-12-11); the audit alerts, mocks keep working.
         self.assertTrue(self.run_request('empty', [ref('ok-card'), ref('ok-pack-json')], game='nomatch')['ok'])

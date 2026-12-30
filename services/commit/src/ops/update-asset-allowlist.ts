@@ -8,7 +8,6 @@ import {
   assetDislikesForDecisions,
   changedSelectionDecisions,
   EMPTY_ASSET_SCOPE,
-  gameSourcePath,
   serializeAssetAllowlist,
   serializeAssetDecisions,
   serializeAssetScope,
@@ -24,7 +23,7 @@ import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
-import { metadataFolder } from './metadata-folder.js';
+import { assetChoicePaths, metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { storedCommit } from './stored-commit.js';
 
@@ -39,16 +38,10 @@ export async function updateAssetAllowlist(
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const base =
-      op.at === undefined
-        ? await mainHead(github.request, repository)
-        : (await storedCommit(context, github.request, op.gameId, repository, op.at)).sha;
+    const earlier = op.at && (await storedCommit(context, github.request, op.gameId, repository, op.at));
+    const base = earlier ? earlier.sha : await mainHead(github.request, repository);
     const folder = await metadataFolder(github.request, repository, base);
-    const path = gameSourcePath(folder, 'assets.allow.json');
-    const rulesPath = gameSourcePath(folder, 'assets.pack-rules.json');
-    const dislikesPath = gameSourcePath(folder, 'assets.dislikes.json');
-    const scopePath = gameSourcePath(folder, 'assets.scope.json');
-    const decisionsPath = gameSourcePath(folder, 'assets.decisions.json');
+    const [path, rulesPath, dislikesPath, scopePath, decisionsPath] = assetChoicePaths(folder);
     let current: AssetAllowlist = { version: 1, assets: [] };
     let rules: AssetPackRules = { version: 1, packs: [], excluded: [] };
     let hasRules = false;
