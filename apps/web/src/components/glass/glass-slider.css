@@ -146,11 +146,7 @@
   width: auto;
   height: var(--ogm-component-slider-track-height);
   border-radius: var(--ogm-component-bar-radius);
-  background: linear-gradient(
-    to right,
-    var(--ogm-role-go) 0 var(--ogm-slider-fill),
-    var(--ogm-component-progress-track) var(--ogm-slider-fill) 100%
-  );
+  background: var(--ogm-component-slider-track);
   content: '';
   translate: none;
 }

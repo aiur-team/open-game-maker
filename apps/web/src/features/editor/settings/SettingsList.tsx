@@ -9,7 +9,7 @@ import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
 import { filtered, filtersOf, grouped, type Filter } from './filter';
-import { goAcross, keepInputKeys } from './keys';
+import { goAcross, listKeys } from './keys';
 import { PresetRow } from './PresetRow';
 import { presetControls } from './presets';
 import { SettingRow } from './SettingRow';
@@ -78,7 +78,7 @@ export function SettingsList({
     </PanelButton>
   ) : null;
   const set = (
-    <div className="set" onKeyDown={keepInputKeys}>
+    <div className="set" onKeyDown={listKeys}>
       <ListProblems list={list} />
       {presetRow('top')}
       {look?.rows?.(list, compare)}
@@ -113,7 +113,7 @@ export function SettingsList({
       {set}
       {grid}
       {hasActions || more ? (
-        <div className="set" onKeyDown={keepInputKeys}>
+        <div className="set" onKeyDown={listKeys}>
           <ButtonRow>
             {more}
             {hasActions ? <CompareButton compare={compare} /> : null}

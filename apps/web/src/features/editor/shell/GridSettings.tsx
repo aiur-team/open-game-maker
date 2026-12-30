@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { GlassDevControl, GlassInput, GlassSwitch } from '../../../components/glass';
+import { listKeys } from '../settings/keys';
 import type { SnapPrefs } from '../SnapPrefs';
 
 /**
@@ -12,7 +13,7 @@ export function GridSettings({ snap, setSnap }: { snap: SnapPrefs; setSnap(snap:
   /* What is being typed: "0" on the way to "0.5" is no grid yet. */
   const [typed, setTyped] = useState<string>();
   return (
-    <div className="set grid-settings" role="group" aria-label="Grid">
+    <div className="set grid-settings" role="group" aria-label="Grid" onKeyDown={listKeys}>
       <GlassDevControl label="Snap">
         <GlassSwitch
           aria-label="Snap"

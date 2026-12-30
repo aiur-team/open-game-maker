@@ -127,7 +127,8 @@ function Track({ row, player, children }: { row: SoundRow; player: Player; child
           <GlassBoardButton
             className="ab-art"
             aria-label={`${playing ? 'Pause' : 'Play'} ${row.name}`}
-            aria-pressed={picked}
+            aria-pressed={playing}
+            data-picked={picked || undefined}
             onClick={() => player.toggle(row)}
           >
             {art}
