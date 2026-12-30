@@ -13,12 +13,13 @@ const MID_TOP_CLEARANCE = 74;
 /**
  * Lays the controls over the whole frame. A shell with a bar over the frame's bottom sets `--ogm-controls-bottom` to the
  * bar's reach above the safe area, and play's controls end above the bar. A menu's own buttons may stand right above the
- * bar (Blobs' Ready, #4261), so a menu's controls stay where play has them.
+ * bar (Blobs' Ready, #4261), so a menu's controls stay where play has them. A game that is told of the bar
+ * (`--game-cover-bottom`) lifts its buttons over it, and a menu's controls with them.
  */
 export function placeLayer(layer: HTMLElement, layout: string): void {
   Object.assign(layer.style, {
     position: 'absolute',
-    inset: layout === 'menu' ? '0' : '0 0 var(--ogm-controls-bottom, 0px)',
+    inset: `0 0 var(${layout === 'menu' ? '--game-cover-bottom' : '--ogm-controls-bottom'}, 0px)`,
     pointerEvents: 'none',
   });
 }
