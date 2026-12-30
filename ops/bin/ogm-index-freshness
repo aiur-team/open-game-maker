@@ -4,9 +4,11 @@
 # came back empty (#1433). This compares each index with the last main commit that touched its builder and rebuilds the
 # stale ones.
 #
-# usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]
+# usage: ogm-index-freshness <check|cards|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]
 #
 #   check    one line per outdated, missing, or incompatible index; exit 1 when any
+#   cards    reads every card with this checkout's code and names each one that the index build would refuse; no index is
+#            written. A few minutes, so an update runs it before its build; exit 1 when any is invalid
 #   rebuild  rebuilds the stale indexes in ogm-heavy.slice (one run at a time), then runs smoke; log ends
 #            `exit=<n> index-freshness`
 #   smoke    `gm maps search --maps camp` must return at least one map; exit 1 otherwise
@@ -18,7 +20,7 @@
 set -uo pipefail
 
 usage() {
-  printf 'usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]\n' >&2
+  printf 'usage: ogm-index-freshness <check|cards|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]\n' >&2
   exit 64
 }
 
@@ -32,7 +34,7 @@ while (($#)); do
       [[ $1 == --repo ]] && repo=$2 || root=$2
       shift 2
       ;;
-    check | rebuild | smoke)
+    check | cards | rebuild | smoke)
       [[ -z $action ]] || usage
       action=$1
       shift
@@ -109,7 +111,7 @@ run_heavy() {
   if [[ -n ${OGM_INDEX_RUN:-} ]]; then
     $OGM_INDEX_RUN "$@"
   else
-    systemd-run --user --wait --collect --quiet --slice=ogm-heavy.slice -p CPUQuota=300% -p OOMScoreAdjust=800 \
+    systemd-run --user --wait --collect --pipe --quiet --slice=ogm-heavy.slice -p CPUQuota=300% -p OOMScoreAdjust=800 \
       -p WorkingDirectory="$repo" --setenv=PATH="$PATH" --setenv=OGM_ASSETS_ROOT="$root" "$@"
   fi
 }
@@ -131,6 +133,10 @@ case $action in
     printf '%s\n' "$out"
     exit 1
     ;;
+  cards)
+    run_heavy pnpm --filter @ogm/asset-cards cards:check -- "$root"
+    exit $?
+    ;;
   smoke)
     smoke
     exit $?
@@ -143,6 +149,8 @@ case $action in
       exit 0
     fi
     rc=0
+    output=$(mktemp)
+    trap 'rm -f "$output"' EXIT
     mapfile -t lines < <(stale)
     declare -A due=()
     for line in "${lines[@]}"; do
@@ -154,7 +162,11 @@ case $action in
     for step in catalog cards maps; do
       [[ -n ${due[$step]:-} ]] || continue
       printf '%s rebuild %s\n' "$(date -u +%FT%TZ)" "$step"
-      rebuild_step "$step" || { printf 'rebuild %s FAILED\n' "$step"; rc=1; }
+      if ! rebuild_step "$step" >"$output" 2>&1; then
+        printf 'rebuild %s FAILED; its last lines:\n' "$step"
+        tail -n 20 "$output" | sed 's/^/  /'
+        rc=1
+      fi
     done
     smoke || rc=1
     printf 'exit=%s index-freshness\n' "$rc"
