@@ -23,7 +23,7 @@
 .ulist .u .t{font-size:16px}
 /* Flat cards: "remove all grey background gradients from all cards across the app" (creator, 2026-12-18, #3385). */
 .rim .grp .row,.ulist{background:var(--card-fill)}
-.gc-body{flex:1;min-height:0;padding:4px 14px 16px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;scrollbar-width:none}
+.gc-body{flex:1;margin-bottom:1px;min-height:0;padding:4px 14px 16px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;scrollbar-width:none}
 .gc-body>*{flex:none}
 /* The Edit row and the controller designer (#3402). Creator, 2026-12-21: "add new key value in the card above, label
    "Edit:" with value a select drop down with the names of all games"; "append each individual button/stick to a list so
@@ -31,8 +31,8 @@
    "once a controller layout is saved, name it the game name, like we see Goblin Cellar here". The + stands under the
    canvas, as in the built one he approved. Sizes and colours are controller-designer.css's. */
 .src,.zone,.ct,.pl{box-sizing:border-box}
-.src{position:relative;flex:1;display:flex;border:1px solid var(--rule);border-radius:16px;background:rgba(15,14,22,.45)}
-.src select{flex:1;height:50px;padding:0 40px 0 16px;border:0;border-radius:inherit;background:transparent;color:var(--ink);font:600 16px var(--body);appearance:none}
+.src{position:relative;flex:1 1 176px;min-width:0;display:flex;border:1px solid var(--rule);border-radius:16px;background:rgba(15,14,22,.45)}
+.src select{flex:1;min-width:0;height:50px;padding:0 40px 0 16px;border:0;border-radius:inherit;background:transparent;color:var(--ink);font:600 16px var(--body);appearance:none}
 .src::before{content:'';position:absolute;right:18px;top:50%;box-sizing:content-box;width:8px;height:8px;border-right:2px solid rgba(242,234,214,.82);border-bottom:2px solid rgba(242,234,214,.82);transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .dsg{display:flex;flex-direction:column;gap:12px}
 .stage{align-self:center;display:flex;flex-direction:column;gap:8px;width:min(100%,calc(56svh*390/844))}

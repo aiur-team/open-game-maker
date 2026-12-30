@@ -1099,20 +1099,7 @@
           "live": ".platform-pause-dialog .mf-toggles > :last-child"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 menu-panel",
-        "390x844 music",
-        "390x844 effects",
-        "390x844 mute",
-        "390x844 haptics",
-        "844x390 frame",
-        "844x390 menu-panel",
-        "844x390 music",
-        "844x390 effects",
-        "844x390 mute",
-        "844x390 haptics"
-      ],
+      "known": ["390x844 music", "844x390 music"],
       "page": "play-sound-dark"
     },
     "play-menu-accessibility": {
@@ -1150,16 +1137,7 @@
           "live": ".platform-pause-dialog h2"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 menu-panel",
-        "390x844 back",
-        "390x844 title",
-        "844x390 frame",
-        "844x390 menu-panel",
-        "844x390 back",
-        "844x390 title"
-      ],
+      "known": ["390x844 back", "844x390 back"],
       "page": "play-accessibility-dark"
     },
     "play-menu-controls": {
@@ -1213,23 +1191,12 @@
           "design": ".grp > .row:nth-child(2)",
           "live": ".game-controls-sheet .grp > .row:nth-child(2)"
         },
-        "edit": {
-          "design": ".grp > .row:nth-child(3)",
-          "live": ".game-controls-sheet .grp > .row:nth-child(3)"
-        },
         "designer": {
           "design": ".cv",
           "live": ".game-controls-sheet .ogm-design-canvas"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 menu-panel",
-        "390x844 back",
-        "390x844 close",
-        "390x844 on-screen",
-        "390x844 buttons"
-      ]
+      "known": ["390x844 back", "390x844 close"]
     },
     "playing": {
       "source": "docs/design/ux-canvas/project/PlayView.dc.html",

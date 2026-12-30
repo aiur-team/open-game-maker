@@ -108,8 +108,8 @@ function grow(m) {
   m.style.top = Math.max(10, Math.min(Math.round((innerHeight - S.rootH) / 2), innerHeight - 10 - m.offsetHeight)) + 'px';
   const mark = () => m.classList.toggle('scrolled', body.scrollTop > 0);
   body.addEventListener('scroll', mark);
-  if (tail) body.scrollTop += Math.max(0, tail.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom);
-  mark();
+  const show = () => { if (tail) body.scrollTop += tail.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom; mark(); };
+  show(); document.fonts?.ready.then(show);
 }
 /* The door and the pencil of PauseMenu.dc.html, whose first page this is: Play and Leave side by side (the approved
    picture of 2026-12-22, #3774: "this is the menu i expect on esc or menu button click"), and Edit filled yellow. */

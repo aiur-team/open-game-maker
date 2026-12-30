@@ -101,6 +101,11 @@ export const PLAY_FIXTURES: Record<string, AppFixture> = {
       await page.getByRole('slider', { name: 'Music' }).fill('70', timeout);
       await page.getByRole('slider', { name: 'Game effects' }).fill('85', timeout);
       await rest(page);
+      /* On a short screen the sliders come into view once they have opened, and the name's fade a frame later. */
+      await page.locator('.mf-sound.is-on').evaluate(async (sound) => {
+        await Promise.all(sound.getAnimations().map((opening) => opening.finished));
+        for (const _frame of [1, 2, 3]) await new Promise(requestAnimationFrame);
+      });
     },
   },
   'play-menu-accessibility': {
