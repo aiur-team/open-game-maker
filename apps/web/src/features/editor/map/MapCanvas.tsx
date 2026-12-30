@@ -141,7 +141,7 @@ export function MapCanvas({
   const gesture = useRef<Gesture>(undefined);
   const pieces = pack.draw(doc);
   const fit = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
-  useMapOnPage(canvas, pack, { view, fit }, { pieces, pick: (point) => pick(point, pack.cellAt(doc, point)).pick });
+  useMapOnPage(canvas, pack, { doc, view, fit }, { pieces, pick: (at) => pick(at, pack.cellAt(doc, at)).pick });
 
   useEffect(() => {
     const cache = createModelPreviewCache(

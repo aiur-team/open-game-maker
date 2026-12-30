@@ -626,7 +626,7 @@
   }
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
-    grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);
+    grid-template-columns: var(--asset-browser-rail, 234px) minmax(0, 1fr);
     grid-template-rows: 44px minmax(0, 1fr);
   }
   .asset-browser-results:has(.asset-browser-audio-rail) > .asset-browser-column {

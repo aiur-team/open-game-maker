@@ -183,14 +183,22 @@ const way = [
   ['monsters', 'Monsters'],
 ] as const;
 const steps = way.map(([id, label]) => ({ id, label }));
-const approved = ({ path }: { path: string[] }) => {
-  const next = way[path.length];
-  return level(
-    steps.slice(0, path.length),
-    next ? [category(next[0], next[1], monsters.length, 2)] : [],
-    next ? [] : monsters,
-  );
-};
+type Browse = { path: string[]; packs?: string[] };
+const browsing =
+  (all: typeof monsters) =>
+  ({ path, packs }: Browse) => {
+    const assets = all.filter(({ pack }) => !packs?.length || packs.includes(pack.id));
+    const next = way[path.length];
+    if (!next) return level(steps, [], assets);
+    const beside = next[0] === 'monsters' ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
+    const categories = beside.map((label) =>
+      category(label === next[1] ? next[0] : label.toLowerCase(), label, assets.length, 2),
+    );
+    return level(steps.slice(0, path.length), categories);
+  };
+const approved = browsing(monsters);
+/** The board of the sheet writes the packs' names out. */
+const namedMonsters = monsters.map((one) => ({ ...one, pack: { ...one.pack, title: `SSI ${one.pack.title}` } }));
 const catalogue = {
   ...base,
   '/api/catalog/taxonomy/thumbnails': { version: 1, thumbnails: {} },
@@ -200,6 +208,69 @@ const allowing = {
   ...edited('dusk', 'Dusk Helm', 'ea050f349c381e13fd18f91eef34fe1c'),
   '/api/v1/games/dusk/assets/allowlist': { assets: monsters.map(({ id }) => ({ id })) },
   '/api/v1/games/dusk/assets/taxonomy': { version: 1, scope: 'allowed', nodes: [] },
+};
+
+/** AssetScopeSheet.dc.html: each artist with the pictures of its packs, as whole models, pixels or covers. */
+type Look = 'specimen' | 'sheet' | 'thumb';
+const artists: [id: string, packs: number, look: Look, pictures: string[]][] = [
+  ['kenney', 264, 'specimen', ['056aaed7ecce762762715d9cde576db7']],
+  ['kenney', 264, 'sheet', ['5efdca6a4f71c7235f89eb6fa1acfc34']],
+  ['kenney', 264, 'specimen', ['508785edc3be132961103aec12175f86', '105dd5d9bdcceea15c3382ef641e6171']],
+  [
+    'kaykit',
+    25,
+    'specimen',
+    [
+      '7bf7f1b74ce8842e594ea7e98e34007a',
+      '848cc03906c7bf0bc6552def5bdccfa4',
+      '3242c71b419da62c6972dc0b54b900fc',
+      '07db931e4896880ebafcd7e04c7823ff',
+    ],
+  ],
+  ['smallscaleint', 31, 'thumb', ['4397239b4a70c07cea6dc50c5900adb2']],
+  [
+    'smallscaleint',
+    31,
+    'sheet',
+    ['d5643adb720286764f0cf965c93dcf50', '83296f40399346c5587b3705a5334e89', 'd0f826e4d89e90535a9cd4d849db1a1c'],
+  ],
+  ['quaternius', 8, 'thumb', ['0333ae1784bf9eda4605a2ddf38e5666', 'c7d33d7df3f724e59bd28c2f6d104ed6']],
+  ['leartes', 33, 'thumb', ['454c91a250217c9a32bfc53dac08dbd2']],
+  ['hivemind', 9, 'thumb', ['b4f20a7ca5c118862f33c497635a3ede']],
+  ['chierit', 2, 'sheet', ['809544ab3918ea74706c715480763b72']],
+  ['abstraction', 11, 'thumb', ['8421bc750aea9f6c1b0c1d3c83da2593']],
+];
+const chosen = { artists: ['kenney'], styles: ['kenney-lowpoly-3d'], packs: [], subpacks: [] };
+const scope = {
+  scope: { version: 1, include: chosen, exclude: { artists: [], styles: [], packs: [], subpacks: [] } },
+  resolved: { packs: [], subpacks: [] },
+  artists: [...new Map(artists.map(([id, packs]) => [id, { id, label: id, packs, assets: packs }])).values()],
+  styles: [],
+  packs: artists.flatMap(([artist, , look, pictures]) =>
+    pictures.map((picture) => ({
+      id: picture,
+      title: artist,
+      artist,
+      styles: [],
+      subpacks: [],
+      assets: 1,
+      previews: { [look]: art(picture) },
+    })),
+  ),
+};
+const toMonsters = async (page: Page) => {
+  for (const [, label] of way)
+    await page
+      .locator('.allowlist-screen')
+      .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
+      .last()
+      .click(timeout);
+  await showing('Warrior')(page);
+};
+const allowed = {
+  ...catalogue,
+  ...allowing,
+  '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
 };
 
 /** The resources, the assets and an imported game's source. */
@@ -239,19 +310,24 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
   'allowed-assets': {
     head: '.allowlist-screen h1',
     post: { '/api/catalog/browser': approved },
+    get: allowed,
+    arrive: toMonsters,
+  },
+  /* The sheet opens at its address; behind it, the board's page is at the monsters. */
+  'asset-scope': {
+    head: '.scope-sheet .ogm-glass-segmented',
+    post: { '/api/catalog/browser': browsing(namedMonsters) },
     get: {
-      ...catalogue,
-      ...allowing,
-      '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
+      ...allowed,
+      '/api/catalog/packs': { packs: namedMonsters.map(({ pack }) => pack) },
+      '/api/v1/games/dusk/assets/scope': scope,
     },
     async arrive(page) {
-      for (const [, label] of way)
-        await page
-          .locator('.allowlist-screen')
-          .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
-          .last()
-          .click(timeout);
-      await showing('Warrior')(page);
+      await page.getByRole('button', { name: /^Kenney/u }).waitFor(timeout);
+      await page.keyboard.press('Escape');
+      await toMonsters(page);
+      await page.getByRole('button', { name: 'Asset scope' }).click(timeout);
+      await showing('Kenney')(page);
     },
   },
   source: {

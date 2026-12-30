@@ -208,12 +208,12 @@
   width: 360px;
 }
 /*
- * A picked thing's settings scroll, so that a row of cards and the start of the next stay in view above them. 276px is
- * that much and the header. On a low screen the settings still get half the panel.
+ * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 377px
+ * is that much and the header. On a low screen the settings still get about half the panel.
  */
 .ev .rp .sect {
   flex: none;
-  max-height: max(var(--panel-height) / 2, var(--panel-height) - 276px);
+  max-height: max(var(--panel-height) * 0.48, var(--panel-height) - 377px);
   border-top: 1px solid var(--rule);
   margin: 4px 0 -12px;
   padding-top: 6px;
