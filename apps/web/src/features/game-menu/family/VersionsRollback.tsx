@@ -4,28 +4,22 @@ import type { Release } from '@ogm/contracts/browser';
 
 import { GlassButton } from '../../../components/glass';
 import { ApiError } from '../../../lib/api/client';
-import { VersioningDialog } from '../versions/VersioningDialog';
-import { refreshReleaseData, rollbackRelease, useRollbackPreview } from './api';
-import { releaseErrorMessage } from './rules';
+import { refreshReleaseData, rollbackRelease, useRollbackPreview } from '../../../routes/game/releases/api';
+import { releaseErrorMessage } from '../../../routes/game/releases/rules';
+import { VersionIcon } from './VersionIcon';
+import { useStepHead, type StepProps } from './versions-step';
 
 /** Longer than a double press: the answer can appear right where "Roll back" was pressed. */
 const DOUBLE_PRESS_MS = 600;
 
-export function RollbackDialog({
-  gameId,
-  release,
-  onRolledBack,
-  onClose,
-}: {
-  gameId: string;
-  release: Release;
-  onRolledBack(): void;
-  onClose(): void;
-}) {
+/** docs/design/ux-canvas/project/VersionsRollback.dc.html */
+export function VersionsRollback({ release, ...step }: StepProps & { release: Release }) {
+  const { gameId, onDone } = step;
   const preview = useRollbackPreview(gameId, release.id);
   const [justOpened, setJustOpened] = useState(true);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
+  useStepHead(step, `Back to v${release.version}`, busy);
 
   useEffect(() => {
     const timer = setTimeout(() => setJustOpened(false), DOUBLE_PRESS_MS);
@@ -33,12 +27,11 @@ export function RollbackDialog({
   }, []);
 
   const confirm = async () => {
-    if (preview.data === undefined) return;
     setBusy(true);
     setWriteError(undefined);
     try {
       await rollbackRelease(gameId, release.id);
-      onRolledBack();
+      onDone();
     } catch (error) {
       const message = releaseErrorMessage(error, 'Rollback failed');
       if (error instanceof ApiError && error.status === 409) {
@@ -51,30 +44,34 @@ export function RollbackDialog({
     }
   };
 
-  const count = preview.data?.affectedSaves;
+  const saves = preview.data?.affectedSaves;
   const error = writeError ?? (preview.isError ? releaseErrorMessage(preview.error, 'Preview unavailable') : undefined);
   return (
-    <VersioningDialog title={`Restore ${release.version}?`} busy={busy} error={error} onClose={onClose}>
-      {preview.isPending ? <p>Checking saves…</p> : null}
-      {preview.data && count === null ? <p>Save impact could not be counted.</p> : null}
-      {count ? (
-        <p>
-          {count} {count === 1 ? 'save' : 'saves'} will stop loading until you publish again.
+    <div className="mf-versions-step">
+      {preview.isPending ? <p className="mf-versions-lead">Checking saves…</p> : null}
+      {saves === null ? <p className="mf-versions-lead">Save impact could not be counted.</p> : null}
+      {saves ? (
+        <p className="mf-versions-lead">
+          {saves === 1 ? '1 save stops' : `${saves} saves stop`} loading until you publish again.
         </p>
       ) : null}
-      <div className="versioning-dialog-actions">
-        <GlassButton disabled={busy} onClick={onClose}>
-          Cancel
-        </GlassButton>
+      {error ? (
+        <p className="versioning-dialog-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="mf-version-acts">
         <GlassButton
+          material="canvas"
           tone="go"
-          size="lg"
+          block
           disabled={preview.data === undefined || justOpened || busy}
           onClick={() => void confirm()}
         >
-          {busy ? 'Rolling back…' : `Roll back to ${release.version}`}
+          <VersionIcon name="rollback" />
+          {busy ? 'Rolling back…' : 'Roll back'}
         </GlassButton>
       </div>
-    </VersioningDialog>
+    </div>
   );
 }

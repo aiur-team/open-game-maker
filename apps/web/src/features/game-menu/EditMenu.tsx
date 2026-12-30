@@ -9,12 +9,13 @@ import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-comman
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
-import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
+import { GameTool, GameToolTiles, type ToolGame } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { MenuActions } from './family/MenuActions';
 import { AccountMenuRows, MENU_LOOKS, MenuRow } from './family/MenuRow';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
+import { menuTools, useMenuView } from './family/useMenuView';
 import type { ReviewCard } from './model';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
 import './game-menu.css';
@@ -106,7 +107,7 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState<'more' | ToolName>();
+  const { view, setView, setHead, leaveView, panel } = useMenuView(title);
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
   const reviewCount = cards.length + decisions.length + sessions.length;
@@ -120,10 +121,7 @@ export function EditMenu({
   );
   const gameId = gamePath ? decodeURIComponent(gamePath.slice(3)) : undefined;
   const toolGame = gameId && canCreate ? (game ?? { id: gameId, ownerId: '' }) : undefined;
-  const tools: ToolName[] = ['activity', 'versions', 'forks'];
-  if (toolGame?.canManageAccess) tools.push('access');
-  if (toolGame?.canEdit !== false) tools.push('assets');
-  if (switches.length) tools.push('settings');
+  const tools = menuTools(toolGame, switches.length > 0);
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
@@ -134,14 +132,14 @@ export function EditMenu({
     setView(undefined);
     setSoundOpen(false);
     setReview(undefined);
-  }, [open, view]);
+  }, [open, view, setView]);
   const escape = (event: KeyboardEvent<HTMLDivElement>) => {
     // A dialog portalled out of the menu handles its own keys.
     if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape' && view && !sheet) {
       // Back one level; otherwise the studio menu's own Escape closes it.
       event.preventDefault();
-      setView(undefined);
+      leaveView();
     }
   };
   return (
@@ -158,8 +156,8 @@ export function EditMenu({
     >
       <MenuPanel
         label="Menu"
-        title={view ? (view === 'more' ? 'More' : toolLabel(view)) : title}
-        onBack={view && !sheet ? () => setView(undefined) : undefined}
+        {...panel}
+        onBack={view && !sheet ? leaveView : undefined}
         bare={Boolean(sheet)}
         wide
         modal={false}
@@ -243,6 +241,7 @@ export function EditMenu({
             game={toolGame}
             onNavigate={onClose}
             onBack={() => setView(undefined)}
+            onHead={setHead}
             settings={
               <div className="mf-rows">
                 {switches.map((action) => (

@@ -1,110 +1,27 @@
-.merge-body {
-  display: grid;
-  gap: 20px;
-}
-
-.merge-summary,
-.merge-actions,
-.merge-values,
-.merge-choices,
-.merge-conflict-progress,
-.merge-conflict-progress > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.merge-conflict-progress {
-  justify-content: space-between;
-}
-
-.merge-conflict,
-.merge-code-conflict,
-.merge-preview-result {
-  padding: clamp(18px, 3vw, 30px);
-}
-
-.merge-conflict > header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.merge-conflict h2,
-.merge-conflict p,
-.merge-preview-result h2 {
-  margin-block: 0 8px;
-}
-
-.merge-conflict h2,
-.merge-preview-result h2,
-.merge-frame-preview h3 {
-  font-family: var(--display);
-}
-
-.merge-conflict code {
-  overflow-wrap: anywhere;
-  color: var(--muted);
-}
-
-.merge-values {
-  margin-block: 16px;
-}
-
-.merge-side-by-side {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.merge-frame-preview {
-  min-width: 0;
-  padding: 10px;
-  border: 2px solid var(--ink);
-  border-radius: var(--r);
-  background: var(--paper);
-}
-
+/* A running game that only shows, inside a 4:3 picture or across the window. */
 .merge-frame {
-  min-height: 220px;
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: calc(var(--r) - 4px);
+  place-items: center;
   background: var(--night);
+  pointer-events: none;
 }
-
-.merge-frame iframe {
+.merge-frame-game {
+  position: absolute;
+  inset: 0;
+}
+.merge-frame-game[hidden] {
+  display: none;
+}
+.merge-frame-game iframe {
   width: 100%;
   height: 100%;
   border: 0;
 }
-
-.merge-choices {
-  margin-top: 16px;
-}
-
-.merge-actions {
-  position: sticky;
-  bottom: max(8px, var(--safe-b));
-  justify-content: flex-end;
-  padding: 10px;
-}
-
-@media (max-width: 600px) {
-  .merge-side-by-side {
-    grid-template-columns: 1fr;
-  }
-
-  .merge-frame {
-    min-height: 180px;
-  }
-
-  .merge-actions {
-    position: static;
-  }
-
-  .merge-actions button,
-  .merge-choices > * {
-    width: 100%;
-  }
+.merge-frame-failed {
+  padding: 8px;
+  color: var(--text-muted);
 }

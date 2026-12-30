@@ -884,18 +884,6 @@
     "lines": 788,
     "spans": {}
   },
-  "apps/web/src/routes/game/merge/MergeScreen.test.tsx": {
-    "lines": 272,
-    "spans": {
-      "function describe('MergeScreen')": 127
-    }
-  },
-  "apps/web/src/routes/game/merge/MergeScreen.tsx": {
-    "lines": 357,
-    "spans": {
-      "component MergeScreen": 295
-    }
-  },
   "apps/web/src/routes/game/usePlatformSaves.ts": {
     "lines": 280,
     "spans": {

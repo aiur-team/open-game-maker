@@ -1,3 +1,8 @@
-import { VersionsScreen } from './VersionsScreen';
+import { MergeAddress, ReleasesAddress, VersionsPage } from './VersionsPage';
 
-export const versionsRoute = { path: 'versions', element: <VersionsScreen /> };
+/** One window for versions, releases and merges. The last two keep their old addresses. */
+export const versionsRoutes = [
+  { path: 'versions', element: <VersionsPage /> },
+  { path: 'releases', element: <ReleasesAddress /> },
+  { path: 'merge/:planId?', element: <MergeAddress /> },
+];
