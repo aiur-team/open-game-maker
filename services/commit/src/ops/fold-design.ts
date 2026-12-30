@@ -8,6 +8,7 @@ import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
 import { gameOnMain } from './game-on-main.js';
+import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { storedCommit } from './stored-commit.js';
 
@@ -96,7 +97,10 @@ export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: Op
         commit_sha: base,
       });
       const tree = await createTreeFromFiles(github.request, repository, files, parent.data.tree.sha);
-      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, [base]);
+      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, [
+        base,
+        ...(await mergedCommits(github.request, repository, base, op.merged)),
+      ]);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         ...repository,
         repo: repository.name,

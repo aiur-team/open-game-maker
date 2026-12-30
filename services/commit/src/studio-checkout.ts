@@ -11,8 +11,8 @@ export type StudioCheckouts = (gameId: string, place: Place) => Promise<StudioCh
 const SAFE = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.symlinks=false', '-c', 'gc.auto=0'];
 
 /**
- * Keeps `main` of games in a repository of their own checked out in the studio, where the editor reads their files. The
- * instance's shared repository has its own checkout.
+ * Keeps `main` of games in a repository of their own checked out in the studio, beside the commits of their versions. The
+ * editor reads their files there. The instance's shared repository has its own checkout.
  */
 export function studioCheckouts(options: {
   dataDirectory: string;
@@ -27,8 +27,8 @@ export function studioCheckouts(options: {
     const path = join(directory, gameId);
     const token = await options.token(place.owner);
     const fetchMain = async (at: string) => {
-      const refs = '+refs/heads/main:refs/remotes/origin/main';
-      await git(at, token, [...SAFE, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', url(place), refs]);
+      const refs = ['main', 'branch/*'].map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`);
+      await git(at, token, [...SAFE, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', url(place), ...refs]);
       const commit = await git(at, token, ['rev-parse', '--verify', 'refs/remotes/origin/main^{commit}']);
       const head = await git(at, token, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => undefined);
       if (head !== commit) await git(at, token, [...SAFE, 'checkout', '--quiet', '--force', '--detach', commit]);

@@ -83,7 +83,11 @@ export function gitRepository(directory: string): GitRepository {
     const text = (name: string) => String(data[name]);
     switch (route.replace('/repos/{owner}/{repo}/', '')) {
       case 'GET git/ref/{ref}':
-        return { object: { sha: git(['rev-parse', `refs/${text('ref')}`]), type: 'commit' } };
+        try {
+          return { object: { sha: git(['rev-parse', '--verify', `refs/${text('ref')}`]), type: 'commit' } };
+        } catch {
+          return missing('Not Found');
+        }
       case 'GET git/commits/{commit_sha}': {
         const sha = text('commit_sha');
         if (!has(sha, 'commit')) return missing('No commit found');

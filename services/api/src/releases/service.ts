@@ -209,7 +209,11 @@ async function prepareSnapshot(
     eq(schema.overrideSnapshots.sha256, folded.sha256),
   );
   const prior = deps.db
-    .select({ foldSha: schema.overrideSnapshots.foldSha, sha256: schema.overrideSnapshots.sha256 })
+    .select({
+      foldSha: schema.overrideSnapshots.foldSha,
+      sha256: schema.overrideSnapshots.sha256,
+      headRev: schema.overrideSnapshots.headRev,
+    })
     .from(schema.overrideSnapshots)
     .where(
       and(
@@ -258,11 +262,13 @@ async function prepareSnapshot(
   const needsReset = empty && prior?.foldSha != null && prior.foldSha !== build.gitSha;
   if (saved.isThere(snapshot.foldSha)) return snapshot;
   if (empty && !needsReset) return savedAs(deps, snapshot, build.gitSha);
+  const merged = mergedVersions(deps.sqlite, build.branchId, prior?.headRev ?? 0, workingSet.headRev);
   const result = await runtime.commit.execute({
     kind: 'fold_design',
     gameId: build.gameId,
     base: saved.after(prior?.foldSha),
     files: folded.files,
+    ...(merged.length ? { merged } : {}),
   });
   if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
   return savedAs(deps, snapshot, result.sha);

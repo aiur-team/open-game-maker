@@ -15,6 +15,7 @@ import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
+const VersionRef = z.string().regex(/^branch\/[A-Za-z0-9_-]{1,64}$/u);
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
 const Slug = z
   .string()
@@ -101,6 +102,21 @@ export const CommitOp = z.discriminatedUnion('kind', [
       removed: z.array(EditorSavePath),
     })
     .strict(),
+  // Makes a version's branch hold this design. The branch is made with the first design that differs from `from`.
+  z
+    .object({
+      kind: z.literal('save_version'),
+      gameId: Identifier,
+      branch: VersionRef,
+      // The commit the version's build is from. One that the branch lacks is merged into it.
+      from: Sha,
+      // The commit this service last put there. Anything else on the branch came from outside and stays.
+      head: Sha.optional(),
+      design: z.string(),
+      // Where the versions stand whose changes went into this one.
+      merged: z.array(Sha).max(50).optional(),
+    })
+    .strict(),
   /*
    * Adds library lock entries, and their CREDITS.md lines, for catalogue assets the editor picker set (#2341). The
    * service refuses any id the game's allowlist does not hold and any entry whose rights are not clean.
@@ -145,6 +161,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
           })
           .strict(),
       ),
+      // Where the versions stand whose changes are in it, so that git knows them as merged.
+      merged: z.array(Sha).max(50).optional(),
       // The executor-approved promotion path: only a promotion may also write `packages/`.
       promotion: z.boolean().optional(),
     })
@@ -238,8 +256,16 @@ export const CommitResult = z.discriminatedUnion('ok', [
       saves: z.array(EditorSaveFile).optional(),
     })
     .strict(),
+  // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
-  z.object({ ok: z.literal(false), verdict: BoundaryVerdict, moved: MainMovedSchema.optional() }).strict(),
+  z
+    .object({
+      ok: z.literal(false),
+      verdict: BoundaryVerdict,
+      moved: MainMovedSchema.optional(),
+      outside: z.literal(true).optional(),
+    })
+    .strict(),
 ]);
 
 export type CommitResult = z.infer<typeof CommitResult>;

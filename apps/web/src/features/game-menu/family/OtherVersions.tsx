@@ -63,6 +63,8 @@ export function OtherVersions(props: OtherVersionsProps) {
   );
 }
 
+const CHANGED_OUTSIDE = { tone: 'wait', label: 'Changed on GitHub' } as const;
+
 function BranchRow({
   branch,
   gamePath,
@@ -77,8 +79,9 @@ function BranchRow({
   onArchive,
   onNavigate,
 }: OtherVersionsProps & { branch: VersionBranch }) {
-  const { id, name, status, version, createdAt, latestBuildId } = branch;
+  const { id, name, status, version, createdAt, latestBuildId, changedOutside } = branch;
   const active = status === 'active';
+  const outside = active && changedOutside;
   const build = builds?.find((candidate) => candidate.id === latestBuildId);
   const at = `${gamePath}?v=${encodeURIComponent(id)}`;
   const action = (icon: string, label: string, onClick: () => void, disabled = false) => (
@@ -91,12 +94,18 @@ function BranchRow({
     <VersionRow
       name={name}
       detail={createdAt ? versionDay(createdAt) : undefined}
-      status={active ? undefined : { tone: 'wait', label: status }}
+      status={outside ? CHANGED_OUTSIDE : active ? undefined : { tone: 'wait', label: status }}
       play={active && latestBuildId ? `${at}&mode=play` : undefined}
       open={open === id}
       onToggle={() => onToggle(id)}
       onNavigate={onNavigate}
     >
+      {outside && rights.canEdit ? (
+        <p className="mf-note">
+          Someone changed this version on GitHub. Your changes are safe here, but no longer go there. To have them there
+          too, make a new version from here.
+        </p>
+      ) : null}
       {active && rights.canPublish && mainId ? (
         <div className="mf-version-acts">
           <GlassButton

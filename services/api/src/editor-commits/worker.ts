@@ -1,34 +1,24 @@
-import type { CommitResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
-import { HttpCommitClient, type CommitClient } from '../releases/commit-client.js';
+import { HttpCommitClient } from '../releases/commit-client.js';
 import { filesOf } from './files.js';
+import { pauses, reasonOf, TOO_LONG_MS, type CommitOptions } from './retry.js';
+import { versionCommitter } from './versions.js';
 import type { WaitingSave } from './waiting.js';
 
 const { games, uncommittedSaves } = schema;
-
-const TOO_LONG_MS = 60 * 60_000;
-const LONGEST_PAUSE_MS = 5 * 60_000;
-const FIRST_PAUSE_MS = 10_000;
-
-type Options = { commit: CommitClient; now?: () => number; tell?: (text: string) => Promise<boolean> };
-
-const reasonOf = (result: CommitResult): string | undefined =>
-  result.ok
-    ? undefined
-    : result.verdict.reasons.map(({ path, detail }) => (path ? `${path}: ${detail}` : detail)).join('; ');
 
 /**
  * Commits what was saved in the editor to each game's repository (#4912). The save itself never waits for it: what
  * can't be committed is tried again until it can, and after an hour the operator is told, once.
  */
-export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Options) {
+export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOptions) {
   const { db } = deps;
   const { commit, now = Date.now, tell = (text) => noteAttention(deps, text) } = options;
-  const pauses = new Map<string, { until: number; ms: number }>();
+  const paused = pauses(now);
 
   /** Why it couldn't be committed; undefined when it was. */
   async function commitSaves(gameId: string, saves: readonly WaitingSave[]): Promise<string | undefined> {
@@ -88,16 +78,14 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Opti
       .where(and(isNotNull(games.githubRepo), isNotNull(games.githubPath)))
       .all();
     for (const gameId of new Set(waiting.map(({ save }) => save.gameId))) {
-      const pause = pauses.get(gameId);
-      if (pause && pause.until > now()) continue;
+      if (paused.holds(gameId)) continue;
       const saves = waiting.map(({ save }) => save).filter((save) => save.gameId === gameId);
       const reason = await commitSaves(gameId, saves);
       if (reason === undefined) {
-        pauses.delete(gameId);
+        paused.worked(gameId);
         continue;
       }
-      const ms = Math.min(pause ? pause.ms * 2 : FIRST_PAUSE_MS, LONGEST_PAUSE_MS);
-      pauses.set(gameId, { until: now() + ms, ms });
+      paused.failed(gameId);
       deps.log({ event: 'editor_commit_failed', gameId, reason });
       await tellIfLate(gameId, reason);
     }
@@ -106,16 +94,17 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Opti
 
 export function startEditorCommits(deps: AppDeps): () => void {
   const { commitInternalUrl, commitServiceToken } = deps.config;
-  const commitWaiting = editorCommitter(deps, { commit: new HttpCommitClient(commitInternalUrl, commitServiceToken) });
+  const commit = new HttpCommitClient(commitInternalUrl, commitServiceToken);
+  const rounds = [editorCommitter(deps, { commit }), versionCommitter(deps, { commit })];
+  const failed = (error: unknown) => deps.log({ event: 'editor_commit_error', reason: (error as Error).message });
   let busy = false;
   const timer = setInterval(() => {
     if (busy) return;
     busy = true;
-    commitWaiting()
-      .catch((error: unknown) => deps.log({ event: 'editor_commit_error', reason: (error as Error).message }))
-      .finally(() => {
-        busy = false;
-      });
+    void (async () => {
+      for (const round of rounds) await round().catch(failed);
+      busy = false;
+    })();
   }, 5_000);
   timer.unref();
   return () => clearInterval(timer);

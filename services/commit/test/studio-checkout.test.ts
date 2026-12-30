@@ -68,6 +68,18 @@ it('keeps the main of a game checked out, with the commits its builds were made 
   expect(readFileSync(join(path, '.git', 'config'), 'utf8')).not.toContain('secret-token');
 });
 
+it('has the commits of the versions too, and leaves them out of the files', async () => {
+  const { work, push, checkouts } = world();
+  push('one');
+  git(work, 'checkout', '-qb', 'branch/b_1');
+  writeFileSync(join(work, 'title.txt'), 'a version');
+  git(work, 'commit', '-qam', 'version');
+  git(work, 'push', '-q', join(root, 'copy.git'), 'branch/b_1');
+  const { path } = await checkouts('g_copy', place);
+  expect(readFileSync(join(path, 'title.txt'), 'utf8')).toBe('one');
+  expect(git(path, 'show', `${git(work, 'rev-parse', 'HEAD')}:title.txt`)).toBe('a version');
+});
+
 it('runs nothing of the game and follows no link out of it', async () => {
   const { work, push, checkouts } = world();
   symlinkSync('/etc/hostname', join(work, 'link'));

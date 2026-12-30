@@ -78,9 +78,13 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     if (selected !== 'main' && !branch) throw new HttpError(404, 'scenery_source_unavailable');
     try {
       return await read(branch?.name === 'main' ? undefined : branch?.gitRef).catch((error: unknown) => {
-        if (branch?.forkGitSha && noSuchCommit(error))
+        if (!branch || !noSuchCommit(error)) throw error;
+        /* The checkout of a shared repository may lack the commits of a version. */
+        const started = (failure: unknown) => {
+          if (!branch.forkGitSha || !noSuchCommit(failure)) throw failure;
           return atStoredCommit(c.get('deps'), target.game, branch.forkGitSha, read);
-        throw error;
+        };
+        return branch.gitSha ? read(branch.gitSha).catch(started) : started(error);
       });
     } catch {
       throw new HttpError(404, 'scenery_source_unavailable');
