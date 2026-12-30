@@ -26,15 +26,11 @@
   scroll-margin-top: var(--bar);
 }
 
-/* Game card */
-.games-screen .game-tile {
+/* Game card; the opened cover keeps its shadow, over the details (GamesOpen.dc.html:37-38). */
+.games-screen :is(.game-tile, .games-spotlight-media) {
   overflow: hidden;
   border-radius: var(--r-lg);
   background: var(--ogm-component-cover-fill);
-}
-
-/* The opened cover keeps the card's shadow, over its details (GamesOpen.dc.html:37-38). */
-.games-screen :is(.game-tile, .games-spotlight-media) {
   box-shadow:
     0 0 0 0.5px var(--control-outline),
     var(--games-card-shadow);
@@ -175,15 +171,7 @@
     calc((100vw - 2 * var(--pad)) * 9 / 16),
     calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek))
   );
-  overflow: hidden;
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  background: var(--ogm-component-cover-fill);
-}
-
-/* The opened game's logo leaves the top-right corner to the X. */
-.games-screen .games-spotlight-media .game-logo {
-  left: 14%;
-  width: 72%;
 }
 
 .games-screen .games-close {

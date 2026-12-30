@@ -30,6 +30,12 @@
   stroke-width: 2.4;
 }
 
+/* The opened cover's logo leaves the top-right corner to the X (:48). */
+.games-screen .games-spotlight-media .game-cover .game-logo {
+  left: 14%;
+  width: 72%;
+}
+
 /* The action row (GamesOpen.dc.html:76-81): Play and Edit take half each of what the round cog leaves. */
 .games-screen .games-spotlight-actions {
   position: relative;
