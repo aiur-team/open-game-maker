@@ -72,8 +72,17 @@ export const MergePlanSchema = z.looseObject({
   sourceGameId: GameIdSchema.optional(),
   /** The commit of an offer that is merged in git, with the scenes, presets, fights, assets and code in it (#4912). */
   offeredCommit: OfferTake.shape.sha.optional(),
-  /** The commit that brings an offer's files into Main with the version that took it, and the commit of Main that has it. */
-  carries: z.strictObject({ sha: OfferTake.shape.sha, onMain: OfferTake.shape.sha.optional() }).optional(),
+  /** The commit that brings an offer's files into Main with the version that took it. */
+  carries: z
+    .strictObject({
+      sha: OfferTake.shape.sha,
+      /** The commit of Main that has it. */
+      onMain: OfferTake.shape.sha.optional(),
+      /** It has code or assets, which reach players only with a build of them; `built` once there was one. */
+      rebuild: z.literal(true).optional(),
+      built: z.literal(true).optional(),
+    })
+    .optional(),
   targetBranchId: StableIdSchema,
   baseRev: RevisionSchema,
   auto: z.array(patchSchema),

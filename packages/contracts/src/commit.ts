@@ -319,9 +319,9 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ design: z.string(), saved: z.array(SavedClash) })
         .strict()
         .optional(),
-      // What a `land_offer` with `check` would bring into Main, and which of it changed there too.
+      // What a `land_offer` with `check` would bring into Main, which of it changed there too, and whether it takes a build.
       landing: z
-        .object({ saved: z.array(SavedClash), saves: z.array(OfferedSave) })
+        .object({ saved: z.array(SavedClash), saves: z.array(OfferedSave), rebuild: z.boolean() })
         .strict()
         .optional(),
     })

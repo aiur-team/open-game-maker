@@ -6,6 +6,7 @@ import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import type { MergedFiles } from './merge-files.js';
 import { mergedCommits } from './merged-commits.js';
+import { isSavedBesideDesign } from './metadata-folder.js';
 import { nameOf, savedItem } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { statusOf } from './save-version.js';
@@ -39,13 +40,16 @@ export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: Oper
     const main = await mainHead(request, repository);
     /* It is there already when only the answer got lost. */
     if ((await mergedCommits(request, repository, main, [op.sha])).length === 0)
-      return { ok: true, sha: main, ...(op.check ? { landing: { saved: [], saves: [] } } : {}) };
+      return { ok: true, sha: main, ...(op.check ? { landing: { saved: [], saves: [], rebuild: false } } : {}) };
     const taken = await mergeTaken(context, change, { sha: op.sha, keep: op.check ? [] : 'all' }, main);
     if (!('merged' in taken)) return taken;
     const verdict = await checkTaken(context, change, { sha: taken.sha, onto: main });
     if (!verdict.allowed) return { ok: false, verdict };
-    if (op.check)
-      return { ok: true, sha: main, landing: { saved: taken.merged.saved, saves: await savesOf(taken.merged) } };
+    if (op.check) {
+      const { entries, saved } = taken.merged;
+      const rebuild = entries.some(({ path }) => !isSavedBesideDesign(path));
+      return { ok: true, sha: main, landing: { saved, saves: await savesOf(taken.merged), rebuild } };
+    }
     try {
       await request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         ...{ owner: repository.owner, repo: repository.name },

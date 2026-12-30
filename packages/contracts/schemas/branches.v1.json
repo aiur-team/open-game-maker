@@ -387,6 +387,14 @@
               "pattern": "^[0-9a-f]{40}$"
             },
             "onMain": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "rebuild": {
+              "type": "boolean",
+              "const": true
+            },
+            "built": {
               "type": "boolean",
               "const": true
             }

@@ -11,6 +11,8 @@ import { getDesignRuntime } from '../src/design/routes.js';
 import { resolveBranch } from '../src/design/store.js';
 import { offerLander } from '../src/editor-commits/offers.js';
 import { awaitCommit } from '../src/editor-commits/waiting.js';
+import * as commits from '../src/game-source/commit-reads.js';
+import { missingOffer, requireOffersBuilt } from '../src/releases/merged-offers.js';
 import { savedSceneSettings } from '../src/scenes/settings.js';
 import { blankScene, readScene, writeScene } from '../src/scenes/store.js';
 import { asUser } from './helpers.js';
@@ -55,7 +57,7 @@ afterEach(() => {
 });
 
 /** A version that took an offer with these scenes, presets and fights, and hasn't been merged into Main. */
-async function takenVersion(saves: OfferedSave[], saved: SavedClash[] = []) {
+async function takenVersion(saves: OfferedSave[], saved: SavedClash[] = [], rebuild = false) {
   const context = await ownRepositories();
   const { app, deps, answers, offer, decide, commit } = context;
   const { source } = getDesignRuntime(deps);
@@ -75,7 +77,7 @@ async function takenVersion(saves: OfferedSave[], saved: SavedClash[] = []) {
   await previewMergePlan(deps.sqlite, source, ids.game, taking.id);
   await landMergePlan(deps.sqlite, source, ids.game, taking.id, lease(version));
 
-  answers.land_offer = { ok: true, sha: 'b'.repeat(40), landing: { saved, saves } };
+  answers.land_offer = { ok: true, sha: 'b'.repeat(40), landing: { saved, saves, rebuild } };
   const post = async (path: string, body: object = {}) => {
     const response = await app.request(`/api/v1/games/${ids.game}/branches/main/merges${path}`, {
       ...{ method: 'POST', body: json(body) },
@@ -195,4 +197,31 @@ it('tries the merge in git until it works, and tells the operator once after an 
   clock += 61 * 60_000;
   await tick();
   expect(merged()).toEqual([VERSION]);
+});
+
+it('lets a release go out only with a build that has the offer’s code', async () => {
+  const { deps, start, land, tick } = await takenVersion([], [], true);
+  const built = 'c'.repeat(40);
+  const place = vi.spyOn(commits, 'readCommitPlace').mockResolvedValue({ onMain: true, after: false });
+  const missing = () => missingOffer(deps, { gameId: ids.game, gitSha: built });
+  expect(await missing()).toBeUndefined();
+  await land((await start()).body.id);
+  expect(await missing()).toBe('offer_waiting');
+  await tick();
+  expect(await missing()).toBe('offer_needs_build');
+  expect(place).toHaveBeenLastCalledWith(deps, ids.game, built, 'b'.repeat(40));
+  await expect(requireOffersBuilt(deps, { gameId: ids.game, gitSha: built })).rejects.toMatchObject({
+    code: 'offer_needs_build',
+  });
+
+  place.mockResolvedValue({ onMain: true, after: true });
+  expect(await missing()).toBeUndefined();
+  place.mockRejectedValue(new Error('not asked again'));
+  expect(await missing()).toBeUndefined();
+});
+
+it('needs no build for an offer of scenes alone', async () => {
+  const { deps, start, land } = await takenVersion([crypt()]);
+  await land((await start()).body.id);
+  expect(await missingOffer(deps, { gameId: ids.game, gitSha: 'c'.repeat(40) })).toBeUndefined();
 });

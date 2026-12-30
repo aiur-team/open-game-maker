@@ -190,6 +190,7 @@ it('merges a taken offer into Main with everything but the design, and keeps wha
   expect(await run({ ...land, check: true })).toEqual({
     ...{ ok: true, sha: main },
     landing: {
+      rebuild: true,
       saved: [],
       saves: [
         {
@@ -241,4 +242,13 @@ it('names what changed in Main since the version took the offer, and leaves the 
   const main = other.original.branch('main');
   expect(await other.run({ ...land, sha })).toMatchObject({ ok: false, clashes: ['src/game.js'] });
   expect(other.original.branch('main')).toBe(main);
+});
+
+it('says that scenes and asset choices alone need no build', async () => {
+  const { copy, brought, taken, run } = world();
+  copy.commit({ [WELL]: '{"rev":2}\n', 'assets.allow.json': allow('a') });
+  const sha = await taken(await brought(4));
+  expect(await run({ kind: 'land_offer', gameId: 'g_harbour', sha, check: true })).toMatchObject({
+    landing: { rebuild: false, saves: [{ id: 'well' }] },
+  });
 });

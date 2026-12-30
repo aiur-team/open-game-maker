@@ -371,10 +371,10 @@ export async function landMergePlan(
         { now },
       );
       currentPlan.status = 'landed';
+      options.onLanded?.(currentPlan);
       writePlan(sqlite, currentPlan);
       sqlite.prepare('UPDATE merge_plans SET landed_tx_id = ? WHERE id = ?').run(transaction.id, planId);
       if (currentTarget.name === 'main') setStatus(sqlite, sourceBranch.id, 'merged');
-      options.onLanded?.(currentPlan);
       return transaction;
     })
     .immediate();

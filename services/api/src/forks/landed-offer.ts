@@ -39,7 +39,7 @@ async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: strin
     deps.log({ event: 'offer_land_refused', gameId, reason: reasonOf(result) });
     throw mergeRefusal(result);
   }
-  const { saved, saves } = result.landing!;
+  const { saved, saves, rebuild } = result.landing!;
   /** Call it with what is saved at that moment. */
   const clashes = () => {
     const inGit = new Set(saved.map(itemOf));
@@ -54,7 +54,7 @@ async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: strin
       })),
     ];
   };
-  return { saves, clashes };
+  return { saves, clashes, rebuild };
 }
 
 /**
@@ -148,11 +148,12 @@ export async function carriedSaves(
   { game, plan, by }: { game: GameRow; plan: MergePlan; by: Maker },
 ): Promise<((landed: MergePlan) => void) | undefined> {
   if (!plan.carries || getBranch(deps.sqlite, game.id, plan.targetBranchId).name !== 'main') return undefined;
-  const { saves, clashes } = await meetMain(deps, runtime, game.id, plan.carries.sha);
+  const { saves, clashes, rebuild } = await meetMain(deps, runtime, game.id, plan.carries.sha);
   const scenes = new Map<string, Scene>();
   for (const save of saves)
     if (save.kind === 'scene') scenes.set(save.id, save.files.length ? await sceneFrom(save) : undefined);
-  return ({ conflicts }) => {
+  return ({ conflicts, carries }) => {
+    if (rebuild) carries!.rebuild = true;
     const chosen = new Map(conflicts.flatMap(({ saved, resolution }) => (saved ? [[itemOf(saved), resolution]] : [])));
     /* Somebody changed one here since its owner chose. */
     if (clashes().some((clash) => !chosen.has(itemOf(clash)))) throw new TargetMoved();
