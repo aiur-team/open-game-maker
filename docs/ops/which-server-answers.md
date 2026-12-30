@@ -89,7 +89,9 @@ on by itself, unless its address is under `neverPassedOn` in `roles.ts`.
 - **When the home server doesn't answer** within five seconds, the answer is 503 `studio_unavailable`, and the app says
   "Editing isn’t available right now." A change is sent only after a sign of life.
   When its answer is lost on the way, or takes more than five minutes, that is 504 `studio_answer_lost`: the change may have
-  been made. Playing, saves and rooms go on.
+  been made. Playing, saves and rooms go on. `/scene-access`, which every start of a game asks, is passed on only for a
+  saved snapshot, so no released game waits. A link without `mode=play` asks for the maker's own draft first, and opens
+  the released version if there is no answer. The editor's page asks again by itself and opens once there is one.
 
 Turn it on, once the tunnel and the identity sync run ([runbook](runbook.md)):
 
