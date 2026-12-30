@@ -151,8 +151,10 @@ it('leads to the other questions without an answer', () => {
     { ...command, command_id: 'cp_2', decision_id: 'd_2', title: 'Pick a sky', review_number: 2 },
   ];
   renderScreen();
+  expect(screen.getByText('1 of 2')).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Next question' }));
   expect(screen.getByRole('heading', { name: 'Pick a sky' })).toBeVisible();
+  expect(screen.getByText('2 of 2')).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Previous question' }));
   expect(screen.getByRole('heading', { name: 'Pick a hero' })).toBeVisible();
 });
