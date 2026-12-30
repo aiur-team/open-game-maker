@@ -27,7 +27,7 @@ from vtt_tag_cards import card_path
 from vtt_wall_fit import walls_fit
 
 PACK, VERSION, MAX_PX = "battle-maps", "v1", 2048
-TOOL = "vtt_game_maps@0.1"
+TOOL = "vtt_game_maps@0.2"  # raise it when copies must be made again
 
 
 OUT: Path | None = None  # a staging folder in place of the library's packs folder
@@ -186,6 +186,10 @@ def write_pack(collection: dict, count: int):
         "provenance": {"*": {"by": "code", "tool": TOOL, "at": V.now()}}})
 
 
+def is_current(card: Path) -> bool:
+    return card.exists() and json.loads(card.read_text())["provenance"]["*"].get("tool") == TOOL
+
+
 def make(selection=None, workers=1, first=False) -> dict:
     collection = usable_collection()
     sources = {f["path"]: str(f["source"]) for f in L.newest_files(V.ASSETS / "inbox")}
@@ -195,7 +199,7 @@ def make(selection=None, workers=1, first=False) -> dict:
             name = f"{record['id']}/{variation['id']}"
             if selection and name not in selection:
                 continue
-            if OUT and (V.ASSETS / "packs" / PACK / "cards" / f"{name}.card.json").exists():
+            if OUT and is_current(V.ASSETS / "packs" / PACK / "cards" / f"{name}.card.json"):
                 continue
             path, _, member = variation["file"].partition("!/")
             if not card_path(record, variation).exists() or path not in sources:
@@ -212,7 +216,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--select", help="layout/variation, comma separated")
     parser.add_argument("--first", action="store_true", help="only the plainest version of every layout")
-    parser.add_argument("--out", type=Path, help="write the pack here, without the copies that the library has")
+    parser.add_argument("--out", type=Path, help="write the pack here, without the copies that the library has from this tool version")
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     global OUT
