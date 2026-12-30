@@ -187,7 +187,9 @@ test('two fingers move a map in every tool, and one looks around over its floor'
     await expect.poll(async () => (await view())[1]).not.toBeCloseTo(x, 0);
     await scene.unchanged();
     /* Back to a scale at which the next pinch can zoom in. */
+    const [zoomed] = await view();
     await pinchIn(page, await scene.cell(8, 8));
+    await expect.poll(async () => (await view())[0]).toBeLessThan(zoomed!);
   }
 });
 
