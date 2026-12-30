@@ -30,8 +30,14 @@ export function usePanelHeight({
   const onPointerDown = (down: ReactPointerEvent) => {
     const { currentTarget: panel, pointerId } = down;
     const from = down.target as Element;
-    /* What React nests in the panel can stand elsewhere on the page. */
-    if (down.button || dragging.current || !panel.contains(from) || from.closest(`${LIST}, input, textarea, select`))
+    /* Its line and head, not its bare ground. What React nests in the panel can stand elsewhere on the page. */
+    if (
+      down.button ||
+      dragging.current ||
+      from === panel ||
+      !panel.contains(from) ||
+      from.closest(`${LIST}, input, textarea, select`)
+    )
       return;
     const { height: before } = panel.getBoundingClientRect();
     const smallest = before - (panel.querySelector(LIST)?.getBoundingClientRect().height ?? 0);

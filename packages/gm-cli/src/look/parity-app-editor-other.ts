@@ -22,15 +22,19 @@ const read = (path: string) => readFileSync(new URL(`../../../../${path}`, impor
 const all = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(([, ...found]) => found as string[]);
 const first = (text: string, pattern: RegExp) => pattern.exec(text)?.slice(1) ?? [];
 
+function sourceOf(screen: string) {
+  const { screens } = JSON.parse(read('apps/web/design-parity/screens.json')) as {
+    screens: Record<string, { source: string }>;
+  };
+  return screens[screen]!.source;
+}
+
 /**
  * What a board shows of its game, read from the board itself: every size has a board of its own, with its own picture
  * and cards.
  */
 function boardOf(screen: string) {
-  const { screens } = JSON.parse(read('apps/web/design-parity/screens.json')) as {
-    screens: Record<string, { source: string }>;
-  };
-  const html = read(screens[screen]!.source);
+  const html = read(sourceOf(screen));
   const [title = ''] = first(html, /<title>(.*?) · /u);
   const [fit, src = '', style] = first(html, /<img class="bg ?(fit)?" src="([^"]*)" alt="" style="([^"]*)"/u);
   const sections = all(html, /(<section class="mgrp.*?<\/section>)/gsu).map(([section = '']) => ({
@@ -154,7 +158,25 @@ function gameOf(screen: string, { categories, controls = () => [], shape }: Decl
 }
 const MEDIA = '/api/v1/artifacts/media/d/other/b_01BX5ZZKBKACTAV9WEVGEMMVRZ/media/editor';
 
-/** One fixture for each size of a board. The boards are only read when one of them is captured. */
+/** The boards are only read when one of them is captured. */
+const later = (fixture: () => AppFixture): AppFixture => ({
+  head: '.ogm-board.ev',
+  get post() {
+    return fixture().post;
+  },
+  get get() {
+    return fixture().get;
+  },
+  get frame() {
+    return fixture().frame;
+  },
+  get streams() {
+    return fixture().streams;
+  },
+  arrive: (page) => fixture().arrive(page),
+});
+
+/** One fixture for each size of a board. */
 function sizes(name: string, declared: Declared, arrive: (page: Page, board: Board) => Promise<void>) {
   return ['', '-landscape', '-desktop'].map((size): [string, AppFixture] => {
     const screen = `${name}${size}`;
@@ -173,31 +195,65 @@ function sizes(name: string, declared: Declared, arrive: (page: Page, board: Boa
           });
         await rest(page);
       }));
-    return [
-      screen,
-      {
-        head: '.ogm-board.ev',
-        get post() {
-          return fixture().post;
-        },
-        get get() {
-          return fixture().get;
-        },
-        get frame() {
-          return fixture().frame;
-        },
-        get streams() {
-          return fixture().streams;
-        },
-        arrive: (page) => fixture().arrive(page),
-      },
-    ];
+    return [screen, later(fixture)];
   });
 }
 const openSound = async (page: Page, { sections }: Board) => {
   await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
   await showTrack(page, sections[0]!.tracks[0]!.title);
 };
+
+/** The rest of the catalogue over the editor: its first page, with what the board's sample data counts. */
+let sheet: AppFixture | undefined;
+const more = () => (sheet ??= sheetOf('editor-more'));
+function sheetOf(screen: string) {
+  const html = read(sourceOf(screen));
+  const [picture, name, css] = first(html, /<img src="([^"]*)" alt="(.*?) map" style="([^"]*)"/u);
+  /* The picture ends where the sheet begins; under it is the page's night. */
+  const shown = { file: picture!, css: `${css};box-shadow:0 0 0 100vh #0f0e16` };
+  const game = gameOf('editor-arena-tiles', {
+    categories: () => [
+      {
+        ...{ ...arena, canvas: 'arena' },
+        subcategories: [{ ...chips('Monsters')[0], catalogue: { path: ['visual'] } }],
+      },
+      hush,
+    ],
+  });
+  const folder = (label: string, count: number, packs: number) => ({
+    ...{ id: idOf(label), label, count, packs, samples: [] },
+  });
+  const fixture = gameEditor(
+    { ...game, manifest: { ...game.manifest, title: name! }, pictures: { 390: shown } },
+    async (page) => {
+      await page.getByRole('button', { name: 'More from the catalogue' }).click(timeout);
+      const browser = page.getByRole('region', { name: 'Add assets' });
+      await browser.getByRole('button', { name: 'Assets', exact: true }).click(timeout);
+      await browser.getByRole('button', { name: 'Allowed', exact: true }).click(timeout);
+      await browser.getByText('Audio').first().waitFor(timeout);
+      await rest(page);
+    },
+  );
+  const categories = [folder('Visual', 9, 5), folder('Audio', 5, 2)];
+  const own = '/api/v1/games/other';
+  const [logo] = first(read('docs/design/ux-canvas/project/AssetBrowser.dc.html'), /"game":\{[^}]*"img":"([^"]*)"/u);
+  return {
+    ...fixture,
+    get: {
+      ...fixture.get,
+      [own]: { ...(fixture.get![own] as object), coverUrl: logo },
+      [`${own}/assets/taxonomy`]: { version: 1, scope: 'allowed', nodes: [] },
+      '/api/catalog/packs': { packs: [] },
+    },
+    post: {
+      ...fixture.post,
+      '/api/catalog/browser': ({ path }: { path: string[] }) => ({
+        trail: path.map((id) => ({ id, label: 'Visual' })),
+        ...{ categories: path.length ? [] : categories, packs: {}, assets: [], nextCursor: null },
+      }),
+    },
+  };
+}
 
 /** The editors that the boards draw for other games: their sounds, their cards, a fight to test, and their tuning. */
 export const OTHER_FIXTURES: Record<string, AppFixture> = Object.fromEntries([
@@ -275,4 +331,5 @@ export const OTHER_FIXTURES: Record<string, AppFixture> = Object.fromEntries([
       await page.getByRole('switch', { name: 'Bosses only' }).waitFor(timeout);
     },
   ),
+  ['editor-more', later(more)],
 ]);
