@@ -5,7 +5,9 @@ import { Link } from 'react-router';
 import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { formatUnits } from '../../../features/build-chat/units';
 import { useAdminBuilds, useAdminSettings } from '../api';
+import { AdminMoreLinks } from '../AdminSections';
 import { Rollups } from './Rollups';
+import { GlassPane } from '../../../components/glass';
 import { GlassSelect } from '../../../components/glass/GlassForms';
 
 export function BuildsList() {
@@ -20,7 +22,6 @@ export function BuildsList() {
   );
   return (
     <section>
-      <p className="admin-kicker">Analytics</p>
       <h2>Builds</h2>
       <div className="admin-filters">
         <label>
@@ -46,7 +47,7 @@ export function BuildsList() {
           </GlassSelect>
         </label>
       </div>
-      <div className="admin-table-wrap">
+      <GlassPane surface="card" className="admin-table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
@@ -77,8 +78,9 @@ export function BuildsList() {
             ))}
           </tbody>
         </table>
-      </div>
+      </GlassPane>
       <Rollups games={data.data.games} members={data.data.accounts} />
+      <AdminMoreLinks />
     </section>
   );
 }

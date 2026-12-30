@@ -170,7 +170,7 @@ async function openCatalogueSpecimen(page: Page, kind: Exclude<Specimen, 'pause'
   if (kind === 'card')
     return page
       .getByTestId('specimen-glass-pane')
-      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas)');
+      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas):not(.ogm-edge-cut)');
   if (kind === 'option') return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Puzzle' });
   if (kind === 'catalogue-option')
     return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Solo' });

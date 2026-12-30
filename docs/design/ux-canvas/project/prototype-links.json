@@ -854,6 +854,78 @@
    }
   },
   {
+   "board": "AdminCostsNear",
+   "name": "Admin: costs, near a limit",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsNearDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsOver",
+   "name": "Admin: costs, over a limit",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsOverDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsAllStopped",
+   "name": "Admin: costs, all stopped",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsAllStoppedDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsReadings",
+   "name": "Admin: costs, missing readings",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsReadingsDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsProvider",
+   "name": "Admin: costs, change a limit",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsProviderDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsStop",
+   "name": "Admin: costs, stop a provider",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsStopDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsStopAll",
+   "name": "Admin: costs, stop all",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsStopAllDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsTurnOn",
+   "name": "Admin: costs, turn back on",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsTurnOnDesktop"
+   }
+  },
+  {
    "board": "ProdAdminBuilds",
    "name": "Admin: builds (prod still)",
    "group": "Settings & admin",

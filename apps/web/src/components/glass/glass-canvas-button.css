@@ -88,6 +88,36 @@
   content: none;
 }
 
+/* The canvas's `a.btn`: only its `button` elements inherit the body face. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-button.ogm-button-canvas.ogm-button-label-display {
+  font-family: var(--ogm-font-display);
+  line-height: 1;
+}
+
+/* The canvas's `.gb` (Users, UsersInvite, UserType): a cut edge, light above and below and dark at the sides. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .ogm-glass-pane,
+    .ogm-glass-button.ogm-button-canvas:not(.ogm-tone-glass),
+    .ogm-glass-orb.ogm-orb-canvas:not(.ogm-tone-glass)
+  ).ogm-edge-cut {
+  border: 1px solid;
+  border-color: var(--access-art-42) var(--access-art-47);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .ogm-glass-pane,
+    .ogm-glass-button.ogm-button-canvas.ogm-no-action-glow,
+    .ogm-glass-orb.ogm-orb-canvas.ogm-no-action-glow
+  ).ogm-edge-cut {
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-edge-cut::before {
+  content: none;
+}
+
 /* The canvas's plain `.seg`: the rule as its 1 px edge, and its sharp gloss on the chosen one. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-segmented.ogm-segment-canvas {

@@ -36,11 +36,14 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
   rim?: 'glass' | 'tone';
+  /** On canvas material the default is the body face; `display` is the canvas's `a.btn`. */
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
   /** The catalogue's darker secondary button material, or the UX canvas's plain `.btn` (screens ported from it). */
   material?: 'catalogue' | 'canvas';
+  /** With the canvas material: the canvas's `.gb` cut edge, light above and below and dark at the sides. */
+  edge?: 'cut';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -54,9 +57,10 @@ export function GlassButton({
   embedded,
   accent,
   rim = 'glass',
-  labelStyle = 'display',
+  labelStyle,
   shape = 'pill',
   material,
+  edge,
   pressed,
   className,
   type = 'button',
@@ -83,7 +87,8 @@ export function GlassButton({
         material === 'canvas' && 'ogm-button-canvas',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
-        labelStyle === 'body' && 'ogm-button-label-body',
+        edge && `ogm-edge-${edge}`,
+        labelStyle && `ogm-button-label-${labelStyle}`,
         pressed !== undefined && 'ogm-toggle',
         className,
       )}
@@ -103,6 +108,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   overArtwork?: boolean;
   /** The UX canvas's plain `.orb`, or an opaque glass fill for controls above scrolling content. */
   material?: 'canvas' | 'solid';
+  /** With the canvas material: the canvas's `.gb` cut edge, light above and below and dark at the sides. */
+  edge?: 'cut';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -117,6 +124,7 @@ export function GlassOrb({
   glow,
   overArtwork,
   material,
+  edge,
   pressed,
   className,
   type = 'button',
@@ -138,6 +146,7 @@ export function GlassOrb({
           glow === false && 'ogm-no-action-glow',
           overArtwork && 'ogm-orb-over-artwork',
           material !== undefined && `ogm-orb-${material}`,
+          edge && `ogm-edge-${edge}`,
           pressed !== undefined && 'ogm-toggle',
           className,
         ),
@@ -250,8 +259,10 @@ type PaneProps = ComponentPropsWithRef<'div'> & {
   surface?: 'card' | 'well';
   /** The UX canvas's flat card (`.rc-card`): card fill and a faint ink edge, no glass rim, blur or shadow. */
   material?: 'canvas';
+  /** The UX canvas's `.gb`: a cut edge, light above and below and dark at the sides, over the pane's own fill. */
+  edge?: 'cut';
 };
-export function GlassPane({ strong, tint, surface, material, className, ...props }: PaneProps) {
+export function GlassPane({ strong, tint, surface, material, edge, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
@@ -262,6 +273,7 @@ export function GlassPane({ strong, tint, surface, material, className, ...props
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
         material === 'canvas' && 'ogm-pane-canvas',
+        edge && `ogm-edge-${edge}`,
         className,
       )}
     />
@@ -276,6 +288,7 @@ export function GlassSheet({
 }: ComponentPropsWithRef<'div'> & {
   placement?: 'inset' | 'bottom';
   surface?: PaneProps['surface'];
+  edge?: PaneProps['edge'];
   /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
   modalTitleId?: string;
 }) {

@@ -171,13 +171,12 @@ it('places members and invited users in distinct shared glass lists', () => {
   expect(within(invited).getByText('invited@example.test')).toBeVisible();
 });
 
-it('opens the embedded People dialog outside the scrolling directory and returns focus on Escape', () => {
+it('opens the People dialog outside the scrolling directory and returns focus on Escape', () => {
   render(
     <MemoryRouter>
       <main>
         <GlassUsers
           people
-          embedded
           users={[
             {
               email: 'alexis@example.test',
@@ -245,4 +244,75 @@ it('builds the users page from the UI library (core #2423)', () => {
     'ogm-glass-button',
     'ogm-tone-danger',
   );
+});
+
+const person = (name: string | undefined, role: 'admin' | 'maker' | 'player', email: string, addedAt = '') => ({
+  email,
+  name,
+  role,
+  addedBy: 'owner',
+  addedAt,
+  lastSignInAt: name ? '2026-01-01' : null,
+});
+
+it('draws the rows of People as its board: arrows, own row and when an invite went out (#4822)', () => {
+  render(
+    <MemoryRouter>
+      <GlassUsers
+        people
+        users={[
+          person('Olive', 'admin', 'owner@example.test'),
+          person('Alexis', 'maker', 'alexis@example.test'),
+          person('[Player]', 'player', 'player@example.test'),
+          person(undefined, 'player', 'new@example.test', new Date().toISOString()),
+          person(undefined, 'maker', 'older@example.test', '2020-03-04T12:00:00Z'),
+          person(undefined, 'maker', 'again@example.test', '2020-03-04T12:00:00Z'),
+        ]}
+        currentEmail="owner@example.test"
+        resentEmails={['again@example.test']}
+        busy={false}
+        onInvite={vi.fn()}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        onResend={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const [own, maker, player] = within(screen.getByRole('list', { name: 'Members' })).getAllByRole('listitem');
+  expect(within(own!).queryByRole('button')).toBeNull();
+  expect(own!.querySelector('.ogm-user-chevron')).toBeNull();
+  expect(maker!.querySelector('.ogm-user-chevron')).not.toBeNull();
+  expect(player!.querySelector('.ogm-user-chevron')).toBeNull();
+  expect(player!.querySelector('.ogm-user-avatar')).toHaveTextContent('P');
+  const [today, older, again] = within(screen.getByRole('list', { name: 'Invited' })).getAllByRole('listitem');
+  expect(today).toHaveTextContent('Sent today · Player');
+  expect(older).toHaveTextContent(/Sent .*4.* · Maker/);
+  expect(older).not.toHaveTextContent('today');
+  expect(again).toHaveTextContent('Sent today · Maker');
+  // The sheet covers the whole page, its Menu button included.
+  fireEvent.click(within(player!).getByRole('button'));
+  expect(screen.getByRole('dialog', { name: '[Player]' }).closest('.game-access')).toBeNull();
+});
+
+it('has no invite button sideways, where the form is on the page', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('orientation: landscape'),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  render(
+    <MemoryRouter>
+      <GlassUsers
+        users={[person('Alexis', 'maker', 'alexis@example.test')]}
+        currentEmail="owner@example.test"
+        busy={false}
+        onInvite={vi.fn()}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        onResend={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByRole('button', { name: 'Invite user' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Send invite' })).toBeVisible();
 });

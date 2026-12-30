@@ -98,3 +98,7 @@
 .ogm-slider-canvas {
   --ogm-canvas-slider-track: radial-gradient(circle at 100% 50%, var(--ogm-slider-accent, var(--ogm-role-go)) 2.5px, transparent 3.5px) 12px 0 / 3px 100% no-repeat, radial-gradient(circle at 0 50%, var(--ogm-component-progress-track) 2.5px, transparent 3.5px) calc(100% - 12px) 0 / 3px 100% no-repeat, linear-gradient(to right, var(--ogm-slider-accent, var(--ogm-role-go)) var(--ogm-slider-fill), var(--ogm-component-progress-track) var(--ogm-slider-fill)) 50% 0 / calc(100% - 30px) 100% no-repeat;
 }
+/* prettier-ignore */
+.ogm-cost-bar {
+  --ogm-cost-bar-stopped: #8d8799;
+}
