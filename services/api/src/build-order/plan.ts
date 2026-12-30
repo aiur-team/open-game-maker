@@ -11,12 +11,13 @@ import { ticketScope } from '../worker-progress/scope.js';
 import type { TrackerTicket } from '../worker-progress/tracker.js';
 import {
   boardState,
-  closedWithoutMerge,
+  closedWithoutProof,
   settled,
   trackerRow,
   workReader,
   workRef,
 } from '../worker-progress/work-view.js';
+import { liveCommits } from './live.js';
 
 /** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
 export const PLAN_FEATURE = 'plan';
@@ -79,7 +80,7 @@ const STATUS: Record<string, string> = {
 
 function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: ReadonlySet<string>): string {
   if (facts.outcome === 'cancelled') return 'not_planned';
-  if (closedWithoutMerge(facts)) return 'closed';
+  if (closedWithoutProof(facts)) return 'closed';
   const state = boardState(facts, row?.labels ?? [], slugs);
   // Only its labels say whether a step that has not started is queued, parked or stopped: without them, nothing does.
   if (state === null) return row ? 'planned' : 'unknown';
@@ -105,6 +106,8 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);
+  const landed = reads.flatMap((read) => (read.status === 'fulfilled' && read.value.landed) || []);
+  const live = await liveCommits(deps, runner, repository, game.id, landed);
   const tickets = issues.map((issue, index) => {
     const row = rows[index] ?? null;
     const read = reads[index]!;
@@ -120,10 +123,11 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       phase: 1,
       wave: 1,
       status: facts ? stepStatus(facts, row, slugs) : 'unknown',
-      // Beside the contract, whose reader ignores them. `merged` is about a pull request that names the ticket, and absent when none was found or looked for.
+      // Beside the contract, whose reader ignores them. `landed` and `live` are absent when nothing says so.
       needs: needs.get(issue),
       closed: facts && facts.state === 'closed',
-      merged: facts?.pr?.merged,
+      landed: facts?.landed && true,
+      live: facts?.landed && live?.has(facts.landed.commit),
     };
   });
   // Without a tracker row nothing says where a step that has not started stands.
