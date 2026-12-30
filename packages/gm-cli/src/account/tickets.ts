@@ -26,6 +26,12 @@ const SAYS: Record<string, string> = {
   claims_unavailable: 'this app hands out its tickets itself, so none can be claimed',
   not_found: 'the app at this address does not serve this; ask the person for the address of the studio',
   forbidden: 'your user may not do this; it needs the right to edit the game',
+  source_busy: 'the app is handing out other sources; try again in a minute',
+  source_too_large: 'the source of this game is too large to open from outside',
+  source_unavailable: 'the app cannot reach the source of the game now; try again later',
+  change_unavailable: 'the app cannot reach the source of the game now; try again later',
+  change_not_found: 'this game has no such change',
+  change_too_large: 'the change is too large for one; hand it in as several',
   pictures_incomplete: 'give every option a picture, or none',
 };
 

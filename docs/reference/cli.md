@@ -79,6 +79,31 @@ on where a lost connection stopped it.
 The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
 they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
 
+## Change a game that exists, from outside
+
+```text
+gm game open [<game>] [--dir <folder>]
+gm change submit --title "<what changed>" [--description "<text>"] [--ticket <number>] [--change <number>]
+gm change status [<change>] [--game <game>]
+```
+
+After `gm login`, for whoever may edit the game. No git address or credential is part of it: the source comes over the API,
+and the app makes a pull request of the change, with the same checks as any other.
+
+- `game open` writes the game into a new folder, as a git repository of its own without a remote. Originals whose licence
+  keeps them at the studio are named and missing. A game that shares its repository with others lies in `games/<game>` of
+  that folder; around it are the workspace files and the packages this `gm` carries, so that `pnpm install` works there. They
+  can be another version than the studio's, and are never handed in.
+- `change submit` hands in every file that differs from the opened source, committed or not, except what `.gitignore`
+  leaves out and `node_modules`, `dist`, `.gm`, `.env` and the skills `gm` installs. One change has at most 2,000 files and
+  about 36 MB. Without `--ticket` it gets a ticket of its own. Run again in the same folder it replaces its change while that
+  is open; `--change` names one from another folder. If the app refuses it, the command prints the reasons and exits with 1.
+- When main moved, `submit` names the files that changed there and exits with 1. `gm game open` in the folder then commits
+  your work there and merges main into it. It exits with 1 where both sides changed a file; put the two versions together,
+  `git add` the file and submit.
+- `change status` exits with 0 when all checks passed or it was merged, 1 when a check failed or main moved, 3 while checks
+  run and 4 when it was closed. It is not merged by `gm`.
+
 ## Initialize an instance repository
 
 ```text
@@ -410,6 +435,8 @@ Signed in with `gm login`, and without a studio's internal token, `gm publish` b
 the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
 
 1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+   In a folder of `gm game open` it names the commit on `main` that the source came from, so your change has to be merged
+   first, and `gm game open` run again.
 2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
    of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
    times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
