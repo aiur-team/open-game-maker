@@ -1,12 +1,13 @@
 import type { CommitOp, CommitResult, DesignDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { createBranch } from '../src/branches/service.js';
 import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { offerDropper } from '../src/editor-commits/offers.js';
 import { awaitCommit } from '../src/editor-commits/waiting.js';
+import { offersAsCommits } from '../src/forks/offer-switch.js';
 import { forker, offeredWorld } from './forks-offer-fixtures.js';
 import { asUser } from './helpers.js';
 import { ids, now } from './release-fixtures.js';
@@ -14,6 +15,13 @@ import { ids, now } from './release-fixtures.js';
 type BringOffer = Extract<CommitOp, { kind: 'bring_offer' }>;
 const OFFERED = 'e'.repeat(40);
 const refusal: CommitResult = { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'no' }] } };
+
+beforeEach(() => {
+  offersAsCommits.on = true;
+});
+afterEach(() => {
+  offersAsCommits.on = false;
+});
 
 /** A copy and its original, each with a repository of its own. */
 async function ownRepositories() {
@@ -59,6 +67,17 @@ it('brings what is offered into the original’s repository, after what still wa
   expect((JSON.parse(op!.design) as DesignDoc).globals['world.gravity']).toBe(4);
   expect(JSON.stringify(op)).not.toMatch(/kevin|maker/iu);
   expect(row).toMatchObject({ offeredCommit: OFFERED, broughtAt: now });
+});
+
+it('works as before while the switch is off', async () => {
+  const { answers, offer, offerable, rows, set, brought } = await ownRepositories();
+  offersAsCommits.on = false;
+  answers.bring_offer = refusal;
+  set(ids.game, { repoVisibility: 'public' });
+  expect((await offerable()).becomesPublic).toBe(false);
+  expect((await offer()).status).toBe(201);
+  expect(brought()).toEqual([]);
+  expect(rows()).toMatchObject([{ offeredCommit: null }]);
 });
 
 it('doesn’t send an offer that would hold less than its maker sees', async () => {

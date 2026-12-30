@@ -12,6 +12,7 @@ import { editorCommitter } from '../editor-commits/worker.js';
 import type { GameRow } from '../games/games.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
+import { offersAsCommits } from './offer-switch.js';
 
 const { branches, forkOffers, uncommittedSaves } = schema;
 
@@ -25,6 +26,7 @@ const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== nu
  * saved. In one that everyone can read, unreleased work stays in the studio.
  */
 export const offersInGit = (copy: GameRow, original: GameRow): boolean =>
+  offersAsCommits.on &&
   ownRepository(copy) &&
   ownRepository(original) &&
   `${copy.githubOwner}/${copy.githubRepo}`.toLowerCase() !==
