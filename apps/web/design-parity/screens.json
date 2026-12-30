@@ -1273,6 +1273,7 @@
     "review-card": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "all-games-open",
+      "only": "note",
       "from": {
         "design": ".rv",
         "live": ".rv"
