@@ -38,6 +38,10 @@ scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_batch.py
 gm maps index
 ```
 
+While a large drop is still arriving, `vtt_rounds.py --expect <files in Drive> -- <command that refreshes the manifest>`
+measures it round after round. It stops with exit 1 and the reason when that command fails, or when a round measures
+nothing new while files are still open.
+
 Set `OGM_ASSETS_ROOT` to a private staging library when testing. Use `--select map-id:variation-id,...` to reproduce
 specific bake-off source images and `--no-fallback` when only validated Qwen tags are acceptable. No model weights or
 map bytes are fetched during tagging, and these unlicensed inspiration maps keep private, local-only vision rights.
