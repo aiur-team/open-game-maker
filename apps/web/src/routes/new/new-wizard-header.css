@@ -187,7 +187,7 @@
 }
 /* Sideways as on NgSoundALandscape: the round Next in the header, no Skip, and the choices down to the bottom edge. */
 @media (orientation: landscape) and (max-height: 480px) {
-  .new-game-screen > .canvas-glow-backdrop span {
+  .new-game-screen[data-step='sound'] > .canvas-glow-backdrop span {
     width: 330px;
   }
   .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) {
