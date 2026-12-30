@@ -177,11 +177,20 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
       }),
       [],
     ),
+    // The board draws the map 820 px wide and 210 px to the left, which is 112% on a 390x844 screen; its "250%" is not
+    // the view it shows. Two fingers and a drag bring the app to the same view, so the picture and the frame compare.
     async arrive(page) {
-      for (const at of [150, 200, 250]) {
-        await page.getByRole('button', { name: 'Zoom in' }).click(timeout);
-        await page.getByText(`${at}%`).waitFor(timeout);
-      }
+      const cdp = await page.context().newCDPSession(page);
+      const fingers = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...ys: number[]) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y, id) => ({ x: 120, y, id })) });
+      await fingers('touchStart', 200, 621);
+      await fingers('touchMove', 200, 672);
+      await fingers('touchEnd');
+      await page.getByText('112%').waitFor(timeout);
+      await page.mouse.move(120, 400);
+      await page.mouse.down();
+      await page.mouse.move(125, 391);
+      await page.mouse.up();
       await rest(page);
     },
   },
