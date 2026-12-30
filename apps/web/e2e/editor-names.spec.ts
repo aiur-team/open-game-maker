@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, openArena } from './support/editor-arena';
+import { arenaGame, card, cell, creator, middle, openArena, pointAt } from './support/editor-arena';
 
 /* Issue 4462: a placed thing has a name and tags, and things can be a group, in a running SDK game. */
 
@@ -30,8 +30,7 @@ for (const [view, size] of [
     for (const [index, spot] of spots.entries()) {
       await hand.down(await middle(card(page, 'Goblin Brute')));
       if (touch) await expect(page.locator('.ev .overlay .held')).toBeVisible();
-      const { x, y } = await cell(page, ...spot);
-      await hand.move({ x, y: touch ? y + 39 : y });
+      await hand.move(pointAt(await cell(page, ...spot), touch));
       await hand.up();
       await expect.poll(async () => (await layout()).length).toBe(index + 1);
     }

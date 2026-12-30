@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { AiurConfigError, AiurContractError, AiurHttpError, AiurUnavailableError } from '@ogm/aiur-client';
-import { CreateJobRequest, Id, JobPlan, MicroUsd, type JobModelSettings } from '@ogm/contracts';
+import { CreateJobRequest, GameId, JobPlan, MicroUsd, type JobModelSettings } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
@@ -32,7 +32,7 @@ import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 
 export const prefix = '/api/v1';
 
-const listQuery = z.union([z.object({ gameId: Id }).strict(), z.object({ state: z.literal('active') }).strict()]);
+const listQuery = z.union([z.object({ gameId: GameId }).strict(), z.object({ state: z.literal('active') }).strict()]);
 const patchBody = z.object({ plan: JobPlan }).strict();
 const raiseBody = z.object({ amountMicroUsd: MicroUsd }).strict();
 

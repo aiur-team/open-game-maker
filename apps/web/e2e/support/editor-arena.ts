@@ -131,6 +131,9 @@ export const card = (page: Page, name: string) => page.locator('.ev .tiles').get
 export const mode = (page: Page, name: 'Play' | 'Edit') =>
   page.getByRole('group', { name: 'Mode' }).getByRole('button', { name, exact: true });
 
+/** Where to point with a card, so that it goes to this spot. A finger holds the card by its middle (V2PlaceDrag). */
+export const pointAt = ({ x, y }: Point, touch: boolean): Point => (touch ? { x: x + 19, y: y + 40 } : { x, y });
+
 export async function middle(locator: Locator): Promise<Point> {
   const box = (await locator.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

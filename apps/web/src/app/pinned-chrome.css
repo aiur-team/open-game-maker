@@ -34,3 +34,10 @@
 .activity-header.ogm-pinned-nav {
   z-index: 5;
 }
+
+/* On a narrow screen Activity's fade already covers both its rows (activity.css), so the band needs no more room. */
+@media (max-width: 999px) {
+  .activity-header.ogm-pinned-nav::before {
+    bottom: 0;
+  }
+}

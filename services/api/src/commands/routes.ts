@@ -14,8 +14,6 @@ import { authorizedCreatorReviewGame, authorizedReviewGame } from '../games/auth
 import { isReviewAdmin } from '../games/review-admin.js';
 import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
 import { tryRecordReview } from '../reviews/store.js';
-import { answerAppOwned } from './app-answer.js';
-import { isAppDecision } from '../job-commands/app-owned.js';
 import { answerKept, dismissKept } from './kept.js';
 import { toGameCommand } from './aiur.js';
 import { currentRung, deliverQueuedAdvance, queueAdvance } from './advance.js';

@@ -148,7 +148,7 @@ async function settle(
   command: StoredCommand,
   patch: Partial<StoredCommand>,
   previous: ReturnType<typeof latestForCommand>,
-) {
+): Promise<AnswerOutcome> {
   const { deps, job, row, optionId, review } = input;
   // Aiur carries a review's words itself; an app-owned question's agent reads them in its inbox.
   const words = likedNothing(review)
@@ -167,6 +167,7 @@ async function settle(
   getChatRuntime(deps).hub.publish(job.jobId);
   await recordAnswer(input, command, optionId, previous, false);
   recordReviewOf(input, command, optionId);
+  return { kind: 'answered', decisionId: command.decision_id, optionId };
 }
 
 async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
@@ -218,10 +219,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     };
   }
 
-  if (isAppOwned(command)) {
-    await settle(input, command, { status: 'answered' as const }, previous);
-    return { kind: 'answered', decisionId: command.decision_id, optionId };
-  }
+  if (isAppOwned(command)) return settle(input, command, { status: 'answered' }, previous);
   if (!job.aiur) return { kind: 'not_linked' };
   const client = await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
   if (!client) return { kind: 'client_unavailable' };
@@ -298,8 +296,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       answer_origin: input.source,
       ...(draft ? { answer_version: command.version } : {}),
     };
-    await settle(input, command, patch, previous);
-    return { kind: 'answered', decisionId: command.decision_id, optionId };
+    return await settle(input, command, patch, previous);
   } catch (error) {
     if (!(error instanceof AiurHttpError) || error.status !== 409) throw error;
     const winner = await client.decision(command.decision_id);
