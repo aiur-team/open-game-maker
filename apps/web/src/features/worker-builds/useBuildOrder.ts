@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import { useAccessGrant } from './access-grant';
+import { rankedBuildOrderEnabled } from './ranked-order';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
@@ -49,7 +50,7 @@ export function useBuildOrder(
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
   const grant = useAccessGrant(
     creatorId && gameId ? JSON.stringify([creatorId, gameId]) : undefined,
-    listKnown && known,
+    rankedBuildOrderEnabled() && listKnown && known,
   );
   const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
   // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.

@@ -12,7 +12,7 @@ export type RankedRows = {
   rows: { ticket: BuildOrderTicket; closed: boolean; notices: string[] }[];
 };
 
-const rankedBuildOrderEnabled = () => import.meta.env.VITE_RANKED_BUILD_ORDER === '1';
+export const rankedBuildOrderEnabled = () => import.meta.env.VITE_RANKED_BUILD_ORDER === '1';
 
 /**
  * Aiur's comparison of a game's build order, ready to draw. Undefined keeps today's view: the switch is off, no package
