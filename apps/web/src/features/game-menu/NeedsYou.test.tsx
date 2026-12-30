@@ -437,3 +437,55 @@ it('shows the tasks list without any Executor bar', () => {
   expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();
   expect(list).not.toHaveTextContent('Executor');
 });
+
+it('walks a controller down the Requests rows past each Dismiss, and A opens the row', async () => {
+  const { api } = await import('../../lib/api/client');
+  const { installControllerFocus } = await import('../../lib/input/controller-focus');
+  const postedAt = new Date().toISOString();
+  const round = (id: string, question: string) => ({
+    kind: 'round' as const,
+    gameId: 'g1',
+    round: { id, ticket: id, question, postedAt, media: [] },
+  });
+  render(
+    <NeedsYou
+      workers={[]}
+      reviews={[round('r1', 'First?'), round('r2', 'Second?')]}
+      commands={[]}
+      targets={[]}
+      decisions={[]}
+      directCommands={[]}
+      sessions={[]}
+      gameTitles={new Map([['g1', 'Blobs']])}
+      readOnlyReviewGames={[]}
+      error={false}
+      incomplete={false}
+      onQuestions={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
+  const place = (element: HTMLElement, x: number, y: number, width: number, height: number) => {
+    const rect = { x, y, left: x, top: y, right: x + width, bottom: y + height, width, height, toJSON() {} };
+    element.getBoundingClientRect = () => rect;
+    element.getClientRects = () => [rect] as unknown as DOMRectList;
+  };
+  const first = screen.getByRole('button', { name: /^First\?/ });
+  const second = screen.getByRole('button', { name: /^Second\?/ });
+  // Each Dismiss sits just under its row's right end, nearer below the first row than the next row is.
+  place(first, 0, 100, 300, 60);
+  place(screen.getByRole('button', { name: /Dismiss: First/ }), 250, 162, 40, 24);
+  place(second, 0, 200, 300, 60);
+  place(screen.getByRole('button', { name: /Dismiss: Second/ }), 250, 262, 40, 24);
+  const dispose = installControllerFocus();
+  vi.mocked(api).mockClear();
+  first.focus();
+
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  expect(second).toHaveFocus();
+  fireEvent.click(document.activeElement!); // A
+  fireEvent.keyDown(first, { key: 'ArrowRight' });
+
+  expect(vi.mocked(api).mock.calls.some(([path]) => String(path).includes('/dismiss'))).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  dispose();
+});

@@ -219,13 +219,13 @@ it('does not hand a dialog edge to the page-level spatial navigator', () => {
   }
 });
 
-describe('controller focus direction', () => {
-  function box(element: HTMLElement, left: number, top: number, width: number, height: number) {
-    const rect = { x: left, y: top, left, top, right: left + width, bottom: top + height, width, height, toJSON() {} };
-    element.getBoundingClientRect = () => rect;
-    element.getClientRects = () => [rect] as unknown as DOMRectList;
-  }
+function box(element: HTMLElement, left: number, top: number, width: number, height: number) {
+  const rect = { x: left, y: top, left, top, right: left + width, bottom: top + height, width, height, toJSON() {} };
+  element.getBoundingClientRect = () => rect;
+  element.getClientRects = () => [rect] as unknown as DOMRectList;
+}
 
+describe('controller focus direction', () => {
   it('goes to the control straight across, not to a nearer one mostly below', () => {
     document.body.innerHTML = '<button>Reply</button><textarea></textarea><button>Copy link</button>';
     const [reply, link] = document.querySelectorAll('button');
@@ -267,7 +267,9 @@ describe('controller focus direction', () => {
 
     expect(low).toHaveFocus();
   });
+});
 
+describe('controller focus on long pages and lists', () => {
   it('walks on down the scrolling page before a pinned bar, and reaches the bar after the last row', () => {
     document.body.innerHTML =
       '<button>Row</button><button>Tab below the fold</button><div style="position: fixed"><button>Chat bar</button></div>';
@@ -300,5 +302,26 @@ describe('controller focus direction', () => {
     fireEvent.keyDown(save!, { key: 'ArrowRight' });
 
     expect(save).toHaveFocus();
+  });
+
+  it('goes up and down between list rows, and reaches a row side control only sideways', () => {
+    document.body.innerHTML =
+      '<ul><li><button>Row 1</button><button>Remove 1</button></li><li><button>Row 2</button><button>Remove 2</button></li></ul>';
+    const [row1, remove1, row2, remove2] = document.querySelectorAll('button');
+    box(row1!, 0, 0, 300, 60);
+    box(remove1!, 250, 62, 40, 20);
+    box(row2!, 0, 100, 300, 60);
+    box(remove2!, 250, 162, 40, 20);
+    dispose = installControllerFocus();
+    row1!.focus();
+
+    fireEvent.keyDown(row1!, { key: 'ArrowDown' });
+    expect(row2).toHaveFocus();
+    fireEvent.keyDown(row2!, { key: 'ArrowRight' });
+    expect(remove2).toHaveFocus();
+    fireEvent.keyDown(remove2!, { key: 'ArrowLeft' });
+    expect(row2).toHaveFocus();
+    fireEvent.keyDown(row2!, { key: 'ArrowUp' });
+    expect(row1).toHaveFocus();
   });
 });

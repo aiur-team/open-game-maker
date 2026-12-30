@@ -36,6 +36,30 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
   };
 }
 
+const ROW = 'li, tr, [role="row"], [role="listitem"], [data-task-card]';
+
+/** The controls of a list row after its first one. */
+function sideControls(candidates: Element[]): Set<Element> {
+  const seen = new Set<Element>();
+  const side = new Set<Element>();
+  for (const candidate of candidates) {
+    const row = candidate.closest(ROW);
+    if (!row) continue;
+    if (seen.has(row)) side.add(candidate);
+    else seen.add(row);
+  }
+  return side;
+}
+
+/** Runs a change that replaces the focused control, then focuses the first button of what opened in the container. */
+export function focusInto(container: HTMLElement | null, opened: string, change: () => void) {
+  change();
+  requestAnimationFrame(() => {
+    if (container?.contains(document.activeElement)) return;
+    container?.querySelector<HTMLElement>(`${opened} button:not(:disabled)`)?.focus();
+  });
+}
+
 /**
  * Whether a control sits in a header or bar that stays put while the page scrolls under it. A control inside a scrolling
  * area is page content, even when that area itself is fixed, like a sheet over the page.
@@ -64,9 +88,13 @@ function pinned(element: Element): boolean {
 export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
   const origin = from.getBoundingClientRect();
   const inPage = !pinned(from);
+  const side = sideControls(candidates);
+  const vertical = key === 'ArrowUp' || key === 'ArrowDown';
   let best: { candidate: T; cone: boolean; page: boolean; score: number; across: number } | undefined;
   for (const candidate of candidates) {
     if (candidate === from) continue;
+    // Up and down go from row to row: a row's side controls (Dismiss, Remove, Save) are reached sideways from the row.
+    if (vertical && side.has(candidate)) continue;
     const step = stepTo(origin, candidate.getBoundingClientRect(), key);
     if (!step) continue;
     const page = inPage && !pinned(candidate);
