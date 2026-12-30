@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { gameDescriptionSchema, Id, IsoTime, JobKind, JobStage, JobState, MicroUsd } from '@ogm/contracts';
+import { gameDescriptionSchema, GameId, Id, IsoTime, JobKind, JobStage, JobState, MicroUsd } from '@ogm/contracts';
 
 // Response shapes of `/api/v1/admin/*`; only the admin screens (OGM-079) read them.
 export const BudgetAccountRow = z.object({
@@ -35,7 +35,7 @@ export const IntakeDrop = z.object({
 export const AbuseFlagReason = z.enum(['spam', 'harmful', 'other']);
 export const GameAbuseFlag = z.object({
   id: Id,
-  gameId: Id,
+  gameId: GameId,
   reason: AbuseFlagReason,
   createdAt: IsoTime,
 });

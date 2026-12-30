@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import type { PagePoint } from '../canvas-view';
+import { useOpenMap } from '../map/open-map';
 import { useEditorShell } from '../shell';
 import type { PlaceCard } from './cards';
 import { keepHeld } from './game-held';
@@ -18,8 +19,13 @@ import type { PlaceTarget } from './target';
 const LONG_PRESS_MS = 450;
 /** A press that moves this far is a drag, or a finger's scroll. */
 const DRAG_PX = 6;
-/** From the spot a held thing is for to the middle of that thing (V2PlaceDrag), which is where a finger is. */
-const HELD = { x: 19, y: 40 };
+/** From the spot a held thing is for to the middle of that thing, which is where a finger is. */
+const HELD = {
+  /** V2PlaceDrag. */
+  game: { x: 19, y: 40 },
+  /** V2SceneCrypt: clear of the cell and of what will stand on it. */
+  map: { x: 17, y: 83 },
+};
 
 /** Follows one pointer over the whole page, until it lets go or something takes it away. Returns how to stop. */
 function follow(
@@ -101,8 +107,9 @@ export function useCardDrag(target: PlaceTarget | undefined) {
     usePlacing.setState({ near: card });
 
     const carry = () => {
-      const aim = mouse ? at : { x: at.x - HELD.x, y: at.y - HELD.y };
-      usePlacing.setState({ held: { x: aim.x + HELD.x, y: aim.y + HELD.y }, aim });
+      const from = HELD[useOpenMap.getState().map ? 'map' : 'game'];
+      const aim = mouse ? at : { x: at.x - from.x, y: at.y - from.y };
+      usePlacing.setState({ held: { x: aim.x + from.x, y: aim.y + from.y }, aim });
       return aim;
     };
     const lift = () => {
