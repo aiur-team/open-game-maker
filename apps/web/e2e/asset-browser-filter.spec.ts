@@ -199,8 +199,8 @@ test("an asset's window stays clear of the owner's chat bar, however tall the pa
   }
 });
 
-// At 820 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
-for (const height of [820, 480])
+// At 780 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
+for (const height of [780, 480])
   test(`an asset's window makes room for a chat bar that comes later at ${height} px`, async ({ page }) => {
     await page.setViewportSize({ width: 1180, height });
     await installCatalogue(page, { chatBar: true, copies: 8 });
@@ -227,7 +227,7 @@ for (const height of [820, 480])
 test("phone: an asset's window starts at the top of the browser when it fits on neither side of its card", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 390, height: 760 });
   await installCatalogue(page, { chatBar: true, copies: 8 });
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
   await expect(ownerBar(page)).toBeVisible();

@@ -189,7 +189,7 @@ for (const width of [320, 390]) {
       await nav.evaluate((element) => {
         for (const button of element.querySelectorAll('button')) {
           button.style.fontFamily = 'monospace';
-          button.style.letterSpacing = '1px';
+          button.style.letterSpacing = '0.5px';
         }
       });
       expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

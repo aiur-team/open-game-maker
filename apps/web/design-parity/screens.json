@@ -2712,18 +2712,7 @@
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 title",
-        "390x844 menu",
-        "390x844 search",
-        "390x844 crumb",
-        "390x844 visual",
-        "390x844 review-visual",
-        "390x844 audio",
-        "390x844 animation"
-      ]
+      "known": ["390x844 frame", "390x844 visual", "390x844 review-visual", "390x844 audio", "390x844 animation"]
     },
     "allowed-assets": {
       "source": "docs/design/ux-canvas/project/ABAllowlist.dc.html",
@@ -2759,6 +2748,14 @@
         "sort": {
           "design": ".ab-tools > :last-child",
           "live": ".allowlist-screen .asset-browser-tools [aria-label^='Sort']"
+        },
+        "crumb-ssi": {
+          "design": ".ab-crumb[aria-label='SSI (SmallScaleInt)']",
+          "live": ".allowlist-screen .asset-browser-crumb-step:nth-last-child(2) .asset-browser-crumb"
+        },
+        "crumb-current": {
+          "design": ".ab-crumb[aria-current='page']",
+          "live": ".allowlist-screen .asset-browser-crumb[aria-current='page']"
         },
         "warrior": {
           "design": ".ab-cell:nth-child(1) .tile",
@@ -2797,19 +2794,7 @@
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 title",
-        "390x844 game",
-        "390x844 scope",
-        "390x844 crumbs",
-        "390x844 filter",
-        "390x844 sort",
-        "390x844 warrior",
-        "390x844 review-warrior",
-        "390x844 enemy"
-      ]
+      "known": ["390x844 frame", "390x844 title", "390x844 crumbs", "390x844 filter", "390x844 sort"]
     },
     "asset-model": {
       "source": "docs/design/ux-canvas/project/CatModel.dc.html",
@@ -4993,8 +4978,8 @@
     },
     "catalogue-desktop": {
       "source": "docs/design/ux-canvas/project/ABCatalogueDesktop.dc.html",
-      "route": "/all/catalogue",
-      "fixture": "catalogue",
+      "route": "/all/catalogue?game=dusk",
+      "fixture": "catalogue-game",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "parts": {
@@ -5009,6 +4994,14 @@
         "search": {
           "design": ".gf.search",
           "live": ".catalogue-header .catalogue-search"
+        },
+        "game": {
+          "design": ".ab-game",
+          "live": ".catalogue-screen .asset-browser-game"
+        },
+        "scope": {
+          "design": ".ab-ctx .ab-seg",
+          "live": ".catalogue-screen .asset-browser-context .ogm-glass-segmented"
         },
         "crumb": {
           "design": ".ab-crumb",
@@ -5057,16 +5050,7 @@
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 title",
-        "1440x900 search",
-        "1440x900 menu",
-        "1440x900 crumb",
-        "1440x900 visual",
-        "1440x900 review-visual",
-        "1440x900 audio"
-      ]
+      "known": ["1440x900 frame", "1440x900 visual", "1440x900 review-visual", "1440x900 audio"]
     },
     "new-game-sound-landscape": {
       "source": "docs/design/ux-canvas/project/NgSoundALandscape.dc.html",

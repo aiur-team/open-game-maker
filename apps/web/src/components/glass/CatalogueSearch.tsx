@@ -11,7 +11,7 @@ export function CatalogueSearch({
   clearLabel,
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
-  icon = <CatalogueIcon name="search" size={20} />,
+  icon = <CatalogueIcon name="search" size={20} asDrawn />,
 }: {
   value: string;
   onChange(value: string): void;

@@ -3,7 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, GlassButton, GlassDialog, GlassOrb, GlassRow, UsedInBadge } from '../../../components/glass';
+import {
+  CatalogueIcon,
+  GlassButton,
+  GlassDialog,
+  GlassOrb,
+  GlassPinnedNav,
+  GlassRow,
+  UsedInBadge,
+} from '../../../components/glass';
 import { editorAssetDraftKey, stageChatAssets } from '../../../features/build-chat/asset-draft';
 import { useDock } from '../../../features/build-chat/dock';
 import { mayChat } from '../../../features/build-chat/game-conversation-flag';
@@ -44,15 +52,15 @@ export function AllowlistScreen() {
         <i />
         <i />
       </div>
-      <header className="allowlist-head">
+      <GlassPinnedNav className="allowlist-head">
         <GlassOrb aria-label="Back" onClick={back}>
-          <CatalogueIcon size={20} name="back" />
+          <CatalogueIcon name="back" size={20} asDrawn />
         </GlassOrb>
         <h1>Allowed assets</h1>
         <GlassOrb aria-label="Asset scope" onClick={() => navigate(`${gamePath}/assets/scope${search}`, { state })}>
           <CatalogueIcon size={20} name="layers" />
         </GlassOrb>
-      </header>
+      </GlassPinnedNav>
       <div className="allowlist-browser">
         {game.isPending ? (
           <p role="status">Loading assets…</p>

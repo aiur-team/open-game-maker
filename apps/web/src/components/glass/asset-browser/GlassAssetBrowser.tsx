@@ -151,7 +151,7 @@ export function GlassAssetBrowser({
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
             <AssetBrowserTools
-              {...{ packs, siblings, sort, filterRef, showFilter }}
+              {...{ packs, siblings, facet: facet?.outer ? facet : undefined, sort, filterRef, showFilter }}
               onFilter={() => setShowFilter(true)}
               bulk={bulk}
               onBulk={() => {
@@ -160,14 +160,14 @@ export function GlassAssetBrowser({
               }}
             />
           </div>
-          {facet && <AssetBrowserFacetRow facet={facet} />}
+          {facet && !facet.outer && <AssetBrowserFacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
-            {view ? (
-              <AssetBrowserViewHead view={view} bulk={bulk} />
+            {view && bulk ? (
+              <AssetBrowserViewHead view={view} />
             ) : (
               packs && <AssetBrowserFilterResults filter={packs} />
             )}
@@ -226,8 +226,14 @@ export function GlassAssetBrowser({
         }}
       />
       {notice && <GlassToast className="asset-browser-toast">{notice}</GlassToast>}
-      {showFilter && (packs || siblings) && (
-        <AssetBrowserFilterSheet packs={packs} siblings={siblings} trigger={filterRef} onClose={closeFilter} />
+      {showFilter && (packs || siblings || facet?.outer) && (
+        <AssetBrowserFilterSheet
+          packs={packs}
+          siblings={siblings}
+          facet={facet?.outer ? facet : undefined}
+          trigger={filterRef}
+          onClose={closeFilter}
+        />
       )}
       {review && (
         <AssetBrowserReviewDialog review={review.details} anchor={review.anchor} onClose={() => setReview(undefined)} />

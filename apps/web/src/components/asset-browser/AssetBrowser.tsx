@@ -139,11 +139,13 @@ export function AssetBrowser({
   const session = useSession();
   const user = session.data?.user.id;
   const search = useSearchText();
-  const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
   const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
+  /* The game's own list (ABAllowlist) has no search field, so a search left in "All assets" must not thin it out. */
+  const searches = screenQuery === undefined && !(surface === 'allowlist' && scope === 'allowed');
+  const query = screenQuery ?? (searches ? search.query : '');
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
   const [camera, setCamera] = useState<Camera>();
@@ -424,6 +426,7 @@ export function AssetBrowser({
       ? {
           label: 'View',
           icon: 'view',
+          outer: path.length > 2,
           options: views.map(([id, label]) => ({
             id,
             label,
@@ -520,7 +523,7 @@ export function AssetBrowser({
       game={game}
       scope={scope}
       onScopeChange={setScope}
-      search={screenQuery === undefined ? search.field : undefined}
+      search={searches ? search.field : undefined}
       breadcrumbs={breadcrumbs}
       categories={categories}
       groups={[...groups.values()]}

@@ -63,13 +63,20 @@
   height: 72px;
   padding: 14px 14px 0;
 }
-.allowlist-head h1 {
+/* The board's own fade: the list scrolls in its own box below, so nothing passes under this bar. */
+.allowlist-head.ogm-pinned-nav::before {
+  -webkit-mask-image: var(--catalogue-header-fade);
+  mask-image: var(--catalogue-header-fade);
+}
+.allowlist-head.ogm-pinned-nav h1 {
+  text-shadow: none;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--display);
+  letter-spacing: 0.005em;
   margin: 0;
 }
 .allowlist-head .ogm-glass-orb {
