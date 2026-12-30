@@ -85,6 +85,14 @@
   --ogm-component-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.16);
   --ogm-component-rim: linear-gradient(
     180deg,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.14) 22%,
+    rgba(0, 0, 0, 0.22) 50%,
+    rgba(255, 255, 255, 0.14) 78%,
+    rgba(255, 255, 255, 0.45)
+  );
+  --ogm-component-rim-bright: linear-gradient(
+    180deg,
     rgba(255, 255, 255, 0.72),
     rgba(255, 255, 255, 0.18) 16%,
     rgba(0, 0, 0, 0.32) 50%,

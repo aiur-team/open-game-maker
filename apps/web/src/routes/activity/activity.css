@@ -8,6 +8,9 @@
   display: none;
 }
 .activity-screen {
+  /* Activity's boards were approved with the brighter edge (pictures of 2026-12-22, #4889). */
+  --ogm-component-rim: var(--ogm-component-rim-bright);
+  --ogm-glass-edge: var(--ogm-component-rim-bright);
   --activity-gutter-start: max(14px, var(--safe-l, 0px));
   --activity-gutter-end: max(14px, var(--safe-r, 0px));
   position: relative;
