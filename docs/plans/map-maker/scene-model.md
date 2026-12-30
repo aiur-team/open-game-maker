@@ -108,8 +108,11 @@ content and handling missing or unavailable pools.
 to `main`: `scenes/<id>.scene.json`, `scenes/<id>.revs.jsonl` and `scenes/<id>.settings.json`, and for named saves
 `editor/presets/<id>.json` and `editor/fights/<id>.json`. An imported game keeps them in `ogm/`. Deleting one in the
 editor deletes its files. A creator is only ever `creator` there; who it was stays in the studio. A commit that fails is
-tried again, and after an hour the operator gets an attention line. An agent's pushed scene is committed too, so if a pull
-request conflicts in one of these files, take the version on `main`.
+tried again, and after an hour the operator gets an attention line.
+
+A game may build from these files, so what an agent pushes reaches `main` only with its pull request, or once a creator
+saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
+scene that an agent starts is out of the pool until a creator puts it there.
 
 **Two creators, or two tabs.** Saves that change different pieces are put together. A save that would undo a piece
 somebody else saved since is refused with `409 scene_changed` and the newest revision; sending that revision as

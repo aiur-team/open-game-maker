@@ -15,7 +15,7 @@ import { commitScene, isAgent, sha256Canonical, type CommitSceneResult } from '@
 
 import { awaitCommit } from '../editor-commits/waiting.js';
 import { sceneSummary, type SceneFiles, type SceneSummary } from '../scenery/source.js';
-import { inheritSettings } from './settings.js';
+import { inheritSettings, startAsDraft } from './settings.js';
 
 /**
  * The shared scene store (#1209): #1207's head and revision log in the API's database, so the creator's map maker and
@@ -137,9 +137,8 @@ export function seedScene(
         .run();
     }
     insertStore(tx, gameId, files, now);
-    /* What the repository gave needs no commit; an agent's own start does. */
     if (settings) inheritSettings(tx, gameId, scene, settings);
-    if (!options.replaceUnsaved) awaitCommit(tx, gameId, 'scene', scene);
+    if (!options.replaceUnsaved && files.head.rev > 0) startAsDraft(tx, gameId, scene);
     return files;
   });
 }
@@ -201,7 +200,9 @@ export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSce
         set: { rev: result.head.rev, doc, updatedAt },
       })
       .run();
-    awaitCommit(tx, gameId, 'scene', write.doc.scene);
+    /* A game may build from its scenes on `main`, and an agent's work gets there with its pull request. */
+    if (!isAgent(write.author)) awaitCommit(tx, gameId, 'scene', write.doc.scene);
+    else if (!store?.log.length) startAsDraft(tx, gameId, write.doc.scene);
     return result;
   });
 }

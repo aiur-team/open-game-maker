@@ -63,6 +63,11 @@ export function inheritSettings(db: Conn, gameId: string, scene: string, setting
   if (!savedSceneSettings(db, gameId, scene)) save(db, gameId, scene, inherited(settings));
 }
 
+/** An agent's new scene waits, like a creator's own, until a creator puts it in the pool. */
+export function startAsDraft(db: Conn, gameId: string, scene: string): void {
+  if (!savedSceneSettings(db, gameId, scene)) save(db, gameId, scene, { fields: {}, inPool: false, deleted: false });
+}
+
 /**
  * Reads the settings of all the game's scenes at once, for looking up one after another. A scene that only the
  * repository has yet goes by the settings that `committed` found there.

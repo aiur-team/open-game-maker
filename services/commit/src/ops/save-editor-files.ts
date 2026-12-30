@@ -10,6 +10,9 @@ import { createCommit, createTree, gitBlobSha } from './git-data.js';
 import { metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
+const HEAD = '.scene.json';
+const LOG = '.revs.jsonl';
+
 const revisionOf = (content: string): number => (JSON.parse(content) as { rev: number }).rev;
 
 async function readText(request: GitHubRequest, repository: GameRepository, sha: string): Promise<string> {
@@ -37,18 +40,25 @@ export async function saveEditorFiles(
     if (truncated) return refused('size', 'game source tree is too large');
     const prefix = gameSourcePrefix(repository.path);
     const onMain = new Map(entries.map(({ path, sha }) => [`${prefix}${path}`, sha]));
-    const files = op.files
+    const changed = op.files
       .map(({ path, content }) => ({ path: gameSourcePath(folder, path), content }))
       .filter(({ path, content }) => onMain.get(path) !== gitBlobSha(Buffer.from(content)));
     const removed = op.removed.map((path) => gameSourcePath(folder, path)).filter((path) => onMain.has(path));
+    /* A scene that somebody took further in the repository itself would lose those revisions. */
+    const further = new Set<string>();
+    for (const { path, content } of changed) {
+      const current = path.endsWith(HEAD) ? onMain.get(path) : undefined;
+      if (!current || revisionOf(await readText(request, repository, current)) <= revisionOf(content)) continue;
+      const log = path.slice(0, -HEAD.length) + LOG;
+      const theirs = onMain.get(log);
+      const ours = op.files.find((file) => gameSourcePath(folder, file.path) === log)?.content;
+      if (!theirs || !ours || !(await readText(request, repository, theirs)).startsWith(ours))
+        return refused('denylist', 'main has a newer revision of this scene', path);
+      further.add(path).add(log);
+    }
+    const files = changed.filter(({ path }) => !further.has(path));
     if (!files.length && !removed.length) return { ok: true, sha: base };
 
-    /* A scene that somebody took further in the repository itself would lose those revisions. */
-    for (const { path, content } of files) {
-      const current = path.endsWith('.scene.json') ? onMain.get(path) : undefined;
-      if (current && revisionOf(await readText(request, repository, current)) > revisionOf(content))
-        return refused('denylist', 'main has a newer revision of this scene', path);
-    }
     const verdict = await context.gate.evaluate({
       kind: op.kind,
       gameId: op.gameId,

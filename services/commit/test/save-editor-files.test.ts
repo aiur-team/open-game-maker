@@ -45,6 +45,18 @@ it('never takes back a revision that only the repository has', async () => {
   expect(shared.text('main', 'games/lantern/scenes/cave.scene.json')).toBe(head(3));
 });
 
+it('leaves a scene alone that main has with an agent’s later revisions', async () => {
+  const { shared, run } = changeFixture();
+  const later = { 'scene.json': head(3), 'revs.jsonl': '{"rev":1}\n{"rev":2}\n{"rev":3}\n' };
+  shared.commit(
+    Object.fromEntries(Object.entries(later).map(([at, text]) => [`games/lantern/scenes/cave.${at}`, text])),
+  );
+  const settings = { 'scenes/cave.settings.json': '{ "fields": {}, "inPool": true }\n' };
+  expect(await run(op('g_lantern', { ...cave, ...settings }))).toMatchObject({ ok: true });
+  expect(shared.text('main', 'games/lantern/scenes/cave.scene.json')).toBe(head(3));
+  expect(shared.text('main', 'games/lantern/scenes/cave.settings.json')).toBe(settings['scenes/cave.settings.json']);
+});
+
 it('refuses what the boundary refuses, and any path that is not one of the editor’s', async () => {
   const { shared, start, run } = changeFixture();
   const mail = { 'editor/presets/calm.json': '{ "label": "write to someone@somewhere.org" }\n' };

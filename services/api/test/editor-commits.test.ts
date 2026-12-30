@@ -6,6 +6,7 @@ import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { editorCommitter } from '../src/editor-commits/worker.js';
+import { blankScene, writeScene } from '../src/scenes/store.js';
 import { ids } from './budget/fixture.js';
 import { asUser, makeApp } from './helpers.js';
 import { checkout, cleanupSceneRoots, GROUND, setup } from './scenes-fixture.js';
@@ -33,6 +34,7 @@ async function studio(root = checkout().root) {
   let clock = Date.now();
   const tick = editorCommitter(deps, { commit: { execute }, now: () => clock, tell });
   return {
+    deps,
     call,
     execute,
     tell,
@@ -80,6 +82,35 @@ it('commits a saved scene with its history and settings, and no name of who save
   expect(waiting()).toEqual([]);
   await tick();
   expect(execute).toHaveBeenCalledOnce();
+});
+
+it('leaves what an agent did to its pull request, also when a creator saves something else', async () => {
+  const { deps, call, open, paint, tick, committed, waiting } = await studio();
+  const push = (doc: SceneDoc, baseRev: number) => {
+    const write = { author: 'agent:1300', source: 'cli', label: 'Draft', now: new Date() } as const;
+    expect(writeScene(deps.db, ids.game, { doc, baseRev, ...write })).toMatchObject({ ok: true });
+  };
+  const mine = (await paint(await open(), '2,2', 'E')).body;
+  const theirs = structuredClone(mine.doc);
+  theirs.layers.floor!.tiles!['3,3'] = { asset: GROUND, facing: 'N' };
+  push(theirs, mine.rev);
+  push({ ...blankScene('dusk-helm', 'harbour'), bounds: { width: 4, height: 4 } }, 0);
+  expect(waiting().map(({ id }) => id)).toEqual(['goblin-cave']);
+  await call('PATCH', '/scenes/harbour', { name: 'Harbour' });
+  await tick();
+
+  const files = new Map(committed().flatMap((op) => op.files.map(({ path, content }) => [path, content])));
+  expect(JSON.parse(files.get('scenes/goblin-cave.scene.json')!)).toEqual({ rev: mine.rev, doc: mine.doc });
+  expect(files.get('scenes/goblin-cave.revs.jsonl')!.trimEnd().split('\n')).toHaveLength(mine.rev);
+  expect([...files.keys()].filter((path) => path.includes('harbour'))).toEqual(['scenes/harbour.settings.json']);
+
+  /* The creator goes on from the agent's work, so it is theirs now. */
+  await paint(await open(), '1,2', 'E');
+  await tick();
+  const head = committed()
+    .at(-1)!
+    .files.find(({ path }) => path.endsWith('.scene.json'))!;
+  expect((JSON.parse(head.content) as Head).doc.layers.floor!.tiles).toHaveProperty('3,3');
 });
 
 it('commits a fight and a preset, and takes them and a scene away when they are deleted', async () => {
