@@ -1,0 +1,20 @@
+/** The families of apps/web/design-parity/fonts/fonts.css. */
+export const OFFLINE_FONTS = [
+  'fredoka',
+  'nunito',
+  'lilita one',
+  'luckiest guy',
+  'alegreya',
+  'almendra',
+  'cinzel',
+  'grenze gotisch',
+  'im fell english',
+  'medievalsharp',
+  'patrick hand',
+  'pirata one',
+  'press start 2p',
+  'spectral',
+  'uncial antiqua',
+  'unifrakturmaguntia',
+  'vt323',
+];
