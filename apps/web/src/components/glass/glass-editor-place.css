@@ -130,6 +130,10 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   object-fit: contain;
   object-position: bottom;
 }
+/* As tall as it is wide enough for (V2SceneCrypt). A model's canvas is square. */
+.ev-canvas .gst img {
+  height: auto;
+}
 :is(.ev .held, .ev-canvas .gst) .px {
   image-rendering: pixelated;
 }

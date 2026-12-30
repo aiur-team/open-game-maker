@@ -128,8 +128,11 @@ function markOf(aim: PagePoint, cell?: readonly PagePoint[]) {
   const xs = cell.map((corner) => corner.x);
   const ys = cell.map((corner) => corner.y);
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  const points = cell.map((corner) => `${corner.x - x},${corner.y - y}`).join(' ');
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, points };
+  const [width, height] = [Math.max(...xs) - x, Math.max(...ys) - y];
+  /* The line is drawn inside the cell, as on the boards. */
+  const within = (at: number, size: number) => 1 + (at * (size - 2)) / size;
+  const points = cell.map((corner) => `${within(corner.x - x, width)},${within(corner.y - y, height)}`).join(' ');
+  return { x, y, width, height, points };
 }
 
 /** The mark on the floor: V2PlaceDrag's, with the thing standing on it, or V2SceneFloors' cell under the brush. */
