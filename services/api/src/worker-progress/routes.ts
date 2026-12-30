@@ -18,6 +18,7 @@ import {
 import { listEditorPreviews, listPreviewHistory, listPreviews } from '../previews/store.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
+import { accessGeneration } from '../games/access-generation.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { requirePrincipal } from '../app/principal.js';
 import { daemonWorkers } from './daemon-workers.js';
@@ -298,7 +299,9 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
 // The ticket's conversation, a page at a time (#3518): see `readTicketConversation`.
 routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
   const game = authorizedReviewGame(c);
-  return c.json(await readTicketConversation(c, game, await chatTicket(c, game)));
+  /* Taken before the page is read, so rights that change meanwhile never count for it (#4799). */
+  const access = { access_generation: accessGeneration(c, game) };
+  return c.json({ ...(await readTicketConversation(c, game, await chatTicket(c, game))), ...access });
 });
 // An image the creator attaches to a ticket message (#1417): re-encoded and stored like a build chat upload, then
 // claimed by the message that sends it.
