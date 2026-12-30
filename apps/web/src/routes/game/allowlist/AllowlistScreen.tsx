@@ -15,6 +15,7 @@ import {
 import { editorAssetDraftKey, stageChatAssets } from '../../../features/build-chat/asset-draft';
 import { useDock } from '../../../features/build-chat/dock';
 import { mayChat } from '../../../features/build-chat/game-conversation-flag';
+import { GlowBackdrop } from '../../../features/commands-inbox/GlowBackdrop';
 import { getGame } from '../../../features/editor/api';
 import { useSession } from '../../../lib/api/session';
 import type { Asset } from '../../catalogue/api';
@@ -46,12 +47,7 @@ export function AllowlistScreen() {
 
   return (
     <section className="cat allowlist-screen">
-      <div className="glows" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      <GlowBackdrop presentation="canvas" />
       <GlassPinnedNav className="allowlist-head">
         <GlassOrb aria-label="Back" onClick={back}>
           <CatalogueIcon name="back" size={20} asDrawn />

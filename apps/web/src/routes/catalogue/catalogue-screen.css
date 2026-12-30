@@ -142,7 +142,7 @@
 }
 
 /* The board's wide `.top`: 20 px down and 28 px in, the 52 px logo, and Menu in the middle of the 72 px row. */
-@media (min-width: 760px) and (height > 540px) {
+@media (min-width: 760px) {
   .app-chrome:has(.catalogue-screen) {
     --studio-orb-top: calc(var(--safe-t, 0px) + 34px);
     --studio-orb-right: max(28px, var(--safe-r, 0px));
@@ -151,6 +151,7 @@
   .app-chrome:has(.catalogue-screen) > .studio-logo {
     top: calc(var(--safe-t, 0px) + 27.4px);
     left: max(28px, var(--safe-l, 0px));
+    height: 52px;
   }
 
   .app-chrome:has(.catalogue-screen) > .studio-logo img {

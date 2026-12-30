@@ -240,6 +240,7 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     get: {
       ...catalogue,
       ...allowing,
+      '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
     },
     async arrive(page) {
       for (const [, label] of way)
