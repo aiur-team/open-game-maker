@@ -18,7 +18,8 @@ const user = (name: string | null, role: string, email = `${name?.toLowerCase()}
   role,
   name,
   addedBy: 'u1',
-  addedAt: '2026-11-20T12:00:00.000Z',
+  /* The board's invites went out on the day of the picture. */
+  addedAt: name ? '2026-11-20T12:00:00.000Z' : '2026-12-01T08:00:00.000Z',
   lastSignInAt: name ? '2026-12-01T09:00:00.000Z' : null,
 });
 const owner = user('Kit', 'admin', 'kim@example.com');

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { json } from './support/build-chat-fixtures';
+import { openGamesPage } from './support/capture-phone';
 import { openShell } from './support/editor-shell';
 import { linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
@@ -90,7 +91,7 @@ for (const size of [
       routes: () => installRequests(page),
     });
     /* The list follows the screen it opens from; the games page has every game's requests. */
-    await page.goto('/all?test');
+    await openGamesPage(page, '/all?test');
     await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
     await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
     const tasks = page.getByRole('dialog', { name: 'Tasks' });

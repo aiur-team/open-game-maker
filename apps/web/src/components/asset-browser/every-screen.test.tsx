@@ -118,16 +118,29 @@ it.each(screens)(
   },
 );
 
-// New Game's assets step has no search field: Kevin approved it that way (#3366).
+// New Game's assets step has no search field: Kevin approved it that way (#3366). A game's own list has none either
+// (ABAllowlist), so there the search belongs to "All assets".
 it.each(screens.slice(1))(
   'searches the assets in %s as on every other screen',
   { timeout: 30_000 },
-  async (_, assets, openScreen) => {
+  async (name, assets, openScreen) => {
     const { pages } = stubCatalogue(assets);
     openScreen();
+    const ownList = /allowed/.test(name);
+    if (ownList) {
+      const all = await screen.findByRole('button', { name: 'All assets' }, { timeout: 5000 });
+      expect(screen.queryByRole('textbox', { name: /^Search/ })).toBeNull();
+      fireEvent.click(all);
+    }
     const field = await screen.findByRole('textbox', { name: /^Search/ }, { timeout: 5000 });
     fireEvent.change(field, { target: { value: 'forest' } });
     await waitFor(() => expect(pages).toContainEqual(expect.objectContaining({ q: 'forest' })), { timeout: 5000 });
+    if (!ownList) return;
+    // The search nobody can see any more does not thin out the game's own list.
+    fireEvent.click(screen.getByRole('button', { name: 'Allowed' }));
+    expect(screen.queryByRole('textbox', { name: /^Search/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: new RegExp(`^Review ${assets[0]!.title}`) })).toBeVisible();
+    expect(pages.at(-1)).not.toHaveProperty('q');
   },
 );
 

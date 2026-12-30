@@ -499,9 +499,9 @@ for (const viewport of [
       .getByRole('button', { name: /Access/ })
       .first()
       .click();
-    const logo = (await page.locator('.studio-logo').boundingBox())!;
+    const logo = await page.locator('.studio-logo').boundingBox(); // None sideways, as on the board.
     const heading = (await page.getByRole('heading', { name: 'Access', exact: true }).boundingBox())!;
-    expect(heading.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+    expect(heading.y).toBeGreaterThanOrEqual(logo ? logo.y + logo.height : 0);
     await expect(page.locator('.mf-tool').getByRole('button', { name: 'Back' })).toBeVisible();
   });
 }

@@ -13,7 +13,7 @@ import { parseUnits } from '../../routes/admin/Budgets';
 import { useEnergyAdmin, useSaveCaps, useSaveLimits, WINDOW_LABELS } from './api';
 import { EnergyHistory } from './EnergyHistory';
 import { LEVEL_LABELS } from './EnergyWindows';
-import { GlassButton, GlassInput } from '../../components/glass/Glass';
+import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
 import './energy.css';
 
 const LIMIT_LABELS: Record<keyof EnergyLimits, string> = { ...WINDOW_LABELS, voice: 'Voice', images: 'Images' };
@@ -89,7 +89,7 @@ function EnergyDashboard({ view }: { view: EnergyAdminView }) {
 
 function Resources({ resources }: { resources: EnergyResource[] }) {
   return (
-    <div className="admin-table-wrap">
+    <GlassPane surface="card" className="admin-table-wrap">
       <table className="admin-table energy-resources" aria-label="Resources">
         <thead>
           <tr>
@@ -138,13 +138,13 @@ function Resources({ resources }: { resources: EnergyResource[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </GlassPane>
   );
 }
 
 function Subscriptions({ view }: { view: EnergyAdminView }) {
   return (
-    <div className="admin-table-wrap">
+    <GlassPane surface="card" className="admin-table-wrap">
       <table className="admin-table" aria-label="Subscription spend">
         <thead>
           <tr>
@@ -167,7 +167,7 @@ function Subscriptions({ view }: { view: EnergyAdminView }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </GlassPane>
   );
 }
 
@@ -203,7 +203,7 @@ function Limits({ view }: { view: EnergyAdminView }) {
           </label>
         ))}
       </div>
-      <GlassButton tone="go" size="lg" type="submit" disabled={!limits || saveLimits.isPending}>
+      <GlassButton tone="go" type="submit" disabled={!limits || saveLimits.isPending}>
         Save
       </GlassButton>
     </form>
@@ -262,7 +262,7 @@ function Caps({ caps }: { caps: EnergyCap[] }) {
           ),
         )}
       </div>
-      <GlassButton tone="go" size="lg" type="submit" disabled={!valid || saveCaps.isPending}>
+      <GlassButton tone="go" type="submit" disabled={!valid || saveCaps.isPending}>
         Save
       </GlassButton>
     </form>

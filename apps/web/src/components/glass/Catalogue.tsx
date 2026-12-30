@@ -81,7 +81,7 @@ export function CatalogueTileFrame({
       {opens ? (
         <span className="catalogue-name catalogue-name-opens">
           <span>{title}</span>
-          <CatalogueIcon name="chevronRight" size={12} />
+          <CatalogueIcon name="chevronRight" size={12} asDrawn />
         </span>
       ) : (
         <span className="catalogue-name">{title}</span>
