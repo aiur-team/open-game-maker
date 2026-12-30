@@ -83,6 +83,7 @@ describe('task facts', () => {
     expect(facts(7_200, [stage('mock', 'completed'), gate('mock', 'waiting'), ...building])).toEqual(['Build']);
     expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['Build done']);
     expect(facts(7_200, building, 'done')).toEqual([]);
+    expect(facts(7_200, building, 'closed')).toEqual([]);
   });
 
   it.each([
@@ -125,6 +126,12 @@ describe('task percent', () => {
     expect(taskPercent({ detail: { ...detail, status: 'unknown' } })).toBeNull();
     expect(taskPercent({ detail, stages, reads: 'loading' })).toBeUndefined();
     expect(taskPercent({ detail, worker: { percent: 55 }, reads: 'failed' })).toBe(55);
+  });
+
+  it('claims no percent for a task that was closed without proof of its work', () => {
+    const closed = { ...detail, status: 'closed' };
+    expect(taskStatus(closed.status)).toEqual({ tone: 'wait', label: 'Closed' });
+    expect(taskPercent({ detail: closed, worker: { percent: 80 }, stages })).toBeNull();
   });
 
   it('is full when done and empty before the work starts', () => {
