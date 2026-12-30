@@ -8685,7 +8685,7 @@
           "live": ".deck-export-devices > :nth-child(4)"
         }
       },
-      "known": ["390x844 sheet", "390x844 back", "390x844 close"]
+      "known": ["390x844 back", "390x844 close"]
     },
     "download-device-landscape": {
       "source": "docs/design/ux-canvas/project/ExportDeviceLandscape.dc.html",
@@ -8747,7 +8747,7 @@
           "live": ".deck-export-devices > :nth-child(4)"
         }
       },
-      "known": ["844x390 frame", "844x390 sheet", "844x390 back", "844x390 close"]
+      "known": ["844x390 back", "844x390 close"]
     },
     "download-deck": {
       "source": "docs/design/ux-canvas/project/ExportDeck.dc.html",
@@ -8809,7 +8809,7 @@
           "live": ".deck-export-devices > :nth-child(4)"
         }
       },
-      "known": ["390x844 sheet", "390x844 back", "390x844 close"]
+      "known": ["390x844 back", "390x844 close"]
     },
     "download-deck-done": {
       "source": "docs/design/ux-canvas/project/ExportDeckDone.dc.html",
@@ -9021,7 +9021,7 @@
           "live": ".play-bug-entry > button:nth-of-type(2)"
         }
       },
-      "known": ["390x844 sheet"]
+      "known": ["390x844 frame", "390x844 sheet"]
     },
     "handheld-keyboard": {
       "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
