@@ -421,7 +421,8 @@ class Component extends DCLogic {
     gp.style = 'height:' + gp.height + 'px';
     gp.cards = inWaves.map(function (t) { return Object.assign({}, t, { gStyle: 'left:' + gp.pos[t.id].x + 'px;top:' + gp.pos[t.id].y + 'px;width:112px;height:96px' }); });
     var gd = graph(380, 92, 32, 220, 1384);
-    var boCards = inWaves.map(function (t) { return Object.assign({}, t, { boStyle: 'left:' + gd.pos[t.id].x + 'px;top:' + gd.pos[t.id].y + 'px;width:380px;height:92px;' + (t.rimStyle || '') }); });
+    /* on a computer a queued card has no bar for its gradient to keep clear of */
+    var boCards = [].concat.apply([], waveIds.map(function (ids) { return pick(ids, true, true); })).map(function (t) { return Object.assign({}, t, { boStyle: 'left:' + gd.pos[t.id].x + 'px;top:' + gd.pos[t.id].y + 'px;width:380px;height:92px;' + (t.rimStyle || '') }); });
     var waveCaps = gd.caps.map(function (w) { return Object.assign({}, w, { style: w.style + ';left:0' }); });
     var critRows = [];
     pick(CRIT, true).forEach(function (t, i) { if (i) critRows.push({ arrow: true, card: false }); critRows.push({ arrow: false, card: true, name: t.name, hasImg: t.hasImg, img: t.img, hasPh: t.hasPh, phCls: t.phCls, phStyle: t.phStyle, cls: 'row wk pic' }); });
