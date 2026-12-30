@@ -309,10 +309,14 @@ it('leaves nothing in a public original when a take ends in a clash of code', as
   }
 });
 
-it('brings back nothing that Main took out again, whichever commit both have', async () => {
+it.each(['a version', 'the offer itself'])('brings back nothing that Main took out again, with %s', async (what) => {
   const { original, copy, brought, taken, run } = world();
-  const land = async (sha: string) => {
-    expect(await run({ kind: 'land_offer', gameId: 'g_harbour', sha })).toMatchObject({ ok: true });
+  const itself = what !== 'a version';
+  const land = async (offered: string, branch?: string) => {
+    const sha = itself ? offered : await taken(offered, [], branch ? { branch } : {});
+    const op = { kind: 'land_offer' as const, gameId: 'g_harbour', sha, ...(itself ? { offer: true as const } : {}) };
+    expect(await run({ ...op, check: true })).toMatchObject({ ok: true });
+    expect(await run(op)).toMatchObject({ ok: true });
     original.git(['reset', '-q', '--hard']);
   };
   copy.commit({ 'src/first.js': 'first\n' });
@@ -320,7 +324,7 @@ it('brings back nothing that Main took out again, whichever commit both have', a
   /* Git takes the later of two last common commits, and its clock counts seconds. */
   await new Promise((resolve) => setTimeout(resolve, 1100));
   const update = original.commit({ 'notes.md': 'notes\n' });
-  await land(await taken(first));
+  await land(first);
   original.commit({ 'src/first.js': null });
   copy.git(['fetch', '-q', original.directory, `${update}:refs/heads/update`]);
   copy.git(['reset', '-q', '--hard']);
@@ -328,8 +332,29 @@ it('brings back nothing that Main took out again, whichever commit both have', a
   copy.commit({ 'src/second.js': 'second\n' });
   const second = await brought(4, { offer: 'offer/offer_02', taken: [first] });
   expect(original.git(['log', '-1', '--format=%P', second])).toBe(`${first} ${update}`);
-  await land(await taken(second, [], { branch: 'branch/b_02' }));
+  await land(second, 'branch/b_02');
   const files = original.git(['ls-tree', '-r', '--name-only', 'main']).split('\n');
   expect(files).toContain('src/second.js');
   expect(files).not.toContain('src/first.js');
+});
+
+it('holds a taken offer in a public original, also when an earlier try ended in a clash', async () => {
+  const { original, copy, games, brought, compare, taken, refs, filesAt } = world({ 'src/game.js': lines() });
+  games.g_harbour!.visibility = 'public';
+  copy.commit({ 'src/game.js': lines([1, 'theirs']), 'src/new.js': 'new\n' });
+  const sha = await brought(4);
+  original.commit({ 'src/game.js': lines([1, 'ours']) });
+  expect(await compare(sha)).toMatchObject({ ok: false, clashes: ['src/game.js'] });
+  original.commit({ 'src/game.js': lines() });
+  expect(await compare(sha)).toMatchObject({ ok: true });
+  expect(refs(original.directory)).toEqual(['refs/heads/main', `refs/ogm/${OFFER}`]);
+  original.git(['reflog', 'expire', '--expire=now', '--all']);
+  original.git(['gc', '-q', '--prune=now']);
+  expect(filesAt(await taken(sha))).toContain('src/new.js');
+});
+
+it('saves no version without the offer that it took', async () => {
+  const { original, take, refs } = world();
+  expect(await take('e'.repeat(40))).toMatchObject({ ok: false });
+  expect(refs(original.directory)).toEqual(['refs/heads/main']);
 });

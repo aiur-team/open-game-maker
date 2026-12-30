@@ -8,7 +8,7 @@ import { distributeDesign } from './distribute-design.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
 import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
-import { findCommit, storedCommit } from './stored-commit.js';
+import { findCommit, refAt, storedCommit } from './stored-commit.js';
 import { checkTaken, keeping, mergeTaken } from './take-offer.js';
 import { keptFromPublic } from './unreleased-work.js';
 
@@ -27,21 +27,8 @@ const outside: CommitResult = {
 
 export const statusOf = (error: unknown) => (error instanceof GitHubRequestError ? error.status : undefined);
 
-export async function tipOf(
-  request: GitHubRequest,
-  repository: GameRepository,
-  branch: string,
-): Promise<string | undefined> {
-  try {
-    const { data } = await request<{ object: { sha: string } }>('GET /repos/{owner}/{repo}/git/ref/{ref}', {
-      ...{ owner: repository.owner, repo: repository.name },
-      ref: `heads/${branch}`,
-    });
-    return data.object.sha;
-  } catch (error) {
-    if (statusOf(error) === 404) return undefined;
-    throw error;
-  }
+export function tipOf(request: GitHubRequest, repository: GameRepository, branch: string): Promise<string | undefined> {
+  return refAt(request, repository, `heads/${branch}`);
 }
 
 /** Puts a version's design on its own branch. The branch only ever goes forward, and `main` is never touched. */
@@ -54,6 +41,8 @@ export async function saveVersion(op: SaveVersion, context: OperationContext): P
   const identity = await context.app.identity();
   const target = { owner: repository.owner, repo: repository.name };
   const from = (await storedCommit(context, request, op.gameId, repository, op.from)).sha;
+  if (op.taken && !(await findCommit(request, repository, op.taken.sha)))
+    return refused('denylist', 'the repository lacks the taken offer');
 
   /** The commit to go on from; undefined when somebody else's is there. */
   const baseAt = async (tip: string | undefined): Promise<string | undefined> => {

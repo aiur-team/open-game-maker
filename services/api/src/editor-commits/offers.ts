@@ -66,12 +66,14 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
     for (const { id, gameId, sha, plan, landedAt } of landed) {
       if (paused.holds(id)) continue;
       let onMain: string | undefined;
-      const choices = MergePlanSchema.parse(JSON.parse(plan)).conflicts.filter(({ saved }) => saved?.kind === 'asset');
+      const { carries, conflicts } = MergePlanSchema.parse(JSON.parse(plan));
+      const choices = conflicts.filter(({ saved }) => saved?.kind === 'asset');
       const take = choices.flatMap(({ saved, resolution }) =>
         resolution === 'ours' ? [{ id: saved!.id, seen: saved!.seen ?? '' }] : [],
       );
       let stayed: string[] = [];
-      const op = { kind: 'land_offer' as const, gameId, sha, ...(take.length ? { take } : {}) };
+      const offer = carries?.offer ? { offer: carries.offer } : {};
+      const op = { kind: 'land_offer' as const, gameId, sha, ...offer, ...(take.length ? { take } : {}) };
       const reason = await commit.execute(op).then(
         (result) => {
           if (result.ok) onMain = result.sha;

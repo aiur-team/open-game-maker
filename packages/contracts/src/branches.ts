@@ -76,6 +76,8 @@ export const MergePlanSchema = z.looseObject({
   carries: z
     .strictObject({
       sha: OfferTake.shape.sha,
+      /** It is the offer itself, because its version has no commit. */
+      offer: z.literal(true).optional(),
       /** The commit of Main that has it. */
       onMain: OfferTake.shape.sha.optional(),
       /** It has code or assets, which reach players only with a build of them; `built` once there was one. */

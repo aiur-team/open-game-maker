@@ -1,7 +1,7 @@
 import { ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
-import type { Moved } from '../offer-carrier.js';
+import { offerRef, type Moved } from '../offer-carrier.js';
 import type { OperationContext } from './context.js';
 import { changedPaths, readGameFolder, type FileChange } from './game-folder.js';
 import { holds } from '../source/commit-place.js';
@@ -10,7 +10,7 @@ import { mergeFiles, type Keep, type MergedFiles } from './merge-files.js';
 import { designOf, digestOf } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { refused } from '../result.js';
-import { findCommit, offeredHere } from './stored-commit.js';
+import { findCommit, offeredHere, refAt } from './stored-commit.js';
 
 type CompareOffer = ExtractCommitOp<'compare_offer'>;
 type Change = { gameId: string; repository: GameRepository; request: GitHubRequest };
@@ -137,8 +137,8 @@ async function compareIn(
   const { request } = await context.app.forOwner(repository.owner);
   if (repository.path !== ROOT_GAME_PATH || !(await findCommit(request, repository, op.from)))
     return refused('denylist', 'the repository lacks the commit that the offer is taken into');
-  if (!(await findCommit(request, repository, op.sha))) {
-    /* It waited in the copy, because everyone can read the original. */
+  if ((await refAt(request, repository, offerRef(op.offer).replace('refs/', ''))) !== op.sha) {
+    /* It waited in the copy, because everyone can read the original. A commit without a ref can go at any time. */
     if (!context.offers) return refused('denylist', 'offers can’t be brought here');
     const copy = await context.repos.resolve(op.copyId);
     const sha = (await offeredHere((await context.app.forOwner(copy.owner)).request, copy, op.sha)) ?? op.sha;

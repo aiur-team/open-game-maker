@@ -270,3 +270,18 @@ it('names the offers in a repository before everyone can read it', async () => {
   deps.db.update(schema.forkOffers).set({ status: 'declined' }).where(eq(schema.forkOffers.status, 'offered')).run();
   expect([offers('castle'), offers('spooky')]).toEqual([0, 0]);
 });
+
+it.each([
+  ['itself, where its version has no commit', 'public' as const],
+  ['with the commit of its version', 'private' as const],
+])('brings an offer into Main %s', async (_name, repoVisibility) => {
+  const { deps, operations, start, land, tick } = await takenVersion({ rebuild: true });
+  deps.db.update(schema.games).set({ repoVisibility }).where(eq(schema.games.id, ids.game)).run();
+  const { body: plan } = await start();
+  expect((await land(plan.id)).status).toBe(200);
+  await tick();
+  const landings = operations.filter(({ kind }) => kind === 'land_offer');
+  const offer = repoVisibility === 'public' ? { offer: true } : {};
+  const op = { kind: 'land_offer', gameId: ids.game, sha: plan.carries!.sha, ...offer };
+  expect(landings).toEqual([{ ...op, check: true }, { ...op, check: true }, op]);
+});

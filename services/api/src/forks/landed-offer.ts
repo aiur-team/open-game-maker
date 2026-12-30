@@ -29,6 +29,7 @@ import { ForkError } from './fork-source.js';
 import { mergeRefusal } from './taken-commit.js';
 
 type Maker = { userId: string; displayName: string };
+type Carries = NonNullable<MergePlan['carries']>;
 const LABEL = 'From an offer';
 const { editorSaved, uncommittedSaves } = schema;
 const itemOf = ({ kind, id }: { kind: string; id: string }) => `${kind}/${id}`;
@@ -56,12 +57,15 @@ function requireNoneWaits(deps: AppDeps, gameId: string) {
 }
 
 /** What a version's offer meets in Main now: in git, and in what was saved here and isn't there yet. */
-async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: string, sha: string) {
+async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: string, { sha, offer }: Carries) {
   const waitingItems = () =>
     deps.db.select().from(uncommittedSaves).where(eq(uncommittedSaves.gameId, gameId)).all().map(itemOf);
   /* Read before git is: a save can reach git after it was looked at there, and then it waits no longer. */
   const [offers, states, waiting] = [requireNoneWaits(deps, gameId), savedStates(deps, gameId), waitingItems()];
-  const result = await commit.execute({ kind: 'land_offer', gameId, sha, check: true });
+  const result = await commit.execute({
+    ...{ kind: 'land_offer', gameId, sha, check: true },
+    ...(offer ? { offer } : {}),
+  });
   if (!result.ok) {
     deps.log({ event: 'offer_land_refused', gameId, reason: reasonOf(result) });
     throw mergeRefusal(result);
@@ -94,16 +98,16 @@ export async function carriedInto(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   { source, target }: { source: Branch; target: Branch },
-): Promise<{ sha: string; conflicts: MergeConflict[] } | undefined> {
+): Promise<{ carries: Carries; conflicts: MergeConflict[] } | undefined> {
   const { taken } = target.name === 'main' ? takenOffer(deps.sqlite, source.id, 0, source.headRev) : {};
   if (!taken) return undefined;
   /* What was chosen when the offer was taken is in the version's commit, so it isn't asked again. */
   await versionCommitter(deps, { commit: runtime.commit, tell: async () => false })(source.id);
   const version = deps.db.select().from(schema.branches).where(eq(schema.branches.id, source.id)).get()!;
   if (version.gitSha !== null && version.gitRev < version.headRev) throw new ForkError('offer_saves_waiting', 409);
-  const sha = version.gitSha ?? taken.sha;
-  const { clashes } = await meetMain(deps, runtime, source.gameId, sha);
-  return { sha, conflicts: clashes().map((clash) => savedConflict(clash, runtime.now())) };
+  const carries: Carries = version.gitSha === null ? { sha: taken.sha, offer: true } : { sha: version.gitSha };
+  const { clashes } = await meetMain(deps, runtime, source.gameId, carries);
+  return { carries, conflicts: clashes().map((clash) => savedConflict(clash, runtime.now())) };
 }
 
 async function sceneFrom({ id, files }: OfferedSave): Promise<SceneFiles | { settings: SceneSettingsFile }> {
@@ -177,7 +181,7 @@ export async function carriedSaves(
   { game, plan, by }: { game: GameRow; plan: MergePlan; by: Maker },
 ): Promise<((landed: MergePlan) => void) | undefined> {
   if (!plan.carries || getBranch(deps.sqlite, game.id, plan.targetBranchId).name !== 'main') return undefined;
-  const { saves, clashes, rebuild } = await meetMain(deps, runtime, game.id, plan.carries.sha);
+  const { saves, clashes, rebuild } = await meetMain(deps, runtime, game.id, plan.carries);
   const scenes = new Map<string, Scene>();
   for (const save of saves)
     if (save.kind === 'scene') scenes.set(save.id, save.files.length ? await sceneFrom(save) : undefined);

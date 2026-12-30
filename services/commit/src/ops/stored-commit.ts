@@ -50,10 +50,19 @@ export async function keepOffered(request: GitHubRequest, { owner, name }: GameR
 /** The commit of the copy that is `sha` in the original; undefined when the copy has none. */
 export async function offeredHere(request: GitHubRequest, copy: GameRepository, sha: string) {
   if (await findCommit(request, copy, sha)) return sha;
+  return refAt(request, copy, offeredRef(sha));
+}
+
+/** The commit that `ref`, as `heads/main`, points to; undefined when the repository has no such ref. */
+export async function refAt(
+  request: GitHubRequest,
+  { owner, name }: GameRepository,
+  ref: string,
+): Promise<string | undefined> {
   try {
-    const route = 'GET /repos/{owner}/{repo}/git/ref/{ref}';
-    const at = { owner: copy.owner, repo: copy.name, ref: offeredRef(sha) };
-    return (await request<{ object: { sha: string } }>(route, at)).data.object.sha;
+    const at = { owner, repo: name, ref };
+    const { data } = await request<{ object: { sha: string } }>('GET /repos/{owner}/{repo}/git/ref/{ref}', at);
+    return data.object.sha;
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status === 404) return undefined;
     throw error;

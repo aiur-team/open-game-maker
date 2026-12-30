@@ -194,7 +194,7 @@ export async function createMergePlan(
   options: {
     id?: string;
     now?: Date;
-    carried?: { sha: string; conflicts: MergeConflict[] } | undefined;
+    carried?: { carries: NonNullable<MergePlan['carries']>; conflicts: MergeConflict[] } | undefined;
     /** The revision of the source that `carried` was read at. */
     sourceHeadRev?: number;
   } = {},
@@ -219,7 +219,7 @@ export async function createMergePlan(
     gameId: input.gameId,
     sourceBranchId: sourceBranch.id,
     sourceHeadRev: sourceBranch.headRev,
-    ...(options.carried ? { carries: { sha: options.carried.sha } } : {}),
+    ...(options.carried ? { carries: options.carried.carries } : {}),
     targetBranchId: targetBranch.id,
     baseRev: fork.baseRev,
     auto: merge.auto,
