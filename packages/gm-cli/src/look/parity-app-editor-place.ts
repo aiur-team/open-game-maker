@@ -6,6 +6,7 @@ import { gameEditor, rest, timeout, type BoardGame } from './parity-app-editor-g
 const map: BoardGame = {
   ...cellar,
   pictures: {
+    ...cellar.pictures,
     390: {
       file: 'ev2/gc-desktop.jpg',
       css: `${filled(390, 844)};object-position:40% 50%`,

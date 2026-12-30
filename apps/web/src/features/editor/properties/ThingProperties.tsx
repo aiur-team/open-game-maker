@@ -8,7 +8,7 @@ import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { Action } from './Action';
 import { OneOrAll, useOneOrAll } from './OneOrAll';
 import { hasInput } from '../settings/control-inputs';
-import { keepInputKeys } from '../settings/keys';
+import { listKeys } from '../settings/keys';
 import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
 import { useEditorShell } from '../shell';
@@ -113,14 +113,14 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
   /* The computer's boards have no Done: the cards stay beside the thing. */
   if (size === 'desktop')
     return (
-      <div className="set" onKeyDown={keepInputKeys}>
+      <div className="set" onKeyDown={listKeys}>
         {rows}
         {rest}
       </div>
     );
   return (
     <>
-      <div className="set" onKeyDown={keepInputKeys}>
+      <div className="set" onKeyDown={listKeys}>
         {rows}
         {isAll ? null : (
           <ButtonRow>
@@ -133,7 +133,7 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
           </ButtonRow>
         )}
       </div>
-      <div className="set beyond" onKeyDown={keepInputKeys}>
+      <div className="set beyond" onKeyDown={listKeys}>
         {rest}
       </div>
     </>
