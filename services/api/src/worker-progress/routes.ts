@@ -45,6 +45,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { readTicketConversation } from './ticket-conversation.js';
+import { workFrame } from './work-frame.js';
 import { closedOutcome, reviewTickets, ticketRepo, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
@@ -59,11 +60,12 @@ export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) => {
   const activity = c.req.query('activity') === '1';
   const game = activity ? authorizedActivityGame(c) : authorizedReviewGame(c);
+  const framed = workFrame(c, game);
   const deps = c.get('deps');
   const history = game.slug ? recentCompletions(deps.db, game.slug) : { cursor: 0, completed: [] };
   // The QA game (#859) has no repository and no workers.
   if (isQaGame(deps.db, game.id))
-    return c.json({ workers: qaWorkers(deps), daemonUnavailable: false, trackerStale: false, ...history });
+    return c.json(framed({ workers: qaWorkers(deps), daemonUnavailable: false, trackerStale: false, ...history }));
   const repo = ticketRepo(deps, game);
   const activeJob = deps.db
     .select({ id: schema.jobs.id })
@@ -73,7 +75,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   // A game without a linked repository has no daemon or tracker tickets yet.
   if (!game.githubOwner && !game.githubRepo) {
     logIncomplete(deps.log, game.id, activeJob ? { repo: 'unlinked' } : {});
-    return c.json({ workers: [], daemonUnavailable: Boolean(activeJob), trackerStale: false, ...history });
+    return c.json(framed({ workers: [], daemonUnavailable: Boolean(activeJob), trackerStale: false, ...history }));
   }
   if (!repo || !game.slug || !deps.registry.trackerTickets) {
     logIncomplete(deps.log, game.id, { repo: 'ticket_scope_unavailable' });
@@ -86,14 +88,16 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
     return null;
   });
   // No tracker read lists no worker (still fail closed), and answers stale rather than failing the whole page.
-  if (!snapshot) return c.json({ workers: [], daemonUnavailable: false, trackerStale: true, ...history });
+  if (!snapshot) return c.json(framed({ workers: [], daemonUnavailable: false, trackerStale: true, ...history }));
   const tickets = snapshot.tickets.filter((ticket) => belongsToGame(ticket, scope));
   if (!snapshot.stale) retainReviewTickets(deps.db, game.id, new Set(reviewTickets(tickets, scope.slugs)));
   const runner = workReader(deps);
   if (runner) {
     const { stale } = snapshot;
     const { workers, failed } = await workRows(deps, runner, game.id, repo, tickets, scope, { activity, stale });
-    return c.json({ workers, daemonUnavailable: failed, trackerStale: stale, ...history, aiur: AIUR_OFF.source });
+    return c.json(
+      framed({ workers, daemonUnavailable: failed, trackerStale: stale, ...history, aiur: AIUR_OFF.source }),
+    );
   }
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));
@@ -160,13 +164,14 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
       source: 'unknown',
     });
   }
-  return c.json({
+  const answer = {
     workers: [...byTicket.values()],
     daemonUnavailable: daemonUnavailable || lookupUnavailable,
     trackerStale: snapshot.stale,
     ...history,
     ...(aiurOff(deps) ? { aiur: AIUR_OFF.source } : {}),
-  });
+  };
+  return c.json(framed(answer));
 });
 
 routes.post('/games/:gameId/tickets/:ticket/missing-review', async (c) => {
