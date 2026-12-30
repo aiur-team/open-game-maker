@@ -15,10 +15,8 @@ const releases = [1, 2].map((n) => ({
   publishedAt: '2026-12-01T00:00:00Z',
   changelog: { summary: `Change ${n}`, items: [] },
 }));
-const branches = [
-  { id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null },
-  { id: 'b7', name: 'forest', status: 'active', version: '3', latestBuildId: null },
-];
+const forest = { id: 'b7', name: 'forest', status: 'active', version: '3', latestBuildId: null };
+const branches: object[] = [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null }, forest];
 
 let path = '';
 let players: object | undefined;
@@ -102,6 +100,17 @@ it('lists the other versions in rows of the same kind, without a play circle', a
   expect(others.queryByRole('button', { name: /^Other versions/ })).toBeNull();
   expect(others.getByRole('button', { name: 'forest' })).toHaveAttribute('aria-expanded', 'true');
   expect(others.getByRole('button', { name: 'Merge forest' })).toHaveTextContent(/^Merge$/);
+});
+
+it('says that a version was changed on GitHub, and what its maker can do', async () => {
+  cleanup();
+  branches[1] = { ...forest, changedOutside: true };
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /^Other versions/ }));
+  const row = screen.getByRole('button', { name: 'forest Changed on GitHub' });
+  expect(row.closest('li')).toHaveTextContent('your changes stay safe here');
+  expect(screen.getByRole('button', { name: 'New version from here' })).toBeEnabled();
+  branches[1] = forest;
 });
 
 // "Live" was on a version that no player had (#4519).

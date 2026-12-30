@@ -36,6 +36,26 @@ it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isom
   expect(catalogBrowserPath(orc).at(-1)?.id).toBe('monsters');
 });
 
+it('says that our own assets are in a category without counting them as a pack', () => {
+  const browser = catalogBrowserAggregate({ path: ['visual', 'pixel'], mode: 'categories' });
+  for (const pack of ['smallscaleint-2d-hd-undead-pack-1', 'smallscaleint-2d-desert-fantasy-tileset'])
+    browser.add(model(pack, { kind: 'sprite' }), 1, []);
+  expect(browser.result().categories).toMatchObject([{ id: 'smallscaleint', packs: 2 }]);
+  expect(browser.result().categories[0]).not.toHaveProperty('ours');
+  const own = model('smallscaleint-generated', { kind: 'sprite' });
+  browser.add(
+    own,
+    1,
+    [],
+    [
+      { id: 'visual', label: 'Visual' },
+      { id: 'pixel', label: 'Pixel art' },
+      { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' },
+    ],
+  );
+  expect(browser.result().categories).toMatchObject([{ id: 'smallscaleint', count: 3, packs: 2, ours: true }]);
+});
+
 it('puts bundled animations in the same style family as its models', () => {
   const rig = model('kaykit-adventurers', { style: 'chunky-low-poly', type: 'character' });
   const movement = model('kaykit-character-animations', {

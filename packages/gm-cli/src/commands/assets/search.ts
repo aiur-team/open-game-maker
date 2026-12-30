@@ -92,7 +92,7 @@ export const command: GmCommand = {
     if (anyFamily && !reason) {
       throw new UsageError('--any-family needs --reason', 'gm assets search <words> --any-family --reason "<why>"');
     }
-    // #2382: a game's asset scope (docs/<slug>/assets.scope.json) bounds the search unless an exception is logged.
+    // #2382: a game's asset scope (assets.scope.json in its folder) bounds the search unless an exception is logged.
     const anyScope = flags['any-scope'] === true;
     if (anyScope && !reason) {
       throw new UsageError('--any-scope needs --reason', 'gm assets search <words> --any-scope --reason "<why>"');

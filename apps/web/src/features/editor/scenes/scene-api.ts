@@ -68,7 +68,11 @@ export function newEditorScene(
   return send(path(gameId), 'POST', start);
 }
 
-export function decideScene(gameId: string, scene: string, decision: SceneDecision): Promise<ListedScene> {
+export function decideScene(
+  gameId: string,
+  scene: string,
+  decision: SceneDecision & { seen?: Pick<ListedScene, 'name' | 'fields' | 'inPool'> },
+): Promise<ListedScene> {
   return send(path(gameId, scene), 'PATCH', decision);
 }
 
