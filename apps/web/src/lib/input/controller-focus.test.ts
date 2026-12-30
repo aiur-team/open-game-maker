@@ -339,7 +339,9 @@ describe('controller focus on long pages and lists', () => {
     fireEvent.keyDown(hand!, { key: 'ArrowDown' });
     expect(draw).toHaveFocus();
   });
+});
 
+describe('controller focus over controls that overlap', () => {
   it('goes down a tool column, not to a canvas the tools sit on', () => {
     document.body.innerHTML =
       '<div tabindex="0" aria-label="Canvas"></div><button>Select</button><button>Hand</button>';
