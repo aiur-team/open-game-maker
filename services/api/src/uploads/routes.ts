@@ -14,6 +14,7 @@ import { ARCHIVE_LIMITS, BadArchive } from '../builds/untar.js';
 import { authorizedCreatorReviewGame } from '../games/authorize.js';
 import { picturesIn, readPicture } from './pictures.js';
 import { receiveUpload } from './receive.js';
+import { requireUploadSpace } from './space.js';
 import { buildRow, isUploadPreview, uploadRecord, type UploadRecord } from './store.js';
 
 export const prefix = '/api/v1';
@@ -74,6 +75,7 @@ const routes = new Hono<ApiBindings>()
       if (!limit.allow(`${userId}:${game.id}`)) throw new HttpError(429, 'too_many_uploads');
       limit.running += 1;
       try {
+        await requireUploadSpace(c.get('deps'));
         await next();
       } finally {
         limit.running -= 1;

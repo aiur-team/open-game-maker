@@ -1,4 +1,7 @@
+import { UPLOAD_TIME_MS } from '@ogm/contracts';
 import { AGENT_CREDENTIAL_INVALID, AGENT_ROUTE_CLOSED } from '@ogm/contracts/agents';
+
+import { Agent } from 'undici';
 
 import { CommandError, UsageError, type GmContext } from '../command.js';
 import { request } from '../publish-request.js';
@@ -15,6 +18,14 @@ type Call = {
   timeoutMs?: number;
 };
 
+/** Node's `fetch` gives up after 300 seconds without an answer, also while it still sends (#4698). */
+const FETCH_LIMIT_MS = 300_000;
+let patient: Agent | undefined;
+const patience = (timeoutMs = 0): { dispatcher?: Agent } =>
+  timeoutMs > FETCH_LIMIT_MS
+    ? { dispatcher: (patient ??= new Agent({ headersTimeout: UPLOAD_TIME_MS, bodyTimeout: UPLOAD_TIME_MS })) }
+    : {};
+
 /** The `error` that an answer of the app names. */
 export const errorOf = ({ body }: Answer): string | undefined => {
   const error = (body as { error?: unknown } | null | undefined)?.error;
@@ -23,7 +34,8 @@ export const errorOf = ({ body }: Answer): string | undefined => {
 
 /** One request to an app, with a credential or without. It follows no redirect, so the credential stays with the app. */
 export async function appRequest(app: string, path: string, call: Call = {}, token?: string): Promise<Answer> {
-  const answer = await request(`${app}/api/v1${path}`, {
+  const init: RequestInit & { dispatcher?: Agent } = {
+    ...patience(call.timeoutMs),
     method: call.method ?? (call.body === undefined && !call.file ? 'GET' : 'POST'),
     headers: {
       ...call.headers,
@@ -35,7 +47,8 @@ export async function appRequest(app: string, path: string, call: Call = {}, tok
     ...(call.file ? { body: Buffer.from(call.file.bytes) } : {}),
     redirect: 'error',
     signal: AbortSignal.timeout(call.timeoutMs ?? 30_000),
-  });
+  };
+  const answer = await request(`${app}/api/v1${path}`, init);
   let body: unknown;
   try {
     body = JSON.parse(answer.body);

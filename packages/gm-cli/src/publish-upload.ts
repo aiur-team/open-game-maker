@@ -11,6 +11,7 @@ import {
   UI_LIBRARY_LOCK_FILE,
   UPLOAD_COMMIT_HEADER,
   UPLOAD_DAYS,
+  UPLOAD_TIME_MS,
   uploadPicturePath,
   type BuildUpload,
 } from '@ogm/contracts';
@@ -183,7 +184,7 @@ async function publishUpload(
     say(`uploading the build of ${commit}, ${size}`);
     const file = { bytes: archive, type: 'application/gzip', name: 'build.tgz' };
     const headers = { [UPLOAD_COMMIT_HEADER]: commit };
-    upload = uploadOf(await userRequest(ctx, gameUploadsPath(id), { file, headers, timeoutMs: 15 * 60_000 }));
+    upload = uploadOf(await userRequest(ctx, gameUploadsPath(id), { file, headers, timeoutMs: UPLOAD_TIME_MS }));
     preview();
     if (upload.state === 'checking') say('the app checks it now; nobody else gets it before you release it:');
     say(`gm publish ${slug} --build ${upload.buildId}`);

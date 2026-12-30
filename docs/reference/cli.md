@@ -411,8 +411,9 @@ the finished files through the app. The app never installs, builds or tests anyt
 
 1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
 2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
-   of files a web game is made of: no hidden file, no `node_modules`, no program. The address of the app can have a lower
-   limit; Cloudflare's is 100 MB.
+   of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
+   times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
+   of the app can have a lower limit; Cloudflare's is 100 MB. While the app's disk is nearly full it takes no upload.
 3. The upload gets a build id and a preview that only the game's editors can open. It is no version yet. An upload that
    broke off can be run again; a new one takes the place of your last one that was not released.
 4. The app checks the licences of the listed assets, then plays the files with touch, mouse, keyboard and controller in

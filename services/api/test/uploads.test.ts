@@ -17,7 +17,8 @@ import { inputCheckTurn, runInputCheck, type PlayInputs } from '../src/input-che
 import { recordReleasePass } from '../src/releases/release-check-store.js';
 import { defaultReleaseRuntime, setReleaseRuntime } from '../src/releases/routes.js';
 import { checkNextUpload } from '../src/uploads/check.js';
-import { dropOldUploads } from '../src/uploads/drop.js';
+import { dropOldUploads, dropUpload } from '../src/uploads/drop.js';
+import { checkUploadedFiles, SCAN_LIMIT } from '../src/uploads/files.js';
 import { saveUpload, uploadRecord, uploadRecords } from '../src/uploads/store.js';
 import { agentFixture, errorOf, GAME, OTHER, OTHERS_GAME } from './agents.fixture.js';
 import { archiveOf, builtFiles } from './builds/fixtures.js';
@@ -49,7 +50,12 @@ function build(files: Record<string, string> = {}, hidden = false): Buffer {
 async function fixture() {
   const agents = await agentFixture();
   const { deps, send, app } = agents;
-  Object.assign(deps.config, { commitInternalUrl: 'http://commit.test', commitServiceToken: 'x'.repeat(32) });
+  /* The disk of a test runner is what it is. */
+  Object.assign(deps.config, {
+    uploadMinFreeGb: 0,
+    commitInternalUrl: 'http://commit.test',
+    commitServiceToken: 'x'.repeat(32),
+  });
   delete deps.inputChecks;
   deps.config.inputCheckKeyFile = join(testTempDir('ogm-input-key-'), 'key.pem');
   for (const id of [GAME, OTHERS_GAME]) ensureMainBranch(deps.sqlite, id);
@@ -89,8 +95,8 @@ async function fixture() {
   };
   const status = async (buildId: string, as: Record<string, string> = headers) =>
     (await (await send(`/games/${GAME}/uploads/${buildId}`, as)).json()) as BuildUpload;
-  const publish = (buildId: string, as: Record<string, string> = headers) =>
-    send(`/games/${GAME}/publish`, as, { buildId });
+  const publish = (buildId: string, as: Record<string, string> = headers, shown: object = {}) =>
+    send(`/games/${GAME}/publish`, as, { buildId, ...shown });
   const ready = async (archive?: Buffer) => {
     const { buildId } = await uploaded(archive);
     await checkNextUpload(deps, plays);
@@ -191,6 +197,45 @@ describe('an upload of a finished build', () => {
     const archive = Buffer.from('x');
     for (let count = 1; count < 20; count += 1) expect((await upload(archive)).status).toBe(422);
     expect(await errorOf(await upload(archive))).toEqual([429, 'too_many_uploads']);
+  });
+});
+
+describe('what an upload may cost', () => {
+  it('is refused when the app would search too many scripts for too many names', async () => {
+    const dir = testTempDir('ogm-upload-scan-');
+    const files = {
+      'index.html': 10,
+      'a/game.js': 50,
+      'a/UI.CSS': 20,
+      'a/icon.svg': 10,
+      'a/m.mjs': 10,
+      'a/b.png': 900,
+    };
+    mkdirSync(join(dir, 'a'));
+    for (const [path, bytes] of Object.entries(files)) writeFileSync(join(dir, path), 'x'.repeat(bytes));
+    /* 100 bytes of scripts beside 6 files; the picture's bytes don't count. */
+    await checkUploadedFiles(dir, 600);
+    await expect(checkUploadedFiles(dir, 599)).rejects.toThrow(/^scripts_too_large: .*beside 6 files/u);
+    expect(SCAN_LIMIT).toBe(10e6 * 2_000);
+  });
+
+  it('answers that in plain words', async () => {
+    const { upload, deps } = await fixture();
+    const many = Object.fromEntries(Array.from({ length: 1_000 }, (_, index) => [`assets/${index}.txt`, 'x']));
+    const response = await upload(build({ ...many, 'assets/big.js': 'x'.repeat(21e6) }));
+    const message = expect.stringContaining('make the scripts smaller') as string;
+    expect([response.status, await response.json()]).toEqual([422, { error: 'scripts_too_large', message }]);
+    expect(uploadRecords(deps)).toEqual([]);
+  });
+
+  it('is refused while the disk has too little room', async () => {
+    const { deps, upload } = await fixture();
+    deps.config.uploadMinFreeGb = 1e9;
+    const response = await upload();
+    const message = expect.stringContaining('too little free disk space') as string;
+    expect([response.status, await response.json()]).toEqual([507, { error: 'no_space_for_uploads', message }]);
+    deps.config.uploadMinFreeGb = 0;
+    expect((await upload()).status).toBe(201);
   });
 });
 
@@ -334,6 +379,18 @@ describe('the release of an upload', () => {
     expect(newestBuild(deps, GAME)).toBeUndefined();
   });
 
+  it('changes nothing when the game changed since the person looked', async () => {
+    const { deps, ready, publish, rowOf, operations } = await fixture();
+    const buildId = await ready();
+    const main = () => deps.db.select().from(schema.branches).where(eq(schema.branches.gameId, GAME)).get()!;
+    const before = main();
+    const refusal = async (shown: object) => errorOf(await publish(buildId, undefined, shown));
+    expect(await refusal({ liveReleaseId: 'rel_other' })).toEqual([409, 'pointer_moved']);
+    expect(await refusal({ rev: before.headRev + 1 })).toEqual([409, 'design_superseded']);
+    expect([main(), rowOf(buildId).status, operations]).toEqual([before, 'building', []]);
+    expect((await publish(buildId, undefined, { liveReleaseId: null, rev: before.headRev })).status).toBe(201);
+  });
+
   it('needs the right to publish, and has no way round it', async () => {
     const { deps, ready, publish, other, give, send, user } = await fixture();
     const buildId = await ready();
@@ -356,6 +413,54 @@ describe('the release of an upload', () => {
     expect((await publish(next.buildId)).status).toBe(201);
     expect(github.asked.at(-1)).toContain(`/commits/${'e'.repeat(40)}?after=${COMMIT}`);
   });
+});
+
+it('keeps an upload that a bug report needs, closed, until its files can go', async () => {
+  const { deps, ready, upload, files, status, publish, rowOf } = await fixture();
+  const buildId = await ready();
+  deps.sqlite.pragma('foreign_keys = OFF');
+  const report = {
+    id: 'rep_1',
+    gameId: GAME,
+    buildHash: buildId,
+    signature: 's',
+    reporterId: 'u',
+    route: 'stored' as const,
+  };
+  const at = { reproduction: 'wrong_behaviour' as const, createdAt: '2026-12-01T00:00:00.000Z' };
+  deps.db
+    .insert(schema.reports)
+    .values({ ...report, ...at })
+    .run();
+  const next = await upload(undefined, { commit: 'e'.repeat(40) });
+  expect(next.status).toBe(201);
+  expect([existsSync(files(buildId)), rowOf(buildId).status]).toEqual([true, 'failed']);
+  const kept = await status(buildId);
+  expect([kept.state, kept.preview, kept.refusal!.check]).toEqual(['refused', undefined, 'waiting time']);
+  expect(await errorOf(await publish(buildId))).toEqual([409, 'upload_refused']);
+  await dropOldUploads(deps, Date.now() + DAYS + 60_000);
+  expect(uploadRecord(deps, buildId)).toBeDefined();
+  deps.sqlite.prepare('DELETE FROM reports').run();
+  await dropOldUploads(deps, Date.now() + DAYS + 60_000);
+  expect([existsSync(files(buildId)), uploadRecord(deps, buildId)]).toEqual([false, undefined]);
+});
+
+it('never deletes a build that was opened, also when main has a newer one', async () => {
+  const { deps, ready, publish, files, rowOf } = await fixture();
+  const buildId = await ready();
+  expect((await publish(buildId)).status).toBe(201);
+  const record = uploadRecord(deps, buildId) ?? {
+    ...{ gameId: GAME, buildId, commit: 'c', sha256: 's', by: 'u' },
+    ...{ at: '', state: 'ready' as const, tries: 0 },
+  };
+  deps.db.update(schema.branches).set({ latestBuildId: null }).run();
+  await dropUpload(deps, record);
+  expect([existsSync(files(buildId)), rowOf(buildId).status, rowOf(buildId).artifact]).toEqual([
+    true,
+    'tested',
+    'present',
+  ]);
+  expect(uploadRecord(deps, buildId)?.state).not.toBe('refused');
 });
 
 it('deletes an upload that nobody released after its days, with its preview', async () => {

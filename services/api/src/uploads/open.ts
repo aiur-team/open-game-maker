@@ -14,9 +14,20 @@ import { resolveBranch } from '../design/store.js';
 import { readCommitPlace } from '../game-source/commit-reads.js';
 import { findGame } from '../games/games.js';
 import { requireInputCheck } from '../input-checks/gate.js';
+import { ReleaseError } from '../releases/errors.js';
 import { requireReleasePolicy } from '../releases/release-policy.js';
 import { updateBuild, type ReleaseRuntime } from '../releases/service.js';
 import { buildRow, uploadLock, uploadRecord } from './store.js';
+
+type Shown = { rev?: number | undefined; liveReleaseId?: string | null | undefined };
+
+/** Refuses when the version or the design changed since the person who releases looked, before anything is changed. */
+function requireStillShown(deps: AppDeps, gameId: string, { rev, liveReleaseId }: Shown): void {
+  if (liveReleaseId !== undefined && findGame(deps.db, gameId).publishedReleaseId !== liveReleaseId)
+    throw new ReleaseError('pointer_moved', 409);
+  if (rev !== undefined && resolveBranch(deps.sqlite, gameId, 'main').headRev !== rev)
+    throw new ReleaseError('design_superseded', 409);
+}
 
 /**
  * The step before the release of an upload (#4698): makes it main's build, as a build of our own is before its release.
@@ -29,8 +40,11 @@ export async function openUpload(
   runtime: ReleaseRuntime,
   gameId: string,
   buildId: string,
+  shown: Shown,
 ): Promise<number | undefined> {
   if (!uploadRecord(deps, buildId)) return undefined;
+  requireStillShown(deps, gameId, shown);
+  let opened: number | undefined;
   await withJobLock(uploadLock(gameId), async () => {
     const record = uploadRecord(deps, buildId);
     const build = buildRow(deps, buildId);
@@ -56,15 +70,18 @@ export async function openUpload(
       /* A build of our own may have arrived since its commit was asked about. */
       if (resolveBranch(deps.sqlite, gameId, 'main').latestBuildId !== main.latestBuildId)
         throw new HttpError(409, 'build_superseded', 'the game got another build just now; try again');
+      requireStillShown(deps, gameId, shown);
       if (main.latestBuildId === buildId) return;
       const { transaction } = await switchToBuild(deps, design, gameId, main.id, buildId);
       design.stream.publish(main.id, transaction);
+      opened = transaction.rev;
     });
     await updateBuild(deps, runtime, buildId, 'tested');
     const manifest = (await readJson(`${directory}/manifest.json`)) as { title: string };
     carryManifestTitle(deps, gameId, manifest.title);
     deps.log({ event: 'upload_opened', gameId, buildId });
   });
+  if (opened !== undefined) return opened;
   const main = resolveBranch(deps.sqlite, gameId, 'main');
   return main.latestBuildId === buildId ? main.headRev : undefined;
 }

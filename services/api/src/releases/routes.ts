@@ -273,8 +273,8 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     return releaseAction(c, async () => {
-      const uploaded = await openUpload(deps, runtime(c), gameId, buildId);
-      const rev = body.rev ?? uploaded;
+      const shown = { rev: body.rev, liveReleaseId };
+      const rev = (await openUpload(deps, runtime(c), gameId, buildId, shown)) ?? body.rev;
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);

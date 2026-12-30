@@ -7,6 +7,8 @@ const CommitId = z.string().regex(/^[0-9a-f]{40}$/u);
 
 /** How long an upload that nobody releases is kept, its preview and pictures included. */
 export const UPLOAD_DAYS = 14;
+/** How long an upload may take on a slow line, for `gm` and for the server. */
+export const UPLOAD_TIME_MS = 15 * 60_000;
 /** Header with the commit that the build was made from. */
 export const UPLOAD_COMMIT_HEADER = 'x-gm-sha';
 
