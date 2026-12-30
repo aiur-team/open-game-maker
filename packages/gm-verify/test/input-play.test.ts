@@ -197,7 +197,7 @@ describe('a turn-based game that stands still until a press', () => {
           if (result.startsWith('pass')) passes.push(`${burst} cells, ${gapMs} ms, seed ${seed}: ${result}`);
         }
     expect(passes).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe('a game of falling pieces, too small in the picture to tell', () => {

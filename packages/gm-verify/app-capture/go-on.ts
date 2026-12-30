@@ -29,7 +29,7 @@ export async function goOn(
     if (await hand.uncover()) {
       await hand.page.waitForTimeout(PRESS_GAP_MS);
       /* The game may take the name itself then: a letter and the end of it. */
-      await hand.step(way[after]!).catch(() => undefined);
+      await hand.step(way[after]!, PRESS_GAP_MS).catch(() => undefined);
       await hand.enterName();
       next = after;
     }
@@ -37,7 +37,7 @@ export async function goOn(
     const step = way[next]!;
     next = next + 1 < way.length ? next + 1 : after;
     /* A button that is gone this moment comes back, or another one goes on. */
-    await hand.step(step).catch(() => undefined);
+    await hand.step(step, PRESS_GAP_MS).catch(() => undefined);
     if (next === after) await hand.enterName();
     await hand.page.waitForTimeout(PRESS_GAP_MS);
   }

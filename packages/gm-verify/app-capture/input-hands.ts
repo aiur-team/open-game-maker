@@ -315,27 +315,28 @@ export class InputHand {
   }
 
   /** Takes one step of the declared start, or of the way from there into play. */
-  async step(step: string): Promise<void> {
+  /** `patience`: how long an on-screen button may take to show. */
+  async step(step: string, patience = STEP_MS): Promise<void> {
     if (step.startsWith('type:')) return this.#type(step.slice(5));
     if (this.way === 'keyboard') return this.page.keyboard.press(step, { delay: PRESS_MS });
     if (this.way === 'controller') return this.pad([step as HostButton]);
     if (step === 'host:done' && this.way === 'mouse' && !(await this.page.locator(TEXT_BOX).isVisible())) return;
     if (step === 'host:done') return this.#press(await this.#middle(hostControl(this.page, step)!));
-    if (step.startsWith('host:')) return this.#hostAction(step.slice(5));
+    if (step.startsWith('host:')) return this.#hostAction(step.slice(5), patience);
     if (step.startsWith('hit:')) return this.#press(await this.#hit(step.slice(4)));
     if (step.startsWith('@')) return this.#press(await this.#canvasPoint(step));
     return this.#press(await this.#middle(labelled(this.#game(), step).filter({ visible: true }).first()));
   }
 
   /** `host:<action>`: its on-screen button for a finger, its key for whoever sits at a computer. */
-  async #hostAction(action: string): Promise<void> {
+  async #hostAction(action: string, patience: number): Promise<void> {
     if (this.way === 'mouse') {
       const key = Object.entries(this.plan.bindings).find(([, bound]) => bound === action)?.[0];
       if (!key) throw new Error(`no key is bound to ${action}`);
       return this.page.keyboard.press(key, { delay: PRESS_MS });
     }
     const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`).first();
-    await button.waitFor({ state: 'visible', timeout: STEP_MS });
+    await button.waitFor({ state: 'visible', timeout: patience });
     /* The game may be changing its control set this moment, as a card closes: a finger then taps again. */
     for (const end = Date.now() + SWAP_MS; ; await this.page.waitForTimeout(100)) {
       if (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) return;
@@ -432,9 +433,9 @@ export class InputHand {
     return { x: box.x + x * box.width, y: box.y + y * box.height };
   }
 
-  /** The controls to try in play, one after the other. */
-  tries(): Try[] {
-    const hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast);
+  /** The controls to try in play, one after the other, each held at least so long. */
+  tries(holdMs = HOLD_MS): Try[] {
+    const hold = (atLeast = 0) => Math.max(holdMs, atLeast);
     if (this.way === 'mouse' && this.plan.ownMouse)
       return PICTURE_PLACES.map(({ name, x, y }) => ({
         name: `the mouse held at the ${name} of the picture`,

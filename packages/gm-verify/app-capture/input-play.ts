@@ -424,7 +424,7 @@ export class InputPlay {
       this.#clock.playedMs >=
       (this.#tally.pressed < FAIR_PRESSES || suspected || this.#lives ? this.longestMs : PLAY_MS);
     const steered = await stickMovesHero({
-      ...{ page, over, state: this.#state, tries: this.player.hand.tries(), inPlay: () => this.player.inPlay() },
+      ...{ page, over, state: this.#state, hand: this.player.hand, inPlay: () => this.player.inPlay() },
       /* Without a fresh start of the game, which takes most of the time of a brief round. */
       nextLife: async (alive) => {
         const from = Date.now();

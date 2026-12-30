@@ -1,7 +1,7 @@
 import type { Page } from 'playwright';
 import { heroPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
 import type { GameState } from './game-state';
-import type { Try } from './input-hands';
+import type { InputHand, Try } from './input-hands';
 import { NothingMoved } from './play-terms';
 
 /** So many pushes in a row the hero has to follow. */
@@ -12,6 +12,8 @@ const DEAD_LIVES = 4;
 /** Lives, and pushes in one, after which the stick is left to the other proofs. */
 const MOST_LIVES = 12;
 const PUSHES = 17;
+/** How long a push lasts: some lives have time for no more than a few. */
+const PUSH_MS = 250;
 /** Uneven pauses, so that nothing that goes back and forth by itself keeps step with the stick. */
 const PAUSES_MS = [0, 120, 40, 90, 10, 70, 150];
 
@@ -19,7 +21,7 @@ const PAUSES_MS = [0, 120, 40, 90, 10, 70, 150];
 export type StickPlay = {
   page: Page;
   state: GameState;
-  tries: readonly Try[];
+  hand: InputHand;
   inPlay(): Promise<boolean>;
   /** Goes on as a player does, until the hero is there; false when he does not come. */
   nextLife(alive: () => Promise<boolean>): Promise<boolean>;
@@ -44,12 +46,13 @@ function stick(tries: readonly Try[]): [Try, Try] | undefined {
  * takes. Gives the names once he follows, undefined where this can't tell, and throws where he does not.
  */
 export async function stickMovesHero(play: StickPlay): Promise<string | undefined> {
-  const pair = stick(play.tries);
+  const pair = stick(play.hand.tries(PUSH_MS));
   if (!pair) return undefined;
   const follow = new StickFollow(FOLLOWED, heroPlace);
   const now = async () => {
-    const state = (await play.inPlay()) ? (await play.state.ask())?.state : undefined;
-    return follow.placesIn(state).size ? state : undefined;
+    /* Both at once: in a slow browser each question costs a part of a short life. */
+    const [playing, asked] = await Promise.all([play.inPlay(), play.state.ask()]);
+    return playing && follow.placesIn(asked?.state).size ? asked!.state : undefined;
   };
   if (!reportsHero((await play.state.ask())?.state)) return undefined;
   let lives = 0;
