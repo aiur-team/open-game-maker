@@ -69,10 +69,7 @@ async function openVersionsWindow(page: Page, who: 'maker' | 'player') {
   return dialog(page, 'Versions');
 }
 
-const behindMenu = [
-  { ticket: '#4956', fault: /^d-pad (\w+ leaves the sheet from|never reaches) / },
-  { ticket: '#4971', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / },
-];
+const behindMenu = [{ ticket: '#4971', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / }];
 
 /** A step of the Versions window, or the question above it, from a row's action. */
 async function openVersionsStep(page: Page, row: RegExp, action: RegExp) {

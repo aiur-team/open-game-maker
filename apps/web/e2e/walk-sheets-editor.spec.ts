@@ -24,6 +24,17 @@ async function openEditMenu(page: Page, name: string, ...path: (string | RegExp)
   return page.getByRole('dialog', { name, exact: true });
 }
 
+/** A layout saved for the arena, so that Load layout is on from the start and not in the middle of a walk. */
+async function openArenaSettings(page: Page) {
+  const saved = [{ id: 'wall', label: 'Wall', body: [], createdBy: 'kit', updatedAt: '2026-12-30T00:00:00.000Z' }];
+  await page.route('**/api/v1/games/*/editor/saved/*', (route) =>
+    route.fulfill({ json: { saved: route.request().url().endsWith('/fight') ? saved : [] } }),
+  );
+  const panel = await openPanel(page, 'Goblin Cellar', 'Arena', 'Settings');
+  await expect(panel.getByRole('button', { name: 'Load layout' })).toBeEnabled();
+  return panel;
+}
+
 /** The panel beside or under the game, after the named category and chips. */
 async function openPanel(page: Page, game: Parameters<typeof openShell>[1], category: string, ...chips: string[]) {
   await openShell(page, game);
@@ -43,7 +54,7 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Editor menu, Fork details', open: (page) => openEditMenu(page, 'Fork details', /^Forks/, /Cellar Night/) },
   { name: 'Editor menu, More', open: (page) => openEditMenu(page, 'Menu', 'More') },
   { name: 'Editor, Monsters', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Arena', 'Monsters') },
-  { name: 'Editor, Settings', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Arena', 'Settings') },
+  { name: 'Editor, Settings', docked: true, open: openArenaSettings },
   { name: 'Editor, Scenes', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Map') },
   {
     name: 'Editor, Music',

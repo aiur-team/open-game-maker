@@ -27,10 +27,7 @@ for (const { title, todo, run } of sheetTests([
   {
     name: 'Controls',
     open: (page) => openPlayMenu(page, 'Controls', 'More', 'Controls'),
-    known: [
-      { ticket: '#4951', fault: /^(Shift\+)?Tab never reaches / },
-      { ticket: '#4972', fault: /^d-pad never reaches select "Edit"$/ },
-    ],
+    known: [{ ticket: '#4972', fault: /^d-pad never reaches select "Edit"$/ }],
   },
   {
     name: 'New run',
