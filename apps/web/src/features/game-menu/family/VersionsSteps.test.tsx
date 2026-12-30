@@ -330,7 +330,7 @@ describe('merge', () => {
     open(at1);
     await screen.findByText('No design conflicts.');
     fireEvent.click(merge());
-    expect(await screen.findByRole('alert')).toHaveTextContent('target_moved');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The game changed since you started this merge.');
     expect(at).toBe(`/g/g1${at1}`);
     expect(editor.releaseLease).toHaveBeenCalledWith('g1', 'main', expect.any(String), 8);
   });

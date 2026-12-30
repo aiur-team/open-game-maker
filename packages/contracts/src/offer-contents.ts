@@ -22,13 +22,15 @@ export const OfferContents = z.strictObject({
 });
 export type OfferContents = z.infer<typeof OfferContents>;
 
-/** A scene, preset or fight that both changed since the last commit that both have: one of the two is taken whole. */
+/** A scene, preset, fight or asset that both changed since the last commit that both have: one of the two is taken whole. */
 export const SavedClash = z.strictObject({
-  kind: named.shape.kind,
+  kind: z.enum([...named.shape.kind.options, 'asset']),
   id: z.string(),
   name: z.string(),
   here: z.enum(['changed', 'deleted']),
   offered: z.enum(['changed', 'deleted']),
+  /** Stands for what is here, so that a choice counts only for what its owner saw. */
+  seen: z.string().optional(),
 });
 export type SavedClash = z.infer<typeof SavedClash>;
 

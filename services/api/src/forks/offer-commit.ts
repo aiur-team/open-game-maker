@@ -99,10 +99,30 @@ export async function readOffer(
   throw new ForkError('offer_not_committed', 409);
 }
 
-async function dropUnsent(deps: AppDeps, { commit }: ReleaseRuntime, { offerId, copy, original }: Offered) {
+async function dropUnsent(
+  deps: AppDeps,
+  { commit }: ReleaseRuntime,
+  { offerId, copy, original }: Pick<Offered, 'offerId' | 'copy' | 'original'>,
+) {
   const dropped = { kind: 'drop_offer' as const, gameId: original.id, copyId: copy.id, offer: offerBranch(offerId) };
   const reason = await commit.execute(dropped).then(reasonOf, (error: unknown) => (error as Error).message);
   if (reason !== undefined) deps.log({ event: 'offer_drop_failed', gameId: original.id, offerId, reason });
+}
+
+/** Writes down that an offer was sent. Without that nothing knows of its commit, so no repository keeps it. */
+export async function orDropped<T>(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  offer: Pick<Offered, 'offerId' | 'copy' | 'original'>,
+  sent: OfferCommit,
+  record: () => T,
+): Promise<T> {
+  try {
+    return record();
+  } catch (error) {
+    if (sent.offeredCommit !== null) await dropUnsent(deps, runtime, offer);
+    throw error;
+  }
 }
 
 type Offered = { offerId: string; copy: GameRow; original: GameRow; branch: Branch; sourceBuildId: string };

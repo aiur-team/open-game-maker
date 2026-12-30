@@ -17,7 +17,7 @@ import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
 import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
-import { commitOffer, notInGit, offersInGit } from './offer-commit.js';
+import { commitOffer, notInGit, offersInGit, orDropped } from './offer-commit.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 import { planCommittedOffer } from './taken-commit.js';
@@ -231,78 +231,80 @@ export async function offerChange(
   const offerId = stableId('offer', runtime.now());
   const range = { fromRev, toRev, sourceBuildId: sourceBuild.id, sourceBaseBuildId: baseBuild?.id ?? null };
   const { inGit, assetsChanged } = await offeredAs(deps, runtime, { offerId, copy, original, branch, asCommit, range });
-  const row = deps.sqlite
-    .transaction(() => {
-      const current = getBranch(deps.sqlite, copy.id, branch.id);
-      const currentCopy = findVisibleGame(deps.db, copy.id, input.actor);
-      const currentOriginal = findVisibleGame(deps.db, original.id, input.actor);
-      if (
-        current.headRev !== branch.headRev ||
-        current.latestBuildId !== branch.latestBuildId ||
-        currentCopy.forkedFromGameId !== original.id ||
-        !mayOfferChange(deps.db, currentCopy, input.actor) ||
-        currentOriginal.repoVisibility !== original.repoVisibility
-      )
-        throw new ForkError('offer_source_changed', 409);
-      const end = sourceBuildForOffer(deps, copy.id, sourceBuild.id);
-      const base = baseBuild ? sourceBuildForOffer(deps, copy.id, baseBuild.id) : null;
-      if (end.gitSha !== sourceBuild.gitSha || base?.gitSha !== baseBuild?.gitSha)
-        throw new ForkError('offer_source_changed', 409);
-
-      const existing = deps.db
-        .select()
-        .from(schema.forkOffers)
-        .where(
-          and(
-            eq(schema.forkOffers.sourceBranchId, branch.id),
-            eq(schema.forkOffers.fromRev, fromRev),
-            eq(schema.forkOffers.toRev, toRev),
-            baseBuild
-              ? eq(schema.forkOffers.sourceBaseBuildId, baseBuild.id)
-              : isNull(schema.forkOffers.sourceBaseBuildId),
-            baseBuild
-              ? eq(schema.forkOffers.sourceBaseGitSha, baseBuild.gitSha)
-              : isNull(schema.forkOffers.sourceBaseGitSha),
-            eq(schema.forkOffers.sourceBuildId, sourceBuild.id),
-            eq(schema.forkOffers.sourceGitSha, sourceBuild.gitSha),
-            eq(schema.forkOffers.status, 'offered'),
-            inGit.offeredCommit === null
-              ? isNull(schema.forkOffers.offeredCommit)
-              : eq(schema.forkOffers.offeredCommit, inGit.offeredCommit),
-          ),
+  const row = await orDropped(deps, runtime, { offerId, copy, original }, inGit, () =>
+    deps.sqlite
+      .transaction(() => {
+        const current = getBranch(deps.sqlite, copy.id, branch.id);
+        const currentCopy = findVisibleGame(deps.db, copy.id, input.actor);
+        const currentOriginal = findVisibleGame(deps.db, original.id, input.actor);
+        if (
+          current.headRev !== branch.headRev ||
+          current.latestBuildId !== branch.latestBuildId ||
+          currentCopy.forkedFromGameId !== original.id ||
+          !mayOfferChange(deps.db, currentCopy, input.actor) ||
+          currentOriginal.repoVisibility !== original.repoVisibility
         )
-        .get();
-      const leftOut = leftOutOf(deps.db, copy, assetsChanged, { ...inGit, branch, fromRev });
-      if (existing) {
-        deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
-        return { ...existing, leftOut };
-      }
-      const now = runtime.now();
-      const row: OfferRow = {
-        id: offerId,
-        sourceGameId: copy.id,
-        sourceBranchId: branch.id,
-        fromRev,
-        toRev,
-        sourceBaseBuildId: baseBuild?.id ?? null,
-        sourceBaseGitSha: baseBuild?.gitSha ?? null,
-        sourceBuildId: sourceBuild.id,
-        sourceGitSha: sourceBuild.gitSha,
-        targetGameId: original.id,
-        title: input.title ?? (branch.name === 'main' ? copy.title : branch.name),
-        offeredBy: input.actor.userId,
-        status: 'offered',
-        targetBranchId: null,
-        mergePlanId: null,
-        createdAt: now.toISOString(),
-        decidedAt: null,
-        leftOut,
-        ...inGit,
-      };
-      deps.db.insert(schema.forkOffers).values(row).run();
-      return row;
-    })
-    .immediate();
+          throw new ForkError('offer_source_changed', 409);
+        const end = sourceBuildForOffer(deps, copy.id, sourceBuild.id);
+        const base = baseBuild ? sourceBuildForOffer(deps, copy.id, baseBuild.id) : null;
+        if (end.gitSha !== sourceBuild.gitSha || base?.gitSha !== baseBuild?.gitSha)
+          throw new ForkError('offer_source_changed', 409);
+
+        const existing = deps.db
+          .select()
+          .from(schema.forkOffers)
+          .where(
+            and(
+              eq(schema.forkOffers.sourceBranchId, branch.id),
+              eq(schema.forkOffers.fromRev, fromRev),
+              eq(schema.forkOffers.toRev, toRev),
+              baseBuild
+                ? eq(schema.forkOffers.sourceBaseBuildId, baseBuild.id)
+                : isNull(schema.forkOffers.sourceBaseBuildId),
+              baseBuild
+                ? eq(schema.forkOffers.sourceBaseGitSha, baseBuild.gitSha)
+                : isNull(schema.forkOffers.sourceBaseGitSha),
+              eq(schema.forkOffers.sourceBuildId, sourceBuild.id),
+              eq(schema.forkOffers.sourceGitSha, sourceBuild.gitSha),
+              eq(schema.forkOffers.status, 'offered'),
+              inGit.offeredCommit === null
+                ? isNull(schema.forkOffers.offeredCommit)
+                : eq(schema.forkOffers.offeredCommit, inGit.offeredCommit),
+            ),
+          )
+          .get();
+        const leftOut = leftOutOf(deps.db, copy, assetsChanged, { ...inGit, branch, fromRev });
+        if (existing) {
+          deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
+          return { ...existing, leftOut };
+        }
+        const now = runtime.now();
+        const row: OfferRow = {
+          id: offerId,
+          sourceGameId: copy.id,
+          sourceBranchId: branch.id,
+          fromRev,
+          toRev,
+          sourceBaseBuildId: baseBuild?.id ?? null,
+          sourceBaseGitSha: baseBuild?.gitSha ?? null,
+          sourceBuildId: sourceBuild.id,
+          sourceGitSha: sourceBuild.gitSha,
+          targetGameId: original.id,
+          title: input.title ?? (branch.name === 'main' ? copy.title : branch.name),
+          offeredBy: input.actor.userId,
+          status: 'offered',
+          targetBranchId: null,
+          mergePlanId: null,
+          createdAt: now.toISOString(),
+          decidedAt: null,
+          leftOut,
+          ...inGit,
+        };
+        deps.db.insert(schema.forkOffers).values(row).run();
+        return row;
+      })
+      .immediate(),
+  );
   return offerViews(deps, [row], input.actor)[0]!;
 }
 

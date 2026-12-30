@@ -9,7 +9,7 @@ import { createCommit, createTreeFromFiles } from './git-data.js';
 import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { findCommit, storedCommit } from './stored-commit.js';
-import { checkTaken, mergeTaken } from './take-offer.js';
+import { checkTaken, keeping, mergeTaken } from './take-offer.js';
 import { keptFromPublic } from './unreleased-work.js';
 
 type SaveVersion = ExtractCommitOp<'save_version'>;
@@ -74,7 +74,14 @@ export async function saveVersion(op: SaveVersion, context: OperationContext): P
     const parents = [base, ...(await mergedCommits(request, repository, base, [from, ...(op.merged ?? [])]))];
     const change = { gameId: op.gameId, repository, request };
     const [taken] = op.taken ? await mergedCommits(request, repository, base, [op.taken.sha]) : [];
-    const merged = taken ? await mergeTaken(context, change, op.taken!, newer ?? base) : undefined;
+    const merged = taken
+      ? await mergeTaken(
+          context,
+          change,
+          { sha: op.taken!.sha, keep: keeping(op.taken!.keep), offer: true },
+          newer ?? base,
+        )
+      : undefined;
     if (merged && !('merged' in merged)) return merged;
     const source = merged?.sha ?? newer ?? base;
     if (taken) parents.push(taken);

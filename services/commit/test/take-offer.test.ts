@@ -252,3 +252,88 @@ it('says that scenes and asset choices alone need no build', async () => {
     landing: { rebuild: false, saves: [{ id: 'well' }] },
   });
 });
+
+const note = (id: string, text: string) =>
+  `${JSON.stringify({ version: 1, assets: [{ id, addedBy: 'x', note: text }] })}\n`;
+const noteIn = (json: string) => (JSON.parse(json) as { assets: { note: string }[] }).assets.map((each) => each.note);
+
+it('asks about an asset that both changed, and takes what its owner chose', async () => {
+  const path = 'assets.allow.json';
+  const fixture = world({ [path]: note('sword', 'old') });
+  const { original, copy, brought, compare, taken } = fixture;
+  copy.commit({ [path]: note('sword', 'theirs') });
+  original.commit({ [path]: note('sword', 'ours') });
+  const offered = await brought(4);
+  const clash = { kind: 'asset', id: 'sword', here: 'changed', offered: 'changed', seen: expect.any(String) };
+  expect(await compare(offered)).toMatchObject({ comparison: { saved: [clash] } });
+  expect(noteIn(original.text(await taken(offered, ['asset/sword']), path))).toEqual(['ours']);
+  const more = { branch: 'branch/b_other' };
+  expect(noteIn(original.text(await taken(offered, [], more), path))).toEqual(['theirs']);
+});
+
+it('asks nothing about an asset that both chose, whoever wrote it down', async () => {
+  const path = 'assets.allow.json';
+  const by = (who: string) => `${JSON.stringify({ version: 1, assets: [{ id: 'sword', addedBy: who }] })}\n`;
+  const { original, copy, brought, compare } = world();
+  copy.commit({ [path]: by('a') });
+  original.commit({ [path]: by('b') });
+  expect(await compare(await brought(4))).toMatchObject({ comparison: { saved: [] } });
+});
+
+it('puts a chosen asset into Main only if Main still has what its owner saw, and says when it doesn’t', async () => {
+  const path = 'assets.allow.json';
+  const { original, copy, brought, taken, run } = world({ [path]: note('sword', 'old') });
+  copy.commit({ [path]: note('sword', 'theirs') });
+  const land = { kind: 'land_offer' as const, gameId: 'g_harbour', sha: await taken(await brought(4)) };
+  original.commit({ [path]: note('sword', 'ours') });
+  const checked = await run({ ...land, check: true });
+  const [clash] = checked.ok ? checked.landing!.saved : [];
+  expect(clash).toMatchObject({ kind: 'asset', id: 'sword' });
+  const take = [{ id: 'sword', seen: clash!.seen! }];
+  const before = original.branch('main');
+
+  original.commit({ [path]: note('sword', 'ours, later') });
+  expect(await run({ ...land, take })).toMatchObject({ ok: true, landing: { saved: [{ id: 'sword' }] } });
+  expect(noteIn(original.text('main', path))).toEqual(['ours, later']);
+
+  original.git(['reset', '-q', '--hard', before]);
+  expect(await run({ ...land, take })).toEqual({ ok: true, sha: original.branch('main') });
+  expect(noteIn(original.text('main', path))).toEqual(['theirs']);
+});
+
+it('leaves nothing in a public original when a take ends in a clash of code', async () => {
+  const { original, copy, games, brought, compare, refs } = world({ 'src/game.js': lines() });
+  games.g_harbour!.visibility = 'public';
+  copy.commit({ 'src/game.js': lines([1, 'theirs']) });
+  const sha = await brought(4);
+  original.commit({ 'src/game.js': lines([1, 'ours']) });
+  for (let time = 0; time < 2; time++) {
+    expect(await compare(sha)).toMatchObject({ ok: false, clashes: ['src/game.js'] });
+    expect(refs(original.directory)).toEqual(['refs/heads/main']);
+  }
+});
+
+it('brings back nothing that Main took out again, whichever commit both have', async () => {
+  const { original, copy, brought, taken, run } = world();
+  const land = async (sha: string) => {
+    expect(await run({ kind: 'land_offer', gameId: 'g_harbour', sha })).toMatchObject({ ok: true });
+    original.git(['reset', '-q', '--hard']);
+  };
+  copy.commit({ 'src/first.js': 'first\n' });
+  const first = await brought(4);
+  /* Git takes the later of two last common commits, and its clock counts seconds. */
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const update = original.commit({ 'notes.md': 'notes\n' });
+  await land(await taken(first));
+  original.commit({ 'src/first.js': null });
+  copy.git(['fetch', '-q', original.directory, `${update}:refs/heads/update`]);
+  copy.git(['reset', '-q', '--hard']);
+  copy.git(['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'merge', '-q', '--no-ff', '-m', 'm', 'update']);
+  copy.commit({ 'src/second.js': 'second\n' });
+  const second = await brought(4, { offer: 'offer/offer_02', taken: [first] });
+  expect(original.git(['log', '-1', '--format=%P', second])).toBe(`${first} ${update}`);
+  await land(await taken(second, [], { branch: 'branch/b_02' }));
+  const files = original.git(['ls-tree', '-r', '--name-only', 'main']).split('\n');
+  expect(files).toContain('src/second.js');
+  expect(files).not.toContain('src/first.js');
+});

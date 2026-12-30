@@ -581,6 +581,25 @@
         "check": {
           "type": "boolean",
           "const": true
+        },
+        "take": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "seen": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "seen"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
