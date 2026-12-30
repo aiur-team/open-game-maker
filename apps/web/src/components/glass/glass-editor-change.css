@@ -10,6 +10,8 @@
   overflow: visible;
   background: none;
   pointer-events: none;
+}
+.editor-change[data-reviewing] {
   transition: bottom var(--review-fold);
 }
 .edit-workspace:has(> .ogm-board.ev[data-size='landscape']) > .editor-change {
@@ -63,6 +65,13 @@
   padding: 12px;
   border-radius: 22px;
 }
+/* The working step hangs from its own bottom edge, as on the board, so both round to the same pixels. */
+.ogm-board.editor-change > .rl {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
 .editor-change .rl-hd {
   display: flex;
   align-items: center;
@@ -76,9 +85,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* The card starts between two pixels, where the browser would draw these words one higher than on the board. */
-  position: relative;
-  top: 0.2px;
 }
 .editor-change .rl-stage {
   display: grid;
