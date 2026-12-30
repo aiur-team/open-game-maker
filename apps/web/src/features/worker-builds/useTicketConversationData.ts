@@ -36,8 +36,12 @@ export function useTicketConversationData(
     retry: false,
     refetchInterval: 15_000,
   });
-  const { data: chat, error } = useAnswer(conversation, read);
-  const history = useTicketHistory(path, chat);
+  const answer = useAnswer(conversation, read);
+  const history = useTicketHistory(path, answer.data);
+  // A refused earlier page hides the chat as a refused poll does, until the newest page is read again.
+  const refusal = history.refusal && history.refusal.at >= conversation.dataUpdatedAt ? history.refusal : undefined;
+  const chat = refusal ? undefined : answer.data;
+  const error = answer.error ?? refusal?.error ?? null;
   const { confirmation, missing } = useTicketSignIn(creatorId, path, { read: chat !== undefined, error }, visible);
   const messages = chat ? history.messages : [];
   // Once the sign-in is confirmed the refused read runs again. That is loading, not a failure.

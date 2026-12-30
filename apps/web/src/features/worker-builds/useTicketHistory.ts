@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api/client';
 import type { TicketMessage } from './TicketConversationMessages';
+import { refuses } from './useTaskReads';
 
 export type TicketConversationPage = {
   messages: TicketMessage[];
@@ -20,6 +21,21 @@ const oldestFirst = (a: TicketMessage, b: TicketMessage) =>
 const withCursor = (path: string, cursor: string) =>
   `${path}${path.includes('?') ? '&' : '?'}before=${encodeURIComponent(cursor)}`;
 
+/** An earlier page that was refused, and when: it takes the whole conversation back, not only that page. */
+function useRefusedPage(path: string) {
+  const [refusal, setRefusal] = useState<{ path: string; error: Error; at: number }>();
+  const current = useRef(path);
+  current.current = path;
+  const failedPage = useCallback(
+    (error: unknown) => {
+      if (error instanceof Error && refuses(error) && current.current === path)
+        setRefusal({ path, error, at: Date.now() });
+    },
+    [path],
+  );
+  return [refusal?.path === path ? refusal : undefined, failedPage] as const;
+}
+
 /**
  * A ticket's whole conversation, a page at a time (#3518): `latest` is the polled newest page; lines merge by id, so
  * a line that changes (a pending message sent, a step that grew) replaces itself and nothing repeats. `loadOlder` reads
@@ -29,6 +45,7 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
   const [lines, setLines] = useState(() => new Map<string, TicketMessage>());
   const [older, setOlder] = useState<string | undefined>();
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [refusal, failedPage] = useRefusedPage(path);
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const pathRef = useRef(path);
@@ -88,9 +105,9 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
         setOlder(cursor);
       } else merge(read);
     })()
-      .catch(() => undefined)
+      .catch(failedPage)
       .finally(() => (filling.current = false));
-  }, [latest, merge, path]);
+  }, [failedPage, latest, merge, path]);
 
   const reading = useRef(false);
   // After a failed read the log waits before asking again, so a short list does not retry on every render.
@@ -105,19 +122,20 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
       done.current.add(older);
       merge(page.messages);
       setOlder(page.older);
-    } catch {
+    } catch (error) {
+      failedPage(error);
       retryAt.current = Date.now() + RETRY_MS;
     } finally {
       reading.current = false;
       setLoadingOlder(false);
     }
-  }, [merge, older, path]);
+  }, [failedPage, merge, older, path]);
 
   // A conversation route that predates paging gives lines without ids: it is shown as read, whole.
   const legacy = latest?.messages.some((message) => !message.id) ?? false;
   // The first page shows in the render that brings it, so a chat never looks empty before the effect above keeps it.
   const first = lines.size ? undefined : latest;
   const messages = useMemo(() => [...(first?.messages ?? lines.values())].sort(oldestFirst), [first, lines]);
-  if (legacy) return { messages: latest!.messages, hasOlder: false, loadingOlder: false, loadOlder };
-  return { messages, hasOlder: Boolean(older ?? first?.older), loadingOlder, loadOlder };
+  if (legacy) return { messages: latest!.messages, hasOlder: false, loadingOlder: false, loadOlder, refusal };
+  return { messages, hasOlder: Boolean(older ?? first?.older), loadingOlder, loadOlder, refusal };
 }
