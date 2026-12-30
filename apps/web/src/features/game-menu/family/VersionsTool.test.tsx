@@ -83,21 +83,25 @@ it('plays a version from its row, and opens the row without playing it', async (
   expect(path).toBe('/g/g1');
 });
 
-// Kevin, 2026-12-22 (#3849): "a clearer button with icon “Roll back”, no need for version or subtext", above the notes.
-it('offers Roll back above the notes of an older version', async () => {
+// Kevin, 2026-12-22 (#3849): "a clearer button with icon “Roll back”, no need for version or subtext". VersionsOld.dc.html puts it below the notes.
+it('offers Roll back below the notes of an older version', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /^v1/ }));
   const rollBack = screen.getByRole('button', { name: 'Roll back to v1' });
   expect(rollBack).toHaveTextContent(/^Roll back$/);
   const notes = screen.getByRole('region', { name: 'Changes in v1' });
-  expect(rollBack.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(rollBack.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
   expect(rawControls(document.body)).toEqual([]);
 });
 
 it('lists the other versions in rows of the same kind, without a play circle', async () => {
   const row = await screen.findByRole('button', { name: /^v1/ });
-  const others = within(screen.getByRole('list', { name: 'Previews and other versions' }));
+  const others = within(screen.getByRole('list', { name: 'Other versions' }));
   expect(others.getByRole('button', { name: 'Other versions forest' })).toHaveClass(...row.classList);
   expect(others.queryByRole('link')).toBeNull();
+  fireEvent.click(others.getByRole('button', { name: 'Other versions forest' }));
+  expect(others.queryByRole('button', { name: /^Other versions/ })).toBeNull();
+  expect(others.getByRole('button', { name: 'forest' })).toHaveAttribute('aria-expanded', 'true');
+  expect(others.getByRole('button', { name: 'Merge forest' })).toHaveTextContent(/^Merge$/);
 });
 
 // "Live" was on a version that no player had (#4519).
