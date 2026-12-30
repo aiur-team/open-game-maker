@@ -9756,6 +9756,331 @@
         "390x844 cost",
         "390x844 composer"
       ]
+    },
+    "saves": {
+      "source": "docs/design/ux-canvas/project/Saves.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["390x844 close", "390x844 auto"]
+    },
+    "saves-landscape": {
+      "source": "docs/design/ux-canvas/project/SavesLandscape.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["844x390 frame", "844x390 sheet", "844x390 close", "844x390 auto", "844x390 first"]
+    },
+    "saves-desktop": {
+      "source": "docs/design/ux-canvas/project/SavesDesktop.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["1440x900 sheet", "1440x900 close", "1440x900 auto", "1440x900 first"]
+    },
+    "saves-slot": {
+      "source": "docs/design/ux-canvas/project/SavesSlot.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves-slot",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "back": {
+          "design": ".sv-hd [aria-label=Back]",
+          "live": ".ogm-save-sheet [aria-label=Back]"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "current": {
+          "design": ".sv-big",
+          "live": ".ogm-save-sheet [data-part=current]"
+        },
+        "before": {
+          "design": ".sec .cap",
+          "live": ".ogm-save-sheet [data-part=earlier] h3"
+        },
+        "history": {
+          "design": ".sec .ulist",
+          "live": ".ogm-save-sheet .ogm-save-history-list"
+        },
+        "load": {
+          "design": ".sv-big .act.go",
+          "live": ".ogm-save-sheet [data-part=current] [aria-label^='Load']"
+        }
+      },
+      "known": ["390x844 back", "390x844 close", "390x844 current"]
+    },
+    "saves-conflict": {
+      "source": "docs/design/ux-canvas/project/SavesRecovery1386.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves-conflict",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveRecoverySheet.tsx",
+        "apps/web/src/routes/game/SaveRecoveryList.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sr-head h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "back": {
+          "design": ".sr-head [aria-label=Back]",
+          "live": ".ogm-save-sheet [aria-label=Back]"
+        },
+        "close": {
+          "design": ".sr-head [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "note": {
+          "design": ".sr-body > .sub",
+          "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-notice"
+        },
+        "device": {
+          "design": ".sr-body .sec:nth-of-type(1)",
+          "live": ".ogm-save-sheet .ogm-save-body > section[aria-label='This device']"
+        },
+        "cloud": {
+          "design": ".sr-body .sec:nth-of-type(2)",
+          "live": ".ogm-save-sheet .ogm-save-body > section[aria-label=Cloud]"
+        },
+        "actions": {
+          "design": ".sr-actions",
+          "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-content-actions"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 sheet",
+        "390x844 back",
+        "390x844 close",
+        "390x844 device",
+        "390x844 cloud",
+        "390x844 actions"
+      ]
     }
   },
   "waiting": {

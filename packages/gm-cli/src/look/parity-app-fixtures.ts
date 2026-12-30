@@ -5,6 +5,7 @@ import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 import { ADMIN_FIXTURES } from './parity-app-admin.js';
 import { CHAT_FIXTURES } from './parity-app-chat.js';
+import { SAVES_FIXTURES } from './parity-app-saves.js';
 import { COSTS_FIXTURES } from './parity-app-costs.js';
 import { ASSET_FIXTURES } from './parity-app-assets.js';
 import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
@@ -26,6 +27,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...ADMIN_FIXTURES,
   ...COSTS_FIXTURES,
   ...CHAT_FIXTURES,
+  ...SAVES_FIXTURES,
   ...LIBRARY_FIXTURES,
   ...ASSET_FIXTURES,
   ...ARENA_FIXTURES,
