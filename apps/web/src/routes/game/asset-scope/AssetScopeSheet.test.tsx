@@ -47,6 +47,7 @@ function open(access?: object) {
           <Route path="/g/:gameId/assets" element={<Page access={access} />}>
             <Route path="scope" element={<AssetScopeSheet />} />
           </Route>
+          <Route path="/g/:gameId" element={<p>Game</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -190,7 +191,7 @@ it('tells a read-only visitor without fetching the scope', async () => {
   expect(button('Save')).toBeDisabled();
   expect(server.reads()).toEqual([]);
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-  await closed();
+  expect(await screen.findByText('Game')).toBeInTheDocument();
 });
 
 it('offers an access retry when the game is unavailable', () => {

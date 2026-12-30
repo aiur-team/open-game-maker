@@ -40,9 +40,11 @@ export function AllowlistScreen() {
   const places = detail?.usedIn.filter((place) => place.game === game.data?.slug) ?? [];
   const from = (state as { from?: string } | null)?.from;
   const scoping = useMatch('/g/:gameId/assets/scope') !== null;
+  // The sheet's address also answers a visitor, who may not open this page: the sheet says so, over an empty page.
+  const visitor = scoping && outlet?.readOnly === true;
   const back = () => {
     // Under the open sheet, Back closes the sheet.
-    if (scoping) navigate(`${gamePath}/assets${search}`, { state: state as unknown, replace: true });
+    if (scoping && !visitor) navigate(`${gamePath}/assets${search}`, { state: state as unknown, replace: true });
     // The settings grid this page was opened from opens again.
     else if (from) navigate(from, { state: { restoreCog: gameId } });
     else navigate(gamePath + search);
@@ -61,7 +63,7 @@ export function AllowlistScreen() {
         </GlassOrb>
       </GlassPinnedNav>
       <div className="allowlist-browser">
-        {game.isPending ? (
+        {visitor ? null : game.isPending ? (
           <p role="status">Loading assets…</p>
         ) : game.isError ? (
           <p role="alert">

@@ -690,9 +690,9 @@
   }
 }
 
-/* No board is drawn for a phone on its side: wider there, so that a pack's name has room. */
+/* These two have no board for a phone on its side: wider there, so that a pack's name has room. */
 @media (max-height: 500px) {
-  .glass-asset-browser {
+  .glass-asset-browser:is([data-surface='allowlist'], [data-surface='catalogue']) {
     --asset-browser-rail: 274px;
   }
 }

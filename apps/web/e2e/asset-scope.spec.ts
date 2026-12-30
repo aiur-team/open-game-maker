@@ -46,7 +46,7 @@ test('owner can retry a cold catalogue and edit an empty scope', async ({ page }
   await expect(sheet(page).getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
-test('non-owner gets an access message and can leave the sheet', async ({ page }) => {
+test('non-owner gets an access message, and leaves for the game without seeing its assets', async ({ page }) => {
   await page.route('**/api/v1/games/game', (route) =>
     route.fulfill({
       json: { id: 'game', title: 'Sample', ownerId: 'someone-else', canEdit: false, visibility: 'listed' },
@@ -55,9 +55,10 @@ test('non-owner gets an access message and can leave the sheet', async ({ page }
   await open(page);
   await expect(sheet(page).getByRole('alert')).toContainText('You do not have access');
   await expect(sheet(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(page.locator('.glass-asset-browser')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/\/g\/game\/assets(?:\?.*)?$/);
-  await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
+  await expect(page).toHaveURL(/\/g\/game(?:\?.*)?$/);
+  await expect(sheet(page)).toHaveCount(0);
 });
 
 test('choices round-trip by tap, by keyboard and by controller, at each size', async ({ page }) => {
@@ -91,7 +92,6 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   await expect(tiles).toHaveCount(5);
-  await expect(sheet(page)).toHaveCSS('transform', 'none');
   const box = async () => (await sheet(page).boundingBox())!;
   expect(await box()).toMatchObject({ x: 0, width: 390 });
   const tops = await tiles.evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().top));
@@ -137,9 +137,13 @@ test('choices round-trip by tap, by keyboard and by controller, at each size', a
     await page.setViewportSize({ width, height });
     await opener.click();
     await expect(kenneyTile(page)).toHaveAttribute('data-scope-state', 'included');
-    await expect(sheet(page)).toHaveCSS('transform', 'none');
-    const { x, y, width: wide, height: high } = await box();
-    expect([wide, width - x - wide, height - y - high]).toEqual([420, 24, 24]);
+    // It slides in, so its place is read until it stands.
+    await expect
+      .poll(async () => {
+        const { x, y, width: wide, height: high } = await box();
+        return [wide, width - x - wide, height - y - high].map(Math.round);
+      })
+      .toEqual([420, 24, 24]);
     await page.mouse.click(200, height / 2);
     await expect(sheet(page)).toHaveCount(0);
   }

@@ -140,11 +140,15 @@ export function AssetScopeSheet() {
       void queryClient.invalidateQueries({ queryKey, exact: true });
     },
   });
-  const close = () =>
-    navigate(`/g/${encodeURIComponent(gameId)}/assets${search}`, { state: state as unknown, replace: true });
   const noAccess =
     (!accessUnavailable && readOnly) ||
     (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404));
+  const close = () => {
+    const game = `/g/${encodeURIComponent(gameId)}`;
+    // The page behind is not for a visitor either.
+    if (noAccess) navigate(game, { replace: true });
+    else navigate(`${game}/assets${search}`, { state: state as unknown, replace: true });
+  };
   const ready = noAccess || accessUnavailable ? undefined : view.data;
   const scope = draft ?? ready?.scope;
   const toggle = (id: string) => {
