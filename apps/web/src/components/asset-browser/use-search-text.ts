@@ -10,3 +10,13 @@ export function useSearchText() {
   }, [value]);
   return { query, field: { value, onChange } };
 }
+
+/**
+ * The browser's own search, or the one that its screen shows above it. The game's own list (ABAllowlist) has no search
+ * field, so a search left in "All assets" must not thin it out.
+ */
+export function useBrowserSearch(screenQuery: string | undefined, ownList: boolean) {
+  const { query, field } = useSearchText();
+  if (screenQuery !== undefined) return { query: screenQuery };
+  return ownList ? { query: '' } : { query, field };
+}

@@ -10,13 +10,14 @@ const sortLabels = { pack: 'Sort: pack order', az: 'Sort: A to Z', za: 'Sort: Z 
 export function AssetBrowserTools({
   packs,
   siblings,
+  facet: view,
   sort,
   filterRef,
   showFilter,
   onFilter,
   bulk,
   onBulk,
-}: Pick<GlassAssetBrowserProps, 'packs' | 'siblings' | 'sort'> & {
+}: Pick<GlassAssetBrowserProps, 'packs' | 'siblings' | 'facet' | 'sort'> & {
   filterRef: Ref<HTMLButtonElement>;
   showFilter: boolean;
   onFilter(): void;
@@ -24,22 +25,24 @@ export function AssetBrowserTools({
   bulk: boolean;
   onBulk(): void;
 }) {
+  const facet = view?.outer ? view : undefined;
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
+  const active = activePacks + (facet?.options.filter((option) => option.selected).length ?? 0);
   return (
     <div className="asset-browser-tools">
-      {(packs || siblings) && (
+      {(packs || siblings || facet) && (
         <GlassOrb
           ref={filterRef}
           size="sm"
           aria-haspopup="dialog"
-          aria-label={activePacks ? `Filter, ${activePacks} selected` : 'Filter'}
+          aria-label={active ? `Filter, ${active} selected` : 'Filter'}
           aria-expanded={showFilter}
           aria-pressed={showFilter}
-          disabled={!siblings && !packs?.options.length}
+          disabled={!siblings && !facet && !packs?.options.length}
           onClick={onFilter}
         >
           <CatalogueIcon name="filter" />
-          {activePacks > 0 && <span className="asset-browser-filter-indicator" />}
+          {active > 0 && <span className="asset-browser-filter-indicator" />}
         </GlassOrb>
       )}
       {sort &&

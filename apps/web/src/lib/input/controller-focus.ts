@@ -58,7 +58,8 @@ export function installControllerFocus(): () => void {
       event.stopPropagation();
       return;
     }
-    const editable = target.closest('input, textarea, select, [contenteditable="true"]');
+    /* A checkbox has no caret, so the arrows go on past it. */
+    const editable = target.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]');
     if (editable && event.isTrusted) {
       /* The spatial navigation on the window would take the key from the caret or the slider. */
       event.stopPropagation();

@@ -1,15 +1,23 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { ANIMATION_VIEW, barSound, MODEL_VIEW, pictureModel } from './parity-app-models.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
 
+/** Three frames: one already on its way with its own time, one that steps to the held time, and one that stands still. */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame++) await new Promise((done) => window.requestAnimationFrame(done));
+  });
 /** The previews move with every drawn frame, so from here each frame gets the same time and the picture holds still. */
-const hold = (page: Page) =>
-  page.evaluate(() => {
+async function hold(page: Page) {
+  await page.evaluate(() => {
     const draw = window.requestAnimationFrame.bind(window);
     const now = document.timeline.currentTime as number;
     window.requestAnimationFrame = (step) => draw(() => step(now));
   });
+  await settle(page);
+}
 async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -17,68 +25,40 @@ async function rest(page: Page) {
 const art = (hash: string) => `/api/catalog/blobs/${hash}${hash}`;
 const FILE = '/api/catalog/media/file';
 
-/** One triangle, with an animation for each name: the boards' own models are not in the repository. */
-function model(clips: string[] = []): Uint8Array {
-  const numbers = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, /* times */ 0, 1, /* places */ 0, 0, 0, 0, 0, 0]);
-  const accessor = (bufferView: number, count: number, type: string, max: number[]) => ({
-    bufferView,
-    componentType: 5126,
-    count,
-    type,
-    min: max.map(() => 0),
-    max,
-  });
-  const scene = {
-    asset: { version: '2.0' },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-    accessors: [accessor(0, 3, 'VEC3', [1, 1, 0]), accessor(1, 2, 'SCALAR', [1]), accessor(2, 2, 'VEC3', [0, 0, 0])],
-    bufferViews: [
-      { buffer: 0, byteOffset: 0, byteLength: 36 },
-      { buffer: 0, byteOffset: 36, byteLength: 8 },
-      { buffer: 0, byteOffset: 44, byteLength: 24 },
-    ],
-    buffers: [{ byteLength: numbers.byteLength }],
-    ...(clips.length && {
-      animations: clips.map((name) => ({
-        name,
-        samplers: [{ input: 1, output: 2 }],
-        channels: [{ sampler: 0, target: { node: 0, path: 'translation' } }],
-      })),
-    }),
-  };
-  const text = JSON.stringify(scene);
-  const json = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4));
-  const word = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer);
-  return Buffer.concat([
-    word(0x46546c67, 2, 28 + json.length + numbers.byteLength, json.length, 0x4e4f534a),
-    json,
-    word(numbers.byteLength, 0x004e4942),
-    Buffer.from(numbers.buffer),
-  ]);
-}
-
-/** A quiet sound of so many seconds. */
-function sound(seconds: number): Uint8Array {
-  const rate = 8000;
-  const size = seconds * rate;
-  const head = Buffer.alloc(44);
-  head.write('RIFF', 0);
-  head.writeUInt32LE(36 + size, 4);
-  head.write('WAVEfmt ', 8);
-  head.writeUInt32LE(16, 16);
-  head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(1, 22);
-  head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate, 28);
-  head.writeUInt16LE(1, 32);
-  head.writeUInt16LE(8, 34);
-  head.write('data', 36);
-  head.writeUInt32LE(size, 40);
-  return Buffer.concat([head, Buffer.alloc(size, 128)]);
-}
+/** The Knight's part of its 512 px still, which the board draws 360 px wide around 44% of the stage's height. */
+const KNIGHT_STILL = '7bf7f1b74ce8842e594ea7e98e34007a';
+const KNIGHT = { left: 181, top: 129, right: 352, bottom: 381 };
+const knight = () => {
+  const px = (at: number, start: number) => start + (at * 360) / 512;
+  const [left, top] = [181 - 180, 420 * 0.44 - 180];
+  return pictureModel(
+    MODEL_VIEW,
+    {
+      left: px(KNIGHT.left, left),
+      top: px(KNIGHT.top, top),
+      right: px(KNIGHT.right, left),
+      bottom: px(KNIGHT.bottom, top),
+    },
+    { left: KNIGHT.left / 512, top: KNIGHT.top / 512, right: KNIGHT.right / 512, bottom: KNIGHT.bottom / 512 },
+    3.2,
+    (108 * Math.PI) / 180,
+  );
+};
+/** The square still covers the whole stage, so its top and bottom are cut. */
+const swordsman = (names: string[]) => {
+  const cut = (362 - 330) / 2 / 362;
+  const stage = { left: 0, top: 0, right: 362, bottom: 330 };
+  return pictureModel(ANIMATION_VIEW, stage, { left: 0, top: cut, right: 1, bottom: 1 - cut }, 1, 0, names);
+};
+/** The heights (%) of the board's bars. */
+const A_BARS = [
+  68, 45, 33, 24, 32, 22, 45, 48, 15, 46, 57, 28, 52, 68, 64, 26, 17, 37, 14, 18, 68, 20, 34, 61, 31, 35, 68, 42, 18,
+  54, 61, 24, 29, 43, 26, 50, 55, 26, 37, 32, 48, 17, 19, 70, 18, 54, 82, 13, 24, 80, 17, 21, 70, 52, 36, 20,
+];
+const B_BARS = [
+  32, 18, 24, 32, 35, 26, 53, 71, 34, 39, 44, 15, 34, 81, 29, 23, 67, 41, 41, 20, 42, 34, 27, 63, 21, 38, 55, 37, 15,
+  27, 31, 27, 48, 25, 41, 19, 19, 51, 18, 71, 67, 21, 28, 30, 25, 48, 38, 53, 29, 21, 65, 21, 72, 41, 43, 35,
+];
 
 const asset = (kind: string, id: string, title: string, pack: string, more: object) => ({
   id,
@@ -103,8 +83,8 @@ const opened = (first: ReturnType<typeof asset>, others: object[], files: Record
 });
 
 /** CatModel.dc.html: the Knight, then three more of its pack. */
-const adventurer = (id: string, title: string, picture: string, rigId?: string) =>
-  asset('model', id, title, 'KayKit Adventurers', { rigId, previews: { thumb: art(picture), source: FILE } });
+const adventurer = (id: string, title: string, picture: string, rigId?: string, more = {}) =>
+  asset('model', id, title, 'KayKit Adventurers', { rigId, previews: { thumb: art(picture), source: FILE }, ...more });
 /** CatAudio.dc.html: two tracks to compare, then three more. */
 const track = (id: string, title: string, durationSeconds: number) =>
   asset('music', id, title, 'Abstraction Music Loops', { previews: { clip: `${FILE}-${id}` }, durationSeconds });
@@ -124,18 +104,21 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
     head: 'h1',
     post: {},
     get: opened(
-      adventurer('knight', 'Knight', '7bf7f1b74ce8842e594ea7e98e34007a'),
+      adventurer('knight', 'Knight', KNIGHT_STILL, undefined, {
+        sourceResources: [{ path: 'picture', url: art(KNIGHT_STILL) }],
+      }),
       [
         adventurer('mage', 'Mage', '6cf62403be1bf90ad7a1aaa0eb6f40a0'),
         adventurer('barbarian', 'Barbarian', '7f97bea09637d975eab46500bc0e6283'),
         adventurer('rogue', 'Rogue', 'b42b4ec86bfef759cc809c8a6a146dad'),
       ],
-      { [FILE]: model() },
+      { [FILE]: knight() },
     ),
     async arrive(page) {
       await page.getByRole('button', { name: 'Rogue' }).waitFor(timeout);
       await hold(page);
       await page.getByRole('slider', { name: 'Rotation' }).fill('108', timeout);
+      await settle(page);
       await rest(page);
     },
   },
@@ -150,10 +133,13 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
         track('d', 'Sketchbook 2024-02-14 L01', 91),
         track('e', 'Sketchbook 2023-11-29', 47),
       ],
-      { [`${FILE}-a`]: sound(78), [`${FILE}-b`]: sound(64) },
+      { [`${FILE}-a`]: barSound(78, A_BARS), [`${FILE}-b`]: barSound(64, B_BARS) },
     ),
     async arrive(page) {
       await page.getByRole('button', { name: 'Switch A and B at the same time' }).click(timeout);
+      await page.getByRole('button', { name: 'Play', exact: true }).click(timeout);
+      await page.getByRole('button', { name: 'Pause', exact: true }).waitFor(timeout);
+      await page.evaluate(() => (window.requestAnimationFrame = () => 0));
       await page.getByRole('slider', { name: 'Scrub Sketchbook 2024-02-21' }).fill('31', timeout);
       await rest(page);
     },
@@ -164,17 +150,19 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
     get: opened(
       asset('animation', 'sword', 'Sword attack', 'Quaternius UAL', {
         previews: { source: FILE },
+        sourceResources: [{ path: 'picture', url: art('0333ae1784bf9eda4605a2ddf38e5666') }],
         targetRigId: 'ual',
         clips: clips.map(([name, duration_s, thumb]) => ({ name, duration_s, thumb: art(thumb) })),
       }),
       [adventurer('hero', 'Hero', '0f39ec62dbeca3a9f7e3dc1a6555ae49', 'ual')],
-      { [FILE]: model(clips.map(([name]) => name)) },
+      { [FILE]: swordsman(clips.map(([name]) => name)) },
     ),
     async arrive(page) {
       await page.locator('.ogm-animation-clips button').nth(1).click(timeout);
       await page.getByRole('button', { name: 'Hero' }).waitFor(timeout);
       await hold(page);
       await page.getByRole('slider').first().fill('0.6', timeout);
+      await settle(page);
       await rest(page);
     },
   },
@@ -182,7 +170,7 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
     head: 'h1',
     post: {},
     get: opened(
-      asset('map', 'town', 'Town hall', 'CC3+ Cities', {
+      asset('map', 'town', 'Rothenburg town hall', 'CC3+ Cities · lower attic', {
         license: 'Reference',
         rights: { uses: ['style-reference', 'vision-input'], attribution: null },
         previews: { thumb: art('951704ea5396212aaf4a733f08f22ece') },
