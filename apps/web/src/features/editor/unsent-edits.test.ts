@@ -4,6 +4,7 @@ import { dismissToast, notifyState } from '../../lib/notify/slice';
 import type { LeaseResult } from './api';
 import { doc } from './session-test-fixtures';
 import { open, OWN_LEASE, REFUSED, toasts } from './unsent-edits-test-fixture';
+import { LAST_LOST, MOVED_AWAY } from './unsent-edits';
 
 /** The browser asks in its own words. */
 const asksBeforeReload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -139,7 +140,7 @@ describe('edits that wait when', () => {
     await editor.later();
     expect(editor.store.getState()).toMatchObject({ saved: 'read-only', doc: editor.server.doc });
     expect(editor.saved()).toEqual(['light night']);
-    expect(toasts()).toEqual(['Not saved']);
+    expect(toasts()).toEqual([`${MOVED_AWAY} ${LAST_LOST}`]);
   });
 
   it('the editor closes are lost, but not without a word, also while a post hangs', async () => {
