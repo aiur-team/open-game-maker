@@ -228,7 +228,7 @@ export function AssetBrowserFilterSheet({
           }}
         />
       )}
-      {facet && <AssetBrowserFacetRow facet={facet} />}
+      {facet?.outer && <AssetBrowserFacetRow facet={facet} />}
       {packs && (
         <>
           <PackChecks

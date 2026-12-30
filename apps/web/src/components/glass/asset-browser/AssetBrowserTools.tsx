@@ -10,7 +10,7 @@ const sortLabels = { pack: 'Sort: pack order', az: 'Sort: A to Z', za: 'Sort: Z 
 export function AssetBrowserTools({
   packs,
   siblings,
-  facet,
+  facet: view,
   sort,
   filterRef,
   showFilter,
@@ -25,6 +25,7 @@ export function AssetBrowserTools({
   bulk: boolean;
   onBulk(): void;
 }) {
+  const facet = view?.outer ? view : undefined;
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
   const active = activePacks + (facet?.options.filter((option) => option.selected).length ?? 0);
   return (

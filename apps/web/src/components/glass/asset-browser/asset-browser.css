@@ -1,5 +1,4 @@
 @import './asset-browser-breadcrumb.css';
-@import './asset-browser-board.css';
 @import './asset-browser-selection.css';
 
 .glass-asset-browser {
@@ -254,7 +253,6 @@
   color: var(--ogm-ink-ink);
   font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
-  gap: 4px;
 }
 .asset-browser-ours {
   right: auto;
@@ -424,9 +422,6 @@
   border: 0;
   background: var(--ogm-component-field-fill);
   box-shadow: inset 0 0 0 2px var(--asset-browser-check-ring, var(--ogm-ink-muted));
-}
-.asset-browser-review-circle svg {
-  stroke-width: 2.4;
 }
 .glass-asset-browser .asset-browser-card-wrap > .asset-browser-review-circle {
   /* Its icon has to read over any picture. */

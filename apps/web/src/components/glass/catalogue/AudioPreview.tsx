@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchApiResource } from '../../../lib/api/origin';
-import { CatalogueIcon } from '../CatalogueIcon';
+import { AudioKinds } from './AudioKinds';
 import { AudioPreviewEngine, waveform } from './audio-preview-engine';
 import { PreviewIcon } from './PreviewIcon';
 import './cat-board.css';
@@ -145,28 +145,7 @@ export function AudioPreview({
   };
   return (
     <div className="ogm-audio-preview">
-      {kind && onKindChange && (
-        <div className="tabs ogm-audio-tabs" role="group" aria-label="Audio type">
-          {(
-            [
-              ['music', 'Music'],
-              ['sfx', 'SFX'],
-              ['voice', 'Voices'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="gb"
-              aria-pressed={kind === value}
-              onClick={() => onKindChange(value)}
-            >
-              <CatalogueIcon name={value} size={18} asDrawn />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {kind && onKindChange && <AudioKinds kind={kind} onKindChange={onKindChange} />}
       {tracks.map((track, index) => {
         const buffer = buffers[index];
         const duration = buffer?.duration ?? 0;

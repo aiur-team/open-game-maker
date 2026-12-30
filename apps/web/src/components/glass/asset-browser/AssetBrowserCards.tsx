@@ -14,6 +14,7 @@ import type {
   AssetBrowserWaveformLoader,
 } from './types';
 import './asset-browser.css';
+import './asset-browser-board.css';
 import './asset-browser-card-orbs.css';
 import './asset-browser-bulk.css';
 import './asset-browser-stack.css';

@@ -34,7 +34,7 @@ import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
 import { useNotice } from './use-notice';
-import { useSearchText } from './use-search-text';
+import { useBrowserSearch } from './use-search-text';
 
 type Props = {
   surface?: AssetBrowserSurface;
@@ -138,14 +138,11 @@ export function AssetBrowser({
 }: Props) {
   const session = useSession();
   const user = session.data?.user.id;
-  const search = useSearchText();
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
   const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
-  /* The game's own list (ABAllowlist) has no search field, so a search left in "All assets" must not thin it out. */
-  const searches = screenQuery === undefined && !(surface === 'allowlist' && scope === 'allowed');
-  const query = screenQuery ?? (searches ? search.query : '');
+  const { query, field } = useBrowserSearch(screenQuery, surface === 'allowlist' && scope === 'allowed');
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
   const [camera, setCamera] = useState<Camera>();
@@ -523,7 +520,7 @@ export function AssetBrowser({
       game={game}
       scope={scope}
       onScopeChange={setScope}
-      search={searches ? search.field : undefined}
+      search={field}
       breadcrumbs={breadcrumbs}
       categories={categories}
       groups={[...groups.values()]}
