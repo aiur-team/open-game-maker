@@ -285,10 +285,10 @@ describe('roll back', () => {
   });
 });
 
-describe('merge', () => {
-  const at1 = '/versions?step=merge&target=main&plan=m1';
-  const merge = () => button('Merge');
+const at1 = '/versions?step=merge&target=main&plan=m1';
+const merge = () => button('Merge');
 
+describe('merge', () => {
   it('stays off until every difference has a choice', async () => {
     open(at1);
     expect(await title('Merge forest')).toBeVisible();
@@ -334,7 +334,9 @@ describe('merge', () => {
     expect(at).toBe(`/g/g1${at1}`);
     expect(editor.releaseLease).toHaveBeenCalledWith('g1', 'main', expect.any(String), 8);
   });
+});
 
+describe('what else a merge can do', () => {
   it("shows a fork's offer against this game's own version, never the fork's", async () => {
     plan = { ...plan, sourceGameId: 'copy', sourceBranchId: 'copy_main' };
     open(at1);

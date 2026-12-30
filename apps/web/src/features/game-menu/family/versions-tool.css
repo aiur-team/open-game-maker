@@ -229,6 +229,11 @@
 .mf-versions-more code {
   overflow-wrap: anywhere;
 }
+/* A checked build is named by its hash. */
+.mf-changelog,
+.mf-versions-more {
+  overflow-wrap: anywhere;
+}
 .mf-changelog section + section {
   margin-top: 12px;
 }

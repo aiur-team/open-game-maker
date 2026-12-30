@@ -75,8 +75,9 @@ test('resolves the AE3 conflict, builds it, and lands with one target lease', as
 
   await expect(page.getByRole('heading', { name: 'Merge ae3' })).toBeVisible();
   const merge = page.getByRole('button', { name: 'Merge', exact: true });
-  const theirs = page.getByRole('button', { name: /Main$/ });
-  await expect(page.getByRole('button', { name: /Ae3$/ })).toContainText('false');
+  const sides = page.getByRole('group', { name: 'Locked' });
+  const theirs = sides.getByRole('button', { name: /Main$/ });
+  await expect(sides.getByRole('button', { name: /Ae3$/ })).toContainText('false');
   await expect(theirs).toContainText('true');
   await expect(page.getByRole('button', { name: 'Both' })).toHaveCount(0);
   await expect(merge).toHaveAttribute('aria-disabled', 'true');
