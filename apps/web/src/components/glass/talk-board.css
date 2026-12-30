@@ -19,7 +19,8 @@
   border-radius: 20px;
   background: color-mix(in srgb, var(--ogm-role-create) 12%, transparent);
   color: var(--ogm-ink-ink);
-  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  /* The board's `.g button { font: inherit }` wins over its own `.qr` font. */
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

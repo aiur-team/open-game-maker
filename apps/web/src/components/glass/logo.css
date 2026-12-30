@@ -71,34 +71,18 @@
   height: 45%;
 }
 
-.ogm-background-eye {
+/* NgLogo's .orb.sm.lg-eye; its press area reaches past the circle. */
+.ogm-background-eye.ogm-glass-orb {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ogm-ink-ink);
-  cursor: pointer;
+  top: 10px;
+  right: 10px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 60%, transparent);
 }
 
-.ogm-background-eye > span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--catalogue-dark-overlay);
-  opacity: 0.8;
-}
-
-.ogm-background-eye:focus-visible > span {
-  outline: 2px solid var(--ogm-role-chat);
-  outline-offset: 2px;
+.ogm-background-eye::before {
+  position: absolute;
+  inset: -5px;
+  content: '';
 }
 
 .ogm-logo-option.ogm-glass-button {
@@ -128,11 +112,33 @@
   --ogm-logo-image-inset: 0px;
   width: auto;
   aspect-ratio: 3 / 2;
+  overflow: visible;
+  border-radius: 12px;
   background: none;
 }
 
 .ogm-logo-option-background .ogm-logo-artwork {
+  border-radius: 12px;
   object-fit: cover;
+}
+
+/* NgLogo's .lg-bgopt[aria-pressed="true"]: a ring around the picture, 2px off it. */
+.ogm-logo-option.ogm-logo-option-background.ogm-glass-button[aria-pressed='true'] {
+  box-shadow: none;
+}
+
+.ogm-logo-option.ogm-logo-option-background.ogm-glass-button[aria-pressed='true']::after {
+  position: absolute;
+  inset: -5px;
+  display: block;
+  padding: 0;
+  border: 3px solid var(--ogm-role-chat);
+  border-radius: 17px;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  content: '';
+  pointer-events: none;
 }
 
 .ogm-logo-skip.ogm-glass-button {

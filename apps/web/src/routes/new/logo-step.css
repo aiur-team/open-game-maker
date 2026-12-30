@@ -1,50 +1,44 @@
+/* The Logo step, copied from NgLogo.dc.html (docs/design/ux-canvas/project): its phone, landscape and desktop pages place
+   the same parts, so each media query below holds that page's inline sizes. */
 .new-logo-step {
-  --logo-top: max(16px, var(--safe-t));
-  --logo-bottom: max(26px, var(--safe-b));
-  --logo-preview: clamp(112px, 26svh, 190px);
+  --logo-bottom: max(26px, var(--safe-b), var(--executor-chat-clearance, 0px));
+  --logo-preview: clamp(112px, 26svh, 180px);
+  --logo-left: max(14px, var(--safe-l));
+  --logo-right: max(14px, var(--safe-r));
+  /* NgLogo's .rim --rim-grad (ux-canvas glass.css), the ring on its panes and buttons. */
+  --ogm-component-rim: var(--board-rim);
+  isolation: isolate;
   display: grid;
-  grid-template-rows: 68px auto minmax(0, 1fr);
-  gap: 12px;
-  height: calc(100svh - var(--logo-top) - var(--logo-bottom));
+  grid-template-rows: 84px auto minmax(0, 1fr);
+  height: calc(100svh - var(--safe-t) - var(--logo-bottom));
   min-height: 420px;
-  margin-inline: clamp(-2px, calc(var(--safe-l) - 16px), 0px) clamp(-2px, calc(var(--safe-r) - 16px), 0px);
 }
 
+/* NgLogo's .top: edge to edge, its own padding, Back at the left and the title in the middle. */
 .new-logo-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  position: relative;
+  display: flex;
   align-items: center;
+  gap: 10px;
+  margin-inline: calc(-1 * var(--logo-left)) calc(-1 * var(--logo-right));
+  padding: 14px var(--logo-right) 0 var(--logo-left);
 }
 
 .new-logo-heading {
-  display: grid;
-  justify-items: center;
+  flex: 1;
+  min-width: 0;
+  margin-right: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  translate: calc((max(16px, var(--safe-r)) - max(16px, var(--safe-l))) / 2) 0;
+  translate: calc((var(--logo-right) - var(--logo-left)) / 2) 0;
 }
 
 .new-logo-heading h1 {
   margin: 0;
   font: 700 calc(24px * var(--ogm-text-scale, 1)) / 1.1 var(--ogm-font-display);
-  /* NgLogo's .h1 (ux-canvas glass.css). */
   letter-spacing: 0.005em;
-}
-
-/* NgLogo's .glows (ux-canvas glass.css .glows, .wide .glows): the board's own glow strengths, behind the step. */
-.new-logo-step {
-  isolation: isolate;
-  /* NgLogo's .rim --rim-grad (ux-canvas glass.css), the ring on its panes, orbs and buttons. */
-  --ogm-component-rim: var(--board-rim);
-}
-
-/* NgLogo's .top::before (ux-canvas glass.css): the softened scrim behind the top bar, edge to edge. */
-.new-logo-head {
-  position: relative;
-  isolation: isolate;
-}
-
-.new-logo-head.ogm-pinned-nav::before {
-  inset: 0 calc(-1 * max(14px, var(--safe-r))) 0 calc(-1 * max(14px, var(--safe-l)));
 }
 
 /* The board's top bar has no title shadow. */
@@ -52,6 +46,7 @@
   text-shadow: none;
 }
 
+/* NgLogo's .glows (ux-canvas glass.css .glows, .wide .glows): the board's own glow strengths, behind the step. */
 .new-logo-step > .canvas-glow-backdrop {
   z-index: -1;
 }
@@ -72,16 +67,17 @@
   background: var(--access-art-46);
 }
 
-.new-logo-back {
-  justify-self: start;
-  /* Leave room for the app's persistent Home control. */
-  margin-left: 96px;
+/* .lg-seg */
+.new-logo-tabs {
+  grid-row: 2;
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
 }
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
-  .new-logo-back {
-    margin-left: 68px;
-  }
+.new-logo-tabs > .lg-seg {
+  box-sizing: border-box;
+  width: 250px;
 }
 
 .new-logo-layout,
@@ -92,42 +88,30 @@
 }
 
 .new-logo-layout {
-  grid-template-rows: var(--logo-preview) minmax(0, 1fr);
-  gap: 16px;
-}
-
-.new-logo-controls {
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  gap: 12px;
-}
-
-/* Kevin, 2026-12-20: Logo, then Background, each its own conversation. */
-.new-logo-tabs {
-  grid-row: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Header, tabs, then the open tab's image and chat; nothing else in the step takes a row. */
-.new-logo-step > .new-logo-head {
-  grid-row: 1;
-}
-
-.new-logo-step > .new-logo-layout {
   grid-row: 3;
+  grid-template-rows: var(--logo-preview) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 8px;
 }
 
 .new-logo-layout[hidden] {
   display: none;
 }
 
-/* NgLogo's .lg-history and .lg-thread: the conversation, newest at the bottom. */
+/* The board's column of images and message box is 2px wider on each side than the row of buttons under it. */
+.new-logo-controls {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  margin-inline: -2px;
+}
+
+/* .lg-history and .lg-thread: the images, newest at the bottom. */
 .new-logo-history {
   display: flex;
   flex-direction: column;
   justify-content: safe flex-end;
   min-height: 0;
+  margin-bottom: 4px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -138,18 +122,34 @@
   gap: 10px;
 }
 
+/* .lg-a, with .lg-gen (logos, two in a row) or .lg-bgs (backgrounds, one under the other). */
+.new-logo-response {
+  box-sizing: border-box;
+  width: 84%;
+  padding: 8px;
+}
+
+.new-logo-options.lg-gen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.new-logo-options.lg-bgs {
+  --ogm-logo-option-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px;
+}
+
 .new-logo-attachment {
   display: block;
   width: 96px;
   height: 96px;
   border-radius: 10px;
   object-fit: cover;
-}
-
-/* NgLogo's .lg-a: the agent's answer is the new image as a small thumbnail. */
-.new-logo-response {
-  width: min(84%, 220px);
-  padding: 8px;
 }
 
 .new-logo-message {
@@ -163,36 +163,34 @@
   align-self: start;
 }
 
-.new-logo-actions {
-  margin-top: 2px;
-}
-
 .new-logo-composer {
   min-width: 0;
 }
 
 /* The step is as high as the page. In one column on a small one the text stops before it pushes the step's buttons off:
-   the other rows and the gaps take 252px. */
+   the other rows and the gaps take 266px. */
 @media (orientation: portrait), (max-width: 959px) and (min-height: 541px) {
   .new-logo-composer {
     --aiur-composer-max-input-height: clamp(
       40px,
-      100svh - var(--logo-top) - var(--logo-bottom) - var(--logo-preview) - 252px,
+      100svh - var(--safe-t) - var(--logo-bottom) - var(--logo-preview) - 266px,
       40vh
     );
   }
 }
 
-/* Kevin, 2026-12-20: the standard chat composer: text, attach image, mic and the up-arrow send (no two-way voice). */
+/* The board's message box has + and the microphone, and no two-way voice. */
 .new-logo-composer aiur-composer::part(voice),
 .new-logo-composer [slot='asset-send'] {
   display: none;
 }
 
+/* .lg-foot */
 .new-logo-actions {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-inline: 2px;
 }
 
 .new-logo-actions > * {
@@ -209,77 +207,143 @@
   background: var(--ogm-action-color);
 }
 
+/* Landscape and desktop: the image at the left, the rest at the right with the switch on top of it. */
+@media (orientation: landscape) and (max-height: 540px), (min-width: 960px) and (min-height: 541px) {
+  .new-logo-tabs,
+  .new-logo-layout {
+    grid-row: 2;
+    grid-column: 1;
+    grid-template-columns: var(--logo-columns);
+    column-gap: var(--logo-column-gap);
+  }
+
+  .new-logo-tabs {
+    z-index: 1;
+    display: grid;
+    align-self: start;
+    pointer-events: none;
+  }
+
+  .new-logo-tabs > .lg-seg {
+    grid-column: 2;
+    justify-self: center;
+    pointer-events: auto;
+  }
+
+  .new-logo-layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .new-logo-controls {
+    margin-inline: 0;
+  }
+
+  .new-logo-history {
+    margin-bottom: 0;
+  }
+
+  .new-logo-actions {
+    margin-inline: 0;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   .new-logo-step {
-    --logo-bottom: max(14px, var(--safe-b));
-    grid-template-rows: 50px auto minmax(0, 1fr);
-    gap: 10px;
+    --logo-bottom: max(14px, var(--safe-b), var(--executor-chat-clearance, 0px));
+    --logo-columns: minmax(0, 9fr) minmax(0, 11fr);
+    --logo-column-gap: 16px;
+    grid-template-rows: 66px minmax(0, 1fr);
     min-height: 260px;
-    margin-top: 2px;
+  }
+
+  .new-logo-head {
+    padding-top: 10px;
   }
 
   .new-logo-heading {
-    /* Landscape adds a body inset outside the app chrome and the logo's margins. */
-    translate: calc((max(14px, var(--safe-r)) + var(--safe-r) - max(14px, var(--safe-l)) - var(--safe-l)) / 2) 0;
+    /* Landscape adds a body inset outside the app chrome. */
+    translate: calc((var(--logo-right) + var(--safe-r) - var(--logo-left) - var(--safe-l)) / 2) 0;
+  }
+
+  .new-logo-tabs,
+  .new-logo-layout {
+    margin-top: 10px;
   }
 
   .new-logo-layout {
     --ogm-logo-option-height: 64px;
-    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
-    grid-template-rows: minmax(0, 1fr);
   }
 
   .new-logo-controls {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 8px;
+    padding-top: 58px;
   }
 
   .new-logo-history {
     grid-column: 1 / -1;
   }
 
-  .new-logo-actions {
-    align-self: end;
-    margin-top: 0;
+  .new-logo-options.lg-bgs {
+    --ogm-logo-option-height: 52px;
   }
 
-  .new-logo-step > .canvas-glow-backdrop span {
-    width: 330px;
+  .new-logo-actions {
+    align-self: end;
   }
 
   .new-logo-actions > * {
     height: 52px;
   }
 
-  /* Skip stays beside the arrow, as in portrait (Executor 2026-12-20). */
+  /* The landscape board has the arrow alone beside the message box; it goes on without an image too. */
+  .new-logo-actions > .ogm-logo-skip {
+    display: none;
+  }
+
   .new-logo-actions > .ogm-logo-advance {
     flex: none;
     width: 64px;
+  }
+
+  .new-logo-step > .canvas-glow-backdrop span {
+    width: 330px;
   }
 }
 
 @media (min-width: 960px) and (min-height: 541px) {
   .new-logo-step {
-    gap: 24px;
+    --logo-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    --logo-column-gap: 32px;
+    grid-template-rows: 96px minmax(0, 1fr);
+  }
+
+  .new-logo-head {
+    padding: 24px max(40px, var(--safe-r)) 0 max(40px, var(--safe-l));
+  }
+
+  .new-logo-tabs,
+  .new-logo-layout {
+    width: min(100%, 1120px);
+    margin: 24px auto 0;
   }
 
   .new-logo-layout {
     --ogm-logo-option-height: 130px;
-    width: min(100%, 1120px);
-    margin-inline: auto;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: 32px;
+    height: min(620px, 100% - 24px);
   }
 
   .new-logo-preview {
     --ogm-logo-preview-radius: 28px;
-    height: min(620px, 100%);
   }
 
   .new-logo-controls {
-    gap: 14px;
+    padding-top: 64px;
+  }
+
+  .new-logo-options.lg-bgs {
+    --ogm-logo-option-height: 110px;
   }
 
   .new-logo-actions {
