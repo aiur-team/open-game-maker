@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb } from '../../../components/glass';
+import { GlassButton, GlassDialog, GlassOrb } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api, apiFetch, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
@@ -11,15 +11,13 @@ import { useAdminMe } from '../../../routes/admin/api';
 import { forkErrorText, forkRefusalText } from './fork-refusal';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
+import { OfferBack } from './OfferBack';
 import {
   authorizedPlayerForks,
-  blockedText,
   forkNodes,
-  leftOutText,
   normalizeForks,
   playerForks,
   publisherForks,
-  type ForkOffer,
   type Forks,
   type OfferableVersion,
 } from './forks-types';
@@ -128,11 +126,6 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     refetchOnMount: 'always',
   });
   const offerable = !player && data?.canOffer && !versions.isError ? (versions.data?.versions ?? []) : [];
-  const offer = useMutation({
-    mutationFn: ({ id: branchId, fromRev }: OfferableVersion) =>
-      api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId, fromRev } }),
-  });
-  const [offered, setOffered] = useState<ReadonlyMap<string, ForkOffer>>(new Map());
   const review = useMutation({
     mutationFn: (offerId: string) =>
       api<{ plan: { id: string; targetBranchId: string } }>(
@@ -240,55 +233,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
           </p>
         ) : null}
         {decline.isError ? <p role="alert">Couldn’t decline this change.</p> : null}
-        {data?.forkedFrom && !selectedFork && offerable.length > 0 ? (
-          <div className="mf-rows" role="group" aria-label={`Offer back to ${data.forkedFrom.title}`}>
-            {offerable.map((version) => (
-              <GlassMenuItem
-                key={version.id}
-                className="mf-act"
-                disabled={offer.isPending || offered.has(version.id) || version.blocked !== null}
-                onClick={() =>
-                  offer.mutate(version, {
-                    onSuccess: (made) => setOffered((current) => new Map([...current, [version.id, made]])),
-                  })
-                }
-              >
-                <Icon name="send" />
-                <span className="mf-grow">
-                  {version.name !== 'main'
-                    ? version.name
-                    : version.fromRev > 1 && !version.blocked
-                      ? 'My changes since the last build'
-                      : 'All my changes'}
-                  <small className="mf-sub">
-                    {offered.has(version.id)
-                      ? 'Offered'
-                      : version.blocked
-                        ? 'Can’t be offered yet'
-                        : `Offer to ${data.forkedFrom!.title}`}
-                  </small>
-                </span>
-              </GlassMenuItem>
-            ))}
-          </div>
-        ) : null}
-        {offerable.map((version) => {
-          const note = version.blocked
-            ? blockedText(version.blocked, data?.forkedFrom?.title ?? '')
-            : leftOutText(offered.get(version.id)?.leftOut);
-          return note && data?.forkedFrom && !selectedFork ? (
-            <p key={version.id} className="mf-note" role="status">
-              {offerable.length > 1 ? `${version.name}: ${note}` : note}
-            </p>
-          ) : null;
-        })}
-        {offer.isError ? (
-          <p role="alert">
-            {offer.error instanceof ApiError && offer.error.status === 422
-              ? 'This uses assets the original’s players can’t have'
-              : 'Couldn’t offer this change'}
-          </p>
-        ) : null}
+        <OfferBack gameId={gameId} original={selectedFork ? undefined : data?.forkedFrom?.title} versions={offerable} />
         {data?.forkRefusal && !selectedFork ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
