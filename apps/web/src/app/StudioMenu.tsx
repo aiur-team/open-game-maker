@@ -35,7 +35,7 @@ import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import { useCreatorCommands } from '../features/commands-inbox/commands';
 /* Before ChatBar: this order is the order of their styles. */
-import { BuildPanel, DecisionDeck, ExecutorThread, QuestionSession, useMenuWindowsAhead } from './menu-windows';
+import { BuildPanel, DecisionDeck, ExecutorThread, QuestionSession, useCreatorWindows } from './menu-windows';
 import { ChatBar } from '../features/chat-bar/ChatBar';
 import { useDock } from '../features/build-chat/dock';
 import {
@@ -133,8 +133,7 @@ export function StudioMenu() {
   const reviewViewKey = `${creatorId ?? 'signed-out'}:${session?.session?.id ?? 'no-session'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}:${admin.data?.commandOwner ?? 'unknown'}`;
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
-  const canCreate = reviewPrincipal !== undefined;
-  useMenuWindowsAhead(open, canCreate);
+  const canCreate = useCreatorWindows(open, reviewPrincipal);
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);

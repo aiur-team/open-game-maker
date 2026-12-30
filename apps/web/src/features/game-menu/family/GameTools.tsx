@@ -8,11 +8,10 @@ import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { usePreviews } from '../../../routes/review/previews';
-/* Before AccessWindow: this order is the order of their styles. */
-import { VersionsWindow } from './VersionsWindow';
 import { AccessWindow } from './AccessWindow';
 import { useAccess } from './game-access';
 import { useActivity } from './useActivity';
+import { VersionsWindow } from './VersionsWindow';
 import './menu-family.css';
 import './access-tool.css';
 

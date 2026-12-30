@@ -23,11 +23,16 @@ ExecutorThread.load = Thread.load;
 
 const fetchAhead = () => void Promise.all([TicketConversation.load(), BuildPanel.load()]).catch(() => {});
 
-/** A creator's windows come after the list's pictures, or with the menu when that is opened first (#4977). */
-export function useMenuWindowsAhead(open: boolean, creator: boolean): void {
+/**
+ * Whether this menu has the creator's windows. Their scripts come after the list's pictures, or with the menu when that
+ * is opened first (#4977).
+ */
+export function useCreatorWindows(open: boolean, creatorId: string | undefined): boolean {
+  const creator = creatorId !== undefined;
   useEffect(() => {
     if (!creator) return;
     if (open) fetchAhead();
     else void picturesThere.then(fetchAhead);
   }, [open, creator]);
+  return creator;
 }
