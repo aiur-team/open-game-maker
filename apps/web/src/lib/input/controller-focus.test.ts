@@ -218,3 +218,53 @@ it('does not hand a dialog edge to the page-level spatial navigator', () => {
     window.removeEventListener('keydown', pageHandler);
   }
 });
+
+describe('controller focus direction', () => {
+  function box(element: HTMLElement, left: number, top: number, width: number, height: number) {
+    const rect = { x: left, y: top, left, top, right: left + width, bottom: top + height, width, height, toJSON() {} };
+    element.getBoundingClientRect = () => rect;
+    element.getClientRects = () => [rect] as unknown as DOMRectList;
+  }
+
+  it('goes to the control straight across, not to a nearer one mostly below', () => {
+    document.body.innerHTML = '<button>Reply</button><textarea></textarea><button>Copy link</button>';
+    const [reply, link] = document.querySelectorAll('button');
+    const message = document.querySelector('textarea')!;
+    box(reply!, 1000, 450, 24, 24);
+    box(message, 528, 782, 776, 52); // the wide message box under the conversation
+    box(link!, 395, 290, 36, 36); // the side column, far to the left
+    dispose = installControllerFocus();
+    reply!.focus();
+
+    fireEvent.keyDown(reply!, { key: 'ArrowLeft' });
+
+    expect(link).toHaveFocus();
+  });
+
+  it('counts a wide control overlapping the row as straight ahead, measured from the edges', () => {
+    document.body.innerHTML = '<button>Here</button><button>Wide row</button><button>Small, nearer centre</button>';
+    const [here, wide, small] = document.querySelectorAll('button');
+    box(here!, 0, 0, 40, 40);
+    box(wide!, 0, 60, 1000, 40); // its centre is far right, its edge right below
+    box(small!, 200, 50, 40, 40);
+    dispose = installControllerFocus();
+    here!.focus();
+
+    fireEvent.keyDown(here!, { key: 'ArrowDown' });
+
+    expect(wide).toHaveFocus();
+  });
+
+  it('still reaches a control off the 45° cone when nothing lies inside it', () => {
+    document.body.innerHTML = '<button>Here</button><button>Low left</button>';
+    const [here, low] = document.querySelectorAll('button');
+    box(here!, 500, 0, 40, 40);
+    box(low!, 440, 400, 40, 40);
+    dispose = installControllerFocus();
+    here!.focus();
+
+    fireEvent.keyDown(here!, { key: 'ArrowLeft' });
+
+    expect(low).toHaveFocus();
+  });
+});

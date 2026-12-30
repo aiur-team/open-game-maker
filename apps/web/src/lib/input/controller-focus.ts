@@ -13,6 +13,47 @@ function available(element: HTMLElement): boolean {
   );
 }
 
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/**
+ * How far `to` lies from `from` in the pressed direction, measured between their edges, or undefined when it is not
+ * ahead. `cone`: within 45° of straight ahead; a control overlapping the pressed one's row or column is straight ahead.
+ */
+export function stepTo(from: Box, to: Box, key: string): { score: number; cone: boolean; across: number } | undefined {
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const [start, end, side, sideEnd] = horizontal
+    ? (['left', 'right', 'top', 'bottom'] as const)
+    : (['top', 'bottom', 'left', 'right'] as const);
+  const middle = (box: Box, a: keyof Box, b: keyof Box) => (box[a] + box[b]) / 2;
+  if ((middle(to, start, end) - middle(from, start, end)) * sign <= 0) return undefined;
+  const forward = Math.max(0, sign > 0 ? to[start] - from[end] : from[start] - to[end]);
+  const sideways = Math.max(0, to[side] - from[sideEnd], from[side] - to[sideEnd]);
+  return {
+    score: forward + sideways * 2,
+    cone: sideways <= forward,
+    across: Math.abs(middle(to, side, sideEnd) - middle(from, side, sideEnd)),
+  };
+}
+
+/** The control to move to: the nearest within the pressed direction's cone, else the nearest anywhere ahead. */
+export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
+  const origin = from.getBoundingClientRect();
+  let best: { candidate: T; cone: boolean; score: number; across: number } | undefined;
+  for (const candidate of candidates) {
+    if (candidate === from) continue;
+    const step = stepTo(origin, candidate.getBoundingClientRect(), key);
+    if (!step) continue;
+    const better =
+      !best ||
+      (step.cone && !best.cone) ||
+      (step.cone === best.cone &&
+        (step.score < best.score || (step.score === best.score && step.across < best.across)));
+    if (better) best = { candidate, ...step };
+  }
+  return best?.candidate;
+}
+
 /** Supply spatial focus where a screen has no more specific arrow-key handler. */
 export function installControllerFocus(): () => void {
   function onKeyDown(event: KeyboardEvent) {
@@ -82,26 +123,7 @@ export function installControllerFocus(): () => void {
       candidates[0]?.focus();
       return;
     }
-    const current = target.getBoundingClientRect();
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    const sign = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-    const originX = current.left + current.width / 2;
-    const originY = current.top + current.height / 2;
-    let best: HTMLElement | undefined;
-    let bestScore = Infinity;
-    for (const candidate of candidates) {
-      if (candidate === target) continue;
-      const rect = candidate.getBoundingClientRect();
-      const dx = rect.left + rect.width / 2 - originX;
-      const dy = rect.top + rect.height / 2 - originY;
-      const forward = (horizontal ? dx : dy) * sign;
-      if (forward <= 0) continue;
-      const score = forward + Math.abs(horizontal ? dy : dx) * 2;
-      if (score < bestScore) {
-        best = candidate;
-        bestScore = score;
-      }
-    }
+    const best = nearest(target, candidates, event.key);
     if (!best && scope === document) return;
     event.preventDefault();
     event.stopPropagation();

@@ -271,6 +271,11 @@ export function NeedsYou({
     if (questionSession) onQuestions(questionSession);
     else {
       setSelected(card);
+      // The pressed row gives way to the card: a controller or keyboard would be left on the page, so go into the card.
+      requestAnimationFrame(() => {
+        if (page.current?.contains(document.activeElement)) return;
+        page.current?.querySelector<HTMLElement>('.review-request-frame button:not(:disabled)')?.focus();
+      });
     }
   };
   const openDecision = (command: CreatorCommand) => {
