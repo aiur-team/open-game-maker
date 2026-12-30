@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { answer, LOOKALIKE, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
+import { ACCESS, answer, LOOKALIKE, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
 import { orderInput } from './order-input';
 
-const read = (order: object, game = 'game-a') => orderInput(order, game, 'viewer');
+const read = (order: object, game = 'game-a') => orderInput(order, game, ACCESS);
 const rows = (order: object) => read(order)?.snapshot.rows;
 const queued = (id: string, number = Number(id)) => ({ id, number, title: `Step ${id}`, status: 'queued' });
 
@@ -106,6 +106,12 @@ it('says when the tracker was read, not when the answer was written, and compare
   expect(read(ORDERS['old copy'])?.snapshot.observedMs).toBe(Date.parse('2026-11-01T00:00:00Z'));
   const sources = { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } };
   expect(read(answer([], [], { generated_at: 'yesterday', sources }))).toBeUndefined();
+});
+
+it('takes the access the plan was read under from the plan, never from the reader', () => {
+  const input = orderInput(ORDERS.loop, 'game-a', 'access-2');
+  expect([input?.snapshot.grant, input?.reader.grant]).toEqual([ACCESS, 'access-2']);
+  expect(read({ ...ORDERS.loop, access_generation: undefined })).toBeUndefined();
 });
 
 it('gives an order a new revision when anything compared changes, not when it is read again', () => {

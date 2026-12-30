@@ -26,6 +26,7 @@ const needs = (from: number, to: number, state?: string) => ({
 });
 
 export const OBSERVED = '2026-12-29T12:00:00.000Z';
+export const ACCESS = 'access-1';
 const source = { status: 'known', observed_at: OBSERVED };
 
 /** A synthetic build order answer. */
@@ -40,6 +41,7 @@ export function answer(tickets: Step[], edges: object[] = [], more: object = {})
     build_order_id: 'plan',
     title: 'Example game',
     generated_at: OBSERVED,
+    access_generation: ACCESS,
     sources: { pack: source, tracker: source, progress: source },
     progress: source,
     epics: [],

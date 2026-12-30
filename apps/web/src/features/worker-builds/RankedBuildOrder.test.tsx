@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../lib/api/client';
 import { noteServerTime, serverNow } from '../../lib/api/server-clock';
 import { BuildOrder } from './BuildOrder';
-import { EXPECTED, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
+import { ACCESS, EXPECTED, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
 import { loadCompareOrder, type CompareOrder, type OrderResult } from './compare-order';
 
 vi.mock('./TicketConversation', () => ({
@@ -38,9 +38,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function show(order: object) {
+async function show(order: object, access: string | undefined = ACCESS) {
   vi.mocked(api).mockImplementation(async (path) =>
-    path.endsWith('/build-order') ? { features: [], plan: 'plan', source: 'off' } : order,
+    path.endsWith('/build-order') ? { features: [], plan: 'plan', source: 'off', access_generation: access } : order,
   );
   const client = new QueryClient();
   const view = render(
@@ -54,8 +54,8 @@ async function show(order: object) {
 }
 
 /** The view's markup, without the ids React numbers per render. */
-async function markup(order: object) {
-  const { container, unmount } = await show(order);
+async function markup(order: object, access?: string) {
+  const { container, unmount } = await show(order, access);
   const html = container.innerHTML.replaceAll(/[:«_]r[\w]+[:»_]/gu, 'id');
   unmount();
   return html;
@@ -138,7 +138,7 @@ it('hands the package this game, this stretch of access and the time', async () 
   const { project, revision, grant } = snapshot;
   expect(reader).toMatchObject({ project, revision, grant, readable: ['10', '11'] });
   expect(project).toBe('game-a');
-  expect(grant).toMatch(/^[\da-f-]{36}$/u);
+  expect(grant).toBe(ACCESS);
 });
 
 it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that thinks it is %s', async (phone) => {
@@ -176,6 +176,17 @@ it('opens a step that today’s view cannot show', async () => {
   await show(ORDERS['prerequisite left out']);
   fireEvent.click(screen.getByRole('button', { name: /Step 10/ }));
   expect(screen.getByText('Chat: Step 10')).toBeVisible();
+});
+
+it.each([
+  ['the plan was read under other access than the reader has now', ORDERS.loop, 'access-2'],
+  ['the plan does not say under which access it was read', { ...ORDERS.loop, access_generation: undefined }, ACCESS],
+  ['the list does not say which access the reader has', ORDERS.loop, ''],
+])('shows today’s view when %s', async (_name, order, access) => {
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
+  const today = await markup(order, access);
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  expect(await markup(order, access)).toBe(today);
 });
 
 it('takes the steps away when the server refuses the reader', async () => {

@@ -1,12 +1,12 @@
 import { compareOrder } from '@aiur/group-build-order/compareOrder';
 import { expect, it } from 'vitest';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
-import { answer, EXPECTED, LOOKALIKE, OBSERVED, ORDERS } from './order-fixtures';
+import { ACCESS, answer, EXPECTED, LOOKALIKE, OBSERVED, ORDERS } from './order-fixtures';
 import { orderInput } from './order-input';
 
 const NOW = Date.parse(OBSERVED) + 1000;
 const compare = (order: object, reader: object = {}) => {
-  const input = orderInput(order, 'game-a', 'grant')!;
+  const input = orderInput(order, 'game-a', ACCESS)!;
   return compareOrder(input.snapshot, { ...input.reader, asOfMs: NOW, maxAgeMs: 300_000, ...reader });
 };
 
@@ -25,7 +25,7 @@ it.each([
   ['old copy', [['11']]],
 ] as const)('reads the same answer with today’s reader and with the package: %s', (name, waves) => {
   expect(present(ORDERS[name])).toEqual(waves);
-  const { revision, observedMs } = orderInput(ORDERS[name], 'game-a', 'grant')!.snapshot;
+  const { revision, observedMs } = orderInput(ORDERS[name], 'game-a', ACCESS)!.snapshot;
   expect(compare(ORDERS[name])).toEqual({ ...EXPECTED[name], revision, observedMs });
 });
 

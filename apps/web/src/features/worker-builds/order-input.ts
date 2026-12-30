@@ -42,8 +42,9 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 /**
  * The build order answer as Aiur's comparison takes it. The present reader refuses a whole answer when a prerequisite is
  * not in it, so those links are taken out before it reads the rest, and kept as references. Waves and the critical path
- * are the producer's own order, which the comparison does not use. Undefined when the reader refuses what is left, or
- * nothing says when it was observed.
+ * are the producer's own order, which the comparison does not use. `grant` is the reader's access now; the answer names
+ * the one it was read under. Undefined when the reader refuses what is left, or nothing says when or under which access
+ * it was observed.
  */
 export function orderInput(answer: object, gameId: string, grant: string): OrderInput | undefined {
   const tickets = new Set(list(field(answer, 'tickets')).map((ticket) => text(field(ticket, 'id'))));
@@ -66,7 +67,8 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
   if (!parsed.ok) return undefined;
   const { document } = parsed;
   const observedMs = Date.parse(document.sources.tracker.observed_at ?? document.generated_at);
-  if (Number.isNaN(observedMs)) return undefined;
+  const readUnder = text(field(answer, 'access_generation'));
+  if (Number.isNaN(observedMs) || !readUnder) return undefined;
 
   const targets = (id: string, wanted: string) => [
     ...new Set(links.filter(({ kind, from }) => kind === wanted && from === id).map(({ to }) => to)),
@@ -111,12 +113,11 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
       document.root?.plan_version ?? null,
       rows.map(({ id, rank, needs, closed }) => [id, rank, needs, closed ?? null, own.get(id)?.holds]),
     ]),
-    grant,
   };
   return {
-    snapshot: { ...pin, observedMs, rows },
+    snapshot: { ...pin, grant: readUnder, observedMs, rows },
     /* The server lists only what this reader may see and does not say why something is absent. */
-    reader: { ...pin, readable: rows.map(({ id }) => id) },
+    reader: { ...pin, grant, readable: rows.map(({ id }) => id) },
     own,
     document,
   };

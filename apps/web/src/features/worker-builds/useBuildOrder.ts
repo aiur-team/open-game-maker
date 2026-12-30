@@ -1,15 +1,15 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { readList } from '../../lib/api/read-list';
 import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
-import { useAccessGrant } from './access-grant';
-import { rankedBuildOrderEnabled } from './ranked-order';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    readList<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
+    readList<{ features: string[]; plan?: string; source?: 'off'; access_generation?: string }>(orderPath(gameId), {
+      signal,
+    }),
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
@@ -48,10 +48,6 @@ export function useBuildOrder(
     refetchInterval: (query) => untilAnswered(query) || (live && off ? 30_000 : false),
   });
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
-  const grant = useAccessGrant(
-    creatorId && gameId ? JSON.stringify([creatorId, gameId]) : undefined,
-    rankedBuildOrderEnabled() && listKnown && known,
-  );
   const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
   // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
   const waiting = features.isPending || (Boolean(feature) && order.isPending);
@@ -61,7 +57,8 @@ export function useBuildOrder(
     document: parsed?.ok ? parsed.document : undefined,
     /* What the server said, for the comparison that also takes an answer this reader refuses (#4797). */
     answer: known ? order.data : undefined,
-    grant,
+    /* Which stretch of access the reader has now; the plan names the one it was read under (#4799). */
+    grant: listKnown ? features.data?.access_generation : undefined,
     unreadable: parsed?.ok === false && !features.isError && !order.isError,
     /* With no game picked the reads are switched off, which counts as pending too. */
     loading: plan ? waiting : Boolean(gameId) && waiting,
