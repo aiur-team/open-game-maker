@@ -171,13 +171,12 @@ it('places members and invited users in distinct shared glass lists', () => {
   expect(within(invited).getByText('invited@example.test')).toBeVisible();
 });
 
-it('opens the embedded People dialog outside the scrolling directory and returns focus on Escape', () => {
+it('opens the People dialog outside the scrolling directory and returns focus on Escape', () => {
   render(
     <MemoryRouter>
       <main>
         <GlassUsers
           people
-          embedded
           users={[
             {
               email: 'alexis@example.test',

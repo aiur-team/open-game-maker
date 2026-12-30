@@ -16,7 +16,7 @@ export function Timeline({ timeline }: { timeline: BuildTimeline }) {
   }, [timeline]);
 
   return (
-    <section className="admin-timeline-section">
+    <section className="ogm-glass-pane admin-timeline-section">
       <h3>Timeline</h3>
       <div className="admin-timeline-scroll">
         <svg aria-label="Build timeline" className="admin-timeline" role="img" viewBox={`0 0 ${WIDTH} 150`}>

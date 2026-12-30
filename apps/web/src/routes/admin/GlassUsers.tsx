@@ -5,17 +5,13 @@ import { StudioPageHeader } from '../../app/StudioChrome';
 import { GlassButton, GlassInput, GlassOrb, GlassPane, GlassProgress, GlassSheet } from '../../components/glass/Glass';
 import { GlassSegmented } from '../../components/glass/GlassForms';
 import { GlassUserList, GlassUserRow, userInitial } from '../../components/glass/GlassUserList';
+import { AdminSections } from './AdminSections';
 import { MailIcon, PlusIcon, sentText, useLandscapeUsers, UserSheetHost } from './glass-users-parts';
 import type { AdminAllowedUser, AdminBudget, AllowListRole } from './types';
 import '../games/game-access.css';
 import './glass-users.css';
 
 const roles: AllowListRole[] = ['player', 'maker', 'admin'];
-const ADMIN_SECTIONS = [
-  { value: 'budgets', label: 'Resources' },
-  { value: 'builds', label: 'Work' },
-  { value: 'intake', label: 'Intake' },
-];
 export const userRoleLabel: Record<AllowListRole | 'qa', string> = {
   player: 'Player',
   maker: 'Maker',
@@ -29,24 +25,6 @@ function focusInviteEmail(form: HTMLFormElement | null) {
   form?.querySelector<HTMLInputElement>('input[type="email"]')?.focus();
 }
 
-export function AdminDirectorySections({ people }: { people: boolean }) {
-  const navigate = useNavigate();
-  return (
-    <nav className="glass-users-tabs" aria-label="Admin sections">
-      <GlassSegmented
-        label="Admin sections"
-        value="directory"
-        tone={people ? undefined : 'info'}
-        variant={people ? undefined : 'flat'}
-        options={[{ value: 'directory', label: people ? 'People' : 'Users' }, ...ADMIN_SECTIONS]}
-        onValueChange={(value) => {
-          if (value !== 'directory') navigate(`/admin/${value}`);
-        }}
-      />
-    </nav>
-  );
-}
-
 export function GlassUsers({
   users,
   currentEmail,
@@ -56,7 +34,6 @@ export function GlassUsers({
   resendErrorEmail,
   resentEmails = [],
   people = false,
-  embedded = false,
   budget,
   tools,
   onInvite,
@@ -73,7 +50,6 @@ export function GlassUsers({
   /** Users whose invite was sent again on this visit; the server keeps no date for that. */
   resentEmails?: readonly string[];
   people?: boolean;
-  embedded?: boolean;
   budget?: AdminBudget;
   tools?: ReactNode;
   onInvite(email: string, role: AllowListRole): Promise<unknown>;
@@ -121,7 +97,7 @@ export function GlassUsers({
     if (!selected) return;
     const firstButton = sheet.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
     (firstButton ?? sheet.current)?.focus();
-  }, [embedded, selected]);
+  }, [selected]);
   const [email, setEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<AllowListRole>('player');
   const [editRole, setEditRole] = useState<AllowListRole>('player');
@@ -225,46 +201,42 @@ export function GlassUsers({
     />
   );
   return (
-    <div className={embedded ? 'glass-users' : 'game-access glass-users'} data-landscape={inlineInvite || undefined}>
-      {!embedded && (
-        <>
-          <div className="game-access-glows" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-          <StudioPageHeader
-            title={inviting ? 'Invite' : 'Admin'}
-            onBack={() => (inviting ? closeInvite() : navigate(people ? '/all' : '/admin'))}
-            backRef={back}
-            action={
-              /* Sideways the invite form is on the page. */
-              !inviting && !inlineInvite ? (
-                <GlassOrb
-                  size="sm"
-                  material="canvas"
-                  tone={people ? 'create' : 'info'}
-                  edge={people ? undefined : 'cut'}
-                  glow={people}
-                  aria-label="Invite user"
-                  onClick={() => {
-                    if (people) navigate('/admin/users', { state: { openInvite: true } });
-                    else {
-                      focusInviteOnOpen.current = true;
-                      setInviteOpen(true);
-                    }
-                  }}
-                >
-                  <PlusIcon />
-                </GlassOrb>
-              ) : undefined
-            }
-          />
-        </>
-      )}
+    <div className="game-access glass-users" data-landscape={inlineInvite || undefined}>
+      <div className="game-access-glows" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <StudioPageHeader
+        title={inviting ? 'Invite' : 'Admin'}
+        onBack={() => (inviting ? closeInvite() : navigate(people ? '/all' : '/admin'))}
+        backRef={back}
+        action={
+          /* Sideways the invite form is on the page. */
+          !inviting && !inlineInvite ? (
+            <GlassOrb
+              size="sm"
+              material="canvas"
+              tone={people ? 'create' : 'info'}
+              edge={people ? undefined : 'cut'}
+              glow={people}
+              aria-label="Invite user"
+              onClick={() => {
+                if (people) navigate('/admin/users', { state: { openInvite: true } });
+                else {
+                  focusInviteOnOpen.current = true;
+                  setInviteOpen(true);
+                }
+              }}
+            >
+              <PlusIcon />
+            </GlassOrb>
+          ) : undefined
+        }
+      />
       <div className="glass-users-layout">
-        {!inviting && !embedded && <AdminDirectorySections people={people} />}
+        {!inviting && <AdminSections section="directory" people={people} />}
         {!inviting && (
           <div ref={directory} className="glass-users-directory" tabIndex={-1}>
             {active.length > 0 && (

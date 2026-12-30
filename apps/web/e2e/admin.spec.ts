@@ -215,8 +215,8 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(title).toBeVisible();
-  await expect(page.locator('.studio-logo')).toBeVisible();
-  await expect(menu).toHaveCSS('width', '50px');
+  await expectAlignedHeader(page, 'Admin');
+  await expect(page.getByRole('group', { name: 'Admin sections' })).toBeVisible();
   const account = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/me') && response.request().headers().referer?.endsWith('/settings') === true,
@@ -227,14 +227,15 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
-test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => {
+test("keeps Save settings the size of its board's button", async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
 
   await page.goto('/admin/budgets?test');
 
+  // AdminCosts.dc.html: `.btn.go` is 52 px tall.
   const box = await page.getByRole('button', { name: 'Save settings' }).boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(64);
+  expect(box?.height).toBe(52);
 });
 
 test('keeps the Users title readable and Invite reachable on a narrow phone with larger text', async ({ page }) => {

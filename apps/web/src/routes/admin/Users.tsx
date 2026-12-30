@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
-import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { StudioPageHeader } from '../../app/StudioChrome';
+import { AdminSections } from './AdminSections';
 import { AdminTools } from './AdminTools';
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { AdminDirectorySections, GlassUsers, userRoleLabel } from './GlassUsers';
+import { GlassUsers, userRoleLabel } from './GlassUsers';
 import { WeeklyBudget } from './WeeklyBudget';
 import type { AdminAllowedUser, AllowListRole } from './types';
 import { GlassButton } from '../../components/glass/Glass';
@@ -26,8 +27,6 @@ function lastSignIn(user: AdminAllowedUser): string {
 
 export function Users({ people = false }: { people?: boolean }) {
   const navigate = useNavigate();
-  const desktop = useApprovedDesktopLayout();
-  const embedded = people && desktop;
   const me = useAdminMe();
   const users = useAllowedUsers();
   const budget = useAdminBudget(people);
@@ -61,10 +60,10 @@ export function Users({ people = false }: { people?: boolean }) {
   if (users.isPending || !me.data || users.isError || me.isError) {
     return (
       <>
-        {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
+        <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />
         {people && (
           <div className="glass-users-layout">
-            {!embedded && <AdminDirectorySections people />}
+            <AdminSections section="directory" />
             {tools}
           </div>
         )}
@@ -80,7 +79,6 @@ export function Users({ people = false }: { people?: boolean }) {
     <>
       <GlassUsers
         people={people}
-        embedded={embedded}
         budget={people ? budget.data : undefined}
         tools={tools}
         users={users.data.users}

@@ -1527,7 +1527,7 @@
         },
         "sections": {
           "design": ".seg",
-          "live": ".glass-users-tabs"
+          "live": ".admin-sections"
         },
         "members": {
           "design": ".g > div > .sec:nth-child(2) .cap",
@@ -1570,7 +1570,7 @@
           "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(2) .ogm-glass-button"
         }
       },
-      "known": ["390x844 frame", "390x844 maker", "390x844 invited-player", "390x844 import"]
+      "known": ["390x844 frame", "390x844 maker", "390x844 invited-player"]
     },
     "admin-users": {
       "source": "docs/design/ux-canvas/project/Users.dc.html",
@@ -1620,7 +1620,7 @@
         },
         "sections": {
           "design": ".seg",
-          "live": ".glass-users-tabs"
+          "live": ".admin-sections"
         },
         "users": {
           "design": ".g > div > .sec:nth-child(2) .cap",
@@ -1921,7 +1921,7 @@
         },
         "sections": {
           "design": ".seg",
-          "live": ".glass-users-tabs"
+          "live": ".admin-sections"
         },
         "maker": {
           "design": ".ulist .u:nth-child(3)",

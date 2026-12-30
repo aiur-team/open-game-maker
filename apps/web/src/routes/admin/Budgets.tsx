@@ -125,7 +125,6 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
 
   return (
     <section>
-      <p className="admin-kicker">Instance</p>
       <h2>Budgets</h2>
       <OriginalsSetting />
       <UserBudgetSettings />
@@ -175,7 +174,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
         <p>Resets {new Date(budget.resetsAt).toLocaleString()}</p>
         <GlassButton
           tone="go"
-          size="lg"
+          labelStyle="display"
           disabled={!settingsValid || saveSettings.isPending}
           onClick={() => {
             saveSettings.reset();
@@ -185,7 +184,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
           Save settings
         </GlassButton>
       </GlassPane>
-      <div className="admin-table-wrap">
+      <GlassPane surface="card" className="admin-table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
@@ -209,7 +208,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
             ))}
           </tbody>
         </table>
-      </div>
+      </GlassPane>
       {confirmSettings ? (
         <ConfirmDialog
           busy={saveSettings.isPending}
