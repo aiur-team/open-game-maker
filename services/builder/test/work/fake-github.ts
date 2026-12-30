@@ -12,6 +12,8 @@ type Issue = {
   comments: string[];
   timeline: Record<string, unknown>[];
   blockers: number;
+  /** What GitHub's close event names as its cause. */
+  closer?: Record<string, unknown>;
 };
 
 type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number; failCreates: number[] };
@@ -99,6 +101,12 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
 function sideRoutes(store: Store, route: string, parameters: Params) {
   const page = Number(parameters.page ?? 1);
   switch (route) {
+    case 'POST /graphql': {
+      const { closer = null } = get(store, { issue_number: (parameters.variables as Params).issue });
+      const timelineItems = { nodes: [{ createdAt: '2026-12-18T01:00:00Z', closer }] };
+      const repository = { nameWithOwner: 'owner/game', defaultBranchRef: { name: 'main' }, issue: { timelineItems } };
+      return ok({ data: { repository } });
+    }
     case 'POST /repos/{owner}/{repo}/labels':
       return ok({});
     case 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels': {
