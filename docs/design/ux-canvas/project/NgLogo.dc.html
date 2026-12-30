@@ -35,6 +35,8 @@
 .lg-opt[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--acc)}
 .lg-bgopt[aria-pressed="true"]{outline:3px solid var(--acc);outline-offset:2px}
 .lg-field{display:flex;align-items:center;gap:8px;padding:6px;border-radius:26px}
+/* An input box is flat (Kevin 2026-12-22), as .cbox.pane in chat.css. */
+.lg-field.pane{background:rgba(15,14,22,.45);box-shadow:inset 0 0 0 1px var(--rule)}.lg-field.pane::before{display:none}
 .lg-in{flex:1;min-width:0;height:40px;box-sizing:border-box;padding:10px 6px;border:0;background:transparent;outline:none;resize:none;overflow:hidden;font:600 16px/20px var(--body);color:var(--ink)}
 .lg-in::placeholder{color:rgba(242,234,214,.55)}
 .lg-foot{display:flex;align-items:center;gap:10px}

@@ -50,7 +50,7 @@
 /* downloaded: file row and the three-step picture guide */
 .gd{display:flex;flex-direction:column;gap:8px}
 .gd .st{position:relative;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 8px;border-radius:18px;background:var(--card-gloss),var(--card-fill)}
-.gd .st::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.gd .st::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .gd{gap:0}.gd .st{border-radius:0}.gd .st+.st{box-shadow:inset 0 1px 0 rgba(242,234,214,.09)}.gd .st::after{display:none}
 .gd{position:relative;border-radius:18px;background:var(--card-gloss),var(--card-fill)}.gd .st{background:transparent}

@@ -22,7 +22,7 @@
 .tap-sound .wave{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--dark);
   background:var(--gloss),var(--blue);border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px -6px var(--blue)}
 .tap-sound .wave::after{content:'';position:absolute;inset:-1px;border-radius:50%;border:2px solid var(--blue);pointer-events:none;animation:tap-ring 2.4s cubic-bezier(.22,1,.36,1) infinite}
-.tap-sound::before,.tap-sound .wave::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.tap-sound::before,.tap-sound .wave::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .tap-sound svg{width:24px;height:24px}
 @keyframes tap-breathe{0%,100%{scale:1}50%{scale:1.035}}
 @keyframes tap-ring{0%{opacity:.85;scale:1}75%,100%{opacity:0;scale:1.9}}

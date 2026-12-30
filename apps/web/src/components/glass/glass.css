@@ -170,9 +170,6 @@
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-action-color);
 }
-.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create) {
-  border-color: var(--ogm-component-action-edge);
-}
 .ogm-glass-orb.ogm-tone-live {
   background: var(--ogm-glass-gloss), var(--ogm-component-live-fill);
 }

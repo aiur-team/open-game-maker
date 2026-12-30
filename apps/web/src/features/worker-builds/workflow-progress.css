@@ -43,23 +43,19 @@
   border-radius: var(--r-lg);
   background: var(--glass-fill);
 }
-/* The board's 1px edge, ink fading from 5% at the top to 42% at the bottom: an alpha ramp mask keeps the colour a
-   token (the progress-dash.svg pattern). */
 .ticket-workflow .pane::before {
   position: absolute;
   inset: 0;
   content: '';
   padding: 1px;
   border-radius: inherit;
-  background: var(--ink);
+  background: var(--ogm-component-rim);
   pointer-events: none;
   -webkit-mask:
-    url('/ui/pane-edge.svg') 0 0 / 100% 100%,
     var(--ogm-component-mask-gradient) content-box,
     var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: source-in, xor;
+  -webkit-mask-composite: xor;
   mask:
-    url('/ui/pane-edge.svg') 0 0 / 100% 100% intersect,
     var(--ogm-component-mask-gradient) content-box exclude,
     var(--ogm-component-mask-gradient);
 }
@@ -71,13 +67,6 @@
 }
 .ticket-workflow .pane.tint::before {
   background: var(--ogm-component-tint-edge);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
 }
 /* Flat wells, no gloss (Kevin: flat panes like the dashboard). */
 .ticket-workflow .well {

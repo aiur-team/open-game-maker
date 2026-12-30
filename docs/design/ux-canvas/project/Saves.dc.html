@@ -19,7 +19,7 @@
 .sv-hd .h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv{position:relative}
 .sv-list .sv{min-height:76px;padding:10px 10px 10px 12px}
-.sv-big::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.sv-big::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .sv .open{position:absolute;inset:0;outline-offset:-3px;z-index:0}
 .sv>*:not(.open){position:relative;z-index:1}

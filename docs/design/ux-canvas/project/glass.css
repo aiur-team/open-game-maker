@@ -10,7 +10,7 @@
   --glass-fill:rgba(24,22,32,.55);--card-fill:rgba(14,13,20,.3);--card-fill-hi:rgba(14,13,20,.42);--card-fill-strong:rgba(14,13,20,.58);--card-gloss:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 45%,rgba(255,255,255,0) 80%);--glass-fill-strong:rgba(30,27,40,.88);--glass-blur:blur(22px) saturate(1.4);
   /* One edge for panes, buttons and orbs: brighter top and bottom, darker sides (the creator approved it on 2026-12-16,
      issue 2156; GlassEdge2156.dc.html). The app's token is --ogm-component-rim. */
-  --rim-grad:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.18) 16%,rgba(0,0,0,.32) 50%,rgba(255,255,255,.18) 84%,rgba(255,255,255,.68));
+  --edge-grad:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.18) 16%,rgba(0,0,0,.32) 50%,rgba(255,255,255,.18) 84%,rgba(255,255,255,.68));
   --gloss:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.04) 50%,rgba(255,255,255,0) 51%);
   --r-xs:8px;--r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:28px;--r-pill:999px;
   --ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.2,.9,.3,1.2);
@@ -44,7 +44,7 @@
 .num{font:700 20px/1 var(--display);font-variant-numeric:tabular-nums}
 
 /* glass panes: tinted blurred fill, the shared edge */
-.pane,.opt,.banner,.btn.glassy{--edge:var(--rim-grad)}
+.pane,.opt,.banner,.btn.glassy{--edge:var(--rim-grad,var(--edge-grad))}
 .pane::before,.opt::before,.banner::before,.btn.glassy::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:var(--edge);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .pane{position:relative;border-radius:var(--r-lg);background:var(--glass-fill);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:0 18px 44px rgba(0,0,0,.32)}
@@ -57,7 +57,7 @@
 /* orbs: round glossy glass buttons (icon only; words in aria-label) */
 .orb{position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;padding:0;color:var(--ink);
   border:1px solid transparent;background:var(--gloss),rgba(55,51,64,.5);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
+  box-shadow:0 8px 22px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
 .orb.sm{width:40px;height:40px}.orb.lg{width:60px;height:60px}
 .orb.go{--c:var(--green);background:var(--gloss),var(--green);color:var(--dark)}
 .orb.new{--c:var(--yellow);background:var(--gloss),var(--yellow);color:var(--dark)}
@@ -71,7 +71,7 @@
 /* pill buttons */
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 22px;border-radius:var(--r-pill);
   font:600 18px/1 var(--display);color:var(--ink);border:1px solid transparent;background:var(--gloss),var(--card-fill-hi);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 18px rgba(0,0,0,.25);text-decoration:none}
+  box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none}
 .btn.block{display:flex;width:100%}
 .btn.lg{min-height:68px;font-size:24px;padding:0 32px}
 .btn.sm{min-height:44px;font-size:16px;padding:0 16px}
@@ -86,7 +86,7 @@
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.45;filter:saturate(.4)}
 
 /* the shared edge on orbs and buttons, in place of a white line all round */
-.btn:not(.ghost):not(.glassy)::after,.orb::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.btn:not(.ghost):not(.glassy)::after,.orb::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 
 /* status pills and chips */
@@ -237,12 +237,12 @@
 /* Prod glass rim and gloss (Kevin 2026-12-11 picks: "prod glossy glass borders"). Opt-in: class "rim" on an artboard's
    root. Values from apps/web/src/glass-tokens.css (glass.gloss; core #2422): a smooth gloss with no hard midline, and the
    shared edge on rows, switches and balances too. */
-.rim{--gloss:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(255,255,255,0) 80%,rgba(255,255,255,.05));
+.rim{--rim-grad:var(--edge-grad);--gloss:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(255,255,255,0) 80%,rgba(255,255,255,.05));
   --lt:rgba(255,255,255,.55);--dk:rgba(0,0,0,.22)}
-.rim .seg::before{background:var(--rim-grad)}
+.rim .seg::before{background:var(--rim-grad,var(--edge-grad))}
 .rim .res,.rim .row,.rim .seg{border-color:transparent}
 .rim .row,.rim .seg,.rim .field{position:relative}
-.rim .res::after,.rim .row::after,.rim .seg::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.rim .res::after,.rim .row::after,.rim .seg::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 /* Every input box is flat, also under .rim (Kevin 2026-12-22): .input's own fill and line, no rim, no shadow. */
 .rim .row{background:var(--card-gloss),var(--card-fill)}
@@ -276,5 +276,5 @@
 .ua{--k:rgba(242,234,214,.14);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 17px var(--display);color:var(--dark);background:var(--gloss),var(--k)}
 .ua.admin{--k:var(--blue)}.ua.maker{--k:var(--purple)}.ua.player{--k:var(--green)}.ua.owner{--k:var(--yellow)}.ua.invited{color:var(--ink)}
 .rim .ulist{border-color:transparent}
-.rim .ulist::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.rim .ulist::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}

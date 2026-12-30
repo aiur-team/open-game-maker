@@ -118,5 +118,5 @@
 .cat .gb,.cat .gf,.cat .ngames,.cat .qt,.cat .fprev{border-color:transparent}
 .cat .qt,.cat .fprev,.cat .ngames.st{position:relative}
 .cat .gb::before,.cat .gf::before,.cat .ngames::before,.cat .qt::before,.cat .fprev::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;
-  background:var(--rim-grad);
+  background:var(--rim-grad,var(--edge-grad));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
