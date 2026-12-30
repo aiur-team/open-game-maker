@@ -47,12 +47,16 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+type StepNeeds = { needs: string[]; outside?: true };
+
 /**
- * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists, or whose
- * prerequisite is not filed yet, is left out: an empty list means it needs nothing. The request's own issue, which also
- * blocks a planner's step on GitHub, is not a step.
+ * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists is left out: an
+ * empty list means it needs nothing. `outside` says that it also waits for something that is not a step here, such as
+ * one that is not filed yet or is filed in another repository. The reader may not be allowed to see that, so nothing
+ * else about it is said, not even how many there are. The request's own issue, which also blocks a planner's step on
+ * GitHub, is not a step.
  */
-function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, string[]> {
+function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds> {
   const { jobs, jobTickets } = schema;
   const rows = db
     .select({ jobId: jobs.id, plan: jobs.plan, key: jobTickets.key, issue: jobTickets.issueNumber })
@@ -60,11 +64,13 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, st
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
     .where(and(inArray(jobTickets.issueNumber, issues), sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`))
     .all();
-  const needs = new Map<number, string[]>();
+  const needs = new Map<number, StepNeeds>();
   for (const { jobId, plan, key, issue } of rows) {
     const step = JobPlan.safeParse(JSON.parse(plan)).data?.tickets.find((ticket) => ticket.key === key);
-    const filed = step?.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
-    if (filed?.every((need) => need !== undefined)) needs.set(issue, filed.map(String));
+    if (!step) continue;
+    const filed = step.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
+    const known = filed.filter((need) => need !== undefined);
+    needs.set(issue, { needs: known.map(String), ...(known.length < filed.length && { outside: true }) });
   }
   return needs;
 }
@@ -124,7 +130,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       wave: 1,
       status: facts ? stepStatus(facts, row, slugs) : 'unknown',
       // Beside the contract, whose reader ignores them. `landed` and `live` are absent when nothing says so.
-      needs: needs.get(issue),
+      ...needs.get(issue),
       closed: facts && facts.state === 'closed',
       landed: facts?.landed && true,
       live: facts?.landed && live?.has(facts.landed.commit),

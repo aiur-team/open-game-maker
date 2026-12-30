@@ -371,7 +371,7 @@ describe('what a planned step says beside its status', () => {
       key: null,
       worker: 'external',
       plan: { ...STEP.plan, tickets: [step('art', []), step('level', ['art']), step('boss', ['level', 'music'])] },
-      // `music` is not filed yet, and a later revision of the plan dropped `old`.
+      // `music` is not filed yet, so it is no step here, and a later revision of the plan dropped `old`.
       issues: [
         ['new-game', 59],
         ['level', 62],
@@ -382,15 +382,68 @@ describe('what a planned step says beside its status', () => {
     };
     const { get } = await setup([handedIn], { ...ISSUES, 63: FINISHED });
     const needs = async () =>
-      (await get('/build-order/plan')).body.tickets.map((row: { id: string; needs?: string[] }) => [row.id, row.needs]);
+      (await get('/build-order/plan')).body.tickets.map((row: { id: string; needs?: string[]; outside?: true }) => [
+        row.id,
+        row.needs,
+        row.outside,
+      ]);
     expect(await needs()).toEqual([
-      ['62', ['63']],
-      ['63', []],
-      ['64', undefined],
-      ['70', undefined],
+      ['62', ['63'], undefined],
+      ['63', [], undefined],
+      ['64', ['62'], true],
+      ['70', undefined, undefined],
     ]);
     // A step an outside agent planned reads the same on its own page.
     expect((await get('/tickets/63/detail')).body.status).toBe('closed');
+  });
+
+  // #4883: whoever sees this game may not be allowed to see where the other ticket is.
+  it('says nothing of a prerequisite in another repository but that there is one', async () => {
+    const step = (key: string, dependsOn: string[], title: string) => ({
+      ...ticket(key, ['It works']),
+      dependsOn,
+      title,
+    });
+    const steps = (hidden: string[]): Filed => ({
+      ...STEP,
+      id: 'j_outside',
+      kind: 'new_game',
+      key: null,
+      worker: 'external',
+      plan: {
+        ...STEP.plan,
+        tickets: [
+          step('art', [], 'Paint'),
+          ...hidden.map((key) => step(key, [], `Title of ${key}`)),
+          step('level', ['art', ...hidden], 'Level'),
+        ],
+      },
+      issues: [
+        ['level', 62],
+        ['art', 63],
+      ],
+    });
+    const plan = async (hidden: string[]) => {
+      const { deps, get } = await setup([steps(hidden)]);
+      hidden.forEach((key, index) =>
+        deps.db
+          .insert(schema.jobTickets)
+          .values({ jobId: 'j_outside', key, issueNumber: 48_151 + index, repo: 'hidden-owner/hidden-repo', sig: 's' })
+          .run(),
+      );
+      expect((await get('/build-order/plan', ids.other)).status).toBe(404);
+      return (await get('/build-order/plan')).body;
+    };
+    const one = await plan(['hidden-one']);
+    expect(one.tickets).toMatchObject([
+      { id: '62', needs: ['63'], outside: true },
+      { id: '63', needs: [] },
+    ]);
+    expect(one.tickets[1]).not.toHaveProperty('outside');
+    expect(JSON.stringify(one)).not.toMatch(/hidden|4815/u);
+    // Not how many there are, either.
+    const two = await plan(['hidden-one', 'hidden-two']);
+    expect(two.tickets).toEqual(one.tickets);
   });
 
   it("does not take the request that blocks a planner's step for a step", async () => {
