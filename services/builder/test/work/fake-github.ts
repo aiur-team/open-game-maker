@@ -86,6 +86,7 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
       if (parameters.state !== undefined) {
         issue.state = parameters.state as 'open' | 'closed';
         issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+        if (issue.state === 'closed') issue.timeline.push({ event: 'closed' });
       }
       touch(store, issue);
       return ok(view(issue));
@@ -145,7 +146,9 @@ export function fakeGitHub() {
     /** What a worker or the launcher does to the issue outside the runner. */
     edit(number: number, change: (issue: Issue) => void) {
       const issue = issues.get(number)!;
+      const before = issue.state;
       change(issue);
+      if (issue.state === 'closed' && before === 'open') issue.timeline.push({ event: 'closed' });
       touch(store, issue);
     },
     /** GitHub creates the next `count` issues but the response never arrives. */
