@@ -9737,6 +9737,725 @@
         "390x844 composer"
       ]
     },
+    "saves": {
+      "source": "docs/design/ux-canvas/project/Saves.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["390x844 auto"]
+    },
+    "saves-landscape": {
+      "source": "docs/design/ux-canvas/project/SavesLandscape.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["844x390 auto", "844x390 first"]
+    },
+    "saves-desktop": {
+      "source": "docs/design/ux-canvas/project/SavesDesktop.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "auto": {
+          "design": ".sv.u:nth-of-type(1)",
+          "live": ".ogm-save-sheet [data-part=slot-auto]"
+        },
+        "first": {
+          "design": ".sv.u:nth-of-type(2)",
+          "live": ".ogm-save-sheet [data-part='slot-1']"
+        },
+        "updates": {
+          "design": ".sv.u:nth-of-type(3)",
+          "live": ".ogm-save-sheet [data-part='slot-2']"
+        },
+        "old": {
+          "design": ".sv.u:nth-of-type(4)",
+          "live": ".ogm-save-sheet [data-part='slot-3']"
+        }
+      },
+      "known": ["1440x900 auto", "1440x900 first"]
+    },
+    "saves-slot": {
+      "source": "docs/design/ux-canvas/project/SavesSlot.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves-slot",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveSlotsSheet.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Saves.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sv-hd h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "back": {
+          "design": ".sv-hd [aria-label=Back]",
+          "live": ".ogm-save-sheet [aria-label=Back]"
+        },
+        "close": {
+          "design": ".sv-hd [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "current": {
+          "design": ".sv-big",
+          "live": ".ogm-save-sheet [data-part=current]"
+        },
+        "before": {
+          "design": ".sec .cap",
+          "live": ".ogm-save-sheet [data-part=earlier] h3"
+        },
+        "history": {
+          "design": ".sec .ulist",
+          "live": ".ogm-save-sheet .ogm-save-history-list"
+        },
+        "load": {
+          "design": ".sv-big .act.go",
+          "live": ".ogm-save-sheet [data-part=current] [aria-label^='Load']"
+        }
+      },
+      "known": ["390x844 current"]
+    },
+    "saves-conflict": {
+      "source": "docs/design/ux-canvas/project/SavesRecovery1386.dc.html",
+      "route": "/g/g_cellar",
+      "fixture": "saves-conflict",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/components/glass/GlassSaveSlots.tsx",
+        "apps/web/src/components/glass/glass-save-slots.css",
+        "apps/web/src/routes/game/SaveRecoverySheet.tsx",
+        "apps/web/src/routes/game/SaveRecoveryList.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "sheet": {
+          "design": ".sheet",
+          "live": ".ogm-save-sheet "
+        },
+        "title": {
+          "design": ".sr-head h1",
+          "live": ".ogm-save-sheet .ogm-save-header h2"
+        },
+        "back": {
+          "design": ".sr-head [aria-label=Back]",
+          "live": ".ogm-save-sheet [aria-label=Back]"
+        },
+        "close": {
+          "design": ".sr-head [aria-label=Close]",
+          "live": ".ogm-save-sheet .ogm-save-header [aria-label=Close]"
+        },
+        "note": {
+          "design": ".sr-body > .sub",
+          "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-notice"
+        },
+        "device": {
+          "design": ".sr-body .sec:nth-of-type(1)",
+          "live": ".ogm-save-sheet .ogm-save-body > section[aria-label='This device']"
+        },
+        "cloud": {
+          "design": ".sr-body .sec:nth-of-type(2)",
+          "live": ".ogm-save-sheet .ogm-save-body > section[aria-label=Cloud]"
+        },
+        "actions": {
+          "design": ".sr-actions",
+          "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-content-actions"
+        }
+      },
+      "known": ["390x844 frame", "390x844 sheet", "390x844 device", "390x844 cloud", "390x844 actions"]
+    },
+    "new-game-fonts": {
+      "source": "docs/design/ux-canvas/project/NgFonts.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      },
+      "known": ["390x844 frame", "390x844 preview", "390x844 heading"]
+    },
+    "new-game-fonts-picked": {
+      "source": "docs/design/ux-canvas/project/NgFontsPicked.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      },
+      "known": ["390x844 frame", "390x844 preview", "390x844 heading", "390x844 search"]
+    },
+    "new-game-fonts-landscape": {
+      "source": "docs/design/ux-canvas/project/NgFontsLandscape.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "[aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": "h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      },
+      "known": ["844x390 frame", "844x390 preview", "844x390 search", "844x390 tabs"]
+    },
+    "new-game-fonts-desktop": {
+      "source": "docs/design/ux-canvas/project/NgFontsDesktop.dc.html",
+      "route": "/new?step=fonts",
+      "fixture": "new-game-fonts-picked",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/new/FontsStep.tsx",
+        "apps/web/src/components/glass/GlassFontsBoard.tsx",
+        "apps/web/src/components/glass/fonts-board.css",
+        "apps/web/src/components/glass/fonts-board-layout.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".top h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".dots"
+        },
+        "preview": {
+          "design": ".fprev",
+          "live": ".fprev"
+        },
+        "heading": {
+          "design": ".fsel:first-of-type .lbl",
+          "live": ".fsel .lbl"
+        },
+        "search": {
+          "design": ".fsel:first-of-type .search",
+          "live": ".fsel .search"
+        },
+        "tabs": {
+          "design": ".fsel:first-of-type .tabs",
+          "live": ".fsel .tabs"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".gb.acc[aria-label='Next']"
+        }
+      },
+      "known": ["1440x900 frame", "1440x900 preview", "1440x900 heading", "1440x900 search", "1440x900 tabs"]
+    },
+    "new-game-effects": {
+      "source": "docs/design/ux-canvas/project/NgSoundAEffects.dc.html",
+      "route": "/new?step=sound",
+      "fixture": "new-game-effects",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/new/NewGameAssetStep.tsx", "apps/web/src/components/asset-browser/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/routes/new/NewGameAssetStep.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".top .dots",
+          "live": ".new-game-head .new-dots"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".catalogue-search"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "tools": {
+          "design": ".ab-tools",
+          "live": ".asset-browser-tools"
+        },
+        "album": {
+          "design": ".ab-album:nth-child(1) .ab-ahead",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-album-head"
+        },
+        "wanted-track": {
+          "design": ".ab-album:nth-child(1) .ab-track:nth-child(2)",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-track:nth-child(2)"
+        },
+        "skip": {
+          "design": "button.gb:not([aria-label])",
+          "live": ".new-game-foot button:first-child"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".new-game-foot [aria-label='Next']"
+        }
+      }
+    },
+    "new-game-effects-landscape": {
+      "source": "docs/design/ux-canvas/project/NgSoundAEffectsLandscape.dc.html",
+      "route": "/new?step=sound",
+      "fixture": "new-game-effects",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": ["apps/web/src/routes/new/NewGameAssetStep.tsx", "apps/web/src/components/asset-browser/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/new/",
+        "apps/web/src/routes/new/NewGameAssetStep.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "[aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": "h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".dots",
+          "live": ".new-game-head .new-dots"
+        },
+        "search": {
+          "design": ".search",
+          "live": ".catalogue-search"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "album": {
+          "design": ".ab-album:nth-child(1) .ab-ahead",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-album-head"
+        },
+        "wanted-track": {
+          "design": ".ab-album:nth-child(1) .ab-track:nth-child(2)",
+          "live": ".asset-browser-album:nth-child(2) .asset-browser-track:nth-child(2)"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": ".new-game-foot [aria-label='Next']"
+        },
+        "sort": {
+          "design": ".ab-rail .ab-sortseg",
+          "live": ".asset-browser-audio-rail .ogm-glass-segmented"
+        }
+      }
+    },
     "editor-settings-map": {
       "source": "docs/design/ux-canvas/project/V2SettingsMap.dc.html",
       "route": "/g/cellar?mode=edit",
@@ -10619,9 +11338,7 @@
       }
     }
   },
-  "waiting": {
-    "/new": ["NgFonts"]
-  },
+  "waiting": {},
   "none": {
     "/welcome": "No board was ever drawn",
     "/connect/github": "No board was ever drawn",

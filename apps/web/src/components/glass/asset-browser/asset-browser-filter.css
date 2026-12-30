@@ -121,6 +121,10 @@
   outline: var(--asset-browser-thumb-frame);
   background: var(--asset-browser-thumb-fill);
 }
+/* The picture is narrower than its place in the row, so it rounds its own corners. */
+.asset-browser-filter-sheet .asset-browser-pack-thumb:not([data-stack]) img {
+  border-radius: 10px;
+}
 .asset-browser-filter-sheet .asset-browser-pack-thumb[data-stack] img {
   inset: auto;
   width: 36px;
