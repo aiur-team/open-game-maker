@@ -311,9 +311,7 @@ export async function captureDesign(
     });
     const response = await page.goto(url + (options.state?.at ?? ''), { waitUntil: 'networkidle', timeout: 30_000 });
     if (!response?.ok()) throw new Error(`design navigation failed (${response?.status() ?? 'no response'})`);
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-    });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await reachPage(page, options.state);
     if (options.strictResources)
       for (const error of await page.evaluate(failedFonts, options.requiredFonts ?? [])) errors.add(error);

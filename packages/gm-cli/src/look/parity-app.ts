@@ -12,9 +12,9 @@ import { designSource } from './parity-design-page.js';
 import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
-import { CORNER, cutOuts, scoreParityFrame, type ParityFrame } from './parity-parts.js';
+import { measuredParts, scoreScreen } from './parity-app-score.js';
+import type { ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
-import { image } from './score.js';
 
 type Size = { width: number; height: number };
 
@@ -79,18 +79,7 @@ export async function appParity(
       if (!entry) throw new Error('app screen has no approved design source');
       if (entry.pendingDesignUpdate)
         errors.add(`app design source needs an approved update: ${entry.pendingDesignUpdate}`);
-      const parts = { ...entry.parts, ...(entry.from && { [CORNER]: entry.from }) };
-      if (
-        typeof parts !== 'object' ||
-        (!entry.picture && !Object.keys(parts).length) ||
-        Object.values(parts).some(
-          (part) => !part || typeof part.design !== 'string' || typeof part.live !== 'string',
-        ) ||
-        !Array.isArray(entry.viewports) ||
-        !entry.viewports.length ||
-        entry.viewports.some((size) => typeof size !== 'string' || !/^\d+x\d+$/.test(size))
-      )
-        throw new Error('app screen needs parts and supported viewports');
+      const parts = measuredParts(entry);
       if (entry.source === 'assets-local' || entry.source.startsWith('assets-local/'))
         throw new Error('app design source is in the host-local asset library');
       const source = designFile(root, `/${entry.source.split('/').map(encodeURIComponent).join('/')}`);
@@ -117,7 +106,7 @@ export async function appParity(
         const live = new URL(entry.route, appServer.url).href;
         const clock = { time: Date.parse('2026-12-01T12:00:00Z'), ms: 0 };
         for (const { width, height } of sizes) {
-          if (!entry.viewports.includes(`${width}x${height}`)) {
+          if (!entry.viewports!.includes(`${width}x${height}`)) {
             notDesigned.push(`${width}x${height}`);
             continue;
           }
@@ -142,15 +131,10 @@ export async function appParity(
             entry.fonts,
           );
           for (const error of actual.errors) errors.add(error);
-          const shown = entry.picture ? mock.parts : actual.parts;
-          const cut = entry.from ? cutOuts(mock.parts, shown, { x: 0, y: 0, w: width, h: height }) : undefined;
-          const [a, b] = await Promise.all([image(mock.image, cut?.[0]!.crop), image(actual.image, cut?.[1]!.crop)]);
           const sheet = `parity-${screen}-${width}x${height}.png`;
           writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
-            ...scoreParityFrame(cut?.[0]!.parts ?? mock.parts, cut?.[1]!.parts ?? shown, a, b, entry.only),
-            width,
-            height,
+            ...(await scoreScreen(entry, mock, actual, width, height)),
             sheet,
             sheetHash: hash(join(stage, sheet)),
           });
