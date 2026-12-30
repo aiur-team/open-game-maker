@@ -2990,7 +2990,7 @@
           "live": ".allowlist-screen .asset-browser-tools [aria-label='Filter']"
         },
         "sort": {
-          "design": ".ab-tools > :last-child",
+          "design": ".ab-tools > :nth-child(2)",
           "live": ".allowlist-screen .asset-browser-tools [aria-label^='Sort']"
         },
         "crumb-ssi": {

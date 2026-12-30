@@ -115,7 +115,7 @@ const paths: Record<string, ReactNode> = {
       <circle cx="10" cy="17" r="2" />
     </>
   ),
-  filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
+  filter: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8z" />,
   art: (
     <>
       <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" />
@@ -180,6 +180,13 @@ const paths: Record<string, ReactNode> = {
       <circle cx="12" cy="13" r="3.5" />
     </>
   ),
+  /* `message` where the board puts it in a tile's review circle. */
+  review: (
+    <path
+      d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+      transform="translate(0 .5)"
+    />
+  ),
   message: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
   info: (
     <>
@@ -214,7 +221,6 @@ const centre: Record<string, [number, number]> = {
   NoAI: [0, -0.5],
   search: [0.5, 0.5],
   back: [-0.5, 0],
-  audio: [0, 0.5],
   'ui-sound': [0.5, 0],
   font: [0.5, 0],
   layers: [0, -1.5],

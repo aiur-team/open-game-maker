@@ -202,11 +202,7 @@ export function BrowserReviewCircle({
       data-vote={review.vote}
       onClick={(event) => onOpen(review, event.currentTarget)}
     >
-      <CatalogueIcon
-        name={review.vote === 'want' ? 'like' : review.vote ? 'dislike' : 'message'}
-        size={16}
-        asDrawn={!!review.vote}
-      />
+      <CatalogueIcon name={review.vote === 'want' ? 'like' : review.vote ? 'dislike' : 'review'} size={16} asDrawn />
       {review.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );

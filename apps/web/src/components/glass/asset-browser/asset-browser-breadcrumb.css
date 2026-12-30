@@ -49,13 +49,6 @@
 }
 
 @container (width < 650px) {
-  /* Three tools share the row, so the trail takes what its margins can spare. */
-  .glass-asset-browser .asset-browser-nav {
-    gap: 4px;
-  }
-  .asset-browser-crumbs {
-    padding-inline-end: 0;
-  }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
     min-width: 0;
