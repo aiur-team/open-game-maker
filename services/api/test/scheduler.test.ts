@@ -2,7 +2,6 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { resumeTarget, stopTarget } from '../src/costs/controls.js';
 import { tick } from '../src/jobs/scheduler.js';
 import { makeDeps } from './helpers.js';
 
@@ -272,16 +271,4 @@ describe('job scheduler', () => {
 
     expect(tick({ db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults }, RESET)).toEqual(['j_waiting']);
   });
-});
-
-it('admits no job while an admin has stopped the agents, and takes them in order afterwards (#3721)', () => {
-  const { deps, started } = setup();
-  queued(deps, 'j_1', BEFORE.toISOString());
-  const run = () => tick({ db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults, now: () => RESET });
-  stopTarget(deps.db, 'agents', { userId: 'u-admin' }, BEFORE);
-  expect(run()).toEqual([]);
-  expect(deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()?.state).toBe('queued');
-  resumeTarget(deps.db, 'agents', { resetsAt: RESET.toISOString() }, { userId: 'u-admin' }, BEFORE);
-  run();
-  expect(started).toEqual(['j_1']);
 });

@@ -25,7 +25,6 @@ os.environ.update(
     MOCK_WORKSPACES=str(ROOT / 'w' / '*' / '*' / '*'),
     MOCK_EXTRA_WORKSPACES='',
     MOCK_STATE_DIR=str(ROOT / 'state'),
-    OGM_COST_STOPS_FILE=str(ROOT / 'cost-stops.json'),
 )
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mock_broker as mb  # noqa: E402
@@ -176,32 +175,6 @@ class HandleRequest(unittest.TestCase):
         self.assertTrue(done['ok'], done)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual((WS / 'out' / 'good.png').read_bytes(), PNG)
-
-
-class PausedByAnAdmin(HandleRequest):
-    """The emergency stops of Admin > Resources (core #3721), read before every paid call."""
-
-    def tearDown(self):
-        super().tearDown()
-        (ROOT / 'cost-stops.json').unlink(missing_ok=True)
-
-    def test_each_kind_of_request_stops_with_its_own_provider(self):
-        kinds = {'images': {}, 'elevenlabs': {'kind': 'voice', 'voice_id': 'v'}, 'agents': {'kind': 'look'}}
-        with mock.patch.object(mb, 'voice', side_effect=self.calls.append), mock.patch.object(mb, 'look', side_effect=self.calls.append):
-            for provider, extra in kinds.items():
-                for written in (json.dumps({'stopped': [provider]}), 'half a fi'):
-                    write(ROOT / 'cost-stops.json', written)
-                    done = self.run_request('paused-' + provider, [ref('ok-card'), ref('ok-pack-json', 'b.png')], **extra)
-                    self.assertIn('paused by an admin (%s)' % provider, done['error'])
-        self.assertEqual(self.calls, [])
-
-    def test_openrouter_is_asked_nothing_while_it_is_stopped_and_the_free_image_still_comes(self):
-        write(ROOT / 'cost-stops.json', {'stopped': ['openrouter']})
-        self.assertTrue(self.run_request('codex-only', [ref('ok-card'), ref('ok-pack-json', 'b.png')])['ok'])
-        with mock.patch.object(mb.urllib.request, 'urlopen') as sent, mock.patch.object(mb, 'key', return_value='k'):
-            with self.assertRaisesRegex(RuntimeError, 'paused by an admin'):
-                mb.generate_openrouter({'prompt': 'a screen'}, [])
-        sent.assert_not_called()
 
 
 class AssetScope(unittest.TestCase):

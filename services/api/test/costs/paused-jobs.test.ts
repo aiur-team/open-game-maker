@@ -13,7 +13,7 @@ const by = { userId: 'u_1' };
 
 function setup(tickets = [142]) {
   const world = jobSetup('running', tickets);
-  const pause = vi.fn(async (_ref: WorkRef) => true);
+  const pause = vi.fn<(ref: WorkRef) => Promise<boolean>>(async () => true);
   const { deps, lifecycle, runner } = world;
   deps.registry.workRunner = { ...runner, pause };
   return {

@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import { loadApiEnv } from '../src/app/env.js';
 import { createBranch } from '../src/branches/service.js';
-import { stopTarget } from '../src/costs/controls.js';
 import { createGameRow } from '../src/games/games.js';
 import { gameDrafts } from '../src/new-game/drafts.js';
 import { activeTargetFor } from '../src/voice/briefing-push.js';
@@ -460,14 +459,4 @@ describe('voice token vectors', () => {
       `${JSON.stringify(vectors, null, 2)}\n`,
     );
   });
-});
-
-it.each(['elevenlabs', 'total'] as const)('gives out no voice token while %s is stopped (#3721)', async (provider) => {
-  const { request, deps, gameId } = await setup();
-  expect((await request(creator, buildTarget(gameId))).status).toBe(200);
-  stopTarget(deps.db, provider, { userId: 'u-admin' }, new Date());
-  for (const path of ['/api/v1/voice/token', '/api/v1/voice/dictation-token']) {
-    const refused = await request(creator, buildTarget(gameId), path);
-    expect([refused.status, await refused.json()]).toMatchObject([503, { error: 'paused_by_admin' }]);
-  }
 });

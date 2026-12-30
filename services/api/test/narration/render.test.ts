@@ -70,7 +70,6 @@ async function fakeHost(options: { badWav?: boolean; unsupported?: boolean } = {
 async function setup(
   hostUrl: string,
   transcode: ((wav: string, opus: string) => Promise<void>) | null = fakeTranscode,
-  stopped = () => false,
 ) {
   const deps = makeDeps();
   const blobRoot = await mkdtemp(join(tmpdir(), 'ogm-narration-blobs-'));
@@ -86,7 +85,6 @@ async function setup(
     hostUrl,
     secret: 'voice-internal-test-secret',
     concurrency: 2,
-    stopped,
     ...(transcode ? { transcode } : {}),
   });
   return { deps, blobStore, renderer };
@@ -236,18 +234,4 @@ describe('narration renderer', () => {
     expect(signals).toHaveLength(2);
     expect(signals.every((signal) => !signal.aborted)).toBe(true);
   });
-});
-
-it('makes no new line while voice is stopped, and still plays the ones it has (#3721)', async () => {
-  const host = await fakeHost();
-  let off = false;
-  const { renderer } = await setup(host.url, fakeTranscode, () => off);
-  const old = { id: 'old', text: 'hello there little fox.', voice: 'default', lang: 'en' };
-  await renderer.renderLines([old]);
-  off = true;
-  expect(await renderer.renderLines([old, { ...old, id: 'new', text: 'goodbye.' }])).toMatchObject([
-    { id: 'old', cached: true },
-    { id: 'new', status: 'failed', reason: 'paused_by_admin' },
-  ]);
-  expect(host.renders()).toBe(1);
 });

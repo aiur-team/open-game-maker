@@ -18,7 +18,7 @@ afterEach(() => void vi.useRealTimers());
 
 async function setup() {
   const { deps } = await seededApp();
-  const send = vi.fn(async (_message: { to: string; subject: string; text: string }) => undefined);
+  const send = vi.fn<(message: { to: string; subject: string; text: string }) => Promise<void>>(async () => undefined);
   deps.registry.mailSender = { send } as unknown as typeof deps.registry.mailSender;
   const spend = (spentUsd: number, now = NOW) => {
     takeTurn(deps.db, 'railway', now);

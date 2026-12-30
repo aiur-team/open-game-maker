@@ -13,6 +13,7 @@ import type { QuestionSession } from './question-session.js';
 import { voiceActor } from './access.js';
 import type { TicketVoiceTarget } from './ticket.js';
 import { jobFor, targetKey } from './target.js';
+import { pausedWords } from './paused-words.js';
 export { editAdmissionKey, jobFor, targetKey } from './target.js';
 
 export type { VoiceTarget } from '@ogm/contracts';
@@ -52,8 +53,6 @@ export type PushDeps = BriefingDeps & {
 };
 
 const SIZES = ['small', 'medium', 'large', 'huge'] as const;
-const PAUSED_BY_ADMIN = 'Build paused by an admin: its work is kept, and it goes on when they turn the agents back on';
-const PAUSED = 'Build paused at its reservation: ask an admin to raise it, or trim';
 
 export function localTime(at: string, zone: string): string {
   try {
@@ -190,12 +189,9 @@ export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Pr
   } catch {
     // A missing budget source is not permission to guess. Progress still reaches the host, which adds a gap.
   }
-  const paused = job?.state === 'paused_budget';
-  const waitingOn =
-    pendingWaitingOn(target) ?? (paused ? (job.pausedReason === 'admin' ? PAUSED_BY_ADMIN : PAUSED) : undefined);
-  const budgetSummary = budget
-    ? `${paused && job.pausedReason !== 'admin' ? 'Build paused at its reservation. ' : ''}${budget.remaining}`
-    : undefined;
+  const paused = job?.state === 'paused_budget' ? pausedWords(job.pausedReason) : undefined;
+  const waitingOn = pendingWaitingOn(target) ?? paused?.waitingOn;
+  const budgetSummary = budget ? `${paused?.budget ?? ''}${budget.remaining}` : undefined;
   const progress = session
     ? `${session.commands.length} product questions queued`
     : target.kind === 'ticket'
