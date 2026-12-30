@@ -26,6 +26,7 @@ import './home-screen.css';
 import './links.css';
 import './coming-soon.css';
 import './app/chrome.css';
+import './app/page-header.css';
 import './app/menu-orb.css';
 import './app/pinned-chrome.css';
 import './app/reviews.css';
