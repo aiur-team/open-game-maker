@@ -21,7 +21,9 @@ export async function expectAlignedHeader(page: Page, title: string) {
   ]);
   if (!headingBox || !backBox || !menuBox) throw new Error('Header controls must be laid out');
   const menuY = menuBox.y + menuBox.height / 2;
-  expect(Math.abs(backBox.y + backBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
+  /* The Settings board's `.top` lines up the tops of its 40 px Back and 44 px Menu; the Admin boards centre them. */
+  if (title === 'Settings') expect(backBox.y).toBe(menuBox.y);
+  else expect(Math.abs(backBox.y + backBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
   expect(Math.abs(headingBox.y + headingBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
   expect(Math.abs(headingBox.x + headingBox.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1);
 }
