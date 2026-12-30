@@ -5687,7 +5687,7 @@
     "activity-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityListDesktop.dc.html",
       "route": "/all/activity?game=activity",
-      "fixture": "activity-wide",
+      "fixture": "activity",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "own": ["apps/web/src/routes/activity/"],

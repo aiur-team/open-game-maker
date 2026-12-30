@@ -15,7 +15,10 @@ it('uses one row per numbered ticket and keeps the live status and action over a
     epics: [],
     features: [],
     lanes: [],
-    edges: [],
+    edges: [
+      { kind: 'depends_on', from: 'scheduled', to: 'queued', state: 'blocking' },
+      { kind: 'depends_on', from: 'queued', to: 'resolved', state: 'cleared' },
+    ],
     gates: [],
     waves: [
       { index: 1, label: 'Wave 1', tickets: ['resolved', 'queued'] },
@@ -70,6 +73,7 @@ it('uses one row per numbered ticket and keeps the live status and action over a
     { title: 'Scheduled ticket', boardColumn: 'backlog', queuePosition: 2, status: 'Planned' },
   ]);
   expect(result.map(({ percent }) => percent)).toEqual([100, undefined, 0]);
+  expect(result.map(({ note }) => note)).toEqual([undefined, undefined, 'Waits on Awaiting worker']);
   result[1]?.open();
   expect(openExisting).toHaveBeenCalledOnce();
   result[2]?.open();

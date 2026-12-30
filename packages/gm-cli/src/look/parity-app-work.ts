@@ -161,23 +161,6 @@ const activity = about(game('activity', 'Dusk Helm', '726322b49cbb6779addc964e3c
     ]),
   ),
   '/build-order': { features: ['plan'] },
-  '/build-order/plan': {
-    contract: 'aiur.build_order',
-    contract_version: 1,
-    build_order_id: 'plan',
-    title: 'First half playable',
-    generated_at: '2026-12-01T12:00:00Z',
-    sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
-    progress: { status: 'known', total: 9, done: 2, open: 7, failed: 0, percent: 45, by_status: { running: 3 } },
-    epics: [],
-    features: [],
-    lanes: [],
-    edges: [],
-    gates: [],
-    waves: [],
-    critical_path: { status: 'unknown' },
-    tickets: [],
-  },
 });
 
 /** ReportReviewList.dc.html and ReportReviewCard.dc.html: a report with pictures and one with words alone. */
@@ -294,17 +277,6 @@ export const WORK_FIXTURES: Record<string, AppFixture> = {
     get: review,
     async arrive(page) {
       await page.getByRole('button', { name: 'B, thumbs up' }).click(timeout);
-      await rest(page);
-    },
-  },
-  activity: {
-    head: 'h1',
-    post: {},
-    get: activity,
-    async arrive(page) {
-      await page.getByText('Loading activity…').waitFor({ state: 'hidden', ...timeout });
-      await page.getByText('First half playable').nth(1).waitFor(timeout);
-      await page.waitForLoadState('networkidle', timeout);
       await rest(page);
     },
   },

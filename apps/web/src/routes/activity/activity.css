@@ -50,8 +50,11 @@
   margin: 0;
   font: 700 calc(26px * var(--ogm-text-scale, 1)) / 48px var(--ogm-font-display);
   letter-spacing: 0.005em;
+  /* Room for the menu orb and the bar's gap. */
+  margin-inline-end: calc(var(--ogm-orb-md) + 10px);
+}
+.activity-header.ogm-pinned-nav h1 {
   text-shadow: none;
-  padding-inline-end: var(--ogm-orb-md);
 }
 /* The shell's menu orb takes the board's place in the bar (line 191): 48px, 14px in, level with Back. */
 .app-chrome:has(.activity-screen) > .studio-menu-control {
@@ -240,6 +243,16 @@
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
+/* The board's heading row has no border, so its columns stand 1px outside those of the rows. */
+.activity-table thead th:nth-child(-n + 3) {
+  padding-inline-start: 7px;
+}
+.activity-table thead th:nth-child(n + 4) {
+  padding-inline-start: 9px;
+}
+.activity-table thead th:last-child {
+  padding-inline-end: 16px;
+}
 .activity-table thead th:nth-child(1) {
   width: 112px;
 }
@@ -324,7 +337,7 @@
     padding-inline-end: calc(var(--activity-gutter-end) + var(--ogm-orb-md) + 10px);
   }
   .activity-header h1 {
-    padding-inline-end: 0;
+    margin-inline-end: 0;
   }
   .activity-toolbar {
     grid-column: auto;
@@ -358,7 +371,6 @@
   }
   .activity-header h1 {
     margin-inline-end: 6px;
-    padding-inline-end: 0;
   }
   .activity-toolbar {
     grid-column: auto;

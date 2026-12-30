@@ -66,9 +66,17 @@ export const workerPercent = ({
 /** An open task always shows a percent (Kevin, #2598): 0 until somebody reports one, unknown only after an error. */
 export const openPercent = (entry: ActivityEntry) =>
   entry.percent ?? (entry.percentUnread || entry.status === 'Status unknown' ? 'unknown' : 0);
+/** A closed task that was never done has none. */
+const shownPercent = (entry: ActivityEntry) => (entry.bucket === 'closed' ? entry.percent : openPercent(entry));
 export const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
-const progressTone = ({ bucket, old }: ActivityEntry) =>
-  bucket === 'you' ? 'you' : bucket === 'next' || old ? 'wait' : 'work';
+const progressTone = ({ bucket, old, status }: ActivityEntry) =>
+  status === 'Done'
+    ? 'done'
+    : bucket === 'you'
+      ? 'you'
+      : bucket === 'next' || bucket === 'closed' || old
+        ? 'wait'
+        : 'work';
 
 export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
@@ -114,6 +122,10 @@ const boardPages = [0, 1, 2].map((page) => ({
     .join(' and '),
   label: null,
 }));
+
+/** As on the board: a card shows no label where its column already says the same. */
+const columnSaysStatus = (entry: ActivityEntry) =>
+  entry.bucket === 'you' || (entry.bucket === 'work' && entry.status === 'Working');
 
 const columnFor = (entry: ActivityEntry): BoardColumn =>
   entry.boardColumn ??
@@ -182,7 +194,7 @@ export function ActivityWorkViews({
                         variant="board"
                         progress={progress}
                         progressTone={progressTone(entry)}
-                        status={<ActivityStatus entry={entry} />}
+                        status={!columnSaysStatus(entry) && <ActivityStatus entry={entry} />}
                         blocked={entry.ticket != null && blocked.has(entry.ticket)}
                         onSelect={entry.open}
                         aria-label={[
@@ -258,18 +270,16 @@ export function ActivityWorkViews({
               {heading} <GlassTag size="sm">{rows.length}</GlassTag>
             </h2>
             {rows.map((entry, index) => {
-              const closed = entry.bucket === 'closed';
               return (
                 <div className="activity-work-item" key={entry.key}>
                   <GlassWorkCard
-                    compact={closed}
                     title={entry.title}
                     detail={entry.note ?? entry.gameTitle}
                     image={entry.image}
                     fallbackKey={entry.ticket ?? entry.key}
                     fallbackLook={looks[index]}
                     variant="activity"
-                    progress={closed ? undefined : openPercent(entry)}
+                    progress={shownPercent(entry)}
                     progressTone={progressTone(entry)}
                     status={<ActivityStatus entry={entry} />}
                     onSelect={entry.open}
@@ -285,9 +295,9 @@ export function ActivityWorkViews({
   );
 }
 
-/** The table's bar and percent; a closed task that was never done has none. */
+/** The table's bar and percent. */
 function ActivityTableProgress({ entry }: { entry: ActivityEntry }) {
-  const percent = entry.bucket === 'closed' ? entry.percent : openPercent(entry);
+  const percent = shownPercent(entry);
   if (percent == null) return null;
   const unknown = percent === 'unknown';
   return (
