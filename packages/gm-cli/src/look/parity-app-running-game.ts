@@ -15,8 +15,19 @@ const MANIFEST = {
   overrides: { aliases: {}, retired: [] },
 };
 
-/** A game in the app's frame that says it is ready and shows one of the boards' pictures over the whole screen. */
-export const runningGame = (picture: string): string => `<!doctype html><meta charset="utf-8"><title>Game</title>
+const show = (picture: string) =>
+  picture.startsWith('#')
+    ? `document.documentElement.style.background = '${picture}'`
+    : `document.body.append(Object.assign(new Image(), { src: '/frame-bootstrap/_blob/${picture}' }))`;
+
+/**
+ * A game in the app's frame that says it is ready and shows one of the boards' pictures over the whole screen, or
+ * the plain colour (`#4b4a52`) that stands in for one. With `inputs` it declares its controls, and the app draws its own on-screen controller for them.
+ */
+export const runningGame = (
+  picture: string,
+  inputs: object = MANIFEST.inputs,
+): string => `<!doctype html><meta charset="utf-8"><title>Game</title>
 <style>html{overflow:hidden}img{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}</style>
 <script>
   const app = new URL(document.referrer).origin;
@@ -30,13 +41,13 @@ export const runningGame = (picture: string): string => `<!doctype html><meta ch
       const { t, id, payload } = JSON.parse(data);
       if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     };
-    const manifest = ${JSON.stringify(MANIFEST)};
+    const manifest = ${JSON.stringify({ ...MANIFEST, inputs })};
     send('ready', { protocol: 1, manifest, marks: [], screenTracking: true }, JSON.parse(data).id);
     send('load.frame', {});
   });
   const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));
   addEventListener('DOMContentLoaded', () => {
-    document.body.append(Object.assign(new Image(), { src: '/frame-bootstrap/_blob/${picture}' }));
+    ${show(picture)};
     hello();
   });
 </script>`;

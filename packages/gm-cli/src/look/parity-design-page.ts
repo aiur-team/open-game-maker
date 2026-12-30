@@ -52,3 +52,28 @@ export async function reachPage(page: Page, state: DesignOptions['state']): Prom
   /* A pointer left on a button shows its hover. */
   if (state.steps.length) await page.mouse.move(0, 0);
 }
+
+/**
+ * One file holds every page of a prototype, so it also asks for the pictures of the pages that are not shown. A picture
+ * the server does not have counts only when something on the shown page still uses it, as an image or in its style.
+ */
+export function shownAbsentImages(addresses: string[]): string[] {
+  if (!addresses.length) return [];
+  const used = [...document.querySelectorAll('*')]
+    .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .flatMap((element) => {
+      const style = [undefined, '::before', '::after'].flatMap((pseudo) => {
+        const { backgroundImage, maskImage, borderImageSource, listStyleImage, content } = getComputedStyle(
+          element,
+          pseudo,
+        );
+        return [backgroundImage, maskImage, borderImageSource, listStyleImage, content];
+      });
+      if (element instanceof HTMLImageElement) style.push(element.currentSrc || element.src);
+      if (element instanceof SVGImageElement) style.push(new URL(element.href.baseVal, document.baseURI).href);
+      return style.filter((value) => /^(https?:|.*url\()/.test(value));
+    });
+  return addresses
+    .filter((address) => used.some((value) => value === address || value.includes(`"${address}"`)))
+    .map((address) => `design resource returned HTTP 404: ${new URL(address).pathname.slice(0, 160)}`);
+}

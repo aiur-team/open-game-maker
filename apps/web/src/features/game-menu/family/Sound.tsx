@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { GlassButton, GlassRow, GlassSlider } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import './menu-settings.css';
 
 export type SoundSlider = { label: string; icon: string; value: number; onChange(value: number): void };
 

@@ -10,7 +10,7 @@ import { inlineCssImages } from './parity-inline-images.js';
 export { designPath };
 import type { Rect } from './score.js';
 import { showPage, type DesignOptions } from './parity-page.js';
-import { reachPage } from './parity-design-page.js';
+import { reachPage, shownAbsentImages } from './parity-design-page.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -267,9 +267,14 @@ export async function captureDesign(
     const assets: Record<string, string> = Object.create(null) as Record<string, string>;
     const pending: Promise<void>[] = [];
     let assetsVerified = true;
+    const absent = new Set<string>();
     page.on('response', (response) => {
       const resource = new URL(response.url());
       if (ignoredDesignResponse(resource, response.status(), url, options.fontStylesheet)) return;
+      if (options.state && response.status() === 404 && response.request().resourceType() === 'image') {
+        absent.add(resource.href);
+        return;
+      }
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);
@@ -313,6 +318,10 @@ export async function captureDesign(
     if (!response?.ok()) throw new Error(`design navigation failed (${response?.status() ?? 'no response'})`);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await reachPage(page, options.state);
+    for (const error of await page.evaluate(shownAbsentImages, [...absent])) {
+      assetsVerified = false;
+      errors.add(error);
+    }
     if (options.strictResources)
       for (const error of await page.evaluate(failedFonts, options.requiredFonts ?? [])) errors.add(error);
     if (options.strictResources)

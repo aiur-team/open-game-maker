@@ -10,7 +10,7 @@ const created = (day: number) => `2026-11-${day}T12:00:00.000Z`;
 const maker = { ownerId: 'u1', canPlay: true, canEdit: true, canManageAccess: true, canManageRelease: true };
 
 /** The four games of Games.dc.html, GamesOpen.dc.html and GamesLandscape.dc.html, with the boards' words. */
-const GAMES = [
+export const GAMES = [
   {
     ...maker,
     id: 'g_blobs',
@@ -62,7 +62,7 @@ const GAMES = [
   },
 ];
 
-const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
+export const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
   head: 'button[aria-label="Menu"]',
   post: {},
   get: {
@@ -92,7 +92,7 @@ const GAS = {
 };
 
 /** The boards have no pointer resting on a control and no focus ring. */
-async function rest(page: Page) {
+export async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }

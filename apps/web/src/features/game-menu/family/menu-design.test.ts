@@ -66,3 +66,25 @@ it('keeps canvas sound and creator destinations usable', () => {
   document.body.replaceChildren();
   delete document.documentElement.dataset.menuRole;
 });
+
+/** The declarations a stylesheet gives one selector, by property. */
+function declared(css: string, selector: string) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  const rule = [...sheet.cssRules].find((one) => (one as CSSStyleRule).selectorText === selector) as CSSStyleRule;
+  return (property: string) => rule.style.getPropertyValue(property);
+}
+
+it("draws Sound and the pages of sliders with the prototype's sizes", () => {
+  const app = readFileSync(resolve('src/features/game-menu/family/menu-settings.css'), 'utf8');
+  const design = readFileSync(resolve('../../prototypes/ui/game-menus/menu-family.css'), 'utf8');
+  const same = (ours: string, theirs: string, properties: string[]) => {
+    const [mine, drawn] = [declared(app, ours), declared(design, theirs)];
+    expect(properties.map((name) => [name, mine(name)])).toEqual(properties.map((name) => [name, drawn(name)]));
+  };
+  same('.mf .mf-vol', '.vol', ['padding', 'border-radius', 'background']);
+  same('.mf-ctls > :is(.ogm-glass-row, .text-size)', '.ctl', ['padding', 'border-radius', 'background']);
+  same('.mf-ctl output', '.ctl .v', ['width', 'text-align', 'color']);
+  expect(declared(app, '.mf .mf-vol')('border-color')).toBe('var(--m-edge)');
+  expect(declared(app, '.mf .mf-toggles .ogm-glass-button')('min-height')).toBe('48px');
+});
