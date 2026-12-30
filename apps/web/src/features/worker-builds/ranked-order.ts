@@ -33,7 +33,7 @@ export function useOrderPackage(live: boolean): OrderPackage | undefined {
       current = false;
     };
   }, [wanted]);
-  /* A copy ages while nothing answers, and only drawing again says so. */
+  /* A page that nobody touches stops reading (lib/awake) and is not drawn again, but its copy still ages. */
   const [, look] = useState(0);
   useEffect(() => {
     if (!wanted) return;

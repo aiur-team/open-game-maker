@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../lib/api/client';
@@ -34,6 +34,7 @@ beforeEach(() => {
   noteServerTime(new Headers({ date: new Date(OBSERVED).toUTCString() }));
 });
 afterEach(() => {
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
@@ -163,10 +164,11 @@ it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that
   expect(serverNow()! - reader!.asOfMs).toBeLessThan(60_000);
 });
 
-it('says that a copy is old once nothing has answered for five minutes', async () => {
+it('says that a copy is old after five minutes in which nobody touched the page', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(OBSERVED) });
   await show(ORDERS['changed rank']);
-  vi.mocked(api).mockRejectedValue(new TypeError('Failed to fetch'));
+  // Nobody touches the page, so it stops reading (lib/awake) and nothing else draws it again.
+  focusManager.setFocused(false);
   await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
   expect(screen.queryByText('Old copy')).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
