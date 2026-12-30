@@ -14,7 +14,7 @@ export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, t
        JOIN branches source ON source.id = plan.source_branch_id
        WHERE plan.target_branch_id = ? AND plan.rolled_back_tx_id IS NULL
          AND source.game_id = plan.game_id
-         AND (plan.plan_json ->> '$.carries.sha' IS NULL OR plan.plan_json ->> '$.carries.onMain' = 1)
+         AND (plan.plan_json ->> '$.carries.sha' IS NULL OR plan.plan_json ->> '$.carries.onMain' IS NOT NULL)
          AND landed.rev > ? AND landed.rev <= ? AND source.name <> 'main' AND source.git_sha IS NOT NULL`,
     )
     .pluck()

@@ -63,12 +63,17 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
       .all();
     for (const { id, gameId, sha, landedAt } of landed) {
       if (paused.holds(id)) continue;
-      const reason = await commit
-        .execute({ kind: 'land_offer', gameId, sha })
-        .then(reasonOf, (error: unknown) => (error as Error).message);
-      if (reason === undefined) {
+      let onMain: string | undefined;
+      const reason = await commit.execute({ kind: 'land_offer', gameId, sha }).then(
+        (result) => {
+          if (result.ok) onMain = result.sha;
+          return reasonOf(result);
+        },
+        (error: unknown) => (error as Error).message,
+      );
+      if (onMain !== undefined) {
         db.update(mergePlans)
-          .set({ planJson: sql`json_set(${mergePlans.planJson}, '$.carries.onMain', json('true'))` })
+          .set({ planJson: sql`json_set(${mergePlans.planJson}, '$.carries.onMain', ${onMain})` })
           .where(eq(mergePlans.id, id))
           .run();
         paused.worked(id);
@@ -77,7 +82,7 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
       paused.failed(id);
       log({ event: 'offer_land_failed', gameId, planId: id, reason });
       if (told.has(id) || now() - Date.parse(landedAt) < TOO_LONG_MS) continue;
-      if (await tell(`taken offer of game ${gameId} has waited over an hour for Main: ${reason.slice(0, 300)}`))
+      if (await tell(`taken offer of game ${gameId} has waited over an hour for Main: ${reason?.slice(0, 300)}`))
         told.add(id);
     }
   };
