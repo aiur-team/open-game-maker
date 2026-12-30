@@ -13,7 +13,7 @@ const game: GameSummary = {
   repo: null,
   title: 'Blobs',
   createdAt: '',
-  creatorName: 'Uncle Kevin',
+  creatorName: 'Uncle Kit',
   stats: { version: '33.43.1' },
 };
 
@@ -21,7 +21,7 @@ describe('game detail', () => {
   // Kevin 2026-12-23 on the opened game: "delete player, move version number to tag on right".
   it('shows no creator line and the version as a tag in the title row', () => {
     const { container } = render(<GameDetail game={game} onPlay={vi.fn()} onEdit={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.queryByText('Uncle Kevin')).toBeNull();
+    expect(screen.queryByText('Uncle Kit')).toBeNull();
     const version = screen.getByText('v33.43.1');
     expect(version.closest('.games-title-row')).not.toBeNull();
     expect(version).toHaveClass('games-version-pill');

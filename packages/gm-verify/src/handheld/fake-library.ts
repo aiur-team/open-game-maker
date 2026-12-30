@@ -72,7 +72,7 @@ export async function buildLibrary(
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     target: input.target ?? 'miyoo-mini',
     device: input.device ?? { deviceId: DEFAULT_DEVICE_ID, name: 'Miyoo Mini Flip' },
-    account: input.account ?? { displayName: 'Kevin' },
+    account: input.account ?? { displayName: 'Kit' },
     checkAfterSec: input.checkAfterSec ?? 21_600,
     runtime,
     games,

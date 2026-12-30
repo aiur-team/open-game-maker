@@ -14,8 +14,8 @@ it('invites a Maker and changes an existing user type', async () => {
       <GlassUsers
         users={[
           {
-            email: 'alexis@example.test',
-            name: 'Alexis',
+            email: 'ari@example.test',
+            name: 'Ari',
             role: 'maker',
             addedBy: 'owner',
             addedAt: '',
@@ -36,12 +36,12 @@ it('invites a Maker and changes an existing user type', async () => {
   fireEvent.click(within(screen.getByRole('group', { name: 'Type' })).getByRole('button', { name: 'Maker' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
   await waitFor(() => expect(onInvite).toHaveBeenCalledWith('new@example.test', 'maker'));
-  fireEvent.click(await screen.findByRole('button', { name: /Alexis/ }));
-  const dialog = screen.getByRole('dialog', { name: 'Alexis' });
+  fireEvent.click(await screen.findByRole('button', { name: /Ari/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Ari' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Player' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() =>
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ email: 'alexis@example.test' }), 'player'),
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ email: 'ari@example.test' }), 'player'),
   );
 });
 
@@ -59,7 +59,7 @@ it('keeps the landscape invite type independent and does not close a replacement
         finish = resolve;
       }),
   );
-  const users = ['Alexis', 'Sam'].map((name) => ({
+  const users = ['Ari', 'Sam'].map((name) => ({
     email: `${name.toLowerCase()}@example.test`,
     name,
     role: 'player' as const,
@@ -84,8 +84,8 @@ it('keeps the landscape invite type independent and does not close a replacement
   const inviteMaker = within(invite).getByRole('button', { name: 'Maker' });
   expect(inviteMaker).toBeVisible();
   fireEvent.click(inviteMaker);
-  fireEvent.click(screen.getByRole('button', { name: /Alexis/ }));
-  const original = screen.getByRole('dialog', { name: 'Alexis' });
+  fireEvent.click(screen.getByRole('button', { name: /Ari/ }));
+  const original = screen.getByRole('dialog', { name: 'Ari' });
   fireEvent.click(within(original).getByRole('button', { name: 'Maker' }));
   fireEvent.click(within(original).getByRole('button', { name: 'Done' }));
   expect(onChange).toHaveBeenCalledWith(users[0], 'maker');
@@ -179,8 +179,8 @@ it('opens the People dialog outside the scrolling directory and returns focus on
           people
           users={[
             {
-              email: 'alexis@example.test',
-              name: 'Alexis',
+              email: 'ari@example.test',
+              name: 'Ari',
               role: 'maker',
               addedBy: 'owner',
               addedAt: '',
@@ -198,10 +198,10 @@ it('opens the People dialog outside the scrolling directory and returns focus on
     </MemoryRouter>,
   );
 
-  const member = screen.getByRole('button', { name: 'Alexis Maker' });
+  const member = screen.getByRole('button', { name: 'Ari Maker' });
   member.focus();
   fireEvent.click(member);
-  const dialog = screen.getByRole('dialog', { name: 'Alexis' });
+  const dialog = screen.getByRole('dialog', { name: 'Ari' });
   expect(screen.getByRole('main')).not.toContainElement(dialog);
   expect(dialog).toContainElement(document.activeElement as HTMLElement);
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
@@ -215,8 +215,8 @@ it('builds the users page from the UI library (core #2423)', () => {
       <GlassUsers
         users={[
           {
-            email: 'alexis@example.test',
-            name: 'Alexis',
+            email: 'ari@example.test',
+            name: 'Ari',
             role: 'maker',
             addedBy: 'owner',
             addedAt: '',
@@ -235,8 +235,8 @@ it('builds the users page from the UI library (core #2423)', () => {
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: 'Invite user' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('group', { name: 'Admin sections' })).toHaveClass('ogm-glass-segmented');
-  fireEvent.click(screen.getByRole('button', { name: /Alexis/ }));
-  const dialog = screen.getByRole('dialog', { name: 'Alexis' });
+  fireEvent.click(screen.getByRole('button', { name: /Ari/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Ari' });
   expect(dialog).toHaveClass('ogm-glass-sheet');
   expect(within(dialog).getByRole('group', { name: 'Type' })).toHaveClass('ogm-glass-segmented');
   expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveClass('ogm-glass-button', 'ogm-tone-info');
@@ -262,7 +262,7 @@ it('draws the rows of People as its board: arrows, own row and when an invite we
         people
         users={[
           person('Olive', 'admin', 'owner@example.test'),
-          person('Alexis', 'maker', 'alexis@example.test'),
+          person('Ari', 'maker', 'ari@example.test'),
           person('[Player]', 'player', 'player@example.test'),
           person(undefined, 'player', 'new@example.test', new Date().toISOString()),
           person(undefined, 'maker', 'older@example.test', '2020-03-04T12:00:00Z'),
@@ -303,7 +303,7 @@ it('has no invite button sideways, where the form is on the page', () => {
   render(
     <MemoryRouter>
       <GlassUsers
-        users={[person('Alexis', 'maker', 'alexis@example.test')]}
+        users={[person('Ari', 'maker', 'ari@example.test')]}
         currentEmail="owner@example.test"
         busy={false}
         onInvite={vi.fn()}

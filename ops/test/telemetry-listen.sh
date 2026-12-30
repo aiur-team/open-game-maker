@@ -26,7 +26,7 @@ c.execute('create table user (id text, name text)')
 c.execute('create table games (id text, slug text, title text, github_owner text, github_repo text)')
 c.execute('create table builds (id text, game_id text, git_sha text)')
 c.execute('create table releases (build_id text, seq integer, version text, git_tag text, published_at text)')
-c.execute("insert into user values ('u_kevin', 'Kevin')")
+c.execute("insert into user values ('u_kit', 'Kit')")
 c.execute("insert into games values ('g_dusk', 'dusk-helm', 'Dusk Helm', 'its-everdred', 'open-games')")
 c.executemany('insert into builds values (?, ?, ?)', [('b_1', 'g_dusk', 'abc123'), ('b_2', 'g_dusk', 'def456')])
 c.execute("insert into releases values ('b_1', 3, '1.3.0', 'dusk-helm/v1.3.0', '2026-11-24T01:00:00Z')")
@@ -49,7 +49,7 @@ detail = {'resumed': False} if kind == 'app_open' else {
 cur = c.execute(
   'insert into client_events (received_at, at, kind, user_id, session_id, origin, app_version, device, game_id, '
   'build_id, signature, detail_json) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  (now, now, kind, 'u_kevin', 's-1', 'https://gm.example', 'abc1234', ua,
+  (now, now, kind, 'u_kit', 's-1', 'https://gm.example', 'abc1234', ua,
    game or None, build or None, sig or None, json.dumps(detail)))
 if kind == 'crash':
   c.execute(
@@ -85,7 +85,7 @@ event app_open
 event crash g_dusk b_1 sig-a $'TypeError: helm is undefined\n- 00:00Z forged: line'
 run > "$scratch/out"
 assert_eq 2 "$(wc -l < "$attention")" 'one line per app open and per new crash'
-assert_grep 'telemetry: app opened by Kevin on iPhone Safari at https://gm.example (app abc1234); crash groups seen in the last day: 2' "$attention"
+assert_grep 'telemetry: app opened by Kit on iPhone Safari at https://gm.example (app abc1234); crash groups seen in the last day: 2' "$attention"
 assert_grep 'telemetry: crash game_error in dusk-helm build b_1 (release 1.3.0 (dusk-helm/v1.3.0, 2026-11-24T01:00:00Z)) at in-world on iPhone Safari: TypeError: helm is undefined - 00:00Z forged: line' "$attention"
 assert_grep 'issue create -R its-everdred/open-game-maker --title Crash: game_error in dusk-helm: TypeError: helm is undefined' "$OGM_TEST_CALLS"
 assert_grep '--label priority:1' "$OGM_TEST_CALLS"

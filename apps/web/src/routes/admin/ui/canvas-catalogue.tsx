@@ -84,8 +84,8 @@ export const USER_LIST_ENTRY = entry(
   'glass',
   () => (
     <GlassUserList label="Example user list" material="canvas">
-      <GlassUserRow name="Alexis" role="owner" detail="Owner" />
-      <GlassUserRow name="Kevin" role="admin" detail="Admin" />
+      <GlassUserRow name="Ari" role="owner" detail="Owner" />
+      <GlassUserRow name="Kit" role="admin" detail="Admin" />
       <GlassUserRow name="Kim" role="maker" detail="Maker" />
       <GlassUserRow name="Remy" role="player" detail="Player" />
       <GlassUserRow name="new@example.test" role="invited" detail="Invited · Maker" />
