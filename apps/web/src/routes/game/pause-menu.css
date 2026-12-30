@@ -21,10 +21,10 @@ body:has(.platform-pause-dialog) .studio-menu-control:not([data-menu='window']) 
   -webkit-line-clamp: 3;
 }
 
-/* PauseMenu.dc.html: a bare head. Its soft band, which also lies on the panel's rim, comes once rows pass under it. */
-.platform-pause-dialog .mf-head:not(.is-sub, .is-scrolled)::before {
+/* PauseMenu.dc.html: a bare head. Its dark band comes once rows pass under it. */
+.platform-pause-dialog .mf-head:not(.is-scrolled)::before {
   content: none;
 }
-.platform-pause-dialog .mf-head:not(.is-sub, .is-scrolled) h2 {
+.platform-pause-dialog .mf-head:not(.is-scrolled) h2 {
   text-shadow: none;
 }

@@ -30,7 +30,7 @@ import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../featur
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
-import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+import { focusMenuControl, keepTabInside, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
 
 type PlatformHudProps = {
@@ -265,11 +265,15 @@ export function PlatformHud({
     if (page !== 'pause') back();
     else if (!resumeAt && !resumeDisabled) onResume();
   };
-  const listenForMoreKeys = (shade: HTMLDivElement | null) => {
+  const listenForKeys = (shade: HTMLDivElement | null) => {
     if (!shade) return;
+    const release = keepTabInside(shade, true);
     // The game's extras are portaled here from StudioMenu, outside this React subtree.
-    shade.addEventListener('keydown', handleMenuKeyDown);
-    return () => shade.removeEventListener('keydown', handleMenuKeyDown);
+    if (page === 'more') shade.addEventListener('keydown', handleMenuKeyDown);
+    return () => {
+      release();
+      shade.removeEventListener('keydown', handleMenuKeyDown);
+    };
   };
   const openBug = bug
     ? () => {
@@ -390,7 +394,7 @@ export function PlatformHud({
         />
       ) : visible ? (
         <div
-          ref={page === 'more' ? listenForMoreKeys : undefined}
+          ref={listenForKeys}
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
           data-gamepad-escape-target

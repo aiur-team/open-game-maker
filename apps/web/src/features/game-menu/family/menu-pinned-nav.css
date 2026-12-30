@@ -12,6 +12,16 @@
   z-index: 1;
 }
 
+/* Rows that slide under the name fade out there. The menu's buttons are bright, so the shared header's band is darker
+   here and ends below the name. The panel's rim lies over both. */
+.mf .mf-head.is-scrolled::before {
+  inset: 0 0 -30px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 94%, transparent);
+}
+.mf.mf-panel::before {
+  z-index: 1;
+}
+
 .mf .mf-body {
   margin-top: -80px;
   padding: 84px 20px 22px;
