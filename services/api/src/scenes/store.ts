@@ -13,6 +13,7 @@ import {
 import { schema, type Db } from '@ogm/db';
 import { commitScene, isAgent, sha256Canonical, type CommitSceneResult } from '@ogm/design-log';
 
+import { awaitCommit } from '../editor-commits/waiting.js';
 import { sceneSummary, type SceneSummary } from '../scenery/source.js';
 
 /**
@@ -135,6 +136,8 @@ export function seedScene(
         .run();
     }
     insertStore(tx, gameId, files, now);
+    /* What the repository gave needs no commit; an agent's own start does. */
+    if (!options.replaceUnsaved) awaitCommit(tx, gameId, 'scene', scene);
     return files;
   });
 }
@@ -159,6 +162,8 @@ export type SceneWrite = {
   label: string;
   now: Date;
   createOnly?: boolean;
+  /** As in `commitScene`. */
+  replaces?: number;
 };
 
 export class SceneAlreadyExistsError extends Error {}
@@ -194,8 +199,17 @@ export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSce
         set: { rev: result.head.rev, doc, updatedAt },
       })
       .run();
+    awaitCommit(tx, gameId, 'scene', write.doc.scene);
     return result;
   });
+}
+
+/**
+ * The history as a game's repository holds it: any copy or a later public repository shows that, so it says that a creator
+ * made a revision and never who. Agents get it this way too, because they commit what they pull.
+ */
+export function nameless(store: SceneStore): SceneStore {
+  return { ...store, log: store.log.map((entry) => (isAgent(entry.author) ? entry : { ...entry, author: 'creator' })) };
 }
 
 /** A creator's display name as a scene author slug (`Kevin` → `kevin`); `creator` when it has no usable letters. */

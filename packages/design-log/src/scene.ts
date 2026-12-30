@@ -138,6 +138,11 @@ export type CommitSceneInput = {
   source: SceneSource;
   label: string;
   now: Date;
+  /**
+   * The newest revision whose edits a creator knows they replace. What another creator changed later is refused as a
+   * conflict; without it a creator's edits always apply.
+   */
+  replaces?: number;
 };
 
 export type CommitSceneResult =
@@ -145,7 +150,8 @@ export type CommitSceneResult =
   | { ok: false; conflicts: SceneConflict[] };
 
 /**
- * Apply a writer's edits on the current head. A creator's edits always apply and lock what they touch; an agent's
+ * Apply a writer's edits on the current head. A creator's edits lock what they touch, and apply unless they would undo
+ * those of another creator unseen (`replaces`); an agent's
  * edit to anything the creator locked, or to a unit another writer changed after the agent's base, refuses the whole
  * push with the conflicts.
  */
@@ -162,18 +168,38 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
   const current = sceneUnits(head.doc);
 
   const lastChange = new Map<string, SceneRevision>();
+  const lastByCreator = new Map<string, SceneRevision>();
   for (const revision of [...log].sort((left, right) => left.rev - right.rev)) {
     if (revision.rev > head.rev) continue;
-    for (const change of revision.changes) lastChange.set(change.unit, revision);
+    for (const change of revision.changes) {
+      lastChange.set(change.unit, revision);
+      if (!isAgent(revision.author)) lastByCreator.set(change.unit, revision);
+    }
   }
 
   const next: Units = new Map(current);
   const conflicts: SceneConflict[] = [];
+  /** Whether a creator's `value` for a unit undoes what another creator saved there unseen. */
+  const undoesCreator = (unit: string, value: unknown): boolean => {
+    const by = lastByCreator.get(unit);
+    if (input.replaces === undefined || !by || by.rev <= Math.max(input.replaces, input.baseRev)) return false;
+    const theirs = unlocked(current.get(unit));
+    if (same(theirs, unlocked(value)) || same(theirs, unlocked(base.get(unit)))) return false;
+    conflicts.push({
+      unit,
+      reason: 'changed_since_base',
+      ...(theirs === undefined ? {} : { theirs }),
+      ...(value === undefined ? {} : { mine: value }),
+      by: by.author,
+    });
+    return true;
+  };
   for (const unit of new Set([...base.keys(), ...mine.keys()])) {
     const value = mine.get(unit);
     const edited = !same(unlocked(base.get(unit)), unlocked(value));
     if (!agent) {
       if (edited) {
+        if (undoesCreator(unit, value)) continue;
         if (value === undefined) next.delete(unit);
         // `meta` is document fields, not a unit that can carry a lock.
         else next.set(unit, unit === 'meta' ? value : locked(value, true));
@@ -220,7 +246,7 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
     if (layer === undefined || next.has(layer)) continue;
     if (!agent) {
       if (mine.has(layer)) next.set(layer, locked(mine.get(layer), true));
-      else next.delete(unit);
+      else if (!undoesCreator(unit, undefined)) next.delete(unit);
       continue;
     }
     // Either the agent added `unit` to a layer someone else deleted, or deleted a layer someone else added `unit` to.

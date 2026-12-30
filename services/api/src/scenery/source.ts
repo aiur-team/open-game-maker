@@ -9,6 +9,7 @@ import type { BlobStore } from '@ogm/blob-store';
 import {
   AssetsLockSchema,
   parseScenery,
+  ROOT_GAME_PATH,
   SceneIdSchema,
   SceneRevisionSchema,
   type AssetsLock,
@@ -16,6 +17,7 @@ import {
   type SceneRevision,
   type Scenery,
 } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { migrateScene, sha256Canonical } from '@ogm/design-log';
 import type { Context } from 'hono';
 
@@ -208,8 +210,14 @@ async function readSceneIn(
   }
 }
 
-async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
+/** An imported game keeps them in `ogm/`, with the other files we add to it. */
+async function sceneRoot(checkout: string, gamePath: string): Promise<string> {
   const root = await contained(checkout, gamePath);
+  return (gamePath === ROOT_GAME_PATH && overlayDirectory(root)) || root;
+}
+
+async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
+  const root = await sceneRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {
@@ -235,7 +243,7 @@ export async function readSceneFiles(
 /** Reserve even invalid or incomplete repository scenes; creating over one would hide its history. */
 export async function sceneFilesExist(checkout: string, gamePath: string, id: string): Promise<boolean> {
   if (!SceneIdSchema.safeParse(id).success) throw new Error('invalid scene id');
-  const root = await contained(checkout, gamePath);
+  const root = await sceneRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {

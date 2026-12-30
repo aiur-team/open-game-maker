@@ -18,7 +18,14 @@ import { sceneGameSlugs } from './identity.js';
 import { publishedScenePool } from './published-pool.js';
 import { allSceneSettings, inOwnPool, sentFields } from './settings.js';
 import { assertSceneAbsent, checkoutOf, openableScene, runtimeScene } from './shared.js';
-import { blankScene, creatorAuthor, listSceneHeads, SceneAlreadyExistsError, writeScene } from './store.js';
+import {
+  blankScene,
+  creatorAuthor,
+  listSceneHeads,
+  readSceneHead,
+  SceneAlreadyExistsError,
+  writeScene,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -88,6 +95,8 @@ const SaveSchema = z.strictObject({
   baseRev: z.number().int().nonnegative(),
   doc: SceneDocSchema,
   label: z.string().max(200).optional(),
+  /** The revision that the last refusal named: the creator knows that this save replaces it. */
+  replaces: z.number().int().nonnegative().optional(),
 });
 
 export default new Hono<ApiBindings>()
@@ -264,7 +273,7 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
-    const { doc, baseRev, label } = body.data;
+    const { doc, baseRev, label, replaces = baseRev } = body.data;
     const existing = await openableScene(c, game, scene.data);
     if (doc.scene !== scene.data || doc.game !== (existing?.head.doc.game ?? game.slug))
       throw new HttpError(400, 'invalid_request');
@@ -280,6 +289,7 @@ export default new Hono<ApiBindings>()
         label: label ?? '',
         now: new Date(),
         createOnly: !existing,
+        replaces,
       });
     } catch (error) {
       if (
@@ -291,8 +301,11 @@ export default new Hono<ApiBindings>()
       }
       throw error;
     }
-    /* A creator's write is never refused (#1207: Kevin's edit wins); a failed result here is a store bug. */
-    if (!result.ok) throw new HttpError(409, 'scene_conflict');
+    /* Somebody else, or another tab, changed the same pieces since. Saving again with this revision replaces them. */
+    if (!result.ok) {
+      const { rev } = readSceneHead(c.get('deps').db, game.id, scene.data)!;
+      throw new HttpError(409, 'scene_changed', undefined, { rev });
+    }
     if (!existing && !result.revision) throw new HttpError(400, 'invalid_request');
     c.header('Cache-Control', 'private, no-store');
     return c.json({

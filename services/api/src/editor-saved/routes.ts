@@ -11,6 +11,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseValue } from '../app/validate.js';
+import { awaitCommit } from '../editor-commits/waiting.js';
 import { authorizedGame } from '../games/authorize.js';
 
 const { editorSaved } = schema;
@@ -26,7 +27,13 @@ const List = z.string().min(1).max(100);
 const Fight = z.array(arenaPlacementSchema).max(500).refine(within(200_000), 'Too big');
 const Preset = z.looseObject({ values: z.record(z.string(), z.unknown()) }).refine(within(32 * 1024), 'Too big');
 const changes = <Body extends z.ZodType>(body: Body) =>
-  z.strictObject({ label: Label.optional(), body: body.optional(), deleted: z.boolean().optional() });
+  z.strictObject({
+    label: Label.optional(),
+    body: body.optional(),
+    deleted: z.boolean().optional(),
+    /** The `updatedAt` of the entry this replaces, as the creator knows it. */
+    seen: z.string().max(40).optional(),
+  });
 const KINDS = {
   fight: { added: z.strictObject({ label: Label, body: Fight }), changed: changes(Fight) },
   preset: { added: z.strictObject({ list: List, label: Label, body: Preset }), changed: changes(Preset) },
@@ -111,6 +118,7 @@ export default new Hono<ApiBindings>()
       (tx) => {
         requireRoom(tx, game.id, kind);
         tx.insert(editorSaved).values(row).run();
+        awaitCommit(tx, game.id, kind, row.id);
       },
       { behavior: 'immediate' },
     );
@@ -121,13 +129,15 @@ export default new Hono<ApiBindings>()
     const game = authorizedGame(c, 'game.edit');
     const kind = kindParam(c);
     const id = parseValue(z.string().min(1).max(64), c.req.param('id'));
-    const { label, body, deleted } = await parseBody(c, KINDS[kind].changed);
+    const { label, body, deleted, seen } = await parseBody(c, KINDS[kind].changed);
     const key = and(eq(editorSaved.gameId, game.id), eq(editorSaved.kind, kind), eq(editorSaved.id, id));
     const row = c.get('deps').db.transaction(
       (tx) => {
         const found = tx.select().from(editorSaved).where(key).get();
         /* A deleted entry can only be brought back. */
         if (!found || (found.deletedAt !== null && deleted !== false)) throw new HttpError(404, 'saved_not_found');
+        if (body !== undefined && seen !== undefined && seen !== found.updatedAt)
+          throw new HttpError(409, 'saved_changed');
         if (found.deletedAt !== null) requireRoom(tx, game.id, kind);
         const now = new Date().toISOString();
         const next: Row = {
@@ -138,6 +148,7 @@ export default new Hono<ApiBindings>()
           deletedAt: deleted ? now : null,
         };
         tx.update(editorSaved).set(next).where(key).run();
+        awaitCommit(tx, game.id, kind, id);
         if (deleted) trimDeleted(tx, next);
         return next;
       },

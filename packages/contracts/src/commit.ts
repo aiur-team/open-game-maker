@@ -8,6 +8,7 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
+import { EditorSavePath } from './editor-saves.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
@@ -89,6 +90,15 @@ export const CommitOp = z.discriminatedUnion('kind', [
       includeScope: z.boolean().optional(),
       /** Reads the choices as they were at this commit of the game. It can't be changed there. */
       at: Sha.optional(),
+    })
+    .strict(),
+  // Writes and deletes scenes, their settings, presets and fights as the editor holds them now.
+  z
+    .object({
+      kind: z.literal('save_editor_files'),
+      gameId: Identifier,
+      files: z.array(z.object({ path: EditorSavePath, content: z.string() }).strict()),
+      removed: z.array(EditorSavePath),
     })
     .strict(),
   /*
