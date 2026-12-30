@@ -206,6 +206,12 @@ async function rest(page: Page) {
 
 /** Menu, Activity, the running task, its Details, then its messages: the path a creator takes. */
 async function openTicketChat(page: Page): Promise<void> {
+  if (page.viewportSize()!.height < 600)
+    // On a sideways phone a small library opens its game by itself, over the menu.
+    await page
+      .getByRole('button', { name: 'Close game' })
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
   await page.locator('button[aria-label^="Menu"]').click(timeout);
   await page.getByRole('button', { name: 'Activity', exact: true }).click(timeout);
   const row = page
