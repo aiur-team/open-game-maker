@@ -9804,7 +9804,7 @@
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
       },
-      "known": ["390x844 close", "390x844 auto"]
+      "known": ["390x844 auto"]
     },
     "saves-landscape": {
       "source": "docs/design/ux-canvas/project/SavesLandscape.dc.html",
@@ -9866,7 +9866,7 @@
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
       },
-      "known": ["844x390 frame", "844x390 sheet", "844x390 close", "844x390 auto", "844x390 first"]
+      "known": ["844x390 auto", "844x390 first"]
     },
     "saves-desktop": {
       "source": "docs/design/ux-canvas/project/SavesDesktop.dc.html",
@@ -9928,7 +9928,7 @@
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
       },
-      "known": ["1440x900 sheet", "1440x900 close", "1440x900 auto", "1440x900 first"]
+      "known": ["1440x900 auto", "1440x900 first"]
     },
     "saves-slot": {
       "source": "docs/design/ux-canvas/project/SavesSlot.dc.html",
@@ -9994,7 +9994,7 @@
           "live": ".ogm-save-sheet [data-part=current] [aria-label^='Load']"
         }
       },
-      "known": ["390x844 back", "390x844 close", "390x844 current"]
+      "known": ["390x844 current"]
     },
     "saves-conflict": {
       "source": "docs/design/ux-canvas/project/SavesRecovery1386.dc.html",
@@ -10060,15 +10060,7 @@
           "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-content-actions"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 back",
-        "390x844 close",
-        "390x844 device",
-        "390x844 cloud",
-        "390x844 actions"
-      ]
+      "known": ["390x844 frame", "390x844 sheet", "390x844 device", "390x844 cloud", "390x844 actions"]
     },
     "new-game-fonts": {
       "source": "docs/design/ux-canvas/project/NgFonts.dc.html",
