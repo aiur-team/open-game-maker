@@ -8,7 +8,7 @@ import { clearEditTransition, readEditTransition } from '../games/edit-transitio
 import { GameScreen } from './GameScreen';
 import { versionsRoutes } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
-import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
+import { AssetScopeSheet } from './asset-scope/AssetScopeSheet';
 import { GameAccountLoading } from './GameLoading';
 import { GameResources } from './GameResources';
 
@@ -106,8 +106,7 @@ export const route: ScreenRoute = {
   auth: 'required',
   children: [
     ...versionsRoutes,
-    { path: 'assets', element: <AllowlistScreen /> },
-    { path: 'assets/scope', element: <AssetScopeScreen /> },
+    { path: 'assets', element: <AllowlistScreen />, children: [{ path: 'scope', element: <AssetScopeSheet /> }] },
     { path: 'resources', element: <GameResources /> },
   ],
 };

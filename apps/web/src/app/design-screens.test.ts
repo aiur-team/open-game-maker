@@ -22,7 +22,7 @@ const { screens, waiting, none } = JSON.parse(
 const joined = (parts: (string | undefined)[]) => parts.filter(Boolean).join('/');
 const addresses = (routes: RouteObject[]): string[] =>
   routes.flatMap(({ path, children }) =>
-    children ? [...new Set([path!, ...children.map((child) => joined([path, child.path]))])] : [path!],
+    children ? [...new Set([path!, ...addresses(children).map((child) => joined([path, child]))])] : [path!],
   );
 const tied = Object.values(screens).map(({ route }) =>
   joined(matchRoutes(screenRouteObjects, route.split('?')[0]!)!.map((match) => match.route.path)),

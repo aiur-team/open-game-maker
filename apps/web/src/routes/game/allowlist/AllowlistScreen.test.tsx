@@ -59,7 +59,9 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ow
           <Routes>
             <Route path="/g/:gameId" element={<Outlet context={{ readOnly, jobBranch }} />}>
               <Route index element={<Editor />} />
-              <Route path="assets" element={<AllowlistScreen />} />
+              <Route path="assets" element={<AllowlistScreen />}>
+                <Route path="scope" element={null} />
+              </Route>
             </Route>
           </Routes>
         </MemoryRouter>
@@ -81,6 +83,14 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
   expect(screen.getByRole('dialog', { name: 'Knight' })).toBeVisible();
   expect(screen.getByText('src/level.ts')).toBeVisible();
   expect(screen.queryByText('src/other.ts')).toBeNull();
+});
+
+it('does not load the assets behind the scope sheet for a visitor, who goes back to the game', () => {
+  visit('/g/game/assets/scope', true);
+  expect(screen.queryByText('Loading assets…')).toBeNull();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/catalog/'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByText('Editor')).toBeVisible();
 });
 
 it('goes back to the game when the page was opened by its address', () => {

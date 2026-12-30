@@ -1,4 +1,14 @@
 /* Pack filter, ported from docs/design/ux-canvas/project/asset-browser.css (.ab-ck, .ab-pack-thumb, .ab-filter-*). */
+/* These two have no board for a phone on its side: a wider column there, so that a pack's name has room. */
+@media (max-height: 500px) {
+  .glass-asset-browser:is([data-surface='allowlist'], [data-surface='catalogue']) {
+    --asset-browser-rail: 274px;
+  }
+}
+/* A row in focus scrolls clear of the bar that floats over the column's end. */
+.asset-browser-audio-rail {
+  scroll-padding-bottom: calc(72px + var(--ab-foot, 0px));
+}
 .asset-browser-pack-checks {
   display: flex;
   flex-direction: column;
@@ -9,6 +19,9 @@
   min-height: 52px;
   padding: 4px 6px;
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
+}
+.asset-browser-audio-rail .asset-browser-pack-check.ogm-glass-checkbox {
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
 }
 .asset-browser-pack-check.ogm-glass-checkbox > input:not(:checked) {
   border: 2px solid color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);

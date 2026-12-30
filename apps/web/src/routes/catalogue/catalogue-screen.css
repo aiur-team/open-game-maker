@@ -132,6 +132,11 @@
     padding: calc(var(--safe-t, 0px) + 10px) 70px 10px 106px;
   }
 
+  /* Over the page's side padding too, or the fade ends in two straight edges. */
+  .catalogue-header.ogm-pinned-nav::before {
+    inset-inline: calc(-1 * max(14px, var(--safe-l, 0px))) calc(-1 * max(14px, var(--safe-r, 0px)));
+  }
+
   .catalogue-header.ogm-pinned-nav h1 {
     font-size: calc(30px * var(--ogm-text-scale, 1));
   }
