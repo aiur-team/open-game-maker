@@ -200,14 +200,17 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
   /* LimitReached.dc.html: the request that was turned away in the editor's chat, over the board's picture. */
   'limit-reached': {
     ...limited,
-    get: {
-      ...limited.get,
-      /* The board's figures: no Minerals and 40% Gas, and nothing waits behind Menu. The app shows the two as one. */
-      '/api/v1/energy': {
-        ...(limited.get!['/api/v1/energy'] as object),
-        sources: [used('claude:max', 100), used('fal', 60)],
-      },
-      '/api/v1/me/tasks': { tasks: [], incomplete: false },
+    /* Read when the check runs: the published CLI loads this file without the boards its scenes are built from. */
+    get get() {
+      return {
+        ...limited.get,
+        /* The board's figures: no Minerals and 40% Gas, and nothing waits behind Menu. The app shows the two as one. */
+        '/api/v1/energy': {
+          ...(limited.get!['/api/v1/energy'] as object),
+          sources: [used('claude:max', 100), used('fal', 60)],
+        },
+        '/api/v1/me/tasks': { tasks: [], incomplete: false },
+      };
     },
     async arrive(page) {
       await page.locator('.ogm-board.ev').waitFor(timeout);
