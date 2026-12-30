@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { arenaGame, card, cell, choose, finger, middle, openArena, type Point } from './support/editor-arena';
@@ -188,10 +188,20 @@ test('two fingers move a map in every tool, and one looks around over its floor'
     await scene.unchanged();
     /* Back to a scale at which the next pinch can zoom in. */
     const [zoomed] = await view();
-    await pinchIn(page, await scene.cell(8, 8));
+    await pinchIn(page, await clear(canvas));
     await expect.poll(async () => (await view())[0]).toBeLessThan(zoomed!);
   }
 });
+
+/** Where both fingers of `pinchIn` land on the map: the cell moves with each pinch, off the screen or below a control. */
+const clear = (canvas: Locator): Promise<Point> =>
+  canvas.evaluate((map) => {
+    const { left, top, width, height } = map.getBoundingClientRect();
+    const x = left + width / 2;
+    for (let y = top + height / 4; y < top + height; y += 20)
+      if ([-80, 80].every((by) => document.elementFromPoint(x + by, y) === map)) return { x, y };
+    throw new Error('nowhere is the map clear for two fingers');
+  });
 
 async function pinchIn(page: Page, at: Point) {
   const send = await fingers(page);
