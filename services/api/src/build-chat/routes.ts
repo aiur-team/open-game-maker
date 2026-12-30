@@ -124,6 +124,7 @@ export function setup(deps: AppDeps): void {
           publish,
           notify: (trigger) => deps.events.emit('notify', trigger),
           log: deps.log,
+          appOwnsQuestions: async () => aiurOff(deps) || !(await jobs()?.get(jobId))?.aiur,
         }),
       }).start();
     })
