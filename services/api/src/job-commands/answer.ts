@@ -22,12 +22,12 @@ import {
   reviewMessage,
   reviewProblem,
 } from '../reviews/review-answer.js';
-import { jobTitle, tryRecordReview } from '../reviews/store.js';
 import { answerOf, rationale, type AnswerSource } from './answer-words.js';
 import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
+import { isAppOwned } from './app-owned.js';
 import { correctAnswer, correctionPatch, linkedFor } from './correction.js';
-import { commandRuntime } from './runtime.js';
 import { withJobRoundDelivery } from './round-delivery.js';
+import { recordReviewOf, writeInbox } from './answer-records.js';
 
 export type AnswerOutcome =
   | { kind: 'not_linked' }
@@ -36,7 +36,8 @@ export type AnswerOutcome =
   | { kind: 'client_unavailable' }
   | { kind: 'answered'; decisionId: string; optionId?: string }
   | { kind: 'superseded'; decisionId: string; optionId?: string; supersedes: string | null }
-  | { kind: 'conflict'; status: 'open' | 'answered' };
+  // `optionId`: the answer that stands, when another answer came first.
+  | { kind: 'conflict'; status: 'open' | 'answered'; optionId?: string };
 
 export type AnswerInput = {
   deps: AppDeps;
@@ -66,25 +67,6 @@ function winnerPatch(decision: Decision, row: ChatRow, command: StoredCommand) {
     status,
     ...(optionId === undefined ? {} : { option_id: optionId }),
   };
-}
-
-async function writeInbox(
-  deps: AppDeps,
-  job: ChatJob,
-  command: StoredCommand,
-  row: ChatRow,
-  optionId: string | undefined,
-  status: 'answered' | 'moot' = 'answered',
-  answer?: string,
-) {
-  await commandRuntime(deps).inbox.write(job.jobId, {
-    command_id: command.command_id ?? row.id,
-    decision_id: command.decision_id,
-    ...(optionId === undefined ? {} : { option_id: optionId }),
-    ...(answer === undefined ? {} : { answer }),
-    status,
-    at: new Date().toISOString(),
-  });
 }
 
 // Records the design decision behind an answered Command and, when the answer changes an earlier decision or stands
@@ -134,34 +116,6 @@ async function recordAnswer(
   await notifyExecutor(deps, job.aiur?.daemonSlug, job.gameId, { kind: 'superseded', decision, previous, said });
 }
 
-// Retain review reasons in the game's feedback ledger without undoing an accepted answer.
-function recordReviewOf(input: AnswerInput, command: StoredCommand, optionId: string | undefined): void {
-  const { review } = input;
-  if (review === undefined) return;
-  const { deps, job } = input;
-  tryRecordReview(
-    deps.db,
-    {
-      gameId: job.gameId,
-      command: {
-        job_id: job.jobId,
-        ticket: job.aiur?.ticket ?? null,
-        title: jobTitle(deps.db, job.gameId, job.jobId),
-        command_id: command.command_id ?? input.row.id,
-        decision_id: command.decision_id,
-        version: command.version ?? 1,
-        question: command.question,
-        options: command.options.map(({ id, label }) => ({ id, label })),
-        blocking: command.blocking ?? false,
-        opened_at: input.row.at,
-      },
-      optionId,
-      review,
-    },
-    deps.log,
-  );
-}
-
 // Answers one aiur Command through aiur's canonical decision path and records the design decision behind it. A Command
 // that aiur already answered keeps that answer: for a design decision a later answer is recorded as a new decision
 // that supersedes the earlier one and the Executor re-plans, because an answered aiur decision cannot be re-answered.
@@ -186,6 +140,34 @@ export async function answerCommand(input: AnswerInput): Promise<AnswerOutcome> 
     release();
     if (answerLocks.get(key) === current) answerLocks.delete(key);
   }
+}
+
+// Saves an accepted answer: the asking agent's inbox, the chat row, the decision history and the game's feedback.
+async function settle(
+  input: AnswerInput,
+  command: StoredCommand,
+  patch: Partial<StoredCommand>,
+  previous: ReturnType<typeof latestForCommand>,
+): Promise<AnswerOutcome> {
+  const { deps, job, row, optionId, review } = input;
+  // Aiur carries a review's words itself; an app-owned question's agent reads them in its inbox.
+  const words = likedNothing(review)
+    ? nothingPickedText(command.options, review)
+    : review && isAppOwned(command)
+      ? reviewMessage(command.options, review)
+      : undefined;
+  await writeInbox(deps, job, command, row, optionId, 'answered', words);
+  updateCommand(deps.sqlite, row.id, {
+    ...patch,
+    status: 'answered',
+    option_id: optionId,
+    answer_origin: input.source,
+    ...(review === undefined ? {} : { review }),
+  });
+  getChatRuntime(deps).hub.publish(job.jobId);
+  await recordAnswer(input, command, optionId, previous, false);
+  recordReviewOf(input, command, optionId);
+  return { kind: 'answered', decisionId: command.decision_id, optionId };
 }
 
 async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
@@ -216,7 +198,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     const standing = standingOption(command);
     if (standing === optionId && (optionId !== undefined || pickedNothing(command)))
       return { kind: 'answered', decisionId: command.decision_id, optionId };
-    if (draft || (standing === undefined && !pickedNothing(command))) return { kind: 'conflict', status: 'answered' };
+    // An app-owned question's agent already has the first answer; a different one can't follow it (#4919).
+    if (isAppOwned(command) || draft || (standing === undefined && !pickedNothing(command)))
+      return { kind: 'conflict', status: 'answered', ...(standing === undefined ? {} : { optionId: standing }) };
     if (!design) {
       if (!(await correctAnswer(deps, job, row, command, optionId, review))) return { kind: 'client_unavailable' };
       recordReviewOf(input, command, optionId);
@@ -235,6 +219,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     };
   }
 
+  if (isAppOwned(command)) return settle(input, command, { status: 'answered' }, previous);
   if (!job.aiur) return { kind: 'not_linked' };
   const client = await deps.registry.aiurClientFor?.(job.aiur.daemonSlug);
   if (!client) return { kind: 'client_unavailable' };
@@ -273,7 +258,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
         if (winner.status !== 'open') await writeInbox(deps, job, command, row, winner.option_id, winner.status);
         updateCommand(deps.sqlite, row.id, winner);
         getChatRuntime(deps).hub.publish(job.jobId);
-        return { kind: 'conflict', status: winner.status === 'open' ? 'open' : 'answered' };
+        return winner.status === 'open'
+          ? { kind: 'conflict', status: 'open' }
+          : { kind: 'conflict', status: 'answered', optionId: winner.option_id };
       }
     } else {
       decided = await client.decide(command.decision_id, {
@@ -308,15 +295,8 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       option_id: optionId,
       answer_origin: input.source,
       ...(draft ? { answer_version: command.version } : {}),
-      ...(review === undefined ? {} : { review }),
     };
-    const words = likedNothing(review) ? nothingPickedText(command.options, review) : undefined;
-    await writeInbox(deps, job, command, row, optionId, 'answered', words);
-    updateCommand(deps.sqlite, row.id, patch);
-    getChatRuntime(deps).hub.publish(job.jobId);
-    await recordAnswer(input, command, optionId, previous, false);
-    recordReviewOf(input, command, optionId);
-    return { kind: 'answered', decisionId: command.decision_id, optionId };
+    return await settle(input, command, patch, previous);
   } catch (error) {
     if (!(error instanceof AiurHttpError) || error.status !== 409) throw error;
     const winner = await client.decision(command.decision_id);
@@ -354,6 +334,6 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
         false,
       );
     }
-    return { kind: 'conflict', status: 'answered' };
+    return { kind: 'conflict', status: 'answered', optionId: winnerOption };
   }
 }

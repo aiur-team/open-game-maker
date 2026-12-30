@@ -65,6 +65,19 @@ describe('controller keyboard', () => {
   });
 });
 
+it('names the field it types into by its aria-label when it has no label element', () => {
+  render(
+    <>
+      <textarea aria-label="Review note" defaultValue="" />
+      <ControllerKeyboard />
+    </>,
+  );
+  const note = screen.getByRole('textbox', { name: 'Review note' });
+  note.focus();
+  confirm(note);
+  expect(screen.getByRole('dialog', { name: 'Keyboard' })).toHaveTextContent('Review note');
+});
+
 it('enters signed decimal values into number fields', () => {
   function DecimalField() {
     const [value, setValue] = useState('');

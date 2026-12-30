@@ -1053,8 +1053,7 @@
           "design": ".mf-panel [aria-label='More']",
           "live": "[role='dialog'][aria-label='Paused'] [aria-label='More']"
         }
-      },
-      "known": ["390x844 restart"]
+      }
     },
     "play-menu-sound": {
       "source": "prototypes/ui/game-menus/design.json",
@@ -1195,8 +1194,7 @@
           "design": ".cv",
           "live": ".game-controls-sheet .ogm-design-canvas"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "playing": {
       "source": "docs/design/ux-canvas/project/PlayView.dc.html",
@@ -1597,8 +1595,7 @@
           "design": ".btn.new",
           "live": ".scope-controls .btn.new"
         }
-      },
-      "known": ["390x844 back"]
+      }
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
@@ -2523,8 +2520,7 @@
           "design": ".at-body > .btn",
           "live": ".settings-glass-content > .ogm-glass-button"
         }
-      },
-      "known": ["390x844 mark-opened"]
+      }
     },
     "admin-users-landscape": {
       "source": "docs/design/ux-canvas/project/UsersLandscape.dc.html",
@@ -4863,7 +4859,7 @@
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
       },
-      "known": ["390x844 frame", "390x844 path", "390x844 first-pack"]
+      "known": ["390x844 frame", "390x844 path"]
     },
     "new-game-sound": {
       "source": "docs/design/ux-canvas/project/NgSoundA.dc.html",
@@ -4936,8 +4932,7 @@
           "design": ".gb.acc[aria-label='Next']",
           "live": ".new-game-foot [aria-label='Next']"
         }
-      },
-      "known": ["390x844 frame", "390x844 album"]
+      }
     },
     "new-game-logo-landscape": {
       "source": "docs/design/ux-canvas/project/NgLogoLandscape.dc.html",
@@ -5792,8 +5787,7 @@
           "design": ".ab-rail .ab-sortseg",
           "live": ".asset-browser-audio-rail .ogm-glass-segmented"
         }
-      },
-      "known": ["844x390 frame", "844x390 album"]
+      }
     },
     "activity-board": {
       "source": "docs/design/ux-canvas/project/ActivityBoard.dc.html",
@@ -8373,16 +8367,7 @@
           "design": ".list .acts .orb",
           "live": ".games-settings"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 title",
-        "390x844 plays",
-        "390x844 description",
-        "390x844 tags",
-        "390x844 play",
-        "390x844 settings"
-      ]
+      }
     },
     "game-settings": {
       "source": "docs/design/ux-canvas/project/GameSettings.dc.html",
@@ -8414,49 +8399,138 @@
       ],
       "parts": {
         "cover": {
-          "design": ".gs-cover",
+          "design": ".list .art.hero",
           "live": ".games-spotlight-media"
         },
         "close": {
-          "design": ".gs-x",
+          "design": ".list .orb.x",
           "live": ".games-close"
         },
+        "title": {
+          "design": ".list .trow h2",
+          "live": ".games-title-row h1"
+        },
+        "plays": {
+          "design": ".list .plays",
+          "live": ".games-plays-pill"
+        },
+        "description": {
+          "design": ".list .desc",
+          "live": ".games-tagline"
+        },
+        "tags": {
+          "design": ".list .tags",
+          "live": ".games-detail-tags"
+        },
+        "play": {
+          "design": ".list .acts .go",
+          "live": ".games-play"
+        },
+        "edit": {
+          "design": ".list .acts .new",
+          "live": ".games-edit"
+        },
         "settings": {
-          "design": ".gs-orbs .on",
+          "design": ".list .acts .orb",
           "live": ".games-settings"
         },
         "activity": {
-          "design": ".gs-tile:nth-of-type(1)",
+          "design": ".list .gs-tile:nth-of-type(1)",
           "live": "[data-menu-tool='activity']"
         },
         "versions": {
-          "design": ".gs-tile:nth-of-type(2)",
+          "design": ".list .gs-tile:nth-of-type(2)",
           "live": "[data-menu-tool='versions']"
         },
         "forks": {
-          "design": ".gs-tile:nth-of-type(3)",
+          "design": ".list .gs-tile:nth-of-type(3)",
           "live": "[data-menu-tool='forks']"
         },
         "access": {
-          "design": ".gs-tile:nth-of-type(4)",
+          "design": ".list .gs-tile:nth-of-type(4)",
           "live": "[data-menu-tool='access']"
         },
         "assets": {
-          "design": ".gs-tile:nth-of-type(5)",
+          "design": ".list .gs-tile:nth-of-type(5)",
           "live": "[data-menu-tool='assets']"
+        },
+        "download": {
+          "design": ".list .gs-tile:nth-of-type(6)",
+          "live": "[data-menu-tool='download']"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 cover",
-        "390x844 close",
-        "390x844 settings",
-        "390x844 activity",
-        "390x844 versions",
-        "390x844 forks",
-        "390x844 access",
-        "390x844 assets"
-      ]
+      }
+    },
+    "game-settings-player": {
+      "source": "docs/design/ux-canvas/project/ExportMorePlayer.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "game-settings-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/GameTools.tsx",
+        "apps/web/src/routes/games/game-detail-board.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/GameSettings.dc.html"
+      ],
+      "parts": {
+        "cover": {
+          "design": ".list .art.hero",
+          "live": ".games-spotlight-media"
+        },
+        "close": {
+          "design": ".list .orb.x",
+          "live": ".games-close"
+        },
+        "title": {
+          "design": ".list .trow h2",
+          "live": ".games-title-row h1"
+        },
+        "plays": {
+          "design": ".list .plays",
+          "live": ".games-plays-pill"
+        },
+        "description": {
+          "design": ".list .desc",
+          "live": ".games-tagline"
+        },
+        "tags": {
+          "design": ".list .tags",
+          "live": ".games-detail-tags"
+        },
+        "play": {
+          "design": ".list .acts .go",
+          "live": ".games-play"
+        },
+        "settings": {
+          "design": ".list .acts .orb",
+          "live": ".games-settings"
+        },
+        "forks": {
+          "design": ".list .gs-tile:nth-of-type(1)",
+          "live": "[data-menu-tool='forks']"
+        },
+        "download": {
+          "design": ".list .gs-tile:nth-of-type(2)",
+          "live": "[data-menu-tool='download']"
+        }
+      }
     },
     "game-access": {
       "source": "docs/design/ux-canvas/project/Access.dc.html",
@@ -8621,15 +8695,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 back",
-        "390x844 close",
-        "390x844 miyoo",
-        "390x844 steam-deck"
-      ]
+      }
     },
     "download-device-landscape": {
       "source": "docs/design/ux-canvas/project/ExportDeviceLandscape.dc.html",
@@ -8690,15 +8756,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": [
-        "844x390 frame",
-        "844x390 sheet",
-        "844x390 back",
-        "844x390 close",
-        "844x390 miyoo",
-        "844x390 steam-deck"
-      ]
+      }
     },
     "download-deck": {
       "source": "docs/design/ux-canvas/project/ExportDeck.dc.html",
@@ -8759,8 +8817,7 @@
           "design": ".dv .opt:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
-      },
-      "known": ["390x844 sheet", "390x844 back", "390x844 close"]
+      }
     },
     "download-deck-done": {
       "source": "docs/design/ux-canvas/project/ExportDeckDone.dc.html",
@@ -8817,8 +8874,7 @@
           "design": ".ex-ft .btn",
           "live": ".deck-export-footer button"
         }
-      },
-      "known": ["390x844 back", "390x844 close"]
+      }
     },
     "limit-reached": {
       "source": "docs/design/ux-canvas/project/LimitReached.dc.html",
@@ -8875,7 +8931,7 @@
           "live": ".limit-reached-actions > button:last-child"
         }
       },
-      "known": ["390x844 frame", "390x844 sheet"]
+      "known": ["390x844 frame"]
     },
     "bug-report": {
       "source": "docs/design/ux-canvas/project/BugReport.dc.html",
@@ -8971,8 +9027,7 @@
           "design": "button.orb.rec + button",
           "live": ".play-bug-entry > button:nth-of-type(2)"
         }
-      },
-      "known": ["390x844 frame", "390x844 sheet", "390x844 status"]
+      }
     },
     "handheld-keyboard": {
       "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
@@ -9057,30 +9112,13 @@
           "design": "[data-state='email-keyboard'][data-width='640'] .key-actions .btn:nth-child(5)",
           "live": ".controller-keyboard-actions > button:nth-child(5)"
         }
-      },
-      "known": [
-        "640x480 frame",
-        "640x480 sheet",
-        "640x480 title",
-        "640x480 value",
-        "640x480 row-numbers",
-        "640x480 one",
-        "640x480 row-top",
-        "640x480 row-home",
-        "640x480 row-bottom",
-        "640x480 row-signs",
-        "640x480 shift",
-        "640x480 symbols",
-        "640x480 cancel",
-        "640x480 delete",
-        "640x480 done"
-      ]
+      }
     },
     "handheld-library": {
       "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
       "page": "[data-state='library'][data-width='640']",
       "route": "/all",
-      "fixture": "games",
+      "fixture": "handheld-library",
       "fonts": ["Nunito"],
       "viewports": ["640x480"],
       "own": ["docs/design/ux-canvas/project/Handheld2933.dc.html"],
@@ -9114,9 +9152,24 @@
         "new-game": {
           "design": "[data-state='library'][data-width='640'] .new-game",
           "live": "button[aria-label='New game'], a[aria-label='New game']"
+        },
+        "blobs": {
+          "design": "[data-state='library'][data-width='640'] .cover[aria-label='Blobs VS Blocks']",
+          "live": "[data-game-id='g_blobs']"
+        },
+        "cellar": {
+          "design": "[data-state='library'][data-width='640'] .cover[aria-label='Goblin Cellar']",
+          "live": "[data-game-id='g_cellar']"
+        },
+        "restorebound": {
+          "design": "[data-state='library'][data-width='640'] .cover[aria-label='Restorebound']",
+          "live": "[data-game-id='g_restorebound']"
+        },
+        "dusk-helm": {
+          "design": "[data-state='library'][data-width='640'] .cover[aria-label='Dusk Helm']",
+          "live": "[data-game-id='g_dusk']"
         }
-      },
-      "known": ["640x480 frame", "640x480 logo", "640x480 menu", "640x480 new-game"]
+      }
     },
     "handheld-device-picker": {
       "source": "docs/design/ux-canvas/project/Handheld2933.dc.html",
@@ -9177,18 +9230,890 @@
           "design": "[data-state='device-picker'][data-width='640'] .device:nth-child(4)",
           "live": ".deck-export-devices > :nth-child(4)"
         }
+      }
+    },
+    "editor-settings-map": {
+      "source": "docs/design/ux-canvas/project/V2SettingsMap.dc.html",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-settings-map",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".orb.tools",
+          "live": ".ogm-board.ev .orb.tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "floors": {
+          "design": ".ctl:has([aria-label='Floors'])",
+          "live": ".ogm-dev-control:has([aria-label='Floors'])"
+        },
+        "floor-shown": {
+          "design": ".ctl:has([aria-label='Floor shown'])",
+          "live": ".ogm-dev-control:has([aria-label='Floor shown'])"
+        },
+        "scenes": {
+          "design": ".ctl:has([aria-label='Scenes'])",
+          "live": ".ogm-dev-control:has([aria-label='Scenes'])"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".ogm-board.ev .scr > .set:first-of-type > .two:last-child"
+        },
+        "snap": {
+          "design": ".ctl:has([aria-label='Snap'])",
+          "live": ".ogm-dev-control:has([aria-label='Snap'])"
+        },
+        "grid": {
+          "design": ".ctl:has([aria-label='Grid size'])",
+          "live": ".ogm-dev-control:has([aria-label='Grid size'])"
+        }
       },
-      "known": [
-        "640x480 frame",
-        "640x480 sheet",
-        "640x480 back",
-        "640x480 title",
-        "640x480 close",
-        "640x480 miyoo",
-        "640x480 steam-deck",
-        "640x480 android",
-        "640x480 other"
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/components/glass/combined-percent.ts",
+        "apps/web/src/features/energy/ResourceChip.tsx",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/fields/"
       ]
+    },
+    "editor-place-drag": {
+      "source": "docs/design/ux-canvas/project/V2PlaceDrag.dc.html",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-place-drag",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".orb.tools",
+          "live": ".ogm-board.ev .orb.tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "mark": {
+          "design": ".gst",
+          "live": ".ev-canvas .gst"
+        },
+        "held": {
+          "design": ".held",
+          "live": ".ogm-board.ev .held"
+        },
+        "lifted": {
+          "design": ".ab-cell:has([aria-label='Goblin Brute'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='Goblin Brute'])"
+        },
+        "more": {
+          "design": ".ab-cell:has([aria-label='More from the catalogue'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='More from the catalogue'])"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/components/glass/combined-percent.ts",
+        "apps/web/src/features/energy/ResourceChip.tsx",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/features/editor/properties/"
+      ],
+      "known": ["390x844 groups"]
+    },
+    "editor-place-drop": {
+      "source": "docs/design/ux-canvas/project/V2PlaceDrop.dc.html",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-place-drop",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tool-list": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "ring": {
+          "design": ".selring",
+          "live": ".ev-canvas .selring"
+        },
+        "move": {
+          "design": ".hdl[aria-label='Move']",
+          "live": ".ev-canvas .hdl.move"
+        },
+        "turn": {
+          "design": ".hdl[aria-label='Rotate']",
+          "live": ".ev-canvas .hdl.turn"
+        },
+        "message": {
+          "design": ".hdl.msg",
+          "live": ".ev-canvas .hdl.msg"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/components/glass/combined-percent.ts",
+        "apps/web/src/features/energy/ResourceChip.tsx",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/features/editor/properties/"
+      ],
+      "known": ["390x844 ring"]
+    },
+    "editor-place-edit": {
+      "source": "docs/design/ux-canvas/project/V2PlaceEdit.dc.html",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-place-edit",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".orb.tools",
+          "live": ".ogm-board.ev .orb.tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "ring": {
+          "design": ".selring",
+          "live": ".ev-canvas .selring"
+        },
+        "facing": {
+          "design": ".ctl:has([aria-label='Facing'])",
+          "live": ".ogm-dev-control:has([aria-label='Facing'])"
+        },
+        "level": {
+          "design": ".ctl:has([aria-label='Enemy level'])",
+          "live": ".ogm-dev-control:has([aria-label='Enemy level'])"
+        },
+        "patrol": {
+          "design": ".ctl:has([aria-label='Patrol'])",
+          "live": ".ogm-dev-control:has([aria-label='Patrol'])"
+        },
+        "drops": {
+          "design": ".ctl:has(.tag)",
+          "live": ".ogm-dev-control:has([aria-label='Drops'])"
+        },
+        "position": {
+          "design": ".axes",
+          "live": ".ogm-board.ev .axes"
+        },
+        "raise": {
+          "design": ".ctl:has([aria-label='Raise less'])",
+          "live": ".ogm-dev-control:has([aria-label='Raise less'])"
+        },
+        "actions": {
+          "design": ".set .two",
+          "live": ".ogm-board.ev .scr > .set:first-of-type > .two:last-child"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/components/glass/combined-percent.ts",
+        "apps/web/src/features/energy/ResourceChip.tsx",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/features/editor/properties/"
+      ],
+      "known": ["390x844 ring"]
+    },
+    "editor-place-play": {
+      "source": "docs/design/ux-canvas/project/V2PlacePlay.dc.html",
+      "route": "/g/cellar?mode=edit",
+      "fixture": "editor-place-play",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        }
+      },
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/build-chat/Chat.tsx",
+        "apps/web/src/features/editor/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "own": [
+        "apps/web/src/features/editor/shell/",
+        "apps/web/src/components/glass/combined-percent.ts",
+        "apps/web/src/features/energy/ResourceChip.tsx",
+        "apps/web/src/features/editor/settings/",
+        "apps/web/src/features/editor/fields/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/tools/",
+        "apps/web/src/features/editor/properties/"
+      ],
+      "known": ["390x844 frame"]
+    },
+    "editor-scene-new": {
+      "source": "docs/design/ux-canvas/project/V2SceneNew.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=new",
+      "fixture": "editor-scene-new",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/editor/map/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/scenes/",
+        "apps/web/src/features/editor/slots/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".orb.tools",
+          "live": ".ogm-board.ev .orb.tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "layers": {
+          "design": ".laypill",
+          "live": ".map-topbar .map-pill:has([aria-label=\"Layers\"])"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "name": {
+          "design": ".input[aria-label='Scene name']",
+          "live": ".ogm-board.ev [aria-label='Scene name']"
+        },
+        "pool": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-ahead",
+          "live": ".ogm-board.ev .ab-album[aria-label='Dungeon pool'] .ab-ahead"
+        },
+        "pool-scene": {
+          "design": ".ab-album[aria-label='Dungeon pool'] .ab-tmid",
+          "live": ".ogm-board.ev .ab-album[aria-label='Dungeon pool'] .ab-tmid"
+        },
+        "draft": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track",
+          "live": ".ogm-board.ev .ab-album[aria-label='Draft scenes'] .ab-ahead + .ab-track"
+        },
+        "refused": {
+          "design": ".ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid",
+          "live": ".ogm-board.ev .ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid"
+        }
+      },
+      "known": ["390x844 frame", "390x844 drawer"]
+    },
+    "editor-scene-floors": {
+      "source": "docs/design/ux-canvas/project/V2SceneFloors.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=new",
+      "fixture": "editor-scene-floors",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/editor/map/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/scenes/",
+        "apps/web/src/features/editor/slots/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "tool-list": {
+          "design": ".tools",
+          "live": ".ogm-board.ev .tools"
+        },
+        "layers": {
+          "design": ".laypill",
+          "live": ".map-topbar .map-pill:has([aria-label=\"Layers\"])"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "brush": {
+          "design": ".gb.brush",
+          "live": ".ogm-board.ev .gb.brush"
+        },
+        "cell": {
+          "design": ".paint",
+          "live": ".ev-canvas .gst > svg"
+        },
+        "floor": {
+          "design": ".ab-cell:has([aria-label='Floor'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='Floor'])"
+        },
+        "hole": {
+          "design": ".ab-cell:has([aria-label='Dig a hole'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
+        }
+      },
+      "known": ["390x844 drawer", "390x844 path", "390x844 panel-tools", "390x844 groups"]
+    },
+    "editor-scene-crypt": {
+      "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=new",
+      "fixture": "editor-scene-crypt",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/editor/map/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/scenes/",
+        "apps/web/src/features/editor/slots/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "categories": {
+          "design": ".catnav",
+          "live": ".ogm-board.ev .catnav"
+        },
+        "undo": {
+          "design": "[aria-label='Undo']",
+          "live": ".ogm-board.ev [aria-label='Undo']"
+        },
+        "tools": {
+          "design": ".orb.tools",
+          "live": ".ogm-board.ev .orb.tools"
+        },
+        "path": {
+          "design": ".ab-crumbs",
+          "live": ".ogm-board.ev .ab-crumbs"
+        },
+        "panel-tools": {
+          "design": ".ab-tools",
+          "live": ".ogm-board.ev .ab-tools"
+        },
+        "groups": {
+          "design": ".chiprow",
+          "live": ".ogm-board.ev .chiprow"
+        },
+        "layers": {
+          "design": ".laypill",
+          "live": ".map-topbar .map-pill:has([aria-label=\"Layers\"])"
+        },
+        "drawer": {
+          "design": ".drawer",
+          "live": ".ogm-board.ev .drawer"
+        },
+        "mark": {
+          "design": ".gst",
+          "live": ".ev-canvas .gst"
+        },
+        "held": {
+          "design": ".held",
+          "live": ".ogm-board.ev .held"
+        },
+        "lifted": {
+          "design": ".ab-cell:has([aria-label='Gravestone'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='Gravestone'])"
+        },
+        "more": {
+          "design": ".ab-cell:has([aria-label='More from the catalogue'])",
+          "live": ".ogm-board.ev .ab-cell:has([aria-label='More from the catalogue'])"
+        }
+      },
+      "known": ["390x844 groups"]
+    },
+    "editor-scene-try": {
+      "source": "docs/design/ux-canvas/project/V2SceneTry.dc.html",
+      "route": "/g/g_cellar?mode=edit&scene=new",
+      "fixture": "editor-scene-try",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/editor/map/",
+        "apps/web/src/features/editor/place/",
+        "apps/web/src/features/editor/scenes/",
+        "apps/web/src/features/editor/slots/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/editor/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
+        "docs/design/ux-canvas/project/assets/ev2/",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/assets/"
+      ],
+      "parts": {
+        "games": {
+          "design": ".ctop [aria-label='Games']",
+          "live": ".ogm-board.ev .ctop [aria-label='Games']"
+        },
+        "mode": {
+          "design": ".mode",
+          "live": ".ogm-board.ev .mode"
+        },
+        "resources": {
+          "design": ".res",
+          "live": ".ogm-board.ev .res"
+        },
+        "menu": {
+          "design": ".ctop [aria-label^='Menu']",
+          "live": "button[aria-label='Menu']"
+        }
+      }
     }
   },
   "waiting": {

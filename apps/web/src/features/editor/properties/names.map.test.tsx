@@ -39,7 +39,7 @@ it('names a piece of a map, and groups one with the floor it stands on', async (
       .sort();
   fireEvent.click(document.querySelector('[data-editor-tool="edit"]')!);
   await press([0, 3]);
-  fireEvent.click(document.querySelector('.hd .title')!);
+  fireEvent.click(screen.getByRole('button', { name: /^Name: / }));
   const field = screen.getByRole('textbox', { name: 'Name' });
   fireEvent.change(field, { target: { value: 'Mimic' } });
   fireEvent.submit(field.closest('form')!);

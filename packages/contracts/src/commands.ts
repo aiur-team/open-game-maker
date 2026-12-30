@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { publishedPlayLink } from './published-play-link.js';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 import { ChatMedia, OptionPlayable } from './chat.js';
 import { MediaMeta, MediaLayout } from './media-meta.js';
 import { FidelityPhase } from './review-rounds.js';
@@ -82,7 +82,7 @@ export const GameCommand = z.object({
   phase: FidelityPhase.optional(),
 });
 
-export const MissingMediaCommand = z.object({ game_id: Id, decision_id: z.string().min(1) });
+export const MissingMediaCommand = z.object({ game_id: GameId, decision_id: z.string().min(1) });
 
 // GET /api/v1/games/:gameId/commands → the open Commands of every job the caller can edit in that game, plus the
 // Commands its own aiur instance holds for it when no job owns them.
@@ -94,13 +94,13 @@ export const GameCommandsPage = z.object({
 // GET /api/v1/me/commands → the open player-facing Commands of every game the caller can edit, for the menu's decision
 // inbox: blocking first, then the longest waiting. Each names its game so the deck answers through that game's route.
 export const CreatorCommand = GameCommand.extend({
-  game_id: Id,
+  game_id: GameId,
   game_title: z.string().trim().min(1).max(200),
 });
 // A game whose queued product questions reached the threshold: the inbox shows one entry that opens a quick two-way
 // voice chat asking them. `count` is how many are queued.
 export const QuestionSession = z.object({
-  game_id: Id,
+  game_id: GameId,
   game_title: z.string().trim().min(1).max(200),
   count: z.number().int().positive(),
   opened_at: z.string().optional(),

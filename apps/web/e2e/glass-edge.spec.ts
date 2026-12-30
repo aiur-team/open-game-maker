@@ -6,7 +6,10 @@ import { bridgeState, gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
-const approvedRim =
+/* The shared edge, and the brighter one of the pause menu, Activity and the Menu button (src/app/bright-rim.css). */
+const sharedRim =
+  'linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.14) 22%, rgba(0,0,0,.22) 50%, rgba(255,255,255,.14) 78%, rgba(255,255,255,.45))';
+const brightRim =
   'linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.18) 16%, rgba(0,0,0,.32) 50%, rgba(255,255,255,.18) 84%, rgba(255,255,255,.68))';
 
 type Specimen = 'button' | 'card' | 'modal' | 'pause' | 'option' | 'catalogue-option' | 'picture';
@@ -91,7 +94,7 @@ for (const theme of ['dark', 'light', 'prism'] as const) {
             const style = getComputedStyle(target, pseudo);
             return { approved, shared, actual: style.backgroundImage, content: style.content, mask: style.maskImage };
           },
-          { pseudo: kind === 'button' ? '::after' : '::before', recipe: approvedRim },
+          { pseudo: kind === 'button' ? '::after' : '::before', recipe: kind === 'pause' ? brightRim : sharedRim },
         );
         resolvedRim = rim.approved;
         expect(rim.actual).toBe(rim.approved);
@@ -189,6 +192,16 @@ async function openPause(page: Page): Promise<Locator> {
   await frame.evaluate(() =>
     (window as Window & { __fixture: { send(type: string, payload: object): void } }).__fixture.send('load.frame', {}),
   );
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const rims = await menu.evaluate((element, recipe) => {
+    const probe = document.createElement('i');
+    element.append(probe);
+    probe.style.backgroundImage = recipe;
+    const values = [getComputedStyle(element, '::after').backgroundImage, getComputedStyle(probe).backgroundImage];
+    probe.remove();
+    return values;
+  }, brightRim);
+  expect(rims[0]).toBe(rims[1]);
+  await menu.click();
   return page.getByRole('dialog', { name: 'Paused' });
 }
