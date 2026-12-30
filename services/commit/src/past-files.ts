@@ -22,7 +22,7 @@ export type NotForCopies = {
   studio: GitHubIdentity;
 };
 
-type PastFile = { path: string; blob: string; commit: string; locks: Set<string> };
+type PastFile = { path: string; blob: string; commit: string; locks: Set<string>; beside: boolean };
 type Entry = { path: string; blob: string };
 type LockedFile = { path?: string; sha256?: string };
 type Locked = LockedFile & {
@@ -37,6 +37,11 @@ const KEY_FILE =
   /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|p12|pfx|keystore|jks))$/iu;
 /** Lists of hashes, and the packages of ours that a game carries. */
 const HASH_LIST = /(?:^|\/)[^/]*(?:[.-]lock\.(?:json|yaml)|\.lock|assets\.inventory\.json)$|^(?:ogm\/)?vendor\//iu;
+/** Models, drawings and fonts that are written as text. */
+const TEXT_ASSET = /\.(?:svg|gltf|obj|mtl|fbx|dae|ply|stl|usda|bvh|atlas|fnt|bdf|plist)$/iu;
+/** Says where the parts of a picture are, when it has the picture's name. */
+const ATLAS = /\.(?:json|xml|txt)$/iu;
+const PICTURE = /\.(?:png|jpe?g|webp|gif|avif|bmp|tga|ktx2|svg)$/iu;
 const LICENSE = /(?:^|\/)(?:licen[cs]es?|copying|notice)(?:[./-]|$)/iu;
 
 async function filesAt(directory: string, commit: string): Promise<Entry[]> {
@@ -101,19 +106,26 @@ async function pastFiles(directory: string, commits: string[], released: Readonl
     const entries = await filesAt(directory, commit);
     const lock = LOCKS.map((path) => entries.find((entry) => entry.path === path)?.blob).find(Boolean) ?? '';
     if (lock) locks.add(lock);
+    const pictures = new Set(
+      entries.flatMap(({ path }) => (PICTURE.test(path) ? [path, path.replace(PICTURE, '')] : [])),
+    );
     for (const { path, blob } of entries) {
       if (released.has(blob) && !excludedFromCopy(path)) continue;
       const key = `${path}\0${blob}`;
-      const file = past.get(key) ?? { path, blob, commit, locks: new Set<string>() };
+      const file = past.get(key) ?? { path, blob, commit, locks: new Set<string>(), beside: false };
       file.locks.add(lock);
+      file.beside ||= ATLAS.test(path) && pictures.has(path.replace(ATLAS, ''));
       past.set(key, file);
     }
   }
   return { past, locks };
 }
 
-/** The hashes that an asset list names, and whether a copy may have the file. */
-function readLock(text: string): Map<string, boolean> {
+/** A path without the folder that a game keeps the studio's files in. */
+const inGame = (path: string) => path.replace(/^(?:\.\/)?(?:ogm\/)?/u, '');
+
+/** The hashes that an asset list names, and whether a copy may have the file. `listed` gets the names of the files. */
+function readLock(text: string, listed: Set<string>): Map<string, boolean> {
   const allowed = new Map<string, boolean>();
   let assets: Locked[];
   try {
@@ -122,7 +134,8 @@ function readLock(text: string): Map<string, boolean> {
   } catch {
     return allowed;
   }
-  for (const { id = '', source = 'vendored', rights, sha256, files = [] } of assets) {
+  for (const { id = '', source = 'vendored', rights, path, sha256, files = [] } of assets) {
+    for (const each of [path, ...files.map((file) => file.path)]) if (each) listed.add(inGame(each));
     const free = source !== 'library' && rights?.redistribution === 'free' && !isLibraryVendor(id);
     for (const hash of [sha256, ...files.map((file) => file.sha256)])
       if (hash) allowed.set(hash, free && allowed.get(hash) !== false);
@@ -137,6 +150,8 @@ const GITHUB = 'GitHub <noreply@github.com>';
 async function commitFindings(directory: string, sha: string, { names, studio }: NotForCopies): Promise<PastFinding[]> {
   const found = new Map<string, PastFinding>();
   const own = `${studio.name} <${studio.email}>`;
+  /* GitHub puts the account's number before the address when it writes the commit itself. */
+  const plain = (who = '') => who.replace(/<\d+\+(?=[^<>]+@users\.noreply\.github\.com>$)/u, '<');
   const log = await git(directory, '', ['log', '--reverse', '-z', '--pretty=format:%H%n%an <%ae>%n%cn <%ce>%n%B', sha]);
   for (const entry of log.split('\0')) {
     const [commit = '', author, committer, ...message] = entry.split('\n');
@@ -145,8 +160,8 @@ async function commitFindings(directory: string, sha: string, { names, studio }:
       if (!found.has(key)) found.set(key, { path: '', commit, sha256: '', what });
     };
     /* One finding for each person: they can have made hundreds of commits. */
-    if (author !== own) report(`by ${author}`, 'author');
-    if (committer !== own && committer !== GITHUB) report(`by ${committer}`, 'author');
+    if (plain(author) !== own) report(`by ${author}`, 'author');
+    if (plain(committer) !== own && committer !== GITHUB) report(`by ${committer}`, 'author');
     if (explicitSecret(text)) report(`key ${commit}`, 'key');
     if (personalData(text, names).length) report(`personal ${commit}`, 'personal');
   }
@@ -167,7 +182,9 @@ export async function pastFindings(directory: string, sha: string, lists: NotFor
   );
   const { past, locks } = await pastFiles(directory, commits, released);
   const allowed = new Map<string, Map<string, boolean>>();
-  for await (const [blob, bytes] of contentsOf(directory, [...locks])) allowed.set(blob, readLock(bytes.toString()));
+  const listed = new Set<string>();
+  for await (const [blob, bytes] of contentsOf(directory, [...locks]))
+    allowed.set(blob, readLock(bytes.toString(), listed));
 
   const versions = new Map<string, PastFile[]>();
   for (const file of past.values()) versions.set(file.blob, [...(versions.get(file.blob) ?? []), file]);
@@ -176,15 +193,16 @@ export async function pastFindings(directory: string, sha: string, lists: NotFor
   const gone: { text: string; finding: PastFinding }[] = [];
   for await (const [blob, bytes] of contentsOf(directory, [...versions.keys()])) {
     const hash = createHash('sha256').update(bytes).digest('hex');
-    for (const { path, commit, locks: its } of versions.get(blob)!) {
+    for (const { path, commit, locks: its, beside } of versions.get(blob)!) {
       const finding = (what: PastFinding['what']) => ({ path, commit, sha256: hash, what });
       const report = (what: PastFinding['what']) => found.push(finding(what));
       if (KEY_FILE.test(path)) report('key');
       if (excludedFromCopy(path)) report('excluded');
       const binary = binaryFile(path, bytes);
+      const asset = binary || beside || TEXT_ASSET.test(path) || listed.has(inGame(path));
       const rights = [...its].map((lock) => allowed.get(lock)?.get(hash));
       if (blocklist.has(hash) || bytes.includes(PRIVATE_CATALOGUE_TILE_MARKER)) report('asset');
-      else if (rights.includes(false) || (binary && !rights.includes(true))) report('asset');
+      else if (rights.includes(false) || (asset && !rights.includes(true))) report('asset');
       if (binary) continue;
       const text = bytes.toString();
       if (explicitSecret(text)) report('key');
