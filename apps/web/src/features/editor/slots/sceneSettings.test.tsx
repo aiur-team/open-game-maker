@@ -9,6 +9,7 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
+import { ApiError } from '../../../lib/api/client';
 import { record } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
 import {
