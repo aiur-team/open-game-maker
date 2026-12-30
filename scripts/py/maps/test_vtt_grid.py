@@ -42,6 +42,7 @@ class Grid(unittest.TestCase):
     def test_a_picture_that_ends_inside_a_square_keeps_its_whole_squares(self):
         self.assertEqual(look(1120, 2051)[0], {"cols": 8, "rows": 14, "cell_px": 140, "from": "derived", "cut_off": True})
         self.assertEqual(squares(look(700, 2389, [5, 14])), (5, 17, 140, "derived"))
+        self.assertEqual(squares(look(4195, 3948, [30, 28])), (30, 28, 140, "derived"))  # 5 px short is still a square
 
     def test_a_picture_smaller_than_a_square_has_a_reason_and_no_grid(self):
         grid, reason = look(100, 500)
@@ -72,6 +73,7 @@ class ZipNames(unittest.TestCase):
     def test_an_apostrophe_in_the_place_name_does_not_split_a_look_from_its_export(self):
         self.assertEqual(member_look("maps/GL_Captain'sCave_Second_Floor_Day.jpg"), "Second Floor Day")
         self.assertEqual(member_look("GL_TidePool_Original.png"), "Original")
+        self.assertEqual(member_look("GL_TidePool_Low_Tide.png.png"), "Low Tide")
 
 
 class Rights(unittest.TestCase):
