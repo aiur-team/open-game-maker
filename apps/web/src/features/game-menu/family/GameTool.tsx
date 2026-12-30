@@ -18,8 +18,9 @@ import { useLandscapeUsers } from '../../../routes/admin/glass-users-parts';
 import { ActivityTool } from './ActivityTool';
 import { ForksTool } from './ForksTool';
 import type { ToolGame, ToolName } from './GameTools';
-import { PreviewsTool } from './PreviewRows';
+/* Before PreviewRows: this order is the order of their styles. */
 import { VersionsTool, type VersionsHead } from './VersionsTool';
+import { PreviewsTool } from './PreviewRows';
 import { accessPath, gameAccessKey, useAccess, type AccessUser as User } from './game-access';
 import './access-tool.css';
 import './menu-family.css';

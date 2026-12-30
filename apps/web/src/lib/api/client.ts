@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import { noteSessionUser } from './asset-pass';
-import { headStart } from './head-start';
+import { endHeadStart, headStart } from './head-start';
 import { apiUrl } from './origin';
 
 export type ApiInit = RequestInit & {
@@ -66,7 +66,9 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     headers.set('content-type', 'application/json');
     body = JSON.stringify(json);
   }
-  const plain = !expectedUserId && body == null && (requestInit.method ?? 'GET') === 'GET';
+  const reads = (requestInit.method ?? 'GET') === 'GET';
+  if (!reads) endHeadStart();
+  const plain = reads && !expectedUserId && body == null;
   const early = plain ? headStart(`/api/v1${path}`, requestInit.signal) : undefined;
   const response =
     (early && (await early)) ??

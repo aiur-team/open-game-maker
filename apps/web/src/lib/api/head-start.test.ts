@@ -87,6 +87,31 @@ it('gives no early answer to a page that has been open for a while', async () =>
   expect(asked.filter((path) => path === '/api/v1/me')).toHaveLength(2);
 });
 
+it('gives no early answer after a change, or once the page was left', async () => {
+  answers['/api/v1/games/g1'] = () => json({});
+  openPage('/all');
+  const { api } = await app();
+  await api('/games');
+  await api('/games/g1', { method: 'PATCH', json: { title: 'Forest' } });
+  await api('/games');
+  expect(asked.filter((path) => path === '/api/v1/games')).toHaveLength(2);
+
+  vi.resetModules();
+  const again = await app();
+  window.dispatchEvent(new Event('pagehide'));
+  await again.api('/me');
+  expect(asked.filter((path) => path === '/api/v1/me')).toHaveLength(2);
+});
+
+it('gives no early answer after signing out', async () => {
+  answers['/auth/sign-out'] = () => json({});
+  openPage('/all');
+  const { api, authFetch } = await app();
+  await authFetch('/auth/sign-out', { method: 'POST' });
+  await api('/me');
+  expect(asked.filter((path) => path === '/api/v1/me')).toHaveLength(2);
+});
+
 it('ends the wait for an early answer with the signal of the caller', async () => {
   openPage('/all');
   (window as { ogmHeadStart?: Record<string, Promise<Response>> }).ogmHeadStart!['/api/v1/games'] = new Promise(

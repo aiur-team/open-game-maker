@@ -50,6 +50,7 @@ import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
 import { useAdminMe } from '../routes/admin/api';
 import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
+import { picturesThere } from '../routes/games/pictures-there';
 import type { GameSummary } from '../routes/games/types';
 import { playerExtras, useGameMenu, useMenuOnArrival } from './GameMenu';
 import { LibraryMenu, type LibraryMenuRows } from './LibraryMenu';
@@ -58,7 +59,7 @@ import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
-import { BuildPanel, DecisionDeck, ExecutorThread, loadWindows, QuestionSession } from './windows';
+import { BuildPanel, DecisionDeck, ExecutorThread, loadWindows, QuestionSession } from './menu-windows';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
@@ -134,9 +135,12 @@ export function StudioMenu() {
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
   const canCreate = reviewPrincipal !== undefined;
-  // What the menu opens comes with it, so that its windows are there when they are tapped.
+  // The menu's windows come after the list's pictures, or with the menu when that is opened first.
   useEffect(() => {
-    if (open && canCreate) void loadWindows().catch(() => {});
+    if (!canCreate) return;
+    const fetchAhead = () => void loadWindows().catch(() => {});
+    if (open) fetchAhead();
+    else void picturesThere.then(fetchAhead);
   }, [open, canCreate]);
   const threadOpen = useThreadStore((state) => state.open);
   // Kept from its first opening on: it holds the files of a message that is not sent yet.

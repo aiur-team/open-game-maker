@@ -6,6 +6,8 @@ import { useLoadingMenu } from './use-loading-menu';
 import './game.css';
 import './game-loading.css';
 
+export { LoadingLine };
+
 /** The game screen while nobody has said yet whether this person may open its editor. */
 export function GameLoading() {
   return (

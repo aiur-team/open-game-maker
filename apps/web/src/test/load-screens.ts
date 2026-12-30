@@ -10,6 +10,6 @@ export async function loadScreens({ element, load, children = [] }: Screen): Pro
 
 /** The same for what the menu, its lists and the chats open. */
 export async function loadAllWindows(): Promise<void> {
-  const windows = await import('../app/windows');
+  const windows = { ...(await import('../app/windows')), ...(await import('../app/menu-windows')) };
   await Promise.all(Object.values(windows).map((window) => ('load' in window ? window.load() : undefined)));
 }

@@ -31,7 +31,7 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   const touch = project.name === 'phone';
   const hand = await creator(page, touch);
   const held = page.locator('.ev .overlay .held');
-  const carry = (spot: Point) => hand.move(pointAt(spot, touch));
+  const carry = (spot: Point) => hand.move(pointAt(spot, touch, 'map'));
 
   await hand.down(await middle(card(page, 'Floor')));
   if (touch) await expect(held).toBeVisible();
@@ -40,13 +40,13 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
   const [spot, next] = [await cell(8, 7), await cell(9, 6)];
   await carry(spot);
-  /* The mark is the cell itself, once it has followed the card there: a slow machine still shows a cell on the way. */
+  /* The mark is a little inside the cell (V2SceneCrypt), once it has followed the card there: a slow machine still shows a cell on the way. */
   const mark = ghost(page).locator('> svg').first();
   await expect(async () => {
     const centre = await middle(mark);
     expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
     expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
-    expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+    expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x) * (7 / 8))).toBeLessThan(1);
   }).toPass({ timeout: 10_000 });
   await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
   await hand.up();
