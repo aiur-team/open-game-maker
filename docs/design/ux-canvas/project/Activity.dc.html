@@ -16,6 +16,7 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* The Agent column is empty and Backlog says Planned: the pictures approved on 2026-12-22 (#2598) show it so. */
 /* One Activity screen, four views after the aiur dashboard (Kevin 2026-12-11): list, board, timeline (aiur Gantt) and
    build order (aiur Build order: waves, critical path, what waits on what). aiur stays the source of the ticket views and
    the ticket modal; this is the OGM skin over them. Clear glass: the dark backdrop shows through every card. */
@@ -219,7 +220,7 @@
 <sc-if value="{{listDesk}}" hint-placeholder-val="{{ false }}"><div class="v-list rows">
 <div class="lhead" aria-hidden="true"><span></span><span>#</span><span>Task</span><span>State</span><span>Agent</span><span>Progress</span><span style="text-align:right">Est</span></div>
 <sc-for list="{{orderSecs}}" as="os" hint-placeholder-count="3"><div class="lsec"><span class="cap">{{os.label}}</span><span class="cnt">{{os.n}}</span></div>
-<sc-for list="{{os.items}}" as="t" hint-placeholder-count="3"><a class="{{t.lrowCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.rimStyle}}"><span><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="lth" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.lthCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if></span><span class="qn">{{t.qn}}</span><span class="t">{{t.name}}</span><span><span class="{{t.pillCls}}">{{t.pill}}</span></span><span class="ag" style="{{t.agStyle}}"><sc-if value="{{t.hasAgent}}" hint-placeholder-val="{{ true }}"><i>{{t.agMono}}</i></sc-if>{{t.agName}}</span><span class="pg"><span class="bar"><b style="{{t.barStyle}}"></b></span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></span><span class="est">{{t.estTxt}}</span></a></sc-for>
+<sc-for list="{{os.items}}" as="t" hint-placeholder-count="3"><a class="{{t.lrowCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.rimStyle}}"><span><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="lth" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.lthCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if></span><span class="qn">{{t.qn}}</span><span class="t">{{t.name}}</span><span><span class="{{t.pillCls}}">{{t.pill}}</span></span><span class="ag"></span><span class="pg"><span class="bar"><b style="{{t.barStyle}}"></b></span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></span><span class="est">{{t.estTxt}}</span></a></sc-for>
 </sc-for>
 </div></sc-if>
 
@@ -366,9 +367,11 @@ class Component extends DCLogic {
       { label: 'Next', items: pick(['44', '51', '52']) },
       { label: 'Done', items: pick(['9', '8']) }
     ].map(function (g) { return Object.assign(g, { n: g.items.length }); });
+    /* Backlog says Planned, as on the approved picture of 2026-12-22 */
+    var planned = function (items) { return items.map(function (t) { return Object.assign({}, t, { pill: 'Planned', aria: t.aria.replace('Queued', 'Planned') }); }); };
     /* board: the standard columns (Kevin 2026-12-12); the phone shows two at a time */
     var cols = [
-      { label: 'Backlog', items: pick(['52', '44'], true) },
+      { label: 'Backlog', items: planned(pick(['52', '44'], true)) },
       { label: 'Todo', items: pick(['51'], true) },
       { label: 'In progress', items: pick(['41', '1012', '22'], true) },
       { label: 'In review', items: pick(['969'], true) },
@@ -436,7 +439,7 @@ class Component extends DCLogic {
     return {
       desk: desk, phone: !desk, sel: sel, views: views, modal: modal,
       closeModal: function () { self.setState({ modal: false }); },
-      rootCls: (desk ? 'g wide rim acv' : 'g phone rim acv'), rootStyle: desk ? 'width:1440px;height:900px' : '',
+      rootCls: (desk ? 'g wide rim edge acv' : 'g phone rim edge acv'), rootStyle: desk ? 'width:1440px;height:900px' : '',
       isList: view === 'list', listPhone: view === 'list' && !desk, listDesk: view === 'list' && desk,
       boardCols: boardCols, pairs: pairs, isBoard: view === 'kanban', isTime: view === 'gantt', isBo: view === 'build', groups: groups, orderSecs: orderSecs, phases: phases, sum: sum,
       critTxt: CRIT.map(function (id) { return byId[id].name; }).join(' → '),
