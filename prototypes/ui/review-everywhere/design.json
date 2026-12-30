@@ -5,9 +5,9 @@
     "url": "https://github.com/its-everdred/open-game-maker/issues/2956"
   },
   "date": "2026-12-20",
-  "version": "808985b52c18",
+  "version": "2c2252ac5b2d",
   "approval": {
-    "version": "808985b52c18",
+    "version": "2c2252ac5b2d",
     "date": "2026-12-23",
     "words": "Approved all 8 pictures",
     "url": "https://github.com/its-everdred/open-game-maker/pull/3247#issuecomment-7998409566"
@@ -48,6 +48,10 @@
     {
       "words": "Approved all 8 pictures of the task window, December 23",
       "url": "https://github.com/its-everdred/open-game-maker/pull/3247#issuecomment-7998409566"
+    },
+    {
+      "words": "Approved",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2156"
     }
   ],
   "code": [
