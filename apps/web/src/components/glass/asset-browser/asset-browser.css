@@ -557,8 +557,15 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: var(--ogm-component-field-fill);
+  background: var(--asset-browser-play-shade, var(--ogm-component-field-fill));
   color: var(--ogm-component-white);
+}
+.asset-browser-album .asset-browser-track-player[aria-pressed='true'] > span:not(.catalogue-image-fallback) {
+  background: color-mix(
+    in srgb,
+    var(--asset-browser-accent) 45%,
+    var(--asset-browser-play-shade, var(--ogm-component-field-fill))
+  );
 }
 .asset-browser-track-content {
   flex: 1;
