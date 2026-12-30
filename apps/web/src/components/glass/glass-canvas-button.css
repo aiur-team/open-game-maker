@@ -129,6 +129,13 @@
   .ogm-glass-pane.ogm-edge-cut::before {
   content: none;
 }
+/* The canvas's `.orb.gb` (Access): the cut edge round a darker fill without a gloss. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass.ogm-edge-cut {
+  border-color: var(--access-art-42) var(--access-art-47);
+  background: var(--ogm-glass-card-fill-hi);
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
 
 /* The canvas's plain `.seg`: the rule as its 1 px edge, and its sharp gloss on the chosen one. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])

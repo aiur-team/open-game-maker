@@ -101,7 +101,7 @@ test('a game from the home screen reaches the bottom edge, and its buttons keep 
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(await bottoms(page, '.mf-shade:has([aria-label="Paused"])')).toEqual([PAD.height]);
 
-  // A sheet that leaves the top bar clear ends at the same edge.
+  // The limit sheet's scrim ends at the same edge.
   await page.evaluate(() => {
     const scrim = document.createElement('div');
     scrim.className = 'ogm-glass-scrim limit-reached-scrim';

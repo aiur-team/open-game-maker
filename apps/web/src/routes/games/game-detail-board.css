@@ -119,6 +119,39 @@
   }
 }
 
+/* The opened cog's tiles (GameSettings.dc.html:23-27). */
+.games-screen .games-settings[aria-expanded='true']::before {
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--ink) 50%, transparent);
+  border-radius: inherit;
+  content: '';
+}
+.games-screen .mf-tiles {
+  gap: 10px;
+}
+.games-screen .mf .mf-tile {
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--night) 42%, transparent);
+  font: 700 calc(17px * var(--ogm-text-scale, 1)) / 1.1 var(--display);
+}
+.games-screen .mf-tile .mf-tint {
+  background: color-mix(in srgb, var(--k) 18%, transparent);
+  border: 1.5px solid var(--k);
+  box-shadow: none;
+}
+.games-screen .mf-tile .mf-tint .icon {
+  width: 20px;
+  height: 20px;
+}
+.games-screen .mf-tile .mf-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
 /* The opened cog (Kevin's picture of 2026-12-09): its tiles stand 12px under the row. */
 @media (orientation: portrait) {
   .games-screen .games-spotlight-copy > .mf-tool {

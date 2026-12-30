@@ -1114,7 +1114,7 @@ textarea.ogm-glass-input {
 .ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
   color: var(--ogm-ink-muted);
 }
-.ogm-option-device:focus {
+:root:not([data-focus-input='pointer']) .ogm-option-device:focus {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
 }
