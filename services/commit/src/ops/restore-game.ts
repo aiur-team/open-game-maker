@@ -6,6 +6,7 @@ import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { readGameFolder } from './game-folder.js';
 import { createCommit, createTree, type TreeEntry } from './git-data.js';
+import { isAssetChoice } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { storedCommit } from './stored-commit.js';
 
@@ -22,7 +23,8 @@ function isNonFastForward(error: unknown): boolean {
 /*
  * Restores one game's folder from an earlier commit. The rest of the instance repository — every other game's folder
  * and the shared packages — is copied from `main`'s current tree, so a rollback can never reach outside the game. For a
- * release from before the game moved to its own repository, that rest is what made the new repository work.
+ * release from before the game moved to its own repository, that rest is what made the new repository work. The game's
+ * asset choices stay as they are on `main` too.
  */
 export async function restoreGame(
   op: ExtractCommitOp<'restore_game'>,
@@ -34,7 +36,7 @@ export async function restoreGame(
   const identity = await context.app.identity();
 
   const source = await storedCommit(context, github.request, op.gameId, repository, op.sha);
-  const replaced = ({ path }: { path: string }) => !source.keeps?.(path);
+  const replaced = ({ path }: { path: string }) => !source.keeps?.(path) && !isAssetChoice(path);
   const evaluate = (sha: string) =>
     context.gate.evaluate({
       kind: op.kind,

@@ -87,6 +87,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       /** Replaces the game's `assets.scope.json` (#2382). */
       scope: AssetScope.optional(),
       includeScope: z.boolean().optional(),
+      /** Reads the choices as they were at this commit of the game. It can't be changed there. */
+      at: Sha.optional(),
     })
     .strict(),
   /*
