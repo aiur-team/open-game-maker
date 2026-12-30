@@ -12,9 +12,21 @@ import {
   type OpenPage,
 } from '../features/commands-inbox/open-decisions.testing';
 import { closeThread, openThread } from '../features/executor-thread/thread';
+import { forgetRefusals } from '../lib/api/poll-access';
 import { GameMenuProvider } from './GameMenu';
 import { queryClient } from './query';
 import { StudioMenu } from './StudioMenu';
+
+const aiur = vi.hoisted(() => ({ broken: false }));
+vi.mock('@aiur/attention-inbox/inbox', async (original) => {
+  const real = await original<typeof import('@aiur/attention-inbox/inbox')>();
+  return {
+    inbox: (...input: Parameters<typeof real.inbox>) => {
+      if (aiur.broken) throw new Error('broken');
+      return real.inbox(...input);
+    },
+  };
+});
 
 const games = [GARDEN, HARBOUR].map((id, n) => ({
   id,
@@ -28,10 +40,13 @@ let asked: string[];
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-20T12:00:00.000Z') });
   asked = [];
+  aiur.broken = false;
+  forgetRefusals();
   vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
     const { pathname } = new URL(input instanceof Request ? input.url : String(input), location.origin);
     const path = pathname.replace('/api/v1', '');
-    asked.push(`${init?.method ?? 'GET'} ${path}`);
+    // The sign-in library checks the session on its own clock.
+    if (pathname !== '/auth/get-session') asked.push(`${init?.method ?? 'GET'} ${path}`);
     if (pathname === '/auth/get-session') return Response.json({ user: { id: 'owner' }, session: { id: 'session' } });
     if (typeof page === 'number' && ['/me/commands', '/me/tasks'].includes(path))
       return Response.json({ error: 'forbidden' }, { status: page });
@@ -54,6 +69,7 @@ afterEach(async () => {
   await vi.advanceTimersByTimeAsync(2_000);
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -100,16 +116,58 @@ const TODAY: Record<Case, Shown> = {
 };
 const cases = Object.keys(CASES) as Case[];
 
+/** With the switch on. A case that is not named shows the same as today. */
+const WITH_AIUR: Partial<Record<Case, Shown>> = {
+  'a repeated row': same('Gate', 'Sky'),
+  'two versions at once': same('Gate, changed'),
+  'a blocking decision before an older one': same('Gate', 'Sky'),
+};
+const switchOn = () => vi.stubEnv('VITE_AIUR_OPEN_DECISIONS', '1');
+
 it.each(cases)('shows today: %s', async (name) => {
   expect(await openMenu(CASES[name])).toEqual(TODAY[name]);
 });
 
-it('takes the rows of a game away when it is refused, and everything when all are', async () => {
-  expect(await openMenu(CASES['two games with one ticket number'])).toEqual(same('Gate', 'Pier'));
-  page = CASES['one game refused'];
-  await wait(31_000);
-  expect(shown()).toEqual(same('Gate', 'Sky'));
-  page = 403;
-  await wait(31_000);
-  expect(shown()).toEqual(same());
+it.each(cases)('shows with the switch on: %s', async (name) => {
+  switchOn();
+  expect(await openMenu(CASES[name])).toEqual(WITH_AIUR[name] ?? TODAY[name]);
+});
+
+it.each(cases)('shows the same as today when the package fails: %s', async (name) => {
+  switchOn();
+  aiur.broken = true;
+  expect(await openMenu(CASES[name])).toEqual(TODAY[name]);
+});
+
+it.each([
+  ['off', () => undefined],
+  ['on', switchOn],
+])(
+  'takes the rows of a game away when it is refused, and everything when all are, with the switch %s',
+  async (_, set) => {
+    set();
+    expect(await openMenu(CASES['two games with one ticket number'])).toEqual(same('Gate', 'Pier'));
+    page = CASES['one game refused'];
+    await wait(31_000);
+    expect(shown()).toEqual(same('Gate', 'Sky'));
+    page = 403;
+    await wait(31_000);
+    expect(shown()).toEqual(same());
+  },
+);
+
+it('sends exactly the requests of today with the switch on', async () => {
+  const requests = async () => {
+    await openMenu(CASES['several questions on one ticket']);
+    await wait(61_000);
+    return asked.splice(0).sort();
+  };
+  const today = await requests();
+  cleanup();
+  act(closeThread);
+  queryClient.clear();
+  await wait(2_000);
+  asked = [];
+  switchOn();
+  expect(await requests()).toEqual(today);
 });

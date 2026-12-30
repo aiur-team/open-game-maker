@@ -54,6 +54,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@aiur/attention-inbox':
+        specifier: file:vendor/aiur-attention-inbox
+        version: file:apps/web/vendor/aiur-attention-inbox
       '@aiur/conversation':
         specifier: file:vendor/aiur-conversation
         version: file:apps/web/vendor/aiur-conversation
@@ -1551,6 +1554,9 @@ packages:
 
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
+
+  '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox':
+    resolution: {directory: apps/web/vendor/aiur-attention-inbox, type: directory}
 
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation':
     resolution: {directory: apps/web/vendor/aiur-conversation, type: directory}
@@ -5367,6 +5373,8 @@ snapshots:
   '@acemir/cssom@0.9.32': {}
 
   '@adobe/css-tools@4.5.0': {}
+
+  '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox': {}
 
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation': {}
 
