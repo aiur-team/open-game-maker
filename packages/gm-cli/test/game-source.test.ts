@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -265,4 +265,17 @@ it('puts the packages of gm around a game of a shared repository, so that it ins
   expect(readFileSync(join(around, 'pnpm-workspace.yaml'), 'utf8')).toContain('games/*');
   expect(existsSync(join(around, 'tsconfig.base.json'))).toBe(true);
   expect(out.join('\n')).toMatch(/shares its repository[\s\S]*cd lantern\/games\/lantern[\s\S]*pnpm install/u);
+});
+
+it('sees an edit of the same size in the second the source was opened', async () => {
+  const { open } = await studio();
+  const { root, run, write } = await open('harbour');
+  const file = join(root, 'src/main.js');
+  const { mtime } = statSync(file);
+  write('src/main.js', 'two\n');
+  /* All that git compares before it reads a file is as it was; only the time of its index warns it. */
+  git(root, 'config', 'core.trustctime', 'false');
+  for (const path of [file, join(root, '.git/index')]) utimesSync(path, mtime, mtime);
+  await new Promise((done) => setTimeout(done, 1100));
+  expect((await run('change', 'submit', '--title', 'Two')).text).toMatch(/^handed in .* 1 file$/mu);
 });

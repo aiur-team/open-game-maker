@@ -1,4 +1,13 @@
-import { copyFileSync, existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { z } from 'zod';
@@ -92,7 +101,11 @@ export type Difference = { path: string; mode: string; sha: string; removed: boo
 /** What the files in the folder change in the source, committed or not. The agent's own index stays as it is. */
 export function differences(ctx: GmContext, copy: Copy): Difference[] {
   const index = join(copy.gitDir, 'ogm-index');
-  copyFileSync(join(copy.gitDir, 'index'), index);
+  const own = join(copy.gitDir, 'index');
+  copyFileSync(own, index);
+  /* Git reads a file again that is not older than its index. A newer copy would hide an edit made in that second. */
+  const written = Math.floor(statSync(own).mtimeMs / 1000);
+  utimesSync(index, written, written);
   const git = gitIn(ctx, copy.root, { GIT_INDEX_FILE: index });
   git.bytes(['add', '--all', '--', ':/']);
   const fields = git
