@@ -121,6 +121,11 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   `.input-checks/<build>` in the games folder: `inputs.json` and a picture of the moment it failed.
 - **When the host could not play it** (inconclusive), nothing opens and nothing counts as failed. The API tries again
   every quarter of an hour, four times, then writes a line for the operator and waits to be asked.
+- **Safari's engine on another computer:** a host without a graphics chip draws too slowly to play some games in it. With
+  `OGM_INPUT_CHECK_WEBKIT=ws://<private address>:<port>/<secret path>` in `api.env`, the two Safari parts use the browser
+  that `ops/webkit-server/serve.sh` serves there; the page and the judging stay on the API's host. Without the setting,
+  or when that computer is off or somebody plays on it, they use the host's own browser. The reason says which one it
+  was. A connection lost in the middle is no result. Uploaded builds always play on the host, cut off from any network.
 - **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
   stopped, whatever a later check said.
 - **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an
