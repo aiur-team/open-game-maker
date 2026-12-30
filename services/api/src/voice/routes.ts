@@ -23,6 +23,7 @@ import type { ApiBindings } from '../app/types.js';
 import type { AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
+import { requireNotStopped } from '../costs/stops.js';
 import { authorizedGameById } from '../games/authorize.js';
 import { findJobRow } from '../jobs/repo.js';
 import { registerVoiceTarget } from './briefing-push.js';
@@ -91,6 +92,7 @@ function isBugReportDictation(c: Context<ApiBindings>, target: VoiceTokenRequest
 
 async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) {
   const principal = requirePrincipal(c, ['user']);
+  requireNotStopped(c.get('deps').db, 'elevenlabs');
   const { target, executor_point, executor_resume } = await parseBody(c, VoiceTokenRequest);
   if (
     ((executor_point || executor_resume) && (coreDictation || target.kind !== 'executor' || !target.session_id)) ||

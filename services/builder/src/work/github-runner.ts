@@ -46,8 +46,8 @@ export type GitHubWorkRunnerDeps = {
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
   /** Only a workflow engine can supply a definition and attempts; GitHub's queue labels don't describe them (#2159). */
   workflow?: WorkRunner['workflow'];
-  /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
-  stopWorker?: (ref: WorkRef) => Promise<void>;
+  /** Stops the ticket's running worker, if it has one; it must not throw: a cancelled ticket is closed by then. */
+  stopWorker?: (ref: WorkRef) => Promise<boolean>;
   /** Tells the launcher a ticket was queued or got a message; it must not throw, because GitHub already has both. */
   wakeWorker?: () => Promise<void>;
   /** When the launcher first started this ticket's worker at or after `since`; GitHub's labels carry no such time. */
@@ -210,6 +210,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   return {
     ...(deps.history ? { history: deps.history } : {}),
     ...(deps.workflow ? { workflow: deps.workflow } : {}),
+    ...(deps.stopWorker ? { pause: deps.stopWorker } : {}),
     ...withHistory(deps, async (ref) => issueView((await getIssue(ref)).data)),
     file: (input) => fileOnce(deps, input),
     contains: createContains(deps.request),

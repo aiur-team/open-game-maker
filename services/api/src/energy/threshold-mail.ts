@@ -4,14 +4,8 @@ import type { EnergyResource } from '@ogm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { MailMessage } from '../auth/mail.js';
 
-// Mail each current platform admin once per resource/reset period. Unknown or stale readings cannot trigger a warning.
-export async function sendResourceThresholdMail(
-  db: Db,
-  mail: { send(message: MailMessage): Promise<unknown> },
-  resources: EnergyResource[],
-  maintainers: ReadonlySet<string> = new Set(),
-): Promise<void> {
-  const failures: unknown[] = [];
+/** Where admins get their alerts: everyone on the allow list as an admin, and the host's maintainers on it. */
+export function adminEmails(db: Db, maintainers: ReadonlySet<string> = new Set()): string[] {
   const admins = db
     .select({ email: schema.allowedUsers.email })
     .from(schema.allowedUsers)
@@ -21,6 +15,18 @@ export async function sendResourceThresholdMail(
   for (const { email } of allowed) {
     if (maintainers.has(email.toLowerCase()) && !admins.some((admin) => admin.email === email)) admins.push({ email });
   }
+  return admins.map(({ email }) => email);
+}
+
+// Mail each current platform admin once per resource/reset period. Unknown or stale readings cannot trigger a warning.
+export async function sendResourceThresholdMail(
+  db: Db,
+  mail: { send(message: MailMessage): Promise<unknown> },
+  resources: EnergyResource[],
+  maintainers: ReadonlySet<string> = new Set(),
+): Promise<void> {
+  const failures: unknown[] = [];
+  const admins = adminEmails(db, maintainers).map((email) => ({ email }));
   for (const resource of resources) {
     if (
       resource.resetsAt === null &&

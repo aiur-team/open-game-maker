@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
+import { isStopped } from '../costs/stops.js';
 import type { GameRow } from '../games/games.js';
 import { calmRetryId, hasCalmMiddle } from './backgrounds.js';
 import {
@@ -209,7 +210,8 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   };
   const baseHash = imageHash(input.base, kind);
   const logoHash = kind === 'background' ? imageHash(input.logo, 'logo') : undefined;
-  const configured = !!newGameLogoWorkspace;
+  const stopped = isStopped(deps.db, 'images');
+  const configured = !!newGameLogoWorkspace && !stopped;
   const request = deps.sqlite
     .transaction(() => {
       if (input.requestKey) {
@@ -244,16 +246,19 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             .get()?.value ?? 0)
         : 0;
       const enqueue = configured && countRecent < maxQueuedPerHour;
-      const reason: LogoFailureReason | undefined = !configured
+      const reason: LogoFailureReason | undefined = !newGameLogoWorkspace
         ? 'not_configured'
-        : !enqueue
-          ? 'hourly_limit'
-          : undefined;
+        : stopped
+          ? 'paused_by_admin'
+          : !enqueue
+            ? 'hourly_limit'
+            : undefined;
       const request: LogoResult = { ...writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), reason };
       return { request, enqueue };
     })
     .immediate();
-  if (!newGameLogoWorkspace || (!request.enqueue && !request.recover)) return settleLogoOptions(deps, request.request);
+  if (!newGameLogoWorkspace || stopped || (!request.enqueue && !request.recover))
+    return settleLogoOptions(deps, request.request);
   const id = request.request.id;
   let active = submissions.get(deps);
   if (!active) {
@@ -409,6 +414,7 @@ async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<L
 
 /** Kevin, 2026-12-20: "retry once if it fails": the busy background is edited to calm its middle. */
 async function retryBusyBackground(deps: AppDeps, workspace: string, request: LogoRequest, image: Buffer) {
+  if (isStopped(deps.db, 'images')) return undefined;
   const retry = { ...request, attempt: 1 };
   const claimed = deps.db
     .update(table)
