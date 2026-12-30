@@ -423,6 +423,74 @@
       "properties": {
         "kind": {
           "type": "string",
+          "const": "bring_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "waiting": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "drop_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
           "const": "lock_slot_assets"
         },
         "gameId": {

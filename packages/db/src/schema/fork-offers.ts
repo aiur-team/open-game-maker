@@ -38,6 +38,10 @@ export const forkOffers = sqliteTable(
     decidedAt: text('decided_at'),
     /** JSON: the copy's changes the offer doesn't carry, as they were when it was made; null before this was recorded. */
     leftOut: text('left_out'),
+    /** The commit that holds the offer; null when it only is a range of the copy's design changes (#4912). */
+    offeredCommit: text('offered_commit'),
+    /** Since when the original's repository has that commit; null while it stays with the copy. */
+    broughtAt: text('brought_at'),
   },
   (table) => [
     index('fork_offers_target_game_index').on(table.targetGameId, table.status),

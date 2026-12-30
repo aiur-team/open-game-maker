@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
 import { filesOf } from './files.js';
+import { offerDropper } from './offers.js';
 import { byRelease } from './released.js';
 import { pauses, reasonOf, TOO_LONG_MS, type CommitOptions } from './retry.js';
 import { versionCommitter } from './versions.js';
@@ -74,13 +75,18 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
         .run();
   }
 
-  return async function commitWaiting(): Promise<void> {
+  return async function commitWaiting(only?: string): Promise<void> {
     const waiting = db
       .select({ save: uncommittedSaves, game: games })
       .from(uncommittedSaves)
       .innerJoin(games, eq(games.id, uncommittedSaves.gameId))
       /* A game without a repository has nowhere to commit to. */
-      .where(and(isNotNull(games.githubRepo), isNotNull(games.githubPath)))
+      .where(
+        and(
+          ...[isNotNull(games.githubRepo), isNotNull(games.githubPath)],
+          only === undefined ? undefined : eq(games.id, only),
+        ),
+      )
       .all();
     for (const game of new Map(waiting.map((each) => [each.game.id, each.game])).values()) {
       const gameId = game.id;
@@ -109,7 +115,11 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
 export function startEditorCommits(deps: AppDeps): () => void {
   const { commitInternalUrl, commitServiceToken } = deps.config;
   const commit = new HttpCommitClient(commitInternalUrl, commitServiceToken);
-  const rounds = [editorCommitter(deps, { commit }), versionCommitter(deps, { commit })];
+  const rounds = [
+    editorCommitter(deps, { commit }),
+    versionCommitter(deps, { commit }),
+    offerDropper(deps, { commit }),
+  ];
   const failed = (error: unknown) => deps.log({ event: 'editor_commit_error', reason: (error as Error).message });
   let busy = false;
   const timer = setInterval(() => {

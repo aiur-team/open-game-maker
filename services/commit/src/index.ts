@@ -21,6 +21,7 @@ import { BoundaryChecker } from './boundary/checker.js';
 import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
 import { historyCopier } from './copy-history.js';
+import { offerCarrier } from './offer-carrier.js';
 import { GameRepositoryRecords } from './game-repository-record.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
@@ -91,6 +92,7 @@ async function main(): Promise<void> {
         dataDirectory: config.dataDirectory,
         token: (owner) => github.gitToken(owner),
       }),
+      offers: offerCarrier({ token: (owner) => github.gitToken(owner) }),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,
     },

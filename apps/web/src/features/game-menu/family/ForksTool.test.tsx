@@ -85,13 +85,14 @@ function setup(
   take?: Promise<Response>,
   decline?: Promise<Response>,
   version: OfferableVersion = { id: 'b1', name: 'main', fromRev: 1, blocked: null },
+  becomesPublic = false,
 ) {
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/forks')) return forkResponse(response);
     if (url.endsWith('/budget/estimate')) return Response.json(typeof quote === 'function' ? quote() : quote);
     if (url.endsWith('/take') && take) return take;
     if (url.endsWith('/decline') && decline) return decline;
-    if (url.endsWith('/offerable')) return Response.json({ versions: [version] });
+    if (url.endsWith('/offerable')) return Response.json({ versions: [version], becomesPublic });
     if (url.endsWith('/offers')) return Response.json({ ...data.offers[0], leftOut });
     return Response.json({});
   });
@@ -361,6 +362,17 @@ it('tells a copy’s maker before sending why it can’t be offered', async () =
   expect(screen.getByRole('status')).toHaveTextContent(
     'This copy has a new build, so its changes can’t be offered yet. Changes you make from now on can.',
   );
+});
+
+it('tells a copy’s maker before sending when everyone can read the original', async () => {
+  const said = 'Everyone can read the files of Castle, so also your change once it is taken.';
+  setup(copy, undefined, undefined, undefined, undefined, true);
+  await screen.findByRole('button', { name: /All my changes/ });
+  expect(screen.getByText(said)).toBeVisible();
+  cleanup();
+  setup(copy);
+  await screen.findByRole('button', { name: /All my changes/ });
+  expect(screen.queryByText(said)).toBeNull();
 });
 
 it('offers what was changed since the last build', async () => {

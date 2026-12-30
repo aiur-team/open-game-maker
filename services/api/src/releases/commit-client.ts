@@ -29,6 +29,8 @@ const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = {
   fold_design: 240_000,
   save_editor_files: 240_000,
   save_version: 240_000,
+  // Fetches both repositories.
+  bring_offer: 5 * 60_000,
   // A fork: brings the original's history into a new repository and checks every file there (#4714).
   create_game: 20 * 60_000,
   release: 20 * 60_000,

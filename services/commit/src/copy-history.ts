@@ -41,17 +41,19 @@ export function git(directory: string, token: string, args: string[]): Promise<s
   });
 }
 
+export type GitAccess = {
+  token(owner: string): Promise<string>;
+  url?: (place: Place) => string;
+  temporary?: () => string;
+};
+
 export const repositoryUrl = ({ owner, name }: Place) => `https://github.com/${owner}/${name}.git`;
 
 /**
  * Brings one commit and its whole history from a repository into another, as the App. The commits keep their ids, and
  * doing it again changes nothing.
  */
-export function historyCopier(options: {
-  token(owner: string): Promise<string>;
-  url?: (place: Place) => string;
-  temporary?: () => string;
-}): CopyHistory {
+export function historyCopier(options: GitAccess): CopyHistory {
   const url = options.url ?? repositoryUrl;
   return async (from, to) => {
     const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-fork-'));

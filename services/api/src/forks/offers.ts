@@ -17,6 +17,7 @@ import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
 import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
+import { commitOffer } from './offer-commit.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 
@@ -206,7 +207,8 @@ export async function offerChange(
     sourceBaseBuildId: baseBuild?.id ?? null,
   });
   const assetsChanged = await changedAssetChoices(deps.db, runtime, copy);
-
+  const offerId = stableId('offer', runtime.now());
+  const inGit = await commitOffer(deps, runtime, { offerId, copy, original, branch, fromRev, toRev });
   const row = deps.sqlite
     .transaction(() => {
       const current = getBranch(deps.sqlite, copy.id, branch.id);
@@ -242,6 +244,9 @@ export async function offerChange(
             eq(schema.forkOffers.sourceBuildId, sourceBuild.id),
             eq(schema.forkOffers.sourceGitSha, sourceBuild.gitSha),
             eq(schema.forkOffers.status, 'offered'),
+            inGit.offeredCommit === null
+              ? isNull(schema.forkOffers.offeredCommit)
+              : eq(schema.forkOffers.offeredCommit, inGit.offeredCommit),
           ),
         )
         .get();
@@ -252,7 +257,7 @@ export async function offerChange(
       }
       const now = runtime.now();
       const row: OfferRow = {
-        id: stableId('offer', now),
+        id: offerId,
         sourceGameId: copy.id,
         sourceBranchId: branch.id,
         fromRev,
@@ -270,6 +275,7 @@ export async function offerChange(
         createdAt: now.toISOString(),
         decidedAt: null,
         leftOut,
+        ...inGit,
       };
       deps.db.insert(schema.forkOffers).values(row).run();
       return row;

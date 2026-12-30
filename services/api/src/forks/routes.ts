@@ -72,8 +72,7 @@ const routes = new Hono<ApiBindings>()
     c.header('Cache-Control', 'no-store');
     const principal = requirePrincipal(c, ['user']);
     try {
-      const versions = await offerableVersions(c.get('deps'), c.req.param('gameId'), actorFromPrincipal(principal));
-      return c.json({ versions });
+      return c.json(await offerableVersions(c.get('deps'), c.req.param('gameId'), actorFromPrincipal(principal)));
     } catch (error) {
       return errorResponse(c, error);
     }

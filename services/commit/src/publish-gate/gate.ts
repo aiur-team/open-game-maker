@@ -68,6 +68,7 @@ const gatedKinds = [
   'lock_slot_assets',
   'save_editor_files',
   'save_version',
+  'bring_offer',
   'merge',
   'release',
   'restore_game',
@@ -184,7 +185,8 @@ export class RealBoundaryGate implements BoundaryGate {
         input.kind === 'update_asset_allowlist' ||
         input.kind === 'lock_slot_assets' ||
         input.kind === 'save_editor_files' ||
-        input.kind === 'save_version'
+        input.kind === 'save_version' ||
+        input.kind === 'bring_offer'
       ) {
         return await this.#evaluate(
           await buildInlineDiffInput({

@@ -3,19 +3,29 @@ import { useState } from 'react';
 
 import { GlassMenuItem } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
-import { api, ApiError } from '../../../lib/api/client';
+import { api, ApiError, refusal } from '../../../lib/api/client';
 import { blockedText, leftOutText, type ForkOffer, type OfferableVersion } from './forks-types';
+
+function offerErrorText(error: Error): string {
+  if (error instanceof ApiError && error.status === 422) return 'This uses assets the original’s players can’t have';
+  if (refusal(error, 'offer_saves_waiting'))
+    return 'Your last changes are still being saved. Try again in a few minutes.';
+  return 'Couldn’t offer this change';
+}
 
 /** A copy's versions with changes, each offered back to the original with a tap. It keeps what was sent while hidden. */
 export function OfferBack({
   gameId,
   original,
   versions,
+  becomesPublic,
 }: {
   gameId: string;
   /** The original's title; nothing shows without it. */
   original: string | undefined;
   versions: OfferableVersion[];
+  /** Everyone can read the original's files, and not this copy's. */
+  becomesPublic: boolean;
 }) {
   const offer = useMutation({
     mutationFn: ({ id: branchId, fromRev }: OfferableVersion) =>
@@ -57,6 +67,9 @@ export function OfferBack({
           ))}
         </div>
       ) : null}
+      {becomesPublic && versions.some(({ blocked }) => blocked === null) ? (
+        <p className="mf-note">Everyone can read the files of {original}, so also your change once it is taken.</p>
+      ) : null}
       {versions.map((version) => {
         const note = version.blocked
           ? blockedText(version.blocked, original)
@@ -67,13 +80,7 @@ export function OfferBack({
           </p>
         ) : null;
       })}
-      {offer.isError ? (
-        <p role="alert">
-          {offer.error instanceof ApiError && offer.error.status === 422
-            ? 'This uses assets the original’s players can’t have'
-            : 'Couldn’t offer this change'}
-        </p>
-      ) : null}
+      {offer.isError ? <p role="alert">{offerErrorText(offer.error)}</p> : null}
     </>
   );
 }

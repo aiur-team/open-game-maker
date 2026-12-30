@@ -16,6 +16,7 @@ const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
 const VersionRef = z.string().regex(/^branch\/[A-Za-z0-9_-]{1,64}$/u);
+const OfferRef = z.string().regex(/^offer\/[A-Za-z0-9_-]{1,64}$/u);
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
 const Slug = z
   .string()
@@ -121,6 +122,27 @@ export const CommitOp = z.discriminatedUnion('kind', [
       merged: z.array(Sha).max(50).optional(),
     })
     .strict(),
+  /*
+   * Keeps what a copy offers as a branch of the copy, and brings it with its history into the original's repository.
+   * Both need a repository of their own with a shared history. The original's `main` is never touched.
+   */
+  z
+    .object({
+      kind: z.literal('bring_offer'),
+      // The original.
+      gameId: Identifier,
+      copyId: Identifier,
+      offer: OfferRef,
+      // Where the offered version stands; without one it is what is in Main.
+      from: Sha.optional(),
+      // The design as it is offered.
+      design: z.string(),
+      // An offer of the same version that still waits: its commit is answered when it holds the same.
+      waiting: Sha.optional(),
+    })
+    .strict(),
+  // Takes an offer out of both repositories again.
+  z.object({ kind: z.literal('drop_offer'), gameId: Identifier, copyId: Identifier, offer: OfferRef }).strict(),
   /*
    * Adds library lock entries, and their CREDITS.md lines, for catalogue assets the editor picker set (#2341). The
    * service refuses any id the game's allowlist does not hold and any entry whose rights are not clean.
@@ -258,9 +280,12 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .optional(),
       // What the original of a copy had saved in its editor at the copied commit, named like in `save_editor_files`.
       saves: z.array(EditorSaveFile).optional(),
+      // Set for a `bring_offer` that stays with the copy until it is taken: everyone can read the original's repository.
+      stays: z.literal(true).optional(),
     })
     .strict(),
   // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
+  // `unrelated` says that a `bring_offer` was refused because the repositories share no history.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
   z
     .object({
@@ -268,6 +293,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       verdict: BoundaryVerdict,
       moved: MainMovedSchema.optional(),
       outside: z.literal(true).optional(),
+      unrelated: z.literal(true).optional(),
     })
     .strict(),
 ]);

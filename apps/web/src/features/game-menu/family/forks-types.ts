@@ -152,7 +152,7 @@ export type OfferableVersion = {
   id: string;
   name: string;
   fromRev: number;
-  blocked: 'new_build' | 'no_build' | 'unsupported' | null;
+  blocked: 'new_build' | 'no_build' | 'unsupported' | 'changed_outside' | null;
 };
 
 /** What stands in the way of an offer, and what its maker can do. */
@@ -161,6 +161,7 @@ export function blockedText(blocked: NonNullable<OfferableVersion['blocked']>, o
     new_build: 'This copy has a new build, so its changes can’t be offered yet. Changes you make from now on can.',
     no_build: 'This copy has no finished build. You can offer its changes once it has one.',
     unsupported: `${original} can’t take these changes yet. To show them to its owner, give them access to your copy.`,
+    changed_outside: 'This version was changed on GitHub. To offer it, make a new version from it first.',
   }[blocked];
 }
 

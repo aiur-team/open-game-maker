@@ -24,9 +24,13 @@ const outside: CommitResult = {
   },
 };
 
-const statusOf = (error: unknown) => (error instanceof GitHubRequestError ? error.status : undefined);
+export const statusOf = (error: unknown) => (error instanceof GitHubRequestError ? error.status : undefined);
 
-async function tipOf(request: GitHubRequest, repository: GameRepository, branch: string): Promise<string | undefined> {
+export async function tipOf(
+  request: GitHubRequest,
+  repository: GameRepository,
+  branch: string,
+): Promise<string | undefined> {
   try {
     const { data } = await request<{ object: { sha: string } }>('GET /repos/{owner}/{repo}/git/ref/{ref}', {
       ...{ owner: repository.owner, repo: repository.name },

@@ -71,7 +71,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
       update(version.id, { gitToldAt: time() });
   }
 
-  return async function commitVersions(): Promise<void> {
+  return async function commitVersions(only?: string): Promise<void> {
     const waiting = db
       .select({ version: getTableColumns(branches), letIn: games.unreleasedInGit })
       .from(branches)
@@ -80,6 +80,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
         and(
           ...[isNotNull(games.githubRepo), isNotNull(games.githubPath)],
           ...[ne(branches.name, 'main'), isNotNull(branches.forkParentBranchId), isNotNull(branches.latestBuildId)],
+          only === undefined ? undefined : eq(branches.id, only),
           gt(branches.headRev, branches.gitRev),
           /* In a repository that everyone can read a version stays in the studio: a release holds what is in Main. */
           or(eq(games.repoVisibility, 'private'), games.unreleasedInGit),
