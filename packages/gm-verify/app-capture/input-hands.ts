@@ -381,6 +381,11 @@ export class InputHand {
     return true;
   }
 
+  /** At a computer a game may take a name from the keys itself, where the keys of its buttons only type: Enter ends it. */
+  async enterName(): Promise<void> {
+    if (this.way === 'mouse' || this.way === 'keyboard') await this.page.keyboard.press('Enter', { delay: PRESS_MS });
+  }
+
   /** Presses that may close what one of play opened: a way back, the same control again, or a confirmation. */
   closers(opened: string): (() => Promise<boolean>)[] {
     const app = () => this.uncover();
