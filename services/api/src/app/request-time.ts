@@ -13,7 +13,9 @@ export function giveUploadsTime(server: Server, uploadMs = UPLOAD_TIME_MS, other
   server.requestTimeout = uploadMs;
   if (!otherMs) return;
   server.on('request', (request) => {
-    if (request.complete || isUpload(request)) return;
+    /* Only a body can still be on its way here. */
+    const { 'content-length': length, 'transfer-encoding': chunked } = request.headers;
+    if (!(Number(length) > 0 || chunked) || isUpload(request)) return;
     const timer = setTimeout(() => {
       /* What Node itself answers. */
       if (!request.complete) {

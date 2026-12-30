@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 
 import { UPLOAD_TIME_MS } from '@ogm/contracts';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { giveUploadsTime } from '../src/app/request-time.js';
 
@@ -47,4 +47,16 @@ it('gives an upload the time that gm waits, and keeps the limit of the rest', ()
   giveUploadsTime(server);
   expect([before, server.requestTimeout]).toEqual([300_000, UPLOAD_TIME_MS]);
   expect(UPLOAD_TIME_MS).toBe(15 * 60_000);
+});
+
+it('starts no timer for a request without a body', async () => {
+  const { server } = await slowServer(60_000, 45_678);
+  const timers = vi.spyOn(globalThis, 'setTimeout');
+  onTestFinished(() => timers.mockRestore());
+  const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const started = () => timers.mock.calls.filter(([, ms]) => ms === 45_678).length;
+  await (await fetch(address)).text();
+  expect(started()).toBe(0);
+  await (await fetch(address, { method: 'POST', body: 'x' })).text();
+  expect(started()).toBe(1);
 });
