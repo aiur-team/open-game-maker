@@ -119,12 +119,13 @@
 }
 /* The sheet is a GlassSheet; this places it at the bottom and lays out its content. */
 .glass-users .glass-users-sheet {
+  --users-sheet-bottom: max(10px, var(--safe-b), var(--executor-chat-clearance, 0px));
   top: auto;
   right: max(10px, var(--safe-r));
-  bottom: max(10px, var(--safe-b));
+  bottom: var(--users-sheet-bottom);
   left: max(10px, var(--safe-l));
   z-index: 7;
-  max-height: calc(100% - 20px - var(--safe-t) - var(--safe-b));
+  max-height: calc(100% - 10px - var(--safe-t) - var(--users-sheet-bottom));
   padding: 24px 16px 16px;
   align-items: center;
   gap: 16px;

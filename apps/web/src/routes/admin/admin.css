@@ -244,14 +244,15 @@ form.admin-card > .ogm-glass-button {
 }
 
 /* The dialogs (AdminCosts.dc.html `.ac-dlg`): a question in the middle, a sheet at the bottom, both in the middle of a
-   computer. */
+   computer. All of it stays above the chat bar, which no board draws. */
 .admin-dialog-scrim.ogm-glass-scrim {
   background: color-mix(in srgb, var(--ogm-ground-night) 66%, transparent);
 }
 .ogm-glass-sheet.admin-dialog {
-  inset: 50% 14px auto;
+  --admin-dialog-bar: var(--executor-chat-clearance, 0px);
+  inset: calc(50% - var(--admin-dialog-bar) / 2) 14px auto;
   gap: 16px;
-  max-height: calc(100% - 28px);
+  max-height: calc(100% - 28px - var(--admin-dialog-bar));
   padding: 20px;
   translate: 0 -50%;
 }
@@ -279,12 +280,21 @@ form.admin-card > .ogm-glass-button {
   white-space: nowrap;
 }
 .ogm-glass-sheet.admin-dialog.admin-sheet {
-  inset: auto 10px max(10px, var(--safe-b));
+  inset: auto 10px max(10px, var(--safe-b), var(--admin-dialog-bar));
   translate: none;
+}
+/* Sideways its content scrolls, and the rim would scroll with it. */
+@media (height <= 500px) {
+  .ogm-glass-sheet.admin-dialog {
+    border: 1px solid var(--ogm-ink-rule);
+  }
+  .ogm-glass-sheet.admin-dialog::before {
+    content: none;
+  }
 }
 @media (width >= 1280px) and (height > 600px) {
   .ogm-glass-sheet.admin-dialog:is(*, .admin-sheet) {
-    inset: 50% auto auto 50%;
+    inset: calc(50% - var(--admin-dialog-bar) / 2) auto auto 50%;
     width: 500px;
     padding: 26px;
     translate: -50% -50%;
