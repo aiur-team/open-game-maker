@@ -272,6 +272,39 @@ it('mutes the old percent of a task in the build order', async () => {
   expect(card.querySelector('.ogm-work-card-percent')).toHaveAttribute('data-tone', 'wait');
 });
 
+// Activity.dc.html, `look`: a gradient keeps clear of the ticket's bar also on a card that shows none, but for a queued
+// card in the computer's waves.
+it.each([
+  ['running', 'running', true, 'work', null],
+  ['running', 'human-review', true, 'you', null],
+  ['done', undefined, true, null, null],
+  ['queued', undefined, true, 'work', null],
+  ['queued', undefined, false, 'work', 'work'],
+])(
+  'keeps the gradients of a %s (%s) ticket clear of its bar, desktop=%s',
+  async (status, state, desktop, path, wave) => {
+    vi.mocked(api)
+      .mockResolvedValueOnce(listed)
+      .mockResolvedValueOnce({ ...plan(status), critical_path: { status: 'known', tickets: ['62'] } });
+    const media = new Map([['game:62', { worker: { state, percent: 40 } }]]) as never;
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BuildOrder
+          gameId="game"
+          creatorId="owner"
+          presentation="activity"
+          activityMedia={media}
+          activityDesktop={desktop}
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findAllByRole('button', { name: /First playable/ });
+    const bar = (card: string) => container.querySelector(`${card} .ogm-work-card-media`)!.getAttribute('data-bar');
+    expect(bar('.ogm-work-card-build-order-path')).toBe(path);
+    expect(bar('.ogm-work-card-build-order-wave')).toBe(wave);
+  },
+);
+
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
   let builds: object = { features: [], source: 'off' };

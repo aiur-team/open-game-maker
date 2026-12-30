@@ -747,8 +747,7 @@
           "design": ".panel .acts .orb",
           "live": ".games-settings"
         }
-      },
-      "known": ["844x390 tags"]
+      }
     },
     "sign-in": {
       "source": "docs/design/ux-canvas/project/SignIn.dc.html",
@@ -6209,7 +6208,7 @@
           "live": "[data-build-ticket='51'] .ogm-work-card"
         }
       },
-      "known": ["390x844 frame", "390x844 menu", "390x844 path"]
+      "known": ["390x844 frame", "390x844 menu"]
     },
     "activity-build-order-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityBuildOrderDesktop.dc.html",
@@ -6285,8 +6284,7 @@
           "design": ".bo-map > a:nth-of-type(7)",
           "live": "[data-build-ticket='51'] .ogm-work-card"
         }
-      },
-      "known": ["1440x900 frame", "1440x900 hero-base-bodies", "1440x900 dusk-and-torch"]
+      }
     },
     "activity-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityListDesktop.dc.html",
@@ -6354,8 +6352,7 @@
           "design": ".v-list > a:nth-of-type(8)",
           "live": ".activity-table tbody:nth-of-type(3) tr:nth-of-type(2)"
         }
-      },
-      "known": ["1440x900 merchant-stall"]
+      }
     },
     "versions-release": {
       "source": "docs/design/ux-canvas/project/VersionsRelease.dc.html",
