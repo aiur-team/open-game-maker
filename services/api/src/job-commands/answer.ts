@@ -4,13 +4,27 @@ import type { CommandReview, DesignDecision } from '@ogm/contracts';
 import type { ChatJob } from '../app/registry.js';
 import type { AppDeps } from '../app/types.js';
 import { getChatRuntime } from '../build-chat/routes.js';
-import { getChatRow, parseCommand, updateCommand, type ChatRow, type StoredCommand } from '../build-chat/store.js';
+import {
+  getChatRow,
+  parseCommand,
+  pickedNothing,
+  standingOption,
+  updateCommand,
+  type ChatRow,
+  type StoredCommand,
+} from '../build-chat/store.js';
 import { notifyExecutor } from '../design-decisions/notify.js';
 import { isDesignJob, latestForCommand, tryRecordDesignDecision } from '../design-decisions/store.js';
-import { reviewDecisionFields, reviewProblem } from '../reviews/review-answer.js';
+import {
+  likedNothing,
+  nothingPickedText,
+  reviewDecisionFields,
+  reviewMessage,
+  reviewProblem,
+} from '../reviews/review-answer.js';
 import { jobTitle, tryRecordReview } from '../reviews/store.js';
 import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
-import { correctAnswer, linkedFor } from './correction.js';
+import { correctAnswer, correctionPatch, linkedFor } from './correction.js';
 import { commandRuntime } from './runtime.js';
 import { withJobRoundDelivery } from './round-delivery.js';
 
@@ -23,15 +37,16 @@ export type AnswerOutcome =
   | { kind: 'invalid_option' }
   | { kind: 'review_invalid'; reason: string }
   | { kind: 'client_unavailable' }
-  | { kind: 'answered'; decisionId: string; optionId: string }
-  | { kind: 'superseded'; decisionId: string; optionId: string; supersedes: string | null }
+  | { kind: 'answered'; decisionId: string; optionId?: string }
+  | { kind: 'superseded'; decisionId: string; optionId?: string; supersedes: string | null }
   | { kind: 'conflict'; status: 'open' | 'answered' };
 
 export type AnswerInput = {
   deps: AppDeps;
   job: ChatJob;
   row: ChatRow;
-  optionId: string;
+  // Absent, or ignored, when the review likes nothing: then no option was picked (#4850).
+  optionId?: string;
   expectedVersion?: number;
   source: AnswerSource;
   // A review deck's like/dislike map, when the Command's options carry media. Validated against the Command before
@@ -58,13 +73,13 @@ function winnerPatch(decision: Decision, row: ChatRow, command: StoredCommand) {
 
 function rationale(
   source: AnswerSource,
-  label: string,
+  label: string | undefined,
   review?: string,
   channel: AnswerInput['channel'] = 'chat',
 ): string {
   if (source === 'default') return `Provisional default after the answer window passed without a reply: '${label}'`;
   if (source === 'skip') return `Creator skipped the question and took the recommendation '${label}'`;
-  const chose = `Creator chose '${label}' ${channel === 'voice' ? 'in two-way voice' : 'in the build chat'}`;
+  const chose = `Creator ${label === undefined ? 'picked none of the options' : `chose '${label}'`} ${channel === 'voice' ? 'in two-way voice' : 'in the build chat'}`;
   return review === undefined ? chose : `${chose}. ${review}`;
 }
 
@@ -75,14 +90,22 @@ async function writeInbox(
   row: ChatRow,
   optionId: string | undefined,
   status: 'answered' | 'moot' = 'answered',
+  answer?: string,
 ) {
   await commandRuntime(deps).inbox.write(job.jobId, {
     command_id: command.command_id ?? row.id,
     decision_id: command.decision_id,
     ...(optionId === undefined ? {} : { option_id: optionId }),
+    ...(answer === undefined ? {} : { answer }),
     status,
     at: new Date().toISOString(),
   });
+}
+
+// aiur's answer: the option with a review's map beside it, or the map alone when nothing was picked.
+function answerOf(option: string | undefined, response: string | undefined) {
+  if (option === undefined) return { response: response! };
+  return response === undefined ? { option } : { option, response };
 }
 
 // Records the design decision behind an answered Command and, when the answer changes an earlier decision or stands
@@ -92,7 +115,7 @@ async function writeInbox(
 async function recordAnswer(
   input: AnswerInput,
   command: StoredCommand,
-  optionId: string,
+  optionId: string | undefined,
   previous: DesignDecision | null,
   late: boolean,
 ): Promise<void> {
@@ -109,7 +132,7 @@ async function recordAnswer(
       question: command.question,
       options: command.options.map(({ id, label }) => ({ id, label })),
       recommended: command.recommend ?? null,
-      chosen: optionId,
+      chosen: optionId ?? null,
       origin: input.source === 'default' ? 'default' : 'player',
       skipped: input.source === 'skip',
     },
@@ -127,11 +150,13 @@ async function recordAnswer(
     });
     return;
   }
-  if (late) await notifyExecutor(deps, job.aiur?.daemonSlug, job.gameId, { kind: 'superseded', decision, previous });
+  if (!late) return;
+  const said = likedNothing(input.review) ? reviewMessage(command.options, input.review) : undefined;
+  await notifyExecutor(deps, job.aiur?.daemonSlug, job.gameId, { kind: 'superseded', decision, previous, said });
 }
 
 // Retain review reasons in the game's feedback ledger without undoing an accepted answer.
-function recordReviewOf(input: AnswerInput, command: StoredCommand, optionId: string): void {
+function recordReviewOf(input: AnswerInput, command: StoredCommand, optionId: string | undefined): void {
   const { review } = input;
   if (review === undefined) return;
   const { deps, job } = input;
@@ -175,7 +200,9 @@ export async function answerCommand(input: AnswerInput): Promise<AnswerOutcome> 
   await previous;
   try {
     const row = getChatRow(input.deps.sqlite, key);
-    return row ? await withJobRoundDelivery({ ...input, row }, answerCommandLocked) : { kind: 'not_linked' };
+    // Older apps send the recommended option beside a review that liked nothing. No like means no option, here and below.
+    const optionId = likedNothing(input.review) ? undefined : input.optionId;
+    return row ? await withJobRoundDelivery({ ...input, row, optionId }, answerCommandLocked) : { kind: 'not_linked' };
   } finally {
     release();
     if (answerLocks.get(key) === current) answerLocks.delete(key);
@@ -194,8 +221,8 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     return { kind: 'conflict', status: command.status === 'open' ? 'open' : 'answered' };
   }
   const option = command.options.find(({ id }) => id === optionId);
-  if (!option) return { kind: 'invalid_option' };
   const review = input.review;
+  if (!option && !likedNothing(review)) return { kind: 'invalid_option' };
   if (review !== undefined) {
     const problem = reviewProblem(command.options, review);
     if (problem !== null) return { kind: 'review_invalid', reason: problem };
@@ -207,20 +234,17 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   if (command.status === 'answered') {
     // The same answer again — a double click or a retry — is the answer already standing, not a conflict. A corrected
     // answer stands in place of aiur's.
-    const standing = draft ? command.option_id : (command.corrected_option_id ?? command.option_id);
-    if (standing === optionId) return { kind: 'answered', decisionId: command.decision_id, optionId };
-    if (draft || command.option_id === undefined) return { kind: 'conflict', status: 'answered' };
+    const standing = standingOption(command);
+    if (standing === optionId && (optionId !== undefined || pickedNothing(command)))
+      return { kind: 'answered', decisionId: command.decision_id, optionId };
+    if (draft || (standing === undefined && !pickedNothing(command))) return { kind: 'conflict', status: 'answered' };
     if (!design) {
-      if (!(await correctAnswer(deps, job, row, command, optionId))) return { kind: 'client_unavailable' };
+      if (!(await correctAnswer(deps, job, row, command, optionId, review))) return { kind: 'client_unavailable' };
       recordReviewOf(input, command, optionId);
       return { kind: 'superseded', decisionId: command.decision_id, optionId, supersedes: null };
     }
     await recordAnswer(input, command, optionId, previous, true);
-    updateCommand(deps.sqlite, row.id, {
-      corrected_option_id: optionId,
-      corrections: (command.corrections ?? 0) + 1,
-      answer_origin: 'player',
-    });
+    updateCommand(deps.sqlite, row.id, correctionPatch(command, optionId, review));
     getChatRuntime(deps).hub.publish(job.jobId);
     recordReviewOf(input, command, optionId);
     const latest = latestForCommand(deps.db, job.gameId, command.command_id ?? row.id);
@@ -248,8 +272,8 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
         principal: input.creatorId,
         expected_version: command.version,
         idempotency_key: `ogm:${input.source}:${commandId}:${command.version}`,
-        rationale: rationale(input.source, option.label, fields?.rationale, input.channel),
-        ...(fields ? { response: fields.response } : { option: optionId }),
+        rationale: rationale(input.source, option?.label, fields?.rationale, input.channel),
+        ...(fields ? { response: fields.response } : { option: optionId! }),
       });
       decided = await client.decision(command.decision_id);
       const winner = winnerPatch(decided, row, command);
@@ -258,7 +282,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       const visibleChoiceChanged =
         input.expectedVersion !== undefined &&
         (decided.question !== command.question ||
-          decided.options.find(({ id }) => id === optionId)?.label !== option.label);
+          decided.options.find(({ id }) => id === optionId)?.label !== option?.label);
       // The scoped API can return HTTP 200 for stale, withdrawn or already answered commands.
       // A plain choice must match the stored answer. Custom reviews carry their choice in the review payload.
       if (
@@ -274,10 +298,10 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       }
     } else {
       decided = await client.decide(command.decision_id, {
-        option: optionId,
+        ...answerOf(optionId, fields?.response),
         expected_version: command.version,
         idempotency_key: `ogm:${input.source}:${commandId}:${command.version}`,
-        rationale: rationale(input.source, option.label, fields?.rationale, input.channel),
+        rationale: rationale(input.source, option?.label, fields?.rationale, input.channel),
         // aiur's "alternatives considered" are the likes left over once the answer's card is taken out; the whole map
         // travels in `response`, so nothing is lost when there are none.
         ...(fields === undefined
@@ -286,7 +310,6 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
               ...(fields.alternatives_considered === undefined
                 ? {}
                 : { alternatives_considered: fields.alternatives_considered }),
-              response: fields.response,
             }),
       });
     }
@@ -308,7 +331,8 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       ...(draft ? { answer_version: command.version } : {}),
       ...(review === undefined ? {} : { review }),
     };
-    await writeInbox(deps, job, command, row, optionId);
+    const words = likedNothing(review) ? nothingPickedText(command.options, review) : undefined;
+    await writeInbox(deps, job, command, row, optionId, 'answered', words);
     updateCommand(deps.sqlite, row.id, patch);
     getChatRuntime(deps).hub.publish(job.jobId);
     await recordAnswer(input, command, optionId, previous, false);
@@ -331,11 +355,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     const winnerOption = patch.option_id;
     if (design && input.source !== 'default' && winnerOption !== undefined && winnerOption !== optionId) {
       await recordAnswer(input, { ...command, status: 'answered', option_id: winnerOption }, optionId, previous, true);
-      updateCommand(deps.sqlite, row.id, {
-        corrected_option_id: optionId,
-        corrections: (command.corrections ?? 0) + 1,
-        answer_origin: 'player',
-      });
+      updateCommand(deps.sqlite, row.id, correctionPatch(command, optionId, review));
       getChatRuntime(deps).hub.publish(job.jobId);
       recordReviewOf(input, command, optionId);
       const latest = latestForCommand(deps.db, job.gameId, commandId);

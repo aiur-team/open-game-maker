@@ -11,6 +11,8 @@ export type CommandInboxRecord = {
   command_id: string;
   decision_id: string;
   option_id?: string;
+  // What the creator said when no option was picked, so a waiting worker does not read a missing option as no answer.
+  answer?: string;
   status: 'answered' | 'moot';
   at: string;
 };

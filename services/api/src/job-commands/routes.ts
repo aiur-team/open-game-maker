@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 
-import { CommandAnswerBody } from '@ogm/contracts';
+import { JobCommandAnswerBody } from '@ogm/contracts';
 
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
@@ -19,7 +19,7 @@ import { requireCommandOwner } from '../commands/owner.js';
 
 export const prefix = '/api/v1/jobs';
 // A plain answer is `{ option_id }`; a review deck's answer also carries the whole like/dislike map (A3).
-const AnswerBody = CommandAnswerBody;
+const AnswerBody = JobCommandAnswerBody;
 
 export function setup(deps: AppDeps): void {
   const runtime = setupCommandRuntime(deps);
