@@ -9,6 +9,8 @@ import { clearEditTransition, readEditTransition } from '../games/edit-transitio
 import { versionsRoutes } from './versions/route';
 import { GameAccountLoading } from './GameLoading';
 import { GameScreen } from './lazy-game-screen';
+/* After the game screen: this order is the order of their styles. */
+import { useEditorAhead } from '../../features/editor/lazy-editor';
 
 const AllowlistScreen = lazyScreen(() => import('./allowlist/AllowlistScreen'), 'AllowlistScreen');
 const AssetScopeSheet = lazyScreen(() => import('./asset-scope/AssetScopeSheet'), 'AssetScopeSheet');
@@ -35,6 +37,8 @@ function GameEntryForLocation() {
     origin?.pathname === '/all' &&
     listSearch !== undefined &&
     !!snapshot;
+  // Alongside the game screen's own script, not after it.
+  useEditorAhead(new URLSearchParams(location.search).get('mode') === 'edit');
   const [holding, setHolding] = useState(fromList);
   const activeHolding = holding && fromList;
   const lease = useRef(0);

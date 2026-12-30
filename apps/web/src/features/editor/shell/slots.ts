@@ -1,11 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 
-import {
-  editorSubcategories,
-  type ControlDecl,
-  type EditorCategory,
-  type EditorSubcategory,
-} from '@ogm/contracts/browser';
+import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
 import type { EditorThing } from './context';
 
@@ -68,34 +63,3 @@ export function collectSlots(modules: Record<string, SlotModule>): Filled {
 export const editorSlots = collectSlots(
   import.meta.glob(['../slots/*.tsx', '!../slots/*.test.tsx'], { eager: true }) as Record<string, SlotModule>,
 );
-
-/** The slot that draws a chip: its kind, except that a list of music or effects slots is `sound`. */
-export function panelSlot(
-  subcategory: Exclude<EditorSubcategory, { kind: 'group' }>,
-  controls: readonly ControlDecl[],
-): 'assets' | 'scenes' | 'test' | 'controls' | 'sound' | 'look' {
-  if (subcategory.kind !== 'controls') return subcategory.kind;
-  const picksSound = ({ widget }: ControlDecl) =>
-    widget.kind === 'asset' && (widget.assetKind === 'music' || widget.assetKind === 'sfx');
-  return controls.some((control) => subcategory.controls.includes(control.id) && picksSound(control))
-    ? 'sound'
-    : 'controls';
-}
-
-/**
- * The places these categories use that no module fills yet. A stand-in there is for building the other places, so a game
- * opens in this shell only when there are none (`usesEditorShell`).
- */
-export function unfilledSlots(
-  categories: readonly EditorCategory[],
-  controls: readonly ControlDecl[],
-  slots: Partial<EditorSlots> = editorSlots,
-): (keyof EditorSlots)[] {
-  const used = new Set<keyof EditorSlots>();
-  for (const category of categories) {
-    if (category.canvas) used.add('tools').add('properties');
-    if (category.settings) used.add('settings');
-    for (const subcategory of editorSubcategories(category)) used.add(panelSlot(subcategory, controls));
-  }
-  return [...used].filter((slot) => !slots[slot]);
-}

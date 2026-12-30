@@ -5,7 +5,8 @@ import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 import { showsTests } from '../test-values';
 import { useEditorShell, type EditorCrumb, type EditorShell } from './context';
 import { GridSettings } from './GridSettings';
-import { panelSlot, type EditorPanelProps, type EditorSlots } from './slots';
+import type { EditorPanelProps, EditorSlots } from './slots';
+import { panelSlot } from './uses-shell';
 import { standIns } from './stand-ins';
 
 /** What the open chip shows, or the gear: the open scene's settings, else the category's. */

@@ -6,6 +6,7 @@ import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixtur
 import { useEditorShell } from '../../features/editor/shell/context';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
+import { filledPlaces } from '../../features/editor/shell/uses-shell';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
 
 const today = { ...editorSlots };
@@ -14,8 +15,10 @@ const every = { tools: Module, assets: Module, test: Module, controls: Module, s
 
 /** Whatever modules exist by now, these tests decide which places are filled. */
 function fill(slots: Partial<typeof editorSlots>) {
-  for (const slot of Object.keys(editorSlots)) delete editorSlots[slot as keyof typeof editorSlots];
-  Object.assign(editorSlots, slots);
+  for (const places of [editorSlots, filledPlaces] as Partial<typeof editorSlots>[]) {
+    for (const slot of Object.keys(places)) delete places[slot as keyof typeof places];
+    Object.assign(places, slots);
+  }
 }
 afterEach(() => fill(today));
 
