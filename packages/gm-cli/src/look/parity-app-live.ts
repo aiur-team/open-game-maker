@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import {
   annotateParts,
   designParts,
@@ -8,6 +7,7 @@ import {
   unsupportedFonts,
   unsupportedGoogleFonts,
 } from './parity-design.js';
+import { checkAppImage } from './parity-app-images.js';
 import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';
 import { appMocks, arriveAt, fixtureFrame, fixtureHead, fixtureLocale, openTab } from './parity-app-fixtures.js';
@@ -106,23 +106,8 @@ export async function captureApp(
     page.on('response', (response) => {
       if (response.status() >= 400)
         errors.add(`app resource returned HTTP ${response.status()}: ${new URL(response.url()).pathname}`);
-      if (response.ok() && response.request().resourceType() === 'image') {
-        const pathname = new URL(response.url()).pathname;
-        pending.push(
-          response
-            .body()
-            .then(async (body) => {
-              try {
-                await sharp(body, { limitInputPixels: 16_777_216 }).raw().toBuffer();
-              } catch {
-                errors.add(`app image failed to decode: ${pathname}`);
-              }
-            })
-            .catch(() => {
-              errors.add(`could not read app image: ${pathname}`);
-            }),
-        );
-      }
+      if (response.ok() && response.request().resourceType() === 'image')
+        pending.push(checkAppImage(page, response, errors));
     });
     await context.clock.setFixedTime(time); // Keep timers and animation frames running for React's scheduler.
     try {
