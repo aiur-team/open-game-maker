@@ -94,7 +94,7 @@ async function installApp(page: Page) {
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-/** Opens the assets from the grid on screen, looks at the scope, and leaves both pages with Back. */
+/** Opens the assets from the grid on screen, looks at the scope, and leaves the sheet and the page with Back. */
 async function visitAssets(page: Page, shot: (name: string) => Promise<void>) {
   await button(page, 'Assets').click();
   await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
@@ -102,8 +102,10 @@ async function visitAssets(page: Page, shot: (name: string) => Promise<void>) {
   await expect(page.getByText('Knight').first()).toBeVisible();
   await shot('assets');
   await button(page, 'Asset scope').click();
-  await expect(button(page, 'Save asset scope')).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'Allowed assets' });
+  await expect(sheet).toBeVisible();
   await button(page, 'Back').click();
+  await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   await button(page, 'Back').click();
 }
