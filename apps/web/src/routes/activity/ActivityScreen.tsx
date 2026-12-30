@@ -60,7 +60,9 @@ export function ActivityScreen() {
     });
   };
   const scopeReady = !jobs.isLoading && !(admin && allGames.isLoading);
-  const effectiveScope = scope !== 'all' && scopeReady && !games.some((game) => game.id === scope) ? 'all' : scope;
+  const isScopeGone = scope !== 'all' && scopeReady && !games.some((game) => game.id === scope);
+  const isRefused = isScopeGone && jobs.data !== undefined && !jobs.isError && !allGames.isError;
+  const effectiveScope = isScopeGone ? 'all' : scope;
   const scopedGames = effectiveScope === 'all' ? games : games.filter((game) => game.id === effectiveScope);
   const scopedGameId = scopedGames.length === 1 ? scopedGames[0]?.id : undefined;
   const desktop = useActivityDesktop();
@@ -328,7 +330,12 @@ export function ActivityScreen() {
               openTicket={openTicket}
             />
           ) : view === 'build' ? (
-            scopedGameId ? (
+            isRefused ? (
+              <GlassEmptyState
+                message="You don’t have access to this game."
+                icon={<Icon name="activityBuildOrder" />}
+              />
+            ) : scopedGameId ? (
               <BuildOrder
                 key={scopedGameId}
                 gameId={scopedGameId}
