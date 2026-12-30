@@ -112,6 +112,18 @@ describe('a game that never says whether it is in play (#4945)', () => {
     expect(frame.pause).not.toHaveBeenCalled();
   });
 
+  it('leaves a game that says it is in play its pause menu after switching apps', () => {
+    const { frame, controller } = fakeFrame({ inPlay: true });
+    const hold = { current: false };
+    renderHook(() => useEarlyAwayHold(true, 'game', hold, vi.fn(), undefined, controller, true));
+    const { openMenu } = mount({ frame: controller });
+    act(() => setVisibility('hidden'));
+    act(() => setVisibility('visible'));
+    expect(frame.pause).toHaveBeenCalled();
+    expect(openMenu).toHaveBeenCalled();
+    expect(frame.resume).not.toHaveBeenCalled();
+  });
+
   it('in a room, still pauses by the room rules', () => {
     const { controller } = fakeFrame({});
     const requestRoomPause = vi.fn();
