@@ -33,6 +33,8 @@ type OpenMap = {
   /** The scene as it would be with the pieces in the creator's hand, and those. */
   held?: { doc: SceneDoc; refs: readonly TileRef[] };
   tools?: MapTools;
+  /** What the bars covered when the scene opened, on this shape of screen. */
+  opening?: { of: string; inset: Inset };
   /** The view as it was before a play from a cell, for the same map on the same space. */
   back?: { fit: string; view: View };
   /** The card in the creator's hand. */
