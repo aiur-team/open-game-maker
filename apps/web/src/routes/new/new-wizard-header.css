@@ -126,7 +126,7 @@
     padding-bottom: 0;
   }
   .new-game-screen[data-step='sound'] .new-game-head.new-canvas-head {
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: 44px fit-content(100%);
     grid-template-rows: 22px 8px;
     /* Center the title and dots within the 44px Back orb below the top inset. */
     min-height: 56px;
@@ -141,6 +141,11 @@
     justify-self: start;
     line-height: 1;
     transform: none;
+  }
+  /* The board centres the dots under the title. */
+  .new-game-screen[data-step='sound'] .new-game-head > .new-dots {
+    justify-self: stretch;
+    justify-content: center;
   }
   .new-game-screen[data-step='sound'] .new-sound-browser:not([hidden]) {
     gap: 6px;

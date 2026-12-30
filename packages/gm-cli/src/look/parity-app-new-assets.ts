@@ -12,23 +12,31 @@ const asset = (id: string, title: string, kind: string, pack: string, picture: s
 });
 type Asset = ReturnType<typeof asset>;
 
-/** ABNewGame.dc.html: the packs of the chosen look. */
-const pack = (label: string, count: number, packs: number, pictures: string[]) => {
+/** ABNewGame.dc.html: the packs of the chosen look, each with the name and pack of its starting pick. */
+const pack = (label: string, count: number, packs: number, first: [string, string], pictures: string[]) => {
   const id = label.toLowerCase().replaceAll(' ', '-');
   return {
     ...{ id, label, count, packs },
-    samples: pictures.map((picture, at) => asset(`${id}-${at}`, label, 'sprite', label, picture)),
+    samples: pictures.map((picture, at) =>
+      asset(`${id}-${at}`, at ? label : first[0], 'sprite', at ? label : first[1], picture),
+    ),
   };
 };
 const PACKS = [
-  pack('SSI (SmallScaleInt)', 21, 6, ['d5643adb720286764f0cf965c93dcf50']),
-  pack('Kenney Tiny Dungeon', 7, 1, [
-    'ea425f4668d97202edb148ea0e706141',
-    '5efdca6a4f71c7235f89eb6fa1acfc34',
-    '0b64ee018d92ea1974e1ea139849fb9b',
-    '09e593dd162142b161029f1864a15acb',
-  ]),
-  pack('chierit Bosses', 1, 1, ['809544ab3918ea74706c715480763b72']),
+  pack('SSI (SmallScaleInt)', 21, 6, ['Knight', 'SSI 2D HD Character Knight'], ['d5643adb720286764f0cf965c93dcf50']),
+  pack(
+    'Kenney Tiny Dungeon',
+    7,
+    1,
+    ['Wizard', 'Kenney Tiny Dungeon'],
+    [
+      'ea425f4668d97202edb148ea0e706141',
+      '5efdca6a4f71c7235f89eb6fa1acfc34',
+      '0b64ee018d92ea1974e1ea139849fb9b',
+      '09e593dd162142b161029f1864a15acb',
+    ],
+  ),
+  pack('chierit Bosses', 1, 1, ['Minotaur', 'chierit Boss Minotaur'], ['809544ab3918ea74706c715480763b72']),
 ];
 /** The board shows SSI by its cover, which the app takes from the showcase of the isometric look. */
 const COVER = '/api/catalog/style-sets/ssi/cover.png';
