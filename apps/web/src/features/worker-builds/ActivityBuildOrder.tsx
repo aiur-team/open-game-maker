@@ -29,7 +29,7 @@ const BUILD_STATUS: Record<string, { tone: 'work' | 'you' | 'done' | 'fail' | 'w
   'ci-wait': { tone: 'wait', label: 'Waiting for checks' },
   error: { tone: 'fail', label: 'Stopped' },
   done: { tone: 'done', label: 'Done' },
-  closed: { tone: 'done', label: 'Done' },
+  closed: { tone: 'wait', label: 'Closed' },
   running: { tone: 'work', label: 'Working' },
   failed: { tone: 'fail', label: 'Failed' },
   not_planned: { tone: 'wait', label: 'Not planned' },
