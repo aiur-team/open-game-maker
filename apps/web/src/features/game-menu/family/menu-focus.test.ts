@@ -79,3 +79,26 @@ it('keeps Tab inside an open menu, also when no control has the keyboard', () =>
   menu.remove();
   game.remove();
 });
+
+it('stops on a slider going up and down, and leaves its left and right to the slider', () => {
+  const panel = document.createElement('div');
+  // One button only: jsdom lists every button before every input, whatever the document order.
+  panel.innerHTML = '<button>Sound</button><input type="range" aria-label="Music" value="50">';
+  document.body.append(panel);
+  panel.addEventListener('keydown', moveMenuFocus);
+  const sound = panel.querySelector('button');
+  const music = panel.querySelector('input')!;
+  sound!.focus();
+  fireEvent.keyDown(sound!, { key: 'ArrowDown' });
+  expect(music).toHaveFocus();
+  const outside: string[] = [];
+  const hear = (event: KeyboardEvent) => outside.push(event.key);
+  document.addEventListener('keydown', hear);
+  fireEvent.keyDown(music, { key: 'ArrowLeft' });
+  expect(music).toHaveFocus();
+  expect(outside).toEqual(['ArrowLeft']);
+  document.removeEventListener('keydown', hear);
+  fireEvent.keyDown(music, { key: 'ArrowDown' });
+  expect(sound).toHaveFocus();
+  panel.remove();
+});
