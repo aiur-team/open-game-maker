@@ -647,6 +647,8 @@
     grid-row: 2;
     gap: 14px;
     padding: 2px 0 calc(72px + var(--ab-foot, 0px)) 14px;
+    /* A row in focus scrolls clear of the bar that floats over the column's end. */
+    scroll-padding-bottom: calc(72px + var(--ab-foot, 0px));
     flex: none;
     overflow-y: auto;
     scrollbar-width: none;
