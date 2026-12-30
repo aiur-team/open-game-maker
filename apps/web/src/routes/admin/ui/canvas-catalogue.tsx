@@ -171,7 +171,7 @@ function DamageControl() {
 export const SLIDER_ENTRY = entry(
   'glass-slider',
   ['GlassSlider'],
-  'A range input with an optional value and reset action for changed settings.',
+  'A range input with an optional value and reset action for changed settings. material="canvas" is the thin track and flat knob of the Settings text size; give it a 12 px gap on both sides.',
   'flat',
   () => <DamageControl />,
   'preferred',

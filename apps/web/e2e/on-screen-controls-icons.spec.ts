@@ -71,7 +71,7 @@ for (const size of [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
 ]) {
-  test(`on-screen controls are the board's text segments at ${size.width}px`, async ({ page, hasTouch }, testInfo) => {
+  test(`on-screen controls are the board's icon segments at ${size.width}px`, async ({ page, hasTouch }, testInfo) => {
     await page.setViewportSize(size);
     await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
     await installAuthRoutes(page, { signedIn: true });
@@ -82,19 +82,29 @@ for (const size of [
     await page.goto('/settings', { waitUntil: 'commit' });
     await waitForSettings(page);
 
-    const controls = page.getByRole('group', { name: 'On-screen' });
-    const automatic = controls.getByRole('button', { name: 'Auto', exact: true });
+    const controls = page.getByRole('group', { name: 'On-screen controls', exact: true });
+    const automatic = controls.getByRole('button', { name: 'Automatic', exact: true });
     const show = controls.getByRole('button', { name: 'Show', exact: true });
     const hide = controls.getByRole('button', { name: 'Hide', exact: true });
     const buttons = [automatic, show, hide];
 
+    /* The input reaches the letters, half a knob past each end of its track, so the knob's middle can sit on the ends. */
+    const slider = (await page.getByRole('slider', { name: 'Text size' }).boundingBox())!;
+    const letters = await page
+      .locator('.text-size > span')
+      .evaluateAll((ends) => ends.map((end) => end.getBoundingClientRect()).map((box) => [box.left, box.right]));
+    expect(slider.x).toBeCloseTo(letters[0]![1]!, 0);
+    expect(slider.x + slider.width).toBeCloseTo(letters[1]![0]!, 0);
+
     for (const button of buttons) {
       await expect(button).toBeVisible({ timeout: 4000 });
-      await expect(button.locator('svg')).toHaveCount(0);
+      /* SettingsHierarchy.dc.html: an 18 px icon in a 44 px circle, and no word. */
+      await expect(button.locator('svg')).toHaveCount(1);
+      await expect(button).toHaveText('');
+      expect((await button.locator('svg').boundingBox())!.width).toBe(18);
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBe(40);
+      expect([box!.width, box!.height]).toEqual([44, 44]);
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
     }
@@ -145,9 +155,9 @@ test('the largest text size keeps the On-screen segments inside their row on a n
   const controls = page.getByRole('group', { name: 'On-screen' });
   await expect(controls).toBeVisible({ timeout: 4000 });
   const row = await controls.locator('xpath=..').boundingBox();
-  const label = await page.locator('.on-screen-controls-label', { hasText: 'On-screen' }).boundingBox();
+  const label = await page.locator('.on-screen-controls-name', { hasText: 'On-screen controls' }).boundingBox();
   expect(row && label).toBeTruthy();
-  for (const name of ['Auto', 'Show', 'Hide']) {
+  for (const name of ['Automatic', 'Show', 'Hide']) {
     const box = (await controls.getByRole('button', { name, exact: true }).boundingBox())!;
     /* A player who needs 2x text can still read and press every mode: none clips or sits under the label. */
     expect(box.x).toBeGreaterThanOrEqual(row!.x);

@@ -11,13 +11,26 @@
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 
-.on-screen-controls-row[data-disabled] .on-screen-controls-label {
+/* SettingsHierarchy.dc.html: the name takes the row (.t.grow), the choices keep their size. */
+.on-screen-controls-name {
+  flex: 1 1 auto;
+}
+
+.on-screen-controls-row[data-disabled] :is(.on-screen-controls-label, .on-screen-controls-name) {
   color: var(--ogm-ink-muted);
 }
 
 .on-screen-controls-row > .ogm-glass-segmented {
   flex: 1 1 176px;
   min-width: 0;
+}
+
+.on-screen-controls-row > .ogm-glass-segmented.ogm-segment-canvas {
+  flex: none;
+}
+
+.on-screen-controls-row > .ogm-segment-canvas:not(.ogm-segment-icons) {
+  width: 110px;
 }
 
 .on-screen-controls-row > .ogm-glass-segmented > button {

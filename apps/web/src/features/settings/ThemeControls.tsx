@@ -10,6 +10,7 @@ export function ThemeSwitch({ theme }: { theme: Theme }) {
   return (
     <GlassSwitch
       aria-label="Light mode"
+      material="canvas"
       checked={isLightTheme(theme)}
       onCheckedChange={(enabled) => saveTheme(enabled ? preferredLightTheme() : 'dark')}
     />
