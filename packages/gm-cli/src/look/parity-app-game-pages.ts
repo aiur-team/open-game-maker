@@ -6,11 +6,11 @@ import type { AppFixture } from './parity-app-logo.js';
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
 
-const base = EVERYDAY_FIXTURES['game-page']!;
+export const base = EVERYDAY_FIXTURES['game-page']!;
 const { games: owned } = base.get!['/api/v1/games'] as { games: Record<string, unknown>[] };
 
 /** GamesOpenPlayer.dc.html: the same four games, for somebody who only plays them. */
-const played = owned.map((game) => ({
+export const played = owned.map((game) => ({
   ...game,
   ownerId: 'u9',
   canEdit: false,
@@ -45,7 +45,7 @@ const unpublished = {
   coverUrl: '/_blob/a131695640ad1f3d6bef0ab38ad78371',
 };
 
-async function openCog(page: Page) {
+export async function openCog(page: Page) {
   await base.arrive(page);
   await page.getByRole('button', { name: 'Blobs VS Blocks settings' }).click(timeout);
 }

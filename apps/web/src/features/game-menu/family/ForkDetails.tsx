@@ -189,7 +189,7 @@ export function ForkDetails({
               {currentEstimate && !currentEstimate.fits && (
                 <span className="fd-cost-note">
                   {currentEstimate.overBalance
-                    ? 'Not enough budget is available for this merge.'
+                    ? 'Not enough Minerals for this merge.'
                     : 'Your current edit limit does not allow this merge.'}
                 </span>
               )}
