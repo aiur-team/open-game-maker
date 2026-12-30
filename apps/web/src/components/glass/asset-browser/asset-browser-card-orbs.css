@@ -5,3 +5,10 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* Nor do the albums: only the page's soft glow lies behind them, and one blur each kept the music list at 5 frames a
+   second in Safari's engine without a graphics chip. */
+.ogm-glass-pane.asset-browser-album {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

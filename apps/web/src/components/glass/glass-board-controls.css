@@ -33,7 +33,7 @@
 }
 
 .g.rim {
-  --rim-grad: var(--board-rim);
+  --rim-grad: var(--ogm-component-rim);
   --gloss: var(--ogm-glass-gloss);
 }
 
