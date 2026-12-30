@@ -370,7 +370,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 .menu.board .ph:not(.sub) h2{grid-column:1/-1}
 .menu.board .pb{margin-top:-80px;padding-top:84px;-webkit-mask-image:none;mask-image:none}
 .menu.board .pb>*{flex:none}
-.menu.board .ph::before{content:none;position:absolute;z-index:-1;inset:0 0 -30px;background:color-mix(in srgb,var(--band) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+.menu.board .ph::before{content:none;position:absolute;z-index:-1;inset:0 0 -30px;background:color-mix(in srgb,var(--band) 28%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   --fade:linear-gradient(to bottom,rgb(0 0 0) 20%,rgb(0 0 0/.957) 30%,rgb(0 0 0/.844) 40%,rgb(0 0 0/.684) 50%,rgb(0 0 0/.5) 60%,rgb(0 0 0/.316) 70%,rgb(0 0 0/.156) 80%,rgb(0 0 0/.043) 90%,transparent);-webkit-mask-image:var(--fade);mask-image:var(--fade)}
 .menu.board.scrolled .ph::before{content:''}
 .menu.board.scrolled .ph h2{text-shadow:0 1px 3px var(--band),0 0 12px var(--band)}

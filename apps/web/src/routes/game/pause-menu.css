@@ -21,7 +21,7 @@ body:has(.platform-pause-dialog) .studio-menu-control:not([data-menu='window']) 
   -webkit-line-clamp: 3;
 }
 
-/* PauseMenu.dc.html: a bare head. Its dark band comes once rows pass under it. */
+/* PauseMenu.dc.html: a bare head. Its blur comes once rows pass under it. */
 .platform-pause-dialog .mf-head:not(.is-scrolled)::before {
   content: none;
 }
