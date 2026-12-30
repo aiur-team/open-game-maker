@@ -98,6 +98,8 @@ const FRAME = `<!doctype html><meta charset="utf-8"><title>Game</title>
   const send = (...message) => port.postMessage(envelope(...message));
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
+    if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
+    if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, offscreen: true })) });
     if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);
     if (t === 'editor.arena' && /^(reset|close)$/.test(payload.phase))
       send('editor.arenaApplied', { phase: payload.phase, operationId: payload.operationId }, id);
@@ -207,6 +209,7 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
   },
   get: {
     '/api/v1/me/review-games': { games: [] },
+    ...Object.fromEntries(catalogue.map((entry) => [`/api/catalog/assets/${encodeURIComponent(entry.id)}`, entry])),
     '/api/v1/jobs': { jobs: [] },
     '/api/v1/me/tasks': { tasks: [waiting], incomplete: false },
     '/api/v1/energy': {
@@ -266,7 +269,15 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
     await page.getByRole('button', { name: 'Play Dark Whispers' }).click(timeout);
     await page.getByRole('button', { name: 'Pause Dark Whispers' }).waitFor(timeout);
   }),
-  'editor-settings': editor((page) => page.getByRole('button', { name: 'Settings', exact: true }).click(timeout)),
+  'editor-settings': editor(async (page) => {
+    /* The board's Save layout has something to save. */
+    await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
+    const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
+    await canvas.click({ position: { x: 260, y: 200 }, ...timeout });
+    await canvas.waitFor({ state: 'detached', ...timeout });
+    await page.getByRole('button', { name: 'Settings', exact: true }).click(timeout);
+    await page.locator('.ev button:enabled', { hasText: 'Save layout' }).waitFor(timeout);
+  }),
   'editor-folded': editor(async (page) => {
     for (const name of ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'])
       await page.getByRole('button', { name }).click(timeout);
