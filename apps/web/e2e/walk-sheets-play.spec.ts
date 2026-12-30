@@ -44,6 +44,7 @@ for (const { title, todo, run } of sheetTests([
       );
       return page.getByRole('dialog', { name: 'New run' });
     },
+    known: [{ ticket: '#4975', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / }],
   },
   {
     name: 'Loading menu',

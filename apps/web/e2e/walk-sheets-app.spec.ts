@@ -141,7 +141,7 @@ for (const { title, todo, run } of sheetTests([
   },
   {
     name: 'Catalogue, Filter',
-    sizes: ['phone', 'phone sideways'],
+    sizes: ['phone'],
     open: async (page) => {
       await installCatalogue(page);
       await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
@@ -153,7 +153,7 @@ for (const { title, todo, run } of sheetTests([
   },
   {
     name: 'Catalogue, filters beside the assets',
-    sizes: ['desktop'],
+    sizes: ['phone sideways', 'desktop'],
     docked: true,
     open: async (page) => {
       await installCatalogue(page);
@@ -207,7 +207,10 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Asset picture, review and selection', todo: 'needs saved ratings, as in asset-browser-bulk.spec.ts' },
   { name: 'Trailer in full screen', todo: 'the sample games have no trailer, as in game-trailer-fullscreen.spec.ts' },
   { name: 'New Game, leave and last game', todo: 'needs a game half made, as in new.spec.ts' },
-  { name: 'Settings, sign out a device', todo: 'the sample account has no other device' },
+  { name: "Settings, a device's actions and removal", todo: 'the sample account has no paired device' },
+  { name: 'Screenshot in full screen', todo: 'the sample games have no screenshots' },
+  { name: 'Activity, Completed', todo: 'the sample tasks have no finished build' },
+  { name: 'Remove or restore a game', todo: 'needs a maintainer and a game to act on' },
   { name: 'Admin, users, invites, budgets and costs', todo: 'needs an admin and their data, as in admin.spec.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));
