@@ -80,6 +80,25 @@ class Board(unittest.TestCase):
         self.assertEqual(board["lights"], [{"at": [1, 1], "range": 4, "color": "#eccd8b"}])
 
 
+class WallNote(unittest.TestCase):
+    def note(self, board, description="A keep on a hill."):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.board.json"
+            if board is not None:
+                path.write_text(json.dumps(board))
+            return G.with_wall_note(description, path)
+
+    def test_a_map_whose_walls_were_left_out_says_so_first(self):
+        text = self.note({"left_out": "reason"}, "wide hall " * 29)
+        self.assertTrue(text.startswith("Walls, doors and lights left out"))
+        self.assertLessEqual(len(text), 300)
+
+    def test_a_map_without_wall_data_says_so_and_one_with_walls_stays(self):
+        self.assertTrue(self.note(None).startswith("The source has no wall data."))
+        self.assertTrue(self.note({"walls": []}).startswith("The source has no wall data."))
+        self.assertEqual(self.note({"walls": [[[0, 0], [1, 0]]]}), "A keep on a hill.")
+
+
 class ZipNames(unittest.TestCase):
     def test_an_apostrophe_in_the_place_name_does_not_split_a_look_from_its_export(self):
         self.assertEqual(member_look("maps/GL_Captain'sCave_Second_Floor_Day.jpg"), "Second Floor Day")

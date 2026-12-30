@@ -7,7 +7,8 @@ The copy of t1:vtt-maps/<layout>/<variation>@v1 is t1:battle-maps/<layout>/<vari
 build ships it as it is. `sprite.grid` has its columns, rows, pixels per square and the pixel where the first square starts,
 and `gm assets use` copies it into the lock. A map without a known grid has no `sprite.grid`.
 A map from a VTT export brings `<variation>.board.json` along: walls, doors and lights in squares, for sight and movement.
-If they do not lie on the picture (some exports have them shifted), the file has only `left_out`, the reason.
+If they do not lie on the picture (some exports have them shifted), the file has only `left_out`, the reason,
+and the card's description begins with it.
 The pack takes its rights from the map collection's own card and is not made unless that card allows in-game use.
 """
 import argparse
@@ -72,7 +73,20 @@ def checked_board(data: dict, picture, squares: dict | None) -> dict:
     found = board(data)
     if squares and walls_fit(picture, found["walls"] + found["object_walls"], squares["cell_px"]):
         return found
-    return {"left_out": "the walls of the export do not lie on its picture"}
+    return {"left_out": "in the source, the walls do not match the picture"}
+
+
+def with_wall_note(description: str, walls: Path) -> str:
+    """The description says first what is missing: nobody should take a map without wall data for a map without walls."""
+    found = json.loads(walls.read_text()) if walls.exists() else {}
+    if found.get("left_out"):
+        note = "Walls, doors and lights left out: in the source they do not match the picture. "
+    elif not found.get("walls") and not found.get("object_walls"):
+        note = "The source has no wall data. "
+    else:
+        return description
+    room = 300 - len(note)
+    return note + (description if len(description) <= room else description[:room - 3].rsplit(" ", 1)[0] + "...")
 
 
 def picture_bytes(source: Path, member: str | None) -> bytes:
@@ -102,11 +116,11 @@ def make_one(job) -> str | None:
             raw = V.vtt_image(data)[0] if has_walls else picture_bytes(Path(source), member)
             with Image.open(io.BytesIO(raw)) as im:
                 alpha = "A" in im.getbands() or "transparency" in im.info
-                small = im.convert("RGBA" if alpha else "RGB").resize((width, height), Image.LANCZOS, reducing_gap=3)
+                small = im.convert("RGBA" if alpha else "RGB").resize((width, height), Image.LANCZOS, reducing_gap=1.5)
                 if has_walls:
                     V.write_json(walls, checked_board(data, small, squares))
             part = target.with_suffix(".part")
-            small.save(part, "WEBP", quality=88, method=4)
+            small.save(part, "WEBP", quality=88, method=2)
             part.replace(target)
         with Image.open(target) as made:
             if made.size != (width, height):
@@ -126,6 +140,8 @@ def write_card(record, variation, name, target, size):
               "bytes": path.stat().st_size, "format": path.suffix[1:], "role": role}
              for path, role in ((target, "primary"), (target.with_suffix(".board.json"), "companion")) if path.exists()]
     describe = {k: v for k, v in tagged["describe"].items() if k not in ("style_family", "pov_fit")}
+    if "description" in describe:
+        describe["description"] = with_wall_note(describe["description"], target.with_suffix(".board.json"))
     card = {
         "schema": tagged["schema"], "vocab": tagged["vocab"], "id": f"t1:{PACK}/{name}@{VERSION}", "card_type": "asset",
         "status": "tagged", "title": tagged["title"], "kind": "sprite", "subkind": "background",
@@ -175,15 +191,17 @@ def make(selection=None, workers=1, first=False) -> dict:
     sources = {f["path"]: str(f["source"]) for f in L.newest_files(V.ASSETS / "inbox")}
     jobs, waiting = [], 0
     for record in V.load_records().values():
-        for rank, variation in enumerate(record["variations"]):
-            if first and rank or selection and f"{record['id']}/{variation['id']}" not in selection:
+        for variation in record["variations"][:1] if first else record["variations"]:
+            name = f"{record['id']}/{variation['id']}"
+            if selection and name not in selection:
+                continue
+            if OUT and (V.ASSETS / "packs" / PACK / "cards" / f"{name}.card.json").exists():
                 continue
             path, _, member = variation["file"].partition("!/")
             if not card_path(record, variation).exists() or path not in sources:
                 waiting += 1
                 continue
-            jobs.append((rank, (str(V.ASSETS), OUT, record, variation, sources[path], member or None)))
-    jobs = [job for _, job in sorted(jobs, key=lambda item: item[0])]  # one version of every layout first
+            jobs.append((str(V.ASSETS), OUT, record, variation, sources[path], member or None))
     problems = L.in_parallel(make_one, jobs, workers, "game copies")
     count = len(list((pack_dir() / "cards").glob("*/*.card.json")))
     write_pack(collection, count)
@@ -194,7 +212,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--select", help="layout/variation, comma separated")
     parser.add_argument("--first", action="store_true", help="only the plainest version of every layout")
-    parser.add_argument("--out", type=Path, help="write the pack here instead of into the library")
+    parser.add_argument("--out", type=Path, help="write the pack here, without the copies that the library has")
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     global OUT
