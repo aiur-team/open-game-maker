@@ -2,24 +2,24 @@
 @import './new-prototype.css';
 
 /* Released New Game steps own their chrome; catalogue details keep their full-width layout. */
-.app-chrome:has(
-    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
-  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail))) {
+.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
+    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+  ) {
   padding: max(0px, var(--safe-t)) max(14px, var(--safe-r)) max(0px, var(--safe-b)) max(14px, var(--safe-l));
 }
-.app-chrome:has(
-    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
-  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail)))
+.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
+    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+  )
   > main {
   width: 100%;
 }
-.app-chrome:has(
-    :is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-asset-head, .new-logo-head, .ngf)
-  ):where(:not(:has(.new-style-detail, .ogm-catalogue-detail)))
+.app-chrome:has(:is(.new-game-screen[data-frame='canvas'], .new-canvas-head, .new-logo-head, .ngf)):where(
+    :not(:has(.new-style-detail, .ogm-catalogue-detail))
+  )
   > :is(.studio-logo, .studio-menu-control) {
   display: none;
 }
-.app-chrome:has(:is(.new-canvas-head, .new-asset-head, .new-logo-head, .ngf)) > .studio-scroll-edge {
+.app-chrome:has(:is(.new-canvas-head, .new-logo-head, .ngf)) > .studio-scroll-edge {
   display: none;
 }
 .app-chrome:has(.new-style-detail) > :is(.studio-logo, .studio-menu-control, .studio-scroll-edge) {
@@ -70,8 +70,12 @@
 .new-game-screen .new-canvas-head > .new-dots {
   grid-area: 2 / 2;
 }
-.new-asset-head {
-  padding: 14px 0 0;
+.new-canvas-head .new-head-next {
+  grid-area: 1 / 3 / 3;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  height: 0;
 }
 .new-game-screen:has(.new-style-detail) .new-game-head {
   display: block;
@@ -90,30 +94,7 @@
   height: 44px;
   padding-left: 0;
 }
-.new-logo-step {
-  --logo-top: var(--safe-t);
-  --logo-bottom: max(26px, var(--safe-b), var(--executor-chat-clearance, 0px));
-  grid-template-rows: 84px auto minmax(0, 1fr);
-  margin-inline: 0;
-}
-.new-logo-head {
-  padding-top: 14px;
-}
-.new-logo-back {
-  margin-left: 0;
-}
-/* NgLogo desktop: a 96px top bar padded 24px 40px (the chrome gives 14px), then the 700px-tall columns. */
-@media (min-width: 960px) and (min-height: 541px) {
-  .new-logo-step {
-    grid-template-rows: 96px auto minmax(0, 700px);
-  }
-  .new-logo-head {
-    padding: 24px 26px 0;
-  }
-}
-.new-canvas-head .new-back,
-.new-asset-head > .ogm-glass-orb,
-.new-logo-head .new-logo-back {
+.new-canvas-head .new-back {
   width: 44px;
   height: 44px;
 }
@@ -134,14 +115,6 @@
   .new-game-screen[data-step='adjust'] {
     grid-template-rows: 66px minmax(0, 1fr);
     padding-bottom: 0;
-  }
-  .new-logo-step {
-    --logo-bottom: max(14px, var(--safe-b), var(--executor-chat-clearance, 0px));
-    grid-template-rows: 66px auto minmax(0, 1fr);
-    margin-top: 0;
-  }
-  .new-logo-head {
-    padding-top: 10px;
   }
 }
 
@@ -167,12 +140,24 @@
     transform: none;
   }
   .new-game-screen[data-step='sound'] .new-sound-browser:not([hidden]) {
-    padding-top: 12px;
+    gap: 6px;
   }
   .new-game-screen[data-step='sound'] .new-sound-browser > .catalogue-search {
     margin-inline: min(246px, 34%) 58px;
   }
   .new-game-screen[data-step='sound'] .new-game-foot {
     margin: 12px 0 0;
+  }
+  /* NgSoundALandscape: Next is the round 44px button. */
+  .new-game-screen[data-step='sound'] .new-game-foot .new-sound-next {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+  .new-game-screen[data-step='sound'] .new-game-foot .new-sound-next svg {
+    width: 20px;
+    height: 20px;
   }
 }

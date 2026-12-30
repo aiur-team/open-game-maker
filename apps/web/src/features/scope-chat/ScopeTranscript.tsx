@@ -11,6 +11,7 @@ export function ScopeTranscript({
   suggestionsDisabled,
   onSuggestion,
   confirming,
+  planReady,
   onSignIn,
 }: {
   scopeSession: ReturnType<typeof useScopeSession>;
@@ -21,9 +22,17 @@ export function ScopeTranscript({
   onSuggestion(text: string): Promise<void>;
   /** The chat's sign-in step is open. */
   confirming: boolean;
+  /** Make the plan is offered under the chat. */
+  planReady: boolean;
   onSignIn(): void;
 }) {
-  const latest = scopeSession.turns.at(-1)?.id;
+  const latest = scopeSession.turns.at(-1);
+  // NewGameChat.dc.html `.msg.sys`: after the last message, above its quick replies.
+  const saved = planReady && (
+    <GlassChatMessage className="msg sys" tone="system">
+      Your conversation is saved. Choose Make the plan when you are ready.
+    </GlassChatMessage>
+  );
   return (
     <>
       {scopeSession.turns.map(({ id, text, who, quickReply, suggestions }) =>
@@ -42,7 +51,8 @@ export function ScopeTranscript({
               tone={who === 'you' ? 'self' : 'agent'}
               text={text}
             />
-            {id === latest &&
+            {id === latest?.id && saved}
+            {id === latest?.id &&
             who === 'builder' &&
             suggestions?.length &&
             !failed &&
@@ -54,6 +64,7 @@ export function ScopeTranscript({
           </Fragment>
         ),
       )}
+      {latest?.quickReply && saved}
       {!failed && !confirming && (scopeSession.status === 'connecting' || scopeSession.thinking || suggestionBusy) && (
         <GlassChatStep state="working" live role="status">
           {scopeSession.status === 'connecting' ? 'Connecting…' : 'Thinking…'}

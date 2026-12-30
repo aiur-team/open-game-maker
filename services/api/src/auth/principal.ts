@@ -82,8 +82,10 @@ export function sessionResolver(
   return async (c) => {
     // A media URL's check must not slide the session's expiry: its holder is not the person using the app.
     const byAgent = useAgentSession(c);
-    const query = { disableRefresh: byAgent || c.get('keepSessionExpiry') === true };
-    const session = await auth.api.getSession({ headers: c.req.raw.headers, query });
+    // Nor may a browser's requests: this answer can't renew its cookie, so only /auth/get-session renews both (#4833).
+    const { headers } = c.req.raw;
+    const query = { disableRefresh: byAgent || c.get('keepSessionExpiry') === true || !headers.has('authorization') };
+    const session = await auth.api.getSession({ headers, query });
     const email = session?.user.email.trim().toLowerCase();
     const role = email === undefined ? null : roleFor(email);
     if (!session || email === undefined || role === null) {

@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react';
 
 import { apiMediaProps } from '../../lib/api/origin';
 import { CatalogueIcon } from './CatalogueIcon';
-import { GlassButton, GlassPane } from './Glass';
+import { GlassButton, GlassOrb, GlassPane } from './Glass';
 import './logo.css';
 
 type PreviewProps = HTMLAttributes<HTMLDivElement> & { title: string; logo?: string; working?: boolean };
@@ -54,16 +54,14 @@ export function GlassBackgroundPreview({
       {!background && !logo && <span className="ogm-logo-title">{title}</span>}
       {working && <ImageWorking />}
       {logo && (
-        <button
-          type="button"
+        <GlassOrb
+          size="sm"
           className="ogm-background-eye"
           aria-label={logoHidden ? 'Show logo' : 'Hide logo'}
           onClick={onToggleLogo}
         >
-          <span>
-            <CatalogueIcon name={logoHidden ? 'eyeOff' : 'eye'} size={18} />
-          </span>
-        </button>
+          <CatalogueIcon name={logoHidden ? 'eyeOff' : 'eye'} size={20} />
+        </GlassOrb>
       )}
     </GlassPane>
   );

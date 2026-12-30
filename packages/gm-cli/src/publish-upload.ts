@@ -21,6 +21,7 @@ import { readCredential } from './account/store.js';
 import { plain } from './account/sign-in.js';
 import { CommandError, EXIT, UsageError, type GmContext } from './command.js';
 import { checkPublishDist } from './dist-validation.js';
+import { copyAt, differences } from './game-source/copy.js';
 import { publishBuildArgs } from './publish-build-args.js';
 import { publishAssetManifests, publishRepoFiles } from './publish-inventory.js';
 import { publishChildEnv } from './publish-sandbox.js';
@@ -102,7 +103,16 @@ function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEn
 }
 
 /** The commit of the game's folder, which has to hold every file as it is there now. */
-function commitOf(game: string, env: NodeJS.ProcessEnv): string {
+function commitOf(ctx: GmContext, game: string, env: NodeJS.ProcessEnv): string {
+  /* What `gm game open` got has local commits only; the app knows the one on main that it came from. */
+  const opened = copyAt(ctx, game);
+  if (opened) {
+    if (differences(ctx, opened).length === 0) return opened.commit;
+    throw new UsageError(
+      'your work here is not on main, so it cannot be released',
+      'gm change submit, and once the change is merged gm game open',
+    );
+  }
   const changed = run('git', ['status', '--porcelain', '--', '.', ':(exclude).gm'], game, env).toString().trim();
   if (changed)
     throw new CommandError(`these files are in no commit, so nobody could find the source of this build:\n${changed}`);
@@ -134,7 +144,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
   if (!existsSync(join(game, 'package.json')) || !existsSync(join(game, 'manifest.json')))
     throw new UsageError(`no game in ${game}`, "run it in the game's folder or pass --checkout <folder>");
   const env = publishChildEnv(ctx.env) as NodeJS.ProcessEnv;
-  const commit = commitOf(game, env);
+  const commit = commitOf(ctx, game, env);
   const { scripts } = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as {
     scripts?: Record<string, string>;
   };
@@ -142,7 +152,7 @@ function buildHere(ctx: GmContext, game: string): { commit: string; archive: Buf
   /* A game in a repository of its own has its lockfile beside it. */
   const standalone = existsSync(join(game, 'pnpm-lock.yaml'));
   run('pnpm', publishBuildArgs(scripts?.build ?? '', standalone, false), game, env);
-  if (commitOf(game, env) !== commit) throw new CommandError('the commit changed while the game was built');
+  if (commitOf(ctx, game, env) !== commit) throw new CommandError('the commit changed while the game was built');
   const files = mkdtempSync(join(tmpdir(), 'gm-upload-'));
   try {
     cpSync(join(game, 'dist'), files, { recursive: true });

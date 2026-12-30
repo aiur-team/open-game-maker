@@ -283,8 +283,15 @@
 .settings-glass:has(> .studio-page-header) {
   /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. Padding, not the body's
      margin: a margin would collapse through the page and push the whole app down, leaving 80 px to scroll. */
-  padding-top: calc(var(--safe-t) + 80px);
+  --settings-body-top: calc(var(--safe-t) + 80px);
+  padding-top: var(--settings-body-top);
   padding-inline: 0;
+}
+/* The wide boards start it at 96 px, under their taller bar (resources.css:41-42). */
+@media (width >= 1280px) and (height > 600px) {
+  .settings-glass:has(> .studio-page-header) {
+    --settings-body-top: calc(var(--safe-t) + 96px);
+  }
 }
 /* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
    dragged past its top or bottom. Fixed layers do not move with the overscroll; the page itself does not bounce. */

@@ -359,11 +359,15 @@
 }
 /* The board's menu icon: a 22px box, lines from 4 to 20 and at 7, 12 and 17 of 24 units, stroke 2. The app's icon (256
    units: 40 to 216, at 72, 128 and 184) is scaled onto the same lines in the same box. */
-.app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button .icon {
+.app-chrome:has(:is(.ogm-board:not(.ui-demo-row), .ogm-nav-canvas)) > .studio-menu-control > .studio-menu-button .icon {
   width: 22px;
   height: 22px;
 }
-.app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button .icon path {
+.app-chrome:has(:is(.ogm-board:not(.ui-demo-row), .ogm-nav-canvas))
+  > .studio-menu-control
+  > .studio-menu-button
+  .icon
+  path {
   transform: scale(calc(170.67 / 176), calc(106.67 / 112));
   transform-origin: 128px 128px;
   stroke-width: calc(21.33 * 176 / 170.67);

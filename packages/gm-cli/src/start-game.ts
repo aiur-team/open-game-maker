@@ -24,7 +24,7 @@ import { isGame } from './layers.js';
 import { DEFAULT_TEMPLATES, gmCliVersion } from './skills/pack.js';
 
 /** The game packages an installed `gm` carries (`core-release files`); a studio checkout has no such folder. */
-const CORE = fileURLToPath(new URL('../../../core/', import.meta.url));
+export const CORE = fileURLToPath(new URL('../../../core/', import.meta.url));
 const ENGINES: Record<string, string> = { '3d': 'three.js', '2d': 'Phaser', multiplayer: 'Phaser with rooms' };
 const NODE_MAJOR = 24;
 const PNPM = 'pnpm@10.33.0';
@@ -39,7 +39,7 @@ function onPath(ctx: GmContext, program: string): boolean {
   return folders.some((folder) => ['', '.cmd', '.exe'].some((end) => existsSync(join(folder, `${program}${end}`))));
 }
 
-function readCore(folder: string): Core {
+export function readCore(folder: string): Core {
   const path = join(folder, 'core.json');
   if (!existsSync(path))
     throw new UsageError(
@@ -49,8 +49,8 @@ function readCore(folder: string): Core {
   return (JSON.parse(readFileSync(path, 'utf8')) as { core: Core }).core;
 }
 
-/** Copies the vendored packages, each checked against the checksum the release recorded for it. */
-function vendorCore(from: string, core: Core, game: string): void {
+/** Copies the vendored packages, each checked against the checksum the release recorded for it, into a game or workspace. */
+export function vendorCore(from: string, core: Core, game: string): void {
   for (const { file, integrity } of Object.values(core.packages)) {
     const bytes = readFileSync(join(from, basename(file)));
     if (`sha512-${createHash('sha512').update(bytes).digest('base64')}` !== integrity)
