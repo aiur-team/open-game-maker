@@ -313,14 +313,14 @@ it.each<[Fault]>([['resumes'], ['resumes-over']])(
 );
 
 /* One case ran for ten minutes, and said nothing of what it had been doing. */
-it('ends a case that takes too long and says what it was doing', async () => {
+it('ends a case that takes too long, plays it once more with twice the time and says what it was doing', async () => {
   const started = Date.now();
   const results = await check('late', 'mortal-deaf', ['touch-tablet-chromium'], 45_000);
   expect(results.at(-1)).toMatchObject({
     verdict: 'inconclusive',
-    reason: expect.stringMatching(/not done after 45 s, while (?:trying|starting|watching|looking)/u),
+    reason: expect.stringMatching(/not done after 90 s, while (?:trying|starting|watching|looking)/u),
   });
-  expect(Date.now() - started).toBeLessThan(70_000);
+  expect(Date.now() - started).toBeLessThan(170_000);
 }, 300_000);
 
 /* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */

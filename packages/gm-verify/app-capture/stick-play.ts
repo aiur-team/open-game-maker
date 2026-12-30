@@ -1,0 +1,78 @@
+import type { Page } from 'playwright';
+import { heroPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
+import type { GameState } from './game-state';
+import type { Try } from './input-hands';
+import { NothingMoved } from './play-terms';
+
+/** So many pushes in a row the hero has to follow. */
+const FOLLOWED = 10;
+/** So many pushes over so many lives, of which he followed at most half to one side, say that the stick is dead. */
+const DEAD_PUSHES = 16;
+const DEAD_LIVES = 4;
+/** Lives, and pushes in one, after which the stick is left to the other proofs. */
+const MOST_LIVES = 12;
+const PUSHES = 17;
+/** Uneven pauses, so that nothing that goes back and forth by itself keeps step with the stick. */
+const PAUSES_MS = [0, 120, 40, 90, 10, 70, 150];
+
+/** What the stick needs of a play. */
+export type StickPlay = {
+  page: Page;
+  state: GameState;
+  tries: readonly Try[];
+  inPlay(): Promise<boolean>;
+  /** Goes on as a player does, until the hero is there; false when he does not come. */
+  nextLife(alive: () => Promise<boolean>): Promise<boolean>;
+  over(): boolean;
+  /** Whether rounds end after seconds. */
+  brief(): boolean;
+};
+
+/** The way right and the way left of the first stick, d-pad or pair of keys. */
+function stick(tries: readonly Try[]): [Try, Try] | undefined {
+  for (const right of tries) {
+    const name = right.name.replace(/right/iu, (way) => (way === 'Right' ? 'Left' : 'left'));
+    const left =
+      name !== right.name && tries.find((one) => one.name === name || one.name.split(' (')[0] === name.split(' (')[0]);
+    if (left) return [right, left];
+  }
+  return undefined;
+}
+
+/**
+ * Pushes the stick right and left in turn where the game reports where its hero stands, over as many short lives as it
+ * takes. Gives the names once he follows, undefined where this can't tell, and throws where he does not.
+ */
+export async function stickMovesHero(play: StickPlay): Promise<string | undefined> {
+  const pair = stick(play.tries);
+  if (!pair) return undefined;
+  const follow = new StickFollow(FOLLOWED, heroPlace);
+  const now = async () => {
+    const state = (await play.inPlay()) ? (await play.state.ask())?.state : undefined;
+    return follow.placesIn(state).size ? state : undefined;
+  };
+  if (!reportsHero((await play.state.ask())?.state)) return undefined;
+  let lives = 0;
+  while (lives < MOST_LIVES && !play.over()) {
+    let state = await now();
+    if (state === undefined && !(await play.nextLife(async () => (state = await now()) !== undefined)))
+      return undefined;
+    follow.from(state);
+    lives += 1;
+    for (let push = 0; push < PUSHES && !play.over(); push += 1) {
+      await play.page.waitForTimeout(PAUSES_MS[push % PAUSES_MS.length]!);
+      const control = pair[push % 2]!;
+      await control.ready?.();
+      if (!(await control.press()) || (state = await now()) === undefined) break;
+      follow.push(push % 2 ? -1 : 1, state);
+      if (follow.followed) return pair.map(({ name }) => name).join(' and ');
+    }
+    /* A hero who lives on has shown all there is to see: one at a wall, or in a talk, is no dead stick. */
+    if (state !== undefined && !play.brief()) return undefined;
+    if (play.brief() && lives >= DEAD_LIVES && follow.pushes >= DEAD_PUSHES && follow.share <= 0.5)
+      throw new NothingMoved(
+        `the hero did not follow "${pair[0].name}" and "${pair[1].name}" in ${follow.pushes} pushes over ${lives} lives`,
+      );
+  }
+  return undefined;
+}

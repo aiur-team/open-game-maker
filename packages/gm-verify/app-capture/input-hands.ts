@@ -145,15 +145,31 @@ const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)
 /** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
 export const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
-/** A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. */
+/**
+ * A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. `before` runs
+ * the moment before it goes down: a slow machine takes seconds to find a button, and the game plays on meanwhile.
+ */
 export type Try = {
   name: string;
   /** A place in the picture of a game that takes the mouse itself: a second press there may well do nothing. */
   place?: true;
   /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
   ready?: () => Promise<void>;
-  press: (atLeast?: number) => Promise<boolean>;
+  press: (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
 };
+
+/** The same finger, that has `before` run once, just before it first goes down. */
+function justBefore(touch: Touch, before?: () => Promise<void>): Touch {
+  let ran = !before;
+  const send = async (...[method, params]: Parameters<Touch['send']>) => {
+    if (!ran) {
+      ran = true;
+      await before!();
+    }
+    return touch.send(method, params);
+  };
+  return { send: send as Touch['send'] };
+}
 
 /** One player, who has only this way of playing. */
 export class InputHand {
@@ -422,8 +438,9 @@ export class InputHand {
           const point = await this.#inPicture(x, y);
           await this.page.mouse.move(point.x, point.y);
         },
-        press: async (atLeast?: number) => {
+        press: async (atLeast, before) => {
           const point = await this.#inPicture(x, y);
+          await before?.();
           await this.page.mouse.click(point.x, point.y, { delay: hold(atLeast) });
           return true;
         },
@@ -432,11 +449,19 @@ export class InputHand {
       return [
         ...Object.entries(PAD_AXES).map(([name, axes]) => ({
           name,
-          press: (atLeast?: number) => this.pad([], axes, hold(atLeast)).then(() => true),
+          press: async (atLeast?: number, before?: () => Promise<void>) => {
+            await before?.();
+            await this.pad([], axes, hold(atLeast));
+            return true;
+          },
         })),
         ...PAD_TRIES.map((button) => ({
           name: button,
-          press: (atLeast?: number) => this.pad([button], [], hold(atLeast)).then(() => true),
+          press: async (atLeast?: number, before?: () => Promise<void>) => {
+            await before?.();
+            await this.pad([button], [], hold(atLeast));
+            return true;
+          },
         })),
       ];
     const inputs: ReachInput[] =
@@ -452,11 +477,15 @@ export class InputHand {
           await this.showControls();
           await touchControl(this.page, mouseAim(this.page), move, 0, 0);
         },
-        press: async (atLeast?: number) => {
-          if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
-          else if (move.kind !== 'tap') {
+        press: async (atLeast, before) => {
+          if (move.kind === 'key') {
+            await before?.();
+            await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
+          } else if (move.kind !== 'tap') {
             const buttonMs = this.way === 'mouse' ? hold(atLeast) : undefined;
-            return (await touchControl(this.page, this.touch!, move, hold(atLeast), buttonMs)) !== null;
+            return (
+              (await touchControl(this.page, justBefore(this.touch!, before), move, hold(atLeast), buttonMs)) !== null
+            );
           }
           return true;
         },

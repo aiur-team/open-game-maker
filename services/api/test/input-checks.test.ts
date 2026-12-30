@@ -11,7 +11,7 @@ import { currentPublishedBuild, newestBuild, recentlySupersededBuild } from '../
 import { switchBranchBuild } from '../src/design/reapply.js';
 import { resolveBranch } from '../src/design/store.js';
 import { inputExceptions, keepReleasedGames } from '../src/input-checks/before.js';
-import { cleared } from '../src/input-checks/gate.js';
+import { cleared, proofOf } from '../src/input-checks/gate.js';
 import { forgetKeys } from '../src/input-checks/record.js';
 import { askInputCheck, inputCheckStatus, inputCheckTurn, runInputCheck } from '../src/input-checks/run.js';
 import { startInputChecks } from '../src/input-checks/start.js';
@@ -262,6 +262,48 @@ describe('a release that waits', () => {
     askInputCheck(at.deps, ids.build);
     await turn(at, passes());
     expect(at.deps.db.select().from(schema.releases).all()).toHaveLength(1);
+  });
+});
+
+/** A part that only a person can judge, as the check says it. */
+const LOOK = 'no result, a person has to look: its rounds are too short to tell; not proven: left, right';
+const unsure = (): InputResult[] =>
+  passes().map((one) => (one.id === 'mouse' ? { id: 'mouse', verdict: 'inconclusive', reason: LOOK } : one));
+
+describe('a build that a person has to look at', () => {
+  it('never goes out by itself, however often it is played, and names the part and its buttons', async () => {
+    const at = await world();
+    wait(at.deps);
+    const settle = (gameId: string, buildId: string) => settleWaitingRelease(at.deps, at.runtime, gameId, buildId);
+    for (let hour = 1; hour <= 6; hour += 1)
+      await inputCheckTurn(at.deps, settle, async () => unsure(), hour * 3_600_000);
+    expect(at.deps.db.select().from(schema.releases).all()).toEqual([]);
+    expect(at.deps.db.select().from(schema.publishChecks).get()!.publishResult).toBe('pending');
+    expect(proofRow(at.deps)).toBeUndefined();
+    const status = inputCheckStatus(at.deps, ids.build);
+    expect(status).toMatchObject({ state: 'not_playable_here' });
+    expect(status.results?.filter(({ verdict }) => verdict !== 'pass')).toEqual([
+      { id: 'mouse', verdict: 'inconclusive', reason: LOOK },
+    ]);
+    expect(await at.refusal()).toBe('input_check_required');
+  });
+
+  it('goes out on the owner’s word, kept with the name, the time and what was pressed', async () => {
+    const at = await world();
+    at.deps.config.instanceOwnerId = ids.user;
+    await played(at.deps, unsure());
+    expect(await at.refusal()).toBe('input_check_required');
+    const reason = 'mouse: left and right move the piece, turn turns it';
+    const answer = await at.app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/input-override`, {
+      method: 'POST',
+      headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    expect(answer.status).toBe(201);
+    const proof = proofOf(at.deps, 'override', ids.build)!;
+    expect(proof).toMatchObject({ by: ids.user, name: 'Creator', reason });
+    expect(Math.abs(Date.now() - Date.parse(proof.at))).toBeLessThan(60_000);
+    expect(await at.refusal()).toBe('released');
   });
 });
 
