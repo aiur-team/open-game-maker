@@ -15,22 +15,28 @@ export type History = {
     cursor: string | null;
     gap: boolean;
 };
+/** The owner's non-secret history grant generation opts in to current-revision pages and scoped refresh hints. */
+type Access = {
+    historyGrant?: string;
+};
 /** The held evidence of one opening of one ticket. Its owner raises revision with every change. */
-export type Snapshot = {
+export type Snapshot = Access & {
     status: 'read';
     key: TicketKey;
     revision: number;
     sources: Sources;
     history: Readonly<Record<string, History>>;
 };
-/** Entries before one cursor. asked repeats that cursor. revision is the one that the page was made from. */
-export type Page = History & {
+/** Entries before one cursor. Repeat the requested cursor and, for scoped history, the snapshot's revision and historyGrant. */
+export type Page = Access & History & {
     status: 'read';
     key: TicketKey;
     source: string;
     asked: string;
     revision: number;
 };
+/** During this read only, look up the earliest ID loaded at its start for this source and grant. Pass null for ticket-wide history. */
+export type HistoryAnchor = (source: string, historyGrant: string, attempt: string | null) => string | undefined;
 /** A newer revision exists, access has ended, or the stream has stopped. */
 export type Notice = {
     status: 'changed';
@@ -44,7 +50,8 @@ export type Notice = {
  * They must not ask the tracker, wait for a budget or repair anything, because opening a ticket costs nothing.
  */
 export type DetailReader = {
-    read(key: TicketKey, signal: AbortSignal): Promise<Snapshot | Failure>;
+    /** After checking access, optionally return a bounded current window through the anchor. Never reuse old rows or cursors. */
+    read(key: TicketKey, signal: AbortSignal, anchor?: HistoryAnchor): Promise<Snapshot | Failure>;
     earlier(key: TicketKey, source: string, cursor: string, signal: AbortSignal): Promise<Page | Failure>;
     /** Returns the function that ends it. */
     subscribe?(key: TicketKey, notice: (event: Notice) => void): () => void;
@@ -74,7 +81,7 @@ export declare class TicketDetailController {
     detail(atMs: number): Detail | null;
     /** Show another ticket, or the same one from the start. Returns false for a key without a full identity. */
     open(key: TicketKey): boolean;
-    /** Replace a lost stream and read once, because changes can be missing. The evidence stays, with its age. Returns false without an open ticket or access. */
+    /** Replace a lost stream and read once. Dated evidence stays. Returns false during cleanup or without an open, authorized ticket. */
     reconnect(): boolean;
     /** Forget the ticket. Answers that are still on their way change nothing. */
     close(): void;

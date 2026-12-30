@@ -7,10 +7,13 @@ const text = (value) => typeof value === 'string' && value.trim() !== '';
 const count = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 const failure = (status) => status === 'denied' || status === 'missing' || status === 'stale' ? status : 'unavailable';
 /** A checked copy, or an error for a damaged answer. */
-function copyHistory({ entries, cursor, gap }) {
+function copyHistory({ entries, cursor, gap }, scoped = false) {
     const copied = entries.map(({ id, attempt, atMs, text: said }) => {
         if (!text(id) || typeof said !== 'string')
             throw Error('damaged entry');
+        // Only an explicit null identifies ticket-wide history. The display fallback cannot establish continuity.
+        if (scoped && attempt !== null && !text(attempt))
+            gap = true;
         return { id, attempt: text(attempt) ? attempt : null, atMs: count(atMs) ? atMs : null, text: said };
     });
     if (cursor !== null && !text(cursor))
@@ -30,8 +33,11 @@ export class TicketDetailController {
     #status = 'closed';
     #snapshot = null;
     #history = new Map();
+    /** A damaged replacement can retire older rows without supplying a usable snapshot. */
+    #historyFloor = 0;
     #pages = new Map();
     #request = null;
+    #cleaning = false;
     /** The highest announced revision. */
     #wanted = 0;
     #stream = null;
@@ -55,34 +61,28 @@ export class TicketDetailController {
     open(key) {
         if (!names.every(name => text(key[name])))
             return false;
-        this.#end('loading');
-        this.#key = copyKey(key);
-        this.#connect();
+        this.#select(copyKey(key), 'loading');
         return true;
     }
-    /** Replace a lost stream and read once, because changes can be missing. The evidence stays, with its age. Returns false without an open ticket or access. */
+    /** Replace a lost stream and read once. Dated evidence stays. Returns false during cleanup or without an open, authorized ticket. */
     reconnect() {
-        if (!this.#key || this.#status === 'denied')
+        if (!this.#key || this.#status === 'denied' || this.#cleaning)
             return false;
-        this.#disconnect();
-        this.#stop();
-        this.#connect();
+        this.#select(this.#key, 'loading');
         return true;
     }
     /** Forget the ticket. Answers that are still on their way change nothing. */
     close() {
         if (this.#status === 'closed')
             return;
-        this.#end('closed');
-        this.#key = null;
-        this.#tell();
+        this.#select(null, 'closed');
     }
     /** Load what came before in one source. Returns true only when the page belongs here and was added. */
     async loadEarlier(source) {
         const known = this.#history.get(source), key = this.#key;
         if (this.#status !== 'ready' || !key || !known?.cursor || this.#pages.has(source))
             return false;
-        const { cursor } = known, request = new AbortController(), revision = this.#snapshot.revision;
+        const { cursor } = known, request = new AbortController(), { revision, historyGrant } = this.#snapshot;
         this.#pages.set(source, request);
         let page;
         try {
@@ -100,17 +100,22 @@ export class TicketDetailController {
         }
         let next;
         try {
-            if (page.status === 'read' && sameKey(page.key, key) && page.source === source && page.asked === cursor && count(page.revision) && page.revision <= revision)
-                next = copyHistory(page);
+            if (page.status === 'read' && sameKey(page.key, key) && page.source === source && page.asked === cursor &&
+                count(page.revision) && page.revision <= revision &&
+                (!historyGrant || (page.historyGrant === historyGrant && page.revision === revision)))
+                next = copyHistory(page, !!historyGrant);
         }
         catch { /* A damaged page is a gap. */ }
         const added = !!next && !next.gap && next.cursor !== cursor;
         if (added) {
             const seen = new Set(known.entries.map(({ id }) => id));
-            this.#history.set(source, { entries: [...next.entries.filter(({ id }) => !seen.has(id)), ...known.entries], cursor: next.cursor, gap: known.gap });
+            const older = next.entries.filter(({ id }) => !seen.has(id)), first = older[0];
+            const anchor = !first ? known.anchor : historyGrant && !known.gap && first.id.length <= 256
+                ? { id: first.id, attempt: first.attempt } : undefined;
+            this.#history.set(source, { entries: [...older, ...known.entries], cursor: next.cursor, gap: known.gap, anchor });
         }
         else
-            this.#history.set(source, { ...known, failed: true });
+            this.#history.set(source, { ...known, failed: true, anchor: undefined });
         this.#tell();
         return added;
     }
@@ -123,20 +128,36 @@ export class TicketDetailController {
         }
         catch { /* It is not listened to any more. */ }
     }
-    /** End the visit and drop everything that it showed. */
-    #end(status) {
-        this.#disconnect();
-        this.#dropPages();
-        this.#snapshot = null;
-        this.#history.clear();
-        this.#stop();
-        this.#wanted = 0;
+    /** Detach the old visit before calling the host. Only a reconnect keeps the same key object and history. */
+    #select(key, status) {
+        const request = this.#request, pages = status === 'loading' && key === this.#key ? null : this.#pages;
+        this.#key = key;
         this.#status = status;
-    }
-    #stop() {
-        const request = this.#request;
         this.#request = null;
-        request?.abort();
+        if (pages) {
+            this.#pages = new Map();
+            this.#snapshot = null;
+            this.#history.clear();
+            this.#historyFloor = this.#wanted = 0;
+        }
+        const cleaning = this.#cleaning;
+        this.#cleaning = true;
+        try {
+            this.#disconnect();
+            request?.abort();
+            if (pages)
+                for (const page of pages.values())
+                    page.abort();
+        }
+        finally {
+            this.#cleaning = cleaning;
+        }
+        if (this.#key !== key || this.#status !== status)
+            return;
+        if (status === 'loading')
+            this.#connect();
+        else
+            this.#tell();
     }
     #dropPages() {
         const pages = [...this.#pages.values()];
@@ -145,8 +166,7 @@ export class TicketDetailController {
             page.abort();
     }
     #deny() {
-        this.#end('denied');
-        this.#tell();
+        this.#select(this.#key, 'denied');
     }
     #connect() {
         const key = this.#key, stream = {};
@@ -192,8 +212,25 @@ export class TicketDetailController {
         if (this.#request !== request)
             return;
         let answer;
+        const args = [copyKey(key), request.signal];
+        const grant = this.#snapshot?.historyGrant;
+        // A pending page may move the displayed range while this read is in flight.
+        const anchors = new Map();
+        if (grant) {
+            for (const [source, { anchor }] of this.#history)
+                if (anchor)
+                    anchors.set(source, anchor);
+        }
+        if (anchors.size)
+            args.push((source, current, attempt) => {
+                if (this.#request !== request || grant !== current)
+                    return;
+                const anchor = anchors.get(source);
+                if (anchor && anchor.attempt === attempt)
+                    return anchor.id;
+            });
         try {
-            answer = await this.#reader.read(copyKey(key), request.signal);
+            answer = await this.#reader.read(...args);
         }
         catch {
             answer = { status: 'unavailable' };
@@ -203,12 +240,18 @@ export class TicketDetailController {
         this.#request = null;
         if (answer?.status === 'denied')
             return this.#deny();
-        this.#status = answer?.status === 'read' ? this.#keep(answer, key) : failure(answer?.status);
+        const previous = this.#history;
+        this.#status = answer?.status === 'read' ? this.#keep(answer, key, anchors) : failure(answer?.status);
         // A ticket that is gone has no older evidence to show.
         if (this.#status === 'missing') {
             this.#snapshot = null;
+            this.#history = new Map();
+        }
+        if (this.#history !== previous) {
+            // Finish replacing the window first. An abort handler may immediately revoke access or open another ticket.
             this.#dropPages();
-            this.#history.clear();
+            if (this.#key !== key || this.#status === 'denied' || this.#request)
+                return;
         }
         if ((this.#snapshot?.revision ?? -1) < this.#wanted) {
             // Something newer was announced during this read. If it was announced before, this answer is all there is, so do not try again.
@@ -220,20 +263,35 @@ export class TicketDetailController {
         this.#tell();
     }
     /** Another ticket, another opening or an older revision never replaces what is shown. */
-    #keep(answer, key) {
+    #keep(answer, key, anchors) {
         try {
             const { revision } = answer, before = this.#snapshot?.revision;
+            if (!sameKey(answer.key, key))
+                return 'stale';
+            const historyGrant = text(answer.historyGrant) ? answer.historyGrant : undefined;
+            const previous = this.#snapshot?.historyGrant;
+            const stale = !count(revision) || revision < Math.max(before ?? 0, this.#historyFloor);
+            // Withdraw the old window before validating any sibling source. A changed grant also invalidates a lagging page.
+            if (previous !== historyGrant || (historyGrant && !stale))
+                this.#history = new Map();
+            if (stale)
+                return 'stale';
+            if (historyGrant || previous)
+                this.#historyFloor = revision;
             if (!answer.sources || typeof answer.sources !== 'object')
                 return 'unavailable';
-            if (!sameKey(answer.key, key) || !count(revision) || (before !== undefined && revision < before))
-                return 'stale';
-            const history = Object.entries(answer.history).map(([source, rows]) => [source, copyHistory(rows)]), sources = structuredClone(answer.sources);
-            this.#snapshot = { revision, sources };
-            // The same revision has the same past, so earlier pages stay. A new one can have changed or removed old entries.
-            if (revision !== before) {
-                this.#dropPages();
-                this.#history = new Map(history);
+            const history = new Map();
+            for (const [source, rows] of Object.entries(answer.history)) {
+                const fresh = copyHistory(rows, !!historyGrant);
+                const anchor = previous === historyGrant ? anchors.get(source) : undefined;
+                if (anchor && !fresh.gap && fresh.entries.some(row => row.id === anchor.id && row.attempt === anchor.attempt))
+                    fresh.anchor = anchor;
+                history.set(source, fresh);
             }
+            this.#snapshot = { revision, sources: structuredClone(answer.sources), historyGrant };
+            // A scoped reader supplies the whole visible window, even on a same-revision grant change.
+            if (revision !== before || historyGrant || previous)
+                this.#history = history;
             return 'ready';
         }
         catch {
