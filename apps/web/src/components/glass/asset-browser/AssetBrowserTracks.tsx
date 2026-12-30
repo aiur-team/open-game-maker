@@ -72,7 +72,7 @@ export function AssetBrowserTracks({
           />
           {item.audio?.src && (
             <span>
-              <CatalogueIcon name={active?.playing ? 'pause' : 'play'} size={22} asDrawn />
+              <CatalogueIcon name={active?.playing ? 'pause' : 'play'} size={22} />
             </span>
           )}
         </GlassOrb>
