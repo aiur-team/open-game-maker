@@ -61,6 +61,18 @@ it('retries uncertain delivery and shares the latest correction only within the 
   expect(message.mock.calls[2]![1]).toContain('Iron');
   expect(message.mock.calls[2]![1]).toContain('"origin":"player"');
   expect(message.mock.calls[2]![2]).not.toBe(message.mock.calls[1]![2]);
+  // The creator then turned every option down (#4850), which the plan hears in place of the last choice.
+  updateCommand(deps.sqlite, row.id, {
+    corrected_option_id: undefined,
+    corrections: 2,
+    review: { likes: [], dislikes: [{ option_id: 'b', reason: 'Too cold' }] },
+  });
+  expect(plannerAnswers(deps.db, deps.sqlite, { jobId: 'j_parent', gameId: ids.game })).toMatchObject([
+    { answer: 'None of these options was picked.\nDisliked Iron: Too cold', origin: 'player' },
+  ]);
+  await sync(target, clientFor);
+  expect(message).toHaveBeenCalledTimes(4);
+  expect(message.mock.calls[3]![1]).toContain('None of these options was picked');
   expect(plannerAnswers(deps.db, deps.sqlite, { ...target, jobId: 'j_other' })).toEqual([]);
   deps.sqlite.close();
 });

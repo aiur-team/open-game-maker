@@ -46,6 +46,9 @@ export function CommandCard({ message, mediaById, budget, busy = false, onAnswer
       {command.blocking && command.status === 'open' && <p className="command-note">The builder is waiting on this</p>}
       {command.status === 'moot' && <p className="command-state">No longer needed</p>}
       {command.status === 'open' && !linked && <p className="command-state">Waiting for the builder to ask</p>}
+      {command.status === 'answered' && command.review?.likes.length === 0 && (
+        <p className="command-state">None of these</p>
+      )}
       {showOptions && (
         <div className="build-chat-options">
           {options.map((option) => (

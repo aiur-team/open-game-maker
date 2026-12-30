@@ -1139,7 +1139,7 @@ Gameplay, rules, feel and controls choices require `--play-link` with an HTTPS p
 `gm chat post` copies media into `.gm/outbox/media/` and prints the chat message id. `gm command request` requires
 an image, audio, or video attachment for each option, then prints
 the Command id and the `decision.requested` `emit_event` call the agent must make. `gm command wait` prints
-the selected option id, exits 3 on timeout, and exits 4 when the Command becomes moot.
+the selected option id (or, when the creator picked none, a sentence saying so with their reasons), exits 3 on timeout, and exits 4 when the Command becomes moot.
 `gm command request` raises every creator Command with `blocking: true`. `gm decide` raises picks non-blocking
 (gm-design-review); pass `--blocking` only when the ticket cannot proceed without the answer. Boolean flags also
 accept `--no-<flag>`.
