@@ -121,7 +121,8 @@ The sound browser also follows the one asset browser (ABSound, below).
 |---|---|---|---|---|
 | BugReport | signed off | Bug report: Canvas | The status says "Listening…" (#4861): nothing reads the game at that moment. | — |
 | PauseMenuPlayer, PauseMenu | no verdict yet (prod ships the approved menu family, #2155); menu rows signed off (flat, like prod) | — | gas icon (pass C) | A r2, C |
-| PlayView, LimitReached | no verdict yet | — | LimitReached: gas icon | C |
+| PlayView | [approved 2026-12-12](https://github.com/its-everdred/open-game-maker/issues/2582#issuecomment-7644192079) (#2591); its controls [approved 2026-12-18](https://github.com/its-everdred/open-game-maker/issues/3401#issuecomment-7848704132) (#3415, all four pictures) | 2026-12-18: "good but line up center of buttons with center of joystick. i want controllers to stay low on the screen, but include a little bottom and sidemargin so player isn’t clicking off screen" | 2026-12-30 (#4861): the stick and the buttons at the place, size and look of the approved default layout, Attack large at the bottom | C |
+| LimitReached | no verdict yet | — | LimitReached: gas icon | C |
 | Prod* (8) | no verdict yet | — | prod stills | — |
 
 ## Edit
