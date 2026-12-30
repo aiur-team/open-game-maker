@@ -89,9 +89,12 @@ export function ForksTree({
   onSelect,
   onFork,
   forking,
+  copyOf,
 }: {
   history: ForkHistory[];
   forks: ForkNode[];
+  /** The original's title, when this game is itself a fork. */
+  copyOf?: string;
   onSelect(fork: ForkNode): void;
   onFork?(): void;
   forking?: boolean;
@@ -116,8 +119,10 @@ export function ForksTree({
             <path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4" />
           </svg>
         </div>
-        <h2>No forks yet</h2>
-        <p>{onFork ? 'Fork this game to make your own version.' : 'No forks have been shared yet.'}</p>
+        <h2>{copyOf ? `Fork of ${copyOf}` : 'No forks yet'}</h2>
+        {copyOf ? null : (
+          <p>{onFork ? 'Fork this game to make your own version.' : 'No forks have been shared yet.'}</p>
+        )}
         {onFork && (
           <GlassButton tone="create" className="btn new" block disabled={forking} onClick={onFork}>
             {forking ? 'Creating fork…' : 'Fork this game'}

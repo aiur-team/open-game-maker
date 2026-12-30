@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { EditorCategory } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassDevControl, GlassInput, GlassSwitch } from '../../../components/glass';
+import { refusal } from '../../../lib/api/client';
 import { pushToast } from '../../../lib/notify/slice';
 import { EditorFields } from '../fields/EditorFields';
 import { scenesChip, shownFields } from '../scenes/open-in-game';
@@ -52,21 +53,37 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
     ),
   );
 
+  const from = () => sceneWork(gameId, scene.id).settingsFrom ?? scene;
   /* What the creator changes stays until it is saved, like the drawing, through Play and other panels. */
   const edit = (change: SceneWork['settings']) =>
-    setSceneSettings(gameId, scene.id, { ...sceneWork(gameId, scene.id).settings, ...change });
+    setSceneSettings(gameId, scene.id, { ...sceneWork(gameId, scene.id).settings, ...change }, from());
   const save = useMutation({
     mutationFn: async () => {
       const { settings } = sceneWork(gameId, scene.id);
-      const fields = chip && { fields: shownFields(chip, scene, { settings }) };
-      const saved = await decideScene(gameId, scene.id, { ...settings, ...fields });
+      const start = from();
+      const fields = chip && { fields: shownFields(chip, start, { settings }) };
+      const seen = { name: start.name, fields: chip ? shownFields(chip, start) : start.fields, inPool: start.inPool };
+      const saved = await decideScene(gameId, scene.id, { ...settings, ...fields, seen });
       keepListed(client, gameId, saved);
-      if (sceneWork(gameId, scene.id).settings === settings) setSceneSettings(gameId, scene.id, undefined);
+      const later = sceneWork(gameId, scene.id).settings;
+      if (later === settings) setSceneSettings(gameId, scene.id, undefined);
+      else setSceneSettings(gameId, scene.id, later, saved);
       if (!isDrawingSaved(sceneWork(gameId, scene.id))) return saveScene(gameId, scene.id);
       reopenScene(gameId, scene.id);
       return true;
     },
-    onError: () => pushToast('Not saved'),
+    onError: async (error) => {
+      if (!refusal(error, 'scene_settings_changed')) return pushToast('Not saved');
+      const now = await client.fetchQuery({ ...sceneList(gameId), staleTime: 0 });
+      const { settings } = sceneWork(gameId, scene.id);
+      setSceneSettings(
+        gameId,
+        scene.id,
+        settings,
+        now.find(({ id }) => id === scene.id),
+      );
+      pushToast('Not saved: someone else changed the same settings. Save again to replace theirs.');
+    },
   });
 
   return (

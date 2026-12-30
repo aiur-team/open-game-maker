@@ -20,6 +20,7 @@ export const patchBody = z
     visibility: z.enum(['listed', 'private']).optional(),
     releaseState: z.enum(['released', 'coming_soon']).optional(),
     demo: z.boolean().optional(),
+    unreleasedInGit: z.boolean().optional(),
     creatorName: z.string().trim().min(1).max(40).nullable().optional(),
   })
   .strict()
@@ -30,6 +31,7 @@ export const patchBody = z
       body.visibility !== undefined ||
       body.releaseState !== undefined ||
       body.demo !== undefined ||
+      body.unreleasedInGit !== undefined ||
       body.creatorName !== undefined,
     { message: 'no changes' },
   );

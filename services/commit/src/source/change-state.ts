@@ -2,7 +2,7 @@ import type { SourceChangeState } from '@ogm/contracts';
 
 import { mainHead } from '../boundary/inputs.js';
 import { changedPaths, readGameFolder } from '../ops/game-folder.js';
-import { isAssetChoice } from '../ops/metadata-folder.js';
+import { isSavedBesideDesign } from '../ops/metadata-folder.js';
 import { changePull } from '../ops/submit-change.js';
 import type { GameRepository, GitHubRequest } from '../types.js';
 
@@ -70,7 +70,7 @@ export async function changeState(
   /* The same comparison as when the change was handed in. */
   const edited = new Set(changedPaths(before!.entries, own!.entries));
   const changed = changedPaths(before!.entries, now!.entries).filter(
-    (path) => edited.has(path) || !isAssetChoice(path),
+    (path) => edited.has(path) || !isSavedBesideDesign(path),
   );
   return changed.length > 0 ? { ...state, moved: { head, changed } } : state;
 }

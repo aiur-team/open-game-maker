@@ -7,6 +7,12 @@ export type ForkOffer = {
   features?: Array<{ text: string; version: string; description?: string }>;
   baseReleaseId?: string | null;
   baseVersion?: string | null;
+  /** The copy's changes this offer doesn't carry; older API deployments leave it out. */
+  leftOut?: LeftOut;
+};
+type LeftOut = {
+  changes: Array<{ kind: 'scene' | 'preset' | 'fight'; name: string } | { kind: 'assets' | 'earlier' }>;
+  checked: boolean;
 };
 export type ForkNode = {
   id: string;
@@ -139,6 +145,38 @@ export function forkNodes(data: Forks): ForkNode[] {
     });
   }
   return forks;
+}
+
+/** A version of a copy with changes. `blocked`: why the original can't take them, so they can't be sent. */
+export type OfferableVersion = {
+  id: string;
+  name: string;
+  fromRev: number;
+  blocked: 'new_build' | 'no_build' | 'unsupported' | null;
+};
+
+/** What stands in the way of an offer, and what its maker can do. */
+export function blockedText(blocked: NonNullable<OfferableVersion['blocked']>, original: string): string {
+  return {
+    new_build: 'This copy has a new build, so its changes can’t be offered yet. Changes you make from now on can.',
+    no_build: 'This copy has no finished build. You can offer its changes once it has one.',
+    unsupported: `${original} can’t take these changes yet. To show them to its owner, give them access to your copy.`,
+  }[blocked];
+}
+
+/** "Not included: scene Harbour, asset choices", or undefined when the offer carries everything. */
+export function leftOutText(leftOut: LeftOut | undefined): string | undefined {
+  if (!leftOut) return undefined;
+  const names = leftOut.changes.map((change) =>
+    'name' in change
+      ? `${change.kind} ${change.name}`
+      : { assets: 'asset choices', earlier: 'earlier changes' }[change.kind],
+  );
+  const lines = [
+    ...(names.length > 0 ? [`Not included: ${names.join(', ')}`] : []),
+    ...(leftOut.checked ? [] : ['Some changes couldn’t be checked']),
+  ];
+  return lines.join('. ') || undefined;
 }
 
 export const STATUS = { offered: 'Offered', merged: 'Merged', open: 'Open' } as const;

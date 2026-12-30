@@ -20,6 +20,7 @@ type BranchRow = {
   status: Branch['status'];
   created_by: string;
   created_at: string;
+  changed_outside_at: string | null;
 };
 
 type TransactionRow = {
@@ -109,6 +110,7 @@ function branchFromRow(row: BranchRow): Branch {
     status: row.status,
     createdBy: row.created_by,
     createdAt: row.created_at,
+    ...(row.changed_outside_at === null ? {} : { changedOutside: true as const }),
   };
 }
 
