@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from '../fixtures/auth-routes';
 import { installMenuData } from './game-menu-data';
@@ -41,15 +41,16 @@ const declared = {
   ],
 };
 
-/** The sample game, running, for its maker. */
-export async function openSampleGame(page: Page) {
+/** The sample game for its maker, running, or still loading when it has not drawn yet. */
+export async function openSampleGame(page: Page, { drawn = true } = {}) {
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await installMenuData(page);
   const manifest = JSON.stringify({ ...(JSON.parse(fixture('manifest.json')) as object), ...declared });
   const html = fixture('index.html').replace("await (await fetch('./manifest.json')).json()", manifest);
-  await page.route('**/api/v1/artifacts/bytes/game/*/index.html*', (route) =>
-    route.fulfill({
+  await page.route('**/api/v1/artifacts/bytes/game/*/index.html*', (route) => {
+    if (!drawn) return; /* a game that never answers keeps loading */
+    return route.fulfill({
       headers: {
         'content-type': 'application/octet-stream',
         'x-ogm-asset-content-type': 'text/html',
@@ -57,9 +58,11 @@ export async function openSampleGame(page: Page) {
         'cache-control': 'no-store',
       },
       body: html.replaceAll('new URL(document.referrer).origin', JSON.stringify(new URL(route.request().url()).origin)),
-    }),
-  );
-  await openReadyGame(page);
+    });
+  });
+  if (drawn) return openReadyGame(page);
+  await page.goto('/g/game?test');
+  await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeVisible();
 }
 
 /** The play menu, then the named buttons in it one after the other. The last one's window is `name`. */

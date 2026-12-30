@@ -9,6 +9,7 @@ import { catalogue, installCatalogue } from './support/catalogue-page';
 import { reviewGameId } from './support/game-menu-data';
 import { sheetTests } from './support/sheet-table';
 import { installReviewTaskFixtures } from './support/task-fixtures';
+import { pressPad } from './support/test-pad';
 import { openVersions } from './support/versions-window';
 
 /* The part of the table of every sheet (#4961) that opens from the games list, the catalogue and Settings. */
@@ -44,6 +45,8 @@ async function openAppMenu(page: Page, capability: 'creator' | 'player') {
   await installList(page, capability);
   if (capability === 'creator') await installReviewTaskFixtures(page, reviewGameId);
   await page.goto('/all?test');
+  // The page puts the focus on its own first control once the games are there.
+  await expect(page.locator('.games-screen :focus')).toHaveCount(1);
   await button(page, 'Menu').click();
   return dialog(page, 'Menu');
 }
@@ -55,10 +58,21 @@ async function openSettings(page: Page, path = '/settings') {
   return page.locator('.settings-screen');
 }
 
+async function openSettingsMenu(page: Page) {
+  await openSettings(page);
+  await button(page, 'Menu').click();
+  return dialog(page, 'Menu');
+}
+
 async function openVersionsWindow(page: Page, who: 'maker' | 'player') {
   await (await openVersions(page, who)).click();
   return dialog(page, 'Versions');
 }
+
+const behindMenu = [
+  { ticket: '#4956', fault: /^d-pad (\w+ leaves the sheet from|never reaches) / },
+  { ticket: '#4971', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / },
+];
 
 /** A step of the Versions window, or the question above it, from a row's action. */
 async function openVersionsStep(page: Page, row: RegExp, action: RegExp) {
@@ -73,12 +87,31 @@ for (const { title, todo, run } of sheetTests([
   {
     name: "Player's menu",
     open: (page) => openAppMenu(page, 'player'),
-    known: [{ ticket: '#4956', fault: /^d-pad \w+ leaves the sheet from / }],
+    known: behindMenu,
   },
   {
     name: "Maker's menu",
     open: (page) => openAppMenu(page, 'creator'),
-    known: [{ ticket: '#4956', fault: /^d-pad \w+ leaves the sheet from / }],
+    known: behindMenu,
+  },
+  {
+    name: "Maker's menu, Report a bug",
+    open: async (page) => {
+      const menu = await openAppMenu(page, 'creator');
+      await menu.getByRole('button', { name: 'Report a bug' }).click();
+      await expect(menu.getByRole('textbox')).toBeVisible();
+      return menu;
+    },
+    known: behindMenu,
+  },
+  { name: 'Menu in Settings', open: (page) => openSettingsMenu(page) },
+  {
+    name: 'Menu in Settings, More',
+    open: async (page) => {
+      const menu = await openSettingsMenu(page);
+      await menu.getByRole('button', { name: 'More' }).click();
+      return menu;
+    },
   },
   {
     name: 'Requests',
@@ -157,5 +190,24 @@ for (const { title, todo, run } of sheetTests([
       return dialog(page, 'Play on a handheld');
     },
   },
+  {
+    name: "A controller's keyboard",
+    open: async (page) => {
+      await installAuthRoutes(page);
+      await page.goto('/signin?next=%2Fall');
+      await page.getByRole('textbox', { name: 'Email' }).focus();
+      await pressPad(page, 0);
+      return dialog(page, 'Keyboard');
+    },
+  },
+  { name: 'Review of a request', todo: 'the sample tasks have no finished pictures, as in review-parity.spec.ts' },
+  { name: "A task's chat, and the menu over it", todo: 'needs a chat with messages, as in ticket-detail.spec.ts' },
+  { name: 'Executor chat and questions', todo: 'needs a thread with the Executor, as in executor-thread.spec.ts' },
+  { name: 'Live voice', todo: 'needs a voice session, as in voice-live.spec.ts' },
+  { name: 'Asset picture, review and selection', todo: 'needs saved ratings, as in asset-browser-bulk.spec.ts' },
+  { name: 'Trailer in full screen', todo: 'the sample games have no trailer, as in game-trailer-fullscreen.spec.ts' },
+  { name: 'New Game, leave and last game', todo: 'needs a game half made, as in new.spec.ts' },
+  { name: 'Settings, sign out a device', todo: 'the sample account has no other device' },
+  { name: 'Admin, users, invites, budgets and costs', todo: 'needs an admin and their data, as in admin.spec.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));

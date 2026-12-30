@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { openPlayMenu } from './support/sheet-game';
+import { openPlayMenu, openSampleGame } from './support/sheet-game';
 import { sheetTests } from './support/sheet-table';
+import { gameFrame } from './support/visibility';
 
 /* The play menu's part of the table of every sheet (#4961). */
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -26,7 +27,35 @@ for (const { title, todo, run } of sheetTests([
   {
     name: 'Controls',
     open: (page) => openPlayMenu(page, 'Controls', 'More', 'Controls'),
-    known: [{ ticket: '#4951', fault: /^(Shift\+)?Tab never reaches / }],
+    known: [
+      { ticket: '#4951', fault: /^(Shift\+)?Tab never reaches / },
+      { ticket: '#4972', fault: /^d-pad never reaches select "Edit"$/ },
+    ],
   },
+  {
+    name: 'New run',
+    open: async (page) => {
+      await openSampleGame(page);
+      await gameFrame(page)!.evaluate(() =>
+        (window as Window & { __fixture: { send(type: string, payload: object): void } }).__fixture.send(
+          'host.runOptions',
+          { title: 'New run', options: ['hints', 'level', 'rounds'] },
+        ),
+      );
+      return page.getByRole('dialog', { name: 'New run' });
+    },
+  },
+  {
+    name: 'Loading menu',
+    open: async (page) => {
+      await openSampleGame(page, { drawn: false });
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      return page.getByRole('dialog', { name: 'Game menu', exact: true });
+    },
+  },
+  { name: 'Saves, slots and recovery', todo: 'the sample game keeps no saves' },
+  { name: 'Sign in to keep saving', todo: 'the sample session never ends during a game' },
+  { name: 'Invite', todo: 'needs a room on the rooms server, as in invite-window.spec.ts' },
+  { name: 'Room members', todo: 'needs a room on the rooms server, as in multiplayer-pause.spec.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));

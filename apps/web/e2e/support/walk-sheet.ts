@@ -112,7 +112,12 @@ type Options = {
 
 export async function walkSheet(page: Page, sheet: Locator, { docked = false }: Options = {}): Promise<string[]> {
   const look = (focusOn?: string, around = false) => sheet.evaluate(lookAt, { focusOn, around });
-  const start = await look();
+  let start = await look();
+  // An opening sheet takes the focus a moment after it shows; one that never does is a fault.
+  for (let wait = 0; !docked && !start.focus.inside && wait < 20; wait += 1) {
+    await page.waitForTimeout(100);
+    start = await look();
+  }
   if (!start.controls.length) return ['the sheet has no visible, enabled control'];
   const first = docked ? start.controls[0]!.name : start.focus.name;
   const last = docked ? start.controls.at(-1)!.name : start.focus.name;

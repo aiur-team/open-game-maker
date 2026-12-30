@@ -45,7 +45,12 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Editor, Monsters', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Arena', 'Monsters') },
   { name: 'Editor, Settings', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Arena', 'Settings') },
   { name: 'Editor, Scenes', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Map') },
-  { name: 'Editor, Music', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Sound', 'Music') },
+  {
+    name: 'Editor, Music',
+    docked: true,
+    open: (page) => openPanel(page, 'Goblin Cellar', 'Sound', 'Music'),
+    known: [{ ticket: '#4970', fault: /^d-pad never reaches /, sizes: ['phone'] }],
+  },
   { name: 'Editor, Lighting', docked: true, open: (page) => openPanel(page, 'Dusk Helm', 'Visuals', 'Lighting') },
   {
     name: 'Editor, Tools',
@@ -55,5 +60,25 @@ for (const { title, todo, run } of sheetTests([
       return page.getByRole('navigation', { name: 'Tools' });
     },
   },
+  {
+    name: 'Allowed assets',
+    open: async (page) => {
+      await installAuthRoutes(page, { signedIn: true });
+      await installGameApi(page);
+      const none = { artists: [], styles: [], packs: [], subpacks: [] };
+      const artists = [{ id: 'kenney', label: 'Kenney', packs: 1, assets: 1 }];
+      await page.route('**/api/v1/games/game/assets/scope', (route) =>
+        route.fulfill({
+          json: { scope: { version: 1, include: none, exclude: none }, artists, styles: [], packs: [] },
+        }),
+      );
+      await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
+      return page.getByRole('dialog', { name: 'Allowed assets' });
+    },
+  },
+  { name: "Editor, a placed thing's properties", todo: 'needs a running SDK arena, as in editor-tools.spec.ts' },
+  { name: 'Editor, Add assets', todo: 'the sample game has no catalogue rows, as in editor-asset-review.spec.ts' },
+  { name: 'Editor, Out of Minerals', todo: 'opens only after a refused request, as in limit-reached.spec.ts' },
+  { name: 'Editor, Publish and merge steps', todo: 'needs the version fixtures of versioning-routes.ts' },
 ]))
   (todo ? test.fixme : test)(title, ({ page }) => run(page));
