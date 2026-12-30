@@ -27,20 +27,9 @@ import { sampleGrid } from './game-grid';
 import { bridgeReady, waitForGameShown } from './game-shown';
 import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
 import { GameFault, InputPlay } from './input-play';
+import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from './input-times';
 import { openShell } from './open-shell';
 
-const LOAD_MS = 180_000;
-/** A title may still move in after the first frame. */
-const TITLE_MS = 3_000;
-const IDLE_MS = 2_500;
-const STAY_MS = 1_000;
-/**
- * How long a title is watched without a press, and how long a start may take: a title that turns into something else by
- * itself, such as a demo, would otherwise pass for a game that somebody started.
- */
-const STARTED_MS = 15_000;
-/** A start that loads a level may take longer; then the title is opened again and has to stay for as long. */
-const SLOW_START_MS = 60_000;
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
 /** A highlight that moves in a menu changes some three hundredths of the picture. */
