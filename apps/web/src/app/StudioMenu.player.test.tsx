@@ -91,3 +91,9 @@ it('keeps the creators’ rows, with Admin for an admin', () => {
     'Sign out',
   ]);
 });
+
+// The d-pad looks for the nearest control inside a focus scope; without one it wandered to the page behind the menu.
+it('keeps controller focus inside the open menu', () => {
+  const { menu } = openMenuAt('/all');
+  expect(menu).toHaveAttribute('data-controller-focus-scope');
+});
