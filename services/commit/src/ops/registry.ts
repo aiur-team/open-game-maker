@@ -12,6 +12,7 @@ import { createGameRepository } from './create-game-repository.js';
 import { forkGame } from './fork-game.js';
 import { fileIssue } from './file-issue.js';
 import { foldDesign } from './fold-design.js';
+import { landOffer } from './land-offer.js';
 import { lockSlotAssets } from './lock-slot-assets.js';
 import { merge } from './merge.js';
 import { release } from './release.js';
@@ -40,6 +41,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await readOffer(op, context);
       case 'compare_offer':
         return await compareOffer(op, context);
+      case 'land_offer':
+        return await landOffer(op, context);
       case 'drop_offer':
         return await dropOffer(op, context);
       case 'create_game':

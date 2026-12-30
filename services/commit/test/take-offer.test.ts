@@ -168,3 +168,77 @@ it('brings an offer that waited in a private copy only when it is taken', async 
   expect(await compare(offered)).toMatchObject({ ok: true });
   expect(refs(original.directory)).toContain(`refs/ogm/${OFFER}`);
 });
+
+it('merges a taken offer into Main with everything but the design, and keeps what its owner kept', async () => {
+  const settings = JSON.stringify({ name: 'Old well', fields: {}, inPool: true });
+  const { original, copy, brought, taken, run, filesAt } = world({
+    'scenes/well.settings.json': settings,
+    'scenes/cave.scene.json': '{"rev":1}\n',
+    'src/old.js': 'old\n',
+  });
+  copy.commit({
+    [WELL]: '{"rev":2}\n',
+    'scenes/cave.scene.json': '{"rev":2}\n',
+    'src/new.js': 'new\n',
+    'src/old.js': null,
+  });
+  original.commit({ 'scenes/cave.scene.json': '{"rev":3}\n' });
+  const version = await taken(await brought(4), ['scene/cave']);
+  original.commit({ 'src/since.js': 'since then\n' });
+  const land = { kind: 'land_offer' as const, gameId: 'g_harbour', sha: version };
+  const main = original.branch('main');
+  expect(await run({ ...land, check: true })).toEqual({
+    ...{ ok: true, sha: main },
+    landing: {
+      saved: [],
+      saves: [
+        {
+          ...{ kind: 'scene', id: 'well', name: 'Old well' },
+          files: [
+            { path: WELL, content: '{"rev":2}\n' },
+            { path: 'scenes/well.settings.json', content: settings },
+          ],
+        },
+      ],
+    },
+  });
+  expect(original.branch('main')).toBe(main);
+
+  expect(await run(land)).toMatchObject({ ok: true });
+  const landed = original.branch('main');
+  expect(original.git(['log', '-1', '--format=%P', landed])).toBe(`${main} ${version}`);
+  expect(filesAt(landed)).toEqual(expect.arrayContaining(['src/new.js', 'src/since.js']));
+  expect(filesAt(landed)).not.toContain('src/old.js');
+  expect([original.text(landed, WELL), original.text(landed, 'scenes/cave.scene.json')]).toEqual([
+    '{"rev":2}\n',
+    '{"rev":3}\n',
+  ]);
+  /* A release writes the design. */
+  expect(original.text(landed, 'design/design.json')).toBe(text(9));
+  /* Once more, because the answer got lost. */
+  expect(await run(land)).toEqual({ ok: true, sha: landed });
+});
+
+it('names what changed in Main since the version took the offer, and leaves the choice of it to the studio', async () => {
+  const { original, copy, brought, taken, run } = world({ 'src/game.js': lines() });
+  copy.commit({ [WELL]: null, 'src/game.js': lines([1, 'theirs']) });
+  const version = await taken(await brought(4));
+  original.commit({ [WELL]: '{"rev":5}\n' });
+  const land = { kind: 'land_offer' as const, gameId: 'g_harbour', sha: version };
+  expect(await run({ ...land, check: true })).toMatchObject({
+    landing: {
+      saved: [{ kind: 'scene', id: 'well', here: 'changed', offered: 'deleted' }],
+      saves: [{ id: 'well', files: [] }],
+    },
+  });
+  expect(await run(land)).toMatchObject({ ok: true });
+  expect(original.text('main', WELL)).toBe('{"rev":5}\n');
+
+  const other = world({ 'src/game.js': lines() });
+  other.copy.commit({ 'src/game.js': lines([1, 'theirs']) });
+  const sha = await other.taken(await other.brought(4));
+  other.original.commit({ 'src/game.js': lines([1, 'ours']) });
+  const main = other.original.branch('main');
+  expect(await other.run({ ...land, sha })).toMatchObject({ ok: false, clashes: ['src/game.js'] });
+  expect(other.original.branch('main')).toBe(main);
+});

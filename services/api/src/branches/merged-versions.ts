@@ -1,7 +1,10 @@
 import { MergePlanSchema, type OfferTake } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
-/** What a commit says of the versions a branch took in after one revision and up to another: where they stand in git. */
+/**
+ * What a commit says of the versions a branch took in after one revision and up to another: where they stand in git. One
+ * that brings an offer's files is left out until Main has them, because git would take them for merged and then removed.
+ */
 export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, toRev: number): { merged?: string[] } {
   const merged = sqlite
     .prepare<[string, number, number], string>(
@@ -11,6 +14,7 @@ export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, t
        JOIN branches source ON source.id = plan.source_branch_id
        WHERE plan.target_branch_id = ? AND plan.rolled_back_tx_id IS NULL
          AND source.game_id = plan.game_id
+         AND (plan.plan_json ->> '$.carries.sha' IS NULL OR plan.plan_json ->> '$.carries.onMain' = 1)
          AND landed.rev > ? AND landed.rev <= ? AND source.name <> 'main' AND source.git_sha IS NOT NULL`,
     )
     .pluck()

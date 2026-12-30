@@ -379,6 +379,23 @@
           "type": "string",
           "pattern": "^[0-9a-f]{40}$"
         },
+        "carries": {
+          "type": "object",
+          "properties": {
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "onMain": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "sha"
+          ],
+          "additionalProperties": false
+        },
         "targetBranchId": {
           "type": "string",
           "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"

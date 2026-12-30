@@ -176,7 +176,7 @@ export async function createMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
   input: { gameId: string; sourceBranchId: string; targetBranchId: string },
-  options: { id?: string; now?: Date } = {},
+  options: { id?: string; now?: Date; carried?: { sha: string; conflicts: MergeConflict[] } | undefined } = {},
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.gameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
@@ -191,17 +191,19 @@ export async function createMergePlan(
   const theirs = sideDelta(baseDoc, transactionsThrough(sqlite, targetBranch, fork.targetAfter));
   const merge = planMerge({ baseDoc, ours, theirs, oursManifest, theirsManifest });
   const now = options.now ?? new Date();
+  const conflicts = [...merge.conflicts, ...(options.carried?.conflicts ?? [])];
   const plan: MergePlan = {
     id: options.id ?? stableId('merge', now),
     gameId: input.gameId,
     sourceBranchId: sourceBranch.id,
     sourceHeadRev: sourceBranch.headRev,
+    ...(options.carried ? { carries: { sha: options.carried.sha } } : {}),
     targetBranchId: targetBranch.id,
     baseRev: fork.baseRev,
     auto: merge.auto,
-    conflicts: merge.conflicts,
+    conflicts,
     code: 'clean',
-    status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
+    status: conflicts.length > 0 ? 'resolving' : 'planned',
   };
   insertPlan(sqlite, plan, targetBranch.headRev, now);
   return plan;
@@ -318,7 +320,7 @@ export async function landMergePlan(
   gameId: string,
   planId: string,
   lease: MergeLease,
-  options: { now?: Date } = {},
+  options: { now?: Date; onLanded?: ((plan: MergePlan) => void) | undefined } = {},
 ): Promise<Transaction> {
   const row = planRow(sqlite, gameId, planId);
   const plan = parsedPlan(row);
@@ -372,6 +374,7 @@ export async function landMergePlan(
       writePlan(sqlite, currentPlan);
       sqlite.prepare('UPDATE merge_plans SET landed_tx_id = ? WHERE id = ?').run(transaction.id, planId);
       if (currentTarget.name === 'main') setStatus(sqlite, sourceBranch.id, 'merged');
+      options.onLanded?.(currentPlan);
       return transaction;
     })
     .immediate();

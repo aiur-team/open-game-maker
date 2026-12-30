@@ -152,9 +152,13 @@ export function forkNodes(data: Forks): ForkNode[] {
 }
 
 /** A version of a copy with changes. `blocked`: why the original can't take them, so they can't be sent. */
-export type OfferableVersion = {
+export type OfferableVersion = OfferRange & {
   id: string;
   name: string;
+  /** What of it can be offered when git can't list what is in it. */
+  asRange?: OfferRange;
+};
+type OfferRange = {
   fromRev: number;
   blocked: 'new_build' | 'no_build' | 'unsupported' | 'changed_outside' | null;
 };

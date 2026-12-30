@@ -552,6 +552,33 @@
       "properties": {
         "kind": {
           "type": "string",
+          "const": "land_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "sha"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
           "const": "drop_offer"
         },
         "gameId": {

@@ -38,6 +38,10 @@ import {
   listBranches,
   renameBranch,
 } from './service.js';
+import { ForkError } from '../forks/fork-source.js';
+import { carriedInto, carriedSaves } from '../forks/landed-offer.js';
+import { CommitUnavailable } from '../releases/commit-client.js';
+import { releaseRuntimeFor } from '../releases/routes.js';
 import { forkGitShaFor } from './fork-sha.js';
 import { createVersionCounts } from './version-counts.js';
 
@@ -86,6 +90,8 @@ function mergeError(c: Context<ApiBindings>, error: unknown): Response {
   if (error instanceof MergePlanNotFound) return c.json({ error: 'merge_plan_not_found' }, 404);
   if (error instanceof MergeBuildMissing) return c.json({ error: 'merge_build_missing' }, 409);
   if (error instanceof PatchTooLargeError) throw new HttpError(413, 'patch_too_large');
+  if (error instanceof CommitUnavailable) return c.json({ error: 'commit_unavailable' }, 502);
+  if (error instanceof ForkError) return c.json(error.payload ?? { error: error.code }, error.status);
   if (error instanceof LeaseMismatch) return c.json({ holder: 'other-session' }, 423);
   return branchError(c, error);
 }
@@ -161,13 +167,17 @@ const routes = new Hono<ApiBindings>()
     const { game } = authorizedGame(c, 'game.publish');
     const body = await parseBody(c, createMergeBody);
     try {
-      const target = getBranch(c.get('deps').sqlite, game.id, routeParam(c, 'branchId'));
+      const deps = c.get('deps');
+      const target = getBranch(deps.sqlite, game.id, routeParam(c, 'branchId'));
+      const source = getBranch(deps.sqlite, game.id, body.sourceBranchId);
+      const carried = await carriedInto(deps, releaseRuntimeFor(deps), { source, target });
       return c.json(
-        await createMergePlan(c.get('deps').sqlite, getDesignRuntime(c.get('deps')).source, {
-          gameId: game.id,
-          sourceBranchId: body.sourceBranchId,
-          targetBranchId: target.id,
-        }),
+        await createMergePlan(
+          deps.sqlite,
+          getDesignRuntime(deps).source,
+          { gameId: game.id, sourceBranchId: source.id, targetBranchId: target.id },
+          { carried },
+        ),
         201,
       );
     } catch (error) {
@@ -228,15 +238,19 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/games/:gameId/branches/:branchId/merges/:planId/land', async (c) => {
     const { game, userId } = authorizedGame(c, 'game.publish');
+    const { displayName } = requirePrincipal(c, ['user']);
     const body = await parseBody(c, mergeLeaseBody);
     try {
-      planForTarget(c, game.id);
+      const deps = c.get('deps');
+      const plan = planForTarget(c, game.id);
+      const onLanded = await carriedSaves(deps, releaseRuntimeFor(deps), { game, plan, by: { userId, displayName } });
       const transaction = await landMergePlan(
-        c.get('deps').sqlite,
-        getDesignRuntime(c.get('deps')).source,
+        deps.sqlite,
+        getDesignRuntime(deps).source,
         game.id,
-        routeParam(c, 'planId'),
+        plan.id,
         { actor: userId, sessionId: body.sessionId, token: body.token },
+        { onLanded },
       );
       getDesignRuntime(c.get('deps')).stream.publish(transaction.branchId, transaction);
       return c.json({ rev: transaction.rev });

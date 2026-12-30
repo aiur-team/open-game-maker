@@ -1,10 +1,11 @@
 import { schema } from '@ogm/db';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
-import { pauses, reasonOf, type CommitOptions } from './retry.js';
+import { noteAttention } from '../builds/attention.js';
+import { pauses, reasonOf, TOO_LONG_MS, type CommitOptions } from './retry.js';
 
-const { forkOffers } = schema;
+const { designTransactions, forkOffers, mergePlans } = schema;
 
 /** The name of an offer's commit in the repositories: nothing in it says who made it. */
 export const offerBranch = (offerId: string) => `offer/${offerId}`;
@@ -33,6 +34,51 @@ export function offerDropper({ db, log }: Pick<AppDeps, 'db' | 'log'>, { commit,
       }
       paused.failed(id);
       log({ event: 'offer_drop_failed', gameId, offerId: id, reason });
+    }
+  };
+}
+
+/** Merges the files of a taken offer into Main in git, once its version was merged into Main here. */
+export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOptions) {
+  const { db, log } = deps;
+  const { commit, now = Date.now, tell = (text) => noteAttention(deps, text) } = options;
+  const paused = pauses(now);
+  const told = new Set<string>();
+  return async function landTaken(only?: string): Promise<void> {
+    const landed = db
+      .select({
+        ...{ id: mergePlans.id, gameId: mergePlans.gameId, landedAt: designTransactions.createdAt },
+        sha: sql<string>`${mergePlans.planJson} ->> '$.carries.sha'`,
+      })
+      .from(mergePlans)
+      .innerJoin(designTransactions, eq(designTransactions.id, mergePlans.landedTxId))
+      .where(
+        and(
+          isNotNull(sql`${mergePlans.planJson} ->> '$.carries.sha'`),
+          isNull(sql`${mergePlans.planJson} ->> '$.carries.onMain'`),
+          isNull(mergePlans.rolledBackTxId),
+          only === undefined ? undefined : eq(mergePlans.gameId, only),
+        ),
+      )
+      .all();
+    for (const { id, gameId, sha, landedAt } of landed) {
+      if (paused.holds(id)) continue;
+      const reason = await commit
+        .execute({ kind: 'land_offer', gameId, sha })
+        .then(reasonOf, (error: unknown) => (error as Error).message);
+      if (reason === undefined) {
+        db.update(mergePlans)
+          .set({ planJson: sql`json_set(${mergePlans.planJson}, '$.carries.onMain', json('true'))` })
+          .where(eq(mergePlans.id, id))
+          .run();
+        paused.worked(id);
+        continue;
+      }
+      paused.failed(id);
+      log({ event: 'offer_land_failed', gameId, planId: id, reason });
+      if (told.has(id) || now() - Date.parse(landedAt) < TOO_LONG_MS) continue;
+      if (await tell(`taken offer of game ${gameId} has waited over an hour for Main: ${reason.slice(0, 300)}`))
+        told.add(id);
     }
   };
 }

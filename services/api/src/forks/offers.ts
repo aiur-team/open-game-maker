@@ -1,4 +1,4 @@
-import { OfferContents, type MergePlan, type Release } from '@ogm/contracts';
+import { OfferContents, type Branch, type MergePlan, type Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 import { and, desc, eq, isNull } from 'drizzle-orm';
@@ -17,7 +17,7 @@ import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
 import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
-import { commitOffer } from './offer-commit.js';
+import { commitOffer, notInGit, offersInGit } from './offer-commit.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 import { planCommittedOffer } from './taken-commit.js';
@@ -141,6 +141,7 @@ function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor,
       ...result,
       features: notes.map((note) => ({ text: note.text, version: note.version })),
       estimateSummary:
+        transactions.length > 0 &&
         transactions.length === row.toRev - row.fromRev + 1 &&
         transactions.every((transaction) => covered.has(transaction.id)) &&
         summary.length <= 2000
@@ -189,6 +190,25 @@ async function requireOfferRights(
   if (rights.length) throw new ForkError('rights', 422, { rights });
 }
 
+type SentOffer = { offerId: string; copy: GameRow; original: GameRow; branch: Branch; asCommit: boolean };
+type SentRange = { fromRev: number; toRev: number; sourceBuildId: string; sourceBaseBuildId: string | null };
+
+/** What is sent: a commit when git can hold it, otherwise a range of the design's changes that its owner could take. */
+async function offeredAs(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  { asCommit, range, ...offer }: SentOffer & { range: SentRange },
+) {
+  const { copy, original, branch } = offer;
+  const inGit = asCommit
+    ? await commitOffer(deps, runtime, { ...offer, sourceBuildId: range.sourceBuildId })
+    : notInGit;
+  if (inGit.offeredCommit !== null) return { inGit, assetsChanged: undefined };
+  if (range.toRev < range.fromRev) throw new ForkError('no_change', 422);
+  await planOffer(deps, original, { sourceGameId: copy.id, sourceBranchId: branch.id, ...range });
+  return { inGit, assetsChanged: await changedAssetChoices(deps.db, runtime, copy) };
+}
+
 /** A fork's owner or an administrator offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
 export async function offerChange(
   deps: AppDeps,
@@ -202,20 +222,15 @@ export async function offerChange(
   const branch = getBranch(deps.sqlite, copy.id, input.branchId);
   const fromRev = input.fromRev ?? 1;
   const toRev = input.toRev ?? branch.headRev;
-  if (fromRev < 1 || toRev < fromRev || toRev > branch.headRev) throw new ForkError('no_change', 422);
+  /* A commit holds a whole version, also one whose design nobody changed. */
+  const whole = fromRev === 1 && toRev === branch.headRev;
+  const asCommit = whole && offersInGit(copy, original);
+  if (fromRev < 1 || toRev > branch.headRev || (toRev < fromRev && !asCommit)) throw new ForkError('no_change', 422);
   const { sourceBuild, baseBuild } = offerBuilds(deps, copy.id, branch.id, fromRev, toRev);
   await requireOfferRights(deps, runtime, sourceBuild.id, original);
-  await planOffer(deps, original, {
-    sourceGameId: copy.id,
-    sourceBranchId: branch.id,
-    fromRev,
-    toRev,
-    sourceBuildId: sourceBuild.id,
-    sourceBaseBuildId: baseBuild?.id ?? null,
-  });
-  const assetsChanged = await changedAssetChoices(deps.db, runtime, copy);
   const offerId = stableId('offer', runtime.now());
-  const inGit = await commitOffer(deps, runtime, { offerId, copy, original, branch, fromRev, toRev });
+  const range = { fromRev, toRev, sourceBuildId: sourceBuild.id, sourceBaseBuildId: baseBuild?.id ?? null };
+  const { inGit, assetsChanged } = await offeredAs(deps, runtime, { offerId, copy, original, branch, asCommit, range });
   const row = deps.sqlite
     .transaction(() => {
       const current = getBranch(deps.sqlite, copy.id, branch.id);

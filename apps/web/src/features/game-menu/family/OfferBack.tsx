@@ -5,10 +5,14 @@ import { useState } from 'react';
 import { GlassButton, GlassMenuItem } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api, ApiError, refusal } from '../../../lib/api/client';
-import { OfferedChanges } from './OfferedChanges';
+import { offerRefusal } from '../../../routes/game/merge/offer-refusal';
+import { isEmptyOffer, OfferedChanges } from './OfferedChanges';
 import { blockedText, leftOutText, type ForkOffer, type OfferableVersion } from './forks-types';
 
-function offerErrorText(error: Error, otherwise: string): string {
+function offerErrorText(error: Error, otherwise: string, original: string): string {
+  const named = offerRefusal(error, original);
+  if (named) return named;
+  if (refusal(error, 'no_change')) return 'No changes yet';
   if (error instanceof ApiError && error.status === 422) return 'This uses assets the original’s players can’t have';
   if (refusal(error, 'offer_saves_waiting'))
     return 'Your last changes are still being saved. Try again in a few minutes.';
@@ -53,6 +57,10 @@ export function OfferBack({
     gcTime: 0,
     retry: false,
   });
+  const read = contents.data?.contents;
+  /* Git can't compare the two games, so only a range of the design's changes can go. */
+  const range = read === null ? chosen?.asRange : undefined;
+  const empty = read ? isEmptyOffer(read) : false;
   const send = (version: OfferableVersion) =>
     offer.mutate(version, {
       onSuccess: (made) => {
@@ -98,12 +106,23 @@ export function OfferBack({
       {chosen ? (
         <section className="mf-offer" aria-label={nameOf(chosen)}>
           {contents.isPending ? <p role="status">Looking at your changes…</p> : null}
-          {contents.isError ? <p role="alert">{offerErrorText(contents.error, 'Couldn’t read your changes')}</p> : null}
-          {contents.data?.contents ? <OfferedChanges contents={contents.data.contents} /> : null}
-          <GlassButton tone="go" block disabled={offer.isPending || !contents.isSuccess} onClick={() => send(chosen)}>
-            <Icon name="send" />
-            Offer to {original}
-          </GlassButton>
+          {contents.isError ? (
+            <p role="alert">{offerErrorText(contents.error, 'Couldn’t read your changes', original)}</p>
+          ) : null}
+          {read ? <OfferedChanges contents={read} /> : null}
+          {empty ? <p>No changes yet</p> : null}
+          {range?.blocked ? <p>{blockedText(range.blocked, original)}</p> : null}
+          {empty || range?.blocked ? null : (
+            <GlassButton
+              tone="go"
+              block
+              disabled={offer.isPending || !contents.isSuccess}
+              onClick={() => send({ ...chosen, ...range })}
+            >
+              <Icon name="send" />
+              Offer to {original}
+            </GlassButton>
+          )}
         </section>
       ) : null}
       {becomesPublic && versions.some(({ blocked }) => blocked === null) ? (
@@ -119,7 +138,7 @@ export function OfferBack({
           </p>
         ) : null;
       })}
-      {offer.isError ? <p role="alert">{offerErrorText(offer.error, 'Couldn’t offer this change')}</p> : null}
+      {offer.isError ? <p role="alert">{offerErrorText(offer.error, 'Couldn’t offer this change', original)}</p> : null}
     </>
   );
 }

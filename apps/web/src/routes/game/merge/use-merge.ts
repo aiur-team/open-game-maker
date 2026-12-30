@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 import { acquireLease, getDesignSnapshot, listJobs, releaseLease } from '../../../features/editor/api';
-import { ApiError } from '../../../lib/api/client';
+import { ApiError, refusal } from '../../../lib/api/client';
 import {
   abandonMerge,
   landMerge,
@@ -13,6 +13,7 @@ import {
   useMergePlan,
   type MergePreview,
 } from './api';
+import { offerRefusal } from './offer-refusal';
 import {
   allMine,
   canLand,
@@ -183,6 +184,10 @@ async function landWithLease(gameId: string, target: string, planId: string): Pr
 }
 
 export function mergeErrorMessage(error: unknown): string {
+  const refused = offerRefusal(error, 'This game');
+  if (refused) return refused;
+  if (refusal(error, 'offer_saves_waiting'))
+    return 'Your last changes are still being saved. Try again in a few minutes.';
   if (error instanceof ApiError) {
     if (typeof error.body === 'string') return error.body;
     if (error.body !== undefined) return JSON.stringify(error.body);

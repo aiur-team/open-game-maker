@@ -1,4 +1,4 @@
-import { DesignDocSchema, type BoundaryVerdict, type MergePlan } from '@ogm/contracts';
+import { DesignDocSchema, type BoundaryVerdict, type CommitResult, type MergePlan } from '@ogm/contracts';
 import type { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
@@ -10,7 +10,18 @@ import { reasonOf } from '../editor-commits/retry.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
 
-type Offer = typeof schema.forkOffers.$inferSelect;
+type Offer = Pick<
+  typeof schema.forkOffers.$inferSelect,
+  'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId'
+>;
+
+/** Why a commit can't be merged into the original, for the one who asked: whose code clashes, or what it may not hold. */
+export function mergeRefusal(result: Extract<CommitResult, { ok: false }>): ForkError {
+  if (result.clashes)
+    return new ForkError('offer_code_clash', 409, { error: 'offer_code_clash', clashes: result.clashes });
+  if (isNamed(result.verdict)) return new ForkError('offer_refused', 422, { verdict: result.verdict });
+  return new ForkError('offer_not_committed', 409);
+}
 
 /** What the original may not hold, as against a check that could not be made now. */
 const isNamed = ({ reasons }: BoundaryVerdict) => reasons.some(({ code }) => code !== 'denylist');
@@ -28,11 +39,10 @@ export async function planCommittedOffer(
   const names = { gameId, copyId: sourceGameId, offer: offerBranch(id) };
   const result = await runtime.commit.execute({ kind: 'compare_offer', ...names, sha: offeredCommit, from });
   if (!result.ok) {
-    if (result.clashes)
-      throw new ForkError('offer_code_clash', 409, { error: 'offer_code_clash', clashes: result.clashes });
-    if (isNamed(result.verdict)) throw new ForkError('offer_refused', 422, { verdict: result.verdict });
-    deps.log({ event: 'offer_take_failed', gameId, copyId: sourceGameId, reason: reasonOf(result) });
-    throw new ForkError('offer_not_committed', 409);
+    const refusal = mergeRefusal(result);
+    if (refusal.code === 'offer_not_committed')
+      deps.log({ event: 'offer_take_failed', gameId, copyId: sourceGameId, reason: reasonOf(result) });
+    throw refusal;
   }
   const { design, saved } = result.comparison!;
   const base = DesignDocSchema.parse(JSON.parse(design));

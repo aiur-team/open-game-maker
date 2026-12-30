@@ -20,7 +20,11 @@ export type MergedFiles = {
   code: string[];
   /** The last state that both have. */
   before: State;
+  offered: State;
 };
+
+/** The clashes where `ours` stays, as `scene/<id>`. */
+export type Keep = readonly string[] | 'all';
 
 /** A workflow of somebody else would run with this repository's secrets as soon as its branch is pushed. */
 const isAutomation = (path: string) => path.startsWith('.github/');
@@ -38,7 +42,7 @@ const asOffered = (path: string, entry: FolderEntry | undefined, here: FolderEnt
     : { path, mode: here!.mode, type: here!.type, sha: null };
 
 /** Scenes, presets and fights are taken or kept as a whole: half of one and half of another is neither's. */
-async function mergeSaved(states: States, paths: string[], keep: ReadonlySet<string>) {
+async function mergeSaved(states: States, paths: string[], keep: Keep) {
   const { before, here, offered } = states;
   const changedHere = new Set(changedPaths(before.entries, here.entries).filter(isEditorSave).map(savedItem));
   const differs = changedPaths(here.entries, offered.entries).filter(isEditorSave);
@@ -54,7 +58,7 @@ async function mergeSaved(states: States, paths: string[], keep: ReadonlySet<str
       const change = (state: State) => (has(state) ? 'changed' : 'deleted');
       const name = await nameOf(has(here) ? here : offered, kind, id);
       saved.push({ kind, id, name, here: change(here), offered: change(offered) });
-      if (keep.has(item)) continue;
+      if (keep === 'all' || keep.includes(item)) continue;
     }
     for (const path of files) entries.push(asOffered(path, at(path)[2], at(path)[1]));
   }
@@ -117,7 +121,7 @@ function bothFileAndFolder({ here }: States, entries: (TreeEntry | InlineEntry)[
  */
 export async function mergeFiles(
   { request, repository }: Target,
-  { ours, theirs, keep = [] }: { ours: string; theirs: string; keep?: string[] | undefined },
+  { ours, theirs, keep = [] }: { ours: string; theirs: string; keep?: Keep },
 ): Promise<MergedFiles> {
   const at = { owner: repository.owner, repo: repository.name, basehead: `${ours}...${theirs}`, per_page: 1 };
   const route = 'GET /repos/{owner}/{repo}/compare/{basehead}';
@@ -133,7 +137,7 @@ export async function mergeFiles(
   const changed = changedPaths(states.before.entries, states.offered.entries).filter(
     (path) => !stays.has(path) && !excludedFromCopy(path) && !isAutomation(path),
   );
-  const { entries: saves, saved } = await mergeSaved(states, changed.filter(isEditorSave), new Set(keep));
+  const { entries: saves, saved } = await mergeSaved(states, changed.filter(isEditorSave), keep);
   const entries: (TreeEntry | InlineEntry)[] = [...saves];
   const code: string[] = [];
   const fact = (entry: FolderEntry | undefined) => entry && `${entry.mode} ${entry.sha}`;
@@ -155,5 +159,6 @@ export async function mergeFiles(
     return undefined;
   });
   const written = credits ? [...entries.filter(({ path }) => path !== credits.path), credits] : entries;
-  return { entries: written, saved, code: [...code, ...bothFileAndFolder(states, written)], before: states.before };
+  const clashes = [...code, ...bothFileAndFolder(states, written)];
+  return { entries: written, saved, code: clashes, before: states.before, offered: states.offered };
 }

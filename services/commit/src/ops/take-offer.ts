@@ -1,10 +1,10 @@
-import { ROOT_GAME_PATH, type OfferTake } from '@ogm/contracts';
+import { ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { changedPaths, readGameFolder } from './game-folder.js';
 import { createCommit, createTree } from './git-data.js';
-import { mergeFiles, type MergedFiles } from './merge-files.js';
+import { mergeFiles, type Keep, type MergedFiles } from './merge-files.js';
 import { designOf } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { refused } from '../result.js';
@@ -51,7 +51,7 @@ export async function checkTaken(
 export async function mergeTaken(
   context: OperationContext,
   { repository, request }: Change,
-  { sha: theirs, keep }: OfferTake,
+  { sha: theirs, keep }: { sha: string; keep: Keep },
   onto: string,
 ): Promise<{ sha: string; merged: MergedFiles } | CommitResult> {
   const merged = await mergeFiles({ request, repository }, { ours: onto, theirs, keep });

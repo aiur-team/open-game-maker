@@ -101,7 +101,7 @@ function setup(
   decline?: Promise<Response>,
   version: OfferableVersion = { id: 'b1', name: 'main', fromRev: 1, blocked: null },
   becomesPublic = false,
-  contents?: OfferContents,
+  contents?: OfferContents | null,
 ) {
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/forks')) return forkResponse(response);
@@ -449,4 +449,31 @@ it('does not tell the maker of a copy that there are no forks', async () => {
   setup(copy);
   expect(await screen.findByRole('heading', { name: 'Fork of Castle' })).toBeVisible();
   expect(screen.queryByText(/No forks/)).toBeNull();
+});
+
+it('sends nothing when nothing changed, and only a range of changes when git can’t compare the games', async () => {
+  const nothing = { ...contents, values: 0, saved: [], assets: false, code: { files: [], count: 0 } };
+  setup(copy, undefined, undefined, undefined, undefined, false, nothing);
+  fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
+  expect(await screen.findByText('No changes yet')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Offer to/ })).toBeNull();
+  cleanup();
+
+  const version = { id: 'b1', name: 'main', fromRev: 1, blocked: null };
+  const range = (asRange: OfferableVersion['asRange']) =>
+    setup(copy, undefined, undefined, undefined, { ...version, asRange }, false, null);
+  const { fetcher } = range({ fromRev: 4, blocked: null });
+  fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
+  await send();
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringMatching(/\/offers$/),
+      expect.objectContaining({ body: JSON.stringify({ branchId: 'b1', fromRev: 4 }) }),
+    ),
+  );
+  cleanup();
+  range({ fromRev: 4, blocked: 'new_build' });
+  fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
+  expect(await screen.findByText(/This copy has a new build/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Offer to/ })).toBeNull();
 });

@@ -24,6 +24,9 @@ function Fold({ summary, lines, rest }: { summary: string; lines: string[]; rest
   );
 }
 
+export const isEmptyOffer = ({ values, saved, assets, code }: OfferContents) =>
+  values === 0 && saved.length === 0 && !assets && code.count === 0;
+
 /** What is in an offer: for its maker before sending it, and with `from` for the original's owner before taking it. */
 export function OfferedChanges({ contents, from }: { contents: OfferContents; from?: string }) {
   const { values, saved, assets, code, history } = contents;

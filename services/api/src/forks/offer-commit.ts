@@ -4,6 +4,7 @@ import type { Actor } from '@ogm/policy';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { forkGitShaFor } from '../branches/fork-sha.js';
 import { getBranch } from '../branches/service.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -16,11 +17,12 @@ import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
 import { offersAsCommits } from './offer-switch.js';
 import { mayOfferChange } from './permissions.js';
+import { planCommittedOffer } from './taken-commit.js';
 
 const { branches, forkOffers, uncommittedSaves } = schema;
 
 export type OfferCommit = Pick<typeof forkOffers.$inferSelect, 'offeredCommit' | 'broughtAt' | 'contents'>;
-const none: OfferCommit = { offeredCommit: null, broughtAt: null, contents: null };
+export const notInGit: OfferCommit = { offeredCommit: null, broughtAt: null, contents: null };
 
 const ownRepository = ({ githubRepo, githubPath }: GameRow) => githubRepo !== null && githubPath === ROOT_GAME_PATH;
 
@@ -80,15 +82,33 @@ export async function readOffer(
   throw new ForkError('offer_not_committed', 409);
 }
 
+async function dropUnsent(deps: AppDeps, { commit }: ReleaseRuntime, { offerId, copy, original }: Offered) {
+  const dropped = { kind: 'drop_offer' as const, gameId: original.id, copyId: copy.id, offer: offerBranch(offerId) };
+  const reason = await commit.execute(dropped).then(reasonOf, (error: unknown) => (error as Error).message);
+  if (reason !== undefined) deps.log({ event: 'offer_drop_failed', gameId: original.id, offerId, reason });
+}
+
+type Offered = { offerId: string; copy: GameRow; original: GameRow; branch: Branch; sourceBuildId: string };
+
+const isEmpty = ({ values, saved, assets, code }: OfferContents) =>
+  values === 0 && saved.length === 0 && !assets && code.count === 0;
+
+/** Refuses an offer that its owner couldn't take: its maker hears it before sending, and can put it right. */
+async function requireTakeable(deps: AppDeps, runtime: ReleaseRuntime, offer: Offered, offeredCommit: string) {
+  const { offerId: id, copy, original, branch, sourceBuildId } = offer;
+  const main = getBranch(deps.sqlite, original.id, 'main');
+  const names = { id, targetGameId: original.id, sourceGameId: copy.id, sourceBranchId: branch.id };
+  await planCommittedOffer(
+    deps,
+    runtime,
+    { ...names, toRev: branch.headRev, offeredCommit, sourceBuildId },
+    { targetBranchId: main.id, from: await forkGitShaFor(deps, original, main) },
+  );
+}
+
 /** Makes the offer a commit of the copy and brings it to the original; nothing when git can't hold it. */
-export async function commitOffer(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  offer: { offerId: string; copy: GameRow; original: GameRow; branch: Branch; fromRev: number; toRev: number },
-): Promise<OfferCommit> {
-  const { offerId, copy, original, branch, fromRev, toRev } = offer;
-  /* Git holds the version as it stands now, not an earlier state of it. */
-  if (!offersInGit(copy, original) || toRev !== branch.headRev) return none;
+export async function commitOffer(deps: AppDeps, runtime: ReleaseRuntime, offer: Offered): Promise<OfferCommit> {
+  const { offerId, copy, original, branch } = offer;
   const offered = await offeredState(deps, runtime, copy, original, branch);
   const waiting = deps.db
     .select()
@@ -96,7 +116,7 @@ export async function commitOffer(
     .where(
       and(
         ...[eq(forkOffers.sourceBranchId, branch.id), eq(forkOffers.targetGameId, original.id)],
-        ...[eq(forkOffers.fromRev, fromRev), eq(forkOffers.toRev, toRev)],
+        ...[eq(forkOffers.fromRev, 1), eq(forkOffers.toRev, branch.headRev)],
         ...[eq(forkOffers.status, 'offered'), isNotNull(forkOffers.offeredCommit)],
       ),
     )
@@ -108,13 +128,22 @@ export async function commitOffer(
     offer: offerBranch(offerId),
     ...(waiting ? { waiting: waiting.offeredCommit! } : {}),
   });
-  if (result.ok)
+  if (result.ok) {
+    try {
+      if (result.contents && isEmpty(result.contents)) throw new ForkError('no_change', 422);
+      /* One that waits in the copy is compared when it is taken: until then nobody else may read it. */
+      if (!result.stays) await requireTakeable(deps, runtime, offer, result.sha);
+    } catch (error) {
+      if (result.sha !== waiting?.offeredCommit) await dropUnsent(deps, runtime, offer);
+      throw error;
+    }
     return {
       offeredCommit: result.sha,
       broughtAt: result.stays ? null : runtime.now().toISOString(),
       contents: result.contents ? JSON.stringify(result.contents) : null,
     };
-  if (result.unrelated) return none;
+  }
+  if (result.unrelated) return notInGit;
   deps.log({ event: 'offer_commit_failed', gameId: original.id, copyId: copy.id, reason: reasonOf(result) });
   throw new ForkError('offer_not_committed', 409);
 }

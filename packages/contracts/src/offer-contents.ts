@@ -32,6 +32,13 @@ export const SavedClash = z.strictObject({
 });
 export type SavedClash = z.infer<typeof SavedClash>;
 
+/** A scene, preset or fight that a taken offer brings into Main, with its files; without any, it deletes it. */
+export const OfferedSave = z.strictObject({
+  ...{ kind: named.shape.kind, id: z.string(), name: z.string() },
+  files: z.array(z.strictObject({ path: z.string(), content: z.string() })),
+});
+export type OfferedSave = z.infer<typeof OfferedSave>;
+
 /** What the original's owner decided about an offer, besides the design. */
 export const OfferTake = z.strictObject({
   sha: z.string().regex(/^[0-9a-f]{40}$/u),

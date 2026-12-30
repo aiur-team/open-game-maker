@@ -108,7 +108,7 @@ function withScenery(base: DesignDoc, start: DesignDoc): DesignDoc {
 
 const SIDE = { changed: 'Changed', deleted: 'Deleted' } as const;
 
-function savedConflict(saved: SavedClash, now: Date): MergeConflict {
+export function savedConflict(saved: SavedClash, now: Date): MergeConflict {
   const path = `/saved/${saved.kind}/${saved.id}`;
   const side = (change: keyof typeof SIDE) => {
     return { path, before: null, after: SIDE[change], txId: 'tx_00000000000000000000000000' };

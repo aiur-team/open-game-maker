@@ -9,7 +9,7 @@ import {
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
 import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
-import { OfferContents, OfferTake, SavedClash } from './offer-contents.js';
+import { OfferContents, OfferedSave, OfferTake, SavedClash } from './offer-contents.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
@@ -165,6 +165,12 @@ export const CommitOp = z.discriminatedUnion('kind', [
       from: Sha,
     })
     .strict(),
+  /*
+   * Merges a taken offer into `main`, with its assets and code: `sha` is the version that took it, or the offer itself.
+   * The design stays as it is there, because a release writes it. Scenes, presets and fights that both changed stay too:
+   * the studio commits what its owner chose. With `check` it only tells what it would meet.
+   */
+  z.object({ kind: z.literal('land_offer'), gameId: Identifier, sha: Sha, check: z.literal(true).optional() }).strict(),
   // Takes an offer out of both repositories again.
   z.object({ kind: z.literal('drop_offer'), gameId: Identifier, copyId: Identifier, offer: OfferRef }).strict(),
   /*
@@ -313,11 +319,16 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ design: z.string(), saved: z.array(SavedClash) })
         .strict()
         .optional(),
+      // What a `land_offer` with `check` would bring into Main, and which of it changed there too.
+      landing: z
+        .object({ saved: z.array(SavedClash), saves: z.array(OfferedSave) })
+        .strict()
+        .optional(),
     })
     .strict(),
   // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
   // `unrelated` says that a `bring_offer` was refused because the repositories share no history.
-  // `clashes` names the files of code that a `compare_offer` could not join.
+  // `clashes` names the files of code that a `compare_offer` or `land_offer` could not join.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
   z
     .object({

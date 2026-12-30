@@ -1,29 +1,21 @@
 import type { CommitOp, CommitResult, DesignDoc, MergePlan, SavedClash } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
-import * as forkSha from '../src/branches/fork-sha.js';
 import { landMergePlan, previewMergePlan, resolveMergeConflict } from '../src/branches/merge.js';
 import { acquireLease } from '../src/design/lease.js';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { snapshotAt } from '../src/design/snapshot.js';
 import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { versionCommitter } from '../src/editor-commits/versions.js';
-import { offersAsCommits } from '../src/forks/offer-switch.js';
-import { OFFERED, ownRepositories } from './own-repositories.js';
+import { MAIN, OFFERED, ownRepositories } from './own-repositories.js';
 import { ids, now, setGravity } from './release-fixtures.js';
 
 type SaveVersion = Extract<CommitOp, { kind: 'save_version' }>;
-const MAIN = 'a'.repeat(40);
 const cave: SavedClash = { kind: 'scene', id: 'cave', name: 'Old well', here: 'deleted', offered: 'changed' };
 
-beforeEach(() => {
-  offersAsCommits.on = true;
-  vi.spyOn(forkSha, 'forkGitShaFor').mockResolvedValue(MAIN);
-});
 afterEach(() => {
-  offersAsCommits.on = false;
   vi.restoreAllMocks();
 });
 

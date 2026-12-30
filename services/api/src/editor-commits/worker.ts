@@ -5,7 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
 import { filesOf } from './files.js';
-import { offerDropper } from './offers.js';
+import { offerDropper, offerLander } from './offers.js';
 import { byRelease } from './released.js';
 import { pauses, reasonOf, TOO_LONG_MS, type CommitOptions } from './retry.js';
 import { versionCommitter } from './versions.js';
@@ -118,6 +118,7 @@ export function startEditorCommits(deps: AppDeps): () => void {
   const rounds = [
     editorCommitter(deps, { commit }),
     versionCommitter(deps, { commit }),
+    offerLander(deps, { commit }),
     offerDropper(deps, { commit }),
   ];
   const failed = (error: unknown) => deps.log({ event: 'editor_commit_error', reason: (error as Error).message });

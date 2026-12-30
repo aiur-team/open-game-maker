@@ -1,7 +1,7 @@
 import type { CommitResult, DesignDoc, OfferContents } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { createBranch } from '../src/branches/service.js';
 import { appendTransaction, resolveBranch } from '../src/design/store.js';
@@ -20,11 +20,9 @@ const contents: OfferContents = {
 };
 const refusal: CommitResult = { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'no' }] } };
 
-beforeEach(() => {
-  offersAsCommits.on = true;
-});
 afterEach(() => {
-  offersAsCommits.on = false;
+  offersAsCommits.on = true;
+  vi.restoreAllMocks();
 });
 
 it('brings what is offered into the original’s repository, after what still waited for its commit', async () => {
@@ -162,4 +160,32 @@ it('takes a declined offer out of the repositories, and tries until that works',
   expect(commit).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'drop_offer', offer: `offer/${id}` }));
   expect(kinds()).toHaveLength(3);
   expect(rows()[0]).toMatchObject({ status: 'declined', offeredCommit: null });
+});
+
+it('offers what the design does not count, and refuses an offer of nothing', async () => {
+  const { deps, forkId, answers, offer, offerable, rows, kinds } = await ownRepositories();
+  /* Main without a change of the design. */
+  deps.db.update(schema.branches).set({ headRev: 0 }).where(eq(schema.branches.gameId, forkId)).run();
+  expect((await offerable()).versions).toMatchObject([{ name: 'main', fromRev: 1, blocked: null }]);
+  answers.bring_offer = { ok: true, sha: OFFERED, contents: { ...contents, values: 0 } };
+  expect((await offer()).status).toBe(201);
+  expect(rows()).toMatchObject([{ fromRev: 1, toRev: 0, offeredCommit: OFFERED }]);
+
+  const nothing: OfferContents = { ...contents, values: 0, saved: [], code: { files: [], count: 0 } };
+  answers.bring_offer = { ok: true, sha: 'f'.repeat(40), contents: nothing };
+  expect(await (await offer()).json()).toEqual({ error: 'no_change' });
+  expect(kinds().at(-1)).toBe('drop_offer');
+  expect(rows()).toHaveLength(1);
+});
+
+it('tells the maker before sending what the owner could not take, and leaves nothing of it', async () => {
+  const { answers, offer, rows, kinds } = await ownRepositories();
+  answers.compare_offer = { ...refusal, clashes: ['src/main.js'] } as CommitResult;
+  const refused = await offer();
+  expect([refused.status, await refused.json()]).toEqual([
+    409,
+    { error: 'offer_code_clash', clashes: ['src/main.js'] },
+  ]);
+  expect(kinds()).toEqual(['bring_offer', 'drop_offer']);
+  expect(rows()).toEqual([]);
 });
