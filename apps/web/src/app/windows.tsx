@@ -1,7 +1,8 @@
-import { useEffect, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 
 import { GlassTaskLoading } from '../components/glass';
+import { forgetOpener, noteOpener } from '../components/dialog-opener';
 import { LoadingLine } from '../components/LoadingLine';
 import { lazyScreen } from './lazy-screen';
 
@@ -9,6 +10,10 @@ const script = () => import('./windows-script');
 
 /** A window over the page, on the way: the page is already covered, as it will be. */
 function WindowLoading() {
+  // While rendering: whoever opened the window may be hidden once this is on the page.
+  useState(noteOpener);
+  // The window's own dialog has read it by then.
+  useLayoutEffect(() => forgetOpener, []);
   return createPortal(
     <div className="ogm-glass-scrim">
       <LoadingLine />
@@ -50,3 +55,14 @@ export function ReviewInbox(props: ComponentProps<typeof InboxOverPage>) {
   return props.inline ? <InboxInList {...props} /> : <InboxOverPage {...props} />;
 }
 ReviewInbox.load = () => Promise.all([InboxInList.load(), InboxOverPage.load()]).then(() => {});
+
+/** Each window is told apart, so one whose script is there opens without a wait. */
+export const sharedWindows = [
+  TicketConversation,
+  OpenPastRequest,
+  ReviewInbox,
+  GameTool,
+  Chat,
+  GameConversation,
+  JobChat,
+];

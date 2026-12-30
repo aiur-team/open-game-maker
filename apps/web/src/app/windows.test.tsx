@@ -1,9 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { act } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import type { QuestionSession as SessionOfQuestions } from '@ogm/contracts/browser';
+
 import { useThreadStore } from '../features/executor-thread/thread';
-import { ExecutorThread } from './menu-windows';
+import { ExecutorThread, QuestionSession } from './menu-windows';
 import { ReviewInbox, TicketConversation } from './windows';
 
 vi.mock('./windows-script', async () => ({
@@ -14,10 +16,21 @@ vi.mock('./windows-script', async () => ({
   ),
   TicketConversation: () => <p>The task</p>,
 }));
-vi.mock('./menu-windows-script', () => ({ ExecutorThread: () => <p>The thread</p> }));
+vi.mock('./menu-windows-script', async () => {
+  const { GlassDialog } = await import('../components/glass');
+  return {
+    ExecutorThread: () => <p>The thread</p>,
+    QuestionSession: ({ onClose }: { onClose(): void }) => (
+      <GlassDialog title="Questions" onClose={onClose}>
+        <button onClick={onClose}>Close</button>
+      </GlassDialog>
+    ),
+  };
+});
 
 afterEach(cleanup);
 
+const questions = { creatorId: 'kim', session: { game_id: 'forest', count: 1 } as SessionOfQuestions };
 const inbox = { workers: [], reviews: [], commands: [], targets: [], error: false, incomplete: false };
 
 it('covers the page while a window is on its way', async () => {
@@ -25,6 +38,27 @@ it('covers the page while a window is on its way', async () => {
   expect(screen.getByRole('status').closest('.ogm-glass-scrim')).toBeTruthy();
   expect(await screen.findByText('The task')).toBeTruthy();
   expect(document.querySelector('.ogm-glass-scrim')).toBeNull();
+});
+
+it('gives the focus back to who opened a window, though they were hidden before it was there', async () => {
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button hidden={open} onClick={() => setOpen(true)}>
+          Open
+        </button>
+        {open ? <QuestionSession {...questions} onClose={() => setOpen(false)} /> : null}
+      </>
+    );
+  }
+  render(<Page />);
+  const opener = screen.getByRole('button', { name: 'Open' });
+  opener.focus();
+  act(() => opener.click());
+  opener.blur();
+  fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+  expect(document.activeElement).toBe(opener);
 });
 
 it('shows a request loading in its list, and gives its first button the focus of the row it replaced', async () => {

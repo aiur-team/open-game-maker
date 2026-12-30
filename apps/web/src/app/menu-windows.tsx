@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import { useThreadStore } from '../features/executor-thread/thread';
 import { picturesThere } from '../routes/games/pictures-there';
 import { lazyScreen } from './lazy-screen';
-import { inPanel, overPage, TicketConversation } from './windows';
+import { inPanel, overPage, sharedWindows } from './windows';
 
 const script = () => import('./menu-windows-script');
 
@@ -21,7 +21,13 @@ export function ExecutorThread(props: ComponentProps<typeof Thread>) {
 }
 ExecutorThread.load = Thread.load;
 
-const fetchAhead = () => void Promise.all([TicketConversation.load(), BuildPanel.load()]).catch(() => {});
+const ownWindows = [DecisionDeck, QuestionSession, BuildPanel, ExecutorThread];
+
+/** Fetches every window ahead, those of the menu and those that the lists and chats open. */
+export async function loadWindows(): Promise<void> {
+  await Promise.all([...ownWindows, ...sharedWindows].map((window) => window.load()));
+}
+const fetchAhead = () => void loadWindows().catch(() => {});
 
 /**
  * Whether this menu has the creator's windows. Their scripts come after the list's pictures, or with the menu when that
