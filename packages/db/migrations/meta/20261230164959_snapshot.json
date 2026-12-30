@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ba2b7f5a-082e-4b66-90ad-1b6fdac2a808",
-  "prevId": "cda7710d-1a81-4425-810f-856a150bd9bd",
+  "id": "d488123b-aca4-4070-b29a-3d47a36d69ad",
+  "prevId": "91de2b0f-98eb-42a0-b57c-d32cadf8e7a2",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -445,6 +445,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "unreleased_in_git": {
+          "name": "unreleased_in_git",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "demo": {
           "name": "demo",
@@ -2169,6 +2177,35 @@
         },
         "latest_build_id": {
           "name": "latest_build_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "git_sha": {
+          "name": "git_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "git_rev": {
+          "name": "git_rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "changed_outside_at": {
+          "name": "changed_outside_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "git_told_at": {
+          "name": "git_told_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -8316,6 +8353,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "inherited": {
+          "name": "inherited",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "deleted_at": {
           "name": "deleted_at",
           "type": "text",
@@ -8344,6 +8389,85 @@
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "uncommitted_saves": {
+      "name": "uncommitted_saves",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "save": {
+          "name": "save",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "since": {
+          "name": "since",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "told_at": {
+          "name": "told_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "uncommitted_saves_game_id_games_id_fk": {
+          "name": "uncommitted_saves_game_id_games_id_fk",
+          "tableFrom": "uncommitted_saves",
+          "tableTo": "games",
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "uncommitted_saves_game_id_kind_id_pk": {
+          "columns": ["game_id", "kind", "id"],
+          "name": "uncommitted_saves_game_id_kind_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "uncommitted_saves_kind_check": {
+          "name": "uncommitted_saves_kind_check",
+          "value": "\"uncommitted_saves\".\"kind\" in ('scene', 'preset', 'fight')"
+        }
+      }
     },
     "client_events": {
       "name": "client_events",
@@ -8942,6 +9066,13 @@
         },
         "decided_at": {
           "name": "decided_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "left_out": {
+          "name": "left_out",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

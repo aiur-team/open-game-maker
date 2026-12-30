@@ -3,6 +3,7 @@ import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 import type { CopyHistory } from '../copy-history.js';
 import type { GameRepositoryRecords } from '../game-repository-record.js';
 import type { BoundaryGate } from '../gate.js';
+import type { StudioCheckouts } from '../studio-checkout.js';
 import type { TemplateLabel, TemplateSource } from '../template-source.js';
 import type { GameRepository, GitHubApp, GitHubRequest } from '../types.js';
 
@@ -38,6 +39,7 @@ export type OperationContext = {
   repoMove?: (gameId: string, repository: GameRepository) => RepoMove | null;
   templates: TemplateSource;
   ownRepositories?: OwnRepositories;
+  checkouts?: StudioCheckouts;
   builderBotLogin: string;
   platformIssueRepo: { owner: string; name: string };
 };

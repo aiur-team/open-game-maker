@@ -1,5 +1,3 @@
-import { basename } from 'node:path';
-
 import {
   ASSETS_SCHEMA_MINOR,
   AssetAllowlist,
@@ -19,6 +17,7 @@ import { refused } from '../result.js';
 import type { BoundaryVerdict, CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
+import { metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
 type Reason = BoundaryVerdict['reasons'][number];
@@ -87,17 +86,16 @@ export async function lockSlotAssets(
   context: OperationContext,
 ): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
-  const slug = basename(repository.path);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug)) return refused('path', 'invalid game folder');
-  const allowPath = `docs/${slug}/assets.allow.json`;
-  const lockPath = gameSourcePath(repository.path, 'assets.lock.json');
-  const creditsPath = gameSourcePath(repository.path, 'CREDITS.md');
-  const codeCreditsPath = gameSourcePath(repository.path, 'code-credits.json');
-  const manifestPath = gameSourcePath(repository.path, 'gm.manifest.json');
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   for (let attempt = 0; attempt < 3; attempt++) {
     const base = await mainHead(github.request, repository);
+    const folder = await metadataFolder(github.request, repository, base);
+    const allowPath = gameSourcePath(folder, 'assets.allow.json');
+    const lockPath = gameSourcePath(folder, 'assets.lock.json');
+    const creditsPath = gameSourcePath(folder, 'CREDITS.md');
+    const codeCreditsPath = gameSourcePath(folder, 'code-credits.json');
+    const manifestPath = gameSourcePath(folder, 'gm.manifest.json');
     const [allowText, lockText, codeText, manifestText] = await Promise.all(
       [allowPath, lockPath, codeCreditsPath, manifestPath].map((path) =>
         readText(github.request, repository, path, base),
@@ -151,8 +149,8 @@ export async function lockSlotAssets(
       const ids = fresh.map((entry) => entry.id);
       const message =
         ids.length === 1
-          ? `assets: lock ${ids[0]} for ${slug}`
-          : `assets: lock ${ids.length} assets for ${slug}\n\n${ids.join('\n')}`;
+          ? `assets: lock ${ids[0]} for ${repository.slug}`
+          : `assets: lock ${ids.length} assets for ${repository.slug}\n\n${ids.join('\n')}`;
       const sha = await createCommit(github.request, repository, message, tree, identity, [base]);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         owner: repository.owner,

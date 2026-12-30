@@ -15,6 +15,10 @@
   object-fit: contain;
   padding: 12%;
 }
+/* The mouse that carries it is not over it. */
+.ev .tile.lift {
+  filter: none;
+}
 .ev .tile.lift .im {
   box-shadow:
     0 0 0 3px var(--acc),
@@ -125,6 +129,10 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   height: 88%;
   object-fit: contain;
   object-position: bottom;
+}
+/* As tall as it is wide enough for (V2SceneCrypt). A model's canvas is square. */
+.ev-canvas .gst img {
+  height: auto;
 }
 :is(.ev .held, .ev-canvas .gst) .px {
   image-rendering: pixelated;

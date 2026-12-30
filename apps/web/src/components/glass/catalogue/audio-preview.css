@@ -15,6 +15,13 @@
     0 0 0 2px var(--acc),
     var(--soft);
 }
+/* The player redraws on every frame while it plays, and only the plain page lies behind it: a blur there shows nothing
+   and froze the page for seconds in Safari's engine without a graphics chip. */
+.cat .ogm-audio-preview .gb,
+.cat .ogm-audio-preview .ogm-audio-track {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .ogm-audio-heading {
   display: flex;
   align-items: center;

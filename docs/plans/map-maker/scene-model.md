@@ -104,6 +104,32 @@ empty pool. Each individual scene response must also fit within the host bridge'
 its envelope); oversized scenes are listed but their reads reject. Games remain responsible for validating scene
 content and handling missing or unavailable pools.
 
+**In the game's repository (#4912).** A save is stored in the studio and answered at once. A studio worker then commits it
+to `main`: `scenes/<id>.scene.json`, `scenes/<id>.revs.jsonl` and `scenes/<id>.settings.json`, and for named saves
+`editor/presets/<id>.json` and `editor/fights/<id>.json`. An imported game keeps them in `ogm/`. Deleting one in the
+editor deletes its files. A creator is only ever `creator` there; who it was stays in the studio. A commit that fails is
+tried again, and after an hour the operator gets an attention line.
+
+In a repository that everyone can read, a save goes in only once a build made after it is released, and a draft scene not
+before a creator puts it in the pool. Until then it stays in the studio. The game's owner can let everything go in at
+once (`unreleasedInGit` on `PATCH /games/:id`), also when the game builds from these files.
+
+A game may build from these files, so what an agent pushes reaches `main` only with its pull request, or once a creator
+saves the scene again on top of it. If the pull request conflicts in one of these files, take the version on `main`. A
+scene that an agent starts is out of the pool until a creator puts it there.
+
+A version other than Main keeps its design on a branch of its own, `branch/<version id>`, made with its first change from
+the commit it started at. Its name and its maker stay in the studio. If somebody else pushes to that branch, the studio
+stops committing there and says so in the Versions window; the changes stay saved in the studio. Saving Main after a
+merge names the merged version's branch as a parent. In a repository that everyone can read a version gets no branch:
+what it brings goes into git with Main.
+
+A copy of a game starts with the scenes, settings, presets and fights that the copied release's commit holds.
+
+**Two creators, or two tabs.** Saves that change different pieces are put together. A save that would undo a piece
+somebody else saved since is refused with `409 scene_changed` and the newest revision; sending that revision as
+`replaces` says that the creator knows. Settings, presets and fights work the same way with `seen`.
+
 **Settings and the pool (#3020).** What the creator decides about a scene lives beside its document, in
 `scene_settings`: its name, the values for the `fields` the game declares (`editorCategories`, kind `scenes`), whether
 it is in the pool, and what the game's own check last said about it. The document does not change, because every build

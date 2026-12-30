@@ -195,9 +195,9 @@ class ScopeCoverage(unittest.TestCase):
         pack("kaykit-dungeon", "kaykit", ["kaykit"], subpacks=["walls"])
         write(self.lib / "catalog.json", {"packs": entries, "inspiration": []})
         rules = lambda **kw: {k: kw.get(k, []) for k in ("artists", "styles", "packs", "subpacks")}
-        write(self.games / "docs" / "goblin-cellar" / "assets.scope.json",
+        write(self.games / "games" / "goblin-cellar" / "assets.scope.json",
               {"version": 1, "include": rules(artists=["kenney"], styles=["kenney-lowpoly-3d"]), "exclude": rules()})
-        write(self.games / "docs" / "blobs" / "assets.scope.json",
+        write(self.games / "games" / "blobs" / "assets.scope.json",
               {"version": 1, "include": rules(subpacks=["kaykit-dungeon/walls"], packs=["kenney-castle-kit"]),
                "exclude": rules(artists=["kenney"])})
 

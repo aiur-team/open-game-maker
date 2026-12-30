@@ -8,7 +8,7 @@ import { allowlist, entry, HERO, lock, op, setup, TRACK } from './lock-slot-fixt
 describe('lock_slot_assets', () => {
   it('adds an allowlisted, rights-clean entry to the game lock and CREDITS.md in one gated commit', async () => {
     const { context, evaluate, tree } = setup({
-      'docs/sample/assets.allow.json': allowlist,
+      'games/sample/assets.allow.json': allowlist,
       'games/sample/assets.lock.json': lock,
       'games/sample/code-credits.json': [
         {
@@ -35,7 +35,7 @@ describe('lock_slot_assets', () => {
 
   it('refuses an id that is not on the game allowlist and writes nothing', async () => {
     const { context, tree } = setup({
-      'docs/sample/assets.allow.json': { version: 1, assets: [] },
+      'games/sample/assets.allow.json': { version: 1, assets: [] },
       'games/sample/assets.lock.json': lock,
     });
     const result = await lockSlotAssets(op, context);
@@ -90,7 +90,7 @@ describe('lock_slot_assets', () => {
     ],
   ] as const)('refuses %s', async (_name, overrides, visibility, detail) => {
     const { context, tree } = setup(
-      { 'docs/sample/assets.allow.json': allowlist, 'games/sample/assets.lock.json': lock },
+      { 'games/sample/assets.allow.json': allowlist, 'games/sample/assets.lock.json': lock },
       { visibility },
     );
     const result = await lockSlotAssets({ ...op, entries: [{ ...entry(TRACK), ...overrides }] }, context);
@@ -101,7 +101,7 @@ describe('lock_slot_assets', () => {
 
   it('commits nothing when the lock already holds every id', async () => {
     const { context, tree } = setup({
-      'docs/sample/assets.allow.json': allowlist,
+      'games/sample/assets.allow.json': allowlist,
       'games/sample/assets.lock.json': { ...lock, assets: [...lock.assets, entry(TRACK, { added: '2026-01-01' })] },
     });
     expect(await lockSlotAssets(op, context)).toEqual({ ok: true, sha: 'base' });
@@ -109,13 +109,13 @@ describe('lock_slot_assets', () => {
   });
 
   it('refuses a game without a lock and stops at a refused gate verdict', async () => {
-    const missing = setup({ 'docs/sample/assets.allow.json': allowlist });
+    const missing = setup({ 'games/sample/assets.allow.json': allowlist });
     expect(await lockSlotAssets(op, missing.context)).toMatchObject({
       ok: false,
       verdict: { reasons: [{ detail: 'assets.lock.json is missing' }] },
     });
     const gated = setup(
-      { 'docs/sample/assets.allow.json': allowlist, 'games/sample/assets.lock.json': lock },
+      { 'games/sample/assets.allow.json': allowlist, 'games/sample/assets.lock.json': lock },
       { verdict: false },
     );
     expect(await lockSlotAssets(op, gated.context)).toMatchObject({ ok: false });
@@ -125,7 +125,7 @@ describe('lock_slot_assets', () => {
   describe('slot music stream budget', () => {
     const musicOp = { ...op, entries: [entry(TRACK, { phase: SLOT_MUSIC_PHASE })] };
     const gameFiles = (manifest?: unknown) => ({
-      'docs/sample/assets.allow.json': allowlist,
+      'games/sample/assets.allow.json': allowlist,
       'games/sample/assets.lock.json': lock,
       ...(manifest === undefined ? {} : { 'games/sample/gm.manifest.json': manifest }),
     });

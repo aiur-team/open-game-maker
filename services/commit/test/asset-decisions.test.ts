@@ -40,7 +40,10 @@ it('commits a game decision and the corresponding allowlist change together', as
   );
   expect(result).toMatchObject({ ok: true, decisions: { version: 1, assets: [decision] } });
   const tree = request.mock.calls.find(([route]) => route.includes('/git/trees'))?.[1].tree as { path: string }[];
-  expect(tree.map(({ path }) => path)).toEqual(['docs/sample/assets.allow.json', 'docs/sample/assets.decisions.json']);
+  expect(tree.map(({ path }) => path)).toEqual([
+    'games/sample/assets.allow.json',
+    'games/sample/assets.decisions.json',
+  ]);
 });
 
 it('keeps decision provenance and the commit unchanged on a legacy selection retry', async () => {

@@ -39,7 +39,7 @@ it('finds each kind of input box', () => {
 it('gives no input box a glass rim, a shine or a drop shadow of its own', () => {
   /* The composer's variables for its buttons are not the box. */
   const own = boxes.filter(({ body }) =>
-    /component-(rim\b|border-light-tb|border-dark-lr|shadow-soft|pane-shadow)|glass-edge|board-rim|glass-gloss\), var\(--ogm-(glass|component)-(fill|field)/.test(
+    /component-(rim\b|border-light-tb|border-dark-lr|shadow-soft|pane-shadow)|glass-edge|board-rim|bright-rim|glass-gloss\), var\(--ogm-(glass|component)-(fill|field)/.test(
       body.replace(/--(aiur-composer-(button-bg|glow-rim)|ogm-component-rim):[^;]*;/g, ''),
     ),
   );
