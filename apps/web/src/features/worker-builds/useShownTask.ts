@@ -2,7 +2,14 @@ import { TicketDetailController, type DetailReader, type DetailState } from '@ai
 import type { TicketKey } from '@aiur/ticket-details/detail';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api } from '../../lib/api/client';
-import { aiurTicketDetailsEnabled, CONVERSATION, ticketDetailReader, ticketKey } from './ticket-details-adapter';
+import {
+  aiurTicketDetailsEnabled,
+  CONVERSATION,
+  messageKey,
+  rowKey,
+  ticketDetailReader,
+  ticketKey,
+} from './ticket-details-adapter';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { TaskRead, useTaskDetail } from './useTaskReads';
 import { conversationPath, type TicketConversationData } from './useTicketConversationData';
@@ -17,7 +24,7 @@ type StartController = (
 ) => Pick<TicketDetailController, 'state' | 'open' | 'reconnect' | 'close' | 'loadEarlier'>;
 const startController: StartController = (reader, changed) => new TicketDetailController(reader, changed);
 
-/** One opening of one ticket by one person. Its lines keep their pictures, steps and decisions, by their own id. */
+/** One opening of one ticket by one person. Its lines keep their pictures, steps and decisions, by `rowKey`. */
 type Visit = {
   controller: ReturnType<StartController>;
   lines: Map<string, TicketMessage>;
@@ -25,6 +32,8 @@ type Visit = {
   page: TicketConversationPage | undefined;
   revision: number;
   deniedAt: number;
+  /** A read was lost, and no complete one has followed yet. */
+  lost: boolean;
   /** The reader asked for earlier lines while the controller takes no request: it reads the newest, or lost them. */
   wantsOlder?: boolean;
   loadingOlder?: boolean;
@@ -34,11 +43,20 @@ const olderPath = (task: Task, cursor: string, limit?: number) =>
   `${conversationPath(task)}?before=${encodeURIComponent(cursor)}${limit ? `&limit=${limit}` : ''}`;
 
 function keepLines({ lines }: Visit, page: TicketConversationPage | undefined) {
-  for (const message of page?.messages ?? []) if (message.id) lines.set(message.id, message);
+  for (const message of page?.messages ?? [])
+    if (message.id) lines.set(messageKey({ ...message, id: message.id }), message);
 }
 
+/** The words of a line alone, while nobody can say whether its pictures and decisions may still be shown. */
+const wordsOnly = (message: TicketMessage): TicketMessage => ({
+  ...message,
+  images: undefined,
+  review: undefined,
+  decision: undefined,
+});
+
 /** The present view's newest answers, for calls that outlive a render. */
-type Now = { task?: Task; detail: TaskDetail; page?: TicketConversationPage; key?: TicketKey };
+type Now = { task?: Task; detail: TaskDetail; page?: TicketConversationPage; key?: TicketKey; lost: boolean };
 
 /** What the controller may read: what the present view holds, and earlier pages for the visit that asked. */
 const visitReader = (visit: RefObject<Visit | undefined>, now: RefObject<Now>) =>
@@ -77,13 +95,25 @@ function ledTask(
   present: Shown,
   { history }: DetailState,
   lines: Visit['lines'] | undefined,
-  { loadingOlder, loadOlder }: { loadingOlder: boolean; loadOlder(): Promise<void> },
+  { lost, loadingOlder, loadOlder }: { lost: boolean; loadingOlder: boolean; loadOlder(): Promise<void> },
 ): Shown {
   const { detail, data } = present;
   const conversation = history[CONVERSATION];
-  const messages = conversation?.entries.map(({ id }) => lines?.get(id));
-  if (!conversation || !messages?.every((message) => message !== undefined)) return present;
+  const held = conversation?.entries.map((row) => lines?.get(rowKey(row)));
+  if (!conversation || !held?.every((message) => message !== undefined)) return present;
   const { cursor, gap } = conversation;
+  const ids = new Set<string | undefined>();
+  const messages = held.map((message) => {
+    const line = gap || lost ? wordsOnly(message) : message;
+    // Only one line on screen can answer to an id.
+    const repeats = ids.has(line.id);
+    ids.add(line.id);
+    return repeats ? { ...line, id: undefined } : line;
+  });
+  const reload = () => {
+    data.refetch();
+    if (cursor !== null) void loadOlder();
+  };
   return {
     detail,
     data: {
@@ -91,7 +121,7 @@ function ledTask(
       messages,
       // A gap waits for the reader; scrolling on must not ask again and again.
       history: { ...data.history, messages, hasOlder: cursor !== null && !gap, loadingOlder, loadOlder },
-      reloadOlder: gap && cursor !== null && !loadingOlder ? () => void loadOlder() : undefined,
+      reloadOlder: gap && !loadingOlder ? reload : undefined,
     },
   };
 }
@@ -109,7 +139,7 @@ export function useShownTask(
   start: StartController = startController,
 ): Shown {
   const present = { detail, data };
-  const page = data.chat;
+  const { chat: page, lost } = data;
   const known = aiurTicketDetailsEnabled() && task && page?.access_generation;
   const key = known ? ticketKey(task, detail.data) : undefined;
   // Another person, session, game, ticket or opening is another visit.
@@ -117,8 +147,8 @@ export function useShownTask(
   const [opened, setOpened] = useState<{ identity: string; state: DetailState }>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const visit = useRef<Visit>(undefined);
-  const now = useRef<Now>({ task, detail, page, key });
-  now.current = { task, detail, page, key };
+  const now = useRef<Now>({ task, detail, page, key, lost });
+  now.current = { task, detail, page, key, lost };
 
   const loadOlder = useCallback(async () => {
     const mine = visit.current;
@@ -149,11 +179,14 @@ export function useShownTask(
           mine.deniedAt = Date.now();
           mine.lines.clear();
         }
+        // Only a complete read tells what may be shown again; asking for one does not.
+        if (state.status === 'ready') mine.lost = now.current.lost;
+        else if (state.status !== 'loading') mine.lost = true;
         setOpened({ identity, state });
         if (state.status === 'ready' && mine.wantsOlder) void loadOlder();
       });
       const { detail, page, key } = now.current;
-      mine = { controller, lines: new Map(), detail: detail.data, page, revision: 1, deniedAt: 0 };
+      mine = { controller, lines: new Map(), detail: detail.data, page, revision: 1, deniedAt: 0, lost: false };
       visit.current = mine;
       keepLines(mine, page);
       controller.open(key!);
@@ -173,7 +206,10 @@ export function useShownTask(
     const mine = visit.current;
     const { detail, page, key } = now.current;
     if (!mine || !key) return;
-    const changed = mine.detail !== detail.data || mine.page !== page;
+    // After a lost read the older lines are read again too, although the newest page may be the same.
+    const isBack = mine.lost && !lost;
+    if (lost) mine.lost = true;
+    const changed = isBack || mine.detail !== detail.data || mine.page !== page;
     const { status } = mine.controller.state;
     if (changed) Object.assign(mine, { detail: detail.data, page, revision: mine.revision + 1 });
     if (status === 'denied') {
@@ -185,9 +221,13 @@ export function useShownTask(
       keepLines(mine, page);
       mine.controller.reconnect();
     }
-  }, [identity, detail.data, page, data.readAt]);
+  }, [identity, detail.data, page, data.readAt, lost]);
 
   if (!identity || opened?.identity !== identity) return present;
   if (opened.state.status === 'denied') return refusedTask(present);
-  return ledTask(present, opened.state, visit.current?.lines, { loadingOlder, loadOlder });
+  return ledTask(present, opened.state, visit.current?.lines, {
+    lost: lost || Boolean(visit.current?.lost),
+    loadingOlder,
+    loadOlder,
+  });
 }

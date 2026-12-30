@@ -70,6 +70,8 @@ export function useTicketConversationData(
     // The sign-in step says what a refused read needs, and what was read stays.
     failed: error !== null && !loading && !(missing && (confirmation.confirming || messages.length > 0)),
     chat,
+    /** The last read failed, so what is shown may have been taken back meanwhile. */
+    lost: error !== null,
     /** When the newest page was last read. */
     readAt: conversation.dataUpdatedAt,
     history,

@@ -41,8 +41,12 @@ export function ticketSources(key: TicketKey, data: TicketDetailView, readAt: nu
 
 const entry = ({ id, at, text }: TicketMessage & { id: string }): Entry => {
   const atMs = Date.parse(at ?? '');
-  return { id, attempt: null, atMs: Number.isFinite(atMs) ? atMs : null, text };
+  return { id, attempt: null, atMs: Number.isSafeInteger(atMs) && atMs >= 0 ? atMs : null, text };
 };
+
+/** Names a row as the package holds it. A page it refused has another text or time, so it never stands in for it. */
+export const rowKey = ({ id, atMs, text }: Pick<Entry, 'id' | 'atMs' | 'text'>) => JSON.stringify([id, atMs, text]);
+export const messageKey = (message: TicketMessage & { id: string }) => rowKey(entry(message));
 
 /** A page of the conversation. One without ids predates paging, and the package cannot hold it. */
 function ticketHistory({ messages, older }: TicketConversationPage, gap = false): History | undefined {
@@ -87,7 +91,12 @@ async function currentPage(
     if (!older || pages === MOST_PAGES) return { page, gap: true };
     const next = await earlierPage(older, signal, between > 0 ? Math.min(between, MOST_LINES) : MOST_LINES);
     if (next.access_generation !== grant) return { page, gap: true };
-    messages = [...next.messages, ...messages];
+    // The same row in both pages is one row. Any other repeat stays, and the package marks it as a gap.
+    const read = new Set(messages.map((message) => message.id && messageKey({ ...message, id: message.id })));
+    messages = [
+      ...next.messages.filter((message) => !message.id || !read.has(messageKey({ ...message, id: message.id }))),
+      ...messages,
+    ];
     between -= next.messages.length;
     older = next.older;
   }

@@ -118,6 +118,7 @@ async function open() {
     led: () => now().aiur.data !== now().present.data,
     reload: () => now().aiur.data.reloadOlder,
     chat: (): TicketConversationData => now().aiur.data,
+    data: (which: 'present' | 'aiur'): TicketConversationData => now()[which].data,
     async switchTo(gameId: string) {
       view.rerender({ gameId });
       await settle();
@@ -296,6 +297,149 @@ it('the reader’s oldest line is taken back: only the package lets go of it, an
   await act(async () => task.reload()!());
   await settle();
   expect(task.aiur().lines).toEqual(range('one', 2, 101));
+});
+
+/** The lines `from` to `to`, some of them changed, as a page of its own. */
+const page = (from: number, to: number, change: Record<number, object> = {}, older?: string) => ({
+  messages: Array.from({ length: to - from + 1 }, (_, index) => ({
+    id: `one:${from + index}`,
+    at: new Date(Date.UTC(2026, 11, 18, 10, 0, from + index)).toISOString(),
+    text: `one ${from + index}`,
+    ...change[from + index],
+  })),
+  older,
+  workerUnavailable: false,
+  access_generation: 'a',
+});
+const linked = {
+  images: [{ name: 'Door', id: 'sha256:door' }],
+  decision: { id: 'door-colour' },
+  review: { decisionId: 'door-colour', version: 1 },
+};
+/** The ids of the lines that show a picture or a decision. */
+const linkedIn = ({ messages }: TicketConversationData) =>
+  messages.flatMap((message) => (message.images || message.decision || message.review ? [message.id] : []));
+
+it.each<[string, object]>([
+  // The route names no attempt, so another attempt's line shows by what it says or when.
+  ['the same id from another attempt', { at: '2026-12-17T09:00:00.000Z', text: 'one 41' }],
+  ['a visible line with other words', { text: 'Something else' }],
+])('an earlier page with %s: only the package refuses it and marks the gap', async (_what, other) => {
+  games.one = server('one', 100);
+  games.one.chat = ({ searchParams }) =>
+    Response.json(searchParams.has('before') ? page(30, 41, { 41: other }) : page(41, 100, { 50: linked }, 'b'));
+  const task = await open();
+  expect(linkedIn(task.chat())).toEqual(['one:50']);
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  // The present view lets the page's words take the place of those on screen.
+  expect(task.data('present').messages.find(({ id }) => id === 'one:41')).toMatchObject(other);
+  expect(linkedIn(task.data('present'))).toEqual(['one:50']);
+  expect(task.aiur().lines).toEqual(range('one', 41, 100));
+  expect(task.reload()).toBeDefined();
+  expect(linkedIn(task.chat())).toEqual([]);
+  // A page that fits resolves it.
+  games.one.chat = ({ searchParams }) =>
+    Response.json(searchParams.has('before') ? page(30, 40) : page(41, 100, { 50: linked }, 'b'));
+  await act(async () => task.reload()!());
+  await settle();
+  expect(task.aiur().lines).toEqual(range('one', 30, 100));
+  expect(linkedIn(task.chat())).toEqual(['one:50']);
+  expect(task.reload()).toBeUndefined();
+});
+
+it('a visible id that repeats: the package keeps both texts with a gap, and no picture or decision', async () => {
+  const good = page(1, 3, { 2: linked });
+  const twice = { ...good, messages: [...good.messages, { ...good.messages[1]!, text: 'one 2 again' }] };
+  games.one!.chat = () => Response.json(twice);
+  const task = await open();
+  expect(task.led()).toBe(true);
+  expect(task.present().lines).toEqual(['one 1', 'one 2 again', 'one 3']);
+  expect(linkedIn(task.data('present'))).toEqual(['one:2']);
+  expect(task.aiur().lines).toEqual(['one 1', 'one 2', 'one 3', 'one 2 again']);
+  expect(linkedIn(task.chat())).toEqual([]);
+  // One id on screen names one line.
+  expect(task.chat().messages.map(({ id }) => id)).toEqual(['one:1', 'one:2', 'one:3', undefined]);
+  // There is no earlier page here, and still a way to read again.
+  games.one!.chat = () => Response.json(good);
+  await act(async () => task.reload()!());
+  await settle();
+  expect(task.aiur().lines).toEqual(range('one', 1, 3));
+  expect(linkedIn(task.chat())).toEqual(['one:2']);
+  expect(task.reload()).toBeUndefined();
+});
+
+it('an earlier page that repeats a visible line exactly: both take it in, and show the line once', async () => {
+  games.one = server('one', 100);
+  games.one.chat = ({ searchParams }) => {
+    const { lines } = games.one!;
+    return Response.json(searchParams.has('before') ? page(30, 42) : page(41, lines, { 50: linked }, 'b'));
+  };
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 30, 100));
+  expect(linkedIn(task.chat())).toEqual(['one:50']);
+  expect(task.reload()).toBeUndefined();
+  // The same when a new line makes it read back to the reader's place.
+  games.one.lines = 101;
+  await task.poll();
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 30, 101));
+  expect(task.reload()).toBeUndefined();
+});
+
+it('access withdrawn: both take pictures and decisions with the lines, and a late page brings none back', async () => {
+  games.one = server('one', 100);
+  let send!: () => void;
+  const gate = new Promise<void>((resolve) => (send = resolve));
+  games.one.chat = async ({ searchParams }) => {
+    if (searchParams.has('before')) await gate;
+    return Response.json(
+      searchParams.has('before') ? page(30, 40, { 35: linked }) : page(41, 100, { 50: linked }, 'b'),
+    );
+  };
+  const task = await open();
+  expect(linkedIn(task.chat())).toEqual(['one:50']);
+  task.startOlder();
+  Object.assign(games.one, { detail: refused, chat: refused });
+  await task.poll();
+  const nothing = { messages: [], chat: undefined };
+  for (const which of ['present', 'aiur'] as const) expect(task.data(which)).toMatchObject(nothing);
+  send();
+  await settle();
+  for (const which of ['present', 'aiur'] as const) expect(task.data(which)).toMatchObject(nothing);
+});
+
+it('lost connection: the package keeps the words alone until everything shown is read again', async () => {
+  games.one = server('one', 100);
+  let picture: Record<number, object> = { 35: linked, 50: linked };
+  const answer: Answer = ({ searchParams }) =>
+    Response.json(searchParams.has('before') ? page(30, 40, picture) : page(41, 100, picture, 'b'));
+  games.one.chat = answer;
+  const task = await open();
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  expect(linkedIn(task.chat())).toEqual(['one:35', 'one:50']);
+  games.one.chat = lost;
+  await task.poll();
+  expect(task.chat().failed).toBe(true);
+  expect(task.aiur().lines).toEqual(range('one', 30, 100));
+  expect(linkedIn(task.data('present'))).toEqual(['one:35', 'one:50']);
+  expect(linkedIn(task.chat())).toEqual([]);
+  // The newest page is back and unchanged, but the older one is still on its way.
+  picture = { 50: linked };
+  let send!: () => void;
+  const gate = new Promise<void>((resolve) => (send = resolve));
+  games.one.chat = async (url) => {
+    if (url.searchParams.has('before')) await gate;
+    return answer(url);
+  };
+  await task.poll();
+  expect(task.chat().failed).toBe(false);
+  expect(task.aiur().lines).toEqual(range('one', 30, 100));
+  expect(linkedIn(task.chat())).toEqual([]);
+  send();
+  await settle();
+  // The picture taken back meanwhile is gone here, and stays in the present view.
+  expect(linkedIn(task.chat())).toEqual(['one:50']);
+  expect(linkedIn(task.data('present'))).toEqual(['one:35', 'one:50']);
 });
 
 it('while the newest lines cannot be read, asking for earlier ones waits instead of spinning', async () => {

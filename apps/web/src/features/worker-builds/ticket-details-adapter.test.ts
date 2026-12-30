@@ -1,3 +1,4 @@
+import { TicketDetailController, type DetailReader } from '@aiur/ticket-details/controller';
 import { projectDetail } from '@aiur/ticket-details/detail';
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
@@ -141,4 +142,35 @@ it.each([
   ['the line is gone', route(501), 'taken-back', true],
 ])('gives the newest page when %s, with a gap if lines went missing', async (_when, earlier, oldest, gap) => {
   expect(await readFrom(earlier, ids(101, 500), oldest)).toMatchObject({ ids: ids(442, 501), gap });
+});
+
+// OGM's route names no attempt, so this one asks the package directly.
+it('the package refuses an earlier page with a visible id of another attempt', async () => {
+  const entry = (id: string, attempt: string) => ({ id, attempt, atMs: 1, text: 'Same words' });
+  const reader: DetailReader = {
+    read: async () => ({
+      status: 'read',
+      key,
+      revision: 1,
+      historyGrant: 'a',
+      sources: {},
+      history: { run: { entries: [entry('l2', '2')], cursor: 'b', gap: false } },
+    }),
+    earlier: async (_key, source, asked) => ({
+      status: 'read',
+      key,
+      source,
+      asked,
+      revision: 1,
+      historyGrant: 'a',
+      entries: [entry('l1', '1'), entry('l2', '1')],
+      cursor: null,
+      gap: false,
+    }),
+  };
+  const controller = new TicketDetailController(reader, () => undefined);
+  controller.open(key);
+  await vi.waitFor(() => expect(controller.state.status).toBe('ready'));
+  expect(await controller.loadEarlier('run')).toBe(false);
+  expect(controller.state.history.run).toEqual({ entries: [entry('l2', '2')], cursor: 'b', gap: true });
 });
