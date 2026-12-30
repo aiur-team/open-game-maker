@@ -22,7 +22,7 @@ import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
 import { loadEditorScene } from './scene-load.js';
-import { createEditorPointing } from './editor-pointing.js';
+import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -298,7 +298,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const tellPlaying = playingReporter(send);
   const setMode: typeof tools.setMode = (active, mode) => {
     if (mode === 'edit') tellPlaying(active);
-    else pointing.play(active);
     tools.setMode(active, mode);
   };
   const liveEdit = createLiveEditSession({
@@ -689,11 +688,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const restored = arena.apply(active, envelope, roomAttached);
-          if (phase === 'play' && !arena.inputHeld) pointing.play(active);
+          if (phase === 'play' && !arena.inputHeld) clearRings(active);
           liveEdit.syncArenaHold(active);
-          if (restored) {
-            for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
-          }
+          for (const pending of restored ? deferredRoomMessages.splice(0) : []) dispatchRuntime(pending);
           return;
         }
         case 'editor.select':
@@ -729,7 +726,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'editor.hold':
         case 'editor.rings':
         case 'editor.track':
-          return pointing.answer(active, envelope);
+          return pointing(active, envelope);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';

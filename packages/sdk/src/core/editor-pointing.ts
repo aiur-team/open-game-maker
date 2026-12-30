@@ -17,7 +17,7 @@ export const pointingSupport = <D, S>(instance: GameInstance<D, S>) => ({
 export function createEditorPointing(send: SendEnvelope) {
   const track = createScreenTracker(send);
   const hold = createHeldThings(send);
-  const answer = <D, S>(runtime: RuntimeImpl<D, S>, envelope: Pointing): void => {
+  return <D, S>(runtime: RuntimeImpl<D, S>, envelope: Pointing): void => {
     if (envelope.t === 'editor.track') return track(runtime, envelope.payload.ids);
     if (envelope.t === 'editor.hold') return hold(runtime, envelope.payload, envelope.id);
     if (envelope.t === 'editor.rings') {
@@ -26,10 +26,10 @@ export function createEditorPointing(send: SendEnvelope) {
     }
     send('editor.projected', projectPoint(runtime.instance, envelope.payload), envelope.id);
   };
-  /** A run has no rings, not even for the frame until the editor takes them away. */
-  const play = <D, S>({ instance }: RuntimeImpl<D, S>) => void drawRings(instance, []);
-  return { answer, play };
 }
+
+/** A run has no rings, not even for the frame until the editor takes them away. */
+export const clearRings = <D, S>({ instance }: RuntimeImpl<D, S>) => void drawRings(instance, []);
 
 /** Whether the game draws them. One that says no, or fails at it, is left with none: the editor shows its own. */
 function drawRings<D, S>(instance: GameInstance<D, S>, rings: readonly EditorRing[]): boolean {
