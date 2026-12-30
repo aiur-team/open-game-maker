@@ -26,6 +26,22 @@ const CONTROLS = {
   },
 };
 
+/** PlayView.dc.html: a stick, and Attack, Roll and Use. The app draws them, at the places and sizes of its own. */
+const TOUCH = {
+  actions: { move: 'stick', attack: 'button', roll: 'button', use: 'button' },
+  controls: {
+    gameplay: {
+      layout: 'stick',
+      stick: 'move',
+      buttons: [
+        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+        { action: 'roll', icon: 'roll', label: 'Roll', behavior: 'tap' },
+        { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
+      ],
+    },
+  },
+};
+
 const cellar = (frame: string, own: Record<string, unknown> = {}): Omit<AppFixture, 'arrive'> => ({
   head: 'button[aria-label="Menu"]',
   frame,
@@ -106,9 +122,18 @@ export const PLAY_FIXTURES: Record<string, AppFixture> = {
     },
   },
   playing: {
-    ...cellar(runningGame(VALLEY, CONTROLS), player),
+    ...cellar(runningGame(VALLEY, TOUCH), player),
     async arrive(page) {
       await page.locator('button[aria-label="Menu"]').waitFor(timeout);
+      /* The app shows its on-screen controls to a finger; the check's browser has a mouse. */
+      const attack = page.getByRole('button', { name: 'Attack', includeHidden: true });
+      await attack.waitFor({ ...timeout, state: 'attached' });
+      await page
+        .locator('.game-frame iframe')
+        .evaluate((frame) =>
+          frame.parentElement!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })),
+        );
+      await attack.waitFor(timeout);
       await rest(page);
     },
   },

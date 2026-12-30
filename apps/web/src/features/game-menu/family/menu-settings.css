@@ -89,3 +89,10 @@
 .mf-ctl .ogm-glass-select {
   margin-left: auto;
 }
+
+/* A phone on its side: the prototype's rows stand closer there. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mf-ctls {
+    gap: 8px;
+  }
+}

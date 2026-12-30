@@ -1212,6 +1212,14 @@
         "buttons": {
           "design": ".grp > .row:nth-child(2)",
           "live": ".game-controls-sheet .grp > .row:nth-child(2)"
+        },
+        "edit": {
+          "design": ".grp > .row:nth-child(3)",
+          "live": ".game-controls-sheet .grp > .row:nth-child(3)"
+        },
+        "designer": {
+          "design": ".cv",
+          "live": ".game-controls-sheet .ogm-design-canvas"
         }
       },
       "known": [
