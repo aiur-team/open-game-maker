@@ -165,10 +165,11 @@ For a new game choose three.js or Phaser even if you know another engine better.
 - **Controls come from the platform.** Declare actions such as `move` and `jump`; the platform supplies touch controls,
   keys and controller buttons. Do not draw your own joystick or read keys directly. Every game must work with touch,
   mouse, keyboard and controller. Skill: `gm-input`.
-- **Assets come through the catalogue.** Every model, sprite and sound is recorded in `assets.lock.json` with its
-  licence. Do not download files from the web into the game, and never commit files of a bought pack. The catalogue
-  cannot be reached from outside yet, so use plain shapes or art you make yourself, recorded with `gm assets register`.
-  Skill: `gm-assets`.
+- **Assets come through the catalogue.** Signed in, `gm assets search`, `sheet`, `info` and `use` reach its library. `use`
+  records an asset with its licence in `assets.lock.json` and downloads it. If the original may not leave the studio you
+  get a marked stand-in; a game cannot be published with one, and `gm` says what to choose instead. Record art you make
+  with `gm assets register`. Do not download files from the web, and never commit files of a bought pack. Skill:
+  `gm-assets`.
 - **No private data.** No real names, addresses, keys or paths of this machine in code, commits or pictures. The game
   collects nothing about its players.
 - **The game never calls a paid service.** No API key in a game. Make text, voices and pictures while you build.

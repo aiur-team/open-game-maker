@@ -42,7 +42,7 @@ describe('gm assets register --receipt records agent-made provenance (#3214)', (
     expect(registered.derived_from).toBeUndefined();
     expect(registered.provenance?.receipt.prompt).toEqual({ status: 'recorded', ref: 'mock-receipt:token-0001' });
     expect(readFileSync(join(cwd, 'CREDITS.md'), 'utf8')).toContain('## MIT');
-    expect((JSON.parse(lockText(cwd)) as AssetsLock).minor).toBe(9);
+    expect((JSON.parse(lockText(cwd)) as AssetsLock).minor).toBe(10);
   });
 
   it('keeps a supported explicit licence and refuses an unknown one before writing', async () => {

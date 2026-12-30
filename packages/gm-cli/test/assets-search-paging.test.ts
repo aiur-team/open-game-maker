@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { matchSummary } from '../src/commands/assets/search.js';
+import { matchSummary } from '../src/match-summary.js';
 import { gm, library } from './helpers.js';
 
 describe('gm assets search: count and paging (#1665)', () => {

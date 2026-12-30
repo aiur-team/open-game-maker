@@ -26,6 +26,7 @@ function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Reco
       rights: item.entry.rights,
       ...(miniImage ? { path: item.entry.path } : {}),
       ...(item.meta === undefined ? {} : { meta: item.meta }),
+      ...(item.standIn ? { standIn: true } : {}),
     })),
     tools: { gltfTransform: '4.5.1', meshoptimizer: '1.3.0', sharp: '0.35.5', ffmpeg: 'libmp3lame-q4' },
     ...(kind === 'audio'
@@ -86,7 +87,8 @@ export async function planBuild(
     }
     const source = resolution.primary;
     const meta = entry.meta;
-    const item: BuildItem = { entry, source, ...(meta === undefined ? {} : { meta }) };
+    const standIn = resolution.standIn ? { standIn: true as const } : {};
+    const item: BuildItem = { entry, source, ...(meta === undefined ? {} : { meta }), ...standIn };
     if (extension === '.glb') {
       try {
         const inspected = await inspectGltf(source, cacheDir);

@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { libraryLockEntry, librarySources } from '@ogm/asset-cards/lock-entry';
 import { Hono } from 'hono';
+import sharp from 'sharp';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -25,6 +26,14 @@ async function currentCard(assetsRoot: string | undefined, id: string) {
   if (card?.card_type !== 'asset') throw new HttpError(404, 'not_found');
   const collection = card.collection === undefined ? undefined : index.collections[card.collection];
   return { assetsRoot, index, card, collection, asset: libraryOriginal(card, index.collections) };
+}
+
+/** The size of a picture: a stand-in for an original that stays here has the same. Other files have none. */
+async function imageSize(path: string) {
+  const { width, height } = await sharp(path)
+    .metadata()
+    .catch(() => ({ width: undefined, height: undefined }));
+  return width && height ? { image: { width, height } } : {};
 }
 
 /** What `gm assets use` needs on a machine without the library: the lock entry, and each file this caller may have. */
@@ -51,6 +60,7 @@ export function catalogAssetFileRoutes(root: string | undefined): Hono<ApiBindin
             path,
             sha256,
             bytes: (await stat(absolute)).size,
+            ...(await imageSize(absolute)),
             ...(original ? { url: `/api/catalog/assets/${encodeURIComponent(id)}/files/${sha256}` } : {}),
           })),
         ),

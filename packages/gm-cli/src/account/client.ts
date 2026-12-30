@@ -4,7 +4,7 @@ import { AGENT_CREDENTIAL_INVALID, AGENT_ROUTE_CLOSED } from '@ogm/contracts/age
 import { Agent } from 'undici';
 
 import { CommandError, UsageError, type GmContext } from '../command.js';
-import { request } from '../publish-request.js';
+import { request, RequestUncertain } from '../publish-request.js';
 import { readCredential, type Credential } from './store.js';
 
 export type Answer = { status: number; body: unknown };
@@ -32,6 +32,9 @@ export const errorOf = ({ body }: Answer): string | undefined => {
   return typeof error === 'string' ? error : undefined;
 };
 
+/** Most routes are below `/api/v1`; the catalogue's are not, so a path may also name the whole address. */
+const addressOf = (app: string, path: string) => `${app}${path.startsWith('/api/') ? '' : '/api/v1'}${path}`;
+
 /** One request to an app, with a credential or without. It follows no redirect, so the credential stays with the app. */
 export async function appRequest(app: string, path: string, call: Call = {}, token?: string): Promise<Answer> {
   const init: RequestInit & { dispatcher?: Agent } = {
@@ -48,7 +51,7 @@ export async function appRequest(app: string, path: string, call: Call = {}, tok
     redirect: 'error',
     signal: AbortSignal.timeout(call.timeoutMs ?? 30_000),
   };
-  const answer = await request(`${app}/api/v1${path}`, init);
+  const answer = await request(addressOf(app, path), init);
   let body: unknown;
   try {
     body = JSON.parse(answer.body);
@@ -61,9 +64,8 @@ export async function appRequest(app: string, path: string, call: Call = {}, tok
   return result;
 }
 
-/** A request with a given credential; one that ended is refused with the command that fixes it. */
-export async function requestAs({ app, token, from }: Credential, path: string, call?: Call): Promise<Answer> {
-  const answer = await appRequest(app, path, call, token);
+/** An answer to a credential. One that ended is refused with the command that fixes it. */
+function accepted<T extends Answer>({ app, from }: Credential, answer: T): T {
   if (answer.status === 401 && errorOf(answer) === AGENT_CREDENTIAL_INVALID)
     throw new SignInEnded(
       `the sign-in at ${app} ended or expired`,
@@ -72,6 +74,68 @@ export async function requestAs({ app, token, from }: Credential, path: string, 
   if (answer.status === 403 && errorOf(answer) === AGENT_ROUTE_CLOSED)
     throw new CommandError(`only the account's owner themselves can do this, in the app at ${app}`);
   return answer;
+}
+
+export async function requestAs(credential: Credential, path: string, call?: Call): Promise<Answer> {
+  return accepted(credential, await appRequest(credential.app, path, call, credential.token));
+}
+
+export type FileAnswer = Answer & {
+  /** The whole file; only a good answer has it. */
+  bytes?: Buffer;
+  /** Where a redirect points, which is not followed. */
+  location?: string;
+};
+
+/** A stalled download ends after this long without a byte. */
+const STALLED_MS = 60_000;
+const TRIES = 3;
+
+async function receive({ app, token }: Credential, path: string): Promise<FileAnswer> {
+  const stalled = new AbortController();
+  let timer = setTimeout(() => stalled.abort(), STALLED_MS);
+  try {
+    const response = await fetch(addressOf(app, path), {
+      headers: { authorization: `Bearer ${token}` },
+      redirect: 'manual',
+      signal: stalled.signal,
+    });
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of response.body ?? []) {
+      chunks.push(chunk);
+      clearTimeout(timer);
+      timer = setTimeout(() => stalled.abort(), STALLED_MS);
+    }
+    const bytes = Buffer.concat(chunks);
+    const { status } = response;
+    if (status === 200) return { status, body: undefined, bytes };
+    let body: unknown;
+    try {
+      body = JSON.parse(bytes.toString('utf8'));
+    } catch {
+      body = undefined;
+    }
+    return { status, body, location: response.headers.get('location') ?? undefined };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A file from the app as the signed-in user. A connection that breaks off is tried again; no half file comes back. */
+export async function userFile(ctx: GmContext, path: string): Promise<FileAnswer> {
+  const credential = requireCredential(ctx);
+  for (let attempt = 1; ; attempt += 1) {
+    let answer: FileAnswer;
+    try {
+      answer = await receive(credential, path);
+    } catch (error) {
+      if (attempt < TRIES) continue;
+      const { cause } = error as Error;
+      const why = cause instanceof Error ? cause.message : (error as Error).message;
+      throw new RequestUncertain(`the download from ${credential.app} broke off ${TRIES} times: ${why}`);
+    }
+    return accepted(credential, answer);
+  }
 }
 
 export class SignInEnded extends UsageError {}
