@@ -33,6 +33,13 @@ export function useOrderPackage(live: boolean): OrderPackage | undefined {
       current = false;
     };
   }, [wanted]);
+  /* A copy ages while nothing answers, and only drawing again says so. */
+  const [, look] = useState(0);
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = setInterval(() => look((times) => times + 1), 30_000);
+    return () => clearInterval(timer);
+  }, [wanted]);
   return wanted ? loaded : undefined;
 }
 

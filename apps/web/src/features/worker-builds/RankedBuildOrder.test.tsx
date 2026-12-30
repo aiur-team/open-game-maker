@@ -163,6 +163,17 @@ it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that
   expect(serverNow()! - reader!.asOfMs).toBeLessThan(60_000);
 });
 
+it('says that a copy is old once nothing has answered for five minutes', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(OBSERVED) });
+  await show(ORDERS['changed rank']);
+  vi.mocked(api).mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+  expect(screen.queryByText('Old copy')).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+  expect(screen.getByText('Old copy')).toBeVisible();
+  expect(screen.getByText('Needs Step 11 first')).toBeVisible();
+});
+
 it('also says what holds a step up beside a loop', async () => {
   answers({ ...EXPECTED.loop, holds: [{ ticket: '11', reason: 'restricted prerequisite' }] });
   const { container } = await show(ORDERS.loop);
