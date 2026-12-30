@@ -56,6 +56,16 @@ export function reviewPayload(review: CommandReview, advance?: CommandAdvance): 
   return JSON.stringify(payload);
 }
 
+// A review without a like chose none of the options, whatever option id an app sent beside it (#4850).
+export function likedNothing(review: CommandReview | undefined): review is CommandReview {
+  return review !== undefined && review.likes.length === 0;
+}
+
+// What the worker reads when nothing was picked: that, then every dislike with its reason and the creator's words.
+export function nothingPickedText(cards: readonly { id: string; label: string }[], review: CommandReview): string {
+  return ['None of these options was picked.', reviewMessage(cards, review)].filter(Boolean).join('\n');
+}
+
 export function reviewMessage(cards: readonly { id: string; label: string }[], review: CommandReview): string {
   const label = (id: string) => cards.find((card) => card.id === id)?.label ?? id;
   return [
@@ -76,7 +86,7 @@ export function reviewMessage(cards: readonly { id: string; label: string }[], r
 export function reviewDecisionFields(
   cards: readonly { id: string; label: string }[],
   review: CommandReview,
-  optionId: string,
+  optionId: string | undefined,
   advance?: CommandAdvance,
 ): ReviewDecisionFields {
   const label = (id: string) => cards.find(({ id: candidate }) => candidate === id)?.label ?? id;

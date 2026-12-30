@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import type { BlobHash } from '@ogm/blob-store';
-import { BuildChatMessage, type ChatAttachment, type ChatCommand } from '@ogm/contracts';
+import { BuildChatMessage, type ChatAttachment, type ChatCommand, type CommandReview } from '@ogm/contracts';
 import { withoutVoiceDirections } from '@ogm/contracts/voice-directions';
 import type { Sqlite } from '@ogm/db';
+
+import { likedNothing } from '../reviews/review-answer.js';
 
 export type ChatActor = BuildChatMessage['actor'];
 export type ChatKind = BuildChatMessage['kind'];
@@ -114,6 +116,29 @@ export function getChatRow(sqlite: Sqlite, id: string): ChatRow | null {
 
 export function parseCommand(row: ChatRow): StoredCommand | null {
   return row.commandJson === null ? null : (JSON.parse(row.commandJson) as StoredCommand);
+}
+
+// The option that stands as the Command's answer: the creator's change, else aiur's answer. None stands when the review
+// liked nothing; rows stored before #4850 still carry the recommended option beside such a review.
+export function standingOption(command: StoredCommand): string | undefined {
+  return command.corrected_option_id ?? (likedNothing(command.review) ? undefined : command.option_id);
+}
+
+// Whether the creator answered by turning every option down. An answer from elsewhere without an option does not count.
+export function pickedNothing(command: StoredCommand): command is StoredCommand & { review: CommandReview } {
+  return command.status === 'answered' && command.corrected_option_id === undefined && likedNothing(command.review);
+}
+
+// The Command as a chat card shows it: with the standing answer, and without a review that a later choice replaced.
+function shownCommand(commandJson: string): StoredCommand {
+  const { option_id: _answered, review, ...command } = JSON.parse(commandJson) as StoredCommand;
+  const standing = standingOption({ ...command, option_id: _answered, review });
+  const replaced = command.corrected_option_id !== undefined && likedNothing(review);
+  return {
+    ...command,
+    ...(standing === undefined ? {} : { option_id: standing }),
+    ...(review === undefined || replaced ? {} : { review }),
+  };
 }
 
 const commandQueries = new WeakMap<Sqlite, ReturnType<Sqlite['prepare']>>();
@@ -267,7 +292,7 @@ export async function toMessage(
     kind: row.kind,
     ...(row.text === null ? {} : { text: row.text }),
     ...(media === undefined ? {} : { media }),
-    ...(row.commandJson === null ? {} : { command: JSON.parse(row.commandJson) as unknown }),
+    ...(row.commandJson === null ? {} : { command: shownCommand(row.commandJson) }),
     ...(attachments.length === 0 ? {} : { attachments }),
     ...(row.aiurTicket === null
       ? {}

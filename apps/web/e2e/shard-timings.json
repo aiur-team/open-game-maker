@@ -153,7 +153,6 @@
   "e2e/prototype.spec.ts": 0,
   "e2e/qa-editor-drag.spec.ts": 30,
   "e2e/refused-edit.spec.ts": 7,
-  "e2e/releases-logo.spec.ts": 4,
   "e2e/review-answer.spec.ts": 21,
   "e2e/review-deck-jobless.spec.ts": 11,
   "e2e/review-deck-voices.spec.ts": 60,

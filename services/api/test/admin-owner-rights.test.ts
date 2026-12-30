@@ -293,3 +293,36 @@ it('keeps an administrator an administrator when the operator also names them a 
   setAllowedRole(deps.db, 'kim@example.com', 'maker');
   expect(await role()).toMatchObject({ platformRole: 'maintainer' });
 });
+
+// #4820: only the owner and an administrator see these in the Versions window. Hiding them is not what holds the line.
+it('refuses publish, roll back and merge to everyone who may not change the game', async () => {
+  const { call, deps } = await setup();
+  deps.db
+    .insert(schema.gameAccess)
+    .values({
+      gameId: ids.game,
+      email: 'maker@example.test',
+      access: 'play',
+      updatedBy: ids.owner,
+      updatedAt: '2026-12-27',
+    })
+    .run();
+  const merges = `/games/${ids.game}/branches/main/merges`;
+  const requests: [method: string, path: string, body?: unknown][] = [
+    ['GET', `/games/${ids.game}/publish-preview?buildId=build-1`],
+    ['POST', `/games/${ids.game}/publish`, { buildId: 'build-1', changelog: { summary: 'New', items: [] } }],
+    ['GET', `/games/${ids.game}/rollback-preview?releaseId=release-1`],
+    ['POST', `/games/${ids.game}/rollback`, { releaseId: 'release-1' }],
+    ['POST', merges, { sourceBranchId: 'forest' }],
+    ['POST', `${merges}/plan/conflicts/one`, { resolution: 'ours' }],
+    ['POST', `${merges}/plan/resolve-all`, { resolution: 'theirs' }],
+    ['POST', `${merges}/plan/preview`],
+    ['POST', `${merges}/plan/land`, { sessionId: 'window', token: 1 }],
+    ['POST', `${merges}/plan/abandon`],
+  ];
+  const statuses = (as: string) =>
+    Promise.all(requests.map(async ([method, path, body]) => (await call(as, method, path, body)).status));
+  // One may play every listed game, the other was invited to play this one.
+  for (const as of [ids.player, maker]) expect(await statuses(as), as).toEqual(requests.map(() => 403));
+  for (const as of [ids.owner, ids.admin]) expect(await statuses(as), as).not.toContain(403);
+});

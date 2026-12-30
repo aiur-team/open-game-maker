@@ -91,7 +91,7 @@ test("Ask for a change on a game's own page keeps messages out of its header", a
   await page.route('**/api/v1/games/game/conversation/messages*', (route) =>
     route.fulfill({ headers: { 'x-ogm-user-id': 'u1' }, json: { messages: turns(), nextAfter: lines.length / 2 } }),
   );
-  await page.goto('/g/game/versions?mode=play&test');
+  await page.goto('/g/game/resources?mode=play&test');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Ask for a change' }).first().click();
   const chat = page.locator('.build-chat-dock .build-chat-chat');

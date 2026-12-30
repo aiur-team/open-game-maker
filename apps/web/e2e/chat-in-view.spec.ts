@@ -27,32 +27,31 @@ async function installLongChat(page: Page) {
 }
 
 /* The page lay over the chat: Playwright called it visible, and a person saw nothing and lost what he typed. */
-for (const path of ['versions', 'releases'])
-  test(`a chat opened on ${path} while it loads lies over the page, keeps its text and sends it`, async ({ page }) => {
-    const posts = await installLongChat(page);
-    let load!: () => void;
-    const loaded = new Promise<void>((resolve) => (load = resolve));
-    await page.route(`**/api/v1/games/game/${path === 'versions' ? 'branches' : 'releases'}`, async (route) => {
-      await loaded;
-      await route.fallback();
-    });
-    await page.goto(`/g/game/${path}?mode=play&test`);
-    await expect(page.locator('.versioning-screen')).toBeVisible();
-    await openBuildChat(page);
-    const chat = page.locator('.build-chat-dock');
-    const box = chat.locator('aiur-composer').getByRole('textbox');
-    // A click fails when something else lies over its target.
-    await box.click({ timeout: 10_000 });
-    await box.fill('Make the door red');
-    const answered = page.waitForResponse((response) =>
-      response.url().endsWith(path === 'versions' ? '/branches' : '/releases'),
-    );
-    load();
-    await answered;
-    await expect(box).toHaveValue('Make the door red');
-    await chat.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(() => posts).toEqual([expect.objectContaining({ text: 'Make the door red' })]);
+test('a chat opened on a game page while it loads lies over the page, keeps its text and sends it', async ({
+  page,
+}) => {
+  const posts = await installLongChat(page);
+  let load!: () => void;
+  const loaded = new Promise<void>((resolve) => (load = resolve));
+  await page.route('**/api/v1/energy', async (route) => {
+    await loaded;
+    await route.fallback();
   });
+  await page.goto('/g/game/resources?mode=play&test');
+  await expect(page.locator('.rs-screen')).toBeVisible();
+  await openBuildChat(page);
+  const chat = page.locator('.build-chat-dock');
+  const box = chat.locator('aiur-composer').getByRole('textbox');
+  // A click fails when something else lies over its target.
+  await box.click({ timeout: 10_000 });
+  await box.fill('Make the door red');
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/api/v1/energy'));
+  load();
+  await answered;
+  await expect(box).toHaveValue('Make the door red');
+  await chat.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => posts).toEqual([expect.objectContaining({ text: 'Make the door red' })]);
+});
 
 /** A chat at its newest message: a task's, or one with no task of its own, as the game's chat is. */
 async function openAtNewest(page: Page, task = false) {

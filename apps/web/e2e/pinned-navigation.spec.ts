@@ -97,20 +97,19 @@ for (const screen of ['settings', 'activity'] as const) {
   });
 }
 
-test('versions keeps a clear floating header while rows pass below it', async ({ page }) => {
+test('versions keeps its head still while rows pass below it', async ({ page }) => {
   await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
-  await page.goto('/g/game/versions?v=main');
-  await expect(page.getByRole('article', { name: /version$/ })).toHaveCount(3);
-  const header = page.locator('.versioning-head');
-  await expect(header).toHaveClass(/ogm-pinned-nav/);
-  await page.locator('.versioning-screen').evaluate((el) => (el.scrollTop = 300));
-  expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  await expectClearNav(header);
-  await expect(header.getByRole('heading', { name: 'Versions' })).toBeVisible();
-  await expect(header.getByRole('button', { name: 'Back' })).toBeVisible();
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goto('/g/game/versions?v=ae3');
+  const window_ = page.getByRole('dialog', { name: 'Versions' });
+  await expect(window_.getByRole('button', { name: 'Merge ae3' })).toBeVisible();
+  const heading = window_.getByRole('heading', { name: 'Versions' });
+  const before = await heading.boundingBox();
+  await window_.locator('.mf-body').evaluate((body) => (body.scrollTop = 300));
+  expect(await window_.locator('.mf-body').evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
+  expect(await heading.boundingBox()).toEqual(before);
+  await window_.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/g\/game\?v=ae3$/);
 });
 
 test('catalogue results scroll under the search and navigation controls', async ({ page }) => {

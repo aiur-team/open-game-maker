@@ -286,7 +286,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope.',
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices and the picture material, with a detail, for one side of a merge; New Game Look art tiles use LookTile inside a .cat scope.',
       importLine: "import { GlassOption, LookTile } from '../components/glass';",
       exports: ['GlassOption', 'LookTile'],
       material: 'glass',
@@ -302,6 +302,23 @@ export const BUTTONS_COLLECTION: Collection = {
               material="device"
               aria-disabled="true"
               badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+            />
+          </div>
+          <div className="ui-demo-row">
+            <GlassOption
+              label="Gate"
+              detail="Forest"
+              icon={<img src="/proto/art/goblin-play.webp" alt="" />}
+              accent="info"
+              material="picture"
+              selected
+            />
+            <GlassOption
+              label="Clearing"
+              detail="Main"
+              icon={<img src="/proto/art/goblin-fight.webp" alt="" />}
+              accent="info"
+              material="picture"
             />
           </div>
         </div>

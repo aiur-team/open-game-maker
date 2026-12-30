@@ -522,8 +522,7 @@ test('opens game tools from the editor menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await menu.getByRole('button', { name: /^Versions/ }).click();
-  await menu.getByRole('button', { name: /^Other versions/ }).click();
-  await expect(menu.getByRole('link', { name: 'Manage versions' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Versions' })).toBeVisible();
   await expect(page).toHaveURL(/mode=edit/);
   await menu.getByRole('button', { name: 'Back' }).click();
   await expect(menu.getByRole('button', { name: /^Activity/ })).toBeVisible();

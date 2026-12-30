@@ -103,7 +103,7 @@ for (const { name, path, header } of [
 }
 
 async function scrollExternalContent(page: Page) {
-  await expect(page.getByText('Update Available', { exact: true })).toBeVisible();
+  await expect(page.getByText('Update available', { exact: true })).toBeVisible();
   // The bare board scrolls its content under its own header. Force overflow even on a tall desktop.
   const content = page.locator('.external-game .ex-content');
   await content.evaluate((el) => ((el as HTMLElement).style.paddingBottom = '500px'));
