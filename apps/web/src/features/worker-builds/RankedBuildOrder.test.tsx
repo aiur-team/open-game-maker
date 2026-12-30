@@ -133,6 +133,16 @@ it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that
   expect(serverNow()! - reader!.asOfMs).toBeLessThan(60_000);
 });
 
+it('also says what holds a step up beside a loop', async () => {
+  answers({ ...EXPECTED.loop, holds: [{ ticket: '11', reason: 'restricted prerequisite' }] });
+  const { container } = await show(ORDERS.loop);
+  const second = container.querySelectorAll('.activity-build-noted')[1];
+  expect([...second!.querySelectorAll('.ogm-glass-tag')].map((tag) => tag.textContent)).toEqual([
+    'Needs an unknown task',
+    'Loop',
+  ]);
+});
+
 it('opens a step that today’s view cannot show', async () => {
   answers(EXPECTED['prerequisite left out']);
   await show(ORDERS['prerequisite left out']);

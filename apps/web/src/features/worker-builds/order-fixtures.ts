@@ -75,6 +75,12 @@ export const ORDERS = {
 };
 
 const MISSING_ID: object = { number: 12, title: 'Step 12' };
+/** Two steps whose ids and numbers look alike, and one that needs only the first. */
+export const LOOKALIKE = answer(
+  [{ ...step(11, 'closed'), id: 'team/11', title: 'Team step 11' }, ELEVEN, TEN],
+  [needs(10, 11, 'blocking')],
+);
+
 export const MALFORMED: Record<string, object> = {
   'no tickets': { ...answer([ELEVEN]), tickets: undefined },
   'a step without an id': { ...answer([ELEVEN]), tickets: [ELEVEN, MISSING_ID] },

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { answer, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
+import { answer, LOOKALIKE, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
 import { orderInput } from './order-input';
 
 const read = (order: object, game = 'game-a') => orderInput(order, game, 'viewer');
@@ -58,6 +58,22 @@ it("takes OGM's own word on what a step needs and how it ended, and hands on no 
     playable: 'unknown',
   });
   expect(input?.snapshot.evidence).toBeUndefined();
+});
+
+it('never takes 11 and team/11 for one step', () => {
+  const input = read(LOOKALIKE);
+  expect(input?.snapshot.rows).toEqual([
+    { id: 'team/11', rank: 0, needs: [], closed: true },
+    { id: '11', rank: 1, needs: [], closed: false },
+    { id: '10', rank: 2, needs: ['11'], closed: false },
+  ]);
+  expect(input?.reader.readable).toEqual(['team/11', '11', '10']);
+  // Without 11 itself, team/11 does not stand in for it.
+  const tickets = LOOKALIKE.tickets.filter(({ id }) => id !== '11');
+  const waves = [{ index: 1, tickets: tickets.map(({ id }) => id) }];
+  const absent = read({ ...LOOKALIKE, tickets, waves });
+  expect(absent?.snapshot.rows.at(-1)).toMatchObject({ id: '10', needs: ['11'] });
+  expect(absent?.reader.readable).toEqual(['team/11', '10']);
 });
 
 it('keeps a group and its work apart when they share a ticket number', () => {

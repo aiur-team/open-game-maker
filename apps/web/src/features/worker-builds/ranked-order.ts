@@ -36,7 +36,7 @@ export function rankedOrder(answer: object | undefined, gameId: string, grant?: 
       snapshot.rows.some(({ id, rank }, at) => ranked[at]?.id !== id || ranked[at]?.rank !== rank)
     )
       return undefined;
-    const gaps = result.kind === 'cycle' ? result.gaps : result.holds;
+    const gaps = [...(result.kind === 'cycle' ? result.gaps : []), ...(result.holds ?? [])];
     const loop = new Set(result.kind === 'cycle' ? result.cycle : []);
     const name = (id: string) => {
       const ticket = document.byId.get(id);

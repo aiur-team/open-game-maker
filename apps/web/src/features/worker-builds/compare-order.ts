@@ -36,7 +36,7 @@ type Counted = {
 
 export type OrderResult =
   | (Counted & { kind: 'compared'; waves: string[][] | null; holds: readonly (Gap | Hold)[] })
-  | (Counted & { kind: 'cycle'; cycle: string[]; gaps: Gap[]; waves: null })
+  | (Counted & { kind: 'cycle'; cycle: string[]; gaps: Gap[]; waves: null; holds?: readonly (Gap | Hold)[] })
   | { kind: 'denied' }
   | { kind: 'invalid' };
 
