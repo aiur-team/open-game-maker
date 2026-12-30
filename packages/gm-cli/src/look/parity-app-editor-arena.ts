@@ -31,7 +31,7 @@ const manifest = {
   capabilities: [],
   palette: { categories: [], items: [] },
   tools: ['select', 'place'],
-  gizmos: { brute: ['rotateYaw'] },
+  gizmos: {},
   grid: { size: 1, units: 'tile' },
   saves: false,
   overrides: { aliases: {}, retired: [] },
@@ -49,6 +49,7 @@ const manifest = {
           catalogue: { path: ['visual', 'lowpoly', 'kenney-colormap', 'monsters'] },
           /* What V2CellarArenaDesktop.dc.html says of its Goblin Brute. */
           fields: [
+            { id: 'facing', label: 'Facing', kind: 'choice', options: options('N', 'E', 'S', 'W'), default: 's' },
             { ...{ id: 'level', label: 'Enemy level', default: 3 }, ...slider(1, 5) },
             { id: 'patrol', label: 'Patrol', kind: 'toggle', default: false },
             {

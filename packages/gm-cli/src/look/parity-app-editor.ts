@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { waiting } from './parity-app-editor-arena.js';
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 
@@ -111,19 +113,32 @@ const greet = () => port || (parent.postMessage(envelope('hello', { protocol: 1 
 greet();
 </script>`;
 
-/** The boards' pieces. An upright one stands with its foot on its cell, so it starts higher than a floor. */
-const sprite = (file: string) => ({ facings: { E: `${boards}/${file}.png` } });
-const sprites = Object.fromEntries(
-  ['floor', 'wall', 'column', 'iron-fence', 'gravestone-cross', 'gravestone-round', 'table', 'chair', 'pot'].map(
-    (name) => [name, sprite(name)],
-  ),
-);
+/** The boards' pictures: their size, and on V2ScenePool where they start from the middle of their cell, and how wide. */
+const PICTURES = {
+  floor: [180, 112, -48, -30, 96],
+  'iron-fence': [143, 180, -35, -64, 70],
+  'gravestone-cross': [92, 180, -30, -80, 60],
+  'gravestone-round': [127, 180, -28, -62, 56],
+  wall: [163, 180, -40, -64, 80],
+  column: [102, 180, -25, -66, 50],
+  table: [180, 149, -45, -50, 90],
+  chair: [136, 180, -28, -52, 56],
+  pot: [151, 180, -25, -44, 50],
+};
+/** A picture as the app draws one: the middle of the cell is 110 down, and a cell is 128 wide where the board's is 96. */
+function sprite([name, [width, height, x, y, wide]]: [string, readonly number[]]) {
+  const file = new URL(`../../../..${boards}/${name}.png`, import.meta.url);
+  const place = `translate(128 110) scale(${128 / 96}) translate(${x} ${y}) scale(${wide! / width!})`;
+  const picture = `data:image/png;base64,${readFileSync(file, 'base64')}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="200"><image transform="${place}" width="${width}" height="${height}" href="${picture}"/></svg>`;
+  return [name, { facings: { E: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}` } }];
+}
 type Piece = readonly [asset: string, x: number, y: number];
 const floor = [6, 7, 8].flatMap((x) => [6, 7, 8].map((y): Piece => ['floor', x, y]));
 const scene = (name: string, pieces: readonly Piece[]) => ({
   rev: 1,
   author: 'u1',
-  sprites,
+  sprites: Object.fromEntries(Object.entries(PICTURES).map(sprite)),
   doc: {
     schemaVersion: 1,
     game: 'goblin-cellar',
@@ -133,8 +148,7 @@ const scene = (name: string, pieces: readonly Piece[]) => ({
     layers: { objects: { kind: 'objects', order: 0 } },
     objects: Object.fromEntries(
       pieces.map(([asset, x, y], index) => {
-        const pose = { x, y, ...(asset === 'floor' ? {} : { elevation: 1.2 }) };
-        return [`piece-${index}`, { asset, layer: 'objects', pose }];
+        return [`piece-${index}`, { asset, layer: 'objects', pose: { x, y } }];
       }),
     ),
     hd2d: {},
@@ -203,9 +217,15 @@ const get = {
   /* The pictures of the category tiles. */
   '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/arena.jpg': new BoardPicture(`${boards}/cat-gc-arena.jpg`),
   '/api/v1/artifacts/media/d/g_cellar/b_1/media/editor/map.jpg': new BoardPicture(`${boards}/cat-gc-map.jpg`),
-  [`${at}/editor/scenes/crypt`]: scene('crypt', crypt),
-  [`${at}/editor/scenes/torch`]: scene('torch', [...floor, ['column', 6, 6], ['column', 6, 8], ['pot', 8, 7]]),
-  [`${at}/editor/scenes/timber`]: scene('timber', [...floor, ['wall', 6, 6], ['table', 7, 7], ['chair', 8, 7]]),
+  get [`${at}/editor/scenes/crypt`]() {
+    return scene('crypt', crypt);
+  },
+  get [`${at}/editor/scenes/torch`]() {
+    return scene('torch', [...floor, ['column', 6, 6], ['column', 6, 8], ['pot', 8, 7]]);
+  },
+  get [`${at}/editor/scenes/timber`]() {
+    return scene('timber', [...floor, ['wall', 6, 6], ['table', 7, 7], ['chair', 8, 7]]);
+  },
 };
 
 const editor = (arrive: AppFixture['arrive']): AppFixture => ({
