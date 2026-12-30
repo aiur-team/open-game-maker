@@ -74,6 +74,16 @@ export function keepTabInside(container: HTMLElement, whenLost = false): () => v
   return () => target.removeEventListener('keydown', trapTab);
 }
 
+/** An open menu keeps Tab, wherever the keyboard was, and hears every key pressed in it. */
+export function holdMenuKeys(shade: HTMLElement, onKey?: (event: KeyboardEvent) => void): () => void {
+  const release = keepTabInside(shade, true);
+  if (onKey) shade.addEventListener('keydown', onKey);
+  return () => {
+    release();
+    if (onKey) shade.removeEventListener('keydown', onKey);
+  };
+}
+
 /** Puts the keyboard on a menu page's first control. `quiet` shows the focus ring only once a key is pressed. */
 export function focusMenuControl(target: HTMLElement | null, quiet: boolean): (() => void) | undefined {
   if (!target) return;

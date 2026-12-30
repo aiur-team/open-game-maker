@@ -104,7 +104,7 @@ export const PLAY_FIXTURES: Record<string, AppFixture> = {
       /* On a short screen the sliders come into view once they have opened, and the name's fade a frame later. */
       await page.locator('.mf-sound.is-on').evaluate(async (sound) => {
         await Promise.all(sound.getAnimations().map((opening) => opening.finished));
-        for (const _frame of [1, 2, 3]) await new Promise(requestAnimationFrame);
+        for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
       });
     },
   },
