@@ -115,7 +115,7 @@ const paths: Record<string, ReactNode> = {
       <circle cx="10" cy="17" r="2" />
     </>
   ),
-  filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
+  filter: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8z" />,
   art: (
     <>
       <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" />
@@ -155,6 +155,13 @@ const paths: Record<string, ReactNode> = {
       <rect x="13" y="13" width="7" height="7" rx="1.5" />
     </>
   ),
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="6" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="18" cy="12" r="1.8" />
+    </g>
+  ),
   chevronRight: <path d="M9 5l7 7-7 7" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
@@ -172,6 +179,13 @@ const paths: Record<string, ReactNode> = {
       <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
       <circle cx="12" cy="13" r="3.5" />
     </>
+  ),
+  /* `message` where the board puts it in a tile's review circle. */
+  review: (
+    <path
+      d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+      transform="translate(0 .5)"
+    />
   ),
   message: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
   info: (
@@ -207,16 +221,15 @@ const centre: Record<string, [number, number]> = {
   NoAI: [0, -0.5],
   search: [0.5, 0.5],
   back: [-0.5, 0],
-  audio: [0, 0.5],
   'ui-sound': [0.5, 0],
   font: [0.5, 0],
   layers: [0, -1.5],
   chevronRight: [0.5, 0],
   message: [0, 0.5],
-  'pack-order': [0.25, 0],
 };
-export function CatalogueIcon({ name, size = 18 }: { name: string; size?: number }) {
-  const [x, y] = centre[name] ?? [0, 0];
+/** `asDrawn` keeps the board's own place for an icon beside a label; alone in a circle an icon is centred (#2190). */
+export function CatalogueIcon({ name, size = 18, asDrawn }: { name: string; size?: number; asDrawn?: boolean }) {
+  const [x, y] = (!asDrawn && centre[name]) || [0, 0];
   return (
     <svg
       viewBox={`${x} ${y} 24 24`}

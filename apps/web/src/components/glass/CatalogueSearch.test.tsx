@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 const voice = vi.hoisted(() => ({ start: vi.fn(), end: vi.fn(), on: vi.fn() }));
@@ -80,4 +80,25 @@ it('keeps the dictated query when releasing the microphone immediately produces 
   fireEvent.click(screen.getByRole('button', { name: 'Clear font search' }));
   expect(query).toHaveValue('');
   expect(query).toHaveFocus();
+});
+
+it('shows that it listens while the microphone is held, and stops when dictation fails', () => {
+  const listeners = new Map<string, (value: unknown) => void>();
+  voice.on.mockImplementation((event, callback) => {
+    listeners.set(event, callback);
+    return () => {};
+  });
+  render(<CatalogueSearch value="" onChange={vi.fn()} />);
+  const microphone = screen.getByRole('button', { name: 'Dictate' });
+  Object.defineProperty(microphone, 'setPointerCapture', { value: vi.fn() });
+  expect(microphone).not.toHaveAttribute('data-listening');
+  fireEvent.pointerDown(microphone);
+  expect(microphone).toHaveAttribute('data-listening');
+  fireEvent.pointerUp(microphone);
+  expect(microphone).not.toHaveAttribute('data-listening');
+  act(() => listeners.get('transcript')!({ kind: 'final', text: '' }));
+  fireEvent.keyDown(microphone, { key: 'Enter' });
+  expect(microphone).toHaveAttribute('data-listening');
+  act(() => listeners.get('error')!({ code: 'mic_denied', message: 'Microphone permission denied.' }));
+  expect(microphone).not.toHaveAttribute('data-listening');
 });

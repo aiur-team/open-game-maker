@@ -218,7 +218,7 @@ it('keeps only play, position and loop in the compact editor layout', () => {
     { name: 'Knight_Slash', duration_s: 0.8, note: 'Now' },
     { name: 'attack-melee-right', duration_s: 1.3 },
   ];
-  const view = render(<AnimationPreview compact source="/rig.glb" license="CC0" clips={clips} />);
+  const view = render(<AnimationPreview compact source="/rig.glb" clips={clips} />);
   expect(screen.getByRole('button', { name: /Knight slash\s*Now/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Attack melee right/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '1×' })).not.toBeInTheDocument();

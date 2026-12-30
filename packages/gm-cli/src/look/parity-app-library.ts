@@ -194,6 +194,11 @@ const catalogue = {
   '/api/catalog/taxonomy/thumbnails': { version: 1, thumbnails: {} },
   '/api/catalog/packs': { packs: [] },
 };
+const allowing = {
+  ...edited('dusk', 'Dusk Helm', 'ea050f349c381e13fd18f91eef34fe1c'),
+  '/api/v1/games/dusk/assets/allowlist': { assets: monsters.map(({ id }) => ({ id })) },
+  '/api/v1/games/dusk/assets/taxonomy': { version: 1, scope: 'allowed', nodes: [] },
+};
 
 /** The resources, the assets and an imported game's source. */
 export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
@@ -205,6 +210,14 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     post: {},
     get: { ...resources, ...edited('cellar', 'Goblin Cellar', '33655e496ef4fd332a1df4deee09c1b8') },
     arrive: showing('Torch light flicker'),
+  },
+  'catalogue-game': {
+    head: 'h1',
+    post: {
+      '/api/catalog/browser': level([], [category('visual', 'Visual', 9, 5), category('audio', 'Audio', 5, 2)]),
+    },
+    get: { ...catalogue, ...allowing },
+    arrive: showing('5 packs'),
   },
   catalogue: {
     head: 'h1',
@@ -226,9 +239,8 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     post: { '/api/catalog/browser': approved },
     get: {
       ...catalogue,
-      ...edited('dusk', 'Dusk Helm', 'ea050f349c381e13fd18f91eef34fe1c'),
-      '/api/v1/games/dusk/assets/allowlist': { assets: monsters.map(({ id }) => ({ id })) },
-      '/api/v1/games/dusk/assets/taxonomy': { version: 1, scope: 'allowed', nodes: [] },
+      ...allowing,
+      '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
     },
     async arrive(page) {
       for (const [, label] of way)
