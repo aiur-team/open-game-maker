@@ -71,7 +71,7 @@ const manifest = {
   controls: [
     control('enemies.ai', 'Enemy AI', { kind: 'toggle' }, true),
     control('enemies.quickspawn', 'Quick spawn', slider(1, 5), 3),
-    control('combat.damage', 'Damage', slider(0.5, 3, '×', 0.1), 1),
+    control('combat.damage', 'Damage', slider(0, 2.5, '×', 0.1), 1),
     control('combat.hitstop', 'Hit-stop', slider(0, 200, 'ms', 10), 60),
     control('boss.shield', 'Shield window', slider(0, 5, 's', 0.5), 2),
     control(
@@ -129,7 +129,7 @@ const track = (title: string, durationSeconds: number, picture: string, wave: st
       clip: `/api/catalog/media/${name}`,
     }),
     durationSeconds,
-    waveform: { url: `/api/catalog/media/${name}`, peaks: [...wave].map((bar) => (bar.charCodeAt(0) - 48) / 60) },
+    waveform: { url: `/api/catalog/media/${name}`, peaks: [...wave].map((bar) => (bar.charCodeAt(0) - 48) / 48) },
   };
 };
 const asset = (id: string, title: string, kind: string, previews: object) => ({
@@ -174,7 +174,7 @@ const released = { schemaVersion: 1, globals: {}, entities: {} };
 const doc = { ...released, globals: { 'combat.damage': 1.4, 'combat.hitstop': 90 } };
 /** The boards' menu says that something in another game waits for an answer. */
 const id = 'dec_0000000000000001';
-const waiting = {
+export const waiting = {
   identity: {
     ...{ source: 'game', daemon: 'game', repo: 'example/game', ticket: '42', command_id: id },
     game_id: 'g_00000000-0000-4000-8000-000000000002',
@@ -220,7 +220,9 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
     [`${own}/assets/scope`]: { resolved: { packs: ['pack'], only: [], excluded: [] } },
     [`${own}/scene-access`]: { grant: 'g' },
     [`${own}/editor/saved/preset`]: { saved: [] },
-    [`${own}/editor/saved/fight`]: { saved: [] },
+    [`${own}/editor/saved/fight`]: {
+      saved: [{ id: 'f1', label: 'Fight 1', body: [], createdBy: 'u1', updatedAt: '2026-11-20T12:00:00.000Z' }],
+    },
     [`${media}/arena.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-arena.jpg`),
     [`${media}/map.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-map.jpg`),
     ...Object.fromEntries(
@@ -252,7 +254,18 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
   'editor-arena': editor(async () => {}),
-  'editor-sound': editor((page) => page.getByRole('button', { name: 'Sound', exact: true }).click(timeout)),
+  'editor-sound': editor(async (page) => {
+    await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
+    /* The boards' first track plays. There is no sound here, so the player only says that it does. */
+    await page.evaluate(() => {
+      HTMLMediaElement.prototype.play = async function () {
+        Object.defineProperty(this, 'paused', { value: false });
+        this.dispatchEvent(new Event('play'));
+      };
+    });
+    await page.getByRole('button', { name: 'Play Dark Whispers' }).click(timeout);
+    await page.getByRole('button', { name: 'Pause Dark Whispers' }).waitFor(timeout);
+  }),
   'editor-settings': editor((page) => page.getByRole('button', { name: 'Settings', exact: true }).click(timeout)),
   'editor-folded': editor(async (page) => {
     for (const name of ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'])

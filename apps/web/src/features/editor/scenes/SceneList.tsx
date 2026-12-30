@@ -129,7 +129,8 @@ export function SceneList({
       key={scene.id}
       scene={scene}
       note={note}
-      current={scene === opened}
+      /* V2SceneNew marks the open draft, V2ScenePool no scene of the pool. */
+      current={scene === opened && (inPool.includes(scene) ? 'plain' : true)}
       picture={picture}
       action={action}
       onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
@@ -255,7 +256,7 @@ function SceneRow({
 }: {
   scene: ListedScene;
   note?: string;
-  current: boolean;
+  current: boolean | 'plain';
   picture: ReactNode;
   action: ReactNode;
   onOpen?(): void;
