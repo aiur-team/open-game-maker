@@ -72,10 +72,10 @@ def setUpModule():
         {'id': 'kenney-town', 'artist': 'kenney', 'styles': ['kenney-lowpoly-3d'], 'subpacks': []},
         {'id': 'ok-card', 'artist': 'someone', 'styles': [], 'subpacks': []},
         {'id': 'ok-pack-json', 'artist': 'someone', 'styles': [], 'subpacks': []}]})
-    write(WS / 'docs' / 'cellar' / 'assets.scope.json', {'version': 1,
+    write(WS / 'games' / 'cellar' / 'assets.scope.json', {'version': 1,
           'include': {'artists': ['kenney'], 'styles': [], 'packs': [], 'subpacks': []},
           'exclude': {'artists': [], 'styles': [], 'packs': [], 'subpacks': []}})
-    write(WS / 'docs' / 'nomatch' / 'assets.scope.json', {'version': 1,
+    write(WS / 'games' / 'nomatch' / 'assets.scope.json', {'version': 1,
           'include': {'artists': ['nobody'], 'styles': [], 'packs': [], 'subpacks': []},
           'exclude': {'artists': [], 'styles': [], 'packs': [], 'subpacks': []}})
 
@@ -179,7 +179,7 @@ class HandleRequest(unittest.TestCase):
 
 class AssetScope(unittest.TestCase):
     """A game's asset scope is enforced, not a verbal directive (Kevin 2026-12-10, core #2382): a mock for a game
-    may only attach packs its docs/<slug>/assets.scope.json takes in, so mocks match what the game can be built from."""
+    may only attach packs its assets.scope.json takes in, so mocks match what the game can be built from."""
 
     setUp, tearDown, run_request = HandleRequest.setUp, HandleRequest.tearDown, HandleRequest.run_request
 
@@ -204,6 +204,14 @@ class AssetScope(unittest.TestCase):
     def test_no_game_or_no_scope_file_keeps_the_old_rules(self):
         self.assertTrue(self.run_request('no-game', [ref('ok-card'), ref('ok-pack-json')])['ok'])
         self.assertTrue(self.run_request('no-file', [ref('ok-card'), ref('ok-pack-json')], game='blobs')['ok'])
+
+    def test_a_game_with_its_own_repository_is_scoped_too(self):
+        for folder in ('', 'ogm'):
+            scope = write(WS / folder / 'assets.scope.json', (WS / 'games' / 'cellar' / 'assets.scope.json').read_text())
+            self.addCleanup(scope.unlink, missing_ok=True)
+            done = self.run_request('own-' + (folder or 'root'), [ref('ok-card')], game='castle')
+            scope.unlink()
+            self.assertIn("outside castle's asset scope", done.get('error', ''))
 
     def test_a_scope_that_takes_in_nothing_does_not_block_every_mock(self):
         # An untagged catalog empties every scope (2026-12-11); the audit alerts, mocks keep working.

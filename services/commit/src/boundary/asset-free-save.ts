@@ -1,16 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { StrictDesignDocSchema, type AssetsLock } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, StrictDesignDocSchema, type AssetsLock } from '@ogm/contracts';
 
-import { isGameAllowlistPath } from './allowlist-path.js';
 import { gameRelative } from './game-relative.js';
 import { ogmMetadataPath } from './overlay.js';
 import type { LockTransitionInput } from './pinned-files.js';
 import { isVendored } from './rules/vendored.js';
 import type { BoundaryInput } from './types.js';
 
-/** What the saves write, besides design documents and the allowed-asset files. Scenery names locked assets by id. */
-const SAVED_FILES = ['assets.lock.json', 'CREDITS.md', 'gm.manifest.json', 'scenery.json'];
+/** What the saves write, besides design documents. Scenery names locked assets by id. */
+const SAVED_FILES = ['assets.lock.json', 'CREDITS.md', 'gm.manifest.json', 'scenery.json', ...ASSET_CHOICE_FILES];
 const ASSET_FOLDER = /(?:^|\/)(?:assets|art)\//iu;
 
 /** Every entry and setting the lock had is still there unchanged, and every new entry is a library reference. */
@@ -62,6 +61,6 @@ export function leavesAssetFilesAlone(input: BoundaryInput): boolean {
     const path = gameRelative(file.path, undefined);
     const inGame = gameRelative(file.path, input.gamePath);
     if (pinned.has(inGame)) return false;
-    return saved.has(path) || isGameAllowlistPath(path, input.gamePath ?? '') || isDesignDocument(inGame, file.content);
+    return saved.has(path) || isDesignDocument(inGame, file.content);
   });
 }

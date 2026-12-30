@@ -1539,10 +1539,10 @@ gm assets allow --remove <id...>
 gm assets allow --list [--json]
 ```
 
-Run these from a game workspace. The commands read or update `docs/<slug>/assets.allow.json`, the same versioned list
+Run these from a game workspace. The commands read or update the game's `assets.allow.json`, the same versioned list
 used by the app. Additions must exist in the catalogue. The
 allowlist records permitted choices; `assets.lock.json` separately records assets actually used by the game.
-When the app admits a whole pack, its rules live separately in `docs/<slug>/assets.pack-rules.json` and `--list` shows
+When the app admits a whole pack, its rules live separately in `assets.pack-rules.json` beside it and `--list` shows
 a `pack:` entry. Removing one of its assets records an `excluded:`
 exception; adding that asset again clears the exception. `assets search --allowed` respects both.
 Because those choices were explicitly approved, `--allowed` searches them even when they sit outside the game's initial
@@ -1555,7 +1555,7 @@ gm assets scope [--game <slug>] [--json]
 gm assets scope <include|exclude|drop> <artist|style|pack|subpack> <id...> [--game <slug>]
 ```
 
-A game's asset scope, `docs/<slug>/assets.scope.json` (the app's asset scope screen edits the same file), names the
+A game's asset scope, `assets.scope.json` in its folder (the app's asset scope screen edits the same file), names the
 artists, style sets, packs and sub-packs it draws from. A pack is in scope when it is included by id, has an included
 sub-pack (then only that sub-pack), or matches every non-empty one of the included artists and styles; with nothing
 included every pack is. Excludes always win. A pack's artist, styles and sub-packs come from `catalog.json`

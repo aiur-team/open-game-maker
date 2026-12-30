@@ -268,6 +268,16 @@ describe('one instance repository for every game', () => {
       },
       context,
     );
+    const allowlist = JSON.stringify({ version: 1, assets: [{ id: 'kenney/barrel', addedBy: 'creator' }] });
+    await foldDesign(
+      {
+        kind: 'fold_design',
+        gameId: CASTLE.gameId,
+        base: repository.head().sha,
+        files: [{ path: 'assets.allow.json', content: allowlist }],
+      },
+      context,
+    );
     const beforeRollback = repository.head().sha;
     expect(repository.blobText(repository.filesAt(beforeRollback).get(`games/${PUZZLE.slug}/index.html`) ?? '')).toBe(
       '<h1>Puzzle v2</h1>',
@@ -283,6 +293,10 @@ describe('one instance repository for every game', () => {
     );
     expect(repository.blobText(repository.filesAt(after).get(`games/${PUZZLE.slug}/index.html`) ?? '')).toBe(
       '<h1>Puzzle v2</h1>',
+    );
+    // What the maker chose to use next is not part of the version that comes back.
+    expect(repository.blobText(repository.filesAt(after).get(`games/${CASTLE.slug}/assets.allow.json`) ?? '')).toBe(
+      allowlist,
     );
     // The rollback commit only removed/added paths inside the castle folder.
     expect(

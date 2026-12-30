@@ -1,0 +1,21 @@
+import { gameSourcePath, ROOT_GAME_PATH } from '@ogm/contracts';
+
+import { GitHubRequestError } from '../github-request.js';
+import type { GameRepository, GitHubRequest } from '../types.js';
+
+/** Where a game keeps the files we add to it: its own folder, or `ogm/` in an imported game's repository. */
+export async function metadataFolder(request: GitHubRequest, repository: GameRepository, ref: string): Promise<string> {
+  if (repository.path !== ROOT_GAME_PATH) return repository.path;
+  try {
+    await request('GET /repos/{owner}/{repo}/contents/{path}', {
+      owner: repository.owner,
+      repo: repository.name,
+      path: gameSourcePath('ogm', 'gm.manifest.json'),
+      ref,
+    });
+    return 'ogm';
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return ROOT_GAME_PATH;
+    throw error;
+  }
+}
