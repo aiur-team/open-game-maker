@@ -37,23 +37,26 @@ const line: AgentOutboxLine = {
   },
 };
 
-async function asked(appOwns: boolean | undefined) {
+async function asked(appOwns: boolean | undefined, payload: Record<string, unknown> = {}) {
   const { app, deps } = await makeChatApp(jobTable(chatJob({ kind: 'new_game', aiur: null })));
   deps.config.aiurEnabled = false;
   /* The game's list reads its jobs from the jobs table. */
   insertJob(deps, { id: JOB_ID, gameId: GAME_ID, creatorId: users.owner.userId });
   const workspace = mkdtempSync(join(tmpdir(), 'ogm-app-question-'));
   registerWorkspace(deps.sqlite, JOB_ID, workspace);
-  await handleCommand(line, {
+  const refused = await handleCommand({ ...line, payload: { ...line.payload, ...payload } } as AgentOutboxLine, {
     ...{ jobId: JOB_ID, workspaceRoot: workspace, db: deps.db, sqlite: deps.sqlite, blobStore: deps.blobStore },
     ...{ publish: vi.fn(), notify: vi.fn(), log: deps.log },
     ...(appOwns === undefined ? {} : { appOwnsQuestions: async () => appOwns }),
-  });
+  }).then(
+    () => false,
+    () => true,
+  );
   const stored = () => parseCommand(listSince(deps.sqlite, JOB_ID, 0).find(({ kind }) => kind === 'command')!)!;
   const inbox = () => JSON.parse(readFileSync(join(workspace, '.gm/inbox/commands', `${CP_ID}.json`), 'utf8'));
   const answer = (path: string, body: object) =>
     app.request(`/api/v1${path}`, { method: 'POST', headers: { ...json, ...as('owner') }, body: JSON.stringify(body) });
-  return { app, deps, stored, inbox, answer };
+  return { app, deps, stored, inbox, answer, refused };
 }
 
 describe('a question the app keeps itself', () => {
@@ -135,7 +138,9 @@ describe('a question the app keeps itself', () => {
     expect(response.status).toBe(403);
     expect(stored().status).toBe('open');
   });
+});
 
+describe("what reaches the asking agent's workspace", () => {
   it("reaches the app from a worker's outbox through the relay, where Aiur is off", async () => {
     const root = mkdtempSync(join(tmpdir(), 'ogm-app-relay-'));
     const workspace = join(root, 'job');
@@ -155,4 +160,16 @@ describe('a question the app keeps itself', () => {
     const row = listSince(deps.sqlite, JOB_ID, 0).find(({ kind }) => kind === 'command')!;
     expect(parseCommand(row)).toMatchObject({ decision_id: APP_ID, version: 1 });
   }, 15_000);
+
+  it('tells the asking agent it is stored, or why it never will be', async () => {
+    expect((await asked(true)).inbox()).toMatchObject({ command_id: CP_ID, status: 'stored' });
+
+    const noLink = await asked(true, { text_only: undefined, choice_kind: 'gameplay' });
+    expect(noLink.refused).toBe(true);
+    expect(noLink.inbox()).toMatchObject({ status: 'refused', reason: expect.stringContaining('--play-link') });
+
+    const nothingToShow = await asked(true, { text_only: undefined });
+    expect(listSince(nothingToShow.deps.sqlite, JOB_ID, 0).some(({ kind }) => kind === 'command')).toBe(false);
+    expect(nothingToShow.inbox()).toMatchObject({ status: 'refused', reason: expect.stringContaining('no kind') });
+  });
 });
