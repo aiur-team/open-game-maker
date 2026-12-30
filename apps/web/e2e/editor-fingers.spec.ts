@@ -173,6 +173,7 @@ test('two fingers move a map in every tool, and one looks around over its floor'
   await expect.poll(async () => (await view())[1]).toBeCloseTo(before[1]! + 40, 0);
   await scene.unchanged();
 
+  const start = await scene.cell(8, 8);
   for (const name of TOOLS) {
     await choose(page, 'Select');
     const at = await scene.cell(8, 8);
@@ -190,6 +191,7 @@ test('two fingers move a map in every tool, and one looks around over its floor'
     const [zoomed] = await view();
     await pinchIn(page, await clear(canvas));
     await expect.poll(async () => (await view())[0]).toBeLessThan(zoomed!);
+    await panBack(page, canvas, () => scene.cell(8, 8), start);
   }
 });
 
@@ -202,6 +204,23 @@ const clear = (canvas: Locator): Promise<Point> =>
       if ([-80, 80].every((by) => document.elementFromPoint(x + by, y) === map)) return { x, y };
     throw new Error('nowhere is the map clear for two fingers');
   });
+
+/** Each pinch leaves the cell further away: two fingers bring it back, or the next tool's would miss the map. */
+async function panBack(page: Page, canvas: Locator, cellNow: () => Promise<Point>, to: Point) {
+  const send = await fingers(page);
+  const step = (by: number) => Math.max(-60, Math.min(60, by));
+  await expect(async () => {
+    const now = await cellNow();
+    const [x, y] = [step(to.x - now.x), step(to.y - now.y)];
+    if (Math.hypot(x, y) < 2) return;
+    const at = await clear(canvas);
+    const by = (dx: number): Point => ({ x: at.x + dx + x, y: at.y + y });
+    await send('touchStart', [0, right(at, -80)], [1, right(at, 80)]);
+    await send('touchMove', [0, by(-80)], [1, by(80)]);
+    await send('touchEnd');
+    throw new Error('the cell is not back yet');
+  }).toPass({ intervals: [100] });
+}
 
 async function pinchIn(page: Page, at: Point) {
   const send = await fingers(page);
