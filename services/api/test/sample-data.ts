@@ -7,6 +7,7 @@ import { schema } from '@ogm/db';
 
 import type { startBrowserSystem } from './browser-system-harness.js';
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
+import { insertChatRow } from '../src/build-chat/store.js';
 import { seedAccounts } from './helpers.js';
 
 type Deps = Awaited<ReturnType<typeof startBrowserSystem>>['deps'];
@@ -23,6 +24,7 @@ const SLUG = 'lantern-cave';
 const HOUR = 3_600_000;
 const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
+const taskJob = (issue: number) => `j_00000000-0000-4000-8000-0000000000${issue}`;
 const picture = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 
 type Task = {
@@ -166,7 +168,48 @@ function openRequest(directory: string) {
   );
 }
 
-/** Fill an empty system: people, one game with the editor, its tasks with both sides talking, a request and costs. */
+/** What the Review screen lists: a question with two pictures and a video, and a round with a picture, a video and notes. */
+async function openReviews({ blobStore, db, sqlite }: Deps, gameId: string) {
+  const wide = await blobStore.put(picture('docs/design/ux-canvas/project/assets/scene-844x390.jpg'), 'image/jpeg');
+  const tall = await blobStore.put(picture('docs/design/ux-canvas/project/assets/scene-390x844.jpg'), 'image/jpeg');
+  const clip = await blobStore.put(picture('apps/site/public/captures/play.mp4'), 'video/mp4');
+  const jobId = taskJob(42);
+  const looks = [
+    { id: 'behind', label: 'Behind the water', media: { hash: wide.hash, width: 1688, height: 780 } },
+    { id: 'beside', label: 'Beside the water', media: { hash: tall.hash, width: 780, height: 1688 } },
+    {
+      id: 'opening',
+      label: 'Opens as you walk',
+      /* A video without its first picture would show as a sound. */
+      media: { hash: clip.hash, posterHash: wide.hash, width: 844, height: 390, durationMs: 9680 },
+    },
+  ];
+  const line = { jobId, at: ago(0.5), actor: 'agent' as const, mirrorState: 'sent' as const };
+  for (const { id, media } of looks)
+    insertChatRow(sqlite, { ...line, id: `m_door-${id}`, kind: 'durationMs' in media ? 'clip' : 'image', media });
+  insertChatRow(sqlite, {
+    ...{ ...line, id: 'm_door', kind: 'command' },
+    command: {
+      ...{ command_id: 'door', decision_id: 'dec_door', version: 1, status: 'open', choice_kind: 'media' },
+      ...{ topic: 'Waterfall door', question: 'Where does the second door go?', recommend: 'behind' },
+      options: looks.map(({ id, label }) => ({ id, label, media_id: `m_door-${id}` })),
+    },
+  });
+  db.insert(schema.reviewRounds)
+    .values({
+      ...{ id: 'round-lanterns', gameId, track: 'lanterns', phase: 'mock', category: 'art', round: 2, ticket: '41' },
+      ...{ sha: 'a'.repeat(40), question: 'Does the slower flicker feel right?', postedAt: ago(1) },
+      media: JSON.stringify([
+        { kind: 'still', ref: wide.hash },
+        { kind: 'clip', ref: clip.hash },
+      ]),
+      works: JSON.stringify(['Lanterns flicker within two tiles of water']),
+      limitations: JSON.stringify(['No sound yet']),
+    })
+    .run();
+}
+
+/** Fill an empty system: people, one game with the editor, its tasks with both sides talking, requests and costs. */
 export async function fillSampleData(
   system: Awaited<ReturnType<typeof startBrowserSystem>>,
   { gameBuild, directory }: { gameBuild: string; directory: string },
@@ -198,7 +241,7 @@ export async function fillSampleData(
   const { origin: gamesOrigin, buildId, branchId } = await system.seedEditor(gameBuild);
   system.publishListed();
   for (const task of tasks) {
-    const id = `j_00000000-0000-4000-8000-0000000000${task.issue}`;
+    const id = taskJob(task.issue);
     const [at, done] = [ago(task.age), task.state === 'closed'];
     deps.db
       .insert(schema.jobs)
@@ -246,5 +289,6 @@ export async function fillSampleData(
   deps.registry.chatJobs = createChatJobDirectory(deps.db);
   connectWork(deps);
   openRequest(directory);
+  await openReviews(deps, gameId);
   return { gameId, buildId, gamesOrigin };
 }
