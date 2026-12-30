@@ -161,6 +161,25 @@ describe('the list', () => {
     expect(rows.map((row) => row.textContent)).toEqual(['AtticDraft', 'WellDraft: door not connected']);
   });
 
+  it('marks a new scene of an agent until a creator puts it in the pool or changes it', async () => {
+    const made = { ticket: '1208', author: 'agent:1208' };
+    listed = [
+      scene('bridge', { name: 'Bridge', ...made }),
+      scene('tower', { name: 'Tower', ...made, author: 'creator' }),
+      scene('gate', { name: 'Gate', ...made, refused: 'no doorway' }),
+      scene('hall', { name: 'Hall', ...made, inPool: true }),
+      scene('attic', { name: 'Attic', author: 'agent:1208' }),
+    ];
+    renderScenes();
+    const note = async (name: string) =>
+      (await screen.findByRole('button', { name: new RegExp(`^${name}`, 'u') })).textContent;
+    expect(await note('Bridge')).toBe('BridgeDraft: from an agent');
+    expect(await note('Tower')).toBe('TowerDraft');
+    expect(await note('Gate')).toBe('GateDraft: no doorway');
+    expect(await note('Hall')).not.toContain('agent');
+    expect(await note('Attic')).toBe('AtticDraft');
+  });
+
   it('drops what the game refused once the canvas has gone on, until the game has seen it', async () => {
     listed = [scene('cave-in', { name: 'Cave-in', refused: 'no doorway' })];
     await readScene('game', 'cave-in');
