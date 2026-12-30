@@ -30,6 +30,7 @@ it('gives the brighter edge to Activity, the pause menu and the Menu button only
   expect(bright).toEqual([
     '.activity-screen',
     '.platform-pause-dialog:has(> .mf-head:not(.is-sub))',
+    '.platform-pause-dialog.is-pause',
     '.studio-menu-button:not(.studio-back-button)',
   ]);
 });
