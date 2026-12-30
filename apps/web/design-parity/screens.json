@@ -11555,6 +11555,161 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(21)"
+    },
+    "settings-models": {
+      "source": "docs/design/ux-canvas/project/SettingsModels2158.dc.html",
+      "route": "/settings",
+      "fixture": "settings-models",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/energy/AgentDefaults.tsx",
+        "apps/web/src/features/energy/AgentChoices.tsx",
+        "apps/web/src/features/energy/agent-defaults.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "defaults": {
+          "design": "[data-part='defaults']",
+          "live": "[data-part='defaults']"
+        },
+        "heading": {
+          "design": "[data-part='defaults'] .cap",
+          "live": "#settings-new-tickets"
+        },
+        "picker": {
+          "design": "[data-part='defaults'] .sm-pick",
+          "live": ".agent-defaults"
+        },
+        "summary": {
+          "design": "[data-part='defaults'] .sm-sum",
+          "live": ".agent-defaults-summary"
+        },
+        "source": {
+          "design": "[data-part='defaults'] .sm-src",
+          "live": ".agent-defaults-source"
+        },
+        "model-label": {
+          "design": "#sm-model",
+          "live": ".agent-defaults-label:nth-of-type(1)"
+        },
+        "model": {
+          "design": "[aria-labelledby='sm-model']",
+          "live": ".agent-defaults [aria-label='Model']"
+        },
+        "class-label": {
+          "design": "#sm-class",
+          "live": ".agent-defaults-label:nth-of-type(2)"
+        },
+        "class": {
+          "design": "[aria-labelledby='sm-class']",
+          "live": ".agent-defaults [aria-label='Class']"
+        },
+        "effort-label": {
+          "design": "#sm-effort",
+          "live": ".agent-defaults-label:nth-of-type(3)"
+        },
+        "effort": {
+          "design": "[aria-labelledby='sm-effort']",
+          "live": ".agent-defaults [aria-label='Effort']"
+        }
+      }
+    },
+    "settings-models-desktop": {
+      "source": "docs/design/ux-canvas/project/SettingsModels2158Desktop.dc.html",
+      "route": "/settings",
+      "fixture": "settings-models",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/features/energy/AgentDefaults.tsx",
+        "apps/web/src/features/energy/AgentChoices.tsx",
+        "apps/web/src/features/energy/agent-defaults.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/SettingsModels2158.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "defaults": {
+          "design": "[data-part='defaults']",
+          "live": "[data-part='defaults']"
+        },
+        "heading": {
+          "design": "[data-part='defaults'] .cap",
+          "live": "#settings-new-tickets"
+        },
+        "picker": {
+          "design": "[data-part='defaults'] .sm-pick",
+          "live": ".agent-defaults"
+        },
+        "summary": {
+          "design": "[data-part='defaults'] .sm-sum",
+          "live": ".agent-defaults-summary"
+        },
+        "source": {
+          "design": "[data-part='defaults'] .sm-src",
+          "live": ".agent-defaults-source"
+        },
+        "model-label": {
+          "design": "#sm-model",
+          "live": ".agent-defaults-label:nth-of-type(1)"
+        },
+        "model": {
+          "design": "[aria-labelledby='sm-model']",
+          "live": ".agent-defaults [aria-label='Model']"
+        },
+        "class-label": {
+          "design": "#sm-class",
+          "live": ".agent-defaults-label:nth-of-type(2)"
+        },
+        "class": {
+          "design": "[aria-labelledby='sm-class']",
+          "live": ".agent-defaults [aria-label='Class']"
+        },
+        "effort-label": {
+          "design": "#sm-effort",
+          "live": ".agent-defaults-label:nth-of-type(3)"
+        },
+        "effort": {
+          "design": "[aria-labelledby='sm-effort']",
+          "live": ".agent-defaults [aria-label='Effort']"
+        }
+      }
     }
   },
   "waiting": {
