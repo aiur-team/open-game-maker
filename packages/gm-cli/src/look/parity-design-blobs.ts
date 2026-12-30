@@ -14,6 +14,8 @@ export function blobType(file: string): string {
 /** Responses that are not design assets: the local-font redirect, and a dc template's src (`{{c.img}}`) that the
  * parser fetches before support.js renders the template away. */
 export function ignoredDesignResponse(resource: URL, status: number, page: string, fontStylesheet?: string): boolean {
+  /* A picture the page made from its own bytes: they were verified with the page. */
+  if (resource.protocol === 'blob:') return true;
   // Match the raw path: a malformed escape elsewhere in it must still reach the resource error, not throw here.
   if (resource.origin === new URL(page).origin) return /\{\{|%7B%7B/i.test(resource.pathname);
   return (

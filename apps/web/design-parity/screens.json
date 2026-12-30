@@ -33,9 +33,251 @@
       "resources": ["prototypes/ui/new-game/stills/", "apps/web/design-parity/fonts/"]
     },
     "ticket-chat": {
-      "source": "docs/design/ux-canvas/project/TicketChat.dc.html",
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "chat",
+      "only": "heading",
       "route": "/all",
       "fixture": "ticket-chat",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "844x390", "1440x900"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "heading": {
+          "design": ".fixbar .rv-hd",
+          "live": ".fixbar .rv-hd"
+        },
+        "round": {
+          "design": ".fixbar .rv-tt .pill",
+          "live": ".fixbar .rv-tt .pill"
+        },
+        "question": {
+          "design": ".fixbar .rv-tt b",
+          "live": ".fixbar .rv-tt b"
+        },
+        "collapse": {
+          "design": ".fixbar .fold",
+          "live": ".fixbar .fold"
+        },
+        "letter-a": {
+          "design": ".fixbar .cell:nth-child(1) .k",
+          "live": ".fixbar .cell:nth-child(1) .k"
+        },
+        "letter-b": {
+          "design": ".fixbar .cell:nth-child(2) .k",
+          "live": ".fixbar .cell:nth-child(2) .k"
+        },
+        "letter-c": {
+          "design": ".fixbar .cell:nth-child(3) .k",
+          "live": ".fixbar .cell:nth-child(3) .k"
+        },
+        "letter-d": {
+          "design": ".fixbar .cell:nth-child(4) .k",
+          "live": ".fixbar .cell:nth-child(4) .k"
+        },
+        "letter-e": {
+          "design": ".fixbar .cell:nth-child(5) .k",
+          "live": ".fixbar .cell:nth-child(5) .k"
+        },
+        "letter-f": {
+          "design": ".fixbar .cell:nth-child(6) .k",
+          "live": ".fixbar .cell:nth-child(6) .k"
+        },
+        "another-round": {
+          "design": ".fixbar .again",
+          "live": ".fixbar .again"
+        },
+        "note": {
+          "design": ".fixbar .rv-ft",
+          "live": ".fixbar .rv-ft"
+        },
+        "dictate": {
+          "design": ".fixbar [aria-label=\"Dictate\"]",
+          "live": ".fixbar [aria-label=\"Dictate\"]"
+        }
+      }
+    },
+    "ticket-chosen": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "chosen",
+      "only": "heading",
+      "route": "/all",
+      "fixture": "ticket-chosen",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "844x390", "1440x900"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "heading": {
+          "design": ".fixbar .rv-hd",
+          "live": ".fixbar .rv-hd"
+        },
+        "thumbs-up": {
+          "design": ".fixbar .cell:nth-child(1) .k",
+          "live": ".fixbar .cell:nth-child(1) .k"
+        },
+        "letter-b": {
+          "design": ".fixbar .cell:nth-child(2) .k",
+          "live": ".fixbar .cell:nth-child(2) .k"
+        },
+        "another-round": {
+          "design": ".fixbar .again",
+          "live": ".fixbar .again"
+        },
+        "note": {
+          "design": ".fixbar .rv-ft",
+          "live": ".fixbar .rv-ft"
+        },
+        "send": {
+          "design": ".fixbar .rv .send",
+          "live": ".fixbar .rv .send"
+        }
+      }
+    },
+    "ticket-collapsed": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "only": "card",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "844x390", "1440x900"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "card": {
+          "design": ".fixbar",
+          "live": ".fixbar"
+        },
+        "round": {
+          "design": ".fixbar .rv-tt .pill",
+          "live": ".fixbar .rv-tt .pill"
+        },
+        "question": {
+          "design": ".fixbar .rv-tt b",
+          "live": ".fixbar .rv-tt b"
+        },
+        "open": {
+          "design": ".fixbar .fold",
+          "live": ".fixbar .fold"
+        }
+      }
+    },
+    "ticket-thread": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "only": "earlier-picture",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "844x390"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "earlier-picture": {
+          "design": ".history-thread .past-w:nth-last-child(1 of .past-w) .past-icon",
+          "live": ".history-thread .past-w:nth-last-child(1 of .past-w) .past-icon"
+        },
+        "earlier-reply": {
+          "design": ".history-thread .past-w:nth-last-child(1 of .past-w) .reb",
+          "live": ".history-thread .past-w:nth-last-child(1 of .past-w) .reb"
+        },
+        "message-reply": {
+          "design": ".history-thread .mrow:nth-last-child(1 of .mrow) .reb",
+          "live": ".history-thread .mrow:nth-last-child(1 of .mrow) .reb"
+        },
+        "back": {
+          "design": ".chat-page .orb[aria-label=\"Back\"]",
+          "live": ".ticket-conversation-dialog [aria-label=\"Back\"]"
+        },
+        "menu": {
+          "design": ".chat-page [aria-label^=\"Menu\"]",
+          "live": ".ticket-conversation-dialog [aria-label^=\"Menu\"]"
+        }
+      }
+    },
+    "ticket-tabs": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "only": "messages-tab",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
       "own": [
@@ -58,26 +300,13 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/tokens.css"
       ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "docs/design/ux-canvas/project/chat.css",
-        "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/",
-        "docs/design/ux-canvas/project/ChatComposer.dc.html"
-      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
       "parts": {
-        "tabs": {
-          "design": ".chat-switch",
-          "live": ".ticket-chat-tabs .ogm-glass-segmented"
-        },
-        "thread": {
-          "design": ".thread",
-          "live": "[role='log']"
+        "messages-tab": {
+          "design": ".chat-switch button:nth-child(1)",
+          "live": ".ticket-chat-tabs button:nth-of-type(1)"
         }
-      },
-      "known": ["390x844 frame", "390x844 thread"]
+      }
     },
     "new-game-logo": {
       "source": "docs/design/ux-canvas/project/NgLogo.dc.html",
@@ -1053,56 +1282,93 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
+      "only": "title",
       "parts": {
         "close": {
           "design": ".top .orb:first-child",
           "live": ".review-screen-close"
         },
-        "chat": {
-          "design": ".top .orb:last-child",
-          "live": ".rv-acts .ogm-glass-orb"
-        },
         "title": {
           "design": ".top .h3",
-          "live": ".review-screen-head h1"
+          "live": ".review-screen-title h1"
         },
-        "question": {
-          "design": ".h2",
-          "live": ".rv-tt b"
+        "chat": {
+          "design": ".top .orb:last-child",
+          "live": ".review-screen-head-end .ogm-glass-orb"
+        }
+      }
+    },
+    "review-card": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "all-games-open",
+      "only": "note",
+      "from": {
+        "design": ".rv",
+        "live": ".rv"
+      },
+      "route": "/goblin/review/1",
+      "fixture": "review-card",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "1440x900"],
+      "own": [
+        "apps/web/src/routes/review/",
+        "apps/web/src/features/commands-inbox/ReviewDeck.tsx",
+        "apps/web/src/features/commands-inbox/review-deck.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/commands-inbox/",
+        "apps/web/src/features/commands-inbox/ReviewDeck.tsx",
+        "apps/web/src/features/commands-inbox/review-deck.css",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/review/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "letter-a": {
+          "design": ".rv .cell:nth-child(1) .k",
+          "live": ".rv .cell:nth-child(1) .k"
         },
-        "option-a": {
-          "design": ".choice:nth-of-type(1)",
-          "live": ".rv-ab .cell:nth-child(1)"
+        "letter-b": {
+          "design": ".rv .cell:nth-child(2) .k",
+          "live": ".rv .cell:nth-child(2) .k"
         },
-        "option-b": {
-          "design": ".choice:nth-of-type(2)",
-          "live": ".rv-ab .cell:nth-child(2)"
+        "letter-c": {
+          "design": ".rv .cell:nth-child(3) .k",
+          "live": ".rv .cell:nth-child(3) .k"
+        },
+        "letter-d": {
+          "design": ".rv .cell:nth-child(4) .k",
+          "live": ".rv .cell:nth-child(4) .k"
+        },
+        "letter-e": {
+          "design": ".rv .cell:nth-child(5) .k",
+          "live": ".rv .cell:nth-child(5) .k"
+        },
+        "letter-f": {
+          "design": ".rv .cell:nth-child(6) .k",
+          "live": ".rv .cell:nth-child(6) .k"
+        },
+        "another-round": {
+          "design": ".rv .again",
+          "live": ".rv .again"
         },
         "note": {
-          "design": ".composer",
-          "live": ".rv-ft"
+          "design": ".rv .rv-ft",
+          "live": ".rv .rv-ft"
         },
         "dictate": {
-          "design": ".composer .orb",
-          "live": ".rv-ft [aria-label=\"Dictate\"]"
-        },
-        "send": {
-          "design": ".btn.warn",
-          "live": ".orb.send"
+          "design": ".rv [aria-label=\"Dictate\"]",
+          "live": ".rv [aria-label=\"Dictate\"]"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 close",
-        "390x844 title",
-        "390x844 chat",
-        "390x844 question",
-        "390x844 option-a",
-        "390x844 option-b",
-        "390x844 note",
-        "390x844 dictate",
-        "390x844 send"
-      ]
+      }
     },
     "activity": {
       "source": "docs/design/ux-canvas/project/Activity.dc.html",
