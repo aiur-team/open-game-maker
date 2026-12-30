@@ -14,6 +14,8 @@ type Point = { x: number; y: number };
 const HOLD_MS = 500;
 const PRESS_MS = 120;
 const STEP_MS = 30_000;
+/** How long a button that is not reachable yet is tried again: a change of control set takes a few frames. */
+const SWAP_MS = 1_500;
 const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
 /** How long a game may take to show its title again once the text box that ended a round is closed. */
 const TITLE_BACK_MS = 3_000;
@@ -318,8 +320,11 @@ export class InputHand {
     }
     const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`).first();
     await button.waitFor({ state: 'visible', timeout: STEP_MS });
-    if (!(await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)))
-      throw new Error('its on-screen button is covered or off');
+    /* The game may be changing its control set this moment, as a card closes: a finger then taps again. */
+    for (const end = Date.now() + SWAP_MS; ; await this.page.waitForTimeout(100)) {
+      if (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) return;
+      if (Date.now() >= end) throw new Error('its on-screen button is covered or off');
+    }
   }
 
   /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
