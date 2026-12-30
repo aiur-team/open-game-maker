@@ -5,9 +5,9 @@ description: Use whenever a scene or game needs a model, character, creature, bu
 
 # gm-assets
 
-In a game workspace, select assets from that game's `docs/<slug>/assets.allow.json` allowlist. Use `gm assets search --allowed` to search it and `gm assets allow --list` to inspect it; only use an asset outside the allowlist when the ticket explicitly permits it. `gm assets allow <id...>` adds selections and `gm assets allow --remove <id...>` removes them.
+In a game workspace, select assets from that game's `assets.allow.json` allowlist, in its own folder. Use `gm assets search --allowed` to search it and `gm assets allow --list` to inspect it; only use an asset outside the allowlist when the ticket explicitly permits it. `gm assets allow <id...>` adds selections and `gm assets allow --remove <id...>` removes them.
 
-A game's asset scope (`docs/<slug>/assets.scope.json`; `gm assets scope` shows it, the creator edits it in the app) is
+A game's asset scope (`assets.scope.json` in its folder; `gm assets scope` shows it, the creator edits it in the app) is
 the artists, styles, packs and sub-packs it may draw from; `gm assets search` stays inside it by default. Record a
 creator's scope words ("only Kenney low-poly 3D packs") there with `gm assets scope include|exclude ...`, not in prose,
 and leave it only with `--any-scope --reason "<why>"` when the ticket permits.
