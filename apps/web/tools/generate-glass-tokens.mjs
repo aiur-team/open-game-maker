@@ -98,13 +98,16 @@ const audioArt = Object.entries(tokens.audioArt)
 const requestLight = Object.entries(tokens.requestLight)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --ogm-request-light-${name}: ${value};`);
+const canvasSlider = Object.entries(tokens.canvasSlider)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-canvas-slider-${name}: ${value};`);
 /* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
-const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n`;
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n/* prettier-ignore */\n.ogm-slider-canvas {\n${canvasSlider.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
-    `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
+    `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
 const pointerOutput = await format(

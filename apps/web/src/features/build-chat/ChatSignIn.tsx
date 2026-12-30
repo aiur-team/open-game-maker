@@ -23,12 +23,15 @@ function wasRefused({ state }: Query): boolean {
 /** The existing sign-in methods, scoped to the account that composed this message. */
 export function ChatSignIn({
   viewerId,
-  sends,
+  sends = false,
+  endedFor,
   onFinish,
 }: {
   viewerId: string;
   /** Confirming also sends the waiting message. */
-  sends: boolean;
+  sends?: boolean;
+  /** The address of a player whose sign-in ended: an ordinary sign-in, because there is none left to confirm. */
+  endedFor?: string;
   onFinish(confirmed: boolean): void;
 }) {
   const queryClient = useQueryClient();
@@ -41,7 +44,7 @@ export function ChatSignIn({
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const fetchOptions = { headers: { 'x-ogm-expected-user-id': viewerId } };
+  const fetchOptions = endedFor ? undefined : { headers: { 'x-ogm-expected-user-id': viewerId } };
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -79,13 +82,17 @@ export function ChatSignIn({
     onFinish(true);
   }
 
+  async function confirmedEmail() {
+    const session = await authClient.getSession({ query: { disableCookieCache: true } });
+    if (session.error) throw session.error;
+    checkAccount(session.data?.user.id, viewerId);
+    return session.data!.user.email;
+  }
+
   const requestCode = () =>
     run(async () => {
-      const session = await authClient.getSession({ query: { disableCookieCache: true } });
-      if (session.error) throw session.error;
-      checkAccount(session.data?.user.id, viewerId);
+      const to = endedFor ?? (await confirmedEmail());
       if (!mounted.current) return;
-      const to = session.data!.user.email;
       // The existing sign-in email delivers a link and a code under the same rate limit.
       const result = await authClient.signIn.magicLink({ email: to, callbackURL: window.location.href, fetchOptions });
       if (result.error) throw result.error;
@@ -113,10 +120,10 @@ export function ChatSignIn({
     });
 
   return (
-    <div className="g rim chat-signin" role="group" aria-labelledby={heading}>
+    <div className="g rim chat-signin" role="group" aria-labelledby={endedFor ? undefined : heading}>
       {/* SignIn.dc.html:31–38, reusing the board controls and stack inside the existing composer. */}
       <form className="si pane strong si-card chat-signin-form" ref={form} onSubmit={submit}>
-        <h3 id={heading}>Confirm your sign-in</h3>
+        {!endedFor && <h3 id={heading}>Confirm your sign-in</h3>}
         <div className="si-stack">
           {email && (
             <>
@@ -137,7 +144,15 @@ export function ChatSignIn({
             </>
           )}
           <GlassBoardButton className="btn go lg block" type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : !email ? 'Send sign-in code' : sends ? 'Confirm and send' : 'Confirm'}
+            {busy
+              ? 'Please wait…'
+              : !email
+                ? 'Send sign-in code'
+                : sends
+                  ? 'Confirm and send'
+                  : endedFor
+                    ? 'Sign in'
+                    : 'Confirm'}
           </GlassBoardButton>
         </div>
         {email && (

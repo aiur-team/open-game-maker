@@ -50,8 +50,8 @@ export function GlassEditorTrack({
   /** The square at the start: a `span.ab-art`, or a `button.ab-art` that plays. An icon over its picture goes in `.pp`. */
   art?: ReactNode;
   name: string;
-  /** The row that is open or playing. */
-  current?: boolean;
+  /** The row that is open or playing. A `plain` one looks like the others. */
+  current?: boolean | 'plain';
   dimmed?: boolean;
   /** The round button at the end: a `gb round` board button. */
   action?: ReactNode;
@@ -60,6 +60,7 @@ export function GlassEditorTrack({
   /** Under the name: a waveform, or a line in `.ab-tsub`. */
   children?: ReactNode;
 }) {
+  const isCurrent = !!current || undefined;
   const middle = (
     <>
       <span className="ab-tname">{name}</span>
@@ -67,10 +68,14 @@ export function GlassEditorTrack({
     </>
   );
   return (
-    <div className={dimmed ? 'ab-track dis' : 'ab-track'} aria-current={current || undefined}>
+    <div
+      className={dimmed ? 'ab-track dis' : 'ab-track'}
+      aria-current={isCurrent}
+      data-plain={current === 'plain' || undefined}
+    >
       {art}
       {onOpen ? (
-        <GlassBoardButton className="ab-tmid" aria-current={current || undefined} onClick={onOpen}>
+        <GlassBoardButton className="ab-tmid" aria-current={isCurrent} onClick={onOpen}>
           {middle}
         </GlassBoardButton>
       ) : (

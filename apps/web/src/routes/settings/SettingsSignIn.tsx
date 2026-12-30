@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassRow } from '../../components/glass';
+import { GlassMenuItem, GlassRow } from '../../components/glass';
 import { authClient, authErrorMessage, getAuthCapabilities } from '../../lib/api/auth';
 import kit from '../glass-kit.module.css';
 
@@ -35,36 +35,44 @@ export function SettingsSignIn({ email, userId, children }: { email: string; use
         ? null
         : 'No passkeys yet';
 
-  return (
-    <section className="account-sec" aria-labelledby="account-sign-in">
-      <h2 className={kit.cap} id="account-sign-in">
-        Sign-in
-      </h2>
-      <GlassRow>
-        <Icon name="passkey" size={20} />
-        <div className="account-grow" aria-live="polite">
-          <div className="account-t">Passkeys</div>
-          <div className="account-s">
-            {listStatus ??
+  const passkeyRow = (
+    <>
+      <Icon name="passkey" size={20} />
+      <div className="account-grow" aria-live="polite">
+        <div className="account-t">Passkeys</div>
+        <div className="account-s" id="account-passkeys">
+          {saving
+            ? 'Adding…'
+            : (listStatus ??
               keys.map(({ id, name }, index) => (
                 <Fragment key={id}>
                   {index > 0 && ', '}
                   <span>{name?.trim() || 'Passkey'}</span>
                 </Fragment>
-              ))}
-          </div>
+              )))}
         </div>
-        {showAdd && (
-          <GlassButton
-            size="sm"
-            aria-label="Add a passkey"
-            disabled={saving || passkeys.isPending}
-            onClick={addPasskey}
-          >
-            {saving ? 'Adding…' : 'Add'}
-          </GlassButton>
-        )}
-      </GlassRow>
+      </div>
+    </>
+  );
+
+  return (
+    <section className="account-sec" aria-labelledby="account-sign-in">
+      <h2 className={kit.cap} id="account-sign-in">
+        Sign-in
+      </h2>
+      {/* SettingsHierarchy.dc.html line 77 draws no button on this row, so where a passkey can be added the row adds it. */}
+      {showAdd && !passkeys.isPending ? (
+        <GlassMenuItem
+          aria-label="Passkeys, add a passkey"
+          aria-describedby="account-passkeys"
+          disabled={saving}
+          onClick={addPasskey}
+        >
+          {passkeyRow}
+        </GlassMenuItem>
+      ) : (
+        <GlassRow>{passkeyRow}</GlassRow>
+      )}
       <GlassRow>
         <Icon name="mail" size={20} />
         <div className="account-grow">

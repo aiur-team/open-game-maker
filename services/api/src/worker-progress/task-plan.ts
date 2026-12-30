@@ -1,3 +1,4 @@
+import { PARENT_TICKET_KEY } from '@ogm/builder';
 import { JobPlan } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
@@ -11,6 +12,19 @@ export function plannedStep(db: Db, jobId: string | undefined): boolean {
   const { jobs } = schema;
   const job = db.select({ key: jobs.idempotencyKey }).from(jobs).where(eq(jobs.id, jobId)).get();
   return job?.key?.startsWith('planner:') ?? false;
+}
+
+/** Whether the ticket is a step of its game's plan, from our planner or handed in by an outside agent. */
+export function isPlanStep(db: Db, jobId: string | undefined, issue: number): boolean {
+  if (jobId === undefined || plannedStep(db, jobId)) return jobId !== undefined;
+  const { jobs, jobTickets } = schema;
+  const row = db
+    .select({ worker: jobs.worker, key: jobTickets.key })
+    .from(jobTickets)
+    .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
+    .where(and(eq(jobs.id, jobId), eq(jobTickets.issueNumber, issue)))
+    .get();
+  return row?.worker === 'external' && row.key !== PARENT_TICKET_KEY;
 }
 
 /**

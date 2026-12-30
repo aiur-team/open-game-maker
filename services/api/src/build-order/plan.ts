@@ -1,7 +1,7 @@
 import { PARENT_TICKET_KEY } from '@ogm/builder';
-import type { WorkFacts } from '@ogm/contracts';
+import { JobPlan, type WorkFacts } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, asc, eq, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
@@ -9,7 +9,14 @@ import type { GameRow } from '../games/games.js';
 import { logIncomplete, sourceError } from '../worker-progress/incomplete-log.js';
 import { ticketScope } from '../worker-progress/scope.js';
 import type { TrackerTicket } from '../worker-progress/tracker.js';
-import { boardState, settled, trackerRow, workReader, workRef } from '../worker-progress/work-view.js';
+import {
+  boardState,
+  closedWithoutMerge,
+  settled,
+  trackerRow,
+  workReader,
+  workRef,
+} from '../worker-progress/work-view.js';
 
 /** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
 export const PLAN_FEATURE = 'plan';
@@ -39,6 +46,28 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+/**
+ * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists, or whose
+ * prerequisite is not filed yet, is left out: an empty list means it needs nothing. The request's own issue, which also
+ * blocks a planner's step on GitHub, is not a step.
+ */
+function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, string[]> {
+  const { jobs, jobTickets } = schema;
+  const rows = db
+    .select({ jobId: jobs.id, plan: jobs.plan, key: jobTickets.key, issue: jobTickets.issueNumber })
+    .from(jobTickets)
+    .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
+    .where(and(inArray(jobTickets.issueNumber, issues), sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`))
+    .all();
+  const needs = new Map<number, string[]>();
+  for (const { jobId, plan, key, issue } of rows) {
+    const step = JobPlan.safeParse(JSON.parse(plan)).data?.tickets.find((ticket) => ticket.key === key);
+    const filed = step?.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
+    if (filed?.every((need) => need !== undefined)) needs.set(issue, filed.map(String));
+  }
+  return needs;
+}
+
 // The contract's word for each board state; every other lane state has a worker on it, so it reads as running.
 const STATUS: Record<string, string> = {
   queued: 'queued',
@@ -50,6 +79,7 @@ const STATUS: Record<string, string> = {
 
 function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: ReadonlySet<string>): string {
   if (facts.outcome === 'cancelled') return 'not_planned';
+  if (closedWithoutMerge(facts)) return 'closed';
   const state = boardState(facts, row?.labels ?? [], slugs);
   // Only its labels say whether a step that has not started is queued, parked or stopped: without them, nothing does.
   if (state === null) return row ? 'planned' : 'unknown';
@@ -69,6 +99,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     throw new HttpError(503, 'build_order_unavailable');
   const repo = { owner: game.githubOwner, name: game.githubRepo };
   const repository = `${repo.owner}/${repo.name}`;
+  const needs = stepNeeds(deps.db, repository, issues);
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
   const [rows, reads] = await Promise.all([
     Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
@@ -77,6 +108,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const tickets = issues.map((issue, index) => {
     const row = rows[index] ?? null;
     const read = reads[index]!;
+    const facts = read.status === 'fulfilled' ? read.value : undefined;
     return {
       id: String(issue),
       number: issue,
@@ -87,7 +119,11 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       lane: PLAN_FEATURE,
       phase: 1,
       wave: 1,
-      status: read.status === 'fulfilled' ? stepStatus(read.value, row, slugs) : 'unknown',
+      status: facts ? stepStatus(facts, row, slugs) : 'unknown',
+      // Beside the contract, whose reader ignores them. `merged` is about a pull request that names the ticket, and absent when none was found or looked for.
+      needs: needs.get(issue),
+      closed: facts && facts.state === 'closed',
+      merged: facts?.pr?.merged,
     };
   });
   // Without a tracker row nothing says where a step that has not started stands.
@@ -107,7 +143,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     // A step that could not be read may be done or failed, so no other number is known.
     ...(known && {
       done: count('done'),
-      open: tickets.length - count('done', 'failed', 'not_planned'),
+      open: tickets.length - count('done', 'closed', 'failed', 'not_planned'),
       failed: count('failed'),
       percent: Math.round((count('done') * 100) / tickets.length),
       by_status: { running: count('running') },

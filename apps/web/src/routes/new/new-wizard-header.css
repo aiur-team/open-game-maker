@@ -161,3 +161,63 @@
     height: 20px;
   }
 }
+
+/* Vibe, Look, World and Players have a board for 390x844 only. The other sizes follow the steps that have one:
+   Skip and Next stay as wide as the choices (NgSoundA, NewGameChat) and Look gets as many columns as fit. */
+.new-game-screen[data-frame='canvas'] .new-game-foot {
+  width: min(100%, 600px);
+  margin-inline: auto;
+}
+.new-game-screen[data-frame='canvas'][data-step='family'] .new-game-foot {
+  width: min(100%, 900px);
+}
+@media (min-width: 700px) {
+  .new-game-screen[data-frame='canvas'] .new-option-grid[data-layout='look'] {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    width: min(100%, 900px);
+  }
+}
+/* Sideways as on NgSoundALandscape: the round Next in the header, no Skip, and the choices down to the bottom edge. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) {
+    grid-template-rows: 66px minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+  .new-game-screen[data-frame='canvas']:not(:has(.new-style-detail))
+    .new-game-body:is([data-step='vibe'], [data-step='family'], [data-step='world'], [data-step='players']) {
+    grid-area: 2 / 1;
+    margin-bottom: 0;
+    padding-block: 4px 12px;
+  }
+  .new-game-screen[data-frame='canvas']:is([data-step='vibe'], [data-step='world']) .new-option-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    width: min(100%, 900px);
+  }
+  .new-game-screen[data-frame='canvas'] .new-option-grid[data-layout='look'] {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    width: min(100%, 900px);
+  }
+  .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) .new-game-head {
+    grid-area: 1 / 1;
+  }
+  .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) .new-game-foot {
+    grid-area: 1 / 1;
+    place-self: end;
+    width: auto;
+    margin: 0 0 4px;
+  }
+  .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) .new-game-foot .new-skip {
+    display: none;
+  }
+  .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) .new-game-foot .new-next {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .new-game-screen[data-frame='canvas'] .new-game-foot .new-next svg {
+    width: 20px;
+    height: 20px;
+  }
+}

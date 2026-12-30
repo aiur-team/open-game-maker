@@ -53,7 +53,7 @@
   padding: 6px 2px;
   border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
-.ev .ab-track[aria-current='true'] {
+.ev .ab-track[aria-current='true']:not([data-plain]) {
   background: color-mix(in srgb, var(--acc) 10%, transparent);
 }
 .ev .ab-art {
@@ -87,7 +87,7 @@
 .ev .ab-art > :is(img, canvas, .asset-browser-audio-art) + .pp {
   background: color-mix(in srgb, var(--night) 35%, transparent);
 }
-.ev .ab-art[aria-pressed='true'] > .pp {
+.ev .ab-art:is([aria-pressed='true'], [data-picked]) > .pp {
   background: color-mix(in srgb, var(--acc) 45%, color-mix(in srgb, var(--night) 35%, transparent));
 }
 .ev .ab-tmid {

@@ -6,7 +6,7 @@ import { Icon } from '../../../components/Icon';
 import { GlassBoardButton, GlassEditorAlbum, GlassEditorTrack } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
 import { freeName, useSaved, type Saved } from '../saved';
-import { ButtonRow, PanelButton } from '../settings/ButtonRow';
+import { PanelButton } from '../settings/ButtonRow';
 import { NameForm } from '../settings/NameForm';
 import { EditorIcon, useEditorShell } from '../shell';
 import './fights.css';
@@ -23,25 +23,31 @@ function useFights() {
   return { ...useSaved<ArenaPlacement[]>('fight'), arena, manifest: editor.manifest, ready };
 }
 
-/** Load layout and Save layout, in the arena's gear. `focus` is the one that takes the focus back. */
-export function LayoutButtons({ focus, onOpen }: { focus?: 'load' | 'save'; onOpen(what: 'load' | 'save'): void }) {
-  const { arena, entries, isError, deleted, ready } = useFights();
+type LayoutButtonProps = {
+  /** Its list or its name was just closed. */
+  autoFocus: boolean;
+  onClick(): void;
+};
+
+/** Load layout, in the arena's gear. */
+export function LoadLayout(props: LayoutButtonProps) {
+  const { entries, isError, deleted, ready } = useFights();
   /* With an error the list opens too: it says so. */
   const some = isError || deleted.length > 0 || !!entries?.length;
   return (
-    <ButtonRow>
-      <PanelButton tone="ghost" autoFocus={focus === 'load'} disabled={!ready || !some} onClick={() => onOpen('load')}>
-        Load layout
-      </PanelButton>
-      <PanelButton
-        tone="ghost"
-        autoFocus={focus === 'save'}
-        disabled={!ready || !entries || !arena?.layout.length}
-        onClick={() => onOpen('save')}
-      >
-        Save layout
-      </PanelButton>
-    </ButtonRow>
+    <PanelButton tone="ghost" disabled={!ready || !some} {...props}>
+      Load layout
+    </PanelButton>
+  );
+}
+
+/** Save layout, in the arena's gear. */
+export function SaveLayout(props: LayoutButtonProps) {
+  const { arena, entries, ready } = useFights();
+  return (
+    <PanelButton tone="go" disabled={!ready || !entries || !arena?.layout.length} {...props}>
+      Save layout
+    </PanelButton>
   );
 }
 

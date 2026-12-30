@@ -137,16 +137,19 @@ for (const view of ['list', 'kanban'] as const)
         await page.setViewportSize(size);
         const narrow = size.width < 1000;
         const table = view === 'list' && !narrow;
-        let working: Awaited<ReturnType<typeof places>> | undefined;
+        const first: Record<string, Awaited<ReturnType<typeof places>>> = {};
         for (const [columns, ...tasks] of pages) {
           if (view === 'kanban' && narrow) await page.getByRole('button', { name: columns }).click();
           for (const [title, state, percent, filled] of tasks) {
             const task = page.getByRole(table ? 'row' : 'button', { name: new RegExp(title) });
-            await expect(task.locator('.ogm-glass-status')).toHaveText(state);
+            // The board's columns name these two states, so its cards don't (ActivityBoard.dc.html).
+            const named = view === 'kanban' && (state === 'Working' || state === 'Waiting on you');
+            await expect(task.locator('.ogm-glass-status')).toHaveText(named ? [] : [state]);
             await expect(task.locator('.ogm-work-card-percent, .activity-number')).toHaveText(percent);
             await expect(task.locator('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', filled);
-            working ??= await places(task, view === 'kanban');
-            expect(await places(task, view === 'kanban'), title).toEqual(working);
+            const group = named ? 'named' : 'labelled';
+            first[group] ??= await places(task, view === 'kanban');
+            expect(await places(task, view === 'kanban'), title).toEqual(first[group]);
           }
         }
         // An empty bar shows only by its edge.
