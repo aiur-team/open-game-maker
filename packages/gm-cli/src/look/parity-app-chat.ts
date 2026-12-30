@@ -1,5 +1,5 @@
 import { EDITOR_FIXTURES } from './parity-app-editor.js';
-import { BoardPicture, type AppFixture } from './parity-app-logo.js';
+import type { AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -167,7 +167,10 @@ async function openChat(page: Page) {
 /** A chat of the agent at work on the request. */
 const chat = (messages: object[], arrive: AppFixture['arrive']): AppFixture => ({
   ...editor,
-  get: { ...editor.get, '/api/v1/jobs': { jobs: [JOB] } },
+  /* Read when asked: the editor's own answers hold a picture, which an installed tool has no file of. */
+  get get() {
+    return { ...editor.get, '/api/v1/jobs': { jobs: [JOB] } };
+  },
   post: { ...editor.post, '/api/v1/voice/dictation-token': TOKEN },
   streams: { ...editor.streams, [`/api/v1/jobs/${JOB.id}/chat`]: messages },
   arrive,
