@@ -57,7 +57,13 @@ it('drops families and family_members and keeps every game, grant, access row, a
     expect(rows()).toEqual({
       ...before,
       invitations: before.invitations!.map((row) => ({ ...row, room_code: null })),
-      games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0, copy_terms: null })),
+      games: before.games!.map((row) => ({
+        ...row,
+        new_game_logo: null,
+        test: 0,
+        copy_terms: null,
+        unreleased_in_git: 0,
+      })),
       jobs: before.jobs!.map((row) => ({ ...row, worker: 'studio' })),
     });
     expect(sqlite.prepare('SELECT sum(amount_micro_usd) FROM budget_ledger').pluck().get()).toBe(1000);

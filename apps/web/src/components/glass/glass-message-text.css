@@ -135,3 +135,7 @@
   border-radius: 2px;
   background: var(--ogm-ink-dark);
 }
+/* VoiceLive.dc.html: the agent's own words carry the mark in the chat's blue. */
+.ogm-message-agent .ogm-message-wave > i {
+  background: var(--ogm-role-chat);
+}

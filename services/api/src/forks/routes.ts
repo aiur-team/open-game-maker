@@ -7,11 +7,14 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
+import { findGame } from '../games/games.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { BranchNotFound } from '../design/store.js';
 import { CapActive } from '../branches/service.js';
 import { MergeBuildMissing } from '../branches/merge.js';
+import { offerableVersions } from './offer-range.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
 import { forkableCards } from './forkable-cards.js';
@@ -64,6 +67,16 @@ const routes = new Hono<ApiBindings>()
     const result = listForks(deps, gameId, actor);
     const offers = pendingOffers(deps, gameId, actor);
     return c.json({ ...result, ...forkTree(deps, gameId, actor, result.forks, offers), offers });
+  })
+  .get('/games/:gameId/offerable', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    try {
+      const versions = await offerableVersions(c.get('deps'), c.req.param('gameId'), actorFromPrincipal(principal));
+      return c.json({ versions });
+    } catch (error) {
+      return errorResponse(c, error);
+    }
   })
   .post('/games/:gameId/offers', async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -120,16 +133,17 @@ const routes = new Hono<ApiBindings>()
       throw error;
     });
     try {
-      return c.json(
-        await forkGame(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
-          sourceGameId: c.req.param('gameId'),
-          releaseId: body.releaseId,
-          visibility: body.visibility,
-          ...(body.name === undefined ? {} : { name: body.name }),
-          actor: actorFromPrincipal(principal),
-        }),
-        201,
-      );
+      const deps = c.get('deps');
+      const fork = await forkGame(deps, releaseRuntimeFor(deps), {
+        sourceGameId: c.req.param('gameId'),
+        releaseId: body.releaseId,
+        visibility: body.visibility,
+        ...(body.name === undefined ? {} : { name: body.name }),
+        actor: actorFromPrincipal(principal),
+      });
+      /* The first checkout can take a while, and the maker opens the editor next. */
+      void gameCheckout(deps, findGame(deps.db, fork.game.id));
+      return c.json(fork, 201);
     } catch (error) {
       return errorResponse(c, error);
     }

@@ -26,6 +26,7 @@ import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
 import { verifiedBoundaryCheck, verifiedRepositoryResolver } from './repo-visibility.js';
 import { createCommitApp } from './server.js';
+import { studioCheckouts } from './studio-checkout.js';
 import { QaCreateFence } from './qa-create-fence.js';
 import { DefaultTemplateSource, withGameTemplates } from './template-source.js';
 
@@ -86,6 +87,10 @@ async function main(): Promise<void> {
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },
+      checkouts: studioCheckouts({
+        dataDirectory: config.dataDirectory,
+        token: (owner) => github.gitToken(owner),
+      }),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,
     },

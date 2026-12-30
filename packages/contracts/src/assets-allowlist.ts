@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+/** A game's asset choices, beside its `assets.lock.json`, so that every copy and version of the game has its own. */
+export const ASSET_CHOICE_FILES = [
+  'assets.allow.json',
+  'assets.pack-rules.json',
+  'assets.dislikes.json',
+  'assets.scope.json',
+  'assets.decisions.json',
+] as const;
+
 /** The game-owned selection of catalogue assets, independent of the assets actually shipped. */
 export const AssetAllowlistEntry = z
   .object({

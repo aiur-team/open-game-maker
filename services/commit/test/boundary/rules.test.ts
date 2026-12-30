@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import type { AssetsLock, LockEntry } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, type AssetsLock, type LockEntry } from '@ogm/contracts';
 
 import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from './rule-evaluator.js';
 
@@ -538,29 +538,13 @@ describe('game folder rule', () => {
     expect(evaluateDiff(input({ files, gamePath }))).toEqual({ allowed: true, reasons: [] });
   });
 
-  it('allows only the matching game allowlist outside the game folder', () => {
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.allow.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.pack-rules.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.scope.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    for (const path of [
-      'docs/castle-game/other.json',
-      'docs/other/assets.allow.json',
-      'docs/other/assets.pack-rules.json',
-      'docs/other/assets.scope.json',
-    ]) {
-      expect(evaluateDiff(input({ files: [file(path)], gamePath })).reasons).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: 'path', path })]),
-      );
-    }
+  it('takes asset choices only in the game folder', () => {
+    const choices = (folder: string) => ASSET_CHOICE_FILES.map((name) => file(`${folder}/${name}`));
+    expect(evaluateDiff(input({ files: choices(gamePath), gamePath }))).toEqual({ allowed: true, reasons: [] });
+    for (const { path } of [...choices('docs/castle-game'), ...choices('games/other')])
+      expect(evaluateDiff(input({ files: [file(path)], gamePath })).reasons).toEqual([
+        expect.objectContaining({ code: 'path', path }),
+      ]);
   });
 
   it("refuses a file in another game's folder", () => {

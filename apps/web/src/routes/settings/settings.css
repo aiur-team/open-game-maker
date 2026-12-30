@@ -414,14 +414,6 @@
   text-transform: uppercase;
 }
 /* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
-.settings-glass .settings-resources {
-  align-items: flex-start;
-}
-.settings-resources .settings-grow {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
 .settings-resource-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 40px;

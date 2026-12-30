@@ -10,45 +10,45 @@ import {
   type AssetScopePack,
   type ResolvedAssetScope,
 } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { CommandError, UsageError } from './command.js';
-import { AmbiguousGameError, gameDir, workspaceRoot } from './outbox.js';
+import { gameDir, hasRootGame, workspaceRoot } from './outbox.js';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
-function namedGameFolder(cwd: string, root: string, slug: string): string {
+function namedGameFolder(root: string, slug: string): string {
   const named = join(root, 'games', slug);
   if (existsSync(named)) return named;
-  if (basename(root) === slug && existsSync(join(root, 'gm.manifest.json'))) return root;
-  try {
-    const current = gameDir(cwd, root);
-    if (basename(current) === slug && existsSync(join(current, 'gm.manifest.json'))) return current;
-  } catch (error) {
-    if (!(error instanceof AmbiguousGameError)) throw error;
-  }
-  return cwd;
+  /* A game with a repository of its own: the checkout can have any name. */
+  if (hasRootGame(root)) return root;
+  throw new UsageError(
+    `no game called ${slug} in this workspace`,
+    'pass --game <slug>, the name of its folder in games/',
+  );
 }
 
 /**
- * A game's asset scope file, `docs/<slug>/assets.scope.json` beside its allowlist (#2382). `game` names the game
- * from anywhere in the workspace; without it the current game folder is used.
+ * A game's asset scope file, `assets.scope.json` beside its asset lock (#2382). `game` names the game from anywhere in
+ * the workspace; without it the current game folder is used.
  */
 export function assetScopeLocation(cwd: string, game?: string): { file: string; slug: string; folder: string } {
   const root = workspaceRoot(cwd);
-  const current = game === undefined ? gameDir(cwd, root) : undefined;
-  const slug = game ?? (current && existsSync(join(current, 'gm.manifest.json')) ? basename(current) : undefined);
-  if (slug === undefined)
+  if (game !== undefined && !SLUG.test(game))
+    throw new UsageError('invalid game slug', 'pass --game <slug>, e.g. --game goblin-cellar');
+  const folder = game === undefined ? gameDir(cwd, root) : namedGameFolder(root, game);
+  const metadata = folder === root ? (overlayDirectory(root) ?? root) : folder;
+  if (game === undefined && !existsSync(join(metadata, 'gm.manifest.json')))
     throw new UsageError('not inside a game workspace', 'run gm from a game folder or pass --game <slug>');
-  if (!SLUG.test(slug)) throw new UsageError('invalid game slug', 'pass --game <slug>, e.g. --game goblin-cellar');
-  const file = join(root, 'docs', slug, 'assets.scope.json');
-  for (const path of [join(root, 'docs'), join(root, 'docs', slug), file]) {
+  const file = join(metadata, 'assets.scope.json');
+  for (const path of [metadata, file]) {
     try {
       if (lstatSync(path).isSymbolicLink()) throw new CommandError(`asset scope path is a symbolic link: ${path}`);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  return { file, slug, folder: current ?? namedGameFolder(cwd, root, slug) };
+  return { file, slug: game ?? basename(folder), folder };
 }
 
 /** The scope inside the current game, or undefined outside a game workspace. */

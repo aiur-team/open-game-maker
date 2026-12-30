@@ -15,7 +15,7 @@ export const command: GmCommand = {
   name: 'games register',
   summary: 'register a game already in an instance repository',
   usage:
-    '<slug> --repo <owner/repo> --folder <games/slug|.> --title <title> [--owner <user-id>] [--visibility <listed|private>] [--repo-visibility <public|private>] [--checkout <path>] [--api <url>] [--create-only]',
+    '<slug> --repo <owner/repo> --folder <games/slug|.> --title <title> [--owner <user-id>] [--visibility <listed|private>] [--repo-visibility <public|private>] [--checkout <path>] [--api <url>] [--create-only] [--unreleased-named]',
   flags: {
     repo: { type: 'string', help: 'GitHub repository owner/name' },
     folder: { type: 'string', help: 'game folder in the repository; . for a standalone game at its root' },
@@ -25,6 +25,10 @@ export const command: GmCommand = {
     'repo-visibility': { type: 'string', help: 'public or private (default read from GitHub)' },
     checkout: { type: 'string', help: 'repository checkout (default ~/games/<repo>)' },
     api: { type: 'string', help: 'API base URL' },
+    'unreleased-named': {
+      type: 'boolean',
+      help: 'the owners know which versions and draft scenes everyone can read in the public repository',
+    },
     'create-only': { type: 'boolean', help: 'refuse to update an existing registration' },
   },
   run: runRegistration,
@@ -126,6 +130,7 @@ export async function runRegistration(
       ...(typeof flags.visibility === 'string' ? { visibility: flags.visibility } : {}),
       repoVisibility,
       ...(flags['create-only'] === true ? { createOnly: true } : {}),
+      ...(flags['unreleased-named'] === true ? { unreleasedNamed: true } : {}),
     }),
     signal: AbortSignal.timeout(20_000),
   });
