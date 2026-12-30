@@ -1006,7 +1006,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(2)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -1026,7 +1026,7 @@
         },
         "preview": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
       "known": []
@@ -4384,7 +4384,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(2)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -4400,7 +4400,7 @@
         },
         "preview": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
       "known": []
@@ -4454,7 +4454,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(2)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -4474,7 +4474,7 @@
         },
         "preview": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
       "known": []
@@ -5713,7 +5713,7 @@
     },
     "versions-release": {
       "source": "docs/design/ux-canvas/project/VersionsRelease.dc.html",
-      "route": "/g/versions/releases",
+      "route": "/g/versions/versions?open=main",
       "fixture": "versions-release",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
@@ -5759,7 +5759,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -5774,7 +5774,7 @@
     },
     "versions-release-desktop": {
       "source": "docs/design/ux-canvas/project/VersionsReleaseDesktop.dc.html",
-      "route": "/g/versions/releases",
+      "route": "/g/versions/versions?open=main",
       "fixture": "versions-release",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
@@ -5820,7 +5820,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -5835,7 +5835,7 @@
     },
     "versions-old": {
       "source": "docs/design/ux-canvas/project/VersionsOld.dc.html",
-      "route": "/g/versions/releases?action=rollback",
+      "route": "/g/versions/versions?open=earlier",
       "fixture": "versions-old",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
@@ -5878,7 +5878,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -5897,7 +5897,7 @@
     },
     "versions-old-desktop": {
       "source": "docs/design/ux-canvas/project/VersionsOldDesktop.dc.html",
-      "route": "/g/versions/releases?action=rollback",
+      "route": "/g/versions/versions?open=earlier",
       "fixture": "versions-old",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
@@ -5940,7 +5940,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -5959,7 +5959,7 @@
     },
     "versions-publish": {
       "source": "docs/design/ux-canvas/project/VersionsPublish.dc.html",
-      "route": "/g/versions/releases?action=publish",
+      "route": "/g/versions/versions?step=publish",
       "fixture": "versions-publish",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
@@ -6017,7 +6017,7 @@
     },
     "versions-publish-desktop": {
       "source": "docs/design/ux-canvas/project/VersionsPublishDesktop.dc.html",
-      "route": "/g/versions/releases?action=publish",
+      "route": "/g/versions/versions?step=publish",
       "fixture": "versions-publish",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
@@ -6183,7 +6183,7 @@
     },
     "versions-merge": {
       "source": "docs/design/ux-canvas/project/VersionsMerge.dc.html",
-      "route": "/g/versions/merge/m1?target=main",
+      "route": "/g/versions/versions?step=merge&target=main&plan=m1",
       "fixture": "versions-merge",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
@@ -6248,7 +6248,7 @@
     },
     "versions-merge-desktop": {
       "source": "docs/design/ux-canvas/project/VersionsMergeDesktop.dc.html",
-      "route": "/g/versions/merge/m1?target=main",
+      "route": "/g/versions/versions?step=merge&target=main&plan=m1",
       "fixture": "versions-merge",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
