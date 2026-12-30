@@ -105,21 +105,26 @@
           .hh .new-game {
             position: absolute;
             right: 16px;
-            bottom: 16px;
+            bottom: 24px;
             z-index: 3;
-            width: 56px;
-            height: 56px;
+            width: 64px;
+            height: 64px;
+          }
+          .hh .new-game svg {
+            width: 14px;
+            height: 14px;
           }
           .hh .library {
             position: absolute;
-            inset: 56px 14px 12px;
+            inset: 0;
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             grid-auto-rows: calc((100cqw - 40px) * 0.28125);
+            align-content: start;
             gap: 12px;
             overflow: auto;
-            scrollbar-width: thin;
-            padding: 4px;
+            scrollbar-width: none;
+            padding: 56px 14px 24px;
           }
           .hh {
             container-type: size;
@@ -127,27 +132,96 @@
           .hh .cover {
             position: relative;
             min-width: 0;
-            min-height: 0;
+            padding: 0;
             border: 0;
-            border-radius: 20px;
-            background: #34303c;
-            color: var(--ink);
-            display: flex;
-            align-items: end;
-            justify-content: start;
-            text-align: left;
-            padding: 18px;
-            font: 700 19px var(--display);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+            border-radius: var(--r-lg);
+            background: #000;
+            box-shadow:
+              0 0 0 0.5px rgba(0, 0, 0, 0.7),
+              0 10px 24px -6px rgba(0, 0, 0, 0.5);
           }
-          .hh .cover:nth-child(2) {
-            background: #292a35;
+          .hh .cover::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 0.5px;
+            background: var(--rim-grad);
+            pointer-events: none;
+            -webkit-mask:
+              linear-gradient(#000 0 0) content-box,
+              linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask:
+              linear-gradient(#000 0 0) content-box exclude,
+              linear-gradient(#000 0 0);
           }
-          .hh .cover:nth-child(3) {
-            background: #373037;
+          .hh .cover img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+            object-fit: cover;
           }
-          .hh .cover:nth-child(4) {
-            background: #2a3634;
+          .hh .cover .lg {
+            inset: 9% 10%;
+            width: 80%;
+            height: 82%;
+            object-fit: contain;
+            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+          }
+          .hh .cover .pill {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+          }
+          .hh .cover.cs .bg {
+            filter: grayscale(1);
+          }
+          .hh .cover.cs .lg {
+            filter: saturate(0.5) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+          }
+          .hh .cover.cs .pill {
+            background: color-mix(in oklab, var(--ink) 82%, var(--dark));
+          }
+          .hh .library-head {
+            padding: 10px 14px;
+            align-items: start;
+          }
+          .hh .library-head .logo {
+            height: 34px;
+            margin-top: 2.4px;
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
+          }
+          .hh .library-head .orb {
+            width: 44px;
+            height: 44px;
+          }
+          .hh .library-head .orb svg {
+            width: 22px;
+            height: 22px;
+          }
+          .hh .gbd {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+          }
+          .hh .gbd span {
+            position: absolute;
+            inset: -25%;
+          }
+          .hh .gbd span:nth-child(1) {
+            background: radial-gradient(closest-side, rgb(214 93 14/.32), rgb(214 93 14/.14) 55%, transparent);
+            transform: translate(-22%, -17%) rotate(-12deg);
+          }
+          .hh .gbd span:nth-child(2) {
+            background: radial-gradient(closest-side, rgb(177 98 134/.3), rgb(177 98 134/.14) 55%, transparent);
+            transform: translate(22%, -12%) rotate(12deg);
+          }
+          .hh .gbd span:nth-child(3) {
+            background: radial-gradient(closest-side, rgb(69 133 136/.34), rgb(69 133 136/.15) 55%, transparent);
+            transform: translate(0, 21%) rotate(-8deg);
           }
           .hh .open {
             position: absolute;
@@ -289,6 +363,10 @@
             background: rgba(30, 27, 40, 0.96);
             box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
           }
+          .hh[data-state^='device-'] .sheet {
+            background: var(--glass-fill-strong);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+          }
           .hh .sheet-head {
             display: flex;
             align-items: center;
@@ -349,31 +427,34 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
           }
+          .hh .picture {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
           .hh .device {
-            position: relative;
             min-height: 118px;
-            border: 1px solid var(--rule);
-            border-radius: 20px;
-            background: rgba(15, 14, 22, 0.35);
-            color: var(--ink);
-            font: 600 15px var(--display);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            gap: 8px;
+            padding: 14px 8px;
+            font: 600 15px/1.15 var(--display);
           }
           .hh .device svg {
             width: 48px;
             height: 48px;
           }
           .hh .device[aria-disabled='true'] {
-            opacity: 0.5;
+            opacity: 0.55;
           }
-          .hh .device .soon {
+          .hh .device[aria-disabled='true'] svg {
+            color: var(--muted);
+          }
+          .hh .device .wait {
             position: absolute;
-            right: 7px;
-            top: 7px;
+            right: 10px;
+            top: 10px;
+            height: 22px;
+            font-size: 11.5px;
           }
           .hh .guide {
             display: flex;
@@ -479,58 +560,120 @@
             color: var(--muted);
             font: 600 13px var(--body);
           }
+          /* The keyboard and the library as they are built (creator 2026-12-16, #2933: "Approved: handheld keyboard,
+             handheld library"); the covers are the games' own pictures. The device picker takes its tiles from ExportDeck. */
+          .hh .glass-shade {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 14, 22, 0.5);
+            -webkit-backdrop-filter: blur(5px);
+            backdrop-filter: blur(5px);
+          }
+          /* The page under the keyboard is SignIn's card at this size. */
+          .hh .si-card {
+            position: absolute;
+            left: 50%;
+            top: 24px;
+            transform: translateX(-50%);
+            width: 512px;
+            padding: 38.4px;
+          }
+          .hh .si-card h1 {
+            margin: 0 0 28px;
+            font: 700 48px/1.05 var(--display);
+          }
+          .hh .si-card p {
+            margin: 0 0 16px;
+            font: 600 16px/1.5 var(--body);
+          }
+          .hh .si-card .input {
+            display: grid;
+            align-items: center;
+          }
+          .hh .si-card .btn {
+            font: 600 24px/1 var(--display);
+          }
+          .hh .si-card .btn.go {
+            margin-top: 12px;
+          }
+          .hh .si-card .btn.light {
+            background: var(--gloss), var(--ink);
+            color: var(--dark);
+          }
+          .hh .si-or {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 12px;
+            margin: 22px 0;
+            color: var(--muted);
+            font: 600 16px var(--body);
+          }
+          .hh .si-or::before,
+          .hh .si-or::after {
+            content: '';
+            height: 1px;
+            background: var(--rule);
+          }
           .hh .keyboard {
             position: absolute;
-            inset: 16px auto 16px 50%;
-            transform: translateX(-50%);
-            width: min(580px, calc(100% - 32px));
-            padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: min(580px, calc(100% - 24px));
+            padding: 12px;
+            display: grid;
+            gap: 8px;
             z-index: 2;
+            border-radius: 28px;
           }
           .hh .keyboard h2 {
-            font: 600 19px var(--display);
+            font: 700 16px/22px var(--body);
             margin: 0;
           }
           .hh .keyboard .input {
-            height: 42px;
-            flex: none;
+            height: 40px;
+            padding: 0 12px;
+            border-color: rgba(242, 234, 214, 0.08);
+            border-radius: 18px;
+            background: var(--card-fill);
+            font: 400 16px var(--body);
           }
           .hh .key-rows {
-            display: flex;
-            flex: 1;
-            min-height: 0;
-            flex-direction: column;
-            gap: 7px;
+            display: grid;
+            gap: 8px;
           }
           .hh .key-row {
             display: flex;
-            flex: 1;
-            min-height: 0;
             justify-content: center;
-            gap: 6px;
+            gap: 4px;
+          }
+          .hh .keyboard .btn:not(.go) {
+            background: var(--gloss), rgba(57, 54, 67, 0.6);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+          }
+          .hh .keyboard .btn {
+            font: 600 18px/1 var(--display);
+          }
+          .hh .keyboard .key {
+            font-size: 16px;
+          }
+          .hh :is(.keyboard, .library) .foc {
+            outline-width: 2px;
           }
           .hh .key {
-            min-width: 0;
-            flex: 1;
-            max-width: 60px;
-            border: 1px solid var(--rule);
-            border-radius: 10px;
-            background: var(--card-fill-hi);
-            color: var(--ink);
-            font: 700 15px var(--body);
+            flex: 1 1 44px;
+            max-width: 54px;
           }
           .hh .key-actions {
             display: flex;
             gap: 8px;
           }
           .hh .key-actions .btn {
-            min-height: 40px;
+            padding: 0 4px;
             flex: 1;
           }
-          .hh .key-actions .btn[aria-pressed='true'] {
+          .hh .keyboard .key-actions .btn[aria-pressed='true'] {
             background: var(--ink);
             color: var(--dark);
           }
@@ -538,7 +681,8 @@
             width: min(440px, calc(100% - 32px));
           }
           .hh .numeric .key {
-            max-width: 120px;
+            max-width: none;
+            min-height: 54px;
           }
           .hh .seg[aria-disabled='true'] {
             opacity: 0.45;
@@ -607,10 +751,34 @@
             <circle cx="12" cy="12" r="1.5" />
             <circle cx="19" cy="12" r="1.5" />
           </symbol>
+          <symbol id="h-flip" viewBox="0 0 48 48">
+            <rect x="11" y="4" width="26" height="19" rx="3" />
+            <rect x="15" y="8" width="18" height="11" rx="1" />
+            <rect x="11" y="25" width="26" height="19" rx="3" />
+            <path d="M17 31v6M14 34h6" />
+            <circle cx="30" cy="32" r="1.6" fill="currentColor" />
+            <circle cx="33" cy="36" r="1.6" fill="currentColor" />
+          </symbol>
           <symbol id="h-device" viewBox="0 0 48 48">
             <rect x="2" y="14" width="44" height="20" rx="10" />
-            <rect x="14" y="18" width="20" height="12" rx="2" />
-            <path d="M8 22v6M5 25h6M39 22v.1M40 27v.1" />
+            <rect x="14" y="18" width="20" height="12" rx="1.5" />
+            <circle cx="8.5" cy="20.5" r="2.4" />
+            <circle cx="39.5" cy="20.5" r="2.4" />
+            <path d="M7 27v4M5 29h4" />
+            <circle cx="39.5" cy="28.5" r="1.4" fill="currentColor" />
+          </symbol>
+          <symbol id="h-android" viewBox="0 0 48 48">
+            <rect x="4" y="12" width="40" height="24" rx="6" />
+            <rect x="13" y="16" width="22" height="16" rx="1.5" />
+            <path d="M8.5 21v6M5.5 24h6" />
+            <circle cx="39" cy="21.5" r="1.5" fill="currentColor" />
+            <circle cx="39" cy="27" r="1.5" fill="currentColor" />
+          </symbol>
+          <symbol id="h-pad" viewBox="0 0 48 48">
+            <path d="M14 15h20a10 10 0 0 1 9.8 12l-1.2 6a5 5 0 0 1-8.6 2.2L30 31H18l-4 4.2a5 5 0 0 1-8.6-2.2l-1.2-6A10 10 0 0 1 14 15z" />
+            <path d="M14 21v7M10.5 24.5h7" />
+            <circle cx="32" cy="22.5" r="1.6" fill="currentColor" />
+            <circle cx="36" cy="27" r="1.6" fill="currentColor" />
           </symbol>
           <symbol id="h-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" /></symbol>
           <symbol id="h-versions" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" /></symbol>
@@ -639,12 +807,6 @@
             <path d="M9 8V6a3 3 0 0 1 6 0v2M4 10h3M17 10h3M4 15h3M17 15h3M12 9v9" />
           </symbol>
           <symbol id="h-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
-          <symbol id="h-flip" viewBox="0 0 48 48">
-            <rect x="11" y="4" width="26" height="19" rx="3" />
-            <rect x="15" y="8" width="18" height="11" rx="1" />
-            <rect x="11" y="25" width="26" height="19" rx="3" />
-            <path d="M17 31v6M14 34h6M30 32v.1M33 36v.1" />
-          </symbol>
         </svg>
         <sc-for list="{{screens}}" as="screen">
           <section class="board-row" aria-label="{{screen.label}}">
@@ -707,7 +869,17 @@
                     </div>
                   </sc-if>
                   <sc-if value="{{screen.keyboard}}">
-                    <div class="shade"></div>
+                    <sc-if value="{{screen.emailKeyboard}}"
+                      ><div class="pane strong si-card" data-underlay="sign-in" aria-hidden="true">
+                        <h1>Sign in</h1>
+                        <p>Access is by invitation. Request access.</p>
+                        <div class="field"><label>Email</label><div class="input">kim@example.com</div></div>
+                        <div class="btn go lg block">Send sign-in link</div>
+                        <div class="si-or">or</div>
+                        <div class="btn lg block light">Use a passkey</div>
+                      </div></sc-if
+                    >
+                    <div class="glass-shade"></div>
                     <div
                       class="keyboard pane strong {{screen.keyboardClass}}"
                       role="dialog"
@@ -719,7 +891,7 @@
                         <sc-for list="{{screen.keyRows}}" as="row"
                           ><div class="key-row">
                             <sc-for list="{{row.keys}}" as="key"
-                              ><button class="key {{key.focusClass}}" data-controller-focus="{{key.focus}}">
+                              ><button class="btn sm key {{key.focusClass}}" data-controller-focus="{{key.focus}}">
                                 {{key.label}}
                               </button></sc-for
                             >
@@ -736,25 +908,40 @@
                     </div>
                   </sc-if>
                   <sc-if value="{{screen.library}}">
-                    <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-                    <header class="head">
+                    <div class="gbd" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <header class="head library-head">
                       <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker" /><span
                         class="spacer"
                       ></span
-                      ><button class="orb" aria-label="Menu">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      ><button class="orb edge" aria-label="Menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <use href="#h-menu"></use>
                         </svg>
                       </button>
                     </header>
                     <div class="library">
-                      <button class="cover foc" data-controller-focus>Blobs VS Blocks</button
-                      ><button class="cover">Dusk Helm</button><button class="cover">Goblin Cellar</button
-                      ><button class="cover">Restorebound</button>
+                      <button class="cover foc" data-controller-focus aria-label="Blobs VS Blocks">
+                        <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="" />
+                        <span class="pill soon">New</span>
+                      </button>
+                      <button class="cover" aria-label="Goblin Cellar">
+                        <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="" />
+                        <span class="pill soon">New</span>
+                      </button>
+                      <button class="cover" aria-label="Restorebound">
+                        <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt="" />
+                        <img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="" />
+                        <span class="pill soon">New</span>
+                      </button>
+                      <button class="cover cs" aria-label="Dusk Helm">
+                        <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt="" />
+                        <img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="" />
+                        <span class="pill soon">Coming soon</span>
+                      </button>
                     </div>
                     <button class="orb new new-game" aria-label="New game">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <use href="#h-plus"></use>
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"></path>
                       </svg>
                     </button>
                   </sc-if>
@@ -921,21 +1108,38 @@
                         </div>
                       </div></sc-if
                     >
+                    <sc-if value="{{screen.devicePicker}}"
+                      ><img class="picture" data-underlay="game-settings" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt="" /></sc-if
+                    >
                     <sc-if value="{{screen.libraryMenu}}"
                       ><div data-underlay="library" aria-hidden="true">
-                        <div class="glows"><i></i><i></i><i></i><i></i></div>
-                        <header class="head">
+                        <div class="gbd"><span></span><span></span><span></span></div>
+                        <header class="head library-head">
                           <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="" />
                         </header>
                         <div class="library">
-                          <div class="cover">Blobs VS Blocks</div>
-                          <div class="cover">Dusk Helm</div>
-                          <div class="cover">Goblin Cellar</div>
-                          <div class="cover">Restorebound</div>
+                          <div class="cover">
+                            <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="" />
+                            <span class="pill soon">New</span>
+                          </div>
+                          <div class="cover">
+                            <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="" />
+                            <span class="pill soon">New</span>
+                          </div>
+                          <div class="cover">
+                            <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt="" />
+                            <img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="" />
+                            <span class="pill soon">New</span>
+                          </div>
+                          <div class="cover cs">
+                            <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt="" />
+                            <img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="" />
+                            <span class="pill soon">Coming soon</span>
+                          </div>
                         </div>
                       </div></sc-if
                     >
-                    <div class="shade"></div>
+                    <div class="{{screen.shadeClass}}"></div>
                     <div class="sheet pane strong" role="dialog" aria-label="{{screen.label}}">
                       <header class="sheet-head">
                         <button
@@ -943,13 +1147,13 @@
                           data-controller-focus="{{screen.backFocus}}"
                           aria-label="Back"
                         >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <use href="#h-back"></use>
                           </svg>
                         </button>
                         <h2>{{screen.heading}}</h2>
                         <button class="orb sm" aria-label="Close">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <use href="#h-close"></use>
                           </svg>
                         </button>
@@ -1097,28 +1301,28 @@
                         ></sc-if>
                         <sc-if value="{{screen.devicePicker}}"
                           ><div class="devices">
-                            <button class="device" aria-label="Miyoo Mini Flip" aria-disabled="true">
-                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                            <button class="opt device" aria-label="Miyoo Mini Flip" aria-disabled="true">
+                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                                 <use href="#h-flip"></use></svg
                               >Miyoo Mini Flip</button
                             ><button
-                              class="device {{screen.deckFocusClass}}"
+                              class="opt device {{screen.deckFocusClass}}"
                               data-controller-focus="{{screen.deckFocus}}"
                               aria-disabled="{{screen.deckDisabled}}"
                               aria-label="Steam Deck"
                             >
-                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                                 <use href="#h-device"></use></svg
                               >Steam Deck</button
-                            ><button class="device" aria-label="Android handheld" aria-disabled="true">
-                              <span class="pill wait soon">Soon</span
-                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
-                                <use href="#h-device"></use></svg
+                            ><button class="opt device" aria-label="Android handheld" aria-disabled="true">
+                              <span class="pill wait">Soon</span
+                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <use href="#h-android"></use></svg
                               >Android handheld</button
-                            ><button class="device" aria-label="Other handhelds" aria-disabled="true">
-                              <span class="pill wait soon">Soon</span
-                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
-                                <use href="#h-device"></use></svg
+                            ><button class="opt device" aria-label="Other handhelds" aria-disabled="true">
+                              <span class="pill wait">Soon</span
+                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <use href="#h-pad"></use></svg
                               >Other handhelds
                             </button>
                           </div>
@@ -1432,7 +1636,9 @@
             return {
               id, label, sizes, heading, [kind]: true, showEdit: !player,
               dialog: ['libraryMenu', 'access', 'devicePicker', 'deckGuide', 'pauseMenu', 'moreMenu', 'gameControls'].includes(kind),
-              preplayDialog: ['access', 'devicePicker', 'deckGuide'].includes(kind),
+              preplayDialog: ['access', 'deckGuide'].includes(kind),
+              emailKeyboard: kind.startsWith('email'),
+              shadeClass: kind === 'devicePicker' ? 'glass-shade' : 'shade',
               gameDialog: ['pauseMenu', 'moreMenu', 'gameControls'].includes(kind),
               showSignin: kind === 'signIn' || kind === 'emailKeyboard',
               showCheckEmail: kind === 'checkEmail' || numeric,

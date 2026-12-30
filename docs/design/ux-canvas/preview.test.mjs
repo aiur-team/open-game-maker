@@ -24,7 +24,7 @@ it('labels the game menu and the copies artboard as Forks', () => {
   fork?.click();
   expect(destination.href).toBe('Forks.dc.html');
   const settings = preview('AccessEntry.dc.html');
-  expect(settings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
+  expect(settings.querySelector('a.gs-tile[href="ForksTree.dc.html"]')?.textContent.trim()).toBe('Forks');
   const exportSettings = preview('ExportMore.dc.html');
   expect(exportSettings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
   const forks = preview('Forks.dc.html');
@@ -138,7 +138,7 @@ it.each([
 });
 
 it.each([
-  ['ExportDeviceLandscape', 'Miyoo Mini Flip', 'ExportCheckLandscape'],
+  ['ExportDeviceLandscape', 'Steam Deck', 'ExportDeckDone'],
   ['ExportCheckLandscape', 'Download · 1.8 MB', 'ExportDoneLandscape'],
   ['ExportCheckDesktop', 'Download · 1.8 MB', 'ExportDoneDesktop'],
   ['ExportDoneLandscape', 'Download again', 'ExportDoneLandscape'],
@@ -231,12 +231,15 @@ it('opens Download from the game settings sheet and not from the in-game More pa
 it('keeps the player in player settings throughout the download flow', () => {
   const game = preview('GamesOpenPlayer.dc.html');
   const settings = preview(game.querySelector('[aria-label="Blobs VS Blocks settings"]').getAttribute('href'));
-  expect(Array.from(settings.querySelectorAll('a.u .t'), (t) => t.textContent)).toEqual(['Download']);
-  expect(settings.querySelector('[aria-label="Close"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
+  const tiles = Array.from(settings.querySelector('.gs-grid').querySelectorAll('a.gs-tile'));
+  expect(tiles.map((tile) => tile.textContent.trim())).toEqual(['Forks', 'Download']);
+  expect(settings.querySelector('[aria-label="Blobs VS Blocks settings"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
 
-  const device = preview(settings.querySelector('a.u').getAttribute('href'));
+  const device = preview(tiles[1].getAttribute('href'));
   expect(device.querySelector('[aria-label="Back"]').getAttribute('href')).toBe('ExportMorePlayer.dc.html');
-  const check = preview(device.querySelector('a.opt').getAttribute('href'));
+  const installer = preview(device.querySelector('a.opt').getAttribute('href'));
+  expect(installer.querySelector('[aria-label="Close"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
+  const check = preview('Export.dc.html?exportFrom=player');
   expect(check.querySelector('[aria-label="Close"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
   const done = preview(check.querySelector('a.btn.go').getAttribute('href'));
   expect(done.querySelector('a.btn.go').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
@@ -244,9 +247,7 @@ it('keeps the player in player settings throughout the download flow', () => {
 
 it('returns to the owner settings sheet that opened the device picker', () => {
   const settings = preview('AccessEntry.dc.html');
-  const download = Array.from(settings.querySelectorAll('a.row')).find(
-    (a) => a.querySelector('.t')?.textContent === 'Download',
-  );
+  const download = Array.from(settings.querySelectorAll('a.gs-tile')).find((a) => a.textContent.trim() === 'Download');
   const device = preview(download.getAttribute('href'));
   expect(device.querySelector('[aria-label="Back"]').getAttribute('href')).toBe('AccessEntry.dc.html');
 });
