@@ -47,6 +47,12 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+/** Whether a plan names a ticket of another repository than the game's, as `owner/name#12`. It needs no record here. */
+const isElsewhere = (need: string, repository: string) => {
+  const home = /^([\w.-]+\/[\w.-]+)#[1-9]\d*$/u.exec(need)?.[1];
+  return home !== undefined && home.toLowerCase() !== repository.toLowerCase();
+};
+
 type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
 
 /**
@@ -84,13 +90,14 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, St
       ?.dependsOn.map((need) => ({
         ticket: rows.find((row) => row.jobId === jobId && row.key === need),
         step: steps.find((step) => step.key === need),
+        elsewhere: isElsewhere(need, repository),
       }));
-    if (!waits?.every(({ ticket, step }) => ticket || step)) continue;
+    if (!waits?.every(({ ticket, step, elsewhere }) => ticket || step || elsewhere)) continue;
     const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
     needs.set(issue, {
       needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
       ...(unfiled.length > 0 && { unfiled }),
-      ...(waits.some(({ ticket }) => ticket && !ticket.listed) && { outside: true }),
+      ...(waits.some(({ ticket, elsewhere }) => elsewhere || (ticket && !ticket.listed)) && { outside: true }),
     });
   }
   return needs;
