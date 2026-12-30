@@ -27,6 +27,8 @@
   --catalogue-art-7: linear-gradient(to bottom,var(--lt),var(--dk) 50%,var(--dk) 50%,var(--lt));
   --catalogue-art-8: linear-gradient(to bottom,var(--lt),var(--dk) 24px,var(--dk) calc(100% - 24px),var(--lt));
   --catalogue-art-9: 0 6px 18px rgba(0,0,0,.3);
+  --catalogue-art-10: rgba(242,234,214,.28);
+  --catalogue-art-11: linear-gradient(#000 60%,transparent);
   --editor-art-1: rgba(24,22,32,.6);
   --editor-art-2: rgba(242,234,214,.25);
   --editor-art-3: rgba(242,234,214,.1);

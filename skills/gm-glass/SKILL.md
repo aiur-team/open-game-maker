@@ -56,8 +56,8 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - No buttons, toggles, badges or accessible labels for AI-generated assets in app screens (preferences
   `ai-asset-controls`, `ai-asset-markers`, 2026-12-01); the metadata still records it.
 - No licence label on asset tiles or rows (catalogue, editor drawer, picks, New Game assets, sound rows, review and
-  selection windows; preference `asset-licence-labels`, 2026-12-20). The licence stays in the asset data and in its
-  detail preview.
+  selection windows) or on an asset's own page; preference `asset-licence-labels`, 2026-12-20. The licence stays in the
+  asset data; only a map for reference alone says so on its page.
 - Every asset view is the shared `AssetBrowser` and follows Kevin's 2026-12-21 rules: rows fill the width, never a fixed
   column count (`asset-view-columns`); filter and sort are separate controls with the same choices at every size
   (`asset-filter-sort`); a picture goes into a category or opens an asset, the corner button reviews either, and bulk

@@ -1,8 +1,8 @@
 /* CatMap, CatAnim and CatAnimCompare board ports (ticket 3046; skills/gm-core/references/design-port.md). The board root
    is `.ogm-board.cat`: glass-board.css (via GlassBoard) carries the canvas's glass.css parts these boards share (.glows
    .h1 .h3 .sub .top .cnt). This file adds what the boards use beyond them, from docs/design/ux-canvas/project/: glass.css
-   132-140 (.top fade), 90 (.cnt, accent-coloured in CatAnimCompare); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17
-   (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num), 118-123 (rim); CatMap.dc.html 14 (.top[data-over]).
+   132-140 (.top fade), 90 (.cnt, accent-coloured in CatAnimCompare); catalogue.css 4 (.cat tokens), 5-11 (.gb), 12-17
+   (.gf .fb), 22-27 (.tabs .tile), 32-33 (.lic), 38-52 (.wf .stage .clip .rng .t-num), 109-110, 118-123 (rim); CatMap.dc.html 14 (.top[data-over]).
    Colours are app tokens or the board group's catalogue-art tokens (glass-board-tokens.css). `.phone` (the 390x844
    artboard frame) is not copied: the app fills the device.
    The .gf, .lic and .stage img rules use :where(.cat) so a screen's own placement (`.cat .ogm-map-controls { position: absolute }`)
@@ -29,6 +29,11 @@
 .cat .top[data-over] {
   background: var(--catalogue-art-2);
 }
+/* Over a map nothing scrolls under the header, so it keeps the board's own fade. */
+.ogm-board.cat .top[data-over]::before {
+  -webkit-mask-image: var(--catalogue-art-11);
+  mask-image: var(--catalogue-art-11);
+}
 .cat .gb {
   position: relative;
   display: inline-flex;
@@ -53,6 +58,83 @@
 .cat .gb.round {
   width: 44px;
   padding: 0;
+}
+.ogm-catalogue-detail .gb.lg {
+  width: 56px;
+  height: 56px;
+}
+.ogm-catalogue-detail .gb:disabled {
+  opacity: 0.45;
+}
+.ogm-catalogue-detail .gb.acc {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+.ogm-catalogue-detail .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow: hidden;
+}
+/* The board clips the row's shadows; the keyboard's focus ring stays whole. */
+.ogm-catalogue-detail .tabs:has(:focus-visible) {
+  overflow: visible;
+}
+.ogm-catalogue-detail .tabs .gb {
+  flex: none;
+}
+.ogm-catalogue-detail .tabs .gb[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, var(--catalogue-control-fill));
+  color: var(--ogm-component-white);
+  box-shadow:
+    var(--soft),
+    inset 0 0 0 2px var(--acc);
+}
+.ogm-catalogue-detail .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.ogm-catalogue-detail .tile .im {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--ogm-ground-night-2);
+  border: 1px solid;
+  border-color: var(--editor-art-8);
+  box-shadow: var(--editor-art-5);
+}
+.ogm-catalogue-detail .tile .im img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-catalogue-detail .tile.sel .im {
+  background: color-mix(in srgb, var(--acc) 14%, var(--catalogue-panel-fill));
+  box-shadow: 0 0 0 3px var(--acc);
+}
+.ogm-catalogue-detail .wf {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ogm-catalogue-detail .wf i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--acc);
+}
+.ogm-catalogue-detail .wf i.off {
+  background: var(--catalogue-art-10);
 }
 :where(.cat) .gf {
   position: relative;
@@ -110,6 +192,7 @@
 .cat .lic svg {
   width: 12px;
   height: 12px;
+  stroke-width: 2.4;
 }
 .cat .stage {
   position: relative;

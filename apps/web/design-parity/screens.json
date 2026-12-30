@@ -2849,6 +2849,11 @@
         "mage": {
           "design": ".tile[aria-label='Mage']",
           "live": ".ogm-model-related [aria-label='Mage']"
+        },
+        "stage": { "design": ".stage", "live": ".ogm-model-stage" },
+        "barbarian": {
+          "design": ".tile[aria-label='Barbarian']",
+          "live": ".ogm-model-related [aria-label='Barbarian']"
         }
       },
       "own": ["apps/web/src/routes/catalogue-detail/", "apps/web/src/components/glass/catalogue/"],
@@ -2871,8 +2876,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 zoom", "390x844 turntable", "390x844 knight", "390x844 mage"]
+      ]
     },
     "asset-map": {
       "source": "docs/design/ux-canvas/project/CatMap.dc.html",
@@ -2923,7 +2927,7 @@
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": ["390x844 frame", "390x844 title", "390x844 zoom", "390x844 card"]
+      "known": ["390x844 frame", "390x844 title"]
     },
     "asset-animation": {
       "source": "docs/design/ux-canvas/project/CatAnim.dc.html",
@@ -2967,7 +2971,8 @@
         "rig": {
           "design": ".stage .gf",
           "live": ".ogm-animation-rig"
-        }
+        },
+        "stage": { "design": ".stage", "live": ".ogm-animation-stage" }
       },
       "own": ["apps/web/src/routes/catalogue-detail/", "apps/web/src/components/glass/catalogue/"],
       "implementation": [
@@ -2989,8 +2994,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 rig", "390x844 controls"]
+      ]
     },
     "asset-sound": {
       "source": "docs/design/ux-canvas/project/CatAudio.dc.html",
@@ -3022,7 +3026,15 @@
         "next-sound": {
           "design": ".clip:nth-child(1)",
           "live": ".ogm-audio-list-row:nth-child(1)"
-        }
+        },
+        "track-a": { "design": ".tabs + .gf", "live": ".ogm-audio-track:not(.selected)" },
+        "track-b-name": {
+          "design": ".tabs + .gf + .gf > div:first-child",
+          "live": ".ogm-audio-track.selected .ogm-audio-heading"
+        },
+        "play": { "design": "[aria-label='Pause']", "live": "[aria-label='Pause']" },
+        "switch": { "design": "[aria-label^='Switch']", "live": "[aria-label^='Switch']" },
+        "last-sound": { "design": ".clip:nth-child(3)", "live": ".ogm-audio-list-row:nth-child(3)" }
       },
       "own": ["apps/web/src/routes/catalogue-detail/", "apps/web/src/components/glass/catalogue/"],
       "implementation": [
@@ -3044,8 +3056,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 kinds", "390x844 loop", "390x844 next-sound"]
+      ]
     },
     "account": {
       "source": "docs/design/ux-canvas/project/SettingsHierarchy.dc.html",

@@ -216,8 +216,9 @@ const centre: Record<string, [number, number]> = {
   message: [0, 0.5],
   'pack-order': [0.25, 0],
 };
-export function CatalogueIcon({ name, size = 18 }: { name: string; size?: number }) {
-  const [x, y] = centre[name] ?? [0, 0];
+/** `asDrawn` keeps the board's own place for an icon beside a label; alone in a circle an icon is centred (#2190). */
+export function CatalogueIcon({ name, size = 18, asDrawn }: { name: string; size?: number; asDrawn?: boolean }) {
+  const [x, y] = (!asDrawn && centre[name]) || [0, 0];
   return (
     <svg
       viewBox={`${x} ${y} 24 24`}

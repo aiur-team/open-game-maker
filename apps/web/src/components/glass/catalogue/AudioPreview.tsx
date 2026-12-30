@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchApiResource } from '../../../lib/api/origin';
-import { GlassButton, GlassPane } from '../Glass';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { AudioPreviewEngine, waveform } from './audio-preview-engine';
 import { PreviewIcon } from './PreviewIcon';
+import './cat-board.css';
 import './audio-preview.css';
-type Track = { url: string; title: string; pack: string; license: string; duration?: number };
+type Track = { url: string; title: string; pack: string; duration?: number };
 export function AudioPreview({
   tracks,
   kind,
@@ -146,7 +146,7 @@ export function AudioPreview({
   return (
     <div className="ogm-audio-preview">
       {kind && onKindChange && (
-        <div className="ogm-audio-tabs" role="group" aria-label="Audio type">
+        <div className="tabs ogm-audio-tabs" role="group" aria-label="Audio type">
           {(
             [
               ['music', 'Music'],
@@ -154,10 +154,16 @@ export function AudioPreview({
               ['voice', 'Voices'],
             ] as const
           ).map(([value, label]) => (
-            <GlassButton key={value} aria-pressed={kind === value} onClick={() => onKindChange(value)}>
-              <CatalogueIcon name={value} />
+            <button
+              key={value}
+              type="button"
+              className="gb"
+              aria-pressed={kind === value}
+              onClick={() => onKindChange(value)}
+            >
+              <CatalogueIcon name={value} size={18} asDrawn />
               {label}
-            </GlassButton>
+            </button>
           ))}
         </div>
       )}
@@ -166,22 +172,21 @@ export function AudioPreview({
         const duration = buffer?.duration ?? 0;
         const position = duration ? (loop ? time % duration : Math.min(time, duration)) : 0;
         return (
-          <GlassPane key={track.url} className={`ogm-audio-track${index === selected ? ' selected' : ''}`}>
+          <div key={track.url} className={`gf ogm-audio-track${index === selected ? ' selected' : ''}`}>
             <div className="ogm-audio-heading">
-              <span className="ogm-audio-label">{index === 0 ? 'A' : 'B'}</span>
+              <span className="cnt">{index === 0 ? 'A' : 'B'}</span>
               <div>
                 <strong>{track.title}</strong>
-                <small>{track.pack}</small>
+                <div className="sub">{track.pack}</div>
               </div>
-              <span className="ogm-audio-license">{track.license}</span>
             </div>
             <div className="ogm-audio-scrub">
-              <div className="ogm-audio-waveform" aria-hidden="true">
+              <div className="wf" aria-hidden="true">
                 {buffer &&
                   peaks[index]!.map((peak, bar) => (
                     <i
                       key={bar}
-                      className={bar / 56 > position / duration ? 'off' : ''}
+                      className={index !== selected || bar / 56 > position / duration ? 'off' : ''}
                       style={{ height: `${Math.max(3, peak * 100)}%` }}
                     />
                   ))}
@@ -209,16 +214,18 @@ export function AudioPreview({
                 }}
               />
             </div>
-            <div className="ogm-audio-times">
+            <div className="t-num ogm-audio-times">
               <span>{formatTime(position)}</span>
               <span>{formatTime(duration)}</span>
             </div>
-          </GlassPane>
+          </div>
         );
       })}
       {error && <p role="alert">Preview unavailable</p>}
       <div className="ogm-audio-controls">
-        <GlassButton
+        <button
+          type="button"
+          className={`gb round ogm-audio-loop${loop ? ' on' : ''}`}
           aria-label="Loop"
           aria-pressed={loop}
           disabled={!buffers.length}
@@ -229,12 +236,20 @@ export function AudioPreview({
           }}
         >
           <PreviewIcon name="loop" />
-        </GlassButton>
-        <GlassButton aria-label={playing ? 'Pause' : 'Play'} disabled={!buffers.length} onClick={() => void toggle()}>
-          <PreviewIcon name={playing ? 'pause' : 'play'} />
-        </GlassButton>
+        </button>
+        <button
+          type="button"
+          className="gb lg acc"
+          aria-label={playing ? 'Pause' : 'Play'}
+          disabled={!buffers.length}
+          onClick={() => void toggle()}
+        >
+          <PreviewIcon name={playing ? 'pause' : 'play'} size={24} />
+        </button>
         {tracks.length > 1 && (
-          <GlassButton
+          <button
+            type="button"
+            className="gb round"
             aria-label="Switch A and B at the same time"
             disabled={!buffers[0] || !buffers[1]}
             onClick={() => {
@@ -244,7 +259,7 @@ export function AudioPreview({
             }}
           >
             <PreviewIcon name="swap" />
-          </GlassButton>
+          </button>
         )}
       </div>
       {onChoose && (
@@ -252,19 +267,21 @@ export function AudioPreview({
           {candidates
             .filter((candidate) => !tracks.some((track) => track.url === candidate.url))
             .map((candidate) => (
-              <div className="ogm-audio-list-row" key={candidate.url}>
-                <GlassButton
+              <div className="clip ogm-audio-list-row" key={candidate.url}>
+                <button
+                  type="button"
+                  className="fb ic"
                   aria-label={`Play ${candidate.title}`}
                   onClick={(event) => onChoose(candidate, event.currentTarget)}
                 >
-                  <PreviewIcon name="play" />
-                </GlassButton>
-                <div>
-                  <strong>{candidate.title}</strong>
-                  <small>{candidate.pack}</small>
-                </div>
+                  <PreviewIcon name="play-row" size={16} />
+                </button>
+                <span className="t">
+                  {candidate.title}
+                  <span className="sub">{candidate.pack}</span>
+                </span>
                 {candidate.duration !== undefined && Number.isFinite(candidate.duration) && candidate.duration >= 0 && (
-                  <span className="ogm-audio-times">{formatTime(candidate.duration)}</span>
+                  <span className="s">{formatTime(candidate.duration)}</span>
                 )}
               </div>
             ))}
