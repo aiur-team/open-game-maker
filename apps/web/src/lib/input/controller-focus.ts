@@ -28,8 +28,9 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
   const middle = (box: Box, a: keyof Box, b: keyof Box) => (box[a] + box[b]) / 2;
   if ((middle(to, start, end) - middle(from, start, end)) * sign <= 0) return undefined;
   const gap = sign > 0 ? to[start] - from[end] : from[start] - to[end];
-  // Overlapping along the way (a canvas behind a tool column): no edge to measure from, so the centres decide.
-  const forward = gap >= 0 ? gap : Math.abs(middle(to, start, end) - middle(from, start, end));
+  // A control the pressed one sits on (a canvas behind a tool column) is as far as its middle; one inside it is near.
+  const holds = to.left <= from.left && to.top <= from.top && to.right >= from.right && to.bottom >= from.bottom;
+  const forward = gap >= 0 ? gap : holds ? Math.abs(middle(to, start, end) - middle(from, start, end)) : 0;
   const sideways = Math.max(0, to[side] - from[sideEnd], from[side] - to[sideEnd]);
   return {
     score: forward + sideways * 2,

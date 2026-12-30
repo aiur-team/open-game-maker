@@ -355,4 +355,18 @@ describe('controller focus on long pages and lists', () => {
 
     expect(hand).toHaveFocus();
   });
+
+  it('goes up from a card to the button inside its corner before a control above the card', () => {
+    document.body.innerHTML = '<button>Collapse</button><button>Open B</button><button>B, thumbs up</button>';
+    const [collapse, card, thumb] = document.querySelectorAll('button');
+    box(collapse!, 1031, 202, 40, 40);
+    box(card!, 725, 254, 346, 150);
+    box(thumb!, 733, 262, 36, 36);
+    dispose = installControllerFocus();
+    card!.focus();
+
+    fireEvent.keyDown(card!, { key: 'ArrowUp' });
+
+    expect(thumb).toHaveFocus();
+  });
 });
