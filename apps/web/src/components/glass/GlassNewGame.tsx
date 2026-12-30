@@ -8,23 +8,15 @@ type Appearance = 'canvas' | 'new-game';
 export function GlassStepDots({
   step,
   total,
-  appearance = 'canvas',
   tone,
 }: {
   /** The current step, starting at 1. */
   step: number;
   total: number;
-  appearance?: Appearance;
   tone?: 'create';
 }) {
   return (
-    <div
-      className="new-dots dots"
-      data-tone={tone}
-      data-appearance={appearance}
-      role="img"
-      aria-label={`Step ${step} of ${total}`}
-    >
+    <div className="new-dots dots" data-tone={tone} role="img" aria-label={`Step ${step} of ${total}`}>
       {Array.from({ length: total }, (_, index) => (
         <i key={index} data-state={index + 1 < step ? 'done' : index + 1 === step ? 'current' : undefined} />
       ))}

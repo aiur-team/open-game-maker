@@ -8,6 +8,7 @@ export function TextSizeSlider({ value, onChange }: { value: number; onChange(va
       <span aria-hidden="true">A</span>
       <GlassSlider
         aria-label="Text size"
+        material="canvas"
         /* The full range stored settings allow, so nobody loses a large size they already use. */
         min={0.75}
         max={2}

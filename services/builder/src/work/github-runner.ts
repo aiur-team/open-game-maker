@@ -19,10 +19,10 @@ import {
   findFiled,
   generationOf,
   hasComment,
-  linkedPr,
   record,
   SOURCE_LABEL,
   split,
+  ticketTimeline,
   track,
 } from './github-reads.js';
 import { createOutsideClaims } from './outside-claim.js';
@@ -128,6 +128,25 @@ async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner
   }
   deps.events?.record(ref, 'ticket.filed', { key: input.key });
   return ref;
+}
+
+/**
+ * Only a started or closed ticket can have a PR, and GitHub names an open one that was reopened; any other that waits in
+ * the queue costs no timeline read. `isLate`: ask again, for the timeline did not answer or does not fit the ticket.
+ */
+async function ticketFacts(
+  request: GitHubRequest,
+  ref: WorkRef,
+  view: IssueView,
+): Promise<{ facts: WorkFacts; isLate: boolean }> {
+  const open = workFacts(view);
+  const isWaiting = open.state === 'open';
+  if (isWaiting && view.stateReason !== 'reopened') return { facts: { ...open, generation: 1 }, isLate: false };
+  const read = ticketTimeline(request, ref, view.state);
+  const { pr, generation, isLate } = await (isWaiting
+    ? read.catch(() => ({ isLate: true }) as Awaited<typeof read>)
+    : read);
+  return { facts: { ...(isWaiting ? open : workFacts(view, pr)), ...(generation && { generation }) }, isLate };
 }
 
 /** What the runner can say and do only while it keeps an event history. */
@@ -236,11 +255,9 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       }
       if (cached && response.status === 304) return cached.facts;
       const view = issueView(response.data);
-      const open = workFacts(view);
-      // Only a started or closed ticket can have a PR; skip the timeline read while it waits in the queue.
-      const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
+      const { facts, isLate } = await ticketFacts(deps.request, ref, view);
       const etag = response.headers.etag;
-      if (typeof etag === 'string') cache.set(id, { etag, facts });
+      if (typeof etag === 'string' && !isLate) cache.set(id, { etag, facts });
       await track(deps.events, ref, facts, deps.workerStartedAt, view.closedAt);
       return facts;
     },

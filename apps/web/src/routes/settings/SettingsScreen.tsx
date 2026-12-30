@@ -31,7 +31,7 @@ export function SettingsScreen() {
           <TextSizeSlider value={settings.textScale} onChange={(textScale) => update({ textScale })} />
           <GlassRow className="settings-row">
             <span className="settings-icon settings-icon-theme">
-              <Icon name="sun" />
+              <Icon name="lightMode" />
             </span>
             <span className="settings-grow">Light mode</span>
             <ThemeSwitch theme={theme} />
