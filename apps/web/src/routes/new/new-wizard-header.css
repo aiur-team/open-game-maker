@@ -182,6 +182,9 @@
 }
 /* Sideways as on NgSoundALandscape: the round Next in the header, no Skip, and the choices down to the bottom edge. */
 @media (orientation: landscape) and (max-height: 480px) {
+  .new-game-screen > .canvas-glow-backdrop span {
+    width: 330px;
+  }
   .new-game-screen[data-frame='canvas']:not([data-step='talk']):not(:has(.new-style-detail)) {
     grid-template-rows: 66px minmax(0, 1fr);
     padding-bottom: 0;
