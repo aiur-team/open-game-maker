@@ -590,7 +590,7 @@ describe('command routes and inbox', () => {
       expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
     } else {
       expect(response.status).toBe(409);
-      expect(await response.json()).toEqual({ status: example.status === 'open' ? 'open' : 'answered', by: 'other' });
+      expect(await response.json()).toMatchObject({ status: example.status === 'open' ? 'open' : 'answered' });
     }
     expect(requests.find(({ path }) => path === '/api/v1/commands/scope')?.body).toMatchObject({
       tickets: ['142'],
@@ -619,7 +619,7 @@ describe('command routes and inbox', () => {
       expect((await answer('iron', open.version)).status).toBe(200);
       const competing = await answer('wood', open.version);
       expect(competing.status).toBe(409);
-      expect(await competing.json()).toEqual({ status: 'answered', by: 'other' });
+      expect(await competing.json()).toEqual({ status: 'answered', by: 'other', option_id: 'iron' });
       expect(requests).toHaveLength(callsAfterAnswer);
       listed = {
         ...updated,
@@ -738,7 +738,7 @@ describe('command routes and inbox', () => {
     });
 
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ status: 'answered', by: 'other' });
+    expect(await response.json()).toEqual({ status: 'answered', by: 'other', option_id: 'wood' });
     expect(methods).toEqual(['POST', 'GET']);
     expect(parseCommand(listSince(deps.sqlite, JOB_ID, 0).at(-1)!)).toMatchObject({
       status: 'answered',

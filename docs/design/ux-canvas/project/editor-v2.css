@@ -83,7 +83,17 @@
 .ev .ctop .r+.r .ctile{width:40px;height:40px;border-radius:14px}
 .ev .ctop .r+.r .navx{width:30px}
 .ev .scr{flex:1;min-height:0;overflow-y:auto}
+/* The ring of a lifted or picked card is 3px outside it: the scroller leaves it that room, without moving the cards. */
+.ev .scr:has(.tray .tile:is(.lift,[aria-pressed="true"])){margin-top:-3px;padding-top:3px}
 .ev .scr.fade{padding-bottom:44px;-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
 .ev .drawer{max-height:560px}
 .ev .strip .pick{width:40px;height:38px}
 .ev .strip .navx{height:30px}
+/* Kept by the creator's decision of 2026-12-29 (#3936): Snap, Grid, Position, Duplicate, Layers. Values from the app's
+   glass-editor-properties.css and map-editor.css. */
+.ev .set .num{width:44px;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums;text-align:center}
+.ev .set .axes{flex-wrap:wrap;justify-content:space-between;gap:0}.ev .set .axis{display:flex;align-items:center;font:700 14px/1 var(--body)}
+.ev .set .ctl:has(.stepper){padding-top:0;padding-bottom:0;padding-right:4px}
+.ev .set .stepper{display:flex;flex:none;align-items:center;margin-left:auto}
+.ev .set .stepper>button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;color:var(--ink);background:transparent}
+.ev .laypill.pane{position:absolute;z-index:6;top:133px;left:129px;padding:6px;border-radius:999px}

@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
-import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { StudioPageHeader } from '../../app/StudioChrome';
+import { AdminSections } from './AdminSections';
 import { AdminTools } from './AdminTools';
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { AdminDirectorySections, GlassUsers, userRoleLabel } from './GlassUsers';
+import { GlassUsers, userRoleLabel } from './GlassUsers';
 import { WeeklyBudget } from './WeeklyBudget';
 import type { AdminAllowedUser, AllowListRole } from './types';
 import { GlassButton } from '../../components/glass/Glass';
@@ -26,14 +27,13 @@ function lastSignIn(user: AdminAllowedUser): string {
 
 export function Users({ people = false }: { people?: boolean }) {
   const navigate = useNavigate();
-  const desktop = useApprovedDesktopLayout();
-  const embedded = people && desktop;
   const me = useAdminMe();
   const users = useAllowedUsers();
   const budget = useAdminBudget(people);
   const inUse = budget.data?.inUse;
   const tools = people && <AdminTools activeAgents={inUse && inUse.new_game + inUse.edit} />;
   const [pending, setPending] = useState<Pending | null>(null);
+  const [resent, setResent] = useState<string[]>([]);
   const add = useMutation({
     mutationFn: (value: { email: string; role: AllowListRole }) =>
       adminRequest('/admin/users', { method: 'POST', json: value }),
@@ -55,14 +55,15 @@ export function Users({ people = false }: { people?: boolean }) {
   const invite = useMutation({
     mutationFn: (user: AdminAllowedUser) =>
       adminRequest(`/admin/users/${encodeURIComponent(user.email)}/invite`, { method: 'POST', json: {} }),
+    onSuccess: (_, user) => setResent((emails) => [...emails, user.email]),
   });
   if (users.isPending || !me.data || users.isError || me.isError) {
     return (
       <>
-        {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
+        <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />
         {people && (
           <div className="glass-users-layout">
-            {!embedded && <AdminDirectorySections people />}
+            <AdminSections section="directory" />
             {tools}
           </div>
         )}
@@ -78,7 +79,6 @@ export function Users({ people = false }: { people?: boolean }) {
     <>
       <GlassUsers
         people={people}
-        embedded={embedded}
         budget={people ? budget.data : undefined}
         tools={tools}
         users={users.data.users}
@@ -87,6 +87,7 @@ export function Users({ people = false }: { people?: boolean }) {
         inviteError={add.isError ? addError(add.error) : undefined}
         roleErrorEmail={changeRole.isError ? changeRole.variables?.user.email : undefined}
         resendErrorEmail={invite.isError ? invite.variables?.email : undefined}
+        resentEmails={resent}
         onInvite={(email, role) => add.mutateAsync({ email, role })}
         onChange={(user, role) => (user.role === role ? Promise.resolve() : changeRole.mutateAsync({ user, role }))}
         onResend={(user) => invite.mutate(user)}

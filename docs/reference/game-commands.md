@@ -69,6 +69,12 @@ review-deck decision (`gm decide`) and carries the thing itself on every option.
 (`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a quick voice chat. It is never
 pushed or opened on its own.
 
+In a build job `gm ask` also writes the question to the job outbox. Where Aiur is off (or the job has no Aiur link)
+the app owns it (#4919): it gets the id `app_<command id>`, is answered once by the people who may answer Commands,
+and the answer, with the review's words, lands in the agent's inbox for `gm command wait`. The relay first writes a
+`stored` receipt there, or `refused` with the reason when nothing could show the question; where Aiur is on, Aiur
+owns it as before.
+
 For a look or sound pick, `gm decide` and `gm command request` require at least eight options; aim for ten.
 Use `--choice-kind gameplay` for gameplay-feel choices, or `--choice-kind confirmation` for two responses to the
 same preview. Playable choices also carry a PNG preview (`--preview`) or a chat attachment (`--media`).
@@ -85,6 +91,9 @@ Answer through the job's command route, not the inbox route:
 against the job's Command and calls aiur's canonical Decision API with the Command's `version`, so an answer
 from the inbox, from the job conversation modal and from an inline Command card are the same operation. A `409`
 means another writer answered first and the returned status is the winner's.
+
+A review (`{ "review": { "likes": [], "dislikes": [...] } }`) without a like picks nothing. It needs no `option_id`, and one
+sent beside it is ignored: the stored Command and the worker's inbox name no option, and aiur gets the review itself.
 
 ## Builds review inbox
 
@@ -157,6 +166,7 @@ it affects and what it superseded. An answer on an edit's feature ticket is not 
   keeps the answer the Command was first given; the decision history carries the later choice, and the Executor is
   messaged with the decision id and affected tickets so it can re-plan with `gm-new-game`. The answer route returns
   `200` with `status: "superseded"` and the earlier decision's id in `supersedes`.
+- **None of these.** A review that likes no option is a decision too: `chosen` is `null`, in both reads.
 - A repeat of the same answer for the same Command records nothing and answers `200` with the answer already standing.
 
 `GET /internal/games/:gameId/design-decisions` returns the whole history, oldest first, to the shared internal secret

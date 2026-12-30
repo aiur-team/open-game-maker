@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { EditorAction, EditorPreset } from '@ogm/contracts/browser';
 
@@ -9,14 +9,15 @@ import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
 import { filtered, filtersOf, grouped, type Filter } from './filter';
-import { goAcross, keepInputKeys } from './keys';
+import { goAcross, listKeys } from './keys';
 import { PresetRow } from './PresetRow';
 import { presetControls } from './presets';
 import { SettingRow } from './SettingRow';
 
 /**
  * A list of the game's settings: a category's gear and an ordinary chip draw the same one (V2SettingsArena, V2SettingsMap
- * and V2LokiTuning, each .dc.html). Under the settings come the game's own buttons, then Revert and Save as default.
+ * and V2LokiTuning, each .dc.html). Under the settings come the game's own buttons, then Revert and Save as default, or
+ * the button that a board has there. What no board draws ends the list.
  */
 export function SettingsList({
   id,
@@ -25,6 +26,9 @@ export function SettingsList({
   presets = [],
   look,
   children,
+  save,
+  grid,
+  more,
 }: {
   /** The list its presets are saved for, such as `arena/settings`. */
   id: string;
@@ -36,6 +40,12 @@ export function SettingsList({
   look?: { light?: Light; rows?(list: EditorControls, compare: ReturnType<typeof useCompare>): ReactNode };
   /** The editor's own buttons for this list. */
   children?: ReactNode;
+  /** The board's button beside Revert, where that is not Save as default. */
+  save?: ReactNode;
+  /** Snap and Grid. */
+  grid?: ReactNode;
+  /** The editor's buttons for this list that its board does not have. */
+  more?: ReactNode;
 }) {
   const { editor } = useEditorShell();
   const { session } = editor;
@@ -46,13 +56,31 @@ export function SettingsList({
   const kept = presetControls(rows.map(({ control }) => control));
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
   const { onRevert, onSave, revertDisabled, saveDisabled } = list.actions;
-  return (
-    <div className="set" onKeyDown={keepInputKeys}>
+  const isSaved = useRef(false);
+  /* Without the game's own, a mix is worth keeping from two settings on. */
+  const presetRow = (place: 'top' | 'end') =>
+    presets.length || light || (!look && kept.length > 1) ? (
+      <PresetRow
+        key={id}
+        {...{ list: id, place, declared: presets, controls: kept, light, isSaved }}
+        isLook={look !== undefined}
+      />
+    ) : null;
+  const hasActions = rows.length > 0 || light !== undefined;
+  const revert = (
+    <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
+      Revert
+    </PanelButton>
+  );
+  const saveAsDefault = onSave ? (
+    <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
+      Save as default
+    </PanelButton>
+  ) : null;
+  const set = (
+    <div className="set" onKeyDown={listKeys}>
       <ListProblems list={list} />
-      {/* Without the game's own, a mix is worth keeping from two settings on. */}
-      {presets.length || light || (!look && kept.length > 1) ? (
-        <PresetRow key={id} list={id} declared={presets} controls={kept} light={light} isLook={look !== undefined} />
-      ) : null}
+      {presetRow('top')}
       {look?.rows?.(list, compare)}
       <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       {children}
@@ -70,20 +98,31 @@ export function SettingsList({
           ))}
         </ButtonRow>
       ))}
-      {rows.length || light ? (
+      {hasActions || save ? (
         <ButtonRow>
-          <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
-            Revert
-          </PanelButton>
-          <CompareButton compare={compare} />
-          {onSave ? (
-            <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
-              Save as default
-            </PanelButton>
-          ) : null}
+          {hasActions ? revert : null}
+          {look ? <CompareButton compare={compare} /> : null}
+          {save ?? saveAsDefault}
         </ButtonRow>
       ) : null}
     </div>
+  );
+  if (look) return set;
+  return (
+    <>
+      {set}
+      {grid}
+      {hasActions || more ? (
+        <div className="set beyond" onKeyDown={listKeys}>
+          <ButtonRow>
+            {more}
+            {hasActions ? <CompareButton compare={compare} /> : null}
+            {hasActions && save ? saveAsDefault : null}
+          </ButtonRow>
+          {presetRow('end')}
+        </div>
+      ) : null}
+    </>
   );
 }
 

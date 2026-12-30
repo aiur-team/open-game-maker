@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import { GlassPinnedNav } from '../components/glass';
+import { usePinnedScroll } from './pinned-scroll';
 
 const protectedSelector = 'h1, h2, h3, h4, h5, h6, [role="heading"], [aria-label="Back" i], [aria-label^="Back " i]';
 
@@ -43,6 +44,7 @@ function atRest(scrolled: Set<Element>, content: Element, boundary: DOMRect): bo
 
 export function StudioScrollEdge() {
   const ref = useRef<HTMLElement>(null);
+  usePinnedScroll();
 
   useLayoutEffect(() => {
     const edge = ref.current;

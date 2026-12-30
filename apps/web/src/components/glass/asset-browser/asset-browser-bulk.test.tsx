@@ -108,6 +108,27 @@ it('turns every corner button into a checkbox, and leaves the pictures as they w
   expect(screen.queryByRole('checkbox', { name: /^Select/ })).toBeNull();
 });
 
+it('keeps the given thumb in a checkbox until it is checked, and says it in the name', () => {
+  const vote = 'avoid';
+  const { unmount } = show({}, vote);
+  const badge = (element: HTMLElement) => [element.dataset.vote, element.querySelector('svg')?.innerHTML];
+  const rated = badge(button('Rate Knight, thumbs down'));
+  expect(rated).toEqual(['avoid', expect.stringMatching(/./)]);
+  fireEvent.click(button('Select several'));
+  for (const name of ['Select Knight, thumbs down', 'Select Rain, thumbs down'])
+    expect(badge(screen.getByRole('checkbox', { name }))).toEqual(rated);
+  // Part of Trees is selected: its own state comes before the thumb.
+  expect(screen.getByRole('checkbox', { name: 'Select all of Trees, thumbs down' }).dataset.vote).toBeUndefined();
+  unmount();
+
+  show({ selected: [knight] }, vote);
+  fireEvent.click(button('Select several'));
+  const checked = screen.getByRole('checkbox', { name: 'Select Knight, thumbs down' });
+  expect(checked).toBeChecked();
+  expect(checked.dataset.vote).toBeUndefined();
+  expect(badge(checked)[1]).not.toBe(rated[1]);
+});
+
 it('marks only what opens as a stack', () => {
   const { container } = show();
   const stacks = [...container.querySelectorAll('[data-opens]')];

@@ -8,7 +8,6 @@
   content: none;
 }
 .account-screen .ogm-glass-button.ogm-size-sm {
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
   font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
@@ -25,7 +24,7 @@
   flex-direction: column;
   gap: 20px;
   /* Fills the screen below the header so Sign out sits at the bottom, as on the board. */
-  min-height: calc(100svh - var(--safe-t, 0px) - 80px - max(14px, var(--safe-b, 0px)));
+  min-height: calc(100svh - var(--settings-body-top) - max(14px, var(--safe-b, 0px)));
 }
 /* The board's body inset is 14px at the bottom; the page's own bottom padding matches, so Account does not scroll. */
 .settings-glass:has(.account-body) {

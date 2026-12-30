@@ -136,6 +136,8 @@ export type AssetBrowserView = {
 export type AssetBrowserFacet = {
   label: string;
   icon?: 'camera' | 'view';
+  /** An outer level's own facet: a phone lists it in the filter sheet, and a wide rail keeps showing it. */
+  outer?: boolean;
   options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
 };
 

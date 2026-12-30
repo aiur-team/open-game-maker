@@ -73,13 +73,18 @@ function answered(message: string, attempt: Attempt): void {
 }
 
 /** A message whose answer got lost may be stored. Sent again it has the same key, so it stays one message (#3890). */
-export async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {
+export async function postChatText(
+  jobId: string,
+  text: string,
+  attachments?: string[],
+  spoken?: true,
+): Promise<StreamedChatMessage> {
   const message = JSON.stringify([jobId, text, attachments]);
   const attempt = attemptFor(message);
   const sent = await api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
     method: 'POST',
     headers: { 'idempotency-key': attempt.key },
-    json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
+    json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}), ...(spoken ? { spoken } : {}) },
   });
   answered(message, attempt);
   return sent;

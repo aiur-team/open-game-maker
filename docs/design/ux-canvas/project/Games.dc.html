@@ -30,6 +30,9 @@ html,body{margin:0;height:100%;background:#0f0e16}
 /* Top bar: the menu's controls, in their own strip so nothing sits on a game's art. */
 .gl .bar{position:absolute;left:0;right:0;top:0;height:var(--bar);padding:10px var(--pad) 0;display:flex;align-items:center;gap:10px;z-index:5}
 .gl .bar .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+/* Kevin, 2026-12-14 (#2974): the blur comes with scrolling, so a list at rest has no band. */
+.gl .bar{border-radius:0;background:none;overflow:visible}
+.gl .bar.pinned-nav::before{display:none}
 .gl .bar .sp{flex:1}
 .gl .bar .orb{width:44px;height:44px}
 
@@ -135,33 +138,42 @@ html,body{margin:0;height:100%;background:#0f0e16}
   .gl .panel .acts{--h:46px;gap:8px}
   .gl .panel .acts .btn{font-size:18px}
 }
+/* Later decisions: games that are coming soon stand last, grey, with a stone tag (#2952, #3743, #3817); covers are never cropped
+   (2026-12-23, #4012); every opened game has the same aqua (#3924). */
+.gl .art.cs>img.bg{filter:grayscale(1)}.gl .art.cs>img.lg{filter:saturate(.5) drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.gl .art.cs>.pill.soon{background:color-mix(in oklab,var(--ink) 82%,var(--dark))}
+.gl .hero{background:#000}.gl .hero>img.bg{object-fit:contain}
+/* living background (creator 2026-12-14, #2949: "more of flowing gradients instead of just black with a few colored circles on top"; approved as it is live, December 22) */
+.gbd{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.gbd span{position:absolute;inset:-25%}
+.gbd span:nth-child(1){background:radial-gradient(closest-side,rgb(214 93 14/.32),rgb(214 93 14/.14) 55%,transparent);transform:translate(-22%,-17%) rotate(-12deg);--to:translate(-14%,-9%) rotate(8deg) scale(1.06)}
+.gbd span:nth-child(2){background:radial-gradient(closest-side,rgb(177 98 134/.3),rgb(177 98 134/.14) 55%,transparent);transform:translate(22%,-12%) rotate(12deg);--to:translate(12%,-3%) rotate(-10deg) scale(.95)}
+.gbd span:nth-child(3){background:radial-gradient(closest-side,rgb(69 133 136/.34),rgb(69 133 136/.15) 55%,transparent);transform:translate(0,21%) rotate(-8deg);--to:translate(9%,11%) rotate(14deg) scale(1.05)}
+@media (prefers-reduced-motion:no-preference){.gbd span{animation:gbd 90s ease-in-out infinite alternate}}
+@keyframes gbd{to{transform:var(--to)}}
 </style>
 </helmet>
 <div class="g gl rim" id="root">
-<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="gbd" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="bar pinned-nav">
 <a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
 <div class="sp"></div>
-<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+<a class="orb edge" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
 </div>
 <div class="list" id="list"><div class="unit"><button class="art" type="button" aria-label="Blobs VS Blocks">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
-  </button></div><div class="unit"><button class="art" type="button" aria-label="Dusk Helm">
+  </button></div><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art cs" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button></div><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
-  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div></div>
+  <span class="pill soon">Coming soon</span></button></div></div>
 <div class="grid" id="grid"><button class="art" type="button" aria-label="Blobs VS Blocks">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
-  </button><button class="art" type="button" aria-label="Dusk Helm">
+  </button><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button><button class="art cs" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button><button class="art" type="button" aria-label="Restorebound">
-  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div>
+  <span class="pill soon">Coming soon</span></button></div>
 <a class="orb new fab" href="NgGenre.dc.html" aria-label="New game"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"></path></svg></a>
 <div class="stage" id="stage"><div class="rail" id="rail"></div><div class="panel" id="panel"></div></div>
 </div>

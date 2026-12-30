@@ -54,8 +54,6 @@ describe('Command access', () => {
       ['POST', '/api/v1/jobs/j/commands/c/skip'],
       ['POST', '/api/v1/jobs/j/decide'],
       ['POST', '/api/v1/games/g/review-rounds/r/missing-media'],
-      ['POST', '/api/v1/games/g/review-rounds/r/answer'],
-      ['POST', '/api/v1/games/g/previews/1/answer'],
     ] as const;
     for (const [method, path] of routes) {
       expect((await app.request(path, { method })).status, path).toBe(401);

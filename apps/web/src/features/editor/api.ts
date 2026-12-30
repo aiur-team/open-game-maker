@@ -196,7 +196,7 @@ export function createEditorScene(
 export function saveEditorScene(
   gameId: string,
   scene: string,
-  body: { baseRev: number; doc: SceneDoc; label?: string },
+  body: { baseRev: number; doc: SceneDoc; label?: string; replaces?: number },
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
   return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
     method: 'POST',

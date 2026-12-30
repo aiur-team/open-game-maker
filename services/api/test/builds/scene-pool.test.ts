@@ -93,6 +93,34 @@ it('puts only the scenes the game accepted at their current revision into the bu
   expect(scenes).toEqual([{ ...readSceneHead(deps.db, ids.game, 'accepted'), fields }]);
 });
 
+it('keeps an agent’s scene from players until a creator puts it in the pool', async () => {
+  const { deps } = world();
+  const push = (scene: string, baseRev: number, doc: SceneDoc) =>
+    expect(
+      writeScene(deps.db, ids.game, {
+        doc: { ...doc, layers: { ...doc.layers, extra: { kind: 'objects', order: 3 } } },
+        ...{ baseRev, author: 'agent:1300', source: 'cli', label: '', now: new Date() },
+      }),
+    ).toMatchObject({ ok: true, head: { rev: baseRev + 1 } });
+  push('harbour', 0, blankScene(SLUG, 'harbour'));
+  recordSceneCheck(deps.db, ids.game, 'harbour', { rev: 1, fields: {}, refused: null });
+  /* The game accepted the creator's scene as it was before the agent went on. */
+  check(deps, 'crypt', save(deps, 'crypt'));
+  push('crypt', 1, readSceneHead(deps.db, ids.game, 'crypt')!.doc);
+  expect((await publishBuild(deps)).scenes).toBeUndefined();
+});
+
+it('publishes an agent’s scene that a creator put in the pool', async () => {
+  const { deps } = world();
+  writeScene(deps.db, ids.game, {
+    doc: { ...blankScene(SLUG, 'harbour'), bounds: { width: 3, height: 4 } },
+    ...{ baseRev: 0, author: 'agent:1300', source: 'cli', label: '', now: new Date() },
+  });
+  decideScene(deps.db, ids.game, 'harbour', { inPool: true });
+  check(deps, 'harbour', 1);
+  expect((await publishBuild(deps)).ids).toEqual(['harbour']);
+});
+
 it.each([
   ['painted', ['0,0', '1,0', '2,0']],
   ['moved', ['0,1', '1,0']],

@@ -41,6 +41,8 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   margin: 0;
   font-size: calc(26px * var(--ogm-text-scale, 1));
   line-height: 1.1;
+  letter-spacing: 0.005em;
+  text-shadow: none;
 }
 
 .new-game-screen[data-frame='canvas'][data-step='talk']:has(.talk-host) .new-game-body {

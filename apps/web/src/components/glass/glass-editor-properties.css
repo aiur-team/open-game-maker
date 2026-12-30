@@ -41,7 +41,8 @@
 .ev .set .stepper > .ogm-glass-input {
   width: 44px;
   height: 36px;
-  padding: 0 2px;
+  /* A field rounds the middle of its line down, plain words as on V2PlaceEdit round it up. */
+  padding: 0 2px 1px;
   border-color: transparent;
   background: transparent;
   font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);

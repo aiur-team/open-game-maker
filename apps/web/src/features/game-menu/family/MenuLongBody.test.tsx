@@ -102,3 +102,20 @@ it('shows neither on a list that fits, and never on another page', () => {
   open();
   expect(screen.queryByRole('button', { name: 'Show more credits', hidden: true })).toBeNull();
 });
+
+it('marks the head once rows pass under it, and forgets that on another kind of page', () => {
+  const page = (bare: boolean) => (
+    <MenuPanel label="Paused" title="A game" bare={bare}>
+      <p>Levels by Ada Example</p>
+    </MenuPanel>
+  );
+  const { rerender } = render(page(false));
+  const head = () => screen.getByRole('heading', { name: 'A game', hidden: true }).parentElement!;
+  expect(head()).not.toHaveClass('is-scrolled');
+  list.at = 12;
+  fireEvent.scroll(body());
+  expect(head()).toHaveClass('is-scrolled');
+  rerender(page(true));
+  rerender(page(false));
+  expect(head()).not.toHaveClass('is-scrolled');
+});

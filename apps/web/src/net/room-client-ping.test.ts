@@ -24,7 +24,7 @@ const state: RoomState = {
   members: {
     'owner-1': {
       userId: 'owner-1',
-      name: 'Kevin',
+      name: 'Kit',
       role: 'owner',
       playerIndex: 0,
       connected: true,

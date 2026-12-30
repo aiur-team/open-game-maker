@@ -28,12 +28,12 @@ async function fixture(releaseState: 'coming_soon' | 'released') {
   expect(setAllowedRole(deps.db, 'kim@example.com', 'player')).toBe(true);
   const outbox = () =>
     deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-  const owner = await signIn(app, outbox, 'kevin@example.com');
+  const owner = await signIn(app, outbox, 'kit@example.com');
   const player = await signIn(app, outbox, 'kim@example.com');
   const userId = (email: string) => deps.db.select().from(schema.user).where(eq(schema.user.email, email)).get()!.id;
   deps.db
     .update(schema.games)
-    .set({ ownerId: userId('kevin@example.com'), visibility: 'listed', releaseState })
+    .set({ ownerId: userId('kit@example.com'), visibility: 'listed', releaseState })
     .where(eq(schema.games.id, ids.game))
     .run();
   deps.db

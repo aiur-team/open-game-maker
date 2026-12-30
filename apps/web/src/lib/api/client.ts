@@ -21,6 +21,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The details of the answer that refused a request with this code; undefined for any other failure. */
+export function refusal(error: unknown, code: string): Record<string, unknown> | undefined {
+  const body = error instanceof ApiError ? (error.body as { error?: unknown; details?: object } | null) : null;
+  return body?.error === code ? { ...body.details } : undefined;
+}
+
 /** The server of the makers' work didn't answer. Playing goes on without it (#4734). */
 export function studioAway(error: unknown): boolean {
   return (

@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { runningGame } from './parity-app-running-game.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -9,7 +10,7 @@ const created = (day: number) => `2026-11-${day}T12:00:00.000Z`;
 const maker = { ownerId: 'u1', canPlay: true, canEdit: true, canManageAccess: true, canManageRelease: true };
 
 /** The four games of Games.dc.html, GamesOpen.dc.html and GamesLandscape.dc.html, with the boards' words. */
-const GAMES = [
+export const GAMES = [
   {
     ...maker,
     id: 'g_blobs',
@@ -41,8 +42,8 @@ const GAMES = [
     slug: 'goblin-cellar',
     title: 'Goblin Cellar',
     tagline: 'Build a dungeon and escape.',
-    choices: { genre: ['RPG', 'battle'], vibe: ['cozy', 'epic'] },
-    tags: ['solo', 'Toy 3D', 'dungeon'],
+    choices: { genre: ['RPG', 'battle'] },
+    tags: ['solo', 'cozy', 'epic', 'Toy 3D', 'dungeon'],
     stats: { plays: 1400, version: '126.0.0' },
     coverUrl: art('cba57211a7252590dd9c2d98e1da74a3'),
     logoInArt: true,
@@ -61,7 +62,7 @@ const GAMES = [
   },
 ];
 
-const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
+export const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
   head: 'button[aria-label="Menu"]',
   post: {},
   get: {
@@ -91,16 +92,29 @@ const GAS = {
 };
 
 /** The boards have no pointer resting on a control and no focus ring. */
-async function rest(page: Page) {
+export async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
+
+/**
+ * The boards draw the cards flat; with motion on, the app leans each card with the scroll. The background drifts to
+ * random places, and the check ends every animation, so hold it at the first frame a player sees.
+ */
+async function restGames(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await rest(page);
+  await page.evaluate(() => {
+    for (const glow of document.querySelectorAll('.games-backdrop span'))
+      for (const drift of glow.getAnimations()) drift.cancel();
+  });
 }
 
 const gamePage = (title: string): AppFixture => ({
   ...gamesList,
   async arrive(page) {
     await page.getByRole('region', { name: `${title} spotlight` }).waitFor(timeout);
-    await rest(page);
+    await restGames(page);
   },
 });
 
@@ -131,7 +145,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     ...gamesList,
     async arrive(page) {
       await page.getByRole('button', { name: /^Restorebound/u }).waitFor(timeout);
-      await rest(page);
+      await restGames(page);
     },
   },
   'game-page': gamePage('Blobs VS Blocks'),
@@ -171,8 +185,8 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
   },
   'play-menu': {
     head: 'button[aria-label="Menu"]',
-    // The game itself stays loading: the menu over it is the design, and a game's picture is not the app's.
-    frame: '<!doctype html><title>Game</title>',
+    // PauseMenu.dc.html and PauseLandscape.dc.html: the menu over the running game.
+    frame: runningGame('1f72e615416034c1804c3659c388f6d7'),
     post: {
       '/api/v1/games/g_cellar/play': { played: true },
       '/api/v1/games/g_cellar/saves/lease': { token: 1, expiresAt: '2099-01-01T00:00:00.000Z' },
@@ -187,7 +201,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     },
     async arrive(page) {
       await page.locator('button[aria-label="Menu"]').click(timeout);
-      await page.getByRole('dialog', { name: 'Game menu' }).waitFor(timeout);
+      await page.getByRole('dialog', { name: 'Paused' }).waitFor(timeout);
       await rest(page);
     },
   },

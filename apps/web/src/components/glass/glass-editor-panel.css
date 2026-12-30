@@ -28,7 +28,7 @@
 }
 /* The thing whose values these are stays in sight above the drawer (prototypes/ui/editor-properties), and so does room
    to pinch: 80px under the map's own buttons, which end at 194px. The rows scroll instead. */
-.ev[data-size='portrait'] .drawer:has(> .hd) {
+.ev[data-size='portrait'][data-shows='properties'] .drawer {
   max-height: min(506px, calc(100cqh - var(--safe-t) - 274px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* An open tool nav is never under the drawer: the drawer scrolls instead. */
@@ -84,12 +84,12 @@
   white-space: nowrap;
   flex: none;
 }
-/* A sideways phone's panel is the narrowest. Three steps and Search fit side by side there. */
-.ev[data-size='landscape'] .ab-crumbs {
+/* A sideways phone's panel is the narrowest. Three steps, which no board has, and Search fit side by side there. */
+.ev[data-size='landscape'] .ab-crumbs:has(.ab-crumb:nth-of-type(3)) {
   gap: 0;
   padding: 0 2px 0 4px;
 }
-.ev[data-size='landscape'] .ab-crumb {
+.ev[data-size='landscape'] .ab-crumbs:has(.ab-crumb:nth-of-type(3)) .ab-crumb {
   padding: 0 6px;
 }
 .ev .ab-crumb[aria-current='page'] {
@@ -208,12 +208,12 @@
   width: 360px;
 }
 /*
- * A picked thing's settings scroll, so that a row of cards and the start of the next stay in view above them. 276px is
- * that much and the header. On a low screen the settings still get half the panel.
+ * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 377px
+ * is that much and the header. On a low screen the settings still get about half the panel.
  */
 .ev .rp .sect {
   flex: none;
-  max-height: max(var(--panel-height) / 2, var(--panel-height) - 276px);
+  max-height: max(var(--panel-height) * 0.48, var(--panel-height) - 377px);
   border-top: 1px solid var(--rule);
   margin: 4px 0 -12px;
   padding-top: 6px;
@@ -356,6 +356,14 @@
 .ev .tiles + .set {
   padding-top: 10px;
 }
+/* What no board draws ends a list. It is a scroll away, and the drawer is as high as its board without it. */
+.ev .drawer .set.beyond {
+  height: 0;
+  margin-top: 0;
+}
+.ev .drawer .set.beyond > :first-child {
+  margin-top: 8px;
+}
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);
 }
@@ -365,13 +373,21 @@
   max-width: none;
   overflow-wrap: break-word;
 }
+/* A field that is typed in fills what its label leaves (V2SettingsMap). */
+.ev .set .ogm-dev-control-label:has(+ .ogm-glass-input) {
+  flex-shrink: 0;
+}
 .ev .set .ogm-glass-segmented {
   flex: 1 1 auto;
   flex-wrap: wrap;
   border-radius: 22px;
 }
 .ev .set .ogm-glass-segmented > button {
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
   overflow-wrap: normal;
+}
+.ev .set .ogm-glass-segmented > button:not([aria-pressed='true']) {
+  color: var(--muted);
 }
 .ev .set .ogm-slider-field {
   gap: 10px;

@@ -15,7 +15,7 @@ import { pushToast } from '../../lib/notify/slice';
 import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
-import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
+import { ACCESSIBILITY_PAGE, pageTitle, PlayMore, type PlayMorePage } from './PlayMore';
 import { usePausedFrame, usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
@@ -24,12 +24,13 @@ import { loadBindings } from './control-bindings';
 import { GameControlsSheet } from './GameControlsSheet';
 import { storeGamePreference, usePlayerGameOptions } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
+import { useSignInToKeepSaving } from './SignInToKeepSaving';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
-import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+import { focusMenuControl, holdMenuKeys, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
 
 type PlatformHudProps = {
@@ -149,6 +150,7 @@ export function PlatformHud({
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const signIn = useSignInToKeepSaving(saves, [resumeRef, moreRef]);
   const saveModel = usePlatformSaves({
     frame,
     gameId,
@@ -166,7 +168,6 @@ export function PlatformHud({
     restartForSave: saveRecovery?.restart,
     toast,
   });
-  const { busy: saveBusy } = saveModel;
   const recovery =
     saves && saveRecovery && saveApi?.recovery
       ? { api: saveApi.recovery, accountLabel: saveRecovery.accountLabel }
@@ -232,7 +233,6 @@ export function PlatformHud({
   }, [runSheet]);
 
   usePausedFrame(frame, paused);
-
   useEffect(() => {
     setCredits(undefined);
     setCreditsFailed(false);
@@ -255,7 +255,7 @@ export function PlatformHud({
   }, [credits, creditsApi, page, gameId, saveContext.buildId]);
 
   const back = () => {
-    if (saveBusy) return;
+    if (saveModel.busy) return;
     setPage(page === 'pause' || page === 'more' || page === 'bug' ? 'pause' : 'more');
   };
   const handleMenuKeyDown = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
@@ -265,12 +265,9 @@ export function PlatformHud({
     if (page !== 'pause') back();
     else if (!resumeAt && !resumeDisabled) onResume();
   };
-  const listenForMoreKeys = (shade: HTMLDivElement | null) => {
-    if (!shade) return;
-    // The game's extras are portaled here from StudioMenu, outside this React subtree.
-    shade.addEventListener('keydown', handleMenuKeyDown);
-    return () => shade.removeEventListener('keydown', handleMenuKeyDown);
-  };
+  // The game's extras are portaled into More from StudioMenu, outside this React subtree.
+  const listenForKeys = (shade: HTMLDivElement | null) =>
+    shade ? holdMenuKeys(shade, page === 'more' ? handleMenuKeyDown : undefined) : undefined;
   const openBug = bug
     ? () => {
         setLog(bug.readLog());
@@ -278,7 +275,6 @@ export function PlatformHud({
         setPage('bug');
       }
     : undefined;
-  const label = paused ? 'Paused' : 'Game menu';
   const pages: PlayMorePage<Page>[] = [
     { page: 'controls', title: 'Controls', icon: 'menuControls', color: 'var(--blue-b)', shown: true },
     ACCESSIBILITY_PAGE,
@@ -298,7 +294,7 @@ export function PlatformHud({
     },
     { page: 'credits', title: 'Credits', icon: 'menuCredits', color: 'var(--yellow-b)', shown: true },
   ];
-  const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
+  const label = pageTitle(pages, page) ?? (paused ? 'Paused' : 'Game menu');
   let body: ReactNode;
   if (page === 'more') body = <PlayMore<Page> onPage={setPage} {...{ pages, playerOnly, onMoreHost }} />;
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
@@ -314,6 +310,7 @@ export function PlatformHud({
 
   return (
     <div className="platform-hud">
+      {signIn.step}
       {runSheet ? (
         <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
           <MenuPanel
@@ -360,7 +357,7 @@ export function PlatformHud({
           recovery={recovery}
           gameTitle={gameTitle}
           detailSlot={detailSlot}
-          busy={saveBusy || checkpointing}
+          busy={saveModel.busy || checkpointing}
           loadDisabled={manualLoadDisabled}
           saveDisabled={saveWritesDisabled || !frame.captureSave}
           manualAutoSave={manualAutoSave}
@@ -390,7 +387,7 @@ export function PlatformHud({
         />
       ) : visible ? (
         <div
-          ref={page === 'more' ? listenForMoreKeys : undefined}
+          ref={listenForKeys}
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
           data-gamepad-escape-target
@@ -399,9 +396,9 @@ export function PlatformHud({
           }}
         >
           <MenuPanel
-            className="platform-pause-dialog"
-            label={page === 'pause' ? label : (title ?? label)}
-            title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
+            className="platform-pause-dialog is-pause"
+            label={label}
+            title={page === 'pause' ? (gameTitle ?? label) : label}
             onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
             moreLabel={page === 'credits' ? 'Show more credits' : undefined}
@@ -410,7 +407,7 @@ export function PlatformHud({
             {page === 'pause' ? (
               <PlayRoot
                 note={votes ? undefined : roomNote(room, gameTitle ?? '')}
-                vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : undefined}
+                vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : signIn.button}
                 countdown={resumeAt ? Math.max(1, secondsLeft) : undefined}
                 settings={settings}
                 onSettings={update}

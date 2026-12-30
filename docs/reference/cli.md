@@ -79,6 +79,31 @@ on where a lost connection stopped it.
 The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
 they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
 
+## Change a game that exists, from outside
+
+```text
+gm game open [<game>] [--dir <folder>]
+gm change submit --title "<what changed>" [--description "<text>"] [--ticket <number>] [--change <number>]
+gm change status [<change>] [--game <game>]
+```
+
+After `gm login`, for whoever may edit the game. No git address or credential is part of it: the source comes over the API,
+and the app makes a pull request of the change, with the same checks as any other.
+
+- `game open` writes the game into a new folder, as a git repository of its own without a remote. Originals whose licence
+  keeps them at the studio are named and missing. A game that shares its repository with others lies in `games/<game>` of
+  that folder; around it are the workspace files and the packages this `gm` carries, so that `pnpm install` works there. They
+  can be another version than the studio's, and are never handed in.
+- `change submit` hands in every file that differs from the opened source, committed or not, except what `.gitignore`
+  leaves out and `node_modules`, `dist`, `.gm`, `.env` and the skills `gm` installs. One change has at most 2,000 files and
+  about 36 MB. Without `--ticket` it gets a ticket of its own. Run again in the same folder it replaces its change while that
+  is open; `--change` names one from another folder. If the app refuses it, the command prints the reasons and exits with 1.
+- When main moved, `submit` names the files that changed there and exits with 1. `gm game open` in the folder then commits
+  your work there and merges main into it. It exits with 1 where both sides changed a file; put the two versions together,
+  `git add` the file and submit.
+- `change status` exits with 0 when all checks passed or it was merged, 1 when a check failed or main moved, 3 while checks
+  run and 4 when it was closed. It is not merged by `gm`.
+
 ## Initialize an instance repository
 
 ```text
@@ -410,6 +435,8 @@ Signed in with `gm login`, and without a studio's internal token, `gm publish` b
 the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
 
 1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+   In a folder of `gm game open` it names the commit on `main` that the source came from, so your change has to be merged
+   first, and `gm game open` run again.
 2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
    of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
    times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
@@ -1112,7 +1139,8 @@ Gameplay, rules, feel and controls choices require `--play-link` with an HTTPS p
 `gm chat post` copies media into `.gm/outbox/media/` and prints the chat message id. `gm command request` requires
 an image, audio, or video attachment for each option, then prints
 the Command id and the `decision.requested` `emit_event` call the agent must make. `gm command wait` prints
-the selected option id, exits 3 on timeout, and exits 4 when the Command becomes moot.
+the selected option id (or, when the creator picked none, a sentence saying so with their reasons), then any words of the creator's review, exits 3 on timeout, and exits 4 when the Command becomes moot.
+It exits 1 with the app's reason when the app refused the question (for example a gameplay question without a play link), and exits 1 when a question that went through the outbox has no "stored" receipt after 30 seconds (or the timeout, if shorter): then no server reads this workspace's outbox.
 `gm command request` raises every creator Command with `blocking: true`. `gm decide` raises picks non-blocking
 (gm-design-review); pass `--blocking` only when the ticket cannot proceed without the answer. Boolean flags also
 accept `--no-<flag>`.
@@ -1512,10 +1540,10 @@ gm assets allow --remove <id...>
 gm assets allow --list [--json]
 ```
 
-Run these from a game workspace. The commands read or update `docs/<slug>/assets.allow.json`, the same versioned list
+Run these from a game workspace. The commands read or update the game's `assets.allow.json`, the same versioned list
 used by the app. Additions must exist in the catalogue. The
 allowlist records permitted choices; `assets.lock.json` separately records assets actually used by the game.
-When the app admits a whole pack, its rules live separately in `docs/<slug>/assets.pack-rules.json` and `--list` shows
+When the app admits a whole pack, its rules live separately in `assets.pack-rules.json` beside it and `--list` shows
 a `pack:` entry. Removing one of its assets records an `excluded:`
 exception; adding that asset again clears the exception. `assets search --allowed` respects both.
 Because those choices were explicitly approved, `--allowed` searches them even when they sit outside the game's initial
@@ -1528,7 +1556,7 @@ gm assets scope [--game <slug>] [--json]
 gm assets scope <include|exclude|drop> <artist|style|pack|subpack> <id...> [--game <slug>]
 ```
 
-A game's asset scope, `docs/<slug>/assets.scope.json` (the app's asset scope screen edits the same file), names the
+A game's asset scope, `assets.scope.json` in its folder (the app's asset scope screen edits the same file), names the
 artists, style sets, packs and sub-packs it draws from. A pack is in scope when it is included by id, has an included
 sub-pack (then only that sub-pack), or matches every non-empty one of the included artists and styles; with nothing
 included every pack is. Excludes always win. A pack's artist, styles and sub-packs come from `catalog.json`

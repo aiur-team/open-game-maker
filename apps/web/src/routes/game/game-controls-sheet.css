@@ -8,6 +8,20 @@
   pointer-events: auto;
 }
 
+/* On its own page a .g board paints the night behind it; over a running game the game shows, as on the artboard. */
+.g.game-controls-frame {
+  background: none;
+}
+
+/* A .g board gives every button the page's font and ink, but the choices keep the board's own (glass.css, .seg button). */
+.game-controls-frame .ogm-glass-segmented > button {
+  font: var(--ogm-component-segment-font);
+}
+
+.game-controls-frame .ogm-glass-segmented > button:not([aria-pressed='true']) {
+  color: var(--ogm-ink-muted);
+}
+
 .game-controls-frame > .ogm-glass-scrim {
   position: absolute;
   z-index: auto;
@@ -22,6 +36,10 @@
   bottom: max(10px, var(--safe-b, 0px));
   left: max(10px, var(--safe-l, 0px));
   overflow: hidden;
+  max-width: 860px;
+  margin-inline: auto;
+  border-radius: var(--ogm-radius-xl);
+  color: var(--ogm-ink-ink);
 }
 
 /* GameControls.dc.html:17-18: .gc-hd and its .h2 title. */

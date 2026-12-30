@@ -1,16 +1,9 @@
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  type PointerEvent,
-  type ReactNode,
-  type RefCallback,
-  type RefObject,
-} from 'react';
+import { useRef, type PointerEvent, type ReactNode, type RefCallback } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { ThingHead } from '../properties/ThingHead';
 import { useEditorShell, type EditorCrumb } from './context';
+import { Crumbs } from './Crumbs';
 import { EditorIcon } from './icons';
 
 type PanelNavProps = {
@@ -164,30 +157,17 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
   );
 }
 
-/**
- * A path too long for its row shows its end, where the creator is, as the asset browser's does (#3880). The row also
- * narrows when a card in hand adds a button beside it.
- */
-function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
-  useLayoutEffect(() => {
-    const element = row.current;
-    if (!element) return;
-    const show = () => {
-      element.scrollLeft = element.scrollWidth;
-    };
-    show();
-    if (typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(show);
-    resize.observe(element);
-    return () => resize.disconnect();
-  }, [row, path]);
-}
-
 /** Where a thing's properties have the panel, its name does too. */
 function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
-  const { thing } = useEditorShell();
+  const { category, open, thing } = useEditorShell();
   return bare && thing ? (
-    <ThingHead key={thing.id} thing={thing} close="Collapse the panel" onClose={header.onCollapse} />
+    <ThingHead
+      key={thing.id}
+      thing={thing}
+      from={category && { label: category.label, open: () => open(category.id) }}
+      close="Collapse the panel"
+      onClose={header.onCollapse}
+    />
   ) : (
     <Header {...header} />
   );
@@ -195,31 +175,13 @@ function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boole
 
 function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | 'toolsRef'> & { onCollapse(): void }) {
   const { category, open, openSettings, settings, size } = useEditorShell();
-  const path = useRef<HTMLElement>(null);
-  useShownEnd(path, [category?.label, ...trail.map(({ label }) => label)].join('/'));
   if (!category) return null;
   /* From an open scene's settings the category is one step up, at its own settings. */
   const up = () => (settings === 'scene' ? openSettings('category') : open(category.id));
   const crumbs: readonly EditorCrumb[] = [{ label: category.label, open: up }, ...trail];
   return (
     <div className="ab-navrow">
-      <nav ref={path} className="ab-crumbs" aria-label="Breadcrumbs">
-        {crumbs.map((crumb, index) => {
-          const here = index === crumbs.length - 1;
-          return (
-            <Fragment key={`${index}-${crumb.label}`}>
-              {index > 0 ? <EditorIcon className="sep" name="crumb" size={14} stroke={2.4} /> : null}
-              <GlassBoardButton
-                className="ab-crumb"
-                aria-current={here ? 'page' : undefined}
-                onClick={here ? undefined : () => crumb.open?.()}
-              >
-                {crumb.label}
-              </GlassBoardButton>
-            </Fragment>
-          );
-        })}
-      </nav>
+      <Crumbs crumbs={crumbs} />
       <div className="ab-tools">
         <span className="host" ref={toolsRef} />
         <GlassBoardButton

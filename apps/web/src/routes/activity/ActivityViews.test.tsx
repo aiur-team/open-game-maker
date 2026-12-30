@@ -66,7 +66,9 @@ it.each<[status: string, shown: string, more: Partial<ActivityEntry>]>([
     rerender(views(board, board));
     const card = screen.getByRole('button', { name: board ? `Forest road, ${status}, ${shown}` : /Forest road/ });
     expect(card).not.toHaveClass('ogm-work-card-compact');
-    expect(within(card).getByText(status).parentElement).toHaveClass('ogm-work-card-status-line');
+    // ActivityBoard.dc.html: a card has no label where its column already names the state.
+    if (board && ['Working', 'Waiting on you'].includes(status)) expect(card).not.toHaveTextContent(status);
+    else expect(within(card).getByText(status).parentElement).toHaveClass('ogm-work-card-status-line');
     expect(card.querySelector('.ogm-work-card-percent')).toHaveTextContent(shown);
     expect(bar(card)).toBe(String(more.percent ?? 0));
   }
@@ -75,6 +77,30 @@ it.each<[status: string, shown: string, more: Partial<ActivityEntry>]>([
   const row = screen.getByRole('row', { name: /Forest road/ });
   expect(within(row).getByText(shown)).toHaveClass('activity-number');
   expect(bar(row)).toBe(String(more.percent ?? 0));
+});
+
+/* Activity.dc.html line 334: a finished task has the card of the others; one that was never done has no bar. */
+it('gives closed tasks the same card in the list', () => {
+  render(
+    <ActivityWorkViews
+      title="Game"
+      board={false}
+      desktop={false}
+      entries={[
+        entry('9', 'Roadside camp', { bucket: 'closed', status: 'Done', percent: 100 }),
+        entry('10', 'Old mill', { bucket: 'closed', status: 'Cancelled' }),
+      ]}
+    />,
+  );
+  const card = (name: RegExp) => screen.getByRole('button', { name });
+  expect(card(/Roadside camp/).querySelector('.ogm-work-card-percent')).toHaveTextContent('100%');
+  expect(card(/Roadside camp/).querySelector('.ogm-progress-done')).toHaveAttribute('aria-valuenow', '100');
+  expect(card(/Old mill/).querySelector('.ogm-glass-progress')).toBeNull();
+  for (const [name, status] of [
+    [/Roadside camp/, 'Done'],
+    [/Old mill/, 'Cancelled'],
+  ] as const)
+    expect(within(card(name)).getByText(status).parentElement).toHaveClass('ogm-work-card-status-line');
 });
 
 /* The gradient a ticket has had since Activity.dc.html line 320: a new look must not reshuffle them. */

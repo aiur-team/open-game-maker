@@ -1,6 +1,8 @@
 import type React from 'react';
 import { matchPath } from 'react-router';
 
+type ScreenChild = { path: string; element: React.ReactNode; children?: ScreenChild[] };
+
 export type ScreenRoute = {
   path: string;
   element: React.ReactNode;
@@ -8,7 +10,7 @@ export type ScreenRoute = {
   auth: 'none' | 'required';
   /** Shown while the app finds out who is signed in; on the title, also while an optional session is read. */
   loading?: React.ReactNode;
-  children?: { path: string; element: React.ReactNode }[];
+  children?: ScreenChild[];
 };
 
 /** The chat bar stays off a game, playing or in its editor, settings, and the New Game steps Logo and Talk it through. */

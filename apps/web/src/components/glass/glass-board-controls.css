@@ -1,8 +1,9 @@
 /*
  * Claude Design board controls (docs/design/ux-canvas/project/glass.css:4-21, 45-49, 66-77, 115-118, 234-242), copied
- * for screens ported 1:1 from a board. A board root carries class "g" ("g rim" for the prod rim); GlassBoardButton and
- * GlassBoardInput render the board's .btn and .input inside it. The board's values are the app's glass tokens, so
- * Sunrise and Prism swap them like every other glass surface.
+ * for screens ported 1:1 from a board. A board root carries class "g rim" for the prod rim, or "g plain-edge" for a
+ * board without class "rim" (glass.css:45-46, 71, 77); GlassBoardButton and GlassBoardInput render the board's .btn and
+ * .input inside it. The board's values are the app's glass tokens, so Sunrise and Prism swap them like every other glass
+ * surface.
  */
 
 .g {
@@ -32,8 +33,12 @@
 }
 
 .g.rim {
-  --rim-grad: var(--board-rim);
+  --rim-grad: var(--ogm-component-rim);
   --gloss: var(--ogm-glass-gloss);
+}
+
+.g.plain-edge {
+  --rim-grad: var(--exg-pane-edge);
 }
 
 .g * {
@@ -97,6 +102,10 @@
   inset: -1px;
 }
 
+.g.plain-edge .btn:not(.ghost)::after {
+  content: none;
+}
+
 .g .pane.strong {
   background: var(--glass-fill-strong);
 }
@@ -136,6 +145,14 @@
   box-shadow:
     var(--btn-action-highlight),
     0 12px 30px -10px var(--c);
+}
+
+.g.plain-edge .btn:not(.ghost) {
+  border-color: var(--ogm-component-button-edge);
+}
+
+.g.plain-edge .btn.go {
+  border-color: var(--ogm-component-action-edge);
 }
 
 .g .btn:disabled {

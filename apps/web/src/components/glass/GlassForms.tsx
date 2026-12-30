@@ -32,6 +32,7 @@ export function GlassSegmented({
   appearance = 'default',
   spatialFocus,
   variant,
+  material,
   className,
 }: {
   label: string;
@@ -45,6 +46,8 @@ export function GlassSegmented({
   appearance?: 'default' | 'glossy' | 'icons' | 'touch-icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
+  /** The UX canvas's plain `.seg`: a 1 px edge in place of the glass rim. Dark theme only. */
+  material?: 'canvas';
   className?: string;
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
@@ -56,6 +59,7 @@ export function GlassSegmented({
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
         rim === 'glass' && 'ogm-segment-glass-rim',
+        material === 'canvas' && 'ogm-segment-canvas',
         className,
       ]
         .filter(Boolean)
@@ -96,7 +100,10 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   max?: number;
   displayValue?: ReactNode;
   changed?: boolean;
-  reset?: { label: string; onReset(): void };
+  /** By `value`, a changed value is itself the way back, with no button beside the track. */
+  reset?: { label: string; onReset(): void; disabled?: boolean; by?: 'value' };
+  /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
+  material?: 'canvas';
 };
 export function GlassSlider({
   value,
@@ -107,6 +114,7 @@ export function GlassSlider({
   displayValue,
   changed,
   reset,
+  material,
   ...props
 }: SliderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -130,26 +138,42 @@ export function GlassSlider({
       min={low}
       max={high}
       value={current}
-      className={['ogm-glass-slider', className].filter(Boolean).join(' ')}
+      className={['ogm-glass-slider', material === 'canvas' && 'ogm-slider-canvas', className]
+        .filter(Boolean)
+        .join(' ')}
       data-changed={changed || undefined}
       style={{ ...style, '--ogm-slider-fill': fill } as CSSProperties}
     />
   );
   if (displayValue == null && changed === undefined && !reset) return input;
+  const back = changed &&
+    reset && {
+      ...{ label: reset.label, disabled: props.disabled || props.readOnly || reset.disabled },
+      onReset() {
+        reset.onReset();
+        inputRef.current?.focus();
+      },
+    };
+  const byValue = back && reset.by === 'value' && displayValue != null;
   return (
-    <span className="ogm-slider-field" data-changed={changed || undefined}>
+    <span
+      className="ogm-slider-field"
+      data-changed={changed || undefined}
+      style={{ '--ogm-slider-fill': fill } as CSSProperties}
+    >
       {input}
-      {displayValue == null ? null : <output>{displayValue}</output>}
-      {changed && reset && (
-        <GlassControlReset
-          label={reset.label}
-          onReset={() => {
-            reset.onReset();
-            inputRef.current?.focus();
-          }}
-          disabled={props.disabled || props.readOnly}
-        />
+      {displayValue == null ? null : (
+        <output>
+          {byValue ? (
+            <button type="button" aria-label={back.label} disabled={back.disabled} onClick={back.onReset}>
+              {displayValue}
+            </button>
+          ) : (
+            displayValue
+          )}
+        </output>
       )}
+      {back && !byValue ? <GlassControlReset {...back} /> : null}
     </span>
   );
 }
@@ -284,6 +308,22 @@ export function GlassSelect({ avatar, className, children, appearance, image, ..
         </span>
       )}
       <select {...props}>{children}</select>
+      {avatar && (
+        <svg
+          className="ogm-glass-select-arrow"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      )}
     </span>
   );
 }

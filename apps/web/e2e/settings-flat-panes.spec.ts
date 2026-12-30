@@ -48,7 +48,7 @@ test('every Settings row shares one flat fill', async ({ page }, testInfo) => {
     await page.goto('/settings');
     /* Role, View as and Sign out live on Account (#3041); Settings keeps the account row that opens it. */
     await expect(page.getByRole('link', { name: /Kim/ })).toBeVisible();
-    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen', 'Buttons'])
+    for (const row of ['Resources', 'Devices', 'Light mode', 'On-screen controls', 'Touch buttons'])
       await expect(page.locator('.settings-glass .settings-row', { hasText: row }).first()).toBeVisible();
     /* Kevin approved the hierarchy board 12-18: Activity is in the menu orb, Game files moved to Devices. */
     for (const row of ['Activity', 'Game files'])
@@ -141,8 +141,14 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
         expect(await page.evaluate(() => document.documentElement.scrollHeight), path).toBeLessThanOrEqual(size.height);
       const back = (await header.getByRole('button', { name: 'Back' }).boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
-      expect(back.x).toBeLessThanOrEqual(16);
-      expect(size.width - (menuBox.x + menuBox.width)).toBeLessThanOrEqual(16);
+      /* The boards' `.top`: Back 16 px and Menu 14 px in, both 14 px down; 40 and 24 px on the wide boards. */
+      const wide = size.width >= 1280;
+      if (path !== '/settings/energy') {
+        expect([back.x, back.y, back.width]).toEqual(wide ? [40, 24, 40] : [16, 14, 40]);
+        expect([size.width - menuBox.x - menuBox.width, menuBox.y, menuBox.width]).toEqual(
+          wide ? [40, 24, 44] : [14, 14, 44],
+        );
+      }
       expect(Math.abs(back.y + back.height / 2 - (menuBox.y + menuBox.height / 2))).toBeLessThanOrEqual(2);
       const ground = await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement);

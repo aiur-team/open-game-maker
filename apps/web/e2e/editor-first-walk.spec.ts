@@ -87,8 +87,16 @@ for (const turned of [false, true])
       await expect(hearts).toBeVisible();
       await expect.poll(async () => (await top()) - (await bar())).toBeGreaterThanOrEqual(0);
       await expect.poll(top).toBe(edited.top);
-      expect(await frame()).toEqual(edited.frame);
+      /* The game shows through the message bar in Edit, and in Play ends above it, so that it covers none of the game's
+         own buttons (#4271). Its top and its sides stay. */
+      const screen = page.viewportSize()!;
+      expect(edited.frame).toEqual({ x: 0, y: 0, ...screen });
+      const played = (await frame())!;
+      expect(played).toEqual({ ...edited.frame, height: played.height });
+      const message = (await page.locator('.edit-workspace > .library-composer').boundingBox())!;
+      expect(played.y + played.height).toBeLessThanOrEqual(message.y);
       await button(page, 'Edit').click();
+      await expect.poll(frame).toEqual(edited.frame);
       await shown();
       await expect.poll(top).toBe(edited.top);
     });

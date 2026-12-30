@@ -84,7 +84,8 @@ export function commandCardAnswer(command: ReviewCommand, draft: ReviewCardDraft
       ? { reReview: draft.again }
       : {}),
   };
-  const optionId = likes[0] ?? command.recommend ?? candidates[0]?.id ?? command.options[0]?.id ?? '';
+  // Without a like nothing was picked, so there is no option to name.
+  const optionId = likes[0];
   const choice =
     commandChoice(command, likes, optionId) ??
     (changes.length ? 'Needs changes' : dislikes.length ? 'Thumbs down' : undefined);

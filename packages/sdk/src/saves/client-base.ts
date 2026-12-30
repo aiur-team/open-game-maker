@@ -15,6 +15,9 @@ import type {
 
 const KEEPALIVE_LIMIT = 60 * 1024;
 
+/** Signed out, the server is asked again on a return to the game or the network, and this often otherwise. */
+const SIGNED_OUT_RETRY_MS = 10 * 60_000;
+
 export abstract class SaveClientBase<S> {
   protected readonly states = new Map<SaveSlotId, SaveState>();
   protected readonly heads = new Map<SaveSlotId, number>();
@@ -47,7 +50,28 @@ export abstract class SaveClientBase<S> {
   protected suspended = false;
   protected lastCreatedAt = 0;
 
-  protected readonly onOnline = () => this.requestDrain();
+  /** When the server last said that nobody is signed in; unset while somebody is. */
+  protected signedOutAt?: number;
+  protected readonly onOnline = () => {
+    if (this.signedOut) void this.lease().catch(() => undefined);
+    else this.requestDrain();
+  };
+
+  /** Nobody is signed in: saves wait on this device until a `lease` succeeds. */
+  get signedOut(): boolean {
+    return this.signedOutAt !== undefined;
+  }
+
+  protected heard(status: number): void {
+    if (status !== 401) return;
+    const news = !this.signedOut;
+    this.signedOutAt = this.now();
+    if (news) this.cloud.options.onSignedOut?.();
+  }
+
+  protected waitsForSignIn(): boolean {
+    return this.signedOutAt !== undefined && this.now() - this.signedOutAt < SIGNED_OUT_RETRY_MS;
+  }
 
   constructor(protected readonly settings: SaveClientOptions) {
     if (settings.mode === 'local') return;
@@ -338,4 +362,5 @@ export abstract class SaveClientBase<S> {
     migrateRecordId?: string,
   ): Promise<PortableSaveRecord>;
   abstract drain(force?: boolean): Promise<void>;
+  abstract lease(takeover?: boolean): Promise<unknown>;
 }

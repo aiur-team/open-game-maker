@@ -36,6 +36,16 @@ default `shots/qa`), so `gm qa look` sees the whole run.
 The Executor runs all of it on a game's newest build with
 `ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>` on the host.
 
+## Your own script with a swapped-in build
+
+The shared helpers block service workers. A script of your own that answers a site's files from a local build with
+Playwright's `route()` can test the old app without saying so (#4837), so it must do both:
+
+1. Open the context with `serviceWorkers: 'block'`. The site's service worker answers from its own copy, past `route()`,
+   from the second page load on.
+2. Before the first check, stop with an error unless the page runs your build: its `script[src]` names must match those
+   in your build's `index.html`.
+
 ## Exit codes
 
 | Exit | Means |

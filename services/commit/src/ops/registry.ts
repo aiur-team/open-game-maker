@@ -15,6 +15,8 @@ import { lockSlotAssets } from './lock-slot-assets.js';
 import { merge } from './merge.js';
 import { release } from './release.js';
 import { restoreGame } from './restore-game.js';
+import { saveEditorFiles } from './save-editor-files.js';
+import { saveVersion } from './save-version.js';
 import { setVisibility } from './set-visibility.js';
 import { submitChange } from './submit-change.js';
 import { updateAssetAllowlist } from './update-asset-allowlist.js';
@@ -26,6 +28,10 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await updateAssetAllowlist(op, context);
       case 'lock_slot_assets':
         return await lockSlotAssets(op, context);
+      case 'save_editor_files':
+        return await saveEditorFiles(op, context);
+      case 'save_version':
+        return await saveVersion(op, context);
       case 'create_game':
         if (op.ownRepository) return await createGameRepository(op, context);
         return op.from ? await forkGame(op, op.from, context) : await createGame(op, context);

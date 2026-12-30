@@ -51,7 +51,7 @@ export function SettingsDevicesRow() {
           </small>
         )}
       </span>
-      <Icon name="caretRight" />
+      <Icon name="forward" />
     </Link>
   );
 }

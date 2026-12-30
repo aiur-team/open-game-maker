@@ -18,6 +18,8 @@ export const authClient = createAuthClient({
   baseURL: apiOrigin || window.location.origin,
   basePath: '/auth',
   fetchOptions: { customFetchImpl: authFetch },
+  // Only this question renews a browser's sign-in, and a long game may never ask it by itself (#4833).
+  sessionOptions: { refetchInterval: 24 * 60 * 60 },
   plugins: [passkeyClient(), magicLinkClient(), emailOTPClient()],
 });
 

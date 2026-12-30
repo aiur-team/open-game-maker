@@ -1,3 +1,5 @@
+@import '../../glass-board-tokens.css';
+
 /*
  * The UX canvas's plain controls, for screens ported from a canvas board (Kevin 12-17: copy the board exactly). Values
  * are the canvas's own (docs/design/ux-canvas/project/glass.css `.btn`, `.btn.warn`, `.btn.ghost`, `.orb`), read from
@@ -14,7 +16,11 @@
   box-shadow: var(--ogm-component-button-shadow);
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  :is(.ogm-glass-button.ogm-button-canvas, .ogm-glass-orb.ogm-orb-canvas)::after {
+  :is(
+    .ogm-glass-button.ogm-button-canvas,
+    .ogm-glass-orb.ogm-orb-canvas,
+    .app-chrome:has(.ogm-nav-canvas) > .studio-menu-control > .studio-menu-button
+  )::after {
   content: none;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
@@ -36,15 +42,18 @@
   box-shadow: none;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass {
+  :is(
+    .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass,
+    .app-chrome:has(.ogm-nav-canvas) > .studio-menu-control > .studio-menu-button
+  ) {
   border: 1px solid var(--orb-edge);
   background: var(--gloss), var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
 }
 
-/* The canvas's `.orb.go`: the action fill with the 1 px action edge and its coloured shadow. */
+/* The canvas's `.orb.go`, `.orb.new` and the like: the action fill with the 1 px action edge and its coloured shadow. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-go {
+  .ogm-glass-orb.ogm-orb-canvas:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger) {
   border: 1px solid var(--ogm-component-action-edge);
   background: var(--gloss), var(--ogm-action-color);
   box-shadow: var(--ogm-component-action-shadow);
@@ -71,4 +80,105 @@
   border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
   background: var(--canvas-row-fill);
   box-shadow: none;
+}
+
+/* The canvas's `.top h1` has no shadow behind its words. */
+.ogm-pinned-nav.ogm-nav-canvas :is(h1, h2, h3) {
+  text-shadow: none;
+}
+
+/* The canvas's list card without the rim (`.ulist`): the row's own hairline on a flat card. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-user-list-canvas {
+  border: 1px solid var(--ogm-component-row-edge);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-user-list-canvas::before {
+  content: none;
+}
+
+/* The canvas's `a.btn`: only its `button` elements inherit the body face. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-button.ogm-button-canvas.ogm-button-label-display {
+  font-family: var(--ogm-font-display);
+  line-height: 1;
+}
+
+/* The canvas's `.gb` (Users, UsersInvite, UserType): a cut edge, light above and below and dark at the sides. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .ogm-glass-pane,
+    .ogm-glass-button.ogm-button-canvas:not(.ogm-tone-glass),
+    .ogm-glass-orb.ogm-orb-canvas:not(.ogm-tone-glass)
+  ).ogm-edge-cut {
+  border: 1px solid;
+  border-color: var(--access-art-42) var(--access-art-47);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .ogm-glass-pane,
+    .ogm-glass-button.ogm-button-canvas.ogm-no-action-glow,
+    .ogm-glass-orb.ogm-orb-canvas.ogm-no-action-glow
+  ).ogm-edge-cut {
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-edge-cut::before {
+  content: none;
+}
+/* The canvas's `.orb.gb` (Access): the cut edge round a darker fill without a gloss. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass.ogm-edge-cut {
+  border-color: var(--access-art-42) var(--access-art-47);
+  background: var(--ogm-glass-card-fill-hi);
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
+
+/* The canvas's plain `.seg`: the rule as its 1 px edge, and its sharp gloss on the chosen one. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas {
+  border-color: var(--ogm-ink-rule);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas::after {
+  content: none;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas
+  > button {
+  color: var(--ogm-ink-muted);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas
+  > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--gloss), var(--ogm-ink-ink);
+}
+
+/* The canvas's `.switch`: its strong card fill and sharp gloss. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-switch.ogm-switch-canvas {
+  --ogm-glass-gloss: var(--gloss);
+  --ogm-component-switch-fill: var(--card-fill-strong);
+}
+
+/* SettingsHierarchy's text-size track (`.ts .trk`): thinner than `.slider`, under a flat white knob whose middle runs
+   from one end of the track to the other. The input is half a knob wider than its track on each side for that, so its
+   neighbours need the board's 12 px gap; the track is painted inside it, with its two round ends. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-slider.ogm-slider-canvas {
+  --ogm-glass-gloss: none;
+  --ogm-component-bar-radius: 0;
+  --ogm-component-slider-height: 24px;
+  --ogm-component-slider-track-height: 6px;
+  --ogm-component-slider-shadow: none;
+  --ogm-component-slider-track: var(--ogm-canvas-slider-track);
+  margin-inline: -12px;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-slider.ogm-slider-canvas:focus-visible {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }

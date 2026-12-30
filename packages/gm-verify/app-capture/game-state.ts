@@ -14,6 +14,8 @@ export class GameState {
 
   /** How long the game takes to answer now: a second for one picture, on a busy host. */
   lag = 0;
+  /** Whether the game has reported a state at all: only then can its state judge presses where rounds are brief. */
+  answered = false;
   /**
    * Each question a game lets time out costs the whole timeout. Two in a row (asked only in play, after the game is ready,
    * so not while it loads) mark it silent: it is not asked until it sends the app anything again.
@@ -39,6 +41,7 @@ export class GameState {
       );
     }
     this.lag = took;
+    if (now) this.answered = true;
     return now;
   }
 

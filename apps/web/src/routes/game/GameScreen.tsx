@@ -1718,7 +1718,7 @@ export function GameScreen({
     captureReplay: captureBugReplay,
     unsentScope: bugScope,
     gameTitle: game.data?.title,
-    version: bugVersion,
+    version: bugVersion && `v${bugVersion}`,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
     errorCount: () => frameFaults.current.count + Number(Boolean(frameState.error)),
     dictationOwner: bugDictationOwner,

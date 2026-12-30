@@ -81,7 +81,7 @@ export function CatalogueTileFrame({
       {opens ? (
         <span className="catalogue-name catalogue-name-opens">
           <span>{title}</span>
-          <CatalogueIcon name="chevronRight" size={12} />
+          <CatalogueIcon name="chevronRight" size={12} asDrawn />
         </span>
       ) : (
         <span className="catalogue-name">{title}</span>
@@ -104,13 +104,14 @@ export function CatalogueWaveform({
   const clipId = useId();
   const waveformPath = useMemo(() => {
     if (!peaks.some((peak) => Number.isFinite(peak) && peak > 0)) return 'M0 25H100';
-    const bars = 50;
+    // Never more bars than there are peaks: repeating some of them would bend the wave.
+    const bars = Math.min(50, peaks.length);
     return Array.from({ length: bars }, (_, index) => {
       const start = Math.floor((index * peaks.length) / bars);
       const end = Math.max(start + 1, Math.floor(((index + 1) * peaks.length) / bars));
       const peak = Math.max(0, ...peaks.slice(start, end).filter(Number.isFinite));
       const height = Math.max(0.7, Math.min(1, peak) * 20);
-      const x = index * 2 + 1;
+      const x = bars > 1 ? 1 + (index * 98) / (bars - 1) : 50;
       return `M${x} ${25 - height}V${25 + height}`;
     }).join(' ');
   }, [peaks]);

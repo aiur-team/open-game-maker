@@ -62,6 +62,8 @@ export class PlayerSaves {
   /** Until a save reaches the cloud again: the notice shows once per stretch of play on another device. */
   private notifiedElsewhere = false;
   private stopWatchingUse?: () => void;
+  /** The server no longer knows the player. Saves wait on this device until `takeOver`. */
+  onSignedOut?: () => void;
   private manifest?: SaveManifest;
   private keepsCopies = false;
   /** Start over from an older imported format: the revision the next save replaces, as a migration. */
@@ -135,6 +137,7 @@ export class PlayerSaves {
           if (!this.notifiedElsewhere) pushToast(SAVE_ELSEWHERE);
           this.notifiedElsewhere = true;
         }),
+        onSignedOut: () => this.onSignedOut?.(),
         onState: (_slot, state) => {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
@@ -164,7 +167,7 @@ export class PlayerSaves {
     await client.start();
   }
 
-  private readonly takeOver = () => {
+  readonly takeOver = () => {
     if (this.closed || this.suspended) return;
     void this.clientPromise?.then((client) => client.lease(true)).catch(() => undefined);
   };
@@ -237,9 +240,10 @@ export class PlayerSaves {
     let result: OptionalCapability<{ slots: SaveSlot[] }>;
     let offline = false;
     try {
+      if ((await this.client()).signedOut) throw new ApiError(401, undefined);
       result = await this.cloudList(query);
     } catch (error) {
-      if (error instanceof ApiError && error.status < 500) throw error;
+      if (error instanceof ApiError && error.status < 500 && error.status !== 401) throw error;
       offline = true;
       result = { available: true, value: { slots: [] } };
     }

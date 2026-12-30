@@ -24,6 +24,7 @@
 .ab-pack:first-child{padding-top:2px}
 /* category cards: the catalogue tile plus a child count */
 .ab-cat .im img.cover{object-fit:cover}
+.ab-line{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
 .ab-cat .kids{left:auto;right:6px;bottom:6px}
 .ab-cwave{position:absolute;left:0;right:0;bottom:0;height:34%;display:block;background:linear-gradient(to top,rgba(15,14,22,.86),rgba(15,14,22,0));padding:4px 6px}
 .ab-cwave svg{width:100%;height:100%;display:block}
@@ -98,7 +99,7 @@
 .ab-navrow{display:flex;align-items:center;gap:6px;padding-right:14px;flex:none}
 .ab-navrow .ab-crumbs{flex:1;min-width:0}
 .ab-tools{display:flex;gap:6px;flex:none}
-.ab-tools .gb{width:38px;height:38px;min-width:38px;padding:0;font-size:13px}
+.ab-tools .gb,.cat:not(.ev) .ab-tools .gb.round{width:38px;height:38px;min-width:38px;padding:0;font-size:13px}
 .ab-tools .gb.txt{width:auto;padding:0 12px}
 .ab-tools .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--blue)}
 .ab-dot{position:absolute;right:6px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
@@ -270,3 +271,23 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-bar .ab-cur.gf{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;border-radius:26px}
 .ab-bar.split .ab-act{width:38px;height:38px}
 .ab-bar.split .fb.ic{width:34px;min-width:34px}
+/* What opens more assets is a small stack of cards with an arrow; the corner button opens its review (creator 2026-12-25,
+   approved 2026-12-26, #4048). Same values as the app's asset-browser-stack.css. */
+.ab-cat,.ab-ahead{--st-e:color-mix(in srgb,var(--ink) 72%,var(--night-2));--st-b:color-mix(in srgb,var(--ink) 42%,var(--night-2))}
+.cat.ab .tile.ab-cat .im,.ab .tile.ab-cat .im{border:2px solid var(--st-e);box-shadow:0 -11px 0 -8px var(--night-2),0 -11px 0 -7px var(--st-e),0 -21px 0 -14px var(--night-2),0 -21px 0 -13px var(--st-b)}
+.ab-ahead .mcv{border:2px solid var(--st-e);box-shadow:0 -11px 0 -8px var(--night-2),0 -11px 0 -7px var(--st-e),0 -21px 0 -14px var(--night-2),0 -21px 0 -13px var(--st-b)}
+.ab-grid:has(.ab-cat){padding-top:8px}
+.ab-cat .nm{display:flex;align-items:center;gap:3px}.ab-cat .nm>span{overflow:hidden;text-overflow:ellipsis}.ab-cat .nm>svg{flex:none}
+.ab-rv:has(>svg):not(.up,.down,.sel,.mixed){color:var(--ink)}
+/* Cards have no grey gradient (creator 2026-12-18, #3385). */
+.cat .mgrp.mcard{background:var(--card-fill)}
+/* New Game (creator 2026-12-22, #3366 round 4): starting picks, Select all over the view, totals at the bottom left */
+.ab-picks{margin:0;color:var(--muted);font:800 11px/1 var(--body);letter-spacing:.06em;text-transform:uppercase}
+.ab-group:first-child .ab-picks{padding-top:2px}
+.ab-picks span{font:700 13px/1 var(--body);font-variant-numeric:tabular-nums}
+.ab-group+.ab-grid{margin-top:14px}
+.ab-vhead{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 0 6px 2px;color:var(--muted);font:700 13px/1.2 var(--body)}
+.ab-vhead>span{flex:1}.ab-vhead>label{color:var(--ink)}.ab-vhead>.ab-rv{margin:0 8px 0 0}
+.ab .ab-totals{position:absolute;left:14px;bottom:calc(12px + var(--ab-foot,0px));display:flex;align-items:center;gap:8px;height:52px;padding:0 12px;border-radius:26px;font:700 16px/1 var(--body)}
+.ab-totals>span{display:flex;align-items:center;gap:8px}
+.ab-totals .u{color:var(--green)}.ab-totals .d{color:var(--red)}
