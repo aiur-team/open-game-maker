@@ -263,6 +263,7 @@ export async function workDetail(
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
+    ...(facts.generation && { generation: String(facts.generation) }),
     title: row?.title ?? `Task #${ticket}`,
     status: DETAIL_STATUS[status] ?? status,
     phase: null,
