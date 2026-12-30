@@ -14,6 +14,10 @@ export const ACCESSIBILITY_PAGE = {
   shown: true,
 } as const;
 
+/** What a page is called; undefined for the menu's root. */
+export const pageTitle = <Page extends string>(pages: readonly PlayMorePage<Page>[], page: Page): string | undefined =>
+  page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
+
 /**
  * More of the play menu (GameMore.dc.html), while the game loads and while it runs. Join and Invite belong to the room;
  * StudioMenu puts them into `onMoreHost`, so a room that is being made stays alive when the menu closes.
