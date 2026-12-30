@@ -85,7 +85,7 @@ export declare class TicketDetailController {
     reconnect(): boolean;
     /** Forget the ticket. Answers that are still on their way change nothing. */
     close(): void;
-    /** Load what came before in one source. Returns true only when the page belongs here and was added. */
+    /** Extend one source. A conflicting overlap leaves its cursor in place, marks a gap and returns false. */
     loadEarlier(source: string): Promise<boolean>;
 }
 export {};

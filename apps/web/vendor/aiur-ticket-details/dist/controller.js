@@ -6,16 +6,30 @@ const sameKey = (a, b) => names.every(name => a[name] === b[name]);
 const text = (value) => typeof value === 'string' && value.trim() !== '';
 const count = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 const failure = (status) => status === 'denied' || status === 'missing' || status === 'stale' ? status : 'unavailable';
-/** A checked copy, or an error for a damaged answer. */
-function copyHistory({ entries, cursor, gap }, scoped = false) {
-    const copied = entries.map(({ id, attempt, atMs, text: said }) => {
+/** Only an exact overlap with the visible window may be omitted. A repeated ID within one answer is ambiguous. */
+function copyHistory({ entries, cursor, gap }, scoped = false, visible) {
+    if (!Array.isArray(entries))
+        throw Error('damaged history');
+    const known = new Map();
+    for (const row of visible ?? [])
+        known.set(row.id, known.has(row.id) ? 'duplicate' : row);
+    const seen = new Set(), copied = [];
+    for (const { id, attempt, atMs, text: said } of entries) {
         if (!text(id) || typeof said !== 'string')
             throw Error('damaged entry');
+        if (seen.has(id))
+            gap = true;
+        seen.add(id);
         // Only an explicit null identifies ticket-wide history. The display fallback cannot establish continuity.
         if (scoped && attempt !== null && !text(attempt))
             gap = true;
-        return { id, attempt: text(attempt) ? attempt : null, atMs: count(atMs) ? atMs : null, text: said };
-    });
+        const row = { id, attempt: text(attempt) ? attempt : null, atMs: count(atMs) ? atMs : null, text: said };
+        const other = known.get(id);
+        if (!other)
+            copied.push(row);
+        else if (other === 'duplicate' || other.attempt !== row.attempt || other.text !== row.text || other.atMs !== row.atMs)
+            gap = true;
+    }
     if (cursor !== null && !text(cursor))
         throw Error('damaged cursor');
     // Anything but a clear "no gap" is a gap.
@@ -77,7 +91,7 @@ export class TicketDetailController {
             return;
         this.#select(null, 'closed');
     }
-    /** Load what came before in one source. Returns true only when the page belongs here and was added. */
+    /** Extend one source. A conflicting overlap leaves its cursor in place, marks a gap and returns false. */
     async loadEarlier(source) {
         const known = this.#history.get(source), key = this.#key;
         if (this.#status !== 'ready' || !key || !known?.cursor || this.#pages.has(source))
@@ -103,13 +117,12 @@ export class TicketDetailController {
             if (page.status === 'read' && sameKey(page.key, key) && page.source === source && page.asked === cursor &&
                 count(page.revision) && page.revision <= revision &&
                 (!historyGrant || (page.historyGrant === historyGrant && page.revision === revision)))
-                next = copyHistory(page, !!historyGrant);
+                next = copyHistory(page, !!historyGrant, known.entries);
         }
         catch { /* A damaged page is a gap. */ }
         const added = !!next && !next.gap && next.cursor !== cursor;
         if (added) {
-            const seen = new Set(known.entries.map(({ id }) => id));
-            const older = next.entries.filter(({ id }) => !seen.has(id)), first = older[0];
+            const older = next.entries, first = older[0];
             const anchor = !first ? known.anchor : historyGrant && !known.gap && first.id.length <= 256
                 ? { id: first.id, attempt: first.attempt } : undefined;
             this.#history.set(source, { entries: [...older, ...known.entries], cursor: next.cursor, gap: known.gap, anchor });
