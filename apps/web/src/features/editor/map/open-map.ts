@@ -13,7 +13,14 @@ import type { MapPack, Point, SceneDrawPiece } from './pack';
 export type View = { scale: number; x: number; y: number };
 /** What is drawn now, back to front, and the piece on top at a point of the map. */
 type Drawn = { pieces: readonly SceneDrawPiece[]; pick(point: Point): TileRef | undefined };
-export type MapOnPage = { canvas: HTMLCanvasElement; pack: MapPack; view: View; fit: string; drawn(): Drawn };
+export type MapOnPage = {
+  canvas: HTMLCanvasElement;
+  pack: MapPack;
+  scene: string;
+  view: View;
+  fit: string;
+  drawn(): Drawn;
+};
 
 type Canvas = ComponentProps<typeof MapCanvas>;
 /** What takes the presses on the map from its own tools. */
@@ -62,16 +69,16 @@ export function useSelectedPieces() {
 export function useMapOnPage(
   canvas: RefObject<HTMLCanvasElement | null>,
   pack: MapPack,
-  { view, fit }: { view: View | undefined; fit: string },
+  { doc: { scene }, view, fit }: { doc: SceneDoc; view: View | undefined; fit: string },
   drawn: Drawn,
 ): void {
   const latest = useRef(drawn);
   latest.current = drawn;
   useEffect(() => {
     if (!canvas.current || !view) return;
-    useOpenMap.setState({ map: { canvas: canvas.current, pack, view, fit, drawn: () => latest.current } });
+    useOpenMap.setState({ map: { canvas: canvas.current, pack, scene, view, fit, drawn: () => latest.current } });
     if (useOpenMap.getState().back?.view === view) useOpenMap.setState({ back: undefined });
-  }, [canvas, pack, view, fit]);
+  }, [canvas, pack, scene, view, fit]);
   useEffect(() => () => useOpenMap.setState({ map: undefined, held: undefined }), []);
 }
 

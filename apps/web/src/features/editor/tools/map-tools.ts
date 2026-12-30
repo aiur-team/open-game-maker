@@ -20,7 +20,8 @@ const TALL: Inset = { top: 92, bottom: 512, left: 32, right: -2, cell };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
 export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, adds?: boolean) => Press): void {
-  const { category, folded, gameId, scene, settings, size, subcategory } = useEditorShell();
+  const { category, folded, gameId, settings, size, subcategory } = useEditorShell();
+  const scene = useOpenMap(({ map }) => map?.scene);
   const latest = useRef(begin);
   latest.current = begin;
   const going = useRef<Drag>(undefined);
@@ -31,10 +32,10 @@ export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, add
   };
   useStopped(going, stop);
   useCrowded(stop);
-  /* A category's settings, and one without a canvas, change the game and not the scene. */
   const isTall = size === 'portrait' && !folded && (settings !== undefined || subcategory?.kind === 'scenes');
-  const latestInset = useRef(INSET[size]);
-  latestInset.current = isTall ? TALL : INSET[size];
+  const tall = useRef(isTall);
+  tall.current = isTall;
+  /* A category's settings, and one without a canvas, change the game and not the scene. */
   const undoes = category?.canvas !== undefined && settings !== 'category';
   useLayoutEffect(() => {
     if (!active) return;
@@ -57,10 +58,12 @@ export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, add
       onCancel: stop,
       onHover: () => {},
     };
-    /* The panel that is open when the scene opens says where it opens. Another panel after that does not move it. */
+    /* The panel that is open when the scene opens says where it opens. Another panel after that does not move it. An
+       empty scene has nothing to hide, and its first piece comes from the low panel of cards. */
     const of = [gameId, scene, size].join();
-    const before = useOpenMap.getState().opening;
-    const opening = before?.of === of ? before : { of, inset: latestInset.current };
+    const { map, opening: before } = useOpenMap.getState();
+    const isHigh = tall.current && map!.drawn().pieces.length > 0;
+    const opening = before?.of === of ? before : { of, inset: isHigh ? TALL : INSET[size] };
     useOpenMap.setState({ opening, tools: { presses, inset: opening.inset, undoes } });
   }, [active, gameId, scene, size, undoes]);
   useLayoutEffect(() => (active ? () => useOpenMap.setState({ tools: undefined }) : undefined), [active]);
