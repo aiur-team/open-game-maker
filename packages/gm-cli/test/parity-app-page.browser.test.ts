@@ -26,3 +26,28 @@ it('shows the named page of a board that draws several side by side', async () =
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it('counts a missing picture of a prototype only on the page that shows it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-parity-page-'));
+  writeFileSync(
+    join(dir, 'index.html'),
+    `<img hidden src="other-page.png"><img src="this-page.png" width="20" height="20">
+     <i style="background:url(css.png)">x</i>`,
+  );
+  const design = await serveDesign(dir);
+  const browser = await launch(true, true);
+  try {
+    const { errors, assetsVerified } = await captureDesign(browser, design.url, 390, 844, undefined, {
+      state: { at: '', steps: [] },
+    });
+    expect(assetsVerified).toBe(false);
+    expect(errors.sort()).toEqual([
+      'design resource returned HTTP 404: /css.png',
+      'design resource returned HTTP 404: /this-page.png',
+    ]);
+  } finally {
+    await browser.close();
+    await design.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
