@@ -142,6 +142,7 @@ async function world(files: Files, copyAllowed: boolean) {
         `${from.owner}/${from.name}@${from.sha} > ${to.owner}/${to.name} actions:${remotes.get(to.name)!.actions}`,
       );
       remotes.get(to.name)!.git.receive(remotes.get(from.name)!.git, from.sha);
+      return { sha: from.sha };
     },
     wait: async () => {},
   };
@@ -262,4 +263,33 @@ describe('forking a game that has a repository of its own', () => {
     });
     expect([...remotes.keys()]).toEqual(['games', 'original']);
   });
+});
+
+it('starts from one commit when the copy may not have the history, and says why each time', async () => {
+  const { context, own, op, sha } = await world(KINDS[0]![1], true);
+  const found = [{ path: 'old.txt', commit: 'a'.repeat(40), sha256: 'b'.repeat(64), what: 'key' as const }];
+  let asked: Parameters<OwnRepositories['copyHistory']>[2] | undefined;
+  own.copyHistory = async (_from, to, alone) => {
+    asked = alone;
+    const files = Object.fromEntries(Object.entries({ 'README.md': 'First', ...KINDS[0]![1] }));
+    const git = remotes.get(to.name)!.git;
+    const before = git.head();
+    const clean = await commitFiles(git, files, alone.message);
+    await git.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
+      ref: 'heads/main',
+      sha: before.sha,
+      force: true,
+    });
+    return { sha: clean, pastLeft: { why: 'found', found } };
+  };
+  const result = await executeOperation(op, context);
+  expect(result).toMatchObject({ ok: true, pastLeft: { why: 'found', found } });
+  expect(asked).toMatchObject({ without: ['saves/slot.json'], identity: { name: 'bot' } });
+  const fork = remotes.get('my-fork')!;
+  expect(fork.git.head()).toMatchObject({
+    parents: [],
+    message: expect.stringContaining(`Forked-From: g_original@${sha}`),
+  });
+  expect(text(fork.git, 'main.lua')).toBe('title = "Original"');
+  expect(await executeOperation(op, context)).toEqual(result);
 });

@@ -8,7 +8,7 @@ import { mergeFiles, type Keep, type MergedFiles } from './merge-files.js';
 import { designOf } from './offer-contents.js';
 import type { ExtractCommitOp } from './operation-types.js';
 import { refused } from '../result.js';
-import { findCommit } from './stored-commit.js';
+import { findCommit, offeredHere } from './stored-commit.js';
 
 type CompareOffer = ExtractCommitOp<'compare_offer'>;
 type Change = { gameId: string; repository: GameRepository; request: GitHubRequest };
@@ -101,9 +101,11 @@ export async function compareOffer(op: CompareOffer, context: OperationContext):
     /* It waited in the copy, because everyone can read the original. */
     if (!context.offers) return refused('denylist', 'offers can’t be brought here');
     const copy = await context.repos.resolve(op.copyId);
-    const verdict = await checkOffered(op, context, { copy, original: repository, sha: op.sha });
+    const sha = (await offeredHere((await context.app.forOwner(copy.owner)).request, copy, op.sha)) ?? op.sha;
+    const verdict = await checkOffered(op, context, { copy, original: repository, sha });
     if (!verdict.allowed) return { ok: false, verdict };
-    await context.offers.bring({ ...copy, sha: op.sha }, repository, op.offer, await context.app.identity());
+    const how = { branch: op.offer, identity: await context.app.identity(), expected: op.sha };
+    await context.offers.bring({ ...copy, sha }, repository, how);
   }
   const change = { gameId: op.gameId, repository, request };
   const taken = await mergeTaken(context, change, { sha: op.sha, keep: [] }, op.from);

@@ -33,6 +33,33 @@ export async function findCommit(
   }
 }
 
+/** An offer from a copy without the original's history has another id in each repository. This finds the copy's. */
+const offeredRef = (sha: string) => `ogm/offered/${sha}`;
+
+export async function keepOffered(request: GitHubRequest, { owner, name }: GameRepository, sha: string, here: string) {
+  try {
+    await request('POST /repos/{owner}/{repo}/git/refs', {
+      ...{ owner, repo: name, ref: `refs/${offeredRef(sha)}`, sha: here },
+    });
+  } catch (error) {
+    /* The same offer again. */
+    if (!(error instanceof GitHubRequestError) || error.status !== 422) throw error;
+  }
+}
+
+/** The commit of the copy that is `sha` in the original; undefined when the copy has none. */
+export async function offeredHere(request: GitHubRequest, copy: GameRepository, sha: string) {
+  if (await findCommit(request, copy, sha)) return sha;
+  try {
+    const route = 'GET /repos/{owner}/{repo}/git/ref/{ref}';
+    const at = { owner: copy.owner, repo: copy.name, ref: offeredRef(sha) };
+    return (await request<{ object: { sha: string } }>(route, at)).data.object.sha;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
 /**
  * Only names a commit. Every read still goes to the repository the game is registered at, so an entry can never open
  * another one.

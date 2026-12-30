@@ -155,19 +155,34 @@ async function treeOf(request: GitHubRequest, at: { owner: string; repo: string 
 
 type FirstCommit = { subject: string; tree: string; parents: string[] };
 
-/** The original's release on top of its own history, without what stays with a working copy. */
-async function forkedCommit(run: Run, source: ForkSource, request: GitHubRequest): Promise<FirstCommit> {
+/**
+ * The original's release without what stays with a working copy: on top of its own history, or with nothing before it
+ * when the copy may not have that.
+ */
+async function forkedCommit(run: Run, context: OperationContext, source: ForkSource): Promise<FirstCommit> {
   const { op, own, github } = run;
   const { owner, name } = run.record;
-  const { repository, sha } = source;
+  const { repository } = source;
+  const { request } = await context.app.forOwner(repository.owner);
   const permissions = 'GET /repos/{owner}/{repo}/actions/permissions';
   const { data } = await request<{ enabled: boolean }>(permissions, { owner: repository.owner, repo: repository.name });
   /* An import turns off the workflows that came with the game; they must not run in the copy either. */
   if (!data.enabled)
     await github.request('PUT /repos/{owner}/{repo}/actions/permissions', { owner, repo: name, enabled: false });
-  await own.copyHistory({ owner: repository.owner, name: repository.name, sha }, { owner, name });
-  const commit = await eventually(own, () => readCommit(github.request, { owner, repo: name }, sha));
   const left = source.entries.filter(({ path }) => excludedFromCopy(path));
+  const original = `${op.from!.gameId}@${op.from!.sha}`;
+  /* Offers from a copy without the history start from the commit named here (offer-carrier.ts). */
+  const subject = `fork: ${original}\n\nForked-From: ${original}`;
+  const { sha, pastLeft } = await own.copyHistory(
+    { ...repository, gameId: op.from!.gameId, sha: source.sha },
+    { owner, name },
+    { without: left.map(({ path }) => path), message: subject, identity: await context.app.identity() },
+  );
+  const commit = await eventually(own, () => readCommit(github.request, { owner, repo: name }, sha));
+  if (pastLeft) {
+    await save(run, { pastLeft });
+    return { subject, tree: commit.tree.sha, parents: [] };
+  }
   const tree = left.length
     ? await createTree(
         github.request,
@@ -176,8 +191,7 @@ async function forkedCommit(run: Run, source: ForkSource, request: GitHubRequest
         commit.tree.sha,
       )
     : commit.tree.sha;
-  const original = `${op.from!.gameId}@${op.from!.sha}`;
-  return { subject: `fork: ${original}\n\nForked-From: ${original}`, tree, parents: [sha] };
+  return { subject, tree, parents: [sha] };
 }
 
 async function readCommit(request: GitHubRequest, at: { owner: string; repo: string }, sha: string) {
@@ -260,7 +274,7 @@ export async function createGameRepository(
   if (run.record.sha === undefined) {
     const sha = await commitGame(run, context, remote, async (initial) =>
       source
-        ? await forkedCommit(run, source, (await context.app.forOwner(source.repository.owner)).request)
+        ? await forkedCommit(run, context, source)
         : {
             subject: `chore: add game ${op.slug}`,
             tree: await treeOf(run.github.request, { owner, repo: name }, files),
@@ -272,7 +286,8 @@ export async function createGameRepository(
   }
   for (const label of labels) await ensureLabel(run.github.request, { owner, repo: name }, label);
   await ensureGameLabel(run.github.request, { owner, name, visibility: 'private', path: '', slug: op.slug }, op.slug);
-  return { ok: true, sha: run.record.sha!, repository: { owner, name } };
+  const { pastLeft } = run.record;
+  return { ok: true, sha: run.record.sha!, repository: { owner, name }, ...(pastLeft ? { pastLeft } : {}) };
 }
 
 async function ensureLabel(request: GitHubRequest, at: { owner: string; repo: string }, label: object): Promise<void> {

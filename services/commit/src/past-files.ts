@@ -1,0 +1,189 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+import type { ReviewedFile } from '@ogm/asset-cards/host-grants';
+import { isLibraryVendor } from '@ogm/asset-cards/lookup';
+import { PRIVATE_CATALOGUE_TILE_MARKER, type PastFinding } from '@ogm/contracts';
+
+import { binaryFile } from './boundary/blob-input.js';
+import { personalData } from './boundary/rules/pii.js';
+import { explicitSecret, suspectLines, textFile } from './boundary/rules/secret.js';
+import { git } from './copy-history.js';
+
+/** What an old commit may not hold for a copy to get it: the hashes of files that nobody may pass on, and the names of the game's people. */
+export type NotForCopies = {
+  blocklist: ReadonlySet<string>;
+  names: string[];
+  /** Files whose addresses, names and random strings somebody has looked at. A key or an asset in them still counts. */
+  reviewed: readonly ReviewedFile[];
+};
+
+type PastFile = { path: string; blob: string; commit: string; locks: Set<string> };
+type Entry = { path: string; blob: string };
+type LockedFile = { path?: string; sha256?: string };
+type Locked = LockedFile & {
+  id?: string;
+  source?: string;
+  rights?: { redistribution?: string };
+  files?: LockedFile[];
+};
+
+const LOCKS = ['ogm/assets.lock.json', 'assets.lock.json'];
+const KEY_FILE =
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|p12|pfx|keystore|jks))$/iu;
+/** Lists of hashes, and the packages of ours that a game carries. */
+const HASH_LIST = /(?:^|\/)[^/]*(?:[.-]lock\.(?:json|yaml)|\.lock|assets\.inventory\.json)$|^(?:ogm\/)?vendor\//iu;
+const LICENSE = /(?:^|\/)(?:licen[cs]es?|copying|notice)(?:[./-]|$)/iu;
+
+async function filesAt(directory: string, commit: string): Promise<Entry[]> {
+  const tree = await git(directory, '', ['ls-tree', '-r', '-z', commit]);
+  return tree.split('\0').flatMap((line) => {
+    const [about, path] = line.split('\t');
+    const [, type, blob] = about!.split(' ');
+    return type === 'blob' && path !== undefined ? [{ path, blob: blob! }] : [];
+  });
+}
+
+/** Reads blobs one after the other: all of them together can be gigabytes. */
+async function* contentsOf(directory: string, blobs: string[]): AsyncGenerator<[string, Buffer]> {
+  if (blobs.length === 0) return;
+  const reader = spawn('git', ['cat-file', '--batch', '--buffer'], {
+    cwd: directory,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const ended = new Promise((resolve) => reader.on('close', resolve).on('error', resolve));
+  reader.stdin.on('error', () => {});
+  reader.stdin.end(`${blobs.join('\n')}\n`);
+  let waiting: Buffer[] = [];
+  let size = 0;
+  let next: { blob: string; bytes: number } | undefined;
+  let read = 0;
+  try {
+    for await (const chunk of reader.stdout as AsyncIterable<Buffer>) {
+      waiting.push(chunk);
+      size += chunk.length;
+      if (next && size <= next.bytes) continue;
+      let all = Buffer.concat(waiting);
+      for (;;) {
+        if (!next) {
+          const end = all.indexOf('\n');
+          if (end < 0) break;
+          const [blob, , bytes] = all.toString('utf8', 0, end).split(' ');
+          if (bytes === undefined) throw new Error('git cat-file failed: a file of the history is missing');
+          next = { blob: blob!, bytes: Number(bytes) };
+          all = all.subarray(end + 1);
+        }
+        if (all.length <= next.bytes) break;
+        yield [next.blob, all.subarray(0, next.bytes)];
+        read += 1;
+        all = all.subarray(next.bytes + 1);
+        next = undefined;
+      }
+      waiting = [all];
+      size = all.length;
+    }
+    await ended;
+    if (read !== blobs.length) throw new Error('git cat-file failed: the history was not read to its end');
+  } finally {
+    reader.kill();
+  }
+}
+
+/** Every file version that a commit before `sha` has and `sha` itself does not, whatever its name there. */
+async function pastFiles(directory: string, commits: string[], released: ReadonlySet<string>) {
+  const past = new Map<string, PastFile>();
+  const locks = new Set<string>();
+  for (const commit of commits) {
+    const entries = await filesAt(directory, commit);
+    const lock = LOCKS.map((path) => entries.find((entry) => entry.path === path)?.blob).find(Boolean) ?? '';
+    if (lock) locks.add(lock);
+    for (const { path, blob } of entries) {
+      if (released.has(blob)) continue;
+      const key = `${path}\0${blob}`;
+      const file = past.get(key) ?? { path, blob, commit, locks: new Set<string>() };
+      file.locks.add(lock);
+      past.set(key, file);
+    }
+  }
+  return { past, locks };
+}
+
+/** The hashes that an asset list names, and whether a copy may have the file. */
+function readLock(text: string): Map<string, boolean> {
+  const allowed = new Map<string, boolean>();
+  let assets: Locked[];
+  try {
+    assets = (JSON.parse(text) as { assets: Locked[] }).assets;
+    if (!Array.isArray(assets)) return allowed;
+  } catch {
+    return allowed;
+  }
+  for (const { id = '', source = 'vendored', rights, sha256, files = [] } of assets) {
+    const free = source !== 'library' && rights?.redistribution === 'free' && !isLibraryVendor(id);
+    for (const hash of [sha256, ...files.map((file) => file.sha256)])
+      if (hash) allowed.set(hash, free && allowed.get(hash) !== false);
+  }
+  return allowed;
+}
+
+const normal = (text: string) => text.replace(/\s+/gu, ' ').toLowerCase();
+
+/**
+ * What the commits before `sha` hold that a copy of `sha` may not get. What `sha` itself holds is not in it: it comes
+ * along in any case, and the release was checked. Neither are old packages, file types and licence texts.
+ */
+export async function pastFindings(
+  directory: string,
+  sha: string,
+  { blocklist, names, reviewed }: NotForCopies,
+): Promise<PastFinding[]> {
+  const commits = (await git(directory, '', ['rev-list', '--reverse', sha])).split('\n');
+  const released = new Set((await filesAt(directory, sha)).map(({ blob }) => blob));
+  const { past, locks } = await pastFiles(directory, commits, released);
+  const lists = new Map<string, Map<string, boolean>>();
+  for await (const [blob, bytes] of contentsOf(directory, [...locks])) lists.set(blob, readLock(bytes.toString()));
+
+  const versions = new Map<string, PastFile[]>();
+  for (const file of past.values()) versions.set(file.blob, [...(versions.get(file.blob) ?? []), file]);
+  const found: PastFinding[] = [];
+  /* Strings that are a finding only while the release lacks them. */
+  const gone: { text: string; finding: PastFinding }[] = [];
+  for await (const [blob, bytes] of contentsOf(directory, [...versions.keys()])) {
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    for (const { path, commit, locks: its } of versions.get(blob)!) {
+      const finding = (what: PastFinding['what']) => ({ path, commit, sha256: hash, what });
+      const report = (what: PastFinding['what']) => found.push(finding(what));
+      if (KEY_FILE.test(path)) report('key');
+      if (blocklist.has(hash) || bytes.includes(PRIVATE_CATALOGUE_TILE_MARKER)) report('asset');
+      else if ([...its].some((lock) => lists.get(lock)?.get(hash) === false)) report('asset');
+      if (binaryFile(path, bytes)) continue;
+      const text = bytes.toString();
+      if (explicitSecret(text)) report('key');
+      if (HASH_LIST.test(path)) continue;
+      for (const { what, text: each } of textFile(path) ? suspectLines(text) : [])
+        if (what === 'random' || (what === 'assignment' && !/=["']?</u.test(each)))
+          gone.push({ text: normal(each), finding: finding(what === 'random' ? 'random' : 'key') });
+      if (LICENSE.test(path)) continue;
+      for (const each of personalData(text, names)) gone.push({ text: normal(each), finding: finding('personal') });
+    }
+  }
+  const messages = await git(directory, '', ['log', '-z', '--format=%H %B', sha]);
+  for (const message of messages.split('\0'))
+    if (explicitSecret(message)) found.push({ path: '', commit: message.slice(0, 40), sha256: '', what: 'key' });
+
+  const seen = new Set(reviewed.map(({ path, sha256 }) => `${path}\0${sha256}`));
+  const open = gone.filter(({ finding: f }) => f.what === 'key' || !seen.has(`${f.path}\0${f.sha256}`));
+  const missing = new Set(open.map(({ text }) => text));
+  for await (const [, bytes] of missing.size ? contentsOf(directory, [...released]) : []) {
+    if (bytes.includes(0)) continue;
+    const text = normal(bytes.toString());
+    for (const each of missing) if (text.includes(each)) missing.delete(each);
+  }
+  found.push(...open.filter(({ text }) => missing.has(text)).map(({ finding }) => finding));
+  /* Each version of a file is named once for each kind of thing in it. */
+  return [
+    ...new Map(
+      found.reverse().map((each) => [`${each.what} ${each.path} ${each.sha256 || each.commit}`, each]),
+    ).values(),
+  ].reverse();
+}
