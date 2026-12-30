@@ -9,6 +9,9 @@ export const MID_SIZE = 56;
 export const MID_STICK_CLEARANCE = STICK_TRAVEL + STICK_NUB_SIZE / 2 + 12;
 /* The shell puts its 50px Back and Menu orbs 12px below the safe top. Keep a 12px gap below those. */
 const MID_TOP_CLEARANCE = 74;
+/* A page with a bar over the game (`--game-cover-top`) has one more row under it: the game's hearts and counters,
+   and the editor's Pause and Play settings, which reach 52px down. Keep a small gap below that. */
+const MID_COVER_CLEARANCE = 56;
 
 /**
  * Lays the controls over the whole frame. A shell with a bar over the frame's bottom sets `--ogm-controls-bottom` to the
@@ -124,7 +127,7 @@ export const LANDSCAPE_CSS = `
   max-height: calc(var(--ogm-mid-ceiling) - ${MID_STICK_CLEARANCE}px);
 }
 [data-ogm-mid] {
-  bottom: min(max(calc(50% - ${MID_SIZE / 2}px), calc(var(--ogm-mid-floor) + ${MID_STICK_CLEARANCE}px)), var(--ogm-mid-ceiling));
+  bottom: min(max(calc(50% - ${MID_SIZE / 2}px), calc(var(--ogm-mid-floor) + ${MID_STICK_CLEARANCE}px)), calc(var(--ogm-mid-ceiling) - max(0px, var(--game-cover-top, 0px) - ${MID_TOP_CLEARANCE - MID_COVER_CLEARANCE}px)));
 }
 [data-ogm-mid="left"] { transform: translateX(env(safe-area-inset-left, 0px)); }
 [data-ogm-mid="right"] { transform: translateX(calc(-1 * env(safe-area-inset-right, 0px))); }
