@@ -1,11 +1,11 @@
 import type { HostToGame } from '@ogm/contracts/bridge';
-import type { GameInstance, HeldEnd, HeldMessage, HeldMove, HeldThing } from '@ogm/contracts/game';
+import type { EditorRing, GameInstance, HeldEnd, HeldMessage, HeldMove, HeldThing } from '@ogm/contracts/game';
 
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';
 import { createScreenTracker, projectPoint } from './screen-tracker.js';
 
-type Pointing = Extract<HostToGame, { t: 'editor.project' | 'editor.track' | 'editor.hold' }>;
+type Pointing = Extract<HostToGame, { t: 'editor.project' | 'editor.track' | 'editor.hold' | 'editor.rings' }>;
 
 /** Where the editor may point at the game. */
 export const pointingSupport = <D, S>(instance: GameInstance<D, S>) => ({
@@ -13,15 +13,34 @@ export const pointingSupport = <D, S>(instance: GameInstance<D, S>) => ({
   ...(instance.drawHeld ? { heldDrawing: true } : {}),
 });
 
-/** Answers what the editor asks about points of the frame: the floor there, placed things, and the held thing. */
+/** Answers what the editor asks about points of the frame: the floor there, placed things, their rings, and the held thing. */
 export function createEditorPointing(send: SendEnvelope) {
   const track = createScreenTracker(send);
   const hold = createHeldThings(send);
-  return <D, S>(runtime: RuntimeImpl<D, S>, envelope: Pointing): void => {
+  const answer = <D, S>(runtime: RuntimeImpl<D, S>, envelope: Pointing): void => {
     if (envelope.t === 'editor.track') return track(runtime, envelope.payload.ids);
     if (envelope.t === 'editor.hold') return hold(runtime, envelope.payload, envelope.id);
+    if (envelope.t === 'editor.rings') {
+      const drawn = drawRings(runtime.instance, envelope.payload.rings as EditorRing[]);
+      return void send('editor.ringsDrawn', { drawn }, envelope.id);
+    }
     send('editor.projected', projectPoint(runtime.instance, envelope.payload), envelope.id);
   };
+  /** A run has no rings, not even for the frame until the editor takes them away. */
+  const play = <D, S>({ instance }: RuntimeImpl<D, S>) => void drawRings(instance, []);
+  return { answer, play };
+}
+
+/** Whether the game draws them. One that says no, or fails at it, is left with none: the editor shows its own. */
+function drawRings<D, S>(instance: GameInstance<D, S>, rings: readonly EditorRing[]): boolean {
+  if (!instance.drawRings || !instance.worldToScreen) return false;
+  try {
+    if (instance.drawRings(rings) === true) return true;
+  } catch (error) {
+    console.error(error);
+  }
+  if (rings.length) drawRings(instance, []);
+  return false;
 }
 
 /** The editor repeats a still thing twice a second. This long without a word, it is gone. */

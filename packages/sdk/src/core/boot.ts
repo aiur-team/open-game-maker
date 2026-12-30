@@ -298,6 +298,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const tellPlaying = playingReporter(send);
   const setMode: typeof tools.setMode = (active, mode) => {
     if (mode === 'edit') tellPlaying(active);
+    else pointing.play(active);
     tools.setMode(active, mode);
   };
   const liveEdit = createLiveEditSession({
@@ -688,6 +689,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const restored = arena.apply(active, envelope, roomAttached);
+          if (phase === 'play' && !arena.inputHeld) pointing.play(active);
           liveEdit.syncArenaHold(active);
           if (restored) {
             for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
@@ -725,8 +727,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'editor.project':
         case 'editor.hold':
+        case 'editor.rings':
         case 'editor.track':
-          return pointing(active, envelope);
+          return pointing.answer(active, envelope);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';

@@ -217,8 +217,8 @@ export async function openTools({
   const { shell, unmount } = renderEditor({ categories, size, ...props });
   unmount();
   let arena!: ArenaControls;
-  type Now = { playing?: boolean; run?: number; room?: boolean };
-  function Editor({ playing = false, run = 0, room = false }: Now) {
+  type Now = { playing?: boolean; run?: number; room?: boolean; frame?: GameFrameController };
+  function Editor({ playing = false, run = 0, room = false, frame = controller }: Now) {
     arena = useArena(controller, `game-${run}`, vi.fn(), false, !room);
     return (
       <EditorShell
@@ -233,7 +233,7 @@ export async function openTools({
         session={useStore(sessionStore)}
         sessionStore={sessionStore}
         arena={arena}
-        frame={controller}
+        frame={frame}
         compareRoot={stage}
         onUndo={() => void session().undo()}
         onRedo={() => void session().redo()}
@@ -291,6 +291,8 @@ export async function openTools({
     play: (playing: boolean) => view.rerender(tree({ playing })),
     /** Another run of the game, whose arena is empty. */
     restart: () => act(async () => view.rerender(tree({ run: 1 }))),
+    /** The same game loaded anew: the app has another frame for it. */
+    reload: () => act(async () => view.rerender(tree({ frame: { ...controller } }))),
     joinRoom: () => act(async () => view.rerender(tree({ room: true }))),
   };
 }

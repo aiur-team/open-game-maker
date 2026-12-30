@@ -67,6 +67,7 @@ export {
   type Viewport,
 } from './game-runtime.js';
 export type { HeldAnswer, HeldEnd, HeldMessage, HeldMove, HeldState, HeldThing } from './held.js';
+export type { EditorRing } from './rings.js';
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 export type { TextEntryOptions } from './portable.js';
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
