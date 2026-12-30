@@ -112,6 +112,51 @@
    }
   },
   {
+   "board": "VersionsRelease",
+   "name": "Versions, released",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsReleaseDesktop"
+   }
+  },
+  {
+   "board": "VersionsOld",
+   "name": "Versions, earlier version",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsOldDesktop"
+   }
+  },
+  {
+   "board": "VersionsPublish",
+   "name": "Versions, publish",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsPublishDesktop"
+   }
+  },
+  {
+   "board": "VersionsRollback",
+   "name": "Versions, roll back",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsRollbackDesktop"
+   }
+  },
+  {
+   "board": "VersionsMerge",
+   "name": "Versions, merge",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsMergeDesktop"
+   }
+  },
+  {
    "board": "ProdReleasesGc",
    "name": "Releases (prod still)",
    "group": "Games",
@@ -151,6 +196,15 @@
    "name": "Game assets (allowlist)",
    "group": "Games",
    "route": "/g/:gameId/assets"
+  },
+  {
+   "board": "AssetScopeSheet",
+   "name": "Game assets, scope",
+   "group": "Games",
+   "route": "/g/:gameId/assets",
+   "variants": {
+    "desktop": "AssetScopeSheetDesktop"
+   }
   },
   {
    "board": "AssetScope",
