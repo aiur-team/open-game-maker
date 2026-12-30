@@ -291,7 +291,6 @@ export async function openTools({
     play: (playing: boolean) => view.rerender(tree({ playing })),
     /** Another run of the game, whose arena is empty. */
     restart: () => act(async () => view.rerender(tree({ run: 1 }))),
-    /** The same game loaded anew: the app has another frame for it. */
     reload: () => act(async () => view.rerender(tree({ frame: { ...controller } }))),
     joinRoom: () => act(async () => view.rerender(tree({ room: true }))),
   };
