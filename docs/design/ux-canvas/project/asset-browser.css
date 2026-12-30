@@ -99,7 +99,7 @@
 .ab-navrow{display:flex;align-items:center;gap:6px;padding-right:14px;flex:none}
 .ab-navrow .ab-crumbs{flex:1;min-width:0}
 .ab-tools{display:flex;gap:6px;flex:none}
-.ab-tools .gb,.cat .ab-tools .gb.round{width:38px;height:38px;min-width:38px;padding:0;font-size:13px}
+.ab-tools .gb,.cat:not(.ev) .ab-tools .gb.round{width:38px;height:38px;min-width:38px;padding:0;font-size:13px}
 .ab-tools .gb.txt{width:auto;padding:0 12px}
 .ab-tools .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--blue)}
 .ab-dot{position:absolute;right:6px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
