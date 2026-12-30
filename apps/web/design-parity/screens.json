@@ -9741,8 +9741,7 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ],
-      "known": ["390x844 frame"]
+      ]
     }
   },
   "waiting": {
