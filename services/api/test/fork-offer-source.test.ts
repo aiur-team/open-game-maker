@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { Patch } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
@@ -56,7 +57,7 @@ it('checks and plans the offered build even if the fork receives a later build',
   expect(await taken.json()).toMatchObject({ plan: { sourceHeadRev: 1, sourceBuildId: offeredBuild.id } });
 });
 
-it('captures both source builds when an offered range crosses a build change', async () => {
+it('refuses an offer that crosses a build change before it is sent, because it could not be taken', async () => {
   const context = await offeredWorld();
   const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
   const before = context.deps.db.select().from(schema.builds).where(eq(schema.builds.id, branch.latestBuildId!)).get()!;
@@ -83,31 +84,32 @@ it('captures both source builds when an offered range crosses a build change', a
     },
     after.id,
   );
-  appendTransaction(context.deps.sqlite, {
-    gameId: ids.game,
-    branchId: ids.main,
-    baseRev: 0,
-    leaseToken: 0,
-    actor: ids.user,
-    kind: 'system',
-    label: 'Earlier gravity',
-    baseBuildId: ids.build,
-    commands: [],
-    patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 4 }],
-    inverse: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 9.8 }],
-  });
   const response = await context.offer({ fromRev: 2, toRev: 2 });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: 'offer_merge_unavailable' });
+  expect(context.deps.db.select().from(schema.forkOffers).all()).toEqual([]);
+});
+
+it('refuses to take an offer when the original no longer has what it changes', async () => {
+  const context = await offeredWorld();
+  const branch = resolveBranch(context.deps.sqlite, context.forkId, 'main');
+  const entityId = 'e_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const door = { id: entityId, prefab: 'door', level: 'level_1', origin: 'creator', props: { x: 1 } };
+  const write = (gameId: string, branchId: string, baseRev: number, patches: Patch[]) =>
+    appendTransaction(context.deps.sqlite, {
+      ...{ gameId, branchId, baseRev, leaseToken: 0, actor: forker.userId, kind: 'system', label: 'Door' },
+      baseBuildId: gameId === ids.game ? ids.build : branch.latestBuildId!,
+      ...{ commands: [], patches, inverse: [] },
+    });
+  const add: Patch = { op: 'add', path: ['entities', entityId], value: door };
+  write(context.forkId, branch.id, 1, [add]);
+  write(context.forkId, branch.id, 2, [{ op: 'replace', path: ['entities', entityId, 'props', 'x'], value: 2 }]);
+  write(ids.game, ids.main, 0, [add]);
+  const response = await context.offer({ fromRev: 3, toRev: 3 });
   expect(response.status).toBe(201);
   const offer = (await response.json()) as { id: string };
-  expect(
-    context.deps.db.select().from(schema.forkOffers).where(eq(schema.forkOffers.id, offer.id)).get(),
-  ).toMatchObject({
-    sourceBaseBuildId: before.id,
-    sourceBaseGitSha: before.gitSha,
-    sourceBuildId: after.id,
-    sourceGitSha: after.gitSha,
-  });
-  expect(buildReferences(context.deps, before.id)).toContain('fork offer');
+  write(ids.game, ids.main, 1, [{ op: 'remove', path: ['entities', entityId] }]);
+
   const taken = await context.decide(offer.id, 'take');
   expect(taken.status).toBe(409);
   expect(await taken.json()).toEqual({ error: 'offer_merge_unavailable' });

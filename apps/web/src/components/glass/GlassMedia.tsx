@@ -161,6 +161,8 @@ export function GlassChoice({
 
 type PictureChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label' | 'aria-pressed'> & {
   label: string;
+  /** Drawn on the picture. */
+  letter?: string;
   /** The option's picture or looping clip, drawn above the label. */
   media?: ReactNode;
   /** A short line under the label, such as the builder's pick. */
@@ -172,6 +174,7 @@ type PictureChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'childre
 };
 
 export function GlassPictureChoice({
+  letter,
   label,
   media,
   detail,
@@ -188,9 +191,10 @@ export function GlassPictureChoice({
       {media && (
         <span className="ogm-choice-media" aria-hidden="true">
           {media}
+          {letter && <span className="ogm-choice-letter">{letter}</span>}
         </span>
       )}
-      <span className="ogm-choice-label">{label}</span>
+      {(!media || label !== letter) && <span className="ogm-choice-label">{label}</span>}
       {detail && <span className="ogm-choice-detail">{detail}</span>}
     </>
   );

@@ -415,12 +415,7 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, patchBody);
     const stateOnly =
       body.releaseState !== undefined &&
-      body.title === undefined &&
-      body.logo === undefined &&
-      body.visibility === undefined &&
-      body.demo === undefined &&
-      body.creatorName === undefined &&
-      body.preserveSlug === undefined;
+      Object.keys(body).every((key) => key === 'releaseState' || key === 'preserveVisibility');
     const demoOnly = body.demo !== undefined && Object.keys(body).length === 1;
     const globalAdmin = principal.platformRole === 'admin' || principal.platformRole === 'maintainer';
     const game = demoOnly

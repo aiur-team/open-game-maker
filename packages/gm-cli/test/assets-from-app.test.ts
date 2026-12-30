@@ -199,11 +199,10 @@ describe('gm assets search without a library on this machine', () => {
     const { state, run, cwd } = await machine();
     execFileSync('git', ['init', '-q', cwd]);
     mkdirSync(join(cwd, 'games/star-garden'), { recursive: true });
-    mkdirSync(join(cwd, 'docs/star-garden'), { recursive: true });
     writeFileSync(join(cwd, 'games/star-garden/gm.manifest.json'), '{}');
     const none = { artists: [], packs: [], styles: [], subpacks: [] };
     const scope = { version: 1, include: { ...none, packs: ['tiny-pack'] }, exclude: none };
-    writeFileSync(join(cwd, 'docs/star-garden/assets.scope.json'), JSON.stringify(scope));
+    writeFileSync(join(cwd, 'games/star-garden/assets.scope.json'), JSON.stringify(scope));
     state.answers['GET /api/catalog/packs'] = [
       200,
       { packs: ['tiny-pack', 'big-pack'].map((id) => ({ id, artist: null, styles: [], subpacks: [] })) },

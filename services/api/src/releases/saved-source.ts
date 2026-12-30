@@ -2,13 +2,14 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { mergedVersions } from '../branches/merged-versions.js';
 
 /**
  * Where the next save of a design into the game's files starts from: normally the save before it. A rollback puts the
  * files on main back, so a save from before it is not there any more. Starting from one would be refused, as if somebody
  * else had changed the game; the next save starts from the rollback's own commit.
  */
-export function savedSource(deps: AppDeps, build: { id: string; gameId: string; gitSha: string }) {
+export function savedSource(deps: AppDeps, build: { id: string; gameId: string; branchId: string; gitSha: string }) {
   const rollback = deps.sqlite
     .prepare<[string], { seq: number; sha: string | null; buildId: string }>(
       `SELECT seq, source_sha AS sha, build_id AS buildId FROM releases
@@ -30,7 +31,14 @@ export function savedSource(deps: AppDeps, build: { id: string; gameId: string; 
     const seq = lastRelease.get(build.gameId, sha) ?? null;
     return seq === null || seq > rollback!.seq;
   };
-  return { isThere, after: (sha: string | null | undefined) => (isThere(sha) ? sha : (restored ?? build.gitSha)) };
+  return {
+    isThere,
+    /** What the save of revision `rev` goes on from, and the versions that were merged since the save before it. */
+    after: (prior: { foldSha: string | null; headRev: number } | undefined, rev: number) => ({
+      base: isThere(prior?.foldSha) ? prior.foldSha : (restored ?? build.gitSha),
+      ...mergedVersions(deps.sqlite, build.branchId, prior?.headRev, rev),
+    }),
+  };
 }
 
 /** Notes the commit that has this snapshot's design in the game's files. */

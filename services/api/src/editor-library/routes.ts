@@ -11,10 +11,9 @@ import type { AssetsLock } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
 import { authorizedGame } from '../games/authorize.js';
-import { daemonRowForGame } from '../jobs/daemons.js';
 import { contained, readGameLock } from '../scenery/source.js';
-import { sceneCheckout } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
@@ -39,9 +38,8 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
 
   async function libraryFor(c: Context<ApiBindings>): Promise<Built> {
     const game = authorizedGame(c, 'game.edit');
-    /* A game in a shared repository (Dusk Helm in open-games) has no daemon of its own slug. */
-    const daemon = daemonRowForGame(c.get('deps').db, game.id);
-    if (!assetsRoot || !daemon || game.githubPath == null) throw new HttpError(404, 'editor_library_unavailable');
+    const target = await gameCheckout(c.get('deps'), game);
+    if (!assetsRoot || !target) throw new HttpError(404, 'editor_library_unavailable');
     /* Thumbnails share the projection with the library route. A newly published generation invalidates it. */
     const stamp = await publishedCardStamp(assetsRoot);
     if (stamp === undefined) throw new HttpError(503, 'editor_library_unavailable');
@@ -50,17 +48,15 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     const current = cache.get(key);
     if (current && current.stamp === stamp && now - current.at <= CACHE_MS) return current.entry;
     for (const [old, entry] of cache) if (now - entry.at > CACHE_MS) cache.delete(old);
-    const checkout = daemon.checkoutPath;
-    const gamePath = game.githubPath;
     const next = {
       at: now,
       stamp,
       entry: (async () => {
         let source: LibrarySource;
         try {
-          const { root, lock } = await readGameLock(checkout, gamePath);
+          const { metadata, lock } = await readGameLock(target.checkout, target.path);
           const packs = lock.assets.map((asset) => packOf(asset.id)).filter((pack) => pack !== undefined);
-          source = { set: await readSet(root), packs: [...new Set(packs)].sort() };
+          source = { set: await readSet(metadata), packs: [...new Set(packs)].sort() };
         } catch {
           throw new HttpError(404, 'editor_library_unavailable');
         }
@@ -79,7 +75,7 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
   return new Hono<ApiBindings>()
     .get('/games/:gameId/editor/originals', async (c) => {
       /* The catalogue has no card for a file the game made itself, only for what it was made from (#3831). */
-      const target = sceneCheckout(c.get('deps').db, authorizedGame(c, 'game.edit'));
+      const target = await gameCheckout(c.get('deps'), authorizedGame(c, 'game.edit'));
       let assets: AssetsLock['assets'] = [];
       try {
         if (target) assets = (await readGameLock(target.checkout, target.path)).lock.assets;

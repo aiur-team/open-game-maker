@@ -11,7 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
   AssetAllowlist,
@@ -26,20 +26,16 @@ import {
 } from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { gameMetadataDir, workspaceRoot } from './outbox.js';
 
 export function allowlistPath(cwd: string): string {
   const root = workspaceRoot(cwd);
-  const game = gameDir(cwd, root);
-  if (!existsSync(join(game, 'gm.manifest.json'))) {
+  const folder = gameMetadataDir(cwd, root);
+  if (!existsSync(join(folder, 'gm.manifest.json'))) {
     throw new UsageError('not inside a game workspace', 'run gm from a game folder');
   }
-  const slug = basename(game);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug)) {
-    throw new UsageError('invalid game folder name', 'use a game folder named with its slug');
-  }
-  const file = join(root, 'docs', slug, 'assets.allow.json');
-  for (const path of [join(root, 'docs'), join(root, 'docs', slug), file]) {
+  const file = join(folder, 'assets.allow.json');
+  for (const path of [folder, file]) {
     try {
       if (lstatSync(path).isSymbolicLink()) throw new CommandError(`asset allowlist path is a symbolic link: ${path}`);
     } catch (error) {

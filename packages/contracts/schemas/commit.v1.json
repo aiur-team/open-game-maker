@@ -305,6 +305,10 @@
         },
         "includeScope": {
           "type": "boolean"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -312,6 +316,105 @@
         "gameId",
         "additions",
         "removals"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_editor_files"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+          }
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "files",
+        "removed"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_version"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^branch\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "branch",
+        "from",
+        "design"
       ],
       "additionalProperties": false
     },
@@ -2339,6 +2442,14 @@
               "content"
             ],
             "additionalProperties": false
+          }
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "promotion": {
