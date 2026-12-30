@@ -162,7 +162,6 @@
   display: grid;
   min-width: 0;
   flex: 1;
-  gap: 2px;
 }
 .settings-grow > small {
   overflow-wrap: anywhere;
@@ -176,12 +175,13 @@
   flex: none;
   place-items: center;
   border-radius: var(--ogm-radius-sm);
+  background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+/* A coloured icon has the stronger tile. */
+.settings-icon:is(.settings-icon-resources, .settings-icon-theme, [class*='resource-icon-']) {
   background: color-mix(in srgb, currentcolor 18%, transparent);
 }
-.settings-icon-resources {
-  color: var(--ogm-role-create);
-}
-.settings-icon-theme {
+.settings-icon:is(.settings-icon-resources, .settings-icon-theme) {
   color: var(--ogm-role-create);
 }
 .settings-account {
@@ -196,7 +196,7 @@
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-component-account-avatar-fill);
-  font: var(--ogm-component-choice-badge-font);
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
 }
 .settings-name {
   display: flex;
@@ -309,6 +309,10 @@
 .studio-page-header + .settings-glass-content {
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
   margin-top: 0;
+}
+/* The board's sharp gloss (glass.css `--gloss`), on the avatar here. */
+.settings-account {
+  --ogm-glass-gloss: var(--access-art-1);
 }
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {

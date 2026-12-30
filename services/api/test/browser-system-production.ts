@@ -17,6 +17,12 @@ type Deps = ReturnType<typeof makeDeps>;
 export const openServer = (fetch: Parameters<typeof serve>[0]['fetch'], port = 0) =>
   serve({ fetch, hostname: '127.0.0.1', port, serverOptions: { keepAliveTimeout: 0 } });
 
+export const listening = (server: ReturnType<typeof serve>) =>
+  new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
 export async function closeServer(server: ReturnType<typeof serve> | undefined): Promise<void> {
   if (!server?.listening) return;
   const closed = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));

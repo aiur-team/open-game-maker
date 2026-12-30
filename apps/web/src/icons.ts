@@ -306,6 +306,7 @@ const artwork: Record<string, string> = {
   ),
   /* The boards' Back chevron and critical-path arrow (Activity.dc.html lines 188 and 253). */
   back: mock('<path d="M15 5l-7 7 7 7"/>', 2.2),
+  forward: mock('<path d="M9 5l7 7-7 7"/>', 2.2),
   pathArrow: mock('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4),
   caretLeft: line('<path d="M160 208 80 128l80-80"/>'),
   caretRight: line('<path d="m96 48 80 80-80 80"/>'),
@@ -328,6 +329,11 @@ const artwork: Record<string, string> = {
   plus: line('<path d="M128 48v160M48 128h160"/>'),
   minus: line('<path d="M48 128h160"/>'),
   map: line('<path d="M96 48 32 72v136l64-24 64 24 64-24V48l-64 24Z"/><path d="M96 48v136M160 72v136"/>'),
+  /* SettingsHierarchy.dc.html: the Light mode and Resources rows, with the board's square line ends. */
+  lightMode: newGame(
+    '<g stroke-linecap="butt"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></g>',
+  ),
+  resources: newGame('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
   /* The map maker's lighting tool (#1211): sun, clouds, rain, light, focus and particles. */
   sun: line(
     '<circle cx="128" cy="128" r="44"/><path d="M128 24v20M128 212v20M24 128h20M212 128h20M54 54l14 14M188 188l14 14M54 202l14-14M188 68l14-14"/>',
