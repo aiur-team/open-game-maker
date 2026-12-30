@@ -14,8 +14,8 @@ import {
 } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { SettingsPage } from '../settings/SettingsPage';
 import { importAdminGame, useAdminBudget, useAllowedUsers } from './api';
+import { AdminToolPage } from './AdminToolPage';
 import { AdminError, adminAccountChanged, FreshSignIn, needsFreshSignIn } from './AdminError';
 import type { AdminImportGameInput, AdminImportGameResult, AllowListRole } from './types';
 import './admin-import.css';
@@ -164,7 +164,7 @@ export function AdminImport() {
   if (mutation.isSuccess) {
     const path = gamePath(mutation.data.slug);
     return (
-      <SettingsPage title="Imported" back="/admin" layout="admin-tool">
+      <AdminToolPage title="Imported" back="/admin">
         <ImportResult
           game={mutation.data}
           path={path}
@@ -176,6 +176,7 @@ export function AdminImport() {
         </GlassButton>
         <GlassButton
           block
+          className="admin-import-another"
           tone="ghost"
           rim="tone"
           onClick={() => {
@@ -187,13 +188,13 @@ export function AdminImport() {
         >
           Import another
         </GlassButton>
-      </SettingsPage>
+      </AdminToolPage>
     );
   }
 
   if (!formOpened) {
     return (
-      <SettingsPage title="Import a game" back="/admin" layout="admin-tool">
+      <AdminToolPage title="Import a game" back="/admin">
         {directoryNeedsSignIn ? (
           <FreshSignIn />
         ) : (
@@ -203,12 +204,12 @@ export function AdminImport() {
               : 'Checking sign-in and loading owners…'}
           </p>
         )}
-      </SettingsPage>
+      </AdminToolPage>
     );
   }
 
   return (
-    <SettingsPage title="Import a game" back="/admin" layout="admin-tool">
+    <AdminToolPage title="Import a game" back="/admin">
       <form className="admin-import-form" onSubmit={submit} aria-busy={mutation.isPending}>
         <GlassField id="admin-import-title" label="Title">
           <GlassInput id="admin-import-title" name="title" maxLength={120} required disabled={mutation.isPending} />
@@ -329,7 +330,7 @@ export function AdminImport() {
           {mutation.isPending ? 'Importing…' : 'Import'}
         </GlassButton>
       </form>
-    </SettingsPage>
+    </AdminToolPage>
   );
 }
 

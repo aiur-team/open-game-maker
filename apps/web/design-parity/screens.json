@@ -1712,7 +1712,12 @@
       "fixture": "admin-import",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/admin/AdminImport.tsx", "apps/web/src/routes/admin/admin-import.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminImport.tsx",
+        "apps/web/src/routes/admin/admin-import.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -1773,17 +1778,13 @@
         "import": {
           "design": ".btn.go",
           "live": ".admin-import-submit"
+        },
+        "owner-arrow": {
+          "design": ".ownr > svg",
+          "live": ".ogm-glass-select-arrow"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 menu",
-        "390x844 game-title",
-        "390x844 folder",
-        "390x844 port",
-        "390x844 checkout"
-      ]
+      "known": ["390x844 frame"]
     },
     "admin-mail": {
       "source": "docs/design/ux-canvas/project/AdminMail.dc.html",
@@ -1791,7 +1792,12 @@
       "fixture": "admin-mail",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/admin/AdminMail.tsx", "apps/web/src/routes/admin/admin-mail.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -1839,14 +1845,7 @@
           "live": ".admin-mail-row:nth-child(3)"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 menu",
-        "390x844 filter",
-        "390x844 sign-in-link",
-        "390x844 invited"
-      ]
+      "known": ["390x844 frame", "390x844 sign-in-link", "390x844 invited"]
     },
     "admin-mail-open": {
       "source": "docs/design/ux-canvas/project/AdminMailOpen.dc.html",
@@ -1854,7 +1853,12 @@
       "fixture": "admin-mail-open",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/admin/AdminMail.tsx", "apps/web/src/routes/admin/admin-mail.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -1898,7 +1902,7 @@
           "live": ".settings-glass-content > .ogm-glass-button"
         }
       },
-      "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 mark-opened"]
+      "known": ["390x844 frame", "390x844 mark-opened"]
     },
     "admin-users-landscape": {
       "source": "docs/design/ux-canvas/project/UsersLandscape.dc.html",
@@ -2058,7 +2062,12 @@
           "live": ".settings-glass-content .ogm-tone-ghost"
         }
       },
-      "own": ["apps/web/src/routes/admin/AdminImport.tsx", "apps/web/src/routes/admin/admin-import.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminImport.tsx",
+        "apps/web/src/routes/admin/admin-import.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -2080,7 +2089,7 @@
         "docs/design/ux-canvas/project/AdminImport.dc.html",
         "apps/web/design-parity/fonts/"
       ],
-      "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 open", "390x844 another"]
+      "known": ["390x844 frame", "390x844 open", "390x844 another"]
     },
     "editor-scenes": {
       "source": "docs/design/ux-canvas/project/V2ScenePool.dc.html",
@@ -4545,7 +4554,12 @@
       "fixture": "admin-import",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
-      "own": ["apps/web/src/routes/admin/AdminImport.tsx", "apps/web/src/routes/admin/admin-import.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminImport.tsx",
+        "apps/web/src/routes/admin/admin-import.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -4607,17 +4621,12 @@
         "import": {
           "design": ".btn.go",
           "live": ".admin-import-submit"
+        },
+        "owner-arrow": {
+          "design": ".ownr > svg",
+          "live": ".ogm-glass-select-arrow"
         }
-      },
-      "known": [
-        "1440x900 frame",
-        "1440x900 back",
-        "1440x900 menu",
-        "1440x900 game-title",
-        "1440x900 folder",
-        "1440x900 port",
-        "1440x900 checkout"
-      ]
+      }
     },
     "admin-mail-desktop": {
       "source": "docs/design/ux-canvas/project/AdminMailDesktop.dc.html",
@@ -4625,7 +4634,12 @@
       "fixture": "admin-mail",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
-      "own": ["apps/web/src/routes/admin/AdminMail.tsx", "apps/web/src/routes/admin/admin-mail.css"],
+      "own": [
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/admin/AdminToolPage.tsx",
+        "apps/web/src/routes/admin/admin-tool.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/app/",
@@ -4673,14 +4687,7 @@
           "live": ".admin-mail-row:nth-child(3)"
         }
       },
-      "known": [
-        "1440x900 frame",
-        "1440x900 back",
-        "1440x900 menu",
-        "1440x900 filter",
-        "1440x900 sign-in-link",
-        "1440x900 invited"
-      ]
+      "known": ["1440x900 frame", "1440x900 sign-in-link", "1440x900 invited"]
     },
     "admin-resources-desktop": {
       "source": "docs/design/ux-canvas/project/ResourcesAdminDesktop.dc.html",

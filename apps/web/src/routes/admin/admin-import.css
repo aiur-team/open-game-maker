@@ -1,7 +1,14 @@
 .admin-import-form {
+  --ogm-component-field-font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+/* iPhone Safari zooms into a field with text under 16px. */
+@supports (-webkit-touch-callout: none) {
+  .admin-import-form {
+    --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  }
 }
 
 .admin-import-daemon {
@@ -27,6 +34,11 @@
 
 .admin-import-submit {
   margin-top: 4px;
+}
+
+/* The board's link pill: full ink. */
+.ogm-glass-button.admin-import-another {
+  color: var(--ogm-ink-ink);
 }
 
 .admin-import-error {

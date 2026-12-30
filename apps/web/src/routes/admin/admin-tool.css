@@ -1,0 +1,15 @@
+/* The board's `.orb`: its light upper edge under the rim. */
+.settings-admin-tool > .settings-glass-header,
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control {
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+/* The board's menu lines (4 to 20, at 7, 12 and 17 of 24 units) in its 22 px box, as glass-board.css draws them. */
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control > .studio-menu-button .icon {
+  width: 22px;
+  height: 22px;
+}
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control > .studio-menu-button .icon path {
+  transform: scale(calc(170.67 / 176), calc(106.67 / 112));
+  transform-origin: 128px 128px;
+  stroke-width: calc(21.33 * 176 / 170.67);
+}
