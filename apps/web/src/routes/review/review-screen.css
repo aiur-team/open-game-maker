@@ -208,6 +208,8 @@
   /* review-everywhere's `.task-content`: 14px in, 732px at most, its list 3px further in. */
   width: min(726px, calc(100% - 34px - var(--safe-l) - var(--safe-r)));
   min-height: 0;
+  /* Its list's gap between a card and what follows it. */
+  gap: 12px;
   padding-block: 7px max(12px, var(--safe-b));
 }
 

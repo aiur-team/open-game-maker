@@ -290,8 +290,8 @@ test('heads a long-question review with a short title, an X and nothing over the
     [box.x + box.width / 2, box.y + box.height / 2],
   );
   expect(hit).toBe('Close');
-  // As on the Review board: the X before the title, the chat after it.
-  expect(box.x + box.width).toBeLessThan((await heading.boundingBox())!.x);
+  expect(box.x + box.width, 'the X before the title, as on its board').toBeLessThan((await heading.boundingBox())!.x);
+  await expect(page.locator('.review-screen-deck'), 'the arrows stand clear of the card').toHaveCSS('row-gap', '12px');
   // The X closes the deck onto the game's rows; the rows' X goes back to the game.
   await close.click();
   await expect(page).toHaveURL(/\/blobs\/review$/);
