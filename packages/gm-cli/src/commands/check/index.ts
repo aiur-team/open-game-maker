@@ -13,6 +13,7 @@ import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
 import { reportControls } from '../../controls-layouts.js';
 import { portWarnings } from '../../port-check.js';
+import { inPlayWarnings } from '../../in-play-check.js';
 import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js';
 import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
@@ -341,7 +342,8 @@ export const command: GmCommand = {
     if (!ctx.json) prProblems.forEach(ctx.err);
     const playAreaGame = findPlayAreaGame(checkDir, game, standalone);
     const pixelScaleWarnings = fractionalSetScale(game);
-    if (!ctx.json) [...pixelScaleWarnings, ...portWarnings(game)].forEach((text) => ctx.err(`warning: ${text}`));
+    const hints = [...pixelScaleWarnings, ...portWarnings(game), ...inPlayWarnings(game)];
+    if (!ctx.json) hints.forEach((text) => ctx.err(`warning: ${text}`));
     if (preferenceProblems.length === 0)
       preferenceWarnings = checkInstalledPreferenceSections(preferenceEntries, ctx.cwd, Boolean(playAreaGame));
     if (!ctx.json)
@@ -370,8 +372,7 @@ export const command: GmCommand = {
       if (!ctx.json) descriptionErrors.forEach(ctx.err);
       loadingErrors = await checkLoading(game);
       imageErrors = await checkImageSlots(game);
-      if (!ctx.json) loadingErrors.forEach(ctx.err);
-      if (!ctx.json) imageErrors.forEach(ctx.err);
+      if (!ctx.json) [...loadingErrors, ...imageErrors].forEach(ctx.err);
       const lookOut: string[] = [];
       lookCode = await lookCommand.run(
         { ...ctx, cwd: checkDir, json: true, fields: null, out: (line) => lookOut.push(line) },

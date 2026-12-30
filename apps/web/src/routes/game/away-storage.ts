@@ -8,7 +8,10 @@ export type AwaySnapshot = {
   branch?: string;
   save?: SaveData<unknown>;
   at?: number;
-  /** False when the player left from the game's title or menus: the next start is an ordinary one, without the pause menu. */
+  /**
+   * False unless the game said the player was in play: the next start is an ordinary one, to the game's own title,
+   * without the pause menu. A game that never says counts as in menus (#4945).
+   */
   inPlay?: boolean;
 };
 
@@ -23,7 +26,7 @@ export function scopedAway(
     buildId,
     ...(userId === undefined || branch === undefined ? {} : { userId, branch }),
     ...(save ? { save } : {}),
-    ...(inPlay === false ? { inPlay } : {}),
+    ...(inPlay === true ? {} : { inPlay: false }),
   };
 }
 

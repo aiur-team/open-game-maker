@@ -1023,6 +1023,7 @@ export function GameScreen({
     },
     playerId,
     roomId === undefined ? awayFrame : undefined,
+    roomId === undefined,
   );
   const reportGameLoad = useCallback(
     (measurement: GameLoadMeasurement, result: 'ok' | 'fail') => {

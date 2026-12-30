@@ -2937,6 +2937,8 @@ describe('GameScreen', () => {
   it('does not resume an away game when the global menu closes', async () => {
     renderGame();
     await readyPlayFrame();
+    // A game that says the player is in play pauses on leaving; one that says nothing goes on (#4945).
+    host.controller.state.mockReturnValue({ bridgeState: 'connecting', dropped: 0, inPlay: true } as never);
     fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
     await waitFor(() => expect(host.controller.pause).toHaveBeenCalled());
     host.controller.resume.mockClear();
@@ -2952,6 +2954,8 @@ describe('GameScreen', () => {
   it('sends menu resume when an away-held game resumes after returning', async () => {
     renderGame();
     await readyPlayFrame();
+    // A game that says the player is in play pauses on leaving; one that says nothing goes on (#4945).
+    host.controller.state.mockReturnValue({ bridgeState: 'connecting', dropped: 0, inPlay: true } as never);
     act(() => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
       document.dispatchEvent(new Event('visibilitychange'));

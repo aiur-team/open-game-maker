@@ -82,3 +82,46 @@ describe('leaving from the title or menus of the game (#3985)', () => {
     expect(openMenu).toHaveBeenCalledOnce();
   });
 });
+
+describe('a game that never says whether it is in play (#4945)', () => {
+  it('counts as in menus: no pause menu on return, and the game goes on', () => {
+    const { frame, controller } = fakeFrame({});
+    const hold = { current: false };
+    const early = vi.fn();
+    renderHook(() => useEarlyAwayHold(true, 'game', hold, early, undefined, controller, true));
+    const { openMenu } = mount({ frame: controller });
+    act(() => setVisibility('hidden'));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    act(() => setVisibility('visible'));
+    expect(openMenu).not.toHaveBeenCalled();
+    expect(early).not.toHaveBeenCalled();
+    expect(frame.resume).toHaveBeenCalledOnce();
+  });
+
+  it('keeps its save for a reload, which starts without the pause menu', () => {
+    const left = fakeFrame({});
+    mount({ frame: left.controller });
+    left.write({ saveSchemaVersion: 1, data: { coins: 3 } });
+    act(() => setVisibility('hidden'));
+    expect(readAway('game', 'b1')).toMatchObject({ inPlay: false, save: { data: { coins: 3 } } });
+    Reflect.deleteProperty(document, 'visibilityState');
+
+    const { frame, controller } = fakeFrame({});
+    const { openMenu } = mount({ frame: controller });
+    expect(openMenu).not.toHaveBeenCalled();
+    expect(frame.pause).not.toHaveBeenCalled();
+  });
+
+  it('in a room, still pauses by the room rules', () => {
+    const { controller } = fakeFrame({});
+    const requestRoomPause = vi.fn();
+    const hold = { current: false };
+    const early = vi.fn();
+    renderHook(() => useEarlyAwayHold(true, '', hold, early, undefined, undefined, false));
+    const { openMenu } = mount({ frame: controller, solo: false, requestRoomPause });
+    act(() => setVisibility('hidden'));
+    expect(requestRoomPause).toHaveBeenCalledOnce();
+    expect(openMenu).toHaveBeenCalledOnce();
+    expect(early).toHaveBeenCalled();
+  });
+});

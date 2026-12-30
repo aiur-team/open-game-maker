@@ -46,7 +46,8 @@ Supply these hooks through `ExternalGameAdapter`.
   in Lua: `if love.ogm then love.ogm.controls('menu') end`, as often as every update. The `gameplay` set shows until then.
   Say in the same place whether a game is going on: `context.host.setInPlay?.(false)` on the title and the menus before a
   game, `true` in a game. In Lua: `if love.ogm and love.ogm.inPlay then love.ogm.inPlay(false) end`. A player who leaves
-  the app then comes back to that title, and to the pause menu only from a game. A game that says nothing always gets it.
+  the app then comes back to that title, and to the pause menu only from a game. A game that says nothing comes back to
+  its title too.
   Optional `input.gamepad` declares the physical binding for each action and control layout. Give the D-pad its own
   `dpad` binding to read it. The adapter requires the host to advertise `host.externalGamepadMappings` for those layouts.
   A top-level standalone preview can use its keyboard; test physical gamepads inside an OGM host.
