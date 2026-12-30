@@ -34,7 +34,7 @@ const people = [
   person('u5', '[Tester]', 'player', 'hide'),
 ];
 
-/** GameSettings.dc.html has one game that nobody has published yet: a cover, twelve plays, no words and no tags. */
+/** The sheets stand over one game that nobody has published yet: a cover, twelve plays, no words and no tags. */
 const [blobs] = owned;
 const unpublished = {
   ...blobs,
@@ -48,6 +48,12 @@ const unpublished = {
 async function openCog(page: Page) {
   await base.arrive(page);
   await page.getByRole('button', { name: 'Blobs VS Blocks settings' }).click(timeout);
+}
+
+/** The board has no pointer on the cog and no key on a tile. */
+async function leaveCog(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
 /** A sheet's board stands over a picture alone; the app has a page behind it, which is not what the board is about. */
@@ -131,11 +137,28 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       '/api/v1/games': { games: played },
     },
   },
+  /* The opened game of GamesOpen.dc.html with its cog open. */
   'game-settings': {
     ...maker,
+    get: { ...maker.get, '/api/v1/games': base.get!['/api/v1/games'] },
     async arrive(page) {
       await openCog(page);
       await page.getByText('5 people').waitFor(timeout);
+      await leaveCog(page);
+    },
+  },
+  /* The same page for a player, whose cog holds Forks and Download. */
+  'game-settings-player': {
+    ...base,
+    get: {
+      ...base.get,
+      '/api/v1/me': { user: { id: 'u1' }, platformRole: 'none', capability: 'player' },
+      '/api/v1/games': { games: played },
+    },
+    async arrive(page) {
+      await openCog(page);
+      await page.locator('[data-menu-tool="download"]').waitFor(timeout);
+      await leaveCog(page);
     },
   },
   'game-access': {
@@ -220,6 +243,17 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       await page.locator('.play-bug-wave > i[style="height: 32px;"]').waitFor(timeout);
       await page.mouse.move(0, 0);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    },
+  },
+  /* Handheld2933.dc.html: the library with the controller on the first game. */
+  'handheld-library': {
+    ...EVERYDAY_FIXTURES['games']!,
+    async arrive(page) {
+      await EVERYDAY_FIXTURES['games']!.arrive(page);
+      await page.evaluate(() => {
+        document.documentElement.dataset.focusInput = 'gamepad';
+        document.querySelector<HTMLElement>("[data-game-id='g_blobs'] .game-tile")!.focus();
+      });
     },
   },
   /* Handheld2933.dc.html: the keyboard that a controller opens in a text field. */
