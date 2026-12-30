@@ -62,8 +62,8 @@ describe('artifact access', () => {
     const { app } = await makeApp(deps);
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
     deps.db.update(schema.games).set({ ownerId: user.id }).where(eq(schema.games.id, ids.game)).run();
     const response = await app.request('/api/v1/artifacts/access', {
       method: 'POST',
@@ -72,21 +72,21 @@ describe('artifact access', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ allowed: true });
-    setAllowedRole(deps.db, 'kevin@example.com', 'maker');
+    setAllowedRole(deps.db, 'kit@example.com', 'maker');
     const unchanged = await app.request('/api/v1/artifacts/access', {
       method: 'POST',
       headers: { cookie: session, 'content-type': 'application/json' },
       body: JSON.stringify({ gameId: ids.game, buildId }),
     });
     expect(await unchanged.json()).toEqual({ allowed: true });
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const denied = await app.request('/api/v1/artifacts/access', {
       method: 'POST',
       headers: { cookie: session, 'content-type': 'application/json' },
       body: JSON.stringify({ gameId: ids.game, buildId }),
     });
     expect(denied.status).toBe(404);
-    setAllowedRole(deps.db, 'kevin@example.com', 'maker');
+    setAllowedRole(deps.db, 'kit@example.com', 'maker');
     const legacyGrant = () =>
       app.request('/api/v1/artifacts/grant', {
         method: 'POST',

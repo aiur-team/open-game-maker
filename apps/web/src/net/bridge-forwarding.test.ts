@@ -18,7 +18,7 @@ const state = (editorSessionId = 'session-1'): RoomState => ({
   members: {
     'owner-1': {
       userId: 'owner-1',
-      name: 'Kevin',
+      name: 'Kit',
       role: 'owner',
       playerIndex: 0,
       connected: true,
@@ -116,7 +116,7 @@ describe('bridge forwarding', () => {
       {
         local: 0,
         players: [
-          { playerIndex: 0, name: 'Kevin', connected: true },
+          { playerIndex: 0, name: 'Kit', connected: true },
           { playerIndex: 1, name: 'Sam', connected: true },
         ],
       },
