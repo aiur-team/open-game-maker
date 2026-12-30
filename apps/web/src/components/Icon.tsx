@@ -13,7 +13,7 @@ export function Icon({
   /** The drawing where its own grid has it, for an icon beside a word; the icon set's shift is for circle buttons. */
   uncentred?: boolean;
 }) {
-  const svg = ICONS[name] ?? '';
+  const svg = Object.hasOwn(ICONS, name) ? ICONS[name]! : '';
   return (
     <span
       className={className ? `icon ${className}` : 'icon'}

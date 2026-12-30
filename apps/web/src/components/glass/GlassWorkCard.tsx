@@ -94,7 +94,7 @@ export function GlassWorkCard({
     selected && 'ogm-work-card-selected',
     blocked && 'ogm-work-card-blocked',
     critical && 'ogm-work-card-critical',
-    progressTone === 'you' && 'ogm-work-card-attention',
+    !compact && progressTone === 'you' && 'ogm-work-card-attention',
     className,
   ]
     .filter(Boolean)
@@ -105,6 +105,7 @@ export function GlassWorkCard({
     <span
       className="ogm-work-card-media"
       {...(fallbackLook ?? placeholderLooks([fallbackKey])[0])}
+      data-bar={compact ? progressTone : undefined}
       aria-hidden="true"
     />
   ) : null;

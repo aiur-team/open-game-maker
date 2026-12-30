@@ -240,14 +240,17 @@
   background: oklch(from var(--ph-ink) 0.5 min(c, 0.115) h);
 }
 
-/* No gradient comes near the colour of its own task's bar. A stopped ticket's bar is red. */
+/* No gradient comes near the colour of its own task's bar. A stopped ticket's bar is red. A compact card names the bar it
+   doesn't show in `data-bar`. */
 :is(.ogm-work-card, tr):has(.ogm-progress-you) .ogm-work-card-media[data-fallback],
-.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='you']) .ogm-work-card-media[data-fallback] {
+.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='you']) .ogm-work-card-media[data-fallback],
+.ogm-work-card-media[data-fallback][data-bar='you'] {
   --ph-bar: 56;
   --ph-gap: 45;
 }
 :is(.ogm-work-card, tr):has(.ogm-progress-work) .ogm-work-card-media[data-fallback],
-.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='work']) .ogm-work-card-media[data-fallback] {
+.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='work']) .ogm-work-card-media[data-fallback],
+.ogm-work-card-media[data-fallback]:is([data-bar='work'], [data-bar='wait']) {
   --ph-bar: 230;
   --ph-gap: 45;
 }

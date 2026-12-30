@@ -272,6 +272,29 @@ it('mutes the old percent of a task in the build order', async () => {
   expect(card.querySelector('.ogm-work-card-percent')).toHaveAttribute('data-tone', 'wait');
 });
 
+// ActivityBuildOrderDesktop.dc.html: a ticket's card in the path has the colours of its card in the waves, but no bar.
+it.each([
+  ['running', 'running', 'work'],
+  ['running', 'human-review', 'you'],
+  ['done', undefined, null],
+])('colours the path card of a ticket that is %s (%s) by the bar it has in the waves', async (status, state, bar) => {
+  const path = { status: 'known', tickets: ['62'] };
+  vi.mocked(api)
+    .mockResolvedValueOnce(listed)
+    .mockResolvedValueOnce({ ...plan(status), critical_path: path });
+  const media = new Map([['game:62', { worker: { state, percent: 40 } }]]) as never;
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media} activityDesktop />
+    </QueryClientProvider>,
+  );
+  await screen.findAllByRole('button', { name: /First playable/ });
+  const card = container.querySelector('.ogm-work-card-build-order-path')!;
+  expect(card.querySelector('.ogm-work-card-media')!.getAttribute('data-bar')).toBe(bar);
+  expect(card.querySelector('.ogm-glass-progress')).toBeNull();
+  expect(card).not.toHaveClass('ogm-work-card-attention');
+});
+
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
   let builds: object = { features: [], source: 'off' };
