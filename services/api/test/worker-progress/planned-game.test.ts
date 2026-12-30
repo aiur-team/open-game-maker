@@ -19,12 +19,20 @@ const ids = {
 };
 const AT = '2026-12-21T21:00:00.000Z';
 
-type Issue = { title: string; labels: string[]; state?: 'closed'; reason?: string; blockers?: number };
+type Issue = {
+  title: string;
+  labels: string[];
+  state?: 'closed';
+  reason?: string;
+  blockers?: number;
+  pr?: { number: number; merged: boolean };
+};
 type Filed = {
   id: string;
   game?: string;
   kind: 'new_game' | 'feature';
   key: string | null;
+  worker?: 'external';
   plan: object;
   issues: [string, number][];
 };
@@ -130,6 +138,7 @@ async function setup(jobs: Filed[], issues = ISSUES) {
         state: 'queued',
         start: 'now',
         slot: 'edit',
+        worker: job.worker,
         plan: JSON.stringify(job.plan),
         reservation: '{}',
         hardCapMicroUsd: 0,
@@ -146,13 +155,16 @@ async function setup(jobs: Filed[], issues = ISSUES) {
   }
   const read = vi.fn(async ({ issue }: WorkRef) => {
     const view = issues[issue]!;
-    return workFacts({
-      state: view.state ?? 'open',
-      stateReason: view.reason ?? null,
-      labels: view.labels,
-      updatedAt: AT,
-      openBlockers: view.blockers ?? 0,
-    });
+    return workFacts(
+      {
+        state: view.state ?? 'open',
+        stateReason: view.reason ?? null,
+        labels: view.labels,
+        updatedAt: AT,
+        openBlockers: view.blockers ?? 0,
+      },
+      view.pr,
+    );
   });
   deps.registry.workRunner = { read } as unknown as WorkRunner;
   const rows = Object.entries(issues).map(([number, issue]) => ({
@@ -341,6 +353,54 @@ describe('Build order while aiur is off', () => {
     const unplanned = await setup([REQUEST, EDIT, DUSK]);
     expect((await unplanned.get('/build-order')).body).toEqual({ features: [], source: 'off' });
     expect((await unplanned.get('/build-order/plan')).status).toBe(404);
+  });
+});
+
+describe('what a planned step says beside its status', () => {
+  // An outside agent's plan has an order, and the plan's answer said nothing of it (#4797).
+  it('says which steps a step waits for, and leaves that out when it does not know', async () => {
+    const step = (key: string, dependsOn: string[]) => ({ ...ticket(key, ['It works']), dependsOn });
+    const handedIn: Filed = {
+      ...STEP,
+      id: 'j_outside',
+      kind: 'new_game',
+      key: null,
+      worker: 'external',
+      plan: { ...STEP.plan, tickets: [step('art', []), step('level', ['art']), step('boss', ['level', 'music'])] },
+      // `music` is not filed yet, and a later revision of the plan dropped `old`.
+      issues: [
+        ['new-game', 59],
+        ['level', 62],
+        ['art', 63],
+        ['boss', 64],
+        ['old', 70],
+      ],
+    };
+    const { get } = await setup([handedIn]);
+    const needs = async () =>
+      (await get('/build-order/plan')).body.tickets.map((row: { id: string; needs?: string[] }) => [row.id, row.needs]);
+    expect(await needs()).toEqual([
+      ['62', ['63']],
+      ['63', []],
+      ['64', undefined],
+      ['70', undefined],
+    ]);
+  });
+
+  it("does not take the request that blocks a planner's step for a step", async () => {
+    const { get } = await setup([REQUEST, STEP]);
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ id: '62', needs: [], closed: false }]);
+  });
+
+  it.each([
+    ['merged', { number: 5, merged: true }, true],
+    ['closed by hand beside an open pull request', { number: 5, merged: false }, false],
+    ['closed without a pull request', undefined, undefined],
+  ])('keeps a done step that was %s apart', async (_how, pr, merged) => {
+    const done = { title: 'First playable', labels: ['game:firefly'], state: 'closed' as const, reason: 'completed' };
+    const { get } = await setup([REQUEST, STEP], { 62: { ...done, pr } });
+    const [step] = (await get('/build-order/plan')).body.tickets;
+    expect([step.status, step.closed, step.merged]).toEqual(['done', true, merged]);
   });
 });
 
