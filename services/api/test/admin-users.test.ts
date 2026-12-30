@@ -41,8 +41,8 @@ describe('the seed of the allow list', () => {
     const made = await makeApp();
 
     expect(listAllowedUsers(made.deps.db).map((row) => [row.email, row.role, row.addedBy])).toEqual([
-      ['kit@example.com', 'maker', 'env'],
       ['kim@example.com', 'maker', 'env'],
+      ['kit@example.com', 'maker', 'env'],
       ['sam@example.com', 'maker', 'env'],
     ]);
   });
@@ -63,8 +63,8 @@ describe('the seed of the allow list', () => {
       value: expect.any(String),
     });
     expect(listAllowedUsers(made.deps.db).map((row) => [row.email, row.role])).toEqual([
-      ['kit@example.com', 'maker'],
       ['kim@example.com', 'admin'],
+      ['kit@example.com', 'maker'],
       ['sam@example.com', 'maker'],
     ]);
   });
@@ -153,11 +153,11 @@ describe('/api/v1/admin/users', () => {
       .users;
     expect(listed.status).toBe(200);
     expect(rows.map((row) => [row.email, row.role])).toEqual([
-      ['kit@example.com', 'admin'],
       ['kim@example.com', 'maker'],
+      ['kit@example.com', 'admin'],
       ['sam@example.com', 'maker'],
     ]);
-    expect(rows[0].lastSignInAt).toEqual(expect.any(String));
+    expect(rows[1].lastSignInAt).toEqual(expect.any(String));
 
     const added = await made.app.request('/api/v1/admin/users', {
       ...body({ email: ' New@Testers.example ', role: 'player' }),
