@@ -1,12 +1,4 @@
-@media (max-width: 600px) {
-  .admin-table-wrap {
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
+@media (max-width: 699px) {
   .admin-table thead {
     position: absolute;
     width: 1px;
@@ -23,59 +15,42 @@
     width: 100%;
   }
 
-  .admin-table tbody {
-    display: grid;
-    gap: 14px;
-  }
-
   .admin-table tr {
-    overflow: hidden;
-    border: 1px solid var(--rule);
-    border-radius: var(--r);
-    background: var(--paper);
-    box-shadow: var(--pop-sm);
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+  }
+  .admin-table tbody tr:first-child {
+    border-top: 0;
   }
 
-  .admin-table td,
-  .admin-table tbody tr:last-child td {
+  /* Each row reads as the boards' list row: its first cell is the title, the others are labelled lines under it. */
+  .admin-table tbody :is(td, th) {
     display: grid;
     grid-template-columns: minmax(7rem, 0.8fr) minmax(0, 1.2fr);
     align-items: center;
     gap: 12px;
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--rule);
+    padding: 0;
     text-align: right;
   }
-
-  .admin-table td:last-child {
-    border-bottom: 0;
-  }
-
-  .admin-table td::before {
-    content: attr(data-label);
-    color: var(--muted);
-    font-size: calc(0.75rem * var(--ogm-text-scale, 1));
-    font-weight: 900;
-    letter-spacing: 0.07em;
+  .admin-table tbody tr > :first-child {
+    display: block;
+    color: var(--ogm-ink-ink);
+    font: var(--ogm-component-row-title-font);
+    overflow-wrap: anywhere;
     text-align: left;
-    text-transform: uppercase;
+  }
+  .admin-table tbody td:not(:first-child)::before {
+    content: attr(data-label);
+    color: var(--ogm-ink-muted);
+    text-align: left;
+  }
+  .admin-table tbody td:empty {
+    display: none;
   }
 
   .admin-row-actions {
     justify-content: end;
-  }
-
-  .admin-title-row {
-    align-items: start;
-  }
-
-  .admin-title-row:not(:has(> div)) {
-    display: grid;
-  }
-
-  .admin-timeline-section,
-  .admin-rollups {
-    padding: 16px;
   }
 
   .admin-activity-row,

@@ -6,13 +6,14 @@
 }
 .ogm-board.rs-screen .rs-body {
   top: calc(76px + var(--safe-t));
-  bottom: calc(10px + var(--safe-b));
+  bottom: calc(10px + max(var(--safe-b), var(--executor-chat-clearance, 0px)));
 }
 .ogm-board.rs-screen .top {
   top: var(--safe-t);
 }
 .ogm-board.rs-screen.rs-desk .rs-body {
   top: calc(96px + var(--safe-t));
+  bottom: max(calc(32px + var(--safe-b)), var(--executor-chat-clearance, 0px));
 }
 
 /* The board's title has no shadow (the library's pinned nav adds one). */

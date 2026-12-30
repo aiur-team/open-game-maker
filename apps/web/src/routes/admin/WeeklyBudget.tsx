@@ -15,23 +15,21 @@ export function WeeklyBudget({
   const [newGames, setNewGames] = useState(initial.newGames?.toString() ?? '');
   return (
     <form
+      className="admin-budget-form"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(user, { newGames: newGames === '' ? null : Number(newGames) });
       }}
     >
-      <label>
-        New games a week{' '}
-        <GlassInput
-          aria-label={`Weekly new games for ${user.email}`}
-          type="number"
-          placeholder="Unlimited"
-          min="0"
-          step="1"
-          value={newGames}
-          onChange={(event) => setNewGames(event.target.value)}
-        />
-      </label>
+      <GlassInput
+        aria-label={`Weekly new games for ${user.email}`}
+        type="number"
+        placeholder="Unlimited"
+        min="0"
+        step="1"
+        value={newGames}
+        onChange={(event) => setNewGames(event.target.value)}
+      />
       <GlassButton size="sm" type="submit" disabled={busy}>
         Save
       </GlassButton>
