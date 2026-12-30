@@ -442,3 +442,8 @@
   max-width: 820px;
   margin: 18px auto 0;
 }
+
+/* What an offer leaves out, under the row that sent it. */
+.fork-screen .mf-rows ~ .mf-note[role='status'] {
+  margin-top: 10px;
+}
