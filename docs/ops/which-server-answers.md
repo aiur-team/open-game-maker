@@ -63,6 +63,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | Scenes and scenery | `/api/v1/games/:id/{editor/scenes,editor/stage,editor/fallback,scenery,scenes}…`, `/scene-access` | `scenery`, `scenes` |
 | Assets | `/api/v1/games/:id/assets/…`, `/editor/library`, `/editor/originals` | `asset-allowlist`, `asset-scope`, `editor-library` |
 | Versions and forks | `/api/v1/games/:id/branches…`, `/forks`, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
+| Upload a finished build from outside, with `gm publish` | `/api/v1/games/:id/uploads…` | `uploads` |
 | Publish, restore | `POST /api/v1/games/:id/publish`, `/rollback`. The studio then [brings the version to production](runbook.md#bring-a-new-version-of-a-game-to-production) | `releases` |
 | **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,assets,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay`, `asset-originals` |
 | GitHub connection | `/api/v1/github/…` | `github` |
