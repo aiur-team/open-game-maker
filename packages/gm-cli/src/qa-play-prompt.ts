@@ -7,6 +7,7 @@ import { changedCells, CELL_PX, HELPS, pressAction, pressCounts, pressOn, type t
 import sharp from 'sharp';
 
 import { judgePlay, type FrameRect, type PlayObservation } from './qa-play-check.js';
+import { cancelName } from './qa-play-screens.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
 type Grid = Parameters<typeof changedCells>[0][number];
@@ -17,7 +18,9 @@ const STAY_MS = 1_000;
 const PRESS_MS = 600;
 const TAP_MS = 5_000;
 /** What pushing the stick right and left takes. */
-const FOLLOW_MS = 15_000;
+const FOLLOW_MS = 6_000;
+/** Presses until the stick is followed: a hero who dies meanwhile gets a new life a few cards later. */
+const LIVES = 10;
 /** So often the check presses on and tries the stick again: a story has more pages than one round turns. */
 const ROUNDS = 4;
 
@@ -135,25 +138,22 @@ async function goOn(game: Game): Promise<Pressed | undefined> {
  * Presses on and pushes the stick at once. `goOn` looks at the game for many seconds first, and in some games a hero
  * who stands still that long is dead (#4988).
  */
-async function followedAtOnce(game: Game): Promise<Pressed | undefined> {
+async function followedAtOnce(game: Game): Promise<string | undefined> {
   if (!(await game.reportsFields())) return undefined;
-  for (let round = 0; round < ROUNDS; round += 1) {
+  for (let round = 0; round < LIVES && game.hasTime(FOLLOW_MS); round += 1) {
+    await cancelName(game.page, TAP_MS);
     const idle = await watch(game, 0);
-    let answered: Pressed | undefined;
+    let answered: string | undefined;
     for (const name of await buttonsOf(game.page)) {
-      if (!game.hasTime(FOLLOW_MS)) return undefined;
-      if (!(await press(game, name))) {
-        if (await game.inPlay()) continue;
-        return undefined;
-      }
+      if (!(await press(game, name))) continue;
       await game.page.waitForTimeout(300);
-      const first = await watch(game, 0);
-      if (!pressCounts(changedCells(idle, first), 0)) continue;
-      answered = { name, idle, first };
+      if (!pressCounts(changedCells(idle, await watch(game, 0)), 0)) continue;
+      answered = name;
       break;
     }
-    if (!answered) return undefined;
-    if (await game.follows()) return answered;
+    if (answered && (await game.follows())) return answered;
+    /* Between two lives the screen fades and takes no button. */
+    if (!answered) await game.page.waitForTimeout(STAY_MS);
   }
   return undefined;
 }
@@ -195,8 +195,8 @@ export async function pressOnBeforeVerdict(
   const stills = game.stills.map((path) => ({ path, png: readFileSync(path) }));
   try {
     const followed = await followedAtOnce(game);
-    if (followed && !(await wasMenu(game, followed))) {
-      steps.push(`press "${followed.name}" in the game's prompt`, 'stick right and left');
+    if (followed) {
+      steps.push(`press "${followed}" in the game's prompt`, 'stick right and left');
       observation.followed = true;
       return;
     }

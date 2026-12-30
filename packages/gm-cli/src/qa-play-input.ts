@@ -150,17 +150,20 @@ export async function followsStick({
   const send = (type: string, dx: number) =>
     moveStick.dispatchEvent(type, { pointerId: 1, pointerType: 'touch', clientX: clientX + dx, clientY });
   let following = [...last.keys()];
+  const places = new Map(following.map((path) => [path, new Set([last.get(path)])]));
+  /* The thumb stays down, as a player's does: each call to the browser costs time the hero may not have. */
+  await send('pointerdown', 0);
   for (let push = 0; push < FOLLOWED && following.length; push += 1) {
-    if (!(await moveStick.isVisible())) return false;
     const way = push % 2 ? -1 : 1;
-    await send('pointerdown', 0);
-    for (const dx of [40, 80]) await send('pointermove', way * dx);
+    await send('pointermove', way * 80);
     await page.waitForTimeout(PUSH_MS);
     const now = numbersIn((await gameState(page))?.state);
-    await send('pointerup', way * 80);
     following = following.filter((path) => way * (now.get(path)! - last.get(path)!) > 0);
+    for (const path of following) places.get(path)!.add(now.get(path));
     progress(`stick ${way > 0 ? 'right' : 'left'}: ${following.join(', ') || 'nothing in the state'} follows`);
     last = now;
   }
-  return following.length > 0;
+  if (await moveStick.isVisible()) await send('pointerup', 0);
+  /* A menu's highlight only jumps between two lines and back; a hero stands somewhere new. */
+  return following.some((path) => places.get(path)!.size > 2);
 }

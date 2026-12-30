@@ -144,13 +144,21 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
     };
   };
   it('judges the stick at once where a hero who stands still dies', async () => {
-    const report = await playCheck(deadly((world, way) => void (world.hero += 6 * way)));
+    const report = await playCheck(deadly((world, way) => void (world.hero += way > 0 ? 7 : -5)));
     expect(report.failures).toEqual([]);
     expect(report.viewports[0]!.path).toContain('stick right and left');
   });
   it.each<[string, PromptGame]>([
     ['the stick is dead', deadly(nothing)],
     ['the stick only ever goes right', deadly((world) => void (world.hero = Math.min(130, world.hero + 1)))],
+    [
+      'the stick moves the highlight of a menu',
+      {
+        buttons: { a: (world) => (world.menu === undefined ? open : shut)(world) },
+        state: ({ menu }) => ({ menu }),
+        stick: (world, way) => void (world.menu = world.menu === undefined ? undefined : way > 0 ? 1 : 0),
+      },
+    ],
     [
       'a monster walks by itself',
       {
