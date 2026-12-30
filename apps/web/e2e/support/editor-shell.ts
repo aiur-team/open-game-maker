@@ -67,7 +67,9 @@ export async function openShell(
   }
   await routes?.(page);
   await page.goto('/g/game?mode=edit&test');
-  await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
+  /* The editor's own Mode, with Play in it: a game may have a setting of that name, which is there a moment later. */
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(page.getByRole('group', { name: 'Mode' }).filter({ has: play })).toBeVisible();
   await expect(page.locator('.ogm-board.ev')).toBeVisible();
   return api;
 }
