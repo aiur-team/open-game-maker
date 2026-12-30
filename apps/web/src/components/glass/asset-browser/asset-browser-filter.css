@@ -10,6 +10,9 @@
   padding: 4px 6px;
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
 }
+.asset-browser-audio-rail .asset-browser-pack-check.ogm-glass-checkbox {
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
+}
 .asset-browser-pack-check.ogm-glass-checkbox > input:not(:checked) {
   border: 2px solid color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
   background: transparent;

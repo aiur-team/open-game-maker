@@ -181,14 +181,22 @@ const way = [
   ['monsters', 'Monsters'],
 ] as const;
 const steps = way.map(([id, label]) => ({ id, label }));
-const approved = ({ path }: { path: string[] }) => {
-  const next = way[path.length];
-  return level(
-    steps.slice(0, path.length),
-    next ? [category(next[0], next[1], monsters.length, 2)] : [],
-    next ? [] : monsters,
-  );
-};
+type Browse = { path: string[]; packs?: string[] };
+const browsing =
+  (all: typeof monsters) =>
+  ({ path, packs }: Browse) => {
+    const assets = all.filter(({ pack }) => !packs?.length || packs.includes(pack.id));
+    const next = way[path.length];
+    if (!next) return level(steps, [], assets);
+    const beside = next[0] === 'monsters' ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
+    const categories = beside.map((label) =>
+      category(label === next[1] ? next[0] : label.toLowerCase(), label, assets.length, 2),
+    );
+    return level(steps.slice(0, path.length), categories);
+  };
+const approved = browsing(monsters);
+/** The board of the sheet writes the packs' names out. */
+const namedMonsters = monsters.map((one) => ({ ...one, pack: { ...one.pack, title: `SSI ${one.pack.title}` } }));
 const catalogue = {
   ...base,
   '/api/catalog/taxonomy/thumbnails': { version: 1, thumbnails: {} },
@@ -306,8 +314,12 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
   /* The sheet opens at its address; behind it, the board's page is at the monsters. */
   'asset-scope': {
     head: '.scope-sheet .ogm-glass-segmented',
-    post: { '/api/catalog/browser': approved },
-    get: { ...allowed, '/api/v1/games/dusk/assets/scope': scope },
+    post: { '/api/catalog/browser': browsing(namedMonsters) },
+    get: {
+      ...allowed,
+      '/api/catalog/packs': { packs: namedMonsters.map(({ pack }) => pack) },
+      '/api/v1/games/dusk/assets/scope': scope,
+    },
     async arrive(page) {
       await page.getByRole('button', { name: /^Kenney/u }).waitFor(timeout);
       await page.keyboard.press('Escape');

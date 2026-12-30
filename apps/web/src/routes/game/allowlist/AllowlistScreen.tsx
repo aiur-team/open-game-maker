@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Outlet, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
 import {
@@ -39,9 +39,12 @@ export function AllowlistScreen() {
   const readOnly = Boolean(outlet?.readOnly || game.data?.canEdit === false);
   const places = detail?.usedIn.filter((place) => place.game === game.data?.slug) ?? [];
   const from = (state as { from?: string } | null)?.from;
+  const scoping = useMatch('/g/:gameId/assets/scope') !== null;
   const back = () => {
+    // Under the open sheet, Back closes the sheet.
+    if (scoping) navigate(`${gamePath}/assets${search}`, { state: state as unknown, replace: true });
     // The settings grid this page was opened from opens again.
-    if (from) navigate(from, { state: { restoreCog: gameId } });
+    else if (from) navigate(from, { state: { restoreCog: gameId } });
     else navigate(gamePath + search);
   };
 

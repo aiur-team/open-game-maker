@@ -58,6 +58,10 @@
     max-width: 720px;
     margin-inline: auto;
   }
+  /* The fade runs to both window edges, so it has no hard sides beside the column (as .ogm-pinned-nav-column). */
+  .cat.ogm-catalogue-detail:not(.ogm-catalogue-detail-overlay) .ogm-catalogue-detail-header::before {
+    inset-inline: calc(50% - 50vw);
+  }
 }
 /* The detail artboards (CatAnim, CatFlag) own the screen: Back and the flag sit where the studio logo and menu orb
    would, and the orb blocked the flag on phones. */

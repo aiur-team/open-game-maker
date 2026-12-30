@@ -626,7 +626,7 @@
   }
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
-    grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);
+    grid-template-columns: var(--asset-browser-rail, 234px) minmax(0, 1fr);
     grid-template-rows: 44px minmax(0, 1fr);
   }
   .asset-browser-results:has(.asset-browser-audio-rail) > .asset-browser-column {
@@ -687,6 +687,13 @@
   }
   .glass-asset-browser .asset-browser-album {
     grid-row-end: span var(--asset-browser-album-rows, 1);
+  }
+}
+
+/* No board is drawn for a phone on its side: wider there, so that a pack's name has room. */
+@media (max-height: 500px) {
+  .glass-asset-browser {
+    --asset-browser-rail: 274px;
   }
 }
 

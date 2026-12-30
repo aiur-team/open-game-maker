@@ -53,8 +53,24 @@
   position: absolute;
   inset: calc(var(--allowlist-offset) + 80px) 0 0;
 }
-/* AssetScopeSheetDesktop.dc.html draws this page behind its sheet: a larger title, and the list right under the bar. */
+/* The sheet takes the place of the button that opened it. On a phone the board keeps Back and the title above the shade. */
+.allowlist-screen:has(.scope-sheet) [aria-label='Asset scope'] {
+  display: none;
+}
+@media (max-width: 759px) {
+  .allowlist-screen:has(.scope-sheet) .allowlist-head {
+    z-index: calc(var(--ogm-component-overlay-z) + 1);
+  }
+}
+/* AssetScopeSheetDesktop.dc.html draws this page behind its sheet: the bar at the top edge with a larger title, the
+   list right under it, and the small glows. */
 @media (min-width: 760px) {
+  .allowlist-head {
+    padding-bottom: 14px;
+  }
+  .allowlist-screen > .canvas-glow-backdrop span {
+    width: 330px;
+  }
   .allowlist-head.ogm-pinned-nav h1 {
     font-size: calc(26px * var(--ogm-text-scale, 1));
   }
