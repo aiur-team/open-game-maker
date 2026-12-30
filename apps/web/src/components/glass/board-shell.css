@@ -173,6 +173,12 @@
 .cat .new-game-foot .gb.round {
   width: 56px;
 }
+/* NgSoundA's own `.gb.acc` shadow: Next floats over the tracks. */
+.new-game-screen[data-step='sound'] .new-sound-next {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 60%, transparent),
+    0 12px 30px -10px var(--acc);
+}
 
 /* App-only: the step body scrolls, so it would clip the tiles' shadows and the picked circles' glow, which the boards
    draw in full. Reach over the 14px page inset and into the 18px gap above the footer. */

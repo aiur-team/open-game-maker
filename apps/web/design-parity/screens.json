@@ -753,15 +753,7 @@
           "live": ".new-game-foot [aria-label='Next']"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 progress",
-        "390x844 pixel-art",
-        "390x844 chunky-low-poly",
-        "390x844 sketch",
-        "390x844 skip"
-      ]
+      "known": ["390x844 frame", "390x844 progress", "390x844 pixel-art", "390x844 chunky-low-poly"]
     },
     "new-game-world": {
       "source": "docs/design/ux-canvas/project/NgWorld.dc.html",
@@ -972,12 +964,10 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 progress",
         "390x844 picks",
         "390x844 question",
-        "390x844 answer",
-        "390x844 replies"
+        "390x844 answer"
       ]
     },
     "versions": {
@@ -4200,9 +4190,7 @@
       },
       "known": [
         "390x844 frame",
-        "390x844 back",
         "390x844 progress",
-        "390x844 next",
         "390x844 path",
         "390x844 tools",
         "390x844 views",
@@ -5177,7 +5165,6 @@
         "844x390 frame",
         "844x390 title",
         "844x390 progress",
-        "844x390 next",
         "844x390 search",
         "844x390 path",
         "844x390 sort",

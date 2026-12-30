@@ -85,6 +85,11 @@
   gap: 8px;
 }
 
+/* asset-browser.css `.ab.wide .ab-albums` on the board: two columns of albums at most. */
+.new-sound-browser .glass-asset-browser [data-albums='true'] {
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 360px), calc((100% - 14px) / 2)), 1fr));
+}
+
 .new-sound-browser .asset-browser-body {
   scroll-padding-block-end: var(--ab-foot);
 }

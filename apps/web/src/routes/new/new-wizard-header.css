@@ -52,12 +52,6 @@
   --new-sound-footer-inset: 26px;
   padding-bottom: 0;
 }
-/* NgSoundA's own `.gb.acc` shadow: Next floats over the tracks. */
-.new-game-screen[data-step='sound'] .new-sound-next {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 60%, transparent),
-    0 12px 30px -10px var(--acc);
-}
 .new-game-screen .new-game-head.new-canvas-head {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   grid-template-rows: auto auto;
