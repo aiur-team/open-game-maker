@@ -65,7 +65,7 @@
 }
 .mf-ctls > :is(.ogm-glass-row, .text-size) {
   padding: 6px 14px;
-  border-color: transparent;
+  border: 0;
   border-radius: 16px;
   background: var(--m-fill-2);
 }

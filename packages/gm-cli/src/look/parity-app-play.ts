@@ -7,8 +7,11 @@ const timeout = { timeout: 10_000 };
 const at = '/api/v1/games/g_cellar';
 /** The picture of the game under the boards' menus. */
 const VALLEY = '1f72e615416034c1804c3659c388f6d7';
-/** The grey that stands in for the game under the pages of the prototype "One menu family", which is in the dark theme. */
-const PLAIN = '#4d4c50';
+/**
+ * The grey that stands in for the game under the pages of the prototype "One menu family", which is in the dark theme:
+ * under the menu's shade it is the prototype's own.
+ */
+const PLAIN = '#777774';
 const dark = (page: Page) => page.emulateMedia({ colorScheme: 'dark' });
 
 /** GameControls.dc.html: a game with a stick and two buttons, which a controller plays with its own. */

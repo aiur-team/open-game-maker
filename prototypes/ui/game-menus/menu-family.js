@@ -115,10 +115,11 @@ function grow(m) {
    picture of 2026-12-22, #3774: "this is the menu i expect on esc or menu button click"), and Edit filled yellow. */
 const DOOR = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(10.667)" stroke-width="1.8"><path d="M5 21V5l8-2v18l-8-2M5 21h11M16 8l4 4-4 4M20 12h-7"></path></g></g></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"></path></svg>';
+const AGAIN = '<svg viewBox="-2 23 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M192 72v48h-48M190 118a72 72 0 1 0 4 72"></path></g></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5v13l11-6.5z" fill="currentColor"></path></svg>';
 function playRoot() {
   return `<div class="pair"><button class="gbtn go" data-act="resume" aria-label="Resume">${PLAY}</button><button class="gbtn go leave" data-act="leave" aria-label="Leave game">${DOOR}</button></div>
-  <button class="gbtn glass" data-act="restart">${I('replay')}Restart</button>
+  <button class="gbtn glass" data-act="restart"><span class="i">${AGAIN}</span>Restart</button>
   <div class="quiet">${quietOrbs(true)}</div>`;
 }
 function editRoot(g) {

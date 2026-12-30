@@ -30,9 +30,10 @@
    user can click to edit any time"; round 5, "all looks great, ship it!"; the built one approved the same day with
    "once a controller layout is saved, name it the game name, like we see Goblin Cellar here". The + stands under the
    canvas, as in the built one he approved. Sizes and colours are controller-designer.css's. */
+.src,.zone,.ct,.pl{box-sizing:border-box}
 .src{position:relative;flex:1;display:flex;border:1px solid var(--rule);border-radius:16px;background:rgba(15,14,22,.45)}
 .src select{flex:1;height:50px;padding:0 40px 0 16px;border:0;border-radius:inherit;background:transparent;color:var(--ink);font:600 16px var(--body);appearance:none}
-.src::before{content:'';position:absolute;right:18px;top:50%;width:10px;height:10px;border-right:2px solid rgba(242,234,214,.82);border-bottom:2px solid rgba(242,234,214,.82);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.src::before{content:'';position:absolute;right:18px;top:50%;box-sizing:content-box;width:8px;height:8px;border-right:2px solid rgba(242,234,214,.82);border-bottom:2px solid rgba(242,234,214,.82);transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .dsg{display:flex;flex-direction:column;gap:12px}
 .stage{align-self:center;display:flex;flex-direction:column;gap:8px;width:min(100%,calc(56svh*390/844))}
 .cv{position:relative;aspect-ratio:390/844;overflow:hidden;border-radius:20px;background:#0f0e16;container-type:size}
@@ -63,9 +64,9 @@
 <div class="stage">
 <div class="cv" role="application" aria-label="Controller preview: tap a control to edit it, drag to move it">
 <span class="zone" role="img" aria-label="Floating area"></span>
-<span class="ct stick" role="img" aria-label="Joystick, Move" style="left:18.9744%;top:91.2322%;--d:100"><i></i></span>
-<span class="ct" role="img" aria-label="Button, Attack" style="left:85.641%;top:93.3649%;--d:64.4"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M216 40v40l-96 96-40-40 96-96Z"></path><path d="m64 128 64 64M92 164l-52 52"></path></svg></span>
-<span class="ct" role="img" aria-label="Button, Drink" style="left:66.1538%;top:93.3649%;--d:44.8"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M128 204 56 132a44 44 0 0 1 72-62 44 44 0 0 1 72 62Z"></path></svg></span>
+<span class="ct stick" role="img" aria-label="Joystick, Move" style="left:18.9744%;top:91.2322%;--d:10000"><i></i></span>
+<span class="ct" role="img" aria-label="Button, Attack" style="left:85.641%;top:93.3649%;--d:6440"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M216 40v40l-96 96-40-40 96-96Z"></path><path d="m64 128 64 64M92 164l-52 52"></path></svg></span>
+<span class="ct" role="img" aria-label="Button, Drink" style="left:66.1538%;top:93.3649%;--d:4480"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M128 204 56 132a44 44 0 0 1 72-62 44 44 0 0 1 72 62Z"></path></svg></span>
 </div>
 <button class="orb" aria-label="Add a control"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
 </div>
