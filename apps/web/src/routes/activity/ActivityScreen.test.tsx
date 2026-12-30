@@ -290,7 +290,6 @@ describe('Activity', () => {
   it.each([
     { workerState: 'ci-wait', label: 'Waiting for checks' },
     { workerState: 'error', label: 'Stopped' },
-    // Their columns, In progress and In review, say it already.
     { workerState: 'running', label: '' },
     { workerState: 'human-review', label: '' },
   ])('shows progress and the expected status for Board worker state $workerState', ({ workerState, label }) => {
@@ -302,9 +301,7 @@ describe('Activity', () => {
         </MemoryRouter>,
       );
       if (workerState === 'error') fireEvent.click(screen.getByRole('button', { name: 'Backlog and Todo' }));
-      expect(screen.getByRole('button', { name: /own ticket/i })).toHaveTextContent(
-        new RegExp(`own ticket50%${label}$`),
-      );
+      expect(screen.getByRole('button', { name: /own ticket/i }).textContent).toBe(`own ticket50%${label}`);
     } finally {
       state.workerState = undefined;
     }

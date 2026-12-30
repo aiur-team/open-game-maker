@@ -13,6 +13,7 @@ import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount } from './activity-order';
+import './activity-table.css';
 
 export { useActivityDesktop } from '../../features/worker-builds/useActivityDesktop';
 export type ActivityEntry = {

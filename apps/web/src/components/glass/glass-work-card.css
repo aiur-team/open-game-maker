@@ -407,15 +407,12 @@
   min-height: 0;
   padding: 4px 0;
   border: 0;
-  overflow: visible;
   background: transparent;
   text-align: start;
 }
 
-/* The words wrap, so nothing is cut off, not even the edge of the first letter. */
 .ogm-work-card-table-action .ogm-work-card-title {
   display: block;
-  overflow: visible;
   white-space: normal;
   overflow-wrap: anywhere;
 }
