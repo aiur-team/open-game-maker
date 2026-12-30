@@ -283,11 +283,17 @@ it('frames a game with a fixed, wide shape between the navs until it is played',
     ({ manifest: { presentation: { orientation: 'any', minLogical: { w, h }, fit } }, compareRoot: stage }) as never;
   const wide = renderEditor(presentation('fixed', 240, 160));
   expect(ratio()).toBe('240 / 160');
-  expect(document.querySelector('.ev')).toHaveAttribute('data-framed');
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed', 'beside-tools');
   wide.update({ bar: { ...wide.shell.bar, playing: true } });
   expect(ratio()).toBe('');
   expect(document.querySelector('.ev')).not.toHaveAttribute('data-framed');
   wide.unmount();
+  const withoutTools = renderEditor({
+    ...(presentation('fixed', 240, 160) as object),
+    categories: testCategories.map((category) => ({ ...category, canvas: undefined })),
+  });
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed', 'wide');
+  withoutTools.unmount();
   for (const shape of [presentation('fixed', 160, 240), presentation('responsive', 240, 160)]) {
     const { unmount } = renderEditor(shape);
     expect(ratio()).toBe('');

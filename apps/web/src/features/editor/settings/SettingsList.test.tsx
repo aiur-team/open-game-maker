@@ -400,10 +400,16 @@ it('draws the same list for a chip, with the actions of the game', () => {
     { id: 'run.new', label: 'New run' },
   ];
   const chip = { id: 'run', label: 'Run', kind: 'controls' as const, controls: ['game.speed'], actions };
-  openSettings({ category: gear([], { settings: undefined, subcategories: [chip] }), onPanelAction });
+  const category = gear([], { settings: undefined, subcategories: [chip] });
+  const { unmount } = openSettings({ category, onPanelAction });
   expect(slider('Speed')).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'New run' }));
   fireEvent.click(screen.getByRole('button', { name: 'Clear save' }));
   expect(onPanelAction.mock.calls).toEqual([['run.new'], ['run.clear']]);
-  expect(screen.getByRole('button', { name: 'Revert' })).toBeVisible();
+  /* The list ends with the game's own buttons until Revert has something to do (V2LokiTuning). */
+  const tucked = () => screen.getByRole('button', { name: 'Revert' }).closest('.set')!.matches('[data-tucked]');
+  expect(tucked()).toBe(true);
+  unmount();
+  openSettings({ category, globals: { 'game.speed': 3 } });
+  expect(tucked()).toBe(false);
 });
