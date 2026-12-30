@@ -36,15 +36,17 @@
 }
 .edit-workspace > .edit-workspace-chat.library-composer,
 .edit-workspace > .ogm-board.ev[data-size='portrait'] > .stack {
-  transition:
-    opacity var(--review-fold),
-    visibility var(--review-fold);
+  transition: opacity var(--review-fold);
 }
 .edit-workspace:has(> .editor-change[data-open]):has(> .ogm-board.ev:not([data-playing]))
   > .edit-workspace-chat.library-composer,
 .edit-workspace:has(> .editor-change[data-open]) > .ogm-board.ev[data-size='portrait'] > .stack {
   opacity: 0;
   visibility: hidden;
+  /* Only on the way out: what comes back, from under the asset browser too, can take the focus at once. */
+  transition:
+    opacity var(--review-fold),
+    visibility var(--review-fold);
 }
 .edit-workspace > .ogm-board.editor-change[data-open] {
   bottom: calc(var(--safe-b) + 14px);
