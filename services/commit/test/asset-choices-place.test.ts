@@ -5,6 +5,7 @@ import { createGame } from '../src/ops/create-game.js';
 import { foldDesign } from '../src/ops/fold-design.js';
 import { restoreGame } from '../src/ops/restore-game.js';
 import { updateAssetAllowlist } from '../src/ops/update-asset-allowlist.js';
+import { base64, changeFixture } from './change-fixture.js';
 import { FixtureRepository } from './fixture-repository.js';
 import { contextWith, fakeRequest } from './helpers.js';
 
@@ -76,5 +77,36 @@ describe('where a game keeps its asset choices', () => {
       repository.blobText(repository.filesAt(repository.head().sha).get(`games/castle-game/${path}`) ?? '');
     expect(text('index.html')).toBe('one');
     expect(JSON.parse(text('assets.allow.json'))).toEqual(stored);
+  });
+
+  it('never lets a new choice stand in the way of a save or a change made on an earlier commit', async () => {
+    const { shared, start, run } = changeFixture();
+    const gameId = 'g_lantern';
+    const path = 'assets.allow.json';
+    const choose = (value: object) => shared.commit({ [`games/lantern/${path}`]: JSON.stringify(value) });
+    const head = choose(stored);
+
+    const design = JSON.stringify({ schemaVersion: 1, globals: { lamps: 2 }, entities: {} });
+    const save = { kind: 'fold_design', gameId, base: start.shared } as const;
+    const saved = await run({ ...save, files: [{ path: 'design/design.json', content: design }] });
+    expect(saved).toMatchObject({ ok: true });
+    expect(shared.git(['rev-parse', `${shared.branch('main')}^`])).toBe(head);
+
+    const change = {
+      kind: 'submit_change',
+      gameId,
+      base: shared.branch('main')!,
+      title: 'Choose',
+      description: '',
+    } as const;
+    const next = choose({ version: 1, assets: [] });
+    const code = [{ path: 'src/main.js', content: base64('two\n') }];
+    expect(await run({ ...change, files: code })).toMatchObject({ ok: true });
+    // Unless the change is about the choices themselves.
+    const choices = [{ path, content: base64('{"version":1,"assets":[]}\n') }];
+    expect(await run({ ...change, files: choices })).toMatchObject({
+      ok: false,
+      moved: { head: next, changed: [path] },
+    });
   });
 });

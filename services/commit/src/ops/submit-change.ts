@@ -16,6 +16,7 @@ import type { OperationContext } from './context.js';
 import { fileIssue } from './file-issue.js';
 import { changedPaths, readGameFolder, type FolderEntry } from './game-folder.js';
 import { createCommit, createTree, gitBlobSha, type InlineEntry, type TreeEntry } from './git-data.js';
+import { isAssetChoice } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
 
 type SubmitChange = ExtractCommitOp<'submit_change'>;
@@ -243,7 +244,8 @@ export async function submitChange(op: SubmitChange, context: OperationContext):
         });
   if (base === null) return refused('path', 'the base is not a commit of this game; open the source again');
   if (main.truncated || base.truncated) return refused('size', 'the repository is too large to take a change');
-  const changed = changedPaths(base.entries, main.entries);
+  const own = new Set(op.files.map(({ path }) => path));
+  const changed = changedPaths(base.entries, main.entries).filter((path) => own.has(path) || !isAssetChoice(path));
   if (changed.length > 0) {
     const detail = 'the game on main changed after this source was opened; open it again and put the change on it';
     return { ok: false, verdict: { allowed: false, reasons: [{ code: 'path', detail }] }, moved: { head, changed } };
