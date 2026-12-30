@@ -36,20 +36,38 @@ export function stepTo(from: Box, to: Box, key: string): { score: number; cone: 
   };
 }
 
-/** The control to move to: the nearest within the pressed direction's cone, else the nearest anywhere ahead. */
+/** Whether a control sits in a header or bar that stays put while the page scrolls under it. */
+function pinned(element: Element): boolean {
+  for (let node: Element | null = element; node;) {
+    const { position } = getComputedStyle(node);
+    if (position === 'fixed' || position === 'sticky') return true;
+    const root = node.getRootNode();
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return false;
+}
+
+/**
+ * The control to move to: the nearest within the pressed direction's cone, else the nearest anywhere ahead. From the
+ * scrolling page, its own controls come before a pinned header or bar, which would otherwise stand nearest and stop the
+ * walk at the edge of the screen; the bars are reached once nothing of the page lies that way.
+ */
 export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
   const origin = from.getBoundingClientRect();
-  let best: { candidate: T; cone: boolean; score: number; across: number } | undefined;
+  const inPage = !pinned(from);
+  let best: { candidate: T; cone: boolean; page: boolean; score: number; across: number } | undefined;
   for (const candidate of candidates) {
     if (candidate === from) continue;
     const step = stepTo(origin, candidate.getBoundingClientRect(), key);
     if (!step) continue;
+    const page = inPage && !pinned(candidate);
+    const rank = (item: { cone: boolean; page: boolean }) => Number(item.cone) * 2 + Number(item.page);
     const better =
       !best ||
-      (step.cone && !best.cone) ||
-      (step.cone === best.cone &&
+      rank({ ...step, page }) > rank(best) ||
+      (rank({ ...step, page }) === rank(best) &&
         (step.score < best.score || (step.score === best.score && step.across < best.across)));
-    if (better) best = { candidate, ...step };
+    if (better) best = { candidate, ...step, page };
   }
   return best?.candidate;
 }

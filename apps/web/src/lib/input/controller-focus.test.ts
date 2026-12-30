@@ -267,4 +267,25 @@ describe('controller focus direction', () => {
 
     expect(low).toHaveFocus();
   });
+
+  it('walks on down the scrolling page before a pinned bar, and reaches the bar after the last row', () => {
+    document.body.innerHTML =
+      '<button>Row</button><button>Tab below the fold</button><div style="position: fixed"><button>Chat bar</button></div>';
+    const [row, tab, bar] = document.querySelectorAll('button');
+    box(row!, 0, 600, 200, 40);
+    box(bar!, 0, 790, 390, 50); // pinned to the bottom of the screen
+    box(tab!, 0, 1100, 200, 40); // further down the page, off screen
+    dispose = installControllerFocus();
+    row!.focus();
+
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(tab).toHaveFocus();
+
+    fireEvent.keyDown(tab!, { key: 'ArrowDown' });
+    expect(tab).toHaveFocus(); // nothing of the page below, and the bar lies above now
+    row!.focus();
+    tab!.remove();
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(bar).toHaveFocus();
+  });
 });
