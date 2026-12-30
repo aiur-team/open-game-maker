@@ -15,15 +15,20 @@ const kept = new WeakMap<AppDeps, Map<string, Kept>>();
 
 /**
  * The studio's checkout of a game: the one of its registered builder, or for a game in a repository of its own that has
- * none, such as a copy, the one the commit service keeps. Undefined when there is none to read now.
+ * none, such as a copy, the one the commit service keeps. Undefined when there is none to read now. `fresh` reads again
+ * for who needs what was committed a moment ago.
  */
-export async function gameCheckout(deps: AppDeps, game: GameRow): Promise<GameCheckout | undefined> {
+export async function gameCheckout(
+  deps: AppDeps,
+  game: GameRow,
+  options: { fresh?: boolean } = {},
+): Promise<GameCheckout | undefined> {
   const registered = sceneCheckout(deps.db, game);
   if (registered || game.githubPath !== ROOT_GAME_PATH || !commitService(deps)) return registered;
   let games = kept.get(deps);
   if (!games) kept.set(deps, (games = new Map()));
   let entry = games.get(game.id);
-  if (!entry || Date.now() - entry.at > FRESH_MS) {
+  if (!entry || options.fresh || Date.now() - entry.at > FRESH_MS) {
     const { last } = entry ?? {};
     const next: Kept = { at: Date.now(), read: readStudioCheckout(deps, game.id), ...(last && { last }) };
     games.set(game.id, (entry = next));

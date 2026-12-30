@@ -13,7 +13,7 @@ import { resolveSceneryCommit } from '../scenery/source.js';
  */
 export async function forkGitShaFor(deps: AppDeps, game: GameRow, parent: Branch): Promise<string | undefined> {
   if (game.githubPath == null) return undefined;
-  const target = await gameCheckout(deps, game);
+  const target = await gameCheckout(deps, game, { fresh: true });
   if (!target) throw new HttpError(503, 'branch_source_unavailable');
   const { checkout, path } = target;
   const ref = parent.name === 'main' ? 'HEAD' : parent.gitRef;

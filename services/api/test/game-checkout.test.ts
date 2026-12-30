@@ -69,8 +69,8 @@ it.each([
     body: { forkPoint: { gitSha: head } },
   });
   expect((await call<{ assets: unknown[] }>('/scenery/source?branch=Try')).body.assets).toHaveLength(3);
-  /* Opening the editor asks once. */
-  expect(asked).toHaveBeenCalledOnce();
+  /* Opening the editor asks once. A new version asks again: it starts from what was saved a moment ago. */
+  expect(asked).toHaveBeenCalledTimes(2);
   expect(asked.mock.calls[0]![0]).toBe(`http://commit.test/internal/games/${ids.game}/checkout`);
 });
 
