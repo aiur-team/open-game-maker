@@ -149,6 +149,7 @@ export function PlatformHud({
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
+  const runShade = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const signIn = useSignInToKeepSaving(saves, [resumeRef, moreRef]);
   const saveModel = usePlatformSaves({
@@ -229,7 +230,9 @@ export function PlatformHud({
     if (runOptionsUnknown) onRunOptionsClose?.(false);
   }, [runOptionsUnknown, onRunOptionsClose]);
   useEffect(() => {
-    if (runSheet) playRef.current?.focus();
+    if (!runSheet) return;
+    playRef.current?.focus();
+    return runShade.current ? holdMenuKeys(runShade.current) : undefined;
   }, [runSheet]);
 
   usePausedFrame(frame, paused);
@@ -312,7 +315,12 @@ export function PlatformHud({
     <div className="platform-hud">
       {signIn.step}
       {runSheet ? (
-        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
+        <div
+          ref={runShade}
+          className="platform-pause-shade mf mf-shade"
+          data-gm-overlay-allowed
+          data-gamepad-escape-target
+        >
           <MenuPanel
             className="platform-pause-dialog"
             label={runOptions.title}
