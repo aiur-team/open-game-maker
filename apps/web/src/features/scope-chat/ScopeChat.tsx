@@ -200,7 +200,7 @@ function ScopeChatView({
         attachmentsEnabled: Boolean(scopeSession.jobId) && !failed && !scopeSession.frozen,
         assetDraftKey: newGameAssetDraftKey,
         assetGame: gameId === 'new-draft' ? undefined : { id: gameId },
-        postText: (_jobId, text, attachments) => scopeSession.send(text, attachments),
+        postText: (_jobId, ...message) => scopeSession.send(...message),
         onOptimistic: scopeSession.jobId && !failed && !scopeSession.frozen ? scopeSession.addMessage : undefined,
         onFailed: scopeSession.removeMessage,
         onSendingChange: (busy) => {

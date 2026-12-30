@@ -57,6 +57,10 @@
     padding-inline-end: 10px;
     margin-inline-end: -10.25px; /* the quarter is for rounding: without it a trail that fits is shortened */
   }
+  /* A deep trail scrolls the way back to the start out of view, too, before it shortens a name. */
+  .asset-browser-crumbs:has(.asset-browser-deep-home) .asset-browser-crumb-step:last-child {
+    margin-inline-end: -44.25px;
+  }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
     min-width: 0;
@@ -96,7 +100,8 @@
 
 /* Narrower than any board: smaller words, so that the longest pack name still fits whole while it has the focus. */
 @container (max-width: 345px) {
-  .asset-browser-crumb-step:nth-child(n + 3):last-child {
+  .asset-browser-crumb-step:nth-child(n + 3):last-child,
+  .asset-browser-crumbs:has(.asset-browser-deep-home) .asset-browser-crumb-step:last-child {
     padding-inline-end: 0;
     margin-inline-end: 0;
   }

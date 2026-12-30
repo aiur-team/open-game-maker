@@ -377,7 +377,7 @@ describe('fake handheld HTTP API', () => {
       deviceToken: expect.stringContaining(`ogd1.${claimedDeviceId}.`),
       deviceId: claimedDeviceId,
       userId: 'u_fake',
-      displayName: 'Kevin',
+      displayName: 'Kit',
       apiBase: api.apiBase,
     });
     const library = await fetch(api.apiBase + libraryQuery, {

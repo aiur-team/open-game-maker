@@ -1598,7 +1598,7 @@
           "live": ".scope-controls .btn.new"
         }
       },
-      "known": ["390x844 frame", "390x844 back", "390x844 question", "390x844 answer"]
+      "known": ["390x844 back"]
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
@@ -2948,7 +2948,9 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "games-resources": {
@@ -3033,9 +3035,10 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 goblin-cellar", "390x844 blobs-vs-blocks", "390x844 restorebound", "390x844 dusk-helm"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "game-resources": {
       "source": "docs/design/ux-canvas/project/Resources.dc.html",
@@ -3122,9 +3125,10 @@
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 torch-light-flicker", "390x844 cellar-door-sound", "390x844 rat-swarm"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "source": {
       "source": "docs/design/ux-canvas/project/ExternalGames.dc.html",
@@ -4859,7 +4863,7 @@
           "live": ".asset-browser-body > .asset-browser-grid > :nth-child(1)"
         }
       },
-      "known": ["390x844 frame", "390x844 path", "390x844 tools", "390x844 views", "390x844 first-pack"]
+      "known": ["390x844 frame", "390x844 path", "390x844 first-pack"]
     },
     "new-game-sound": {
       "source": "docs/design/ux-canvas/project/NgSoundA.dc.html",
@@ -4933,15 +4937,7 @@
           "live": ".new-game-foot [aria-label='Next']"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 title",
-        "390x844 path",
-        "390x844 tools",
-        "390x844 album",
-        "390x844 wanted-track",
-        "390x844 skip"
-      ]
+      "known": ["390x844 frame", "390x844 album"]
     },
     "new-game-logo-landscape": {
       "source": "docs/design/ux-canvas/project/NgLogoLandscape.dc.html",
@@ -5475,9 +5471,10 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": ["1440x900 scope"]
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
+      ]
     },
     "games-resources-desktop": {
       "source": "docs/design/ux-canvas/project/ResourcesGamesDesktop.dc.html",
@@ -5557,15 +5554,9 @@
         "docs/design/ux-canvas/project/Resources.dc.html",
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 scope",
-        "1440x900 goblin-cellar",
-        "1440x900 blobs-vs-blocks",
-        "1440x900 restorebound",
-        "1440x900 dusk-helm"
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "game-resources-desktop": {
@@ -5654,14 +5645,9 @@
         "docs/design/ux-canvas/project/resources.css",
         "docs/design/ux-canvas/project/workcard.css",
         "apps/web/design-parity/fonts/",
-        "docs/design/ux-canvas/project/Resources.dc.html"
-      ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 scope",
-        "1440x900 torch-light-flicker",
-        "1440x900 cellar-door-sound",
-        "1440x900 rat-swarm"
+        "docs/design/ux-canvas/project/Resources.dc.html",
+        "docs/design/ux-canvas/project/placeholder.css",
+        "docs/design/ux-canvas/project/placeholder.js"
       ]
     },
     "catalogue-desktop": {
@@ -5807,16 +5793,7 @@
           "live": ".asset-browser-audio-rail .ogm-glass-segmented"
         }
       },
-      "known": [
-        "844x390 frame",
-        "844x390 title",
-        "844x390 progress",
-        "844x390 search",
-        "844x390 path",
-        "844x390 sort",
-        "844x390 album",
-        "844x390 wanted-track"
-      ]
+      "known": ["844x390 frame", "844x390 album"]
     },
     "activity-board": {
       "source": "docs/design/ux-canvas/project/ActivityBoard.dc.html",

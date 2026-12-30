@@ -66,7 +66,7 @@ const dusk: ResourceGame = { ...cellar, id: 'g_dusk', slug: 'dusk', title: 'Dusk
 const games: ResourceContexts = { period, games: [cellar, dusk] };
 const admin: ResourceAdminContexts = {
   period,
-  players: [{ id: 'u_kevin', name: 'Kevin', mineralsPercent: 27.5, gasPercent: 47, games: [cellar, dusk] }],
+  players: [{ id: 'u_kit', name: 'Kit', mineralsPercent: 27.5, gasPercent: 47, games: [cellar, dusk] }],
   assets: [
     {
       kind: 'models',
@@ -74,7 +74,7 @@ const admin: ResourceAdminContexts = {
       provider: 'fal',
       count: 6,
       gasPercent: 24,
-      items: [{ id: '0', label: 'Merchant stall', detail: 'Dusk Helm · Kevin', gasPercent: 4.8 }],
+      items: [{ id: '0', label: 'Merchant stall', detail: 'Dusk Helm · Kit', gasPercent: 4.8 }],
     },
   ],
 };
@@ -235,11 +235,11 @@ describe('Resources by context (#3050)', () => {
     expect(screen.getByText('Admin · all players')).toBeVisible();
     // Admins see the Gas ledger's dollars under its card; members never fetch them.
     expect(await screen.findByText(/\$2\.00 of \$5\.00 left/)).toBeVisible();
-    fireEvent.click(await screen.findByRole('button', { name: /Kevin/ }));
-    const kevin = screen.getByRole('region', { name: 'Kevin' });
-    expect(within(kevin).getByText('Games, this period')).toBeVisible();
-    expect(within(kevin).getByText('Goblin Cellar')).toBeVisible();
-    fireEvent.click(within(kevin).getByRole('button', { name: 'Back to the list' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Kit/ }));
+    const kit = screen.getByRole('region', { name: 'Kit' });
+    expect(within(kit).getByText('Games, this period')).toBeVisible();
+    expect(within(kit).getByText('Goblin Cellar')).toBeVisible();
+    fireEvent.click(within(kit).getByRole('button', { name: 'Back to the list' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Assets' }));
     const models = screen.getByRole('button', { name: /3D models/ });

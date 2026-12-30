@@ -170,7 +170,7 @@ describe('games routes', () => {
       .insert(schema.user)
       .values({
         id: creator.userId,
-        name: 'Uncle Kevin',
+        name: 'Uncle Kit',
         email: creator.email,
         emailVerified: true,
         createdAt: new Date(),
@@ -186,9 +186,9 @@ describe('games routes', () => {
     const headers = asUser(creator.userId);
     const list = async () =>
       (await (await app.request('/api/v1/games', { headers })).json()) as { games: Array<{ creatorName: string }> };
-    expect((await list()).games[0]?.creatorName).toBe('Uncle Kevin');
-    deps.db.update(schema.user).set({ name: 'Kevin' }).where(eq(schema.user.id, creator.userId)).run();
-    expect((await list()).games[0]?.creatorName).toBe('Kevin');
+    expect((await list()).games[0]?.creatorName).toBe('Uncle Kit');
+    deps.db.update(schema.user).set({ name: 'Kit' }).where(eq(schema.user.id, creator.userId)).run();
+    expect((await list()).games[0]?.creatorName).toBe('Kit');
     const patch = await app.request(`/api/v1/games/${game.id}`, {
       method: 'PATCH',
       headers: { ...headers, 'content-type': 'application/json' },
@@ -205,7 +205,7 @@ describe('games routes', () => {
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ creatorName: null }),
     });
-    expect(await clear.json()).toMatchObject({ creatorName: 'Kevin' });
+    expect(await clear.json()).toMatchObject({ creatorName: 'Kit' });
   });
   it('exposes only the selected coming soon card image', async () => {
     const deps = makeDeps();
@@ -582,8 +582,8 @@ describe('games routes', () => {
     const { id } = (await created.json()) as { id: string };
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    const owner = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    const owner = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
     deps.db.update(schema.games).set({ ownerId: owner.id }).where(eq(schema.games.id, id)).run();
     installUsers(deps, [{ ...creator, userId: owner.id, email: owner.email }]);
     const ownerHeaders = { ...asUser(owner.id), cookie: session };
@@ -642,8 +642,8 @@ describe('games routes', () => {
     const { id } = (await created.json()) as { id: string };
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    const owner = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    const owner = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
     deps.db.update(schema.games).set({ ownerId: owner.id }).where(eq(schema.games.id, id)).run();
     installUsers(deps, [{ ...creator, userId: owner.id, email: owner.email }]);
     const ownerHeaders = { ...asUser(owner.id), cookie: session };

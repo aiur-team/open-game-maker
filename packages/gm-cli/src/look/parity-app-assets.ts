@@ -177,11 +177,17 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
       }),
       [],
     ),
+    // The board's 250%, moved to the corner of the overview where its frame stands. The board draws that frame larger
+    // than 250% shows, so its far edges still differ.
     async arrive(page) {
       for (const at of [150, 200, 250]) {
         await page.getByRole('button', { name: 'Zoom in' }).click(timeout);
         await page.getByText(`${at}%`).waitFor(timeout);
       }
+      await page.mouse.move(60, 150);
+      await page.mouse.down();
+      await page.mouse.move(322, 661);
+      await page.mouse.up();
       await rest(page);
     },
   },

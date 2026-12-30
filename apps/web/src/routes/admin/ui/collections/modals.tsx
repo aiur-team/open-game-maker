@@ -95,7 +95,7 @@ export const MODALS_COLLECTION: Collection = {
             </GlassMenuItem>
           </GlassMenu>
           <GlassMenu label="Users" layout="list">
-            <GlassMenuItem>Alexis</GlassMenuItem>
+            <GlassMenuItem>Ari</GlassMenuItem>
             <GlassMenuItem>Kim</GlassMenuItem>
           </GlassMenu>
         </div>

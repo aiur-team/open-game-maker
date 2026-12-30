@@ -215,7 +215,7 @@
   border: 0;
   border-radius: var(--ogm-radius-lg);
   background: transparent;
-  font: 600 calc(17px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1)) / calc(18px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 .costs-more > span {
   flex: 1;

@@ -85,10 +85,10 @@ it.each([
     expect(setAllowedRole(deps.db, 'sam@example.com', 'player')).toBe(true);
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const owner = await signIn(app, outbox, 'kevin@example.com');
+    const owner = await signIn(app, outbox, 'kit@example.com');
     const player = await signIn(app, outbox, 'kim@example.com');
     const stranger = await signIn(app, outbox, 'sam@example.com');
-    const ownerId = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!.id;
+    const ownerId = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!.id;
     const playerId = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kim@example.com')).get()!.id;
     const qa = await readOnlyQaCookie(deps);
     deps.db

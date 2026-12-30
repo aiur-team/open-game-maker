@@ -13,6 +13,109 @@ function available(element: HTMLElement): boolean {
   );
 }
 
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/**
+ * How far `to` lies from `from` in the pressed direction, measured between their edges, or undefined when it is not
+ * ahead. `cone`: within 45° of straight ahead; a control overlapping the pressed one's row or column is straight ahead.
+ */
+export function stepTo(from: Box, to: Box, key: string): { score: number; cone: boolean; across: number } | undefined {
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const [start, end, side, sideEnd] = horizontal
+    ? (['left', 'right', 'top', 'bottom'] as const)
+    : (['top', 'bottom', 'left', 'right'] as const);
+  const middle = (box: Box, a: keyof Box, b: keyof Box) => (box[a] + box[b]) / 2;
+  if ((middle(to, start, end) - middle(from, start, end)) * sign <= 0) return undefined;
+  const gap = sign > 0 ? to[start] - from[end] : from[start] - to[end];
+  // A control the pressed one sits on (a canvas behind a tool column) is as far as its middle; one inside it is near.
+  const holds = to.left <= from.left && to.top <= from.top && to.right >= from.right && to.bottom >= from.bottom;
+  const forward = gap >= 0 ? gap : holds ? Math.abs(middle(to, start, end) - middle(from, start, end)) : 0;
+  const sideways = Math.max(0, to[side] - from[sideEnd], from[side] - to[sideEnd]);
+  return {
+    score: forward + sideways * 2,
+    cone: sideways <= forward,
+    across: Math.abs(middle(to, side, sideEnd) - middle(from, side, sideEnd)),
+  };
+}
+
+const ROW = 'li, tr, [role="row"], [role="listitem"], [data-task-card]';
+
+/** The controls beside a list row's first one (their heights overlap); controls below it, as in a tool column, are not. */
+function sideControls(candidates: Element[]): Set<Element> {
+  const first = new Map<Element, DOMRect>();
+  const side = new Set<Element>();
+  for (const candidate of candidates) {
+    const row = candidate.closest(ROW);
+    if (!row) continue;
+    const box = candidate.getBoundingClientRect();
+    const lead = first.get(row);
+    if (!lead) first.set(row, box);
+    else if (box.top < lead.bottom && box.bottom > lead.top) side.add(candidate);
+  }
+  return side;
+}
+
+/** Runs a change that replaces the focused control, then focuses the first button of what opened in the container. */
+export function focusInto(container: HTMLElement | null, opened: string, change: () => void) {
+  change();
+  requestAnimationFrame(() => {
+    if (container?.contains(document.activeElement)) return;
+    container?.querySelector<HTMLElement>(`${opened} button:not(:disabled)`)?.focus();
+  });
+}
+
+/**
+ * Whether a control sits in a header or bar that stays put while the page scrolls under it. A control inside a scrolling
+ * area is page content, even when that area itself is fixed, like a sheet over the page.
+ */
+function pinned(element: Element): boolean {
+  const scrolls = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
+  for (let node: Element | null = element; node;) {
+    const { position, overflowX, overflowY } = getComputedStyle(node);
+    if (position === 'fixed' || position === 'sticky') return true;
+    if (
+      (scrolls(overflowY) && node.scrollHeight > node.clientHeight) ||
+      (scrolls(overflowX) && node.scrollWidth > node.clientWidth)
+    )
+      return false;
+    const root = node.getRootNode();
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return false;
+}
+
+/**
+ * The control to move to: the nearest within the pressed direction's cone, else the nearest anywhere ahead. From the
+ * scrolling page, its own controls come before a pinned header or bar, which would otherwise stand nearest and stop the
+ * walk at the edge of the screen; the bars are reached once nothing of the page lies that way, and only straight ahead.
+ */
+export function nearest<T extends Element>(from: Element, candidates: T[], key: string): T | undefined {
+  const origin = from.getBoundingClientRect();
+  const inPage = !pinned(from);
+  const side = sideControls(candidates);
+  const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+  let best: { candidate: T; cone: boolean; page: boolean; score: number; across: number } | undefined;
+  for (const candidate of candidates) {
+    if (candidate === from) continue;
+    // Up and down go from row to row: a row's side controls (Dismiss, Remove, Save) are reached sideways from the row.
+    if (vertical && side.has(candidate)) continue;
+    const step = stepTo(origin, candidate.getBoundingClientRect(), key);
+    if (!step) continue;
+    const page = inPage && !pinned(candidate);
+    // A bar off to the side is no step in the pressed direction: from the page, a bar counts only straight ahead.
+    if (inPage && !page && !step.cone) continue;
+    const rank = (item: { cone: boolean; page: boolean }) => Number(item.cone) * 2 + Number(item.page);
+    const better =
+      !best ||
+      rank({ ...step, page }) > rank(best) ||
+      (rank({ ...step, page }) === rank(best) &&
+        (step.score < best.score || (step.score === best.score && step.across < best.across)));
+    if (better) best = { candidate, ...step, page };
+  }
+  return best?.candidate;
+}
+
 /** Supply spatial focus where a screen has no more specific arrow-key handler. */
 export function installControllerFocus(): () => void {
   function onKeyDown(event: KeyboardEvent) {
@@ -82,26 +185,7 @@ export function installControllerFocus(): () => void {
       candidates[0]?.focus();
       return;
     }
-    const current = target.getBoundingClientRect();
-    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-    const sign = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-    const originX = current.left + current.width / 2;
-    const originY = current.top + current.height / 2;
-    let best: HTMLElement | undefined;
-    let bestScore = Infinity;
-    for (const candidate of candidates) {
-      if (candidate === target) continue;
-      const rect = candidate.getBoundingClientRect();
-      const dx = rect.left + rect.width / 2 - originX;
-      const dy = rect.top + rect.height / 2 - originY;
-      const forward = (horizontal ? dx : dy) * sign;
-      if (forward <= 0) continue;
-      const score = forward + Math.abs(horizontal ? dy : dx) * 2;
-      if (score < bestScore) {
-        best = candidate;
-        bestScore = score;
-      }
-    }
+    const best = nearest(target, candidates, event.key);
     if (!best && scope === document) return;
     event.preventDefault();
     event.stopPropagation();

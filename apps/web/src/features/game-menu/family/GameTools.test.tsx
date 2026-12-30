@@ -43,7 +43,7 @@ afterEach(() => {
 
 const users = [
   { email: 'player@example.test', name: 'Player', userId: 'player', role: 'player', access: 'hide' },
-  { email: 'maker@example.test', name: 'Alexis', userId: 'maker', role: 'maker', access: 'play' },
+  { email: 'maker@example.test', name: 'Ari', userId: 'maker', role: 'maker', access: 'play' },
   { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'maker', access: 'edit' },
   { email: 'invite@example.test', name: null, userId: null, role: 'player', access: 'hide' },
 ];
@@ -239,7 +239,7 @@ it('builds every tool from the UI library', async () => {
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
-  expect(await screen.findByRole('group', { name: 'Alexis access' })).toHaveClass('ogm-glass-segmented');
+  expect(await screen.findByRole('group', { name: 'Ari access' })).toHaveClass('ogm-glass-segmented');
   expect(rawControls(container)).toEqual([]);
 });
 
@@ -247,7 +247,7 @@ it('groups game access by owner, users and invites while keeping the access cont
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
-  const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  const maker = within(members).getByRole('group', { name: 'Ari access' });
   // Access.dc.html, approved in #2583: the choices are words, and the chosen one takes the info blue.
   expect(
     within(maker)

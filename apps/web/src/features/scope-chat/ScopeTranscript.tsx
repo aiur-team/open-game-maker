@@ -35,7 +35,7 @@ export function ScopeTranscript({
   );
   return (
     <>
-      {scopeSession.turns.map(({ id, text, who, quickReply, suggestions }) =>
+      {scopeSession.turns.map(({ id, text, who, spoken, quickReply, suggestions }) =>
         quickReply ? (
           <ScopeQuickReply
             key={id}
@@ -50,6 +50,7 @@ export function ScopeTranscript({
               className={`talk-message msg ${who === 'you' ? 'me' : 'a'}`}
               tone={who === 'you' ? 'self' : 'agent'}
               text={text}
+              spoken={spoken}
             />
             {id === latest?.id && saved}
             {id === latest?.id &&

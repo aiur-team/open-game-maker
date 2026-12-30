@@ -94,6 +94,10 @@
       ],
       "additionalProperties": false
     },
+    "spoken": {
+      "type": "boolean",
+      "const": true
+    },
     "command": {
       "type": "object",
       "properties": {
