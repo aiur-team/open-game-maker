@@ -7,6 +7,12 @@
 .cat.ogm-catalogue-detail > .glows {
   position: fixed;
 }
+/* 330 px on the phone boards and 900 px on the wide ones (glass.css `.wide .glows i`), growing with the page between. */
+.cat.ogm-catalogue-detail > .glows i {
+  width: clamp(330px, 62.5vw, 900px);
+  height: auto;
+  aspect-ratio: 1;
+}
 .cat .top.ogm-catalogue-detail-header {
   position: sticky;
   align-items: center;

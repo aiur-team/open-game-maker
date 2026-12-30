@@ -8,6 +8,7 @@ import { aiurOff } from '../app/aiur-switch.js';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import { accessGeneration } from '../games/access-generation.js';
 import type { GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { roundDecisions } from '../review-rounds/answer-guard.js';
@@ -100,11 +101,20 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
 }
 
 /**
+ * One page of a ticket's conversation and the access it was read under (#4799). That is taken first, so rights that
+ * change meanwhile never count for the page.
+ */
+export async function readTicketConversation(c: Context<ApiBindings>, game: GameRow, chat: Chat) {
+  const access = { access_generation: accessGeneration(c, game) };
+  return { ...(await conversationPage(c, game, chat)), ...access };
+}
+
+/**
  * One page of a ticket's conversation, newest page by default and older pages by `?before=`: the creator's messages and
  * reviews, the ticket's shared comments, and the worker's own history (its run logs through the work runner while
  * aiur is off, aiur's progress and replies while it is on).
  */
-export async function readTicketConversation(c: Context<ApiBindings>, game: GameRow, chat: Chat) {
+async function conversationPage(c: Context<ApiBindings>, game: GameRow, chat: Chat) {
   const deps = c.get('deps');
   const { ticket, key, repo: real } = chat;
   const page = { before: c.req.query('before'), limit: c.req.query('limit') };

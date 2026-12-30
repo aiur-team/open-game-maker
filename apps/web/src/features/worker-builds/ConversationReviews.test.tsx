@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ConversationReviews } from './ConversationReviews';
 import { ReviewLayoutContext, useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
@@ -183,4 +183,40 @@ it('shows a standalone preview completion returned by history after reload', asy
     </QueryClientProvider>,
   );
   expect(await screen.findByText(/^Changed per notes/, {}, { timeout: 30000 })).toBeTruthy();
+});
+
+// Commands and their answers belong to the instance's owner; any other maker is refused both lists on every task chat.
+it('shows a maker who is not the owner the reviews of the task without a loading error', async () => {
+  const round = {
+    id: 'r1',
+    ticket: '12',
+    question: 'Which door?',
+    verdict: 'approved',
+    media: [{ kind: 'still' as const, url: '/door.png' }],
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      String(url).includes('/review-rounds')
+        ? new Response(JSON.stringify({ rounds: [round] }), { headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify({ error: 'forbidden' }), { status: 403 }),
+    ),
+  );
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <ConversationReviews gameId="game" ticket="12" creatorId="owner" />
+    </QueryClientProvider>,
+  );
+  // The task's own review is there and all four lists have answered, so the message would be on screen by now.
+  expect(await screen.findByText('Which door?', {}, { timeout: 30000 })).toBeVisible();
+  await waitFor(() =>
+    expect(
+      ['conversation-commands', 'game-review-ledger'].map(
+        (key) => client.getQueryState([key, 'owner', 'game'])?.fetchStatus,
+      ),
+    ).toEqual(['idle', 'idle']),
+  );
+  await act(async () => {});
+  expect(screen.queryByRole('alert')).toBeNull();
 });

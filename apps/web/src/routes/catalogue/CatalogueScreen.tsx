@@ -12,6 +12,7 @@ import {
 } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { mayChat } from '../../features/build-chat/game-conversation-flag';
+import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { getGame } from '../../features/editor/api';
 import { openThread, useThreadAccess } from '../../features/executor-thread/thread';
 import { useSession } from '../../lib/api/session';
@@ -143,9 +144,10 @@ export function CatalogueScreen() {
 
   return (
     <section className="catalogue-screen" ref={scrollRef}>
+      <GlowBackdrop presentation="canvas" />
       <GlassPinnedNav className="catalogue-header">
         <GlassOrb aria-label="Back" className="catalogue-back" onClick={back}>
-          <CatalogueIcon name="back" size={20} />
+          <CatalogueIcon name="back" size={20} asDrawn />
         </GlassOrb>
         <h1>Catalogue</h1>
         <CatalogueSearch value={search} onChange={setSearch} />

@@ -32,6 +32,51 @@ export function canLand(plan: MergePlan): boolean {
   return plan.status === 'previewing' && plan.previewBuildId !== undefined;
 }
 
+/** The value that a side has, as the choice shows it. */
+export function sideValue(side: MergeConflict['ours']): unknown {
+  return typeof side === 'object' ? side.after : side;
+}
+
+export function displayValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const encoded = JSON.stringify(value);
+  return encoded === undefined ? String(value) : encoded;
+}
+
+export function scalarValue(value: unknown): string | number | boolean | null | undefined {
+  return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+    ? (value as string | number | boolean | null)
+    : undefined;
+}
+
+/** What was typed, as the kind of value that `example` is. */
+export function parseScalar(value: string, example: string | number | boolean | null | undefined): unknown {
+  if (typeof example === 'string') return value;
+  if (typeof example === 'number') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : value;
+  }
+  if (typeof example === 'boolean') return value.trim().toLocaleLowerCase() === 'true';
+  if (example === null) {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
+/** `/entities/door/props/firstArena` reads "First arena". */
+export function conflictName({ controlId, path }: Pick<MergeConflict, 'controlId' | 'path'>): string {
+  const words = (controlId ?? pointerPath(path).at(-1) ?? path)
+    .toString()
+    .replace(/[-_.]+/gu, ' ')
+    .replace(/([a-z\d])([A-Z])/gu, (_, before: string, after: string) => `${before} ${after.toLowerCase()}`)
+    .trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : path;
+}
+
 export function allowsBoth(conflict: MergeConflict): boolean {
   return conflict.kind === 'delete_vs_edit';
 }

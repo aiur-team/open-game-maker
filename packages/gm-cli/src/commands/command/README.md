@@ -14,7 +14,8 @@ gm command request --job <id> --question "Which fall speed?" --choice-kind gamep
 gm command wait <command-id> --timeout 600
 ```
 
-`request` writes `.gm/outbox/command.jsonl`. `wait` reads `.gm/inbox/commands/<id>.json`; it exits 3 on timeout
+`request` writes `.gm/outbox/command.jsonl`. `wait` reads `.gm/inbox/commands/<id>.json` and prints the picked option id, or
+the creator's words when they picked none of the options; it exits 3 on timeout
 and 4 when the Command is moot. Every `gm command request` Command is raised blocking; `gm decide` raises picks
 non-blocking unless `--blocking` marks a question the ticket cannot proceed without.
 Every option must carry image, audio or video media; incomplete review cards are rejected.

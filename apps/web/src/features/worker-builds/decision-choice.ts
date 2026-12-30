@@ -67,7 +67,8 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
     )
       return true;
   }
-  if (entry.option_id !== (review.optionId ?? review.likes[0])) return false;
+  // Without a like the two sides may name different options, or none: no option was picked.
+  if (review.likes.length > 0 && entry.option_id !== (review.optionId ?? review.likes[0])) return false;
   const same = (left: string[], right: string[]) =>
     left.length === right.length && left.every((id) => right.includes(id));
   return (
@@ -97,9 +98,9 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
 export function commandChoice(
   command: Pick<GameCommand, 'pick' | 'options'>,
   likes: readonly string[],
-  optionId: string,
+  optionId: string | undefined,
 ): string | undefined {
-  if (!likes.includes(optionId)) return undefined;
+  if (optionId === undefined || !likes.includes(optionId)) return undefined;
   const ids = command.pick === 'many' ? likes : [optionId];
   return `Picked ${ids.map((id) => withoutLinks(command.options.find((option) => option.id === id)?.label ?? id)).join(', ')}`;
 }

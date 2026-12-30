@@ -59,7 +59,20 @@ export function allPages(root = ROOT) {
   const canvas = JSON.parse(readFileSync(links, 'utf8')).screens.flatMap((screen) =>
     [screen.board, ...Object.values(screen.variants ?? {})].flatMap((board) => canvasPage(root, board, screen)),
   );
-  return [...own, ...canvas];
+  return [...own, ...canvas, ...comparedPages(root, new Set(canvas.map(({ id }) => id)))];
+}
+
+/** The boards the design check compares that are not in the prototype: without a page no line could name them. */
+function comparedPages(root, listed) {
+  const compared = join(root, 'apps/web/design-parity/screens.json');
+  if (!existsSync(compared)) return [];
+  const boards = new Map(
+    Object.values(JSON.parse(readFileSync(compared, 'utf8')).screens).flatMap(({ source, route }) => {
+      const board = source.startsWith(`${CANVAS}/project/`) && /([^/]+)\.dc\.html$/.exec(source)?.[1];
+      return board && !listed.has(board) ? [[board, { name: board, route }]] : [];
+    }),
+  );
+  return [...boards].flatMap(([board, screen]) => canvasPage(root, board, screen));
 }
 
 export const lineOf = ({ path, sizes, version }) => `Design: ${path} ${sizes.join(',')} @${version}`;

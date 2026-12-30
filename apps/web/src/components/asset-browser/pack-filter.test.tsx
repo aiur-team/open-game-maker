@@ -103,7 +103,7 @@ it('pictures each pack from its own matches in the open category', async () => {
   const requests = serve([asset('sir', 'knights'), asset('dame', 'knights'), asset('squire', 'knights')]);
   browse(ssi);
   const sheet = await openSheet();
-  const row = sheet.getByRole('checkbox', { name: 'Knights' }).closest('label')!;
+  const row = (await sheet.findByRole('checkbox', { name: 'Knights' })).closest('label')!;
   await waitFor(() =>
     expect([...row.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
       '/api/catalog/sir.webp',
@@ -149,11 +149,32 @@ it('offers the same view choice below the pixel level on phones and in the rail'
   browse(ssi);
   await screen.findByRole('button', { name: 'Review sir' });
   const rail = screen.getByRole('complementary', { name: 'Asset filters' });
-  const phone = screen.getAllByRole('group', { name: 'View' }).filter((group) => !rail.contains(group));
-  expect(phone).toHaveLength(1);
-  fireEvent.click(within(phone[0]!).getByRole('button', { name: 'Side' }));
+  // The board shows the choice in the page on its own level only (ABAllowlist); deeper, a phone has it in the filter.
+  const views = () => screen.getAllByRole('group', { name: 'View' }).filter((group) => !rail.contains(group));
+  expect(screen.getAllByRole('group', { name: 'View' })).toHaveLength(1);
+  const sheet = await openSheet();
+  expect(views()).toHaveLength(1);
+  fireEvent.click(sheet.getByRole('button', { name: 'Side' }));
   await waitFor(() => expect(requests).toContainEqual(expect.objectContaining({ path: ssi, view: 'side' })));
   expect(within(rail).getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Filter, 1 selected', hidden: true })).toBeInTheDocument();
+});
+
+it('keeps the view choice in the page on the pixel level', async () => {
+  serve([asset('sir', 'knights')], { categories: true });
+  browse(['visual', 'pixel']);
+  await screen.findByRole('button', { name: 'Things, 1 assets' });
+  expect(screen.getAllByRole('group', { name: 'View' })).toHaveLength(2);
+});
+
+it('counts the open list only while several assets are being selected', async () => {
+  serve([asset('sir', 'knights'), asset('sand', 'tiles')]);
+  browse(ssi);
+  await screen.findByRole('button', { name: 'Review sir' });
+  expect(screen.queryByText('2 assets')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+  expect(screen.getByText('2 assets')).toBeVisible();
+  expect(screen.getByLabelText('Select all')).toBeVisible();
 });
 
 it('still lists every pack, and the way back, once tabletop assets narrow the view to one', async () => {

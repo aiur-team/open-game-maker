@@ -439,14 +439,16 @@ export class SaveClient<S> extends SaveClientSync<S> {
           : void (await response.arrayBuffer()),
       };
     });
+    this.heard(response.status);
     if (!response.ok) throw new Error(`play lease failed with ${response.status}`);
+    this.signedOutAt = undefined;
     if (this.disposed || this.suspended) return result!;
     for (const [slotId, state] of this.states) if (state === 'read_only') this.transition(slotId, 'idle');
     await this.drain(true);
     return result!;
   }
   private async heartbeat(): Promise<void> {
-    if (this.disposed || this.suspended) return;
+    if (this.disposed || this.suspended || this.waitsForSignIn()) return;
     const response = await this.withDeadline(async (signal) => {
       const response = await this.cloud.fetcher(
         `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}/lease/heartbeat`,
@@ -461,7 +463,9 @@ export class SaveClient<S> extends SaveClientSync<S> {
       await response.arrayBuffer();
       return response;
     });
-    if (!this.disposed && !this.suspended && !response.ok) await this.lease(false);
+    this.heard(response.status);
+    const holds = response.ok && !this.signedOut;
+    if (!holds && response.status !== 401 && !this.disposed && !this.suspended) await this.lease(false);
   }
 
   /** Pause background sync without losing the baseline of the live game. */

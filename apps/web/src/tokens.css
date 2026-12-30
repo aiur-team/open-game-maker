@@ -18,13 +18,11 @@
 
   /* Catalogue detail artwork and player controls. */
   --catalogue-mannequin: #82796c;
-  --catalogue-animation-background: #707780;
+  --catalogue-animation-background: #6f747c;
   --catalogue-dark-overlay: rgba(15, 14, 22, 0.78);
   --catalogue-model-background: radial-gradient(90% 70% at 50% 45%, #3b3747, #1b1922);
   --catalogue-model-ring: rgba(116, 200, 237, 0.55);
   --catalogue-model-glow: radial-gradient(closest-side, rgba(116, 200, 237, 0.18), transparent);
-  --catalogue-model-tile-border: rgba(255, 255, 255, 0.1);
-  --catalogue-model-tile-fill: rgba(20, 19, 29, 0.82);
 
   /* Glass access artboard palette. */
   --access-art-1: linear-gradient(
@@ -97,6 +95,9 @@
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
+  --catalogue-control-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --catalogue-header-fade: linear-gradient(to bottom, #000 60%, transparent);
+  --catalogue-tile-edge: rgba(255, 255, 255, 0.16) rgba(0, 0, 0, 0.4) rgba(255, 255, 255, 0.12) rgba(0, 0, 0, 0.4);
   --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
   --catalogue-flag-border-dark: rgba(0, 0, 0, 0.42);
   --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);
@@ -126,6 +127,7 @@
   --paper-2: rgba(255, 255, 255, 0.06);
   --paper-3: rgba(255, 255, 255, 0.1);
   --canvas-row-fill: rgba(42, 40, 50, 0.72);
+  --canvas-window-fill: #1c1b28;
   --ink: #f2ead6;
   --ink-2: rgba(242, 234, 214, 0.82);
   --muted: rgba(242, 234, 214, 0.6);
@@ -209,7 +211,6 @@
   --option-pass: hsl(283 72% 66%);
   --build-stripes: repeating-linear-gradient(-45deg, var(--yellow-b) 0 8px, var(--orange-b) 8px 16px);
   --showcase-shade: linear-gradient(to top, rgba(11, 10, 7, 0.94) 0%, rgba(11, 10, 7, 0.4) 34%, transparent 60%);
-  --rating-empty: #d5c4a1;
   --editor-panel: #fffaf0;
   --editor-tile: #fdf1d8;
   --editor-selected: #ffd9b8;
@@ -342,8 +343,7 @@
 }
 
 /* Resolve the slider fill on the input where its current value is defined. */
-.ogm-animation-preview.compact .ogm-glass-slider,
-.ogm-model-controls .ogm-glass-slider {
+.ogm-animation-preview.compact .ogm-glass-slider {
   --catalogue-slider-track: linear-gradient(
     to right,
     var(--ogm-role-working) 0 var(--ogm-slider-fill),

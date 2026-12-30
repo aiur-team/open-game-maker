@@ -157,7 +157,9 @@ for (const [held, viewport] of [
 
     await button(floors, 'Add from the catalogue').click();
     const browser = page.getByRole('region', { name: 'Add to Floors' });
-    await expect(row).not.toHaveAttribute('aria-current', 'true');
+    /* It is quiet under the catalogue, and stays the picked one. */
+    await expect(row.locator('.ab-art')).toHaveAttribute('aria-label', 'Play Dark Whispers');
+    await expect(row).toHaveAttribute('aria-current', 'true');
     await button(browser, 'Select all of Hollow Halls').click();
     await button(browser, 'Add to Floors').click();
     await expect(browser).toBeHidden();

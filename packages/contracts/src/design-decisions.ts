@@ -25,7 +25,8 @@ export const DesignDecision = z.object({
   question: z.string().trim().min(1).max(8000),
   options: z.array(DesignDecisionOption).min(2).max(12),
   recommended: OptionId.nullable(),
-  chosen: OptionId,
+  // Null when the player reviewed the options and liked none of them.
+  chosen: OptionId.nullable(),
   origin: z.enum(['player', 'default']),
   skipped: z.boolean(),
   affects: z.array(z.string().trim().min(1).max(200)).max(20),
@@ -37,7 +38,7 @@ export const DesignDecision = z.object({
 export const DesignDecisionSummary = z.object({
   id: DecisionIdentifier,
   question: z.string().trim().min(1).max(8000),
-  chosen: OptionId,
+  chosen: OptionId.nullable(),
   chosen_label: z.string().trim().min(1).max(200),
   origin: z.enum(['player', 'default']),
   skipped: z.boolean(),

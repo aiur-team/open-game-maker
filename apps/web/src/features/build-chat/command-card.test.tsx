@@ -80,6 +80,19 @@ describe('CommandCard', () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
+  it('shows that none was picked when the review liked nothing', () => {
+    const review = { likes: [], dislikes: [{ option_id: 'wood' }, { option_id: 'iron' }] };
+    render(
+      <CommandCard
+        message={{ ...message, command: { ...message.command, status: 'answered', review } }}
+        onAnswer={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('None of these')).toBeVisible();
+    for (const option of screen.getAllByRole('button')) expect(option).not.toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows a moot command without choices', () => {
     render(
       <CommandCard message={{ ...message, command: { ...message.command, status: 'moot' } }} onAnswer={vi.fn()} />,

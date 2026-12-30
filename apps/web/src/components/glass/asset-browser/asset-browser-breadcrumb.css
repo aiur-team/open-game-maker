@@ -19,24 +19,29 @@
   display: none;
 }
 .asset-browser-crumb-step > svg {
-  color: var(--ogm-ink-muted);
+  color: color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
+  stroke-width: 2.4;
   flex: none;
+}
+.asset-browser-crumb svg {
+  stroke-width: 2.2;
 }
 .asset-browser-crumbs .asset-browser-crumb {
   gap: 6px;
   flex: none;
   min-height: 36px;
   padding: 0 8px;
-  color: var(--asset-browser-accent);
-  font: 800 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  border-radius: 18px;
+  /* The board draws the whole trail in ink: glass.css `.g button` wins over asset-browser.css `.ab-crumb`. */
+  color: var(--ogm-ink-ink);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
   white-space: nowrap;
 }
 .asset-browser-crumbs .asset-browser-crumb[aria-current='page'] {
-  color: var(--ogm-ink-ink);
-  background: var(--ogm-ink-rule);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 10%, transparent);
 }
-[data-audio-layout='true'] .asset-browser-crumbs .asset-browser-crumb:not([aria-current='page']) {
-  color: var(--ogm-ink-ink-2);
+.asset-browser-crumb-short {
+  display: grid;
 }
 .asset-browser-deep-home,
 .asset-browser-crumb-full {
@@ -44,15 +49,13 @@
 }
 
 @container (width < 650px) {
-  /* Three tools share the row, so the trail takes what its margins can spare. */
-  .glass-asset-browser .asset-browser-nav {
-    gap: 0;
-  }
+  /* As on the board, a trail may run over by its end margin and scroll; only a longer one shortens its names. */
   .asset-browser-crumbs {
-    padding-inline: 6px 4px;
+    padding-inline-end: 0;
   }
-  .asset-browser-crumbs .asset-browser-crumb {
-    padding-inline: 6px;
+  .asset-browser-crumb-step:nth-child(n + 3):last-child {
+    padding-inline-end: 10px;
+    margin-inline-end: -10.25px; /* the quarter is for rounding: without it a trail that fits is shortened */
   }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
@@ -60,7 +63,7 @@
   }
   .asset-browser-crumb-step:nth-last-child(2):not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex-shrink: 3;
-    min-width: 56px;
+    min-width: 54px;
   }
   /* Reserve the 16px icon, 6px button gap, 16px padding and 2px nav gap. */
   .asset-browser-crumb-step:first-child:nth-last-child(2) {
@@ -91,8 +94,18 @@
   }
 }
 
+/* Narrower than any board: smaller words, so that the longest pack name still fits whole while it has the focus. */
 @container (max-width: 345px) {
+  .asset-browser-crumb-step:nth-child(n + 3):last-child {
+    padding-inline-end: 0;
+    margin-inline-end: 0;
+  }
+  .asset-browser-crumbs .asset-browser-crumb {
+    padding-inline: 6px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
+  }
   .glass-asset-browser .asset-browser-nav {
+    gap: 0;
     padding-inline-end: 8px;
   }
   .asset-browser-crumbs {

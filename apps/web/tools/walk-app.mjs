@@ -62,7 +62,7 @@ function screens({ id, slug } = {}) {
     ['play-link', `/play/${slug}`],
     ['reviews', `/${slug}/review`],
     ['versions', `/g/${id}/versions`],
-    ['releases', `/g/${id}/releases`],
+    ['versions-publish', `/g/${id}/versions?step=publish`],
     ['allowed-assets', `/g/${id}/assets`],
     ['asset-scope', `/g/${id}/assets/scope`],
     ['game-resources', `/g/${id}/resources`],

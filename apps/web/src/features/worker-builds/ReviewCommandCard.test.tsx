@@ -108,6 +108,18 @@ it('uses the versioned job endpoint for a legacy deck correction', async () => {
   );
 });
 
+it('names no option on the job endpoint when nothing was liked', async () => {
+  const onAnswered = vi.fn();
+  render(card({ useJobEndpoint: true, onAnswered }));
+  note('Try something else');
+  send();
+  await answer(
+    { expected_version: 2, review: { likes: [], dislikes: [], notes: 'Try something else', reReview: false } },
+    '/jobs/j/commands/c/answer',
+  );
+  expect(onAnswered.mock.calls[0]![0].optionId).toBeUndefined();
+});
+
 it('keeps thumbs down distinct from needs changes on the legacy command API', async () => {
   const onAnswered = vi.fn();
   render(card({ onAnswered }));

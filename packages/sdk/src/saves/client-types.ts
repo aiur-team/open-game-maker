@@ -31,6 +31,8 @@ export type CloudSaveOptions = SaveIdentity & {
   onlineTarget?: EventTarget;
   encode?: (value: unknown) => Promise<Uint8Array>;
   onState?: (slotId: SaveSlotId, state: SaveState) => void;
+  /** The server no longer knows the player. Saves wait on this device, and the server is left alone until `lease`. */
+  onSignedOut?: () => void;
   requestTimeoutMs?: number;
   leaseRetryMs?: number;
 };

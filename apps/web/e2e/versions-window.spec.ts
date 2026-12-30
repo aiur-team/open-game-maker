@@ -153,29 +153,42 @@ for (const viewport of [
 
       await tile.click();
       if (who === 'player') {
-        await expect(window_.getByRole('link', { description: /Boss arena/ })).toBeVisible();
+        await expect(window_.getByRole('link', { name: 'Play Boss arena' })).toBeVisible();
         return;
       }
-      for (const [row, action, question] of [
-        ['Main', /^Publish/, /^Publish/],
-        ['Main', /^New version/, /New version/],
-        ['v1.0.0', /^Roll back/, /^Restore 1\.0\.0\?/],
-      ] as const) {
-        const fold = window_.getByRole('button', { name: new RegExp(`^${row.replaceAll('.', '\\.')}`) });
+      const press = async (row: RegExp, action: RegExp) => {
+        const fold = window_.getByRole('button', { name: row });
         if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
         await window_.getByRole('button', { name: action }).click();
-        const asked = page.getByRole('dialog', { name: question });
-        await expect(asked).toBeVisible();
-        expect(
-          await asked.evaluate((element) => {
-            const box = element.getBoundingClientRect();
-            return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-          }),
-        ).toBe(true);
-        await page.keyboard.press('Escape');
-        await expect(asked).toHaveCount(0);
-        await expect(window_).toBeVisible();
-      }
+      };
+      // Each step stands in the same window, and every way back leads to the list first.
+      const stepsBack = [() => back.click(), () => page.keyboard.press('Escape'), () => pressControllerBack(page)];
+      for (const [row, action, step] of [
+        [/^Main/, /^Publish/, 'Publish v3.0.0'],
+        [/^v1\.0\.0/, /^Roll back/, 'Back to v1.0.0'],
+      ] as const)
+        for (const goBack of stepsBack) {
+          await press(row, action);
+          await expect(window_.getByRole('heading', { name: step })).toBeVisible();
+          await expect(back).toBeFocused();
+          expect((await window_.locator('.mf-panel').boundingBox())!).toEqual(panel);
+          await goBack();
+          await expect(window_.getByRole('heading', { name: 'Versions' })).toBeVisible();
+          await expect(window_.getByRole('button', { name: action })).toBeFocused();
+        }
+      // A question stands above the window.
+      await press(/^Main/, /^New version/);
+      const asked = page.getByRole('dialog', { name: /New version/ });
+      await expect(asked).toBeVisible();
+      expect(
+        await asked.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        }),
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(asked).toHaveCount(0);
+      await expect(window_).toBeVisible();
     });
   }
 }

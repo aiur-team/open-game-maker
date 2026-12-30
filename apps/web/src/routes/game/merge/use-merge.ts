@@ -1,0 +1,191 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useReducer, useRef, useState } from 'react';
+
+import { acquireLease, getDesignSnapshot, listJobs, releaseLease } from '../../../features/editor/api';
+import { ApiError } from '../../../lib/api/client';
+import {
+  abandonMerge,
+  landMerge,
+  previewMerge,
+  resolveAllMergeConflicts,
+  resolveMergeConflict,
+  startMerge,
+  useMergePlan,
+  type MergePreview,
+} from './api';
+import {
+  allMine,
+  canLand,
+  canPreview,
+  initialResolutions,
+  isOffer,
+  reduceResolutions,
+  withOffer,
+  type ConflictResolution,
+  type ResolutionMap,
+} from './resolution';
+
+export type MergeAddress = { target: string; source?: string; plan?: string };
+
+/** Starts a merge of `source` into `target` once, unless there is a plan already. */
+export function useStartedMerge(
+  gameId: string,
+  { target, source, plan }: MergeAddress,
+  onStarted: (id: string) => void,
+) {
+  const starting = useRef(false);
+  const started = useRef(onStarted);
+  started.current = onStarted;
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (plan !== undefined || !source || starting.current) return;
+    starting.current = true;
+    startMerge(gameId, target, source)
+      .then(({ id }) => started.current(id))
+      .catch((reason: unknown) => setError(mergeErrorMessage(reason)))
+      .finally(() => {
+        starting.current = false;
+      });
+  }, [gameId, target, source, plan, attempt]);
+  return {
+    error,
+    retry: () => {
+      setError(undefined);
+      setAttempt((count) => count + 1);
+    },
+  };
+}
+
+/** The two designs of a merge: the version it goes into, and the one that comes in. */
+function useMergeSides(gameId: string, plan: ReturnType<typeof useMergePlan>['data']) {
+  const enabled = plan !== undefined && plan.conflicts.length > 0;
+  const offer = plan !== undefined && isOffer(plan, gameId);
+  const target = useQuery({
+    queryKey: ['game', gameId, 'merge-snapshot', plan?.targetBranchId],
+    queryFn: () => getDesignSnapshot(gameId, plan!.targetBranchId),
+    enabled,
+  });
+  const source = useQuery({
+    queryKey: ['game', gameId, 'merge-snapshot', plan?.sourceBranchId, offer ? plan?.id : null],
+    queryFn: async () => {
+      if (!offer) return getDesignSnapshot(gameId, plan!.sourceBranchId);
+      const snapshot = await getDesignSnapshot(gameId, plan!.targetBranchId);
+      return { ...snapshot, doc: withOffer(snapshot.doc, plan!) };
+    },
+    enabled,
+  });
+  return {
+    target: target.data,
+    source: source.data,
+    failed: enabled && (target.isError || source.isError),
+    retry: () => void Promise.all([target.refetch(), source.refetch()]),
+  };
+}
+
+type Work = 'landing' | 'preview' | 'abandoning';
+
+/** A merge plan with its choices, and what can be done with it. */
+export function useMerge(gameId: string, target: string, planId: string) {
+  const query = useMergePlan(gameId, target, planId);
+  const plan = query.data;
+  const sides = useMergeSides(gameId, plan);
+  const codeJobId = typeof plan?.code === 'object' ? plan.code.conflictJobId : undefined;
+  const jobs = useQuery({
+    queryKey: ['game-jobs', gameId],
+    queryFn: () => listJobs(gameId),
+    enabled: codeJobId !== undefined,
+  });
+  const [resolutions, dispatch] = useReducer(reduceResolutions, {});
+  const [saving, setSaving] = useState(0);
+  const [work, setWork] = useState<Work>();
+  const [preview, setPreview] = useState<MergePreview>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (plan) dispatch({ type: 'replace', resolutions: initialResolutions(plan.conflicts) });
+  }, [plan]);
+
+  const failed = async (reason: unknown) => {
+    setError(mergeErrorMessage(reason));
+    await query.refetch();
+  };
+  const choose = async (next: ResolutionMap, save: () => Promise<unknown>) => {
+    dispatch({ type: 'replace', resolutions: next });
+    setPreview(undefined);
+    setError(undefined);
+    setSaving((count) => count + 1);
+    try {
+      await save();
+    } catch (reason) {
+      await failed(reason);
+    } finally {
+      setSaving((count) => count - 1);
+    }
+  };
+  /** Does one thing at a time; false when it failed. */
+  const run = async (kind: Work, action: () => Promise<unknown>): Promise<boolean> => {
+    if (work) return false;
+    setWork(kind);
+    setError(undefined);
+    try {
+      await action();
+      return true;
+    } catch (reason) {
+      await failed(reason);
+      return false;
+    } finally {
+      setWork(undefined);
+    }
+  };
+  const buildPreview = async () => setPreview(await previewMerge(gameId, target, planId));
+  const locked = plan === undefined || !['planned', 'resolving'].includes(plan.status);
+  const free = saving === 0 && codeJobId === undefined && !work;
+
+  return {
+    query,
+    plan,
+    sides,
+    code: codeJobId === undefined ? undefined : { id: codeJobId, jobs },
+    resolutions,
+    preview,
+    error,
+    work,
+    choicesLocked: locked || saving > 0 || work !== undefined,
+    canPreview: free && plan !== undefined && canPreview(plan, resolutions),
+    canMerge: free && plan !== undefined && (canLand(plan) || canPreview(plan, resolutions)),
+    resolve: (conflictId: string, resolution: ConflictResolution) =>
+      choose({ ...resolutions, [conflictId]: resolution }, () =>
+        resolveMergeConflict(gameId, target, planId, conflictId, resolution),
+      ),
+    keepTarget: () =>
+      choose(allMine(plan!.conflicts), () => resolveAllMergeConflicts(gameId, target, planId, 'theirs')),
+    buildPreview: () => run('preview', buildPreview),
+    /** Builds what the choices give first: only a merge that has a build can land. */
+    land: () =>
+      run('landing', async () => {
+        if (!canLand(plan!)) await buildPreview();
+        await landWithLease(gameId, target, planId);
+      }),
+    abandon: () => run('abandoning', () => abandonMerge(gameId, target, planId)),
+  };
+}
+
+async function landWithLease(gameId: string, target: string, planId: string): Promise<void> {
+  const sessionId = globalThis.crypto.randomUUID();
+  const lease = await acquireLease(gameId, target, sessionId);
+  if (!lease.ok) throw new Error('Could not acquire the target version lease.');
+  try {
+    await landMerge(gameId, target, planId, { sessionId, token: lease.lease.token });
+  } finally {
+    await releaseLease(gameId, target, sessionId, lease.lease.token);
+  }
+}
+
+export function mergeErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (typeof error.body === 'string') return error.body;
+    if (error.body !== undefined) return JSON.stringify(error.body);
+  }
+  return error instanceof Error ? error.message : 'Merge failed';
+}

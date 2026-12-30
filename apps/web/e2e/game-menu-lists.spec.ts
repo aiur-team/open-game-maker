@@ -18,7 +18,7 @@ for (const [mode, path, half, last] of [
   ['loading', '/g/game?test', 'Join', 'Sign out'],
   ['play', '/g/game?test', 'Join', 'Invite'],
   ['edit', '/g/game?mode=edit&test', 'Share this moment', 'Sign out'],
-  ['versions', '/g/game/versions?test', undefined, 'Sign out'],
+  ['resources', '/g/game/resources?test', undefined, 'Sign out'],
 ] as const) {
   test(`More opens downward and shows every row in ${mode}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');

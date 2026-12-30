@@ -47,7 +47,7 @@ it('shows a player the game previews under Versions, each opening its preview bu
   fireEvent.click(await screen.findByRole('button', { name: /Versions/u }, { timeout: 5000 }));
 
   expect(await screen.findByText('Boss arena')).toBeVisible();
-  const play = screen.getByRole('link', { description: /Boss arena/u });
+  const play = screen.getByRole('link', { name: 'Play Boss arena' });
   expect(play).toHaveAttribute('href', `/g/g1/review-play-test?build=${buildId}&preview=12`);
   expect(screen.queryByText('Main')).toBeNull();
 });
@@ -65,8 +65,7 @@ it('lists previews in the maker Versions menu too', async () => {
   renderCog([{ ticket: '12', buildId, createdAt: '2026-12-16T12:00:00.000Z', title: 'Boss arena' }], true);
 
   fireEvent.click(await screen.findByRole('button', { name: /Versions/u }));
-  fireEvent.click(await screen.findByRole('button', { name: /Previews/u }));
 
-  const play = await screen.findByRole('link', { description: /Boss arena/u });
+  const play = await screen.findByRole('link', { name: 'Play Boss arena' });
   expect(play).toHaveAttribute('href', `/g/g1/review-play-test?build=${buildId}&preview=12`);
 });

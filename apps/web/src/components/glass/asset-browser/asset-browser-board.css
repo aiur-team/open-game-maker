@@ -1,0 +1,73 @@
+/*
+ * The board's own material for the asset browser and the two screens around it: docs/design/ux-canvas/project
+ * catalogue.css (.cat .gb, .tile .im), asset-browser.css (.ab-seg, .ab-game img, .ab-rv). Dark theme only, like the
+ * canvas; the light themes keep their own glass.
+ */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .glass-asset-browser,
+    .catalogue-header,
+    .allowlist-head,
+    .app-chrome:has(.catalogue-screen) > .studio-menu-control
+  ) {
+  --ogm-component-orb-fill: var(--catalogue-control-fill);
+  --ogm-component-orb-blur: blur(16px) saturate(1.3);
+  --ogm-component-button-fill: var(--catalogue-control-fill);
+  --asset-browser-circle-fill: color-mix(in srgb, var(--ogm-ground-night) 60%, transparent);
+  --asset-browser-check-ring: color-mix(in srgb, var(--ogm-ink-ink) 70%, transparent);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  :is(
+    .asset-browser-tools,
+    .catalogue-header,
+    .allowlist-head,
+    .app-chrome:has(.catalogue-screen) > .studio-menu-control
+  )
+  .ogm-glass-orb:not([aria-pressed='true']) {
+  box-shadow: var(--catalogue-control-shadow);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .glass-asset-browser
+  .asset-browser-card-wrap:not([data-opens], [data-selected='true'], [data-asset-state='disliked'])
+  .catalogue-image {
+  border-color: var(--catalogue-tile-edge);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .glass-asset-browser
+  .asset-browser-child-count {
+  background: var(--catalogue-dark-overlay);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .glass-asset-browser
+  .asset-browser-review-circle[data-vote]:not(.asset-browser-check) {
+  box-shadow: 0 2px 6px color-mix(in srgb, black 35%, transparent);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .asset-browser-game
+  img {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ogm-ink-ink) 18%, transparent);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .asset-browser-context
+  .ogm-glass-segmented {
+  border: 0;
+  background: var(--catalogue-panel-fill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ogm-ink-ink) 12%, transparent);
+}
+/* Dark words on the blue choice in every theme. */
+.asset-browser-context .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--catalogue-on-blue);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .catalogue-search
+  input::placeholder {
+  color: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
+}
+/* The board's heavier icon in a corner circle, and the space between a tile's count and its icon. */
+.asset-browser-review-circle[data-vote] svg {
+  stroke-width: 2.4;
+}
+.asset-browser-child-count {
+  gap: 4px;
+}
