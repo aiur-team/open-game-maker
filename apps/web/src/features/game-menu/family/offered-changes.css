@@ -16,3 +16,11 @@
   width: 18px;
   height: 18px;
 }
+/* The same column as the rows above it. */
+.fork-screen .mf-offer {
+  max-width: 820px;
+  margin: 12px auto 0;
+}
+.mf-offer .offered-changes {
+  padding: 0 10px 12px;
+}
