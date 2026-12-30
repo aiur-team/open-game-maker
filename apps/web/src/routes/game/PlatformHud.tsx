@@ -150,8 +150,7 @@ export function PlatformHud({
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const pauseTarget = () => (resumeRef.current?.disabled ? moreRef.current : resumeRef.current);
-  const signIn = useSignInToKeepSaving(saves, () => pauseTarget()?.focus());
+  const signIn = useSignInToKeepSaving(saves, [resumeRef, moreRef]);
   const saveModel = usePlatformSaves({
     frame,
     gameId,
@@ -208,10 +207,8 @@ export function PlatformHud({
   useEffect(() => {
     /* The bug page manages its own focus. */
     if (!visible || page === 'bug') return;
-    return focusMenuControl(
-      page === 'pause' ? pauseTarget() : backRef.current,
-      page === 'pause' || page === 'controls',
-    );
+    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
+    return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
   }, [page, visible]);
 
   useEffect(() => {

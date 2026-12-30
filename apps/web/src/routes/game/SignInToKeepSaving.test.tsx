@@ -22,7 +22,7 @@ afterEach(cleanup);
 const session = { user: { id: 'u1', email: 'player@example.test' }, session: { id: 's1' } } as KeptSession['session'];
 const client = new QueryClient();
 function Hud({ saves }: { saves: boolean }) {
-  const { step, button } = useSignInToKeepSaving(saves, () => undefined);
+  const { step, button } = useSignInToKeepSaving(saves, []);
   return (
     <>
       {step}

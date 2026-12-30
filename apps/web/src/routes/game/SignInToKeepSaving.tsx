@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { GlassButton, GlassDialog } from '../../components/glass';
@@ -15,11 +15,11 @@ export const SIGN_IN_TO_SAVE = 'Sign in to keep saving';
 
 /**
  * The sign-in ended during play: says so once, and signs in over the paused game. `button` says it in the pause menu.
- * That button is gone once the player is signed in, so `focusMenu` then puts the focus on the menu.
+ * That button is gone once the player is signed in, so the focus then goes to the first of `menuButtons` that works.
  */
 export function useSignInToKeepSaving(
   saves: boolean | undefined,
-  focusMenu: () => void,
+  menuButtons: readonly RefObject<HTMLButtonElement | null>[],
 ): { step: ReactNode; button: ReactNode } {
   const active = useKeepsSession() && saves === true;
   const ended = useSignInEnded() && active;
@@ -33,6 +33,7 @@ export function useSignInToKeepSaving(
     if (!ended) setOpen(false);
     else if (!open && !paused) return askToast(SIGN_IN_TO_SAVE, [{ label: 'Sign in', choose: start }]);
   }, [ended, open, paused, start]);
+  const focusMenu = () => menuButtons.find(({ current }) => current && !current.disabled)?.current?.focus();
   return {
     step: active && <SignInStep open={open && ended} onClose={() => setOpen(false)} focusMenu={focusMenu} />,
     button: ended && (
