@@ -49,6 +49,7 @@ function SwitchDemo() {
     <Row>
       <GlassSwitch aria-label="On" checked={on} onCheckedChange={setOn} />
       <GlassSwitch aria-label="Off" checked={off} onCheckedChange={setOff} />
+      <GlassSwitch aria-label="Canvas" material="canvas" checked={off} onCheckedChange={setOff} />
       <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
     </Row>
   );
@@ -200,7 +201,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets.',
+      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets. material="canvas" is the plain edge of a board without the glass rim (Settings).',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
@@ -210,6 +211,7 @@ export const FORMS_COLLECTION: Collection = {
           <SegmentedDemo label="Glass-rim sections" rim="glass" />
           <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
           <SegmentedDemo label="Catalogue selection" variant="catalogue" />
+          <SegmentedDemo label="Plain edge" material="canvas" />
           <ActivityViewsDemo />
           <ActivityViewsDemo touch />
           <BoardPageDemo />
@@ -220,7 +222,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-switch',
       name: 'GlassSwitch',
       status: 'preferred',
-      rule: 'A setting that applies at once.',
+      rule: 'A setting that applies at once. material="canvas" is the darker switch of a board without the glass rim (Settings).',
       importLine: lib('GlassSwitch'),
       exports: ['GlassSwitch'],
       material: 'glass',
