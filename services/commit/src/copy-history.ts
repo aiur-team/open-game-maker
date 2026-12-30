@@ -35,7 +35,8 @@ export function git(directory: string, token: string, args: string[]): Promise<s
     const options = { cwd: directory, env: gitEnvironment(token), timeout: TIMEOUT_MS, maxBuffer: 1024 * 1024 };
     execFile('git', args, options, (error, stdout, stderr) => {
       if (error === null) return resolve(stdout.trim());
-      reject(new Error(`git ${args[0]} failed: ${stderr.trim().split(/\r?\n/u).slice(-3).join(' ').slice(0, 400)}`));
+      const verb = args.find((arg, at) => !arg.startsWith('-') && args[at - 1] !== '-c');
+      reject(new Error(`git ${verb} failed: ${stderr.trim().split(/\r?\n/u).slice(-3).join(' ').slice(0, 400)}`));
     });
   });
 }

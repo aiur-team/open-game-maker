@@ -7,6 +7,8 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
+import { findGame } from '../games/games.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { BranchNotFound } from '../design/store.js';
@@ -131,16 +133,17 @@ const routes = new Hono<ApiBindings>()
       throw error;
     });
     try {
-      return c.json(
-        await forkGame(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
-          sourceGameId: c.req.param('gameId'),
-          releaseId: body.releaseId,
-          visibility: body.visibility,
-          ...(body.name === undefined ? {} : { name: body.name }),
-          actor: actorFromPrincipal(principal),
-        }),
-        201,
-      );
+      const deps = c.get('deps');
+      const fork = await forkGame(deps, releaseRuntimeFor(deps), {
+        sourceGameId: c.req.param('gameId'),
+        releaseId: body.releaseId,
+        visibility: body.visibility,
+        ...(body.name === undefined ? {} : { name: body.name }),
+        actor: actorFromPrincipal(principal),
+      });
+      /* The first checkout can take a while, and the maker opens the editor next. */
+      void gameCheckout(deps, findGame(deps.db, fork.game.id));
+      return c.json(fork, 201);
     } catch (error) {
       return errorResponse(c, error);
     }

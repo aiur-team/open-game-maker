@@ -31,7 +31,7 @@ async function copy(imported: boolean, available = true) {
   deps.db.delete(schema.gameDaemons).run();
   deps.db.update(schema.games).set({ githubOwner: 'studio', githubRepo: 'copy', githubPath: '' }).run();
   Object.assign(deps.config, { commitInternalUrl: 'http://commit.test', commitServiceToken: 'x'.repeat(32) });
-  const asked = vi.fn(async (_url: string) =>
+  const asked = vi.fn(async (..._: Parameters<typeof fetch>) =>
     available
       ? Response.json({ path: game, commit: 'c' })
       : Response.json({ error: 'checkout_unavailable' }, { status: 503 }),

@@ -13,6 +13,8 @@ import type { AppDeps } from '../app/types.js';
 
 /** The whole archive has to be read in this time. */
 const SOURCE_MS = 15 * 60_000;
+/** The editor waits for it. A first checkout that takes longer goes on, and the next read finds it. */
+const CHECKOUT_MS = 60_000;
 const STATE_MS = 60_000;
 
 /** Only the commit service's own words of a refusal go on; anything else of a failure may name the repository. */
@@ -59,7 +61,7 @@ const CheckoutSchema = z.object({ path: z.string().min(1), commit: z.string() })
 /** Where the studio keeps `main` of a game in a repository of its own, brought up to date. */
 export async function readStudioCheckout(deps: AppDeps, gameId: string): Promise<string> {
   const path = `/internal/games/${encodeURIComponent(gameId)}/checkout`;
-  const response = await read(deps, path, 'checkout_unavailable', SOURCE_MS);
+  const response = await read(deps, path, 'checkout_unavailable', CHECKOUT_MS);
   const checkout = CheckoutSchema.safeParse(response.ok ? await response.json().catch(() => null) : null);
   if (!checkout.success) throw new HttpError(503, 'checkout_unavailable');
   return checkout.data.path;
