@@ -30,6 +30,13 @@ const makesGames = (principal: Principal | null): principal is User =>
 export const passesToStudio = ({ production, studioApiUrl, studioStatementKey }: AppDeps['config']): boolean =>
   production === true && !!studioApiUrl && !!studioStatementKey;
 
+/**
+ * Every start of a game asks for scene access, so it doesn't wait for the studio: a maker gets the players' answer and
+ * the game starts as theirs does. Only the studio can answer for a saved snapshot.
+ */
+const startsGame = ({ req }: Context<ApiBindings>): boolean =>
+  req.path.endsWith('/scene-access') && req.query('snapshot') === undefined;
+
 /** Prod: the studio answers this request, for a person who may make games. Anybody else gets prod's own answer. */
 export const passToStudio: MiddlewareHandler<ApiBindings> = async (c, next) => {
   const { config } = c.get('deps');
@@ -38,6 +45,7 @@ export const passToStudio: MiddlewareHandler<ApiBindings> = async (c, next) => {
     !passesToStudio(config) ||
     !METHODS.has(c.req.method) ||
     neverPassedOn.some((prefix) => c.req.path.startsWith(prefix)) ||
+    startsGame(c) ||
     !makesGames(principal) ||
     // Signed in here with a session: no agent, no paired device.
     principal.agent ||
@@ -58,6 +66,24 @@ export const passUnknownGame: MiddlewareHandler<ApiBindings> = async (c, next) =
   const { db, config } = c.get('deps');
   const here = () => db.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, id)).get();
   return !passesToStudio(config) || !id.startsWith('g_') || here() ? next() : passToStudio(c, next);
+};
+
+/**
+ * Prod: a play token for a version that prod doesn't have, one that isn't released, is the studio's to give or refuse
+ * (#4795). A version that prod has never waits for the studio.
+ */
+export const passUnknownBuild: MiddlewareHandler<ApiBindings> = async (c, next) => {
+  const { db, config } = c.get('deps');
+  if (!passesToStudio(config) || !makesGames(c.get('principal'))) return next();
+  // A copy, because the body still has to reach whoever answers.
+  const asked = (await c.req.raw
+    .clone()
+    .json()
+    .catch(() => null)) as { buildId?: unknown } | null;
+  if (typeof asked?.buildId !== 'string') return next();
+  const { builds } = schema;
+  const here = db.select({ id: builds.id }).from(builds).where(eq(builds.id, asked.buildId)).get();
+  return here ? next() : passToStudio(c, next);
 };
 
 const unavailable = () =>

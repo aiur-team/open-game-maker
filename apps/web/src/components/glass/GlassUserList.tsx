@@ -10,13 +10,17 @@ export function GlassUserList({
   label,
   children,
   className,
+  material,
 }: {
   label: string;
   children: ReactNode;
   className?: string;
+  /** The canvas's plain list card, for a page whose board has no glass rim (Users, Admin, Access). */
+  material?: 'canvas';
 }) {
+  const classes = [material && `ogm-user-list-${material}`, className].filter(Boolean).join(' ');
   return (
-    <GlassPane surface="card" className={className}>
+    <GlassPane surface="card" className={classes || undefined}>
       <ul className="ogm-user-list" role="list" aria-label={label}>
         {children}
       </ul>

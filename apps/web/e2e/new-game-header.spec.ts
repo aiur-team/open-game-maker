@@ -191,7 +191,7 @@ test('New Game actions remain clickable above the Executor chat', async ({ page 
     if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
     else await expect(page.locator('.executor-chat-bar')).toBeVisible();
     const controls = page.locator(
-      '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
+      '.new-genre-actions button, .new-game-asset-step:has(.new-head-next) .new-game-head button, .new-game-foot button, .new-logo-actions button',
     );
     await expect(controls).toHaveCount(2);
     for (const control of await controls.all()) {
@@ -242,3 +242,41 @@ test('Assets detail remains full width and returns to the browser', async ({ pag
   await detail.locator('header button').first().click();
   await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible();
 });
+
+for (const viewport of [
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+]) {
+  test(`the choices and Next share the page at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
+    await page.setViewportSize(viewport);
+    await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+    await installNewRoutes(page);
+    for (const step of ['vibe', 'family', 'world', 'players']) {
+      await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
+      const grid = page.locator('.new-option-grid');
+      await expect(grid.getByRole('button').first()).toBeVisible();
+      const box = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+      const [next, back, choices, last] = [
+        await box(page.getByRole('button', { name: 'Next', exact: true })),
+        await box(page.getByRole('button', { name: 'Back', exact: true })),
+        await box(grid),
+        await box(grid.getByRole('button').last()),
+      ];
+      const skip = page.getByRole('button', { name: 'Skip', exact: true });
+      if (viewport.height <= 480) {
+        /* NgSoundALandscape: the round Next in the header, level with Back, and no Skip. */
+        await expect(skip).toBeHidden();
+        expect([next.width, next.height], step).toEqual([44, 44]);
+        expect(next.y, step).toBeCloseTo(back.y, 0);
+        expect(viewport.width - next.x - next.width, step).toBeCloseTo(back.x, 0);
+        expect(last.y + last.height, step).toBeLessThanOrEqual(viewport.height);
+      } else {
+        expect((await box(skip)).x, step).toBeCloseTo(choices.x, 0);
+        expect(next.x + next.width, step).toBeCloseTo(choices.x + choices.width, 0);
+        expect(last.y + last.height, step).toBeLessThanOrEqual(next.y);
+      }
+    }
+  });
+}

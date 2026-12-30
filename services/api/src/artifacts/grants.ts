@@ -17,6 +17,7 @@ import {
 } from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { roomHoldsBuild } from '../rooms/room-build.js';
+import { isUploadPreview } from '../uploads/store.js';
 import { HttpError } from '../app/errors.js';
 import { authContextFor } from '../auth/routes.js';
 import {
@@ -205,7 +206,7 @@ export async function issueGrant(
     return issueOperatorGrant(deps, gameId, buildId, headers.get('x-ogm-internal') ?? '', PREVIEW_TTL_MS);
   const auth = authContextFor(deps)?.auth;
   if (auth) {
-    const session = await auth.api.getSession({ headers });
+    const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
     if (!session || session.user.id !== userId) throw new HttpError(404, 'artifact_grant_session');
     return issueSessionGrant(deps, session.session.id, userId, gameId, buildId, kind ?? 'owner', snapshotId);
   }
@@ -290,22 +291,17 @@ export async function inspectGrant(
   const build = deps.db
     .select()
     .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, gameId),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
+    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, gameId), eq(schema.builds.artifact, 'present')))
     .get();
-  if (!build) return { allowed: false, cacheable: false };
+  /* An upload before its release is open to editors only, whose access is looked up again each time (#4698). */
+  const preview = build !== undefined && grant !== undefined && grant.kind !== 'player' && isUploadPreview(deps, build);
+  if (!build || (build.status !== 'tested' && !preview)) return { allowed: false, cacheable: false };
   if (operator || !grant) return { allowed: operator, cacheable: false };
   const allowed = await validOwner(deps, grant);
   // Historical snapshot files must recheck authorization after a rollback.
   return {
     allowed,
-    cacheable: allowed && sessionGrant !== null && !grant.snapshotId,
+    cacheable: allowed && sessionGrant !== null && !grant.snapshotId && !preview,
     ...(allowed
       ? { userId: grant.userId, kind: grant.kind ?? 'owner', snapshotBound: grant.snapshotId !== undefined }
       : {}),

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { byteRoutes, neverPassedOn } from '../src/app/roles.js';
 import { passToStudio, passUnknownGame } from '../src/app/studio-pass.js';
-import { ADMIN, bothSides, MAKERS_GAME } from './studio-pass.fixture.js';
+import { ADMIN, bothSides, MAKER, MAKERS_GAME } from './studio-pass.fixture.js';
 
 let sides: Awaited<ReturnType<typeof bothSides>>;
 beforeEach(async () => {
@@ -56,8 +56,17 @@ it('leaves no route of the studio without an answer on production', async () => 
     await sides.ask(ADMIN, target, { method });
     if (asked.length === before) silent.push(route);
   }
-  expect(silent).toEqual([]);
+  // Every start of a game asks this one, and no game waits for the studio.
+  expect(silent).toEqual(['GET /api/v1/games/:gameId/scene-access']);
 }, 60_000);
+
+it('starts a game for its maker without the studio, which still answers for a snapshot', async () => {
+  const access = `/api/v1/games/${MAKERS_GAME}/scene-access?build=b`;
+  expect((await sides.ask(MAKER, access)).status).toBe(404);
+  expect(sides.seen).toHaveLength(0);
+  await sides.ask(MAKER, `${access}&snapshot=s`);
+  expect(sides.seen).toHaveLength(1);
+});
 
 // What makers' screens name of the things that stay in the studio. Production answers these 404: docs/ops/which-server-answers.md
 // says what is missing there. A new one fails here: pass its route on (src/app/roles.ts), or say there what it costs.

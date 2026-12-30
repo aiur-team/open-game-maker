@@ -49,7 +49,10 @@ export function PlayFailure({
   onRetry(): void;
 }) {
   const denial = playLinkDenial(accessError);
-  const away = [accessError, editError].some(studioAway);
+  /* While the same question is asked again there is no error, and the page stays as it is. */
+  const lastError = useRef(editError);
+  lastError.current = editError ?? lastError.current;
+  const away = [accessError, lastError.current].some(studioAway);
   const reason = away ? STUDIO_AWAY : code in REASONS ? REASONS[code] : 'The game could not load.';
   const known = Boolean(game.title);
   /* What only the player can change. Once he has, the game starts by itself. */

@@ -27,7 +27,7 @@ function signature(deps: AppDeps, value: string): string {
 }
 
 async function sessionBinding(deps: AppDeps, headers: Headers, userId: string): Promise<string | undefined> {
-  const session = await authContextFor(deps)?.auth.api.getSession({ headers });
+  const session = await authContextFor(deps)?.auth.api.getSession({ headers, query: { disableRefresh: true } });
   if (!session || session.user.id !== userId) return undefined;
   return createHmac('sha256', deps.config.jobTokenSecret)
     .update('snapshot-session-v1:')

@@ -139,7 +139,6 @@ const paths: Record<string, ReactNode> = {
   ),
   font: <path d="M4 20l6-16h1l6 16M7 14h7M19 13v7M17 15.5a2.5 2.5 0 0 1 4 0" />,
   // NgLogo draws its Back chevron without the shared back icon's half-unit centring.
-  logoBack: <path d="M15 5l-7 7 7 7" />,
   fontTitle: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
   fontText: <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />,
   pack: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,

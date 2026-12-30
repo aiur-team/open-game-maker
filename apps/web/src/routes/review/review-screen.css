@@ -98,6 +98,44 @@
   opacity: 0.35;
 }
 
+/* Review.dc.html's `.top`: 40px orbs at both ends and the title in the middle. */
+.review-screen-head:has(.review-screen-title) {
+  display: grid;
+  grid-template-columns: var(--ogm-orb-sm) minmax(0, 1fr) minmax(var(--ogm-orb-sm), auto);
+  flex: none;
+  align-items: start;
+  /* review-everywhere's `.top` over its 732px list. */
+  width: min(760px, 100%);
+  margin-inline: auto;
+  gap: 10px;
+  min-height: 76px;
+  padding: calc(14px + var(--safe-t)) calc(14px + var(--safe-r)) 0 calc(16px + var(--safe-l));
+}
+
+.review-screen-title {
+  min-width: 0;
+  padding-top: 2px;
+  text-align: center;
+  font: 600 calc(12px * var(--ogm-text-scale, 1))/1.35 var(--body);
+  color: var(--ogm-ink-muted);
+}
+
+.review-screen-head .review-screen-title h1 {
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
+  color: var(--ogm-ink-ink);
+  text-shadow: none;
+}
+
+.review-screen-title > span {
+  display: block;
+}
+
+.review-screen-head-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* The X alone: the icon's duotone square reads as a box inside the round button. */
 .review-screen-close path[opacity] {
   display: none;
@@ -167,8 +205,12 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  /* review-everywhere's `.task-content`: 14px in, 732px at most, its list 3px further in. */
+  width: min(726px, calc(100% - 34px - var(--safe-l) - var(--safe-r)));
   min-height: 0;
-  padding-block: clamp(8px, 2.5vh, 40px) max(12px, var(--safe-b));
+  /* Its list's gap between a card and what follows it. */
+  gap: 12px;
+  padding-block: 7px max(12px, var(--safe-b));
 }
 
 .review-screen-deck .review-deck {
@@ -176,23 +218,6 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-}
-
-/* A phone on its side has height to spare only for the card: the controls stand beside it. */
-@media (orientation: landscape) and (max-height: 540px) {
-  .review-screen-deck {
-    width: calc(100% - 2 * max(16px, var(--safe-l), var(--safe-r)));
-  }
-
-  .review-screen-deck .review-deck {
-    flex-direction: row;
-    width: 100%;
-  }
-
-  .review-screen-deck .review-deck-actions {
-    flex-direction: column;
-    gap: 10px;
-  }
 }
 
 .review-screen-body > .review-deck {

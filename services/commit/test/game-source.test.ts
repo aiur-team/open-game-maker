@@ -214,3 +214,34 @@ describe('the state of a change', () => {
     expect((await get('/internal/games/g_lantern/changes/x')).status).toBe(404);
   });
 });
+
+describe('the place of a commit', () => {
+  it('is on main or not, and before or after another one', async () => {
+    const fixture = changeFixture();
+    const { shared } = fixture;
+    const first = shared.git(['rev-parse', 'main']);
+    const second = shared.commit({ 'games/lantern/src/new.js': 'new\n' });
+    shared.git(['checkout', '-q', '-b', 'side', first]);
+    const aside = shared.commit({ 'games/lantern/src/side.js': 'side\n' });
+    const get = client(fixture);
+    const place = async (sha: string, after?: string) =>
+      (await get(`/internal/games/g_lantern/commits/${sha}${after ? `?after=${after}` : ''}`)).json();
+    expect(await place(second)).toEqual({ onMain: true, after: true });
+    expect(await place(second, first)).toEqual({ onMain: true, after: true });
+    expect(await place(second, second)).toEqual({ onMain: true, after: true });
+    expect(await place(first, second)).toEqual({ onMain: true, after: false });
+    expect(await place(aside)).toEqual({ onMain: false, after: false });
+    expect(await place('f'.repeat(40))).toEqual({ onMain: false, after: false });
+    /* From before the game moved to another repository. */
+    expect(await place(second, 'f'.repeat(40))).toEqual({ onMain: true, after: true });
+  });
+
+  it('is told to the API only, and never guessed when GitHub is away', async () => {
+    const fixture = changeFixture();
+    const path = `/internal/games/g_lantern/commits/${fixture.start.shared}`;
+    expect((await client(fixture)(path, 'Bearer wrong')).status).toBe(401);
+    expect((await client(fixture)(`${path}?after=main`)).status).toBe(400);
+    expect((await client(fixture)('/internal/games/g_unknown/commits/main')).status).toBe(400);
+    expect((await client(fixture)(`/internal/games/g_unknown/commits/${fixture.start.shared}`)).status).toBe(503);
+  });
+});

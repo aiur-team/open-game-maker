@@ -67,12 +67,13 @@ it('keeps the same composer, shows the shared working line and offers a plan onl
   expect(container.querySelector('aiur-composer')).toBe(composer);
   expect(screen.getByText(open.turns[0]!.text)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Make the plan' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Your conversation is saved/)).not.toBeInTheDocument();
 
   const agreed = { ...open, status: 'agreed', scope: { title: 'Adventure' } };
   mocks.useScopeSession.mockReturnValue(agreed);
   rerender(view());
   expect(screen.getByRole('button', { name: 'Make the plan' })).toBeEnabled();
-  expect(screen.queryByText(/Your conversation is saved/)).not.toBeInTheDocument();
+  expect(screen.getByText('Your conversation is saved. Choose Make the plan when you are ready.')).toBeVisible();
 
   let finishSend!: () => void;
   const pending = new Promise<void>((resolve) => {

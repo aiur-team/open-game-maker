@@ -14,7 +14,11 @@ type Point = { x: number; y: number };
 const HOLD_MS = 500;
 const PRESS_MS = 120;
 const STEP_MS = 30_000;
+/** How long a button that is not reachable yet is tried again: a change of control set takes a few frames. */
+const SWAP_MS = 1_500;
 const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
+/** How long a game may take to show its title again once the text box that ended a round is closed. */
+const TITLE_BACK_MS = 3_000;
 const PAUSED = '.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])';
 
 /** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
@@ -316,8 +320,11 @@ export class InputHand {
     }
     const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`).first();
     await button.waitFor({ state: 'visible', timeout: STEP_MS });
-    if (!(await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)))
-      throw new Error('its on-screen button is covered or off');
+    /* The game may be changing its control set this moment, as a card closes: a finger then taps again. */
+    for (const end = Date.now() + SWAP_MS; ; await this.page.waitForTimeout(100)) {
+      if (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) return;
+      if (Date.now() >= end) throw new Error('its on-screen button is covered or off');
+    }
   }
 
   /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
@@ -338,6 +345,17 @@ export class InputHand {
   /** Whether the app's own text box or menu takes the presses instead of the game. */
   covered(): Promise<boolean> {
     return this.page.locator(`${TEXT_BOX}, ${PAUSED}`).first().isVisible();
+  }
+
+  /**
+   * A round may end in the app's own text box, as for a name. Closed as a player would close it, the game may go back to
+   * its title, much quicker than opening it again. False when it was closed and the title did not come back.
+   */
+  async titleAfterBox(start: string): Promise<boolean> {
+    if (!(await this.textBox()) || !(await this.uncover())) return true;
+    for (const end = Date.now() + TITLE_BACK_MS; Date.now() < end; await this.page.waitForTimeout(250))
+      if ((await this.shows(start)) === true) return true;
+    return false;
   }
 
   /** Closes the app's own text box or menu; false when neither was open. */

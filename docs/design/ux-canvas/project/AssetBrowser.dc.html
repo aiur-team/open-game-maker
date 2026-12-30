@@ -34,12 +34,13 @@
 <sc-if value="{{c.sep}}" hint-placeholder-val="{{ true }}"><svg class="sep" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></sc-if>
 </sc-for>
 </nav>
+<div class="ab-tools"><!-- the last one selects several (creator 2026-12-25, #4048) -->
 <sc-if value="{{hasTools}}" hint-placeholder-val="{{ true }}">
-<div class="ab-tools">
 <button class="gb round" aria-label="{{filterLabel}}" aria-pressed="{{filterOn}}" ref="{{filterTriggerRef}}" onClick="{{toggleFilter}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"></path></svg><sc-if value="{{packOn}}" hint-placeholder-val="{{ false }}"><span class="ab-dot" aria-hidden="true"></span></sc-if></button>
 <button class="gb round {{sortCls}}" aria-label="{{sortLabel}}" aria-pressed="{{sortOn}}" onClick="{{cycleSort}}"><sc-if value="{{sortIcon}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"></path></svg></sc-if>{{sortText}}</button>
-</div>
 </sc-if>
+<button class="gb round" aria-label="Select several" aria-pressed="{{bulk}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"></path></svg></button>
+</div>
 </div>
 <div class="ab-split">
 <sc-if value="{{showRail}}" hint-placeholder-val="{{ false }}">
@@ -72,10 +73,11 @@
 <span class="im"><sc-if value="{{k.single}}" hint-placeholder-val="{{ true }}"><img src="{{k.img}}" class="{{k.cls}}" alt=""></sc-if>
 <sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ false }}"><span class="ab-mosaic {{k.qCls}}"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
 <sc-if value="{{k.audio}}" hint-placeholder-val="{{ false }}"><span class="ab-cwave" aria-hidden="true"><svg class="ab-wv" viewBox="0 0 100 50" preserveAspectRatio="none"><path d="{{k.d}}"></path></svg></span></sc-if>
+<sc-if value="{{k.icon}}" hint-placeholder-val="{{ true }}"><span class="ab-line" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{k.icon}}"></path></svg></span></sc-if>
 <span class="kids">{{k.count}}</span></span>
-<span class="nm">{{k.name}}</span><span class="pk">{{k.sub}}</span>
+<span class="nm"><span>{{k.name}}</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span><span class="pk">{{k.sub}}</span>
 </button>
-<button class="ab-rv {{k.rv.cls}}" aria-label="{{k.rv.label}}" onClick="{{k.rv.open}}"><sc-if value="{{k.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{k.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{k.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{k.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{k.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
+<button class="ab-rv {{k.rv.cls}}" aria-label="{{k.rv.label}}" onClick="{{k.rv.open}}"><sc-if value="{{k.rv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{k.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{k.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{k.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{k.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{k.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
 </div>
 </sc-for>
 </div>
@@ -93,7 +95,7 @@
 </span>
 <span class="nm">{{it.name}}</span><span class="pk">{{it.sub}}</span>
 </button>
-<button class="ab-rv {{it.rv.cls}}" aria-label="{{it.rv.label}}" onClick="{{it.rv.open}}"><sc-if value="{{it.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{it.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{it.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{it.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{it.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
+<button class="ab-rv {{it.rv.cls}}" aria-label="{{it.rv.label}}" onClick="{{it.rv.open}}"><sc-if value="{{it.rv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{it.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{it.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{it.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{it.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{it.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
 </div>
 </sc-for>
 </div>
@@ -104,7 +106,7 @@
 <sc-for list="{{albums}}" as="al" hint-placeholder-count="2">
 <section class="mgrp mcard ab-album" aria-label="{{al.name}}">
 <div class="mpk ab-ahead"><button class="ab-aopen" aria-label="{{al.label}}" onClick="{{al.open}}"><img class="mcv" src="{{al.img}}" alt=""><span class="mt"><span class="h3">{{al.name}}</span><sc-if value="{{al.hasSub}}" hint-placeholder-val="{{ false }}"><span class="sub">{{al.sub}}</span></sc-if></span></button><span class="cnt">{{al.count}}</span>
-<button class="ab-rv {{al.rv.cls}}" aria-label="{{al.rv.label}}" onClick="{{al.rv.open}}"><sc-if value="{{al.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{al.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{al.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{al.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{al.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button></div>
+<button class="ab-rv {{al.rv.cls}}" aria-label="{{al.rv.label}}" onClick="{{al.rv.open}}"><sc-if value="{{al.rv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{al.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{al.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{al.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{al.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{al.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button></div>
 <sc-for list="{{al.tracks}}" as="t" hint-placeholder-count="3">
 <div class="ab-track {{t.rowCls}}" aria-current="{{t.current}}">
 <button class="ab-art" aria-pressed="{{t.current}}" aria-label="{{t.playLabel}}" onClick="{{t.play}}"><img src="{{t.img}}" alt="">
@@ -117,7 +119,7 @@
 <svg class="ab-wv ab-twave" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="{{t.d}}"></path><path d="{{t.d}}" style="{{t.played}}"></path></svg>
 <span class="ab-tsub"><span>{{t.dur}}</span></span>
 </button>
-<button class="ab-rv {{t.rv.cls}}" aria-label="{{t.rv.label}}" onClick="{{t.rv.open}}"><sc-if value="{{t.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{t.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{t.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{t.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{t.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
+<button class="ab-rv {{t.rv.cls}}" aria-label="{{t.rv.label}}" onClick="{{t.rv.open}}"><sc-if value="{{t.rv.open0}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" transform="translate(0 .5)"></path></svg></sc-if><sc-if value="{{t.rv.up}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></sc-if><sc-if value="{{t.rv.down}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></sc-if><sc-if value="{{t.rv.check}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{t.rv.mixed}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 12h10"></path></svg></sc-if><sc-if value="{{t.rv.note}}" hint-placeholder-val="{{ false }}"><span class="ab-ndot" aria-hidden="true"></span></sc-if></button>
 </div>
 </sc-for>
 </section>
@@ -312,6 +314,7 @@ class Component extends DCLogic {
       pick: () => this.set({ facet: Object.assign({}, s.facet, { [fkey]: fval === o ? '' : o }) })
     })) : [];
     const kids = n.kids || [];
+    const bulk = ['newgame', 'picks', 'drawer'].includes(p.surface); /* these start in select-several */
     const rateAudio = !!p.game || p.surface === 'newgame';
     const audioState = (id) => (p.game ? this.status(id) : (this.rv(id).v ? (this.rv(id).v === 'up' ? 'ok' : this.rv(id).v === 'down' ? 'dis' : 'no') : (s.over[id] || d.assets[id].ng || 'no')));
     /* the review circle and its popover: every category, album and asset, every asset type */
@@ -340,13 +343,18 @@ class Component extends DCLogic {
       const r = this.rv(key);
       return {
         cls: isSel ? 'sel' : mixed ? 'mixed' : v,
-        up: !isSel && !mixed && v === 'up', down: !isSel && !mixed && v === 'down', check: isSel, mixed: !isSel && !!mixed, note: !!r.note,
+        up: !isSel && !mixed && v === 'up', down: !isSel && !mixed && v === 'down', check: isSel, mixed: !isSel && !!mixed, open0: !bulk && !isSel && !mixed && !v, note: !!r.note,
         label: 'Review ' + name + (v === 'up' ? ', thumbs up' : v === 'down' ? ', thumbs down' : '') + (r.note ? ', has a note' : ''),
         open: openPop(isAsset ? 'asset' : (ids ? 'album' : 'cat'), key, name, ids)
       };
     };
     const isAlbum = (k) => !!(k.assets && k.assets.length && d.assets[k.assets[0]].audio);
     const albumNodes = kids.length && kids.every(isAlbum) ? kids : (isAlbum(n) ? [n] : []);
+    const LINE = {
+      visual: 'M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zM6.5 11a1 1 0 1 0 2 0 1 1 0 1 0-2 0M9 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0M14 7.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+      audio: 'M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z',
+      animation: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 5v14M17 5v14M10.5 9.5l4 2.5-4 2.5z'
+    };
     let cats = [];
     if (kids.length && !albumNodes.length) {
       cats = kids
@@ -356,15 +364,16 @@ class Component extends DCLogic {
           const first = d.assets[vis[0] || this.assetsUnder(k)[0]];
           const isAudio = !!(first && first.audio);
           const top = path.length === 0;
-          const pick = top ? this.varied(k, vis) : [];
-          const mosaic = top ? pick.length > 1 : !isAudio && !k.thumb && vis.length > 4;
+          /* the first level shows line icons, not pictures (creator 2026-12-20, #2538) */
+          const icon = top ? LINE[k.id] || LINE.visual : '';
+          const mosaic = !top && !isAudio && !k.thumb && vis.length > 4;
           const img = k.thumb || k.img || (first && first.img);
           const cls = k.thumb ? 'cover' : k.img ? (k.cls || '') : (first ? first.cls : '');
-          const quad = mosaic ? (top ? pick : vis.slice(0, 4)).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
+          const quad = mosaic ? vis.slice(0, 4).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
           const nPacks = new Set(vis.map((id) => d.assets[id].pack)).size;
           return {
             name: k.name, label: k.name + ', ' + vis.length, img, cls: cls === 'cover' ? 'cover' : cls,
-            single: !mosaic, mosaic, quad, qCls: 'q' + quad.length,
+            icon, single: !mosaic && !icon, mosaic, quad, qCls: 'q' + quad.length,
             audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length),
             sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? packLabel(d.assets[vis[0]].pack) : '1 pack') : nPacks + ' packs'),
             hidden: vis.length === 0,
@@ -558,7 +567,7 @@ class Component extends DCLogic {
       scopeAllowed: s.scope === 'allowed' ? 'true' : 'false', scopeAll: s.scope === 'all' ? 'true' : 'false',
       showAllowed: () => this.set({ scope: 'allowed' }), showAll: () => this.set({ scope: 'all' }),
       crumbs,
-      hasTools: path.length > 0 && !showRail,
+      bulk: bulk ? 'true' : 'false', hasTools: path.length > 0 && !showRail,
       showRail, sibs, hasSibs: sibs.length > 1, sibName: parent ? parent.name : '',
       railFacet: showRail && !!facet,
       sortOpts: [['', 'Pack'], ['az', 'A–Z'], ['za', 'Z–A']].map(([k, t]) => ({ text: t, on: s.sort === k ? 'true' : 'false', pick: () => this.set({ sort: k }) })),

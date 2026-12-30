@@ -1,5 +1,5 @@
 import { getBuildDesign, getDesignSnapshot, getOptionalPublished } from '../../features/editor/api';
-import { ApiError } from '../../lib/api/client';
+import { ApiError, studioAway } from '../../lib/api/client';
 
 type Opening = {
   gameId: string;
@@ -16,8 +16,9 @@ export async function loadGameDesign({ gameId, branch, canInspect, publicPlay, p
     try {
       return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
     } catch (error) {
-      // Production keeps no drafts (#3723): a link without mode=play opens the live version there.
-      const noDraft = error instanceof ApiError && error.status === 404;
+      // Production keeps no drafts (#3723): a link without mode=play opens the live version there. So it does while the
+      // studio, which has them, doesn't answer.
+      const noDraft = (error instanceof ApiError && error.status === 404) || studioAway(error);
       if (!noDraft || wantsEdit || branch !== 'main') throw error;
     }
   }

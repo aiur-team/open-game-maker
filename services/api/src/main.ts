@@ -9,6 +9,7 @@ import { migrate, openDb } from '@ogm/db';
 import { createApp } from './app/app.js';
 import { HttpError } from './app/errors.js';
 import { listenOn } from './app/listen.js';
+import { giveUploadsTime } from './app/request-time.js';
 import { shutdown } from './app/shutdown.js';
 import { loadApiEnv } from './app/env.js';
 import { identitySyncConfig } from './app/identity-env.js';
@@ -88,6 +89,7 @@ const deps: AppDeps = {
     intakeDir: env.OGM_INTAKE_DIR,
     reportBundleMaxBytes: env.OGM_REPORT_BUNDLE_MAX_BYTES,
     blobPutMaxBytes: env.OGM_BLOB_PUT_MAX_BYTES,
+    uploadMinFreeGb: env.OGM_UPLOAD_MIN_FREE_GB,
   },
   blobStore: new FsBlobStore({
     root: env.OGM_BLOB_ROOT,
@@ -116,6 +118,7 @@ const publicServer = createAdaptorServer({
   fetch: publicFetch(app.fetch, deps.config.internalToken),
   hostname: env.OGM_LISTEN_HOST,
 });
+for (const one of [server, publicServer]) giveUploadsTime(one as Server);
 // 'listening' fires on a later tick, so these handlers registered after listen() still run.
 const mismatch = (listener: string) => (): never => {
   log({ event: 'socket_port_mismatch', listener });
