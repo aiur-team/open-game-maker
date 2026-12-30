@@ -111,8 +111,10 @@ export function ReviewCard(props: ReviewCardProps) {
     try {
       await onSubmit(draft, advance);
       if (currentVersion.current === submittedVersion) setViewer(undefined);
-    } catch {
-      if (currentVersion.current === submittedVersion) setError('That answer did not send. Try again.');
+    } catch (error) {
+      const refused = error instanceof Error && 'status' in error && error.status === 403;
+      if (currentVersion.current === submittedVersion)
+        setError(refused ? 'You don’t have permission to answer this review.' : 'That answer did not send. Try again.');
     } finally {
       active.current = false;
       setSending(false);
