@@ -17,12 +17,8 @@ const every: Partial<EditorSlots> = {
 afterEach(() => localStorage.clear());
 
 it('knows the places that have a module without loading them', () => {
-  const { layers: _, ...modules } = editorSlots as typeof editorSlots & { layers?: unknown };
-  expect(
-    Object.keys(filledPlaces)
-      .filter((name) => !name.startsWith('canvas.'))
-      .sort(),
-  ).toEqual(Object.keys(modules).sort());
+  const named = Object.keys(filledPlaces).filter((name) => !name.startsWith('canvas.'));
+  expect([...named, 'layers'].sort()).toEqual(Object.keys(editorSlots).sort());
 });
 
 it('keeps the v1 editor for a game without categories', () => {
