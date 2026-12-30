@@ -24,7 +24,8 @@ describe('design parity', () => {
 
   it('says which parts are off and by how much', () => {
     const box = { x: 0, y: 0, w: 4, h: 4 };
-    const image = { ssim: 0.9, meanColour: 4, pass: false };
+    const fills: [string, string] = ['#74c8ed', '#70c4e9'];
+    const image = { ssim: 0.9, meanColour: 4, fills, pass: false };
     const delta = { x: 0, y: 1, w: 0, h: 0 };
     const parts = {
       menu: { expected: box, actual: box, delta, image, pass: false },
@@ -32,7 +33,7 @@ describe('design parity', () => {
       title: { expected: box, actual: box, delta, image, pass: true },
     };
     expect(partsOff(parts)).toEqual([
-      'menu [x 0.00 y 1.00 w 0.00 h 0.00, likeness 0.900, colour 4.00]',
+      'menu [x 0.00 y 1.00 w 0.00 h 0.00, likeness 0.900, colour 4.00 (mostly #74c8ed, app #70c4e9)]',
       'card [missing or invalid box]',
     ]);
   });

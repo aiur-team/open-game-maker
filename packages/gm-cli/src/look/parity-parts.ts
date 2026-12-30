@@ -3,7 +3,13 @@ import type { AppliedException } from './parity-exceptions.js';
 
 export const PARITY_LIMITS = { pixels: 2, ssim: 0.99, meanColour: 3 } as const;
 
-export type ParityScore = { ssim: number; meanColour: number; pass: boolean };
+export type ParityScore = {
+  ssim: number;
+  meanColour: number;
+  /** The colour most of the box has: in the design, then in the app. */
+  fills?: [string, string];
+  pass: boolean;
+};
 export type PartResult = {
   expected: Rect;
   actual: Rect | null;
@@ -15,7 +21,7 @@ export type PartResult = {
 function partOff({ delta, image, error }: PartResult): string {
   if (error || !delta || !image) return error ?? 'not measured';
   const moved = Object.entries(delta).map(([side, by]) => `${side} ${by.toFixed(2)}`);
-  return `${moved.join(' ')}, likeness ${image.ssim.toFixed(3)}, colour ${image.meanColour.toFixed(2)}`;
+  return `${moved.join(' ')}, likeness ${image.ssim.toFixed(3)}, colour ${image.meanColour.toFixed(2)}${image.fills ? ` (mostly ${image.fills.join(', app ')})` : ''}`;
 }
 /** The parts that are off and by how much, for the log: CI's pictures can't be opened everywhere. */
 export const partsOff = (parts: Record<string, PartResult>): string[] =>
@@ -65,8 +71,21 @@ function valid(box: Rect | null | undefined, width: number, height: number): box
   );
 }
 
+/** The colour that most pixels of a region have. */
+function fill({ width, pixels }: Image, { x, y, w, h }: Rect): string {
+  const counts = new Map<number, number>();
+  for (let row = y; row < y + h; row++)
+    for (let col = x; col < x + w; col++) {
+      const i = (row * width + col) * 3;
+      const colour = (pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!;
+      counts.set(colour, (counts.get(colour) ?? 0) + 1);
+    }
+  const [most] = [...counts].reduce((best, one) => (one[1] > best[1] ? one : best));
+  return `#${most.toString(16).padStart(6, '0')}`;
+}
+
 /** Compare the same pixel region, in CSS pixels, without hiding colour changes in a histogram. */
-export function parityImage(a: Image, b: Image, box: Rect) {
+export function parityImage(a: Image, b: Image, box: Rect): ParityScore {
   if (a.width !== b.width || a.height !== b.height || !valid(box, a.width, a.height))
     throw new Error('invalid parity image region');
   const x = Math.floor(box.x),
@@ -83,7 +102,8 @@ export function parityImage(a: Image, b: Image, box: Rect) {
       }
   const ssim = metrics(a, b, region).ssim;
   const meanColour = difference / (region.w * region.h * 3);
-  return { ssim, meanColour, pass: ssim >= PARITY_LIMITS.ssim && meanColour <= PARITY_LIMITS.meanColour };
+  const pass = ssim >= PARITY_LIMITS.ssim && meanColour <= PARITY_LIMITS.meanColour;
+  return pass ? { ssim, meanColour, pass } : { ssim, meanColour, pass, fills: [fill(a, region), fill(b, region)] };
 }
 
 /** Match every design part; a missing or malformed game box is a failure. */
