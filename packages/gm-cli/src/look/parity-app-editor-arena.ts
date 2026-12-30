@@ -12,6 +12,7 @@ async function rest(page: Page) {
 
 const pick = (name: string) => `t1:example-pack/${name}@1`;
 const items = (...labels: string[]) => labels.map((label) => ({ id: label.toLowerCase().replaceAll(' ', '-'), label }));
+const options = (...labels: string[]) => labels.map((label) => ({ value: label.toLowerCase(), label }));
 const slider = (min: number, max: number, unit?: string, step?: number) => ({ kind: 'slider', min, max, unit, step });
 const control = (id: string, label: string, widget: object, value: unknown, help?: string) => ({
   ...{ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value, help },
@@ -30,7 +31,7 @@ const manifest = {
   capabilities: [],
   palette: { categories: [], items: [] },
   tools: ['select', 'place'],
-  gizmos: {},
+  gizmos: { brute: ['rotateYaw'] },
   grid: { size: 1, units: 'tile' },
   saves: false,
   overrides: { aliases: {}, retired: [] },
@@ -46,6 +47,15 @@ const manifest = {
             asset: pick(`goblin-${name.toLowerCase()}`),
           })),
           catalogue: { path: ['visual', 'lowpoly', 'kenney-colormap', 'monsters'] },
+          /* What V2CellarArenaDesktop.dc.html says of its Goblin Brute. */
+          fields: [
+            { ...{ id: 'level', label: 'Enemy level', default: 3 }, ...slider(1, 5) },
+            { id: 'patrol', label: 'Patrol', kind: 'toggle', default: false },
+            {
+              ...{ id: 'drops', label: 'Drops', kind: 'tags', options: options('Coin', 'Potion') },
+              default: ['coin', 'potion'],
+            },
+          ],
         },
         { id: 'items', label: 'Items', icon: 'flask', kind: 'assets', items: items('Potion', 'Coin') },
         { id: 'environment', label: 'Environment', icon: 'bricks', kind: 'assets', items: items('Wall', 'Floor') },
@@ -94,12 +104,17 @@ const FRAME = `<!doctype html><meta charset="utf-8"><title>Game</title>
 <script>
   const app = new URL(document.referrer).origin;
   let port, id = 0;
+  // Where V2CellarArenaDesktop has its Goblin Brute.
+  const isDesktop = screen.width === 1440;
+  const brute = Object.assign(new Image(), { hidden: true, src: '/frame-bootstrap${BOARDS}/ev2/goblin-brute.png' });
+  brute.style = 'left:330px;top:360px;width:150px;height:150px;object-fit:contain';
   const envelope = (t, payload, replyTo) => JSON.stringify({ v: 1, id: 'game-' + ++id, t, payload, replyTo });
   const send = (...message) => port.postMessage(envelope(...message));
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
-    if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, offscreen: true })) });
+    if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...(isDesktop ? { x: 405 / 1440, y: 485 / 900 } : { offscreen: true }) })) });
+    if (t === 'editor.arena') brute.hidden = !isDesktop || !payload.layout?.length;
     if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);
     if (t === 'editor.arena' && /^(reset|close)$/.test(payload.phase))
       send('editor.arenaApplied', { phase: payload.phase, operationId: payload.operationId }, id);
@@ -117,7 +132,7 @@ const FRAME = `<!doctype html><meta charset="utf-8"><title>Game</title>
     // Where each board has it: under all of the screen, also under the message bar.
     const [name, left, width] = { 390: ['scene-390x844', 0, 390], 844: ['scene-844x390', -200, 1044] }[screen.width] ?? ['ev2/gc-desktop', 0, 1440];
     const picture = Object.assign(new Image(), { src: '/frame-bootstrap${BOARDS}/' + name + '.jpg' });
-    document.body.append(Object.assign(picture, { style: \`left:\${left}px;width:\${width}px;height:\${screen.height}px\` }));
+    document.body.append(Object.assign(picture, { style: \`left:\${left}px;width:\${width}px;height:\${screen.height}px\` }), brute);
     hello();
   });
 </script>`;
@@ -254,9 +269,21 @@ const editor = (arrive: AppFixture['arrive']): AppFixture => ({
   },
 });
 
+async function placeBrute(page: Page, x: number, y: number) {
+  await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
+  const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
+  await canvas.click({ position: { x, y }, ...timeout });
+  await canvas.waitFor({ state: 'detached', ...timeout });
+}
+
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
-  'editor-arena': editor(async () => {}),
+  'editor-arena': editor(async (page) => {
+    if (page.viewportSize()?.width !== 1440) return;
+    /* A placed thing is the selected one, as the board's is. */
+    await placeBrute(page, 405, 485);
+    await page.locator('.hdl.msg').waitFor(timeout);
+  }),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
     /* The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
@@ -275,10 +302,7 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
   }),
   'editor-settings': editor(async (page) => {
     /* The board's Save layout has something to save. */
-    await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
-    const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
-    await canvas.click({ position: { x: 260, y: 200 }, ...timeout });
-    await canvas.waitFor({ state: 'detached', ...timeout });
+    await placeBrute(page, 260, 200);
     await page.getByRole('button', { name: 'Settings', exact: true }).click(timeout);
     await page.locator('.ev button:enabled', { hasText: 'Save layout' }).waitFor(timeout);
   }),

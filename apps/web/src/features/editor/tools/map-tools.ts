@@ -16,7 +16,7 @@ const INSET: Record<EditorSize, Inset> = {
   desktop: { top: 126, bottom: 72, left: 72, right: 416, cell },
 };
 /** Behind the phone's tall panel, where V2ScenePool and V2SceneSettings have the scene: high, and not drawn smaller. */
-const TALL: Inset = { top: 88, bottom: 516, left: 32, right: -2, cell };
+const TALL: Inset = { top: 41, bottom: 515, left: 32, right: -2, cell };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
 export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, adds?: boolean) => Press): void {

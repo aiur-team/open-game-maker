@@ -152,7 +152,13 @@ const listed = (name: string, label: string, fields: object, more: object = {}) 
   checked: true,
   ...more,
 });
-const crypt: Piece[] = [...floor, ['iron-fence', 6, 6], ['gravestone-round', 6, 8], ['gravestone-cross', 8, 7]];
+/* The boards' room, cell for cell. */
+const crypt: Piece[] = [
+  ...floor.filter(([, , y]) => y < 8),
+  ['iron-fence', 6, 7],
+  ['gravestone-round', 7, 7],
+  ['gravestone-cross', 8, 6],
+];
 
 /* The boards' bar shows Minerals 62 and Gas 40. */
 const used = (source: string, usedPercent: number) => {
