@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 import { canonicalStyleFamily } from './assets.js';
 
 const shortText = z.string().trim().min(1).max(200);
@@ -97,7 +97,7 @@ export const AgreedScope = z
 export const ScopeSession = z
   .object({
     id: Id,
-    game_id: Id,
+    game_id: GameId,
     creator_id: Id,
     job_id: Id,
     ticket: z.string().regex(/^\d+$/).optional(),
