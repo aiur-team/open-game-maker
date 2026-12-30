@@ -6353,6 +6353,8 @@
     "/:slug/join/:inviteToken": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
     "/game/:gameId/review/:commandId": "Draws nothing: it sends you to the review's short address",
     "/admin/invites": "No board was ever drawn for this list of play and room invites; UsersInvite is the form at /admin/users",
-    "/admin/energy": "An older page that nothing leads to; its board, ResourcesAdmin, is the page at /admin/resources"
+    "/admin/energy": "An older page that nothing leads to; its board, ResourcesAdmin, is the page at /admin/resources",
+    "/g/:gameId/releases": "Draws nothing: it sends you to the Versions window",
+    "/g/:gameId/merge/:planId?": "Draws nothing: it sends you to the merge step of the Versions window"
   }
 }
