@@ -180,7 +180,7 @@
     "box-shadow": 2
   },
   "packages/host/src/overlay.ts": {
-    "own-button": 2,
+    "own-button": 1,
     "raw-colour": 3
   }
 }

@@ -164,7 +164,8 @@ async function deliverCommandAnswer(
     reauthenticate: true,
     ...(creatorId ? { expectedUserId: creatorId } : {}),
     json: {
-      option_id: optionId,
+      // This route still requires an id; it takes a review without a like from the review itself.
+      option_id: optionId ?? command.recommend ?? command.options[0]?.id,
       version: command.version,
       review,
       ...(changeRequest ? { change_request: true } : {}),

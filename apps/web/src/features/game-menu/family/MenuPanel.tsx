@@ -61,6 +61,7 @@ export function MenuPanel({
   wide,
   bare,
   modal = true,
+  material,
   moreLabel,
   children,
   ...props
@@ -74,6 +75,8 @@ export function MenuPanel({
   /** The child draws its own head (the bug composer). */
   bare?: boolean;
   modal?: boolean;
+  /** Back as the UX canvas draws it, for a page that is ported from its board. */
+  material?: 'canvas';
   /** Names the button that opens a page longer than the screen. */
   moreLabel?: string;
   children: ReactNode;
@@ -116,8 +119,8 @@ export function MenuPanel({
           <>
             <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
               {onBack ? (
-                <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
-                  <Icon name="caretLeft" />
+                <GlassOrb ref={backRef} size="sm" material={material} aria-label="Back" onClick={onBack}>
+                  {material ? <Icon name="back" size={18} /> : <Icon name="caretLeft" />}
                 </GlassOrb>
               ) : null}
               <h2>{title}</h2>

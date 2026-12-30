@@ -137,7 +137,7 @@ test('Save as default makes a version of what its list shows, without an agent j
   await expect(button(page, 'Save as default')).toBeDisabled();
 });
 
-test('arrow keys and a controller step a slider and reach both buttons', async ({ page }) => {
+test('arrow keys and a controller step a slider and reach the buttons', async ({ page }) => {
   await openSettings(page);
   await damage(page).focus();
   await page.keyboard.press('ArrowRight');
@@ -146,16 +146,16 @@ test('arrow keys and a controller step a slider and reach both buttons', async (
   await expect(damage(page)).toHaveValue('1.2');
   await expect(button(page, 'Save as default')).toBeEnabled();
 
-  await button(page, 'Save as default').focus();
-  await press(page, 'ArrowLeft');
-  await press(page, 'ArrowLeft');
-  await expect(button(page, 'Revert')).toBeFocused();
-  await press(page, 'ArrowRight');
+  /* V2SettingsArena ends in Revert and Save layout. Under them are the grid, then Compare and Save as default. */
+  await button(page, 'Revert').focus();
+  for (let row = 0; row < 3; row += 1) await press(page, 'ArrowDown');
   await expect(button(page, 'Compare')).toBeFocused();
   await press(page, 'ArrowRight');
   await expect(button(page, 'Save as default')).toBeFocused();
   await press(page, 'ArrowLeft');
-  await press(page, 'ArrowLeft');
+  await expect(button(page, 'Compare')).toBeFocused();
+  for (let row = 0; row < 3; row += 1) await press(page, 'ArrowUp');
+  await expect(button(page, 'Revert')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(damage(page)).toHaveValue('1');
 });

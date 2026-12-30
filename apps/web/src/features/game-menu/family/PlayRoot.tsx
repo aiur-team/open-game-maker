@@ -29,7 +29,7 @@ export function PlayRoot({
   onMore,
 }: {
   note?: string;
-  /** The question whether the match goes on without a missing player. */
+  /** Whether the match goes on without a missing player, or the way back in after a sign-in ended. */
   vote?: ReactNode;
   countdown?: number;
   settings: PlayerSettings;

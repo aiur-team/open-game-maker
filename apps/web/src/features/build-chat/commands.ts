@@ -14,7 +14,8 @@ import type { CommandReview } from '@ogm/contracts';
 export async function answerJobCommand(
   jobId: string,
   commandId: string,
-  optionId: string,
+  // Absent when the review liked nothing.
+  optionId: string | undefined,
   review?: CommandReview,
   expectedVersion?: number,
   options?: Pick<ApiInit, 'reauthenticate' | 'expectedUserId'>,
@@ -24,7 +25,7 @@ export async function answerJobCommand(
     reauthenticate: true,
     ...options,
     json: {
-      option_id: optionId,
+      ...(optionId === undefined ? {} : { option_id: optionId }),
       ...(review === undefined ? {} : { review }),
       ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
     },

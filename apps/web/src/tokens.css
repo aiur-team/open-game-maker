@@ -126,6 +126,7 @@
   --paper-2: rgba(255, 255, 255, 0.06);
   --paper-3: rgba(255, 255, 255, 0.1);
   --canvas-row-fill: rgba(42, 40, 50, 0.72);
+  --canvas-window-fill: #1c1b28;
   --ink: #f2ead6;
   --ink-2: rgba(242, 234, 214, 0.82);
   --muted: rgba(242, 234, 214, 0.6);
@@ -209,7 +210,6 @@
   --option-pass: hsl(283 72% 66%);
   --build-stripes: repeating-linear-gradient(-45deg, var(--yellow-b) 0 8px, var(--orange-b) 8px 16px);
   --showcase-shade: linear-gradient(to top, rgba(11, 10, 7, 0.94) 0%, rgba(11, 10, 7, 0.4) 34%, transparent 60%);
-  --rating-empty: #d5c4a1;
   --editor-panel: #fffaf0;
   --editor-tile: #fdf1d8;
   --editor-selected: #ffd9b8;

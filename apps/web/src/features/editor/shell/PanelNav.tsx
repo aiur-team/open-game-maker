@@ -173,7 +173,10 @@ function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
     const element = row.current;
     if (!element) return;
     const show = () => {
-      element.scrollLeft = element.scrollWidth;
+      element.scrollLeft = 0;
+      /* The row's own padding may lie outside it, as on V2SceneSettings. Only a cut-off end moves the path. */
+      const here = element.lastElementChild?.getBoundingClientRect().right ?? 0;
+      if (here > element.getBoundingClientRect().right) element.scrollLeft = element.scrollWidth;
     };
     show();
     if (typeof ResizeObserver === 'undefined') return;

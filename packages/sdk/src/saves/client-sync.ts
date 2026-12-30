@@ -163,6 +163,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
         return { state };
       }
       if (response.status === 401 || response.status === 403) {
+        this.heard(response.status);
         if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };
         this.blockedEntries.set(entry.slotId, entry.key);
         this.transition(entry.slotId, 'read_only');
@@ -205,7 +206,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
   }
 
   async drain(force = false): Promise<void> {
-    if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
+    if (this.settings.mode === 'local' || this.suspended || this.disposed || this.signedOut) return;
     if (this.draining) return this.draining;
     this.draining = this.exclusive(async () => {
       // Kept revisions are asked for once per drain, just before the first upload, so they go first.

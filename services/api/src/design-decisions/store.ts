@@ -18,6 +18,12 @@ export function isDesignJob(kind: string): boolean {
   return kind === 'new_game' || kind === 'scope';
 }
 
+// The words for the option a decision chose, wherever the history is read out.
+export function chosenLabel(decision: Pick<DesignDecision, 'chosen' | 'options'>): string {
+  if (decision.chosen === null) return 'None of these';
+  return decision.options.find(({ id }) => id === decision.chosen)?.label ?? decision.chosen;
+}
+
 export type RecordDesignDecisionInput = {
   gameId: string;
   jobId: string;
@@ -27,7 +33,8 @@ export type RecordDesignDecisionInput = {
   question: string;
   options: { id: string; label: string }[];
   recommended: string | null;
-  chosen: string;
+  // Null when the player liked none of the options.
+  chosen: string | null;
   origin: 'player' | 'default';
   skipped?: boolean;
   // The aiur tickets or design areas this decision changes, named in the Executor's notification.
@@ -42,10 +49,11 @@ export type RecordDesignDecisionResult = { decision: DesignDecision; created: bo
 // supersedes the earlier one. A provisional default is the authoritative attribution for the choice it shares with an
 // earlier row, because a poller can see the defaulted Command before the sweep records its own default.
 export function recordDesignDecision(db: Db, input: RecordDesignDecisionInput): RecordDesignDecisionResult {
+  const chosen = input.chosen ?? '';
   return db.transaction((tx) => {
     // Every read runs through the same transaction as the write, so the sequence a row takes cannot race another writer.
     const previous = previousRow(tx, input.gameId, input.commandId);
-    if (previous !== null && previous.chosen === input.chosen) {
+    if (previous !== null && previous.chosen === chosen) {
       const promote = input.origin === 'default' && previous.origin !== 'default';
       const markSkipped = input.skipped === true && !previous.skipped;
       const decision = toDecision(previous);
@@ -72,7 +80,7 @@ export function recordDesignDecision(db: Db, input: RecordDesignDecisionInput): 
       question: input.question,
       options: JSON.stringify(input.options),
       recommended: input.recommended,
-      chosen: input.chosen,
+      chosen,
       origin: input.origin,
       skipped: input.skipped === true,
       affects: JSON.stringify(input.affects ?? (input.ticket === null ? [] : [input.ticket])),
@@ -159,7 +167,7 @@ function toDecision(row: DesignDecisionRow): DesignDecision {
     question: row.question,
     options: JSON.parse(row.options) as DesignDecision['options'],
     recommended: row.recommended,
-    chosen: row.chosen,
+    chosen: row.chosen || null,
     origin: row.origin,
     skipped: row.skipped,
     affects: JSON.parse(row.affects) as string[],

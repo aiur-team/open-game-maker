@@ -100,7 +100,8 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   max?: number;
   displayValue?: ReactNode;
   changed?: boolean;
-  reset?: { label: string; onReset(): void };
+  /** By `value`, a changed value is itself the way back, with no button beside the track. */
+  reset?: { label: string; onReset(): void; disabled?: boolean; by?: 'value' };
   /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
   material?: 'canvas';
 };
@@ -145,20 +146,34 @@ export function GlassSlider({
     />
   );
   if (displayValue == null && changed === undefined && !reset) return input;
+  const back = changed &&
+    reset && {
+      ...{ label: reset.label, disabled: props.disabled || props.readOnly || reset.disabled },
+      onReset() {
+        reset.onReset();
+        inputRef.current?.focus();
+      },
+    };
+  const byValue = back && reset.by === 'value' && displayValue != null;
   return (
-    <span className="ogm-slider-field" data-changed={changed || undefined}>
+    <span
+      className="ogm-slider-field"
+      data-changed={changed || undefined}
+      style={{ '--ogm-slider-fill': fill } as CSSProperties}
+    >
       {input}
-      {displayValue == null ? null : <output>{displayValue}</output>}
-      {changed && reset && (
-        <GlassControlReset
-          label={reset.label}
-          onReset={() => {
-            reset.onReset();
-            inputRef.current?.focus();
-          }}
-          disabled={props.disabled || props.readOnly}
-        />
+      {displayValue == null ? null : (
+        <output>
+          {byValue ? (
+            <button type="button" aria-label={back.label} disabled={back.disabled} onClick={back.onReset}>
+              {displayValue}
+            </button>
+          ) : (
+            displayValue
+          )}
+        </output>
       )}
+      {back && !byValue ? <GlassControlReset {...back} /> : null}
     </span>
   );
 }

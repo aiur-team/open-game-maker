@@ -1179,7 +1179,7 @@
     },
     "versions": {
       "source": "docs/design/ux-canvas/project/Versions.dc.html",
-      "route": "/all?spotlight=versions",
+      "route": "/g/versions/versions",
       "fixture": "versions",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
@@ -1200,7 +1200,9 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/icons.ts",
         "apps/web/src/main.tsx",
-        "apps/web/src/routes/games/",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
         "apps/web/src/tokens.css"
       ],
       "resources": [
@@ -1224,7 +1226,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -1241,19 +1243,13 @@
         "window": {
           "design": ".versions-panel",
           "live": ".mf-versions-window"
+        },
+        "preview": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 window",
-        "390x844 back",
-        "390x844 title",
-        "390x844 who-can-play",
-        "390x844 main",
-        "390x844 live-row",
-        "390x844 live-tag",
-        "390x844 changes"
-      ]
+      "known": []
     },
     "review": {
       "source": "docs/design/ux-canvas/project/Review.dc.html",
@@ -1460,7 +1456,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 summary",
@@ -1470,42 +1465,6 @@
         "390x844 first-half-playable",
         "390x844 merchant-stall"
       ]
-    },
-    "versions-page": {
-      "source": "docs/design/ux-canvas/project/Versions.dc.html",
-      "route": "/g/versions/versions",
-      "fixture": "versions-page",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/game/versions/"],
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/versions/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "back": {
-          "design": ".versions-head .orb",
-          "live": ".versioning-head .ogm-glass-orb"
-        },
-        "title": {
-          "design": ".versions-head .h1",
-          "live": ".versioning-head h1"
-        }
-      },
-      "known": ["390x844 frame", "390x844 back", "390x844 title"]
     },
     "title": {
       "source": "docs/design/ux-canvas/project/TitleSound.dc.html",
@@ -2453,18 +2412,7 @@
           "live": ".set .two"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 drawer",
-        "390x844 path",
-        "390x844 pool",
-        "390x844 scene-picture",
-        "390x844 scene-name",
-        "390x844 scene-note",
-        "390x844 remove",
-        "390x844 refused-picture",
-        "390x844 refused-note"
-      ]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 path", "390x844 scene-picture", "390x844 refused-picture"]
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -2546,15 +2494,7 @@
           "live": ".set .two"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 drawer",
-        "390x844 path",
-        "390x844 type",
-        "390x844 theme",
-        "390x844 floors",
-        "390x844 how-often"
-      ]
+      "known": ["390x844 frame", "390x844 drawer", "390x844 path", "390x844 floors"]
     },
     "admin-resources": {
       "source": "docs/design/ux-canvas/project/ResourcesAdmin.dc.html",
@@ -3501,8 +3441,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ],
-      "known": ["390x844 frame"]
+      ]
     },
     "editor-arena-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaLandscape.dc.html",
@@ -3597,8 +3536,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/"
-      ],
-      "known": ["844x390 frame", "844x390 path"]
+      ]
     },
     "editor-arena-desktop": {
       "source": "docs/design/ux-canvas/project/V2CellarArenaDesktop.dc.html",
@@ -3791,8 +3729,7 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": ["390x844 frame", "390x844 floors", "390x844 first-track", "390x844 second-track", "390x844 boss-floor"]
+      ]
     },
     "editor-sound-landscape": {
       "source": "docs/design/ux-canvas/project/V2CellarSoundLandscape.dc.html",
@@ -3885,8 +3822,7 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": ["844x390 frame", "844x390 path", "844x390 floors", "844x390 first-track", "844x390 second-track"]
+      ]
     },
     "editor-sound-desktop": {
       "source": "docs/design/ux-canvas/project/V2CellarSoundDesktop.dc.html",
@@ -3983,13 +3919,6 @@
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/slots/"
-      ],
-      "known": [
-        "1440x900 frame",
-        "1440x900 floors",
-        "1440x900 first-track",
-        "1440x900 second-track",
-        "1440x900 boss-floor"
       ]
     },
     "editor-settings": {
@@ -4089,16 +4018,6 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ],
-      "known": [
-        "390x844 frame",
-        "390x844 path",
-        "390x844 panel-tools",
-        "390x844 groups",
-        "390x844 enemy-ai",
-        "390x844 quick-spawn",
-        "390x844 damage",
-        "390x844 shield-window"
       ]
     },
     "editor-settings-landscape": {
@@ -4194,8 +4113,7 @@
         "apps/web/src/features/energy/ResourceChip.tsx",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ],
-      "known": ["844x390 frame", "844x390 path", "844x390 enemy-ai", "844x390 quick-spawn", "844x390 damage"]
+      ]
     },
     "editor-folded": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsed.dc.html",
@@ -4266,8 +4184,7 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ],
-      "known": ["390x844 frame"]
+      ]
     },
     "editor-folded-landscape": {
       "source": "docs/design/ux-canvas/project/V2NavCollapsedLandscape.dc.html",
@@ -4338,8 +4255,7 @@
         "apps/web/src/features/editor/shell/",
         "apps/web/src/components/glass/combined-percent.ts",
         "apps/web/src/features/energy/ResourceChip.tsx"
-      ],
-      "known": ["844x390 frame"]
+      ]
     },
     "new-game-assets": {
       "source": "docs/design/ux-canvas/project/ABNewGame.dc.html",
@@ -4635,7 +4551,7 @@
     },
     "versions-landscape": {
       "source": "docs/design/ux-canvas/project/VersionsLandscape.dc.html",
-      "route": "/all?spotlight=versions",
+      "route": "/g/versions/versions",
       "fixture": "versions",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["844x390"],
@@ -4656,7 +4572,9 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/icons.ts",
         "apps/web/src/main.tsx",
-        "apps/web/src/routes/games/",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
         "apps/web/src/tokens.css"
       ],
       "resources": [
@@ -4680,7 +4598,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -4693,22 +4611,17 @@
         "window": {
           "design": ".versions-panel",
           "live": ".mf-versions-window"
+        },
+        "preview": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
-      "known": [
-        "844x390 frame",
-        "844x390 window",
-        "844x390 back",
-        "844x390 title",
-        "844x390 who-can-play",
-        "844x390 main",
-        "844x390 live-row",
-        "844x390 live-tag"
-      ]
+      "known": []
     },
     "versions-desktop": {
       "source": "docs/design/ux-canvas/project/VersionsDesktop.dc.html",
-      "route": "/all?spotlight=versions",
+      "route": "/g/versions/versions",
       "fixture": "versions",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
@@ -4729,7 +4642,9 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/icons.ts",
         "apps/web/src/main.tsx",
-        "apps/web/src/routes/games/",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
         "apps/web/src/tokens.css"
       ],
       "resources": [
@@ -4753,7 +4668,7 @@
         },
         "main": {
           "design": ".versions-list:not(.versions-other) .entry:nth-child(2)",
-          "live": ".mf-versions-list .mf-version:nth-child(1)"
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(2)"
         },
         "live-row": {
           "design": ".entry .u[aria-expanded=\"true\"]",
@@ -4770,19 +4685,13 @@
         "window": {
           "design": ".versions-panel",
           "live": ".mf-versions-window"
+        },
+        "preview": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         }
       },
-      "known": [
-        "1280x800 frame",
-        "1280x800 window",
-        "1280x800 back",
-        "1280x800 title",
-        "1280x800 who-can-play",
-        "1280x800 main",
-        "1280x800 live-row",
-        "1280x800 live-tag",
-        "1280x800 changes"
-      ]
+      "known": []
     },
     "title-landscape": {
       "source": "docs/design/ux-canvas/project/TitleSoundLandscape.dc.html",
@@ -5463,13 +5372,11 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 in-progress",
         "390x844 forest-road",
-        "390x844 in-review",
-        "390x844 dusk-and-torch"
+        "390x844 in-review"
       ]
     },
     "activity-board-desktop": {
@@ -5661,7 +5568,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 timeline",
@@ -5859,7 +5765,6 @@
       "known": [
         "390x844 frame",
         "390x844 back",
-        "390x844 title",
         "390x844 menu",
         "390x844 views",
         "390x844 summary",
@@ -5957,7 +5862,7 @@
     "activity-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityListDesktop.dc.html",
       "route": "/all/activity?game=activity",
-      "fixture": "activity-wide",
+      "fixture": "activity",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "own": ["apps/web/src/routes/activity/"],
@@ -6029,6 +5934,614 @@
         "1440x900 merchant-stall",
         "1440x900 roadside-camp"
       ]
+    },
+    "versions-release": {
+      "source": "docs/design/ux-canvas/project/VersionsRelease.dc.html",
+      "route": "/g/versions/versions?open=main",
+      "fixture": "versions-release",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/VersionsList.tsx",
+        "apps/web/src/features/game-menu/family/OtherVersions.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "main": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
+        },
+        "open-row": {
+          "design": ".versions-list:not(.versions-other) .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version > button[aria-expanded=\"true\"]"
+        },
+        "actions": {
+          "design": ".versions-list:not(.versions-other) .versions-acts",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version-acts"
+        },
+        "other-row": {
+          "design": ".versions-other .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-other .mf-version > button[aria-expanded=\"true\"]"
+        }
+      },
+      "known": []
+    },
+    "versions-release-desktop": {
+      "source": "docs/design/ux-canvas/project/VersionsReleaseDesktop.dc.html",
+      "route": "/g/versions/versions?open=main",
+      "fixture": "versions-release",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/VersionsList.tsx",
+        "apps/web/src/features/game-menu/family/OtherVersions.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "main": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
+        },
+        "open-row": {
+          "design": ".versions-list:not(.versions-other) .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version > button[aria-expanded=\"true\"]"
+        },
+        "actions": {
+          "design": ".versions-list:not(.versions-other) .versions-acts",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version-acts"
+        },
+        "other-row": {
+          "design": ".versions-other .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-other .mf-version > button[aria-expanded=\"true\"]"
+        }
+      },
+      "known": []
+    },
+    "versions-old": {
+      "source": "docs/design/ux-canvas/project/VersionsOld.dc.html",
+      "route": "/g/versions/versions?open=earlier",
+      "fixture": "versions-old",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsList.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "main": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
+        },
+        "open-row": {
+          "design": ".entry .u[aria-expanded=\"true\"]",
+          "live": ".mf-version > button[aria-expanded=\"true\"]"
+        },
+        "actions": {
+          "design": ".versions-acts",
+          "live": ".mf-version-acts"
+        },
+        "changes": {
+          "design": ".release-group",
+          "live": ".mf-changelog section"
+        }
+      },
+      "known": []
+    },
+    "versions-old-desktop": {
+      "source": "docs/design/ux-canvas/project/VersionsOldDesktop.dc.html",
+      "route": "/g/versions/versions?open=earlier",
+      "fixture": "versions-old",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsList.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "main": {
+          "design": ".versions-list:not(.versions-other) .entry:nth-child(1)",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
+        },
+        "open-row": {
+          "design": ".entry .u[aria-expanded=\"true\"]",
+          "live": ".mf-version > button[aria-expanded=\"true\"]"
+        },
+        "actions": {
+          "design": ".versions-acts",
+          "live": ".mf-version-acts"
+        },
+        "changes": {
+          "design": ".release-group",
+          "live": ".mf-changelog section"
+        }
+      },
+      "known": []
+    },
+    "versions-publish": {
+      "source": "docs/design/ux-canvas/project/VersionsPublish.dc.html",
+      "route": "/g/versions/versions?step=publish",
+      "fixture": "versions-publish",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsPublish.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "label": {
+          "design": ".field label",
+          "live": ".mf-versions-step .ogm-glass-field label"
+        },
+        "notes": {
+          "design": ".field textarea",
+          "live": ".mf-versions-step textarea"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
+    },
+    "versions-publish-desktop": {
+      "source": "docs/design/ux-canvas/project/VersionsPublishDesktop.dc.html",
+      "route": "/g/versions/versions?step=publish",
+      "fixture": "versions-publish",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsPublish.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "label": {
+          "design": ".field label",
+          "live": ".mf-versions-step .ogm-glass-field label"
+        },
+        "notes": {
+          "design": ".field textarea",
+          "live": ".mf-versions-step textarea"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
+    },
+    "versions-rollback": {
+      "source": "docs/design/ux-canvas/project/VersionsRollback.dc.html",
+      "route": "/g/versions/versions?step=rollback&release=r3",
+      "fixture": "versions-rollback",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsRollback.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "saves": {
+          "design": ".versions-step .lead",
+          "live": ".mf-versions-lead"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
+    },
+    "versions-rollback-desktop": {
+      "source": "docs/design/ux-canvas/project/VersionsRollbackDesktop.dc.html",
+      "route": "/g/versions/versions?step=rollback&release=r3",
+      "fixture": "versions-rollback",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": ["apps/web/src/features/game-menu/family/VersionsRollback.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "saves": {
+          "design": ".versions-step .lead",
+          "live": ".mf-versions-lead"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
+    },
+    "versions-merge": {
+      "source": "docs/design/ux-canvas/project/VersionsMerge.dc.html",
+      "route": "/g/versions/versions?step=merge&target=main&plan=m1",
+      "fixture": "versions-merge",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/VersionsMerge.tsx",
+        "apps/web/src/components/glass/glass-option-picture.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "count": {
+          "design": ".versions-count",
+          "live": ".mf-versions-count"
+        },
+        "left": {
+          "design": ".versions-sides .opt:nth-child(1)",
+          "live": ".mf-versions-sides .ogm-glass-option:nth-child(1)"
+        },
+        "right": {
+          "design": ".versions-sides .opt:nth-child(2)",
+          "live": ".mf-versions-sides .ogm-glass-option:nth-child(2)"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
+    },
+    "versions-merge-desktop": {
+      "source": "docs/design/ux-canvas/project/VersionsMergeDesktop.dc.html",
+      "route": "/g/versions/versions?step=merge&target=main&plan=m1",
+      "fixture": "versions-merge",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/VersionsMerge.tsx",
+        "apps/web/src/components/glass/glass-option-picture.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/family/",
+        "apps/web/src/features/game-menu/family/VersionsTool.tsx",
+        "apps/web/src/features/game-menu/family/VersionsWindow.tsx",
+        "apps/web/src/features/game-menu/family/versions-tool.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/game/merge/",
+        "apps/web/src/routes/game/releases/",
+        "apps/web/src/routes/game/versions/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".versions-head .orb",
+          "live": ".mf-versions-window .mf-head .ogm-glass-orb"
+        },
+        "title": {
+          "design": ".versions-head .h1",
+          "live": ".mf-versions-window .mf-head h2"
+        },
+        "window": {
+          "design": ".versions-panel",
+          "live": ".mf-versions-window"
+        },
+        "count": {
+          "design": ".versions-count",
+          "live": ".mf-versions-count"
+        },
+        "left": {
+          "design": ".versions-sides .opt:nth-child(1)",
+          "live": ".mf-versions-sides .ogm-glass-option:nth-child(1)"
+        },
+        "right": {
+          "design": ".versions-sides .opt:nth-child(2)",
+          "live": ".mf-versions-sides .ogm-glass-option:nth-child(2)"
+        },
+        "action": {
+          "design": ".versions-step .versions-acts .btn",
+          "live": ".mf-versions-step .mf-version-acts .ogm-glass-button"
+        }
+      },
+      "known": []
     }
   },
   "waiting": {
@@ -6044,8 +6557,6 @@
     "/play/:ref": "No board was ever drawn for a shared link; the game itself is PlayView",
     "/live/:slug/:ticket": "No board was ever drawn",
     "/*": "No board was ever drawn",
-    "/g/:gameId/releases": "No board was ever drawn",
-    "/g/:gameId/merge/:planId?": "No board was ever drawn",
     "/g/:gameId/play": "No board was ever drawn",
     "/g/:gameId/review-play-test": "No board was ever drawn",
     "/admin/builds": "No board was ever drawn",
@@ -6066,6 +6577,8 @@
     "/:slug/join/:inviteToken": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
     "/game/:gameId/review/:commandId": "Draws nothing: it sends you to the review's short address",
     "/admin/invites": "No board was ever drawn for this list of play and room invites; UsersInvite is the form at /admin/users",
-    "/admin/energy": "An older page that nothing leads to; its board, ResourcesAdmin, is the page at /admin/resources"
+    "/admin/energy": "An older page that nothing leads to; its board, ResourcesAdmin, is the page at /admin/resources",
+    "/g/:gameId/releases": "Draws nothing: it sends you to the Versions window",
+    "/g/:gameId/merge/:planId?": "Draws nothing: it sends you to the merge step of the Versions window"
   }
 }

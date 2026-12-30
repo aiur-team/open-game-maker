@@ -180,8 +180,6 @@ it('opens Activity in place and Versions in a window, with Back and Escape retur
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   expect(screen.getByRole('dialog', { name: 'Versions' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /^Other versions/ }));
-  expect(screen.getByRole('link', { name: /^Manage versions/ })).toHaveAttribute('href', '/g/g1/versions');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Escape' });
   expect(onEscape).not.toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole('button', { name: /^Versions/ }), { key: 'Escape' });
@@ -229,7 +227,7 @@ it('builds every tool from the UI library', async () => {
   const who = await screen.findByRole('group', { name: 'Who can play' });
   expect(who).toHaveClass('ogm-glass-segmented');
   fireEvent.click(await screen.findByRole('button', { name: /^Main/ }));
-  expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-menu-item');
+  expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-button');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
@@ -393,15 +391,16 @@ it('lets a non-owner turn Soon off without listing the game', async () => {
 });
 
 // The rollback dialog is portalled out of the tool: its Escape must close it and leave the cog where it was.
-it('keeps Escape inside the rollback dialog', async () => {
+it('goes from the rollback step to the list with Escape, and closes nothing', async () => {
   const { onEscape } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   fireEvent.click(await screen.findByRole('button', { name: /^v1/ }));
-  fireEvent.click(screen.getByRole('button', { name: /^Roll back to v1/ }));
-  const window = screen.getByRole('dialog', { name: 'Versions' });
-  const dialog = screen.getAllByRole('dialog').find((each) => each !== window)!;
-  fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
-  expect(screen.getByRole('dialog')).toBe(window);
+  fireEvent.click(screen.getByRole('button', { name: 'Roll back to v1' }));
+  const window = within(screen.getByRole('dialog', { name: 'Versions' }));
+  expect(window.getByRole('heading', { name: 'Back to v1' })).toBeVisible();
+  fireEvent.keyDown(window.getByRole('button', { name: 'Back' }), { key: 'Escape' });
+  expect(window.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  expect(window.getByRole('button', { name: 'Roll back to v1' })).toHaveFocus();
   expect(onEscape).not.toHaveBeenCalled();
 });
 

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '../../lib/api/client';
+import { KeptSessionContext, type KeptSession } from '../../lib/api/kept-session';
 import { useAccessChecks } from './access-checks';
 
 type Answer = () => Promise<Response>;
@@ -72,9 +73,11 @@ const inAnotherTab = (user: string | null) => {
 };
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } });
-async function openGame(client = newClient()) {
+async function openGame(client = newClient(), kept?: KeptSession) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <KeptSessionContext value={kept}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </KeptSessionContext>
   );
   const awaitingEditor = { current: false };
   const { result, rerender } = renderHook((id: string) => useAccessChecks(id, awaitingEditor), {
@@ -142,6 +145,18 @@ it.each([
   inAnotherTab('owner');
   await comeBack();
   expect(mayEdit()).toBe(true);
+});
+
+it('keeps a running game as it is when the sign-in ends, and still hears a refusal', async () => {
+  const session = { user: { id: 'owner' }, session: { id: 'first' } } as KeptSession['session'];
+  const { failed, mayEdit } = await openGame(newClient(), { session, ended: false, playing: true });
+  me = game = refused(401);
+  await comeBack();
+  expect(failed()).toEqual([]);
+  expect(mayEdit()).toBe(true);
+  me = refused(403);
+  await comeBack();
+  expect(mayEdit()).toBe(false);
 });
 
 it('asks for the game again after a gap, so a refusal is not missed', async () => {

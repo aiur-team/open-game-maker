@@ -98,8 +98,7 @@ for (const viewport of [
     expect(panel!.y).toBeCloseTo(Math.max(10, (viewport.height - 492) / 2), 0);
     if (viewport.height <= 500) {
       const visibility = await menu.getByRole('group', { name: 'Who can play' }).boundingBox();
-      /* The board's 8 px ends at the card's edge; the list inside it starts 1 px lower, under that edge. */
-      const versions = await menu.locator('.mf-versions-list').boundingBox();
+      const versions = await menu.locator('.mf-versions-list').first().boundingBox();
       expect(versions!.y - (visibility!.y + visibility!.height)).toBeCloseTo(8, 0);
     }
     await artifactShot(page, { path: testInfo.outputPath('versions.png'), scale: 'css' });
@@ -124,7 +123,7 @@ for (const viewport of [
       const rollBack = menu.getByRole('button', { name: 'Roll back to v2.2.1' });
       await expect(rollBack).toHaveText('Roll back');
       const note = await menu.getByText('Fixed the forest gate', { exact: true }).boundingBox();
-      expect((await rollBack.boundingBox())!.y).toBeLessThan(note!.y);
+      expect((await rollBack.boundingBox())!.y).toBeGreaterThan(note!.y);
       await older.focus();
       await page.keyboard.press('ArrowRight');
       const play = menu.getByRole('link', { name: 'Play v2.2.1' });
@@ -141,32 +140,26 @@ for (const viewport of [
   });
 
 // A clear button is pressed by mistake more easily, and this one changes what every player gets.
-test('two quick taps on Roll back only open its question', async ({ browser, baseURL }) => {
+test('two quick taps on Roll back only open its step', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await context.newPage();
-  await openVersions(page);
+  const menu = await openVersions(page);
   let rolledBack = 0;
   await page.route('**/api/v1/games/game/rollback-preview?*', (route) => route.fulfill({ json: { affectedSaves: 3 } }));
   await page.route('**/api/v1/games/game/rollback', (route) => {
     rolledBack += 1;
     return route.fulfill({ status: 500 });
   });
-  await page.getByRole('button', { name: /^v2\.2\.1/ }).tap();
-  const { x, y, width, height } = (await page.getByRole('button', { name: 'Roll back to v2.2.1' }).boundingBox())!;
-  const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
-  const question = page.getByRole('dialog', { name: 'Restore 2.2.1?' });
-  const answer = question.getByRole('button', { name: 'Roll back to 2.2.1' });
-  await tap();
+  const answer = menu.getByRole('button', { name: 'Roll back', exact: true });
+  const open = menu.getByRole('button', { name: 'Roll back to v2.2.1' });
+  await menu.getByRole('button', { name: /^v2\.2\.1/ }).tap();
+  await open.tap();
   await expect(answer).toBeEnabled();
-  // The answer stands right where the first tap was, and the second time its saves are counted already.
-  const box = (await answer.boundingBox())!;
-  expect(x + width / 2).toBeGreaterThan(box.x);
-  expect(y + height / 2).toBeGreaterThan(box.y);
-  expect(y + height / 2).toBeLessThan(box.y + box.height);
-  await question.getByRole('button', { name: 'Cancel' }).tap();
-  await expect(question).toHaveCount(0);
-  await tap();
-  await tap();
+  const { x, y, width, height } = (await answer.boundingBox())!;
+  await menu.getByRole('button', { name: 'Back', exact: true }).tap();
+  // The second time its saves are counted already, and a second tap can land right on the answer.
+  await open.evaluate((button: HTMLElement) => button.click());
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
   await expect(answer).toBeEnabled();
   expect(rolledBack).toBe(0);
   await context.close();
