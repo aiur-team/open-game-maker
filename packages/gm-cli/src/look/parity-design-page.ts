@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { designFile } from './parity-design.js';
+import { ignoredDesignResponse } from './parity-design-blobs.js';
 import type { DesignOptions } from './parity-page.js';
 
 type Step = { click?: string; in?: string; type?: string; show?: string; scroll?: string; to?: number };
@@ -32,8 +33,8 @@ export function designSource(root: string, source: string, name?: string): { fil
 }
 
 /** The same steps `scripts/design/ui-home.mjs` takes for the design's own stills. */
-export async function reachPage(page: Page, state: DesignOptions['state']): Promise<void> {
-  if (!state) return;
+export async function reachPage(page: Page, state: DesignOptions['state']): Promise<string[]> {
+  if (!state) return [];
   if (state.bodyClass) await page.evaluate((name) => document.body.classList.add(name), state.bodyClass);
   for (const step of state.steps) {
     if (step.click) await page.locator(step.click).first().click();
@@ -51,13 +52,14 @@ export async function reachPage(page: Page, state: DesignOptions['state']): Prom
   }
   /* A pointer left on a button shows its hover. */
   if (state.steps.length) await page.mouse.move(0, 0);
+  return page.evaluate(shownAbsentImages, absentImages.get(page) ?? []);
 }
 
 /**
  * One file holds every page of a prototype, so it also asks for the pictures of the pages that are not shown. A picture
  * the server does not have counts only when something on the shown page still uses it, as an image or in its style.
  */
-export function shownAbsentImages(addresses: string[]): string[] {
+function shownAbsentImages(addresses: readonly string[]): string[] {
   if (!addresses.length) return [];
   const used = [...document.querySelectorAll('*')]
     .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -76,4 +78,21 @@ export function shownAbsentImages(addresses: string[]): string[] {
   return addresses
     .filter((address) => used.some((value) => value === address || value.includes(`"${address}"`)))
     .map((address) => `design resource returned HTTP 404: ${new URL(address).pathname.slice(0, 160)}`);
+}
+
+/** The pictures each page of a prototype asked for that the server does not have. */
+const absentImages = new WeakMap<Page, string[]>();
+
+/** A response that is no design asset, or a missing picture, which `reachPage` judges once its page shows. */
+export function ignoredResponse(
+  response: Awaited<ReturnType<Page['waitForResponse']>>,
+  resource: URL,
+  design: string,
+  { state, fontStylesheet }: DesignOptions,
+): boolean {
+  if (ignoredDesignResponse(resource, response.status(), design, fontStylesheet)) return true;
+  if (!state || response.status() !== 404 || response.request().resourceType() !== 'image') return false;
+  const page = response.frame().page();
+  absentImages.set(page, [...(absentImages.get(page) ?? []), resource.href]);
+  return true;
 }
