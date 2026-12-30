@@ -16,6 +16,7 @@ test.use({ hasTouch: true, serviceWorkers: 'block' });
 
 const place = ({ players }: Progress) => Object.values(players)[0]!.position[0]!;
 const UNREADABLE = 'Your save could not be opened';
+const UNFETCHED = 'Your save did not load';
 
 async function startGame(page: Page, system: System) {
   // Each reopen must read the save from the server, not the note this tab kept when the game was left.
@@ -206,4 +207,66 @@ test('a network fault on load is not an unreadable save: it plays the copy on th
   await expect.poll(game.onScreen, { timeout: 90_000 }).toBeCloseTo(saved, 1);
   await expect(game.notice).toHaveCount(0);
   await expect(game.choice('Start over')).toHaveCount(0);
+});
+
+/* A device with no copy, on a line that brings the game but not the save (core #4784). */
+async function deviceWithoutCopy(page: Page) {
+  const blank = '/blank-for-storage';
+  await page.route(`**${blank}`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>blank</p>' }));
+  await page.goto(blank);
+  await page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const gone = indexedDB.deleteDatabase('ogm-saves-v2');
+        gone.onsuccess = () => done();
+        gone.onerror = () => fail(new Error('the copy stayed'));
+      }),
+  );
+  const line = { lost: true };
+  await page.route(
+    (url) => /\/saves(\/auto)?$/u.test(url.pathname),
+    (route) => (route.request().method() === 'GET' && line.lost ? route.abort('failed') : route.fallback()),
+  );
+  return line;
+}
+
+test('asks when the save does not come, and playing without it never replaces the stored one', async ({
+  page,
+  system,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const game = await startGame(page, system);
+  const saved = await game.saved();
+  const line = await deviceWithoutCopy(page);
+  const stack = page.locator('.notify-stack');
+  const notice = stack.getByText(UNFETCHED, { exact: true });
+  const without = stack.getByRole('button', { name: 'Play without it', exact: true });
+
+  await game.open();
+  await expect(notice).toBeVisible();
+  await expect(without).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('unfetched-save-notice.png') });
+  await nothingSaved(page, game);
+
+  line.lost = false;
+  const before = game.puts.length;
+  await without.click();
+  // What was played so far goes up at once, is refused, and stays on this device for the player to choose.
+  await expect(stack.getByText(/^Device and cloud saves differ/u)).toBeVisible({ timeout: 30_000 });
+  expect(game.puts.length).toBeGreaterThan(before);
+  expect(await game.version()).toBe(1);
+  expect((await game.read()).place).toBeCloseTo(saved, 3);
+});
+
+test('opens the stored save on Try again once the line is back', async ({ page, system }) => {
+  test.skip(test.info().project.name !== 'desktop', 'the line does not depend on the screen');
+  test.setTimeout(300_000);
+  const game = await startGame(page, system);
+  const saved = await game.saved();
+  const line = await deviceWithoutCopy(page);
+  await game.open();
+  await expect(page.locator('.notify-stack').getByText(UNFETCHED, { exact: true })).toBeVisible();
+  line.lost = false;
+  await game.choice('Try again').click();
+  await expect.poll(game.onScreen, { timeout: 90_000 }).toBeCloseTo(saved, 1);
 });

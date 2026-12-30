@@ -182,6 +182,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
       '/api/v1/games/g_cellar': GAMES[2],
       '/api/v1/games/g_cellar/branches/main/design': { rev: 1, buildId: 'b_1', doc: {} },
       '/api/v1/games/g_cellar/published': { buildId: 'b_1' },
+      '/api/v1/games/g_cellar/saves': { slots: [] },
       '/api/v1/games/g_cellar/scene-access': { allowed: true },
     },
     async arrive(page) {
