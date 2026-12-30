@@ -204,7 +204,7 @@ for (const viewport of [
           'aria-pressed',
           'true',
         );
-        await tap('Skip');
+        await tap(viewport.width > viewport.height ? 'Continue without choosing' : 'Skip');
         const message = page.getByRole('textbox', { name: 'Type or talk' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);
