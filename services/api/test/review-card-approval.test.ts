@@ -75,7 +75,7 @@ it.each(['owner', "owner's agent", 'administrator', "administrator's agent"])(
 );
 
 it('refuses a maker with Edit, their agent and a player, and releases nothing', async () => {
-  const { app, deps, mail, user, agent, role, calls, approve, approvePreview, send } = await setup();
+  const { app, deps, mail, user, agent, calls, approve, approvePreview, send } = await setup();
   addAllowedUser(deps.db, { email: 'pat@example.com', role: 'player', addedBy: 'test' });
   const player = { cookie: (await signIn(app, mail, 'pat@example.com')).session, origin: user.headers.origin };
 
