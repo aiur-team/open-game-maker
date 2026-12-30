@@ -47,30 +47,51 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
-type StepNeeds = { needs: string[]; outside?: true };
+type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
 
 /**
- * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists is left out: an
- * empty list means it needs nothing. `outside` says that it also waits for something that is not a step here, such as
- * one that is not filed yet or is filed in another repository. The reader may not be allowed to see that, so nothing
- * else about it is said, not even how many there are. The request's own issue, which also blocks a planner's step on
- * GitHub, is not a step.
+ * What each step waits for, as the plan that filed it says. `needs` holds the steps listed here; an empty list alone
+ * means it needs nothing. `unfiled` holds the titles of steps of the same plan that have no ticket yet. `outside` says
+ * that it also waits for a ticket that is not a step here, such as one in another repository. The reader may not be
+ * allowed to see that one, so nothing else about it is said, not even how many there are. A step is left out when its
+ * plan no longer lists it, or names a prerequisite that neither the plan nor a ticket knows. The request's own issue,
+ * which also blocks a planner's step on GitHub, is not a step.
  */
 function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds> {
   const { jobs, jobTickets } = schema;
+  const isStep = and(
+    inArray(jobTickets.issueNumber, issues),
+    sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`,
+  );
+  const plans = db.select({ id: jobTickets.jobId }).from(jobTickets).where(isStep);
   const rows = db
-    .select({ jobId: jobs.id, plan: jobs.plan, key: jobTickets.key, issue: jobTickets.issueNumber })
+    .select({
+      jobId: jobs.id,
+      plan: jobs.plan,
+      key: jobTickets.key,
+      issue: jobTickets.issueNumber,
+      listed: sql<number>`${isStep}`,
+    })
     .from(jobTickets)
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
-    .where(and(inArray(jobTickets.issueNumber, issues), sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`))
+    .where(inArray(jobTickets.jobId, plans))
     .all();
   const needs = new Map<number, StepNeeds>();
-  for (const { jobId, plan, key, issue } of rows) {
-    const step = JobPlan.safeParse(JSON.parse(plan)).data?.tickets.find((ticket) => ticket.key === key);
-    if (!step) continue;
-    const filed = step.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
-    const known = filed.filter((need) => need !== undefined);
-    needs.set(issue, { needs: known.map(String), ...(known.length < filed.length && { outside: true }) });
+  for (const { jobId, plan, key, issue } of rows.filter(({ listed }) => listed)) {
+    const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
+    const waits = steps
+      .find((step) => step.key === key)
+      ?.dependsOn.map((need) => ({
+        ticket: rows.find((row) => row.jobId === jobId && row.key === need),
+        step: steps.find((step) => step.key === need),
+      }));
+    if (!waits?.every(({ ticket, step }) => ticket || step)) continue;
+    const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
+    needs.set(issue, {
+      needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
+      ...(unfiled.length > 0 && { unfiled }),
+      ...(waits.some(({ ticket }) => ticket && !ticket.listed) && { outside: true }),
+    });
   }
   return needs;
 }
