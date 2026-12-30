@@ -32,6 +32,7 @@ export function GlassSegmented({
   appearance = 'default',
   spatialFocus,
   variant,
+  material,
   className,
 }: {
   label: string;
@@ -45,6 +46,8 @@ export function GlassSegmented({
   appearance?: 'default' | 'glossy' | 'icons' | 'touch-icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
+  /** The UX canvas's plain `.seg`: a 1 px edge in place of the glass rim. Dark theme only. */
+  material?: 'canvas';
   className?: string;
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
@@ -56,6 +59,7 @@ export function GlassSegmented({
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
         rim === 'glass' && 'ogm-segment-glass-rim',
+        material === 'canvas' && 'ogm-segment-canvas',
         className,
       ]
         .filter(Boolean)
@@ -97,6 +101,8 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   displayValue?: ReactNode;
   changed?: boolean;
   reset?: { label: string; onReset(): void };
+  /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
+  material?: 'canvas';
 };
 export function GlassSlider({
   value,
@@ -107,6 +113,7 @@ export function GlassSlider({
   displayValue,
   changed,
   reset,
+  material,
   ...props
 }: SliderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -130,7 +137,9 @@ export function GlassSlider({
       min={low}
       max={high}
       value={current}
-      className={['ogm-glass-slider', className].filter(Boolean).join(' ')}
+      className={['ogm-glass-slider', material === 'canvas' && 'ogm-slider-canvas', className]
+        .filter(Boolean)
+        .join(' ')}
       data-changed={changed || undefined}
       style={{ ...style, '--ogm-slider-fill': fill } as CSSProperties}
     />

@@ -97,3 +97,59 @@
   .ogm-glass-pane.ogm-user-list-canvas::before {
   content: none;
 }
+
+/* The canvas's plain `.seg`: the rule as its 1 px edge, and its sharp gloss on the chosen one. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas {
+  border-color: var(--ogm-ink-rule);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas::after {
+  content: none;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas
+  > button {
+  color: var(--ogm-ink-muted);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-segmented.ogm-segment-canvas
+  > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--gloss), var(--ogm-ink-ink);
+}
+
+/* The canvas's `.switch`: its strong card fill and sharp gloss. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-switch.ogm-switch-canvas {
+  --ogm-glass-gloss: var(--gloss);
+  --ogm-component-switch-fill: var(--card-fill-strong);
+}
+
+/* SettingsHierarchy's text-size track (`.ts .trk`): thinner than `.slider`, under a flat white knob whose middle runs
+   from one end of the track to the other. The input is half a knob wider than its track on each side for that, so its
+   neighbours need the board's 12 px gap; the track is painted inside it, with its two round ends. */
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-slider.ogm-slider-canvas {
+  --ogm-glass-gloss: linear-gradient(transparent, transparent);
+  --ogm-component-bar-radius: 0;
+  --ogm-component-slider-height: 24px;
+  --ogm-component-slider-track-height: 6px;
+  --ogm-component-slider-shadow: none;
+  --ogm-component-slider-track:
+    radial-gradient(circle at 100% 50%, var(--ogm-slider-accent, var(--ogm-role-go)) 2.5px, transparent 3.5px) 12px 0 /
+      3px 100% no-repeat,
+    radial-gradient(circle at 0 50%, var(--ogm-component-progress-track) 2.5px, transparent 3.5px) calc(100% - 12px) 0 /
+      3px 100% no-repeat,
+    linear-gradient(
+        to right,
+        var(--ogm-slider-accent, var(--ogm-role-go)) var(--ogm-slider-fill),
+        var(--ogm-component-progress-track) var(--ogm-slider-fill)
+      )
+      50% 0 / calc(100% - 30px) 100% no-repeat;
+  margin-inline: -12px;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-slider.ogm-slider-canvas:focus-visible {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
+}
