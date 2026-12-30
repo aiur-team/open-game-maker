@@ -9,6 +9,7 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
+import { ApiError } from '../../../lib/api/client';
 import { record } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
 import {
@@ -103,10 +104,28 @@ it("saves the scene's name, pool and every declared setting as shown, then shows
   fireEvent.click(button('Save'));
   expect(await screen.findByText('The list')).toBeVisible();
   const saved = { name: 'Bone hall', inPool: true, fields: { floors: [1, 9], chance: 20 } };
-  expect(sent()).toEqual([{ path, json: saved }]);
+  const seen = { name: 'Crypt hall', inPool: false, fields: { floors: [1, 9], chance: 60 } };
+  expect(sent()).toEqual([{ path, json: { ...saved, seen } }]);
   /* The game checks the scene again with what is saved now. */
   expect(sceneWork('game', 'hall').settings).toBeUndefined();
   expect(watcher.onHead).toHaveBeenCalled();
+});
+
+it('says that somebody else changed the same setting, and replaces theirs only with the next save', async () => {
+  await openSettings();
+  fireEvent.change(slider('How often'), { target: { value: '20' } });
+  hall = { ...hall, fields: { chance: 80 } };
+  api.mockImplementationOnce(async () => {
+    throw new ApiError(409, { error: 'scene_settings_changed' });
+  });
+  fireEvent.click(button('Save'));
+  const message = 'Not saved: someone else changed the same settings. Save again to replace theirs.';
+  await waitFor(() => expect(pushToast).toHaveBeenCalledWith(message));
+  expect(slider('How often')).toHaveValue('20');
+  fireEvent.click(button('Save'));
+  expect(await screen.findByText('The list')).toBeVisible();
+  const chances = sent().map(({ json }) => (json as { seen: { fields: { chance: number } } }).seen.fields.chance);
+  expect(chances).toEqual([60, 80]);
 });
 
 it('saves the unsaved drawing too, and stays open when that fails', async () => {

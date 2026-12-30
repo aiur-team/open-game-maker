@@ -4,7 +4,7 @@ import { gameSourcePrefix } from '@ogm/contracts';
 
 import type { GameRepository, GitHubRequest } from '../types.js';
 import { readGameFolder } from './game-folder.js';
-import { isAssetChoice } from './metadata-folder.js';
+import { isSavedBesideDesign } from './metadata-folder.js';
 import type { StoredCommit } from './stored-commit.js';
 
 /** Whether `main` still has the game as it was built from `source`, or already has exactly this fold of it. */
@@ -23,7 +23,7 @@ export async function gameOnMain(
   const own = ({ entries }: typeof built & object) =>
     new Map(
       entries
-        .filter(({ path }) => !source.keeps?.(path) && !isAssetChoice(path))
+        .filter(({ path }) => !source.keeps?.(path) && !isSavedBesideDesign(path))
         .map(({ path, mode, sha }) => [path, `${mode} ${sha}`]),
     );
   const [expected, found] = [own(built!), own(current!)];

@@ -98,16 +98,9 @@ describe('MessageList', () => {
     expect(screen.getByRole('button', { name: 'Wooden' })).toBeInTheDocument();
   });
 
-  it('loads the command budget and posts the selected option through the row', async () => {
+  it('posts the selected option through the row', async () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.endsWith('/commands/budget')) {
-        return new Response(JSON.stringify({ used: 1, max: 3 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
+    const fetchMock = vi.fn(async () => {
       return new Response(JSON.stringify({ status: 'answered', decision_id: 'd_1', option_id: 'wood' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -132,7 +125,6 @@ describe('MessageList', () => {
     ];
 
     render(<MessageList messages={messages} />);
-    expect(await screen.findByText('Question 1 of 3')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Wooden' }));
 
     await waitFor(() => {

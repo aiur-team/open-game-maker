@@ -6,12 +6,8 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { forkGitShaFor } from '../branches/fork-sha.js';
 import { insertPlan } from '../branches/merge.js';
-import { prepareOfferMergePlan } from '../branches/offer-merge.js';
-import { UnsafeOfferDelta } from '../branches/offer-delta.js';
 import { NameTaken, createBranch, getBranch } from '../branches/service.js';
-import { getDesignRuntime } from '../design/routes.js';
-import { buildAtRevision } from '../design/snapshot.js';
-import { readChain, stableId } from '../design/store.js';
+import { stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.js';
 import { sanitizeForRepo } from '../releases/changelog-policy.js';
 import type { ReleaseRuntime } from '../releases/service.js';
@@ -20,6 +16,8 @@ import { canPlayGame, publishedFork } from './fork-tree.js';
 import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
+import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
+import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
@@ -37,6 +35,7 @@ export type ForkOffer = {
   baseVersion: string | null;
   features: Array<{ text: string; version: string }>;
   estimateSummary: string | null;
+  leftOut: LeftOut;
 };
 
 const BRANCH_NAME_MAX = 60;
@@ -162,6 +161,7 @@ function offerViews(deps: AppDeps, rows: OfferRow[], actor: Actor): ForkOffer[] 
       from: { id: source.id, title: source.title },
       creatorName: names.get(row.sourceGameId) ?? 'Player',
       status: row.status,
+      leftOut: parseLeftOut(row.leftOut),
       ...offerFacts(deps, row, source, actor, cache),
     };
   });
@@ -181,17 +181,6 @@ async function requireOfferRights(
   if (rights.length) throw new ForkError('rights', 422, { rights });
 }
 
-function sourceBuildForOffer(deps: AppDeps, gameId: string, buildId: string) {
-  const build = deps.db
-    .select()
-    .from(schema.builds)
-    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, gameId)))
-    .get();
-  if (!build || build.artifact !== 'present' || build.status !== 'tested' || !/^[0-9a-f]{40}$/u.test(build.gitSha))
-    throw new ForkError('offer_build_missing', 409);
-  return build;
-}
-
 /** A fork's owner or an administrator offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
 export async function offerChange(
   deps: AppDeps,
@@ -206,13 +195,17 @@ export async function offerChange(
   const fromRev = input.fromRev ?? 1;
   const toRev = input.toRev ?? branch.headRev;
   if (fromRev < 1 || toRev < fromRev || toRev > branch.headRev) throw new ForkError('no_change', 422);
-  const chain = readChain(deps.sqlite, branch.id);
-  const sourceId = buildAtRevision(chain, toRev);
-  const baseId = buildAtRevision(chain, fromRev - 1);
-  if (!sourceId) throw new ForkError('offer_build_missing', 409);
-  const sourceBuild = sourceBuildForOffer(deps, copy.id, sourceId);
-  const baseBuild = baseId ? sourceBuildForOffer(deps, copy.id, baseId) : null;
+  const { sourceBuild, baseBuild } = offerBuilds(deps, copy.id, branch.id, fromRev, toRev);
   await requireOfferRights(deps, runtime, sourceBuild.id, original);
+  await planOffer(deps, original, {
+    sourceGameId: copy.id,
+    sourceBranchId: branch.id,
+    fromRev,
+    toRev,
+    sourceBuildId: sourceBuild.id,
+    sourceBaseBuildId: baseBuild?.id ?? null,
+  });
+  const assetsChanged = await changedAssetChoices(deps.db, runtime, copy);
 
   const row = deps.sqlite
     .transaction(() => {
@@ -252,7 +245,11 @@ export async function offerChange(
           ),
         )
         .get();
-      if (existing) return existing;
+      const leftOut = leftOutOf(deps.db, copy, assetsChanged, fromRev > 1 || (branch.forkPoint?.parentRev ?? 0) > 0);
+      if (existing) {
+        deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
+        return { ...existing, leftOut };
+      }
       const now = runtime.now();
       const row: OfferRow = {
         id: stableId('offer', now),
@@ -272,6 +269,7 @@ export async function offerChange(
         mergePlanId: null,
         createdAt: now.toISOString(),
         decidedAt: null,
+        leftOut,
       };
       deps.db.insert(schema.forkOffers).values(row).run();
       return row;
@@ -362,22 +360,14 @@ export async function takeOffer(
   recheckOffer(deps, game, offer, input.actor);
   const main = getBranch(deps.sqlite, game.id, 'main');
   const forkGitSha = await forkGitShaFor(deps, game, main);
-  let prepared: MergePlan;
-  try {
-    prepared = await prepareOfferMergePlan(deps.sqlite, getDesignRuntime(deps).source, {
-      gameId: game.id,
-      targetBranchId: main.id,
-      sourceGameId: offer.sourceGameId,
-      sourceBranchId: offer.sourceBranchId,
-      fromRev: offer.fromRev,
-      toRev: offer.toRev,
-      sourceBuildId: sourceBuild.id,
-      sourceBaseBuildId: baseBuild?.id ?? null,
-    });
-  } catch (error) {
-    if (error instanceof UnsafeOfferDelta) throw new ForkError('offer_merge_unavailable', 409);
-    throw error;
-  }
+  const prepared = await planOffer(deps, game, {
+    sourceGameId: offer.sourceGameId,
+    sourceBranchId: offer.sourceBranchId,
+    fromRev: offer.fromRev,
+    toRev: offer.toRev,
+    sourceBuildId: sourceBuild.id,
+    sourceBaseBuildId: baseBuild?.id ?? null,
+  });
   const { plan, decided } = deps.sqlite
     .transaction(() => {
       recheckOffer(deps, game, offer, input.actor);

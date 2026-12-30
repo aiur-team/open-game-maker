@@ -8,12 +8,14 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
+import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
+const VersionRef = z.string().regex(/^branch\/[A-Za-z0-9_-]{1,64}$/u);
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
 const Slug = z
   .string()
@@ -91,6 +93,34 @@ export const CommitOp = z.discriminatedUnion('kind', [
       at: Sha.optional(),
     })
     .strict(),
+  // Writes and deletes scenes, their settings, presets and fights as the editor holds them now.
+  z
+    .object({
+      kind: z.literal('save_editor_files'),
+      gameId: Identifier,
+      files: z.array(EditorSaveFile),
+      removed: z.array(EditorSavePath),
+      // Nobody but the game's makers has this yet: refused while everyone can read the repository.
+      unreleased: z.literal(true).optional(),
+    })
+    .strict(),
+  // Makes a version's branch hold this design. The branch is made with the first design that differs from `from`.
+  z
+    .object({
+      kind: z.literal('save_version'),
+      gameId: Identifier,
+      branch: VersionRef,
+      // The commit the version's build is from. One that the branch lacks is merged into it.
+      from: Sha,
+      // The commit this service last put there. Anything else on the branch came from outside and stays.
+      head: Sha.optional(),
+      design: z.string(),
+      // Like in `save_editor_files`.
+      unreleased: z.literal(true).optional(),
+      // Where the versions stand whose changes went into this one.
+      merged: z.array(Sha).max(50).optional(),
+    })
+    .strict(),
   /*
    * Adds library lock entries, and their CREDITS.md lines, for catalogue assets the editor picker set (#2341). The
    * service refuses any id the game's allowlist does not hold and any entry whose rights are not clean.
@@ -135,6 +165,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
           })
           .strict(),
       ),
+      // Where the versions stand whose changes are in it, so that git knows them as merged.
+      merged: z.array(Sha).max(50).optional(),
       // The executor-approved promotion path: only a promotion may also write `packages/`.
       promotion: z.boolean().optional(),
     })
@@ -224,10 +256,20 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ owner: z.string().min(1), name: z.string().min(1) })
         .strict()
         .optional(),
+      // What the original of a copy had saved in its editor at the copied commit, named like in `save_editor_files`.
+      saves: z.array(EditorSaveFile).optional(),
     })
     .strict(),
+  // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
-  z.object({ ok: z.literal(false), verdict: BoundaryVerdict, moved: MainMovedSchema.optional() }).strict(),
+  z
+    .object({
+      ok: z.literal(false),
+      verdict: BoundaryVerdict,
+      moved: MainMovedSchema.optional(),
+      outside: z.literal(true).optional(),
+    })
+    .strict(),
 ]);
 
 export type CommitResult = z.infer<typeof CommitResult>;

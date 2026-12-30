@@ -63,6 +63,7 @@ export * from './media-meta.js';
 export * from './decision-inventory.js';
 export * from './image-slots.js';
 export * from './scene.js';
+export * from './editor-saves.js';
 export type { SceneVerdict } from './game-runtime.js';
 export * from './game-headers.js';
 export * from './editor-library.js';
