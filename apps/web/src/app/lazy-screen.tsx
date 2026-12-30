@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ComponentType, type FunctionComponent, type ReactNode } from 'react';
 
-import { LoadingLine } from '../components/LoadingLine';
+import { ScreenLoading } from '../components/LoadingLine';
 import { reloadForMissingScript } from './app-version';
 
 type PropsOf<Screen> = Screen extends (props: infer Props) => ReactNode
@@ -21,7 +21,7 @@ export type LazyScreen<Props> = FunctionComponent<Props> & { load(): Promise<voi
 export function lazyScreen<Module, Name extends keyof Module>(
   load: () => Promise<Module>,
   name: Name,
-  loading: ReactNode = <LoadingLine />,
+  loading: ReactNode = <ScreenLoading />,
   reload: () => Promise<boolean> = reloadForMissingScript,
 ): LazyScreen<PropsOf<Module[Name]>> {
   type Props = PropsOf<Module[Name]> & object;

@@ -27,7 +27,7 @@ async function openList(page: Page) {
 
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
 }
 
 test('a screen shows the loading line until its script is there', async ({ page }) => {
@@ -39,8 +39,13 @@ test('a screen shows the loading line until its script is there', async ({ page 
   });
   await openList(page);
   await openSettings(page);
-  await expect(page.getByText('Loading…', { exact: true })).toBeVisible();
+  // It fades in after a moment, and a line that is still transparent also counts as visible.
+  await expect(page.locator('.game-loading-line')).toHaveCSS('opacity', '1');
+  // In the middle of the screen, also where the page has no height yet.
+  const line = (await page.locator('.game-loading-line').boundingBox())!;
+  expect(line.y + line.height / 2).toBeCloseTo(page.viewportSize()!.height / 2, 0);
   await expect(page).toHaveURL(/\/settings$/);
+  await page.screenshot({ path: test.info().outputPath('loading.png') });
   arrive();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
