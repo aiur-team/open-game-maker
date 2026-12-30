@@ -345,12 +345,12 @@
 .glass-asset-browser .asset-browser-album {
   min-width: 0;
   padding: 8px 6px 6px;
-  overflow: hidden;
   border-radius: 18px;
   background: var(--card-fill, var(--ogm-component-card-fill-fallback));
   box-shadow: none;
 }
 .glass-asset-browser .asset-browser-album::before {
+  inset: calc(-1 * var(--ogm-component-rim-width));
   background: var(--ogm-component-rim);
 }
 .asset-browser-album-head {
