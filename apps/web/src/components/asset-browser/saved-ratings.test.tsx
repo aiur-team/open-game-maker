@@ -141,7 +141,7 @@ it.each(ways)('shows what the game has now, not what an earlier sheet saved, %s'
 it.each(ways)('keeps the note on an asset that gets its thumbs-down again, %s', slow, async (_, onAttach) => {
   game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
   open(onAttach);
-  await press('Select Knight 1');
+  await press('Select Knight 1, thumbs down, has a note');
   await press('Select Knight 2');
   fireEvent.click(bar('Thumbs down on the selection'));
   fireEvent.click(bar('Apply to the selection'));
@@ -272,8 +272,8 @@ it('leaves out the note that the app once gave every thumbs-down', slow, async (
   const onAttach = vi.fn<(items: readonly AssetBrowserItem[]) => void>();
   open(onAttach);
   expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down' })).toBeVisible();
-  await press('Select Knight 1');
-  await press('Select Knight 2');
+  await press('Select Knight 1, thumbs down');
+  await press('Select Knight 2, thumbs down, has a note');
   fireEvent.click(bar('Thumbs up on the selection'));
   fireEvent.click(bar('Apply to the selection'));
   await press('Send 2 reviews to the agent');
@@ -314,7 +314,7 @@ it('attaches more assets only once the reviews on their way have arrived', slow,
 it('still removes a thumb after an asset without one joined the selection', slow, async () => {
   game.set('knight-1', { vote: 'want' });
   open(() => {});
-  await press('Select Knight 1');
+  await press('Select Knight 1, thumbs up');
   fireEvent.click(bar('Thumbs up on the selection'));
   await press('Select Knight 2');
   fireEvent.click(bar('Apply to the selection'));
@@ -326,7 +326,7 @@ it('removes a thumb for good when its asset joins a selection whose thumb is rem
   game.set('knight-1', liked).set('knight-2', liked);
   open(() => {});
   await review('Knight 1', 'up');
-  await press('Select Knight 2');
+  await press('Select Knight 2, thumbs up');
   fireEvent.click(bar('Thumbs up on the selection'));
   await press('Select Knight 1');
   fireEvent.click(bar('Apply to the selection'));
@@ -405,8 +405,8 @@ describe.each(ways)('%s', (_, onAttach) => {
     onSave = async ({ ids }) =>
       ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
     open(onAttach);
-    await press('Select Knight 1');
-    await press('Select Knight 2');
+    await press('Select Knight 1, thumbs down, has a note');
+    await press('Select Knight 2, thumbs up');
     fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
     fireEvent.click(bar('Apply to the selection'));
     await sendIfItWaits(onAttach);
@@ -435,8 +435,8 @@ it('lists a note only for as long as the game has it', slow, async () => {
 it('takes the thumb of a whole selection back, on the second tap that follows', slow, async () => {
   game.set('knight-1', { vote: 'want' }).set('knight-2', { vote: 'want' });
   open();
-  await press('Select Knight 1');
-  await press('Select Knight 2');
+  await press('Select Knight 1, thumbs up');
+  await press('Select Knight 2, thumbs up');
   const thumb = (way: 'up' | 'down') => selectionBar().getByRole('button', { name: `Thumbs ${way} on the selection` });
   const lit = () => (['up', 'down'] as const).filter((way) => thumb(way).getAttribute('aria-pressed') === 'true');
   const after = (way: 'up' | 'down') => (fireEvent.click(thumb(way)), lit());

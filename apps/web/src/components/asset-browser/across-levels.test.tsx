@@ -331,11 +331,11 @@ it('keeps exactly what a failed batch left unsent, and sends only that the next 
   await press('Apply to the selection');
   expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
   await count(140);
-  await state('Select all of Many', 'mixed');
+  await state('Select all of Many, thumbs down', 'mixed');
   await press('Many, 240 assets');
   await press('Load more');
   await press('Load more');
-  await state('Select Villager 100', 'false');
+  await state('Select Villager 100, thumbs down', 'false');
   await state('Select Villager 101', 'true');
 
   await press('Apply to the selection');

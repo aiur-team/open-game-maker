@@ -8,6 +8,11 @@ const trail = [
   { id: pack, label: 'SIDEKICK Goblin Fighters' },
   { id: 'characters', label: 'Characters' },
 ];
+const music = [
+  { id: 'audio', label: 'Audio' },
+  { id: 'music', label: 'Music' },
+  { id: 'chip', label: 'Chiptune' },
+];
 const longCategory = 'Goblin equipment, character models and other detailed supplies for the whole party';
 const longCurrent = 'Goblin Equipment, Character Models And Other Detailed Supplies For The Whole Party';
 const longTrail = [...trail.slice(0, 3), { id: 'long-characters', label: longCategory }];
@@ -34,9 +39,11 @@ async function installCatalogue(page: Page) {
           ? [{ id: 'long-category', label: 'SIDEKICK Goblin Fighters' }]
           : path[0] === 'long-shallow-category'
             ? [{ id: 'long-shallow-category', label: longCategory }]
-            : path.includes('long-characters')
-              ? longTrail
-              : trail;
+            : path[0] === 'audio'
+              ? music
+              : path.includes('long-characters')
+                ? longTrail
+                : trail;
     return route.fulfill({
       json: {
         trail: labels.slice(0, path.length),
@@ -56,8 +63,9 @@ async function expectBreadcrumbsInView(nav: Locator, labels: string[]) {
   for (const name of labels) {
     const box = await nav.getByRole('button', { name, exact: true }).boundingBox();
     expect(box).not.toBeNull();
-    /* As on the board, a deep trail may scroll by its end margin: that takes the first crumb's padding, not its icon. */
-    const padding = name === labels[0] && labels.length > 2 ? 8 : 0;
+    /* As on the board, a trail may scroll by its end margin, which takes the first crumb's padding, and a deep one by
+       that crumb as well, before a name is shortened. */
+    const padding = name === labels[0] && labels.length > 2 ? (labels.length > 3 ? 42 : 8) : 0;
     expect(box!.x + padding).toBeGreaterThanOrEqual(bounds!.x);
     expect(box!.x + box!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 0.5);
     expect(box!.x + padding).toBeGreaterThanOrEqual(previousEnd);
@@ -107,6 +115,16 @@ async function expectLongShallowBreadcrumbIsKeyboardScrollable(page: Page, nav: 
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => nav.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await expectArrowKeysAtBoundaries(page);
+}
+
+/* Name by name what the board of New Game's music step draws whole on a phone. */
+async function expectMusicNamesWhole(page: Page, nav: Locator) {
+  await page.goto('/all/catalogue?browse=audio&browse=music&browse=chip');
+  for (const name of ['Music', 'Chiptune']) {
+    const label = nav.getByRole('button', { name, exact: true }).locator('span').last();
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
 }
 
 for (const width of [320, 390]) {
@@ -184,6 +202,7 @@ for (const width of [320, 390]) {
     await expectArrowKeysAtBoundaries(page);
 
     if (width === 390) {
+      await expectMusicNamesWhole(page, nav);
       await page.goto('/all/catalogue?browse=medium-category');
       const label = page.getByRole('button', { name: 'A Medium Category', exact: true }).locator('span').last();
       await expect(label).toBeVisible();

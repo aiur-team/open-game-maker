@@ -1,10 +1,4 @@
-/* A checkbox is blue only once it is checked; before that, its ring keeps the colour of the thumb. */
-.asset-browser-check[data-vote='want'] {
-  --asset-browser-check-ring: var(--ogm-role-go);
-}
-.asset-browser-check[data-vote='avoid'] {
-  --asset-browser-check-ring: var(--ogm-role-danger);
-}
+/* A checkbox is blue once it is checked; before that, it keeps the thumb that was given. */
 .glass-asset-browser .asset-browser-check[aria-checked='true'] {
   color: var(--ogm-ink-dark);
   background: var(--ogm-role-working);
