@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@aiur/conversation": "file:vendor/aiur-conversation",
+    "@aiur/ticket-details": "file:vendor/aiur-ticket-details",
     "@better-auth/passkey": "1.7.15",
     "@colyseus/sdk": "0.18.9",
     "@gm/host": "workspace:*",

@@ -43,7 +43,7 @@ export function useJobTicketViews(
   const layout = useTicketReviewLayout(task ? tab : 'chat', setTab);
   const data = useTicketConversationData(task, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId);
-  const detail = shownTaskDetail(task, useTaskDetail(read), data.chat && data.history);
+  const detail = shownTaskDetail(task, useTaskDetail(read));
   const picture = useTaskPicture(task, creatorId, {
     read,
     detail,

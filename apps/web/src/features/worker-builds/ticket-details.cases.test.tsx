@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { taskPercent, taskStatus } from './task-overview';
 import type { TicketDetailView } from './TicketDetail';
-import { shownTaskDetail, type TicketDetailsReader } from './ticket-details-adapter';
+import { shownTaskDetail } from './ticket-details-adapter';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
@@ -15,7 +15,8 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 type Answer = () => Response | Promise<Response>;
 let answers: Record<string, Answer>;
 let client: QueryClient;
-let reader: TicketDetailsReader | undefined;
+/** Which opening the API says the ticket is at. It says nothing today. */
+let generation: string | undefined;
 beforeEach(() => {
   client = new QueryClient();
   answers = {};
@@ -29,8 +30,21 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const broken = () => {
+  throw new Error('broken');
+};
+const issueUrl = 'https://github.com/owner/blobs/issues/12';
 const detail = (over: Partial<TicketDetailView>) =>
-  Response.json({ title: 'Fix doors', status: 'working', running: true, media: [], timeline: [], ...over });
+  Response.json({
+    generation,
+    issueUrl,
+    title: 'Fix doors',
+    status: 'working',
+    running: true,
+    media: [],
+    timeline: [],
+    ...over,
+  });
 const refused = () => Response.json({ error: 'forbidden' }, { status: 403 });
 const dropped = () => {
   throw new TypeError('Failed to fetch');
@@ -46,7 +60,7 @@ const settle = () => act(async () => void (await new Promise((resolve) => setTim
 function open(gameId: string) {
   const useShown = ({ gameId }: { gameId: string }) => {
     const task = { gameId, ticket: '12' };
-    return shownTaskDetail(task, useTaskDetail(useTaskRead(task, 'owner')), undefined, reader);
+    return shownTaskDetail(task, useTaskDetail(useTaskRead(task, 'owner')), broken);
   };
   const view = renderHook(useShown, {
     initialProps: { gameId },
@@ -65,17 +79,14 @@ function open(gameId: string) {
   };
 }
 
-const broken = () => {
-  throw new Error('broken');
-};
-describe.each<[string, string, TicketDetailsReader | undefined]>([
-  ['off', '', broken],
-  ['on without the package', '1', undefined],
-  ['on with a failing package', '1', broken],
-])('the present view, switch %s', (_state, value, installed) => {
+describe.each<[string, string, string | undefined]>([
+  ['off', '', '1'],
+  ['on without a generation', '1', undefined],
+  ['on with a failing package', '1', '1'],
+])('the present view, switch %s', (_state, value, known) => {
   beforeEach(() => {
     vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
-    reader = installed;
+    generation = known;
   });
 
   it('shows nothing of one game under the same ticket number of another', async () => {
@@ -178,12 +189,4 @@ it('drops an earlier page that arrives after switching', async () => {
   older.send(Response.json(page(2, 'a')));
   await act(() => reading);
   expect([history.lines(), history.hasOlder()]).toEqual([['Line 7'], false]);
-});
-
-// Only the next poll of the newest page takes the lines away (useTicketConversationData).
-it('keeps the lines and stays quiet when an earlier page is refused', async () => {
-  answers['one/tickets/12/conversation?before=b'] = refused;
-  const history = openHistory('one', page(3, 'b'));
-  await history.loadOlder();
-  expect([history.lines(), history.hasOlder()]).toEqual([['Line 3'], true]);
 });

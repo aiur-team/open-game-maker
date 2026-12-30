@@ -79,7 +79,7 @@ export function useTaskDetail(read: TaskRead) {
     refetchInterval: ({ state }) => (state.data?.mediaPending ? 5_000 : 30_000),
   });
   const { data, error, refused } = useAnswer(detail, read);
-  return { data, failed: error !== null, refused, retry: () => void detail.refetch() };
+  return { data, failed: error !== null, refused, readAt: detail.dataUpdatedAt, retry: () => void detail.refetch() };
 }
 
 type TaskStills = { stills: { id: string; at: string; lane: string; blobId: string }[]; pending: number };

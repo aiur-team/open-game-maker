@@ -52,7 +52,7 @@ export function TicketConversationBody({
   const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
   const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId, showArtifacts);
-  const detail = shownTaskDetail(task, useTaskDetail(read), data.chat && data.history);
+  const detail = shownTaskDetail(task, useTaskDetail(read));
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);
   const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
   const count = useRequestsElsewhere(ticket, creatorId);
