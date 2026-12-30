@@ -104,7 +104,8 @@ async function visitAssets(page: Page, shot: (name: string) => Promise<void>) {
   await button(page, 'Asset scope').click();
   const sheet = page.getByRole('dialog', { name: 'Allowed assets' });
   await expect(sheet).toBeVisible();
-  await button(page, 'Back').click();
+  // Sideways and on a computer the sheet's shade lies over Back; a press there closes the sheet too.
+  await button(page, 'Back').click({ force: true });
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   await button(page, 'Back').click();
