@@ -14,7 +14,7 @@ import { TicketModel } from '../energy/TicketModel';
 import { useTaskImages } from '../game-menu/useTaskImages';
 import { buildStatus } from './ActivityBuildOrder';
 import type { ConversationTarget } from './review-conversation-target';
-import { taskFacts, taskNeighbours, taskPercent, taskStatus } from './task-overview';
+import { isFinished, taskFacts, taskNeighbours, taskPercent, taskStatus } from './task-overview';
 import type { TicketDetailView } from './TicketDetail';
 import { useReviewLayout } from './TicketReviewLayout';
 import { TicketScenes } from './TicketScenes';
@@ -56,7 +56,7 @@ export function TaskDetails({
   const workers = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
   const worker = workers.activity.find((entry) => entry.worker.ticket === ticket)?.worker;
   const { data, failed, retry } = detail;
-  const { waitsOn, unblocks } = taskNeighbours(order, item, data && data.status === 'done');
+  const { waitsOn, unblocks } = taskNeighbours(order, item, data && isFinished(data));
   const reads = workers.error ? 'failed' : workers.loading ? 'loading' : undefined;
   const facts = {
     detail: data,
@@ -99,7 +99,7 @@ export function TaskDetails({
 }
 
 const contextFacts = (detail: TicketDetailView, facts: string[]) =>
-  detail.status !== 'done' && detail.pr?.ci === 'failed' ? [...facts, 'Checks failed'] : facts;
+  !isFinished(detail) && detail.pr?.ci === 'failed' ? [...facts, 'Checks failed'] : facts;
 
 /** What the agent is doing now, else how its last run ended. */
 function latest({ running, activity, summary, timeline }: TicketDetailView) {
