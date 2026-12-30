@@ -7,6 +7,8 @@ describe('formatUnits', () => {
     expect(formatUnits(1_500_000, 'coin')).toBe('1.5 coins');
     expect(formatUnits(1_000_000, 'coin')).toBe('1 coin');
     expect(formatUnits(2_345, 'coin')).toBe('0.0023 coins');
+    expect(formatUnits(9_200_000, 'energy')).toBe('9.2 energy');
+    expect(formatUnits(0, 'energy')).toBe('0 energy');
   });
 
   it('uses the configured micro-dollar conversion rate', () => {

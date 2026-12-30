@@ -3,7 +3,6 @@
   flex-direction: column;
   gap: 14px;
 }
-
 .admin-import-daemon {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
@@ -27,6 +26,11 @@
 
 .admin-import-submit {
   margin-top: 4px;
+}
+
+/* The board's link pill: full ink. */
+.admin-import-result ~ .ogm-glass-button.ogm-tone-ghost {
+  color: var(--ogm-ink-ink);
 }
 
 .admin-import-error {
