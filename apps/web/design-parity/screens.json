@@ -10009,7 +10009,7 @@
         },
         "thing": {
           "design": ".ent",
-          "live": ".ev-canvas .ent"
+          "live": ".ev-canvas .ent:not(:has(.msg))"
         },
         "move": {
           "design": ".hdl[aria-label='Move']",
@@ -10112,7 +10112,7 @@
         },
         "thing": {
           "design": ".ent",
-          "live": ".ev-canvas .ent"
+          "live": ".ev-canvas .ent:not(:has(.msg))"
         },
         "facing": {
           "design": ".ctl:has([aria-label='Facing'])",
