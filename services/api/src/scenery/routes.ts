@@ -14,7 +14,7 @@ import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { listEditorPreviews } from '../previews/store.js';
-import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
+import { atStoredCommit, atVersion, noSuchCommit } from '../releases/repository-commit.js';
 import { readGameLock, readSceneryFile, readScenerySource, requireLockedOriginal } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
@@ -78,13 +78,8 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     if (selected !== 'main' && !branch) throw new HttpError(404, 'scenery_source_unavailable');
     try {
       return await read(branch?.name === 'main' ? undefined : branch?.gitRef).catch((error: unknown) => {
-        if (!branch || !noSuchCommit(error)) throw error;
-        /* The checkout of a shared repository may lack the commits of a version. */
-        const started = (failure: unknown) => {
-          if (!branch.forkGitSha || !noSuchCommit(failure)) throw failure;
-          return atStoredCommit(c.get('deps'), target.game, branch.forkGitSha, read);
-        };
-        return branch.gitSha ? read(branch.gitSha).catch(started) : started(error);
+        if (branch && noSuchCommit(error)) return atVersion(c.get('deps'), target.game, branch, read);
+        throw error;
       });
     } catch {
       throw new HttpError(404, 'scenery_source_unavailable');

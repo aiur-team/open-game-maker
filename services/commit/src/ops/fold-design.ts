@@ -96,17 +96,13 @@ export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: Op
         repo: repository.name,
         commit_sha: base,
       });
+      const parents = [base, ...(await mergedCommits(github.request, repository, base, op.merged))];
       const tree = await createTreeFromFiles(github.request, repository, files, parent.data.tree.sha);
-      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, [
-        base,
-        ...(await mergedCommits(github.request, repository, base, op.merged)),
-      ]);
+      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, parents);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         ...repository,
         repo: repository.name,
-        ref: 'heads/main',
-        sha,
-        force: false,
+        ...{ ref: 'heads/main', sha, force: false },
       });
       return { ok: true, sha };
     } catch (error) {

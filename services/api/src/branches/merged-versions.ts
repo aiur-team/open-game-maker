@@ -1,8 +1,8 @@
 import type { Sqlite } from '@ogm/db';
 
-/** Where the versions stand in git whose changes a branch took in after one revision and up to another. */
-export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev: number, toRev: number): string[] {
-  return sqlite
+/** What a commit says of the versions a branch took in after one revision and up to another: where they stand in git. */
+export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, toRev: number): { merged?: string[] } {
+  const merged = sqlite
     .prepare<[string, number, number], string>(
       `SELECT DISTINCT source.git_sha
        FROM merge_plans plan
@@ -13,4 +13,5 @@ export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev: numbe
     )
     .pluck()
     .all(branchId, afterRev, toRev);
+  return merged.length ? { merged } : {};
 }

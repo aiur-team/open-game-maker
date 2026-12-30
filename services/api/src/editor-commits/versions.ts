@@ -41,12 +41,11 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
     const from = sourceCommit(deps, version);
     if (!from) return 'the commit it started from is not known';
     const { rev, doc } = await snapshotAt(sqlite, source, version.id);
-    const merged = mergedVersions(sqlite, version.id, version.gitRev, rev);
     const result = await commit.execute({
       kind: 'save_version',
       ...{ gameId: version.gameId, branch: version.gitRef, from, design: JSON.stringify(doc) },
       ...(version.gitSha ? { head: version.gitSha } : {}),
-      ...(merged.length ? { merged } : {}),
+      ...mergedVersions(sqlite, version.id, version.gitRev, rev),
     });
     if (result.ok) {
       update(version.id, { gitSha: result.sha, gitRev: rev, changedOutsideAt: null, gitToldAt: null });

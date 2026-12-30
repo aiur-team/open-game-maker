@@ -14,10 +14,14 @@ type SaveVersion = ExtractCommitOp<'save_version'>;
 
 const MESSAGE = 'design: save a version';
 
-const outside = (): CommitResult => ({
-  ...refused('denylist', 'somebody else pushed to the branch of this version'),
+const outside: CommitResult = {
+  ok: false,
   outside: true,
-});
+  verdict: {
+    allowed: false,
+    reasons: [{ code: 'denylist', detail: 'somebody else pushed to the branch of this version' }],
+  },
+};
 
 const statusOf = (error: unknown) => (error instanceof GitHubRequestError ? error.status : undefined);
 
@@ -57,7 +61,7 @@ export async function saveVersion(op: SaveVersion, context: OperationContext): P
   for (let attempt = 0; attempt < 3; attempt++) {
     const tip = await tipOf(request, repository, op.branch);
     const base = await baseAt(tip);
-    if (base === undefined) return outside();
+    if (base === undefined) return outside;
     const [newer] = await mergedCommits(request, repository, base, [from]);
     const parents = [base, ...(await mergedCommits(request, repository, base, [from, ...(op.merged ?? [])]))];
     const source = newer ?? base;

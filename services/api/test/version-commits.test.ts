@@ -19,7 +19,7 @@ function studio() {
   deps.db.update(schema.games).set({ githubOwner: 'instance', githubRepo: 'games' }).run();
   deps.db.update(schema.branches).set({ latestBuildId: ids.build }).run();
   let count = 0;
-  const execute = vi.fn(async (_op: CommitOp): Promise<CommitResult> => ({ ok: true, sha: commitAt(++count) }));
+  const execute = vi.fn<(op: CommitOp) => Promise<CommitResult>>(async () => ({ ok: true, sha: commitAt(++count) }));
   const tell = vi.fn<(text: string) => Promise<boolean>>(async () => true);
   let clock = Date.parse(now);
   const tick = versionCommitter(deps, { commit: { execute }, now: () => clock, tell, source });
