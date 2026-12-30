@@ -184,6 +184,19 @@ it('keeps the values of now under a name, for this list only', async () => {
   expect(names()).not.toContain('Calm');
 });
 
+it('ends the list while there is none, and goes above the settings with the first', async () => {
+  open({ presets: [], globals: { 'hero.hearts': 7 } });
+  const isAbove = (name: string) =>
+    (screen.getByRole('button', { name }).compareDocumentPosition(screen.getByRole('slider', { name: 'Hearts' })) &
+      Node.DOCUMENT_POSITION_FOLLOWING) >
+    0;
+  expect(isAbove(KEEP)).toBe(false);
+  await keepAs('Calm');
+  expect(names()).toEqual(['Calm', KEEP, CHANGE]);
+  expect(isAbove(KEEP)).toBe(true);
+  expect(screen.getByRole('button', { name: KEEP })).toHaveFocus();
+});
+
 it('gives a saved one new values under its own name, and offers that name after it was used', async () => {
   saved = [stored('p1', 'Calm', { 'hero.hearts': 9 }), stored('p2', 'Calm', { 'hero.hearts': 1 }, 'arena/heroes')];
   const { show } = open();
