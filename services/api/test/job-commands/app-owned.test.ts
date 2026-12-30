@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { AgentOutboxLine } from '@ogm/contracts';
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { registerWorkspace } from '../../src/build-chat/outbox-relay.js';
@@ -41,7 +43,7 @@ async function asked(appOwns: boolean | undefined, payload: Record<string, unkno
   const { app, deps } = await makeChatApp(jobTable(chatJob({ kind: 'new_game', aiur: null })));
   deps.config.aiurEnabled = false;
   /* The game's list reads its jobs from the jobs table. */
-  insertJob(deps, { id: JOB_ID, gameId: GAME_ID, creatorId: users.owner.userId });
+  insertJob(deps, { id: JOB_ID, gameId: GAME_ID, creatorId: users.owner.userId, aiurIssueNumber: 12 });
   const workspace = mkdtempSync(join(tmpdir(), 'ogm-app-question-'));
   registerWorkspace(deps.sqlite, JOB_ID, workspace);
   const refused = await handleCommand({ ...line, payload: { ...line.payload, ...payload } } as AgentOutboxLine, {
@@ -126,6 +128,19 @@ describe('a question the app keeps itself', () => {
       status: 'answered',
       answer: 'Liked Wooden\nWood fits the cave',
     });
+  });
+
+  it('is in Needs you as well as Review, with no daemon to confirm it', async () => {
+    const { app, deps } = await asked(true);
+    deps.db
+      .update(schema.games)
+      .set({ githubOwner: 'fixture', githubRepo: 'cave' })
+      .where(eq(schema.games.id, GAME_ID))
+      .run();
+    const response = await app.request('/api/v1/me/tasks', { headers: as('owner') });
+    expect(response.status).toBe(200);
+    const { tasks } = (await response.json()) as { tasks: { command: { decision_id: string } }[] };
+    expect(tasks.map(({ command }) => command.decision_id)).toContain(APP_ID);
   });
 
   it('lets only the people who may answer Commands answer it', async () => {
