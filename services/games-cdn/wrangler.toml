@@ -12,6 +12,8 @@ preview_urls = true
 [vars]
 # Space-separated app origins that may frame a game (frame-ancestors). The bare domain is the marketing site.
 APP_ORIGINS = "https://weaver.makeopen.games"
+# The studio's public API, which has the builds that are not in the bucket. The deploy fills it in.
+STUDIO_API_ORIGIN = ""
 
 [[r2_buckets]]
 binding = "BUCKET"

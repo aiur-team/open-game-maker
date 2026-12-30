@@ -203,9 +203,9 @@ class Component extends DCLogic {
 
     var gtask = function (name, sub, min, gas) { return task(name, sub, min, gas); };
     var players = [
-      { id: 'kevin', ini: 'K', name: 'Kevin', min: 27.5, gas: 47, sub: '4 games · 15 tasks',
+      { id: 'kit', ini: 'K', name: 'Kit', min: 27.5, gas: 47, sub: '4 games · 15 tasks',
         rows: [gtask('Goblin Cellar', '6 tasks', 12.2, 16), gtask('Dusk Helm', '2 tasks', 4.2, 24.5), gtask('Blobs VS Blocks', '3 tasks', 6.0, 4.0), gtask('RestoreBound', '4 tasks', 5.1, 2.5)] },
-      { id: 'adam', ini: 'A', name: 'Adam', min: 6.5, gas: 9, sub: '2 games · 4 tasks',
+      { id: 'ada', ini: 'A', name: 'Ada', min: 6.5, gas: 9, sub: '2 games · 4 tasks',
         rows: [gtask('Goblin Cellar', '1 task', 3.1, 6.0), gtask('Blobs VS Blocks', '3 tasks', 3.4, 3.0)] },
       { id: 'qa', ini: 'Q', name: 'QA', min: 4.0, gas: 4, sub: '1 game · 2 tasks',
         rows: [gtask('Goblin Cellar', '2 tasks', 2.4, 0), gtask('RestoreBound', 'Play checks', 1.6, 4.0)] }
@@ -213,13 +213,13 @@ class Component extends DCLogic {
     var gonly = function (name, sub, gas) { return { name: name, sub: sub, minTxt: '', hasMin: false, gasTxt: pct(gas), gasCls: '' }; };
     var assets = [
       { id: 'img', name: 'Images', sub: '31 made · fal', gas: 21, isImg: true,
-        rows: [gonly('Rat swarm sprite sheet', 'Goblin Cellar · Kevin · Thu', 2.1), gonly('Anime battle stage', 'Blobs VS Blocks · Adam · Wed', 3.0), gonly('Title screen key art', 'RestoreBound · Kevin · Thu', 2.6), gonly('Orc sprite set', 'Goblin Cellar · Kevin · Mon', 4.4)] },
+        rows: [gonly('Rat swarm sprite sheet', 'Goblin Cellar · Kit · Thu', 2.1), gonly('Anime battle stage', 'Blobs VS Blocks · Ada · Wed', 3.0), gonly('Title screen key art', 'RestoreBound · Kit · Thu', 2.6), gonly('Orc sprite set', 'Goblin Cellar · Kit · Mon', 4.4)] },
       { id: 'cube', name: '3D models', sub: '6 made · fal', gas: 24, isCube: true,
-        rows: [gonly('Merchant stall', 'Dusk Helm · Kevin · Mon', 4.8), gonly('Potion bottle', 'Goblin Cellar · Kevin · Tue', 3.2), gonly('Forest road kit', 'Dusk Helm · Kevin · Sun', 10)] },
+        rows: [gonly('Merchant stall', 'Dusk Helm · Kit · Mon', 4.8), gonly('Potion bottle', 'Goblin Cellar · Kit · Tue', 3.2), gonly('Forest road kit', 'Dusk Helm · Kit · Sun', 10)] },
       { id: 'mic', name: 'Voice lines', sub: '42 made · ElevenLabs', gas: 9, isMic: true,
-        rows: [gonly('Townsfolk greetings', 'Dusk Helm · Kevin · Mon', 7.2), gonly('Announcer: Round start', 'Blobs VS Blocks · Adam · Wed', 1.8)] },
+        rows: [gonly('Townsfolk greetings', 'Dusk Helm · Kit · Mon', 7.2), gonly('Announcer: Round start', 'Blobs VS Blocks · Ada · Wed', 1.8)] },
       { id: 'sfx', name: 'Sound effects', sub: '18 made · ElevenLabs', gas: 6, isSfx: true,
-        rows: [gonly('Cellar door creak', 'Goblin Cellar · Kevin · today', 0.8), gonly('Combo hit set', 'Blobs VS Blocks · Adam · Tue', 2.5)] }
+        rows: [gonly('Cellar door creak', 'Goblin Cellar · Kit · today', 0.8), gonly('Combo hit set', 'Blobs VS Blocks · Ada · Tue', 2.5)] }
     ];
     var tab = st.tab;
     var list = tab === 'assets' ? assets : players;

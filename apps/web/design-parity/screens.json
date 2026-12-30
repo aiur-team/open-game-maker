@@ -452,9 +452,6 @@
       },
       "known": [
         "390x844 frame",
-        "390x844 back",
-        "390x844 title",
-        "390x844 menu",
         "390x844 account",
         "390x844 text-size",
         "390x844 light-mode",
@@ -3100,7 +3097,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": ["390x844 frame", "390x844 back", "390x844 title", "390x844 menu", "390x844 passkeys", "390x844 email"]
+      "known": ["390x844 frame", "390x844 passkeys", "390x844 email"]
     },
     "devices": {
       "source": "docs/design/ux-canvas/project/SettingsHierarchy.dc.html",
@@ -3150,7 +3147,7 @@
         "docs/design/ux-canvas/project/glass.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": ["390x844 frame", "390x844 back", "390x844 title", "390x844 menu"]
+      "known": ["390x844 frame"]
     },
     "editor-arena": {
       "source": "docs/design/ux-canvas/project/V2CellarArena.dc.html",

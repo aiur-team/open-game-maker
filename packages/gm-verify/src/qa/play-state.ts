@@ -97,8 +97,17 @@ export class StateSearch<Control> {
     for (const [field, movers] of suspects.slice(0, SUSPECTS)) {
       const turns = [...movers];
       let hits = 0;
-      for (let test = 0; test < TESTS && hits < HITS && test - hits <= TESTS - HITS; test += 1)
-        if ((await press(turns[test % turns.length]!))?.answered.includes(field)) hits += 1;
+      /* A press that could not be seen, as in a round that ended meanwhile, is no test either way; so many may be. */
+      for (
+        let test = 0, tries = 0;
+        test < TESTS && hits < HITS && test - hits <= TESTS - HITS && tries < 2 * TESTS;
+        tries += 1
+      ) {
+        const answer = await press(turns[test % turns.length]!);
+        if (!answer) continue;
+        test += 1;
+        if (answer.answered.includes(field)) hits += 1;
+      }
       if (hits >= HITS) return turns;
     }
     return undefined;
