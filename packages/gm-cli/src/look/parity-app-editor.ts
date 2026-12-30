@@ -175,7 +175,7 @@ const crypt: Piece[] = [
 ];
 
 /* The boards' bar shows Minerals 62 and Gas 40. */
-const used = (source: string, usedPercent: number) => {
+export const used = (source: string, usedPercent: number) => {
   return { id: source, label: source, usedPercent, resetsAt: null, basis: 'measured', observedAt: null, stale: false };
 };
 const design = { schemaVersion: 1, globals: {}, entities: {} };

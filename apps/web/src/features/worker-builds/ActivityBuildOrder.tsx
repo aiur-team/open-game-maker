@@ -167,8 +167,9 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
               {index > 0 && (
                 <>
                   <Icon name="pathArrow" />
+                  {/* The phone's path is one line of text, with that text's own spaces. */}
                   <span className="activity-build-path-separator" aria-hidden="true">
-                    →
+                    {' → '}
                   </span>
                 </>
               )}

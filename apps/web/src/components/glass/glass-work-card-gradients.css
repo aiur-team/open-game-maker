@@ -332,10 +332,13 @@
   isolation: auto;
 }
 .ogm-work-table-group .ogm-work-card-thumbnail .ogm-work-card-media[data-fallback] {
-  --ph-width: 46%;
+  --ph-width: calc((100% - 2 * var(--ogm-component-rim-width)) * 0.46);
   --ph-pool: var(--ogm-work-card-row-pool);
   --ph-sink: var(--ph-table-sink);
+  /* Inside the row's edge, as on the board, so the edge keeps the row's colour under it. */
+  inset: var(--ogm-component-rim-width) auto auto var(--ogm-component-rim-width);
   z-index: -1;
+  height: calc(100% - 2 * var(--ogm-component-rim-width));
   border-radius: 0;
   box-shadow: none;
 }
