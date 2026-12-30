@@ -115,7 +115,7 @@
 .lsec{display:flex;align-items:center;gap:8px;padding:12px 16px 4px}
 .wide{--lcols:96px 36px minmax(0,1fr) 150px 120px 456px 64px}
 /* desktop list as a table (Kevin 2026-12-12; no "Waits on" column, its room goes to the bar, #2584): a still or gradient cell, then one column per field, a 10px progress bar */
-.g a.lrow,.lrow{display:grid;grid-template-columns:var(--lcols);align-items:center;gap:0 16px;min-height:60px;padding:7px 16px 7px 7px;text-decoration:none}
+.g a.lrow,.lrow{display:grid;grid-template-columns:var(--lcols);align-items:center;gap:0 16px;min-height:62px;padding:7px 16px 7px 7px;text-decoration:none}
 .lhead{padding-left:7px}
 .lth{display:block;width:96px;height:46px;border-radius:12px;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(242,234,214,.12)}
 .lrow .qn{font:800 13px/1 var(--body);color:var(--ink-2)}
@@ -320,8 +320,8 @@ class Component extends DCLogic {
     ];
     var CRIT = ['8', '22', '51'];
     /* no still: a gradient fixed per ticket id (placeholder.js); each list keeps its neighbours apart */
-    var look = function (list, all) {
-      var looks = window.placeholderLooks(list.map(function (d) { return d.hasPh ? d.id : null; }), list.map(function (d) { return all || d.st === 'you' || d.st === 'work' ? d.st : ''; }));
+    var look = function (list, all, bars) {
+      var looks = window.placeholderLooks(list.map(function (d) { return d.hasPh ? d.id : null; }), list.map(function (d) { return bars && d.st === 'queued' ? 'work' : all || d.st === 'you' || d.st === 'work' ? d.st : ''; }));
       return list.map(function (d, i) { return Object.assign({}, d, { phStyle: looks[i] }); });
     };
     var byId = {}; T.forEach(function (t) { byId[t.id] = t; });
@@ -356,7 +356,8 @@ class Component extends DCLogic {
       };
     };
     var D = T.map(deco); var dById = {}; D.forEach(function (d) { dById[d.id] = d; });
-    var pick = function (ids, board) { return look(ids.map(function (i) { return dById[i]; }), !board); };
+    /* a queued task's empty bar is a blue one at 0%; the timeline has no such bar */
+    var pick = function (ids, board, noBar) { return look(ids.map(function (i) { return dById[i]; }), !board, !noBar); };
     var groups = [
       { label: 'Needs you', items: pick(['969']) },
       { label: 'Working', items: pick(['41', '1012', '22']) },
@@ -382,7 +383,7 @@ class Component extends DCLogic {
     var phases = [1, 2, 3].map(function (n) {
       var its = T.filter(function (t) { return t.phase === n; });
       var pct = Math.round(its.reduce(function (a, t) { return a + t.pct; }, 0) / its.length);
-      return { label: 'Phase ' + n, pctTxt: pct + '%', barStyle: 'width:' + pct + '%;background:' + (pct === 100 ? '#94d742' : '#74c8ed'), items: pick(its.map(function (t) { return t.id; })) };
+      return { label: 'Phase ' + n, pctTxt: pct + '%', barStyle: 'width:' + pct + '%;background:' + (pct === 100 ? '#94d742' : '#74c8ed'), items: pick(its.map(function (t) { return t.id; }), false, true) };
     });
     var waveIds = [1, 2, 3].map(function (n) { return T.filter(function (t) { return t.wave === n; }).map(function (t) { return t.id; }); });
     var pctAll = Math.round(T.reduce(function (a, t) { return a + t.pct; }, 0) / T.length);
