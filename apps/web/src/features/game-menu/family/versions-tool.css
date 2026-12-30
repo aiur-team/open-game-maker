@@ -40,6 +40,14 @@
   letter-spacing: 0.005em;
   text-shadow: none;
 }
+/* Its list ends below the head, and nothing scrolls under it. */
+.mf-panel:is(:has(.mf-versions), .mf-versions-window) .mf-head::before {
+  content: none;
+}
+.mf .mf-panel:is(:has(.mf-versions), .mf-versions-window) > .mf-body {
+  margin-top: 0;
+  padding: 4px 20px 22px;
+}
 /* The page behind the window at its own address. */
 .mf-versions-page {
   position: fixed;
@@ -49,7 +57,7 @@
 .mf-versions .mf-vis {
   margin-bottom: 17px;
 }
-.mf-versions .mf-vis svg {
+.mf-versions .mf-vis :is(.icon, svg) {
   width: 18px;
   height: 18px;
 }
@@ -67,6 +75,9 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .mf-versions .mf-vis {
     margin-bottom: 8px;
+  }
+  .mf .mf-panel:is(:has(.mf-versions), .mf-versions-window) > .mf-body {
+    padding: 2px 16px 14px;
   }
 }
 .mf-version {
@@ -153,8 +164,15 @@
 .mf-versions-step textarea.ogm-glass-input {
   height: 188px;
   padding: 14px 16px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
   line-height: 1.5;
   resize: none;
+}
+/* Safari on an iPhone zooms the page into a field with smaller words than this. */
+@supports (-webkit-touch-callout: none) {
+  .mf-versions-step textarea.ogm-glass-input {
+    font-size: calc(16px * var(--ogm-text-scale, 1));
+  }
 }
 .mf-versions-lead {
   margin: 0;
@@ -216,7 +234,7 @@
 }
 .mf-changelog h3 {
   margin: 0 0 4px;
-  color: var(--m-ink-2);
+  color: var(--ogm-ink-muted);
   font: 600 calc(14px * var(--ogm-text-scale, 1)) var(--m-display);
 }
 .mf-changelog ul {
