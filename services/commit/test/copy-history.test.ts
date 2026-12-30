@@ -159,6 +159,7 @@ it.each(HARMLESS)('keeps the history with %s', async (_name, before, after) => {
 
 /* What tells of a commit that a copy starts without the history; `git` arguments come last. */
 const PNG = Buffer.from([0, 9, 9, 9]);
+const LISTED = lock({ id: 'a', sha256: sha256(PNG), rights: { redistribution: 'free' } });
 const TIGHT: [string, Parameters<ReturnType<typeof world>['commit']>[], string, string][] = [
   ['a file that stays with its working copy', [[{ 'saves/slot.json': '{}' }]], 'excluded', 'saves/slot.json'],
   ['one that was there once', [[{ '.gm/a.txt': '{}' }], [{ '.gm/a.txt': null }]], 'excluded', '.gm/a.txt'],
@@ -167,6 +168,20 @@ const TIGHT: [string, Parameters<ReturnType<typeof world>['commit']>[], string, 
   ['a name in a message', [[{ 'a.txt': '1' }, 'for Robin Maker']], 'personal', ''],
   ['an author', [[{ 'a.txt': '1' }, 'work', '--author=Robin <robin@example.test>']], 'author', ''],
   ['a binary that no list knows', [[{ 'a.png': PNG }], [{ 'a.png': null }]], 'asset', 'a.png'],
+  ['a drawing that no list knows', [[{ 'a.svg': '<svg/>' }], [{ 'a.svg': null }]], 'asset', 'a.svg'],
+  ['a model that no list knows', [[{ 'm/a.gltf': '{}' }], [{ 'm/a.gltf': null }]], 'asset', 'm/a.gltf'],
+  [
+    'the parts of a picture that no list knows',
+    [[{ 'a.json': '{ }', 'a.png': PNG, 'assets.lock.json': LISTED }], [{ 'a.json': null }]],
+    'asset',
+    'a.json',
+  ],
+  [
+    'an older version of a file that a list names',
+    [[{ 'b.csv': 'old' }], [{ 'b.csv': 'new', 'assets.lock.json': lock({ id: 'b', path: 'b.csv' }) }]],
+    'asset',
+    'b.csv',
+  ],
   [
     'a binary that only the list of another commit allows',
     [
@@ -174,7 +189,7 @@ const TIGHT: [string, Parameters<ReturnType<typeof world>['commit']>[], string, 
       [
         {
           'a.png': null,
-          'assets.lock.json': lock({ id: 'a', sha256: sha256(PNG), rights: { redistribution: 'free' } }),
+          'assets.lock.json': LISTED,
         },
       ],
     ],
@@ -196,8 +211,7 @@ it.each(TIGHT)('starts anew after %s', async (_name, commits, what, path) => {
 
 it('keeps the history with a binary that its list allows, and with a merge that GitHub made for the studio', async () => {
   const { commit, copy } = world();
-  const list = lock({ id: 'a', sha256: sha256(PNG), rights: { redistribution: 'free' } });
-  commit({ 'a.png': PNG, 'assets.lock.json': list });
+  commit({ 'a.png': PNG, 'assets.lock.json': LISTED });
   commit({ 'a.png': null });
   git(
     join(root, 'work'),
@@ -283,4 +297,27 @@ describe('a file that somebody has looked at', () => {
       ['lib/a.ts', old, 'key'],
     ]);
   });
+});
+
+const BOT = { name: 'maker-studio[bot]', email: 'maker-studio[bot]@users.noreply.github.com' };
+it.each([
+  ['maker-studio[bot]', '123+maker-studio[bot]@users.noreply.github.com', true],
+  ['maker-studio[bot]', 'maker-studio[bot]@users.noreply.github.com', true],
+  ['maker-studio[bot]', '12a+maker-studio[bot]@users.noreply.github.com', false],
+  ['maker-studio[bot]', '123+other-studio[bot]@users.noreply.github.com', false],
+  ['maker-studio[bot]', '123+maker-studio@users.noreply.github.com', false],
+  ['maker-studio[bot]', '123+maker-studio[bot]@users.noreply.github.com.example.test', false],
+  ['robin', '123+maker-studio[bot]@users.noreply.github.com', false],
+  ['robin', '123+robin@users.noreply.github.com', false],
+])('knows the studio in a commit that GitHub wrote: %s %s', async (name, email, known) => {
+  const { commit, options } = world();
+  commit({ 'main.txt': 'game' });
+  const by = ['-c', `user.name=${name}`, '-c', `user.email=${email}`];
+  git(join(root, 'work'), ...by, 'commit', '-q', '--amend', '--reset-author', '--no-edit');
+  git(join(root, 'work'), 'push', '-qf', 'origin', 'HEAD:refs/heads/main');
+  const sha = git(join(root, 'work'), 'rev-parse', 'HEAD');
+  const from = { owner: 'studio', name: 'original', visibility: 'private' as const, gameId: 'g_original', sha };
+  const alone = { without: [], message: 'fork', identity: BOT };
+  const { pastLeft } = await historyCopier(options)(from, { owner: 'studio', name: 'fork' }, alone);
+  expect(pastLeft?.found.map(({ what }) => what)).toEqual(known ? undefined : ['author']);
 });
