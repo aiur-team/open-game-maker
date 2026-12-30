@@ -1,11 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, finger, middle, mode, openArena, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, finger, middle, mode, openArena, pointAt, type Point } from './support/editor-arena';
 
 /* Cards go from the drawer into the arena of a real SDK game (#3016). */
 
-/** Where a finger points with a card: it holds the card by its middle, 39 pixels under the spot. */
-const under = ({ x, y }: Point): Point => ({ x, y: y + 39 });
+const under = (spot: Point): Point => pointAt(spot, true);
 
 // Each test loads the shell and an SDK game.
 test.describe.configure({ timeout: 180_000 });
