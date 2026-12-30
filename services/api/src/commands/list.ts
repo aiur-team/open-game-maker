@@ -59,11 +59,8 @@ async function resolveGameCommands(
       if (!isCreatorCommand(stored)) continue;
       if (stored.choice_kind && ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind))
         locallyRequiresPlay.add(stored.decision_id);
-      if (
-        !stored.play_url &&
-        (!stored.choice_kind || ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind))
-      )
-        unverifiable.add(stored.decision_id);
+      const playable = !stored.choice_kind || ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind);
+      if (!stored.play_url && !stored.text_only && playable) unverifiable.add(stored.decision_id);
       const options = await Promise.all(
         stored.options.map(async (option) => {
           const media =

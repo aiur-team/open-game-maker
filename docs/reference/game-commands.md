@@ -69,6 +69,12 @@ review-deck decision (`gm decide`) and carries the thing itself on every option.
 (`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a quick voice chat. It is never
 pushed or opened on its own.
 
+In a build job `gm ask` also writes the question to the job outbox. Where Aiur is off (or the job has no Aiur link)
+the app owns it (#4919): it gets the id `app_<command id>`, is answered once by the people who may answer Commands,
+and the answer, with the review's words, lands in the agent's inbox for `gm command wait`. The relay first writes a
+`stored` receipt there, or `refused` with the reason when nothing could show the question; where Aiur is on, Aiur
+owns it as before.
+
 For a look or sound pick, `gm decide` and `gm command request` require at least eight options; aim for ten.
 Use `--choice-kind gameplay` for gameplay-feel choices, or `--choice-kind confirmation` for two responses to the
 same preview. Playable choices also carry a PNG preview (`--preview`) or a chat attachment (`--media`).

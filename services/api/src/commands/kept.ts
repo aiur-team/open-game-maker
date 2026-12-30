@@ -3,6 +3,8 @@ import type { Context } from 'hono';
 
 import { answerRaised, dismissRaised, findRaised, raisedCommands } from '../agent-work/raised.js';
 import { HttpError } from '../app/errors.js';
+import { isAppDecision } from '../job-commands/app-owned.js';
+import { answerAppOwned } from './app-answer.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
@@ -26,6 +28,7 @@ export async function answerKept(c: Context<ApiBindings>, game: GameRow, decisio
     const { userId } = requirePrincipal(c, ['user']);
     return c.json(await answerReportApproval(deps, game, userId, decisionId, body));
   }
+  if (isAppDecision(decisionId)) return answerAppOwned(c, game, decisionId, body);
   const raised = findRaised(deps.db, game.id, decisionId);
   if (!raised) return undefined;
   const answered = await answerRaised(deps, game.id, raised, body);
