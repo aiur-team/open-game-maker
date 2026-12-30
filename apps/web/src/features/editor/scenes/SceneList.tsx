@@ -22,7 +22,7 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
-import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
 import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
@@ -282,7 +282,7 @@ function SceneRow({
       onOpen={onOpen}
     >
       <span className="ab-tsub">
-        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why)}</span>
+        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why ?? agentsOwn(scene))}</span>
       </span>
     </GlassEditorTrack>
   );
