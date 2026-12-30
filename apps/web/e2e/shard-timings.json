@@ -197,5 +197,9 @@
   "e2e/voice-live-hides-chat.spec.ts": 1,
   "e2e/voice-live.spec.ts": 17,
   "e2e/walk-app.spec.ts": 43,
+  "e2e/walk-sheet.spec.ts": 14,
+  "e2e/walk-sheets-app.spec.ts": 460,
+  "e2e/walk-sheets-editor.spec.ts": 360,
+  "e2e/walk-sheets-play.spec.ts": 240,
   "e2e/window-controller.spec.ts": 31
 }
