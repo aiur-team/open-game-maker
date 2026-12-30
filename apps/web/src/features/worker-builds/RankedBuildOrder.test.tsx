@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../lib/api/client';
 import { noteServerTime, serverNow } from '../../lib/api/server-clock';
 import { BuildOrder } from './BuildOrder';
 import { EXPECTED, MALFORMED, OBSERVED, ORDERS } from './order-fixtures';
-import type { CompareOrder, OrderResult } from './compare-order';
+import { loadCompareOrder, type CompareOrder, type OrderResult } from './compare-order';
 
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
@@ -14,22 +14,28 @@ vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api: vi.fn(),
 }));
-const pinned = vi.hoisted(() => ({ compareOrder: undefined as unknown }));
-vi.mock('./compare-order', () => pinned);
+vi.mock('./compare-order');
+const { loadCompareOrder: loadPackage } = await vi.importActual<typeof import('./compare-order')>('./compare-order');
+const load = vi.mocked(loadCompareOrder);
 
-const answers = (result: OrderResult) => {
-  const compare = vi.fn<CompareOrder>(() => result);
-  pinned.compareOrder = compare;
+/** Puts something else in the package's place. */
+const instead = (compare: (...args: Parameters<CompareOrder>) => unknown) =>
+  load.mockImplementation(async () => compare as CompareOrder);
+const answers = (result: OrderResult) => instead(() => result);
+/** The package itself, watched. */
+async function watched() {
+  const compare = vi.fn<CompareOrder>(await loadPackage());
+  instead(compare);
   return compare;
-};
+}
 beforeEach(() => {
   vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  load.mockReset().mockImplementation(loadPackage);
   noteServerTime(new Headers({ date: new Date(OBSERVED).toUTCString() }));
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
-  pinned.compareOrder = undefined;
 });
 
 async function show(order: object) {
@@ -43,6 +49,7 @@ async function show(order: object) {
     </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+  await act(async () => void (await Promise.allSettled(load.mock.results.map(({ value }) => value))));
   return { ...view, client };
 }
 
@@ -56,26 +63,36 @@ async function markup(order: object) {
 
 const cases = Object.entries({ ...ORDERS, ...MALFORMED });
 
-it.each(cases)(
-  'shows today’s view of %s with the switch off, without a package, and when it fails',
-  async (_n, order) => {
-    vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
-    const compare = answers({ kind: 'invalid' });
-    const today = await markup(order);
-    expect(compare).not.toHaveBeenCalled();
+it.each(cases)('shows today’s view of %s with the switch off, and when the package fails', async (_n, order) => {
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
+  const today = await markup(order);
+  expect(load).not.toHaveBeenCalled();
 
-    vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  load.mockRejectedValue(new Error('no such chunk'));
+  expect(await markup(order)).toBe(today);
+  instead(() => {
+    throw new Error('broken');
+  });
+  expect(await markup(order)).toBe(today);
+  for (const result of [{ kind: 'denied' }, { kind: 'invalid' }, { ok: true, countIn: 1, countOut: 1 }]) {
+    instead(() => result);
     expect(await markup(order)).toBe(today);
-    pinned.compareOrder = undefined;
-    expect(await markup(order)).toBe(today);
-    pinned.compareOrder = () => {
-      throw new Error('broken');
-    };
-    expect(await markup(order)).toBe(today);
-    pinned.compareOrder = () => ({ ok: true, countIn: 1, countOut: 1 });
-    expect(await markup(order)).toBe(today);
-  },
-);
+  }
+});
+
+it.each(Object.entries(ORDERS))('gives today’s view of %s back when it is switched off again', async (_n, order) => {
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
+  const today = await markup(order);
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
+  const compare = await watched();
+  expect(await markup(order)).not.toBe(today);
+  const calls = compare.mock.calls.length;
+  expect(calls).toBeGreaterThan(0);
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
+  expect(await markup(order)).toBe(today);
+  expect(compare).toHaveBeenCalledTimes(calls);
+});
 
 it.each([
   ['lost a step', { rows: [{ id: '10', rank: 0 }] }],
@@ -84,7 +101,9 @@ it.each([
   ['counted fewer out than in', { counts: { input: 2, output: 1 } }],
 ])('shows today’s view when the package %s', async (_name, wrong) => {
   const order = ORDERS['needs a later step'];
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '');
   const today = await markup(order);
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', '1');
   answers({ ...EXPECTED['needs a later step'], ...wrong } as OrderResult);
   expect(await markup(order)).toBe(today);
 });
@@ -100,7 +119,6 @@ it.each([
   ['changed rank', ['Step 11', 'Step 10'], []],
   ['old copy', ['Step 11'], ['Old copy', 'Needs unknown']],
 ] as const)('draws the package’s answer for: %s', async (name, rows, notices) => {
-  answers(EXPECTED[name]);
   const { container } = await show(ORDERS[name]);
   expect(titles()).toEqual(rows);
   expect([...container.querySelectorAll('.ogm-glass-tag')].map((tag) => tag.textContent)).toEqual(notices);
@@ -108,14 +126,13 @@ it.each([
 });
 
 it('never calls a closed step done or playable', async () => {
-  answers(EXPECTED['closed without proof']);
   const { container } = await show(ORDERS['closed without proof']);
   expect(screen.getByRole('button', { name: /Step 11/ })).toHaveTextContent('Closed');
   expect(container.querySelector('.activity-build-order')).not.toHaveTextContent(/done|playable|complete/iu);
 });
 
 it('hands the package this game, this stretch of access and the time', async () => {
-  const compare = answers(EXPECTED.loop);
+  const compare = await watched();
   await show(ORDERS.loop);
   const [snapshot, reader] = compare.mock.lastCall!;
   const { project, revision, grant } = snapshot;
@@ -126,7 +143,7 @@ it('hands the package this game, this stretch of access and the time', async () 
 
 it.each(['2020-01-01', '2031-01-01'])('gives the server’s time on a phone that thinks it is %s', async (phone) => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(phone) });
-  const compare = answers(EXPECTED.loop);
+  const compare = await watched();
   await show(ORDERS.loop);
   const [snapshot, reader] = compare.mock.lastCall!;
   // The package refuses parts of a millisecond.
@@ -156,14 +173,12 @@ it('calls only a closed prerequisite unproven in an old copy', async () => {
 });
 
 it('opens a step that today’s view cannot show', async () => {
-  answers(EXPECTED['prerequisite left out']);
   await show(ORDERS['prerequisite left out']);
   fireEvent.click(screen.getByRole('button', { name: /Step 10/ }));
   expect(screen.getByText('Chat: Step 10')).toBeVisible();
 });
 
 it('takes the steps away when the server refuses the reader', async () => {
-  answers(EXPECTED.loop);
   const { client } = await show(ORDERS.loop);
   expect(titles()).toHaveLength(2);
   client
@@ -175,7 +190,6 @@ it('takes the steps away when the server refuses the reader', async () => {
 });
 
 it('reads nothing the present view does not read', async () => {
-  answers(EXPECTED.loop);
   vi.mocked(api).mockClear();
   await show(ORDERS.loop);
   expect(vi.mocked(api).mock.calls.map(([path]) => path)).toEqual([

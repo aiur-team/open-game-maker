@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import { serverNow } from '../../lib/api/server-clock';
-import { compareOrder } from './compare-order';
+import { loadCompareOrder, type CompareOrder } from './compare-order';
 import { orderInput } from './order-input';
 
 const MAX_AGE_MS = 5 * 60_000;
@@ -14,12 +15,35 @@ export type RankedRows = {
 
 export const rankedBuildOrderEnabled = () => import.meta.env.VITE_RANKED_BUILD_ORDER === '1';
 
+/** Aiur's comparison once it is loaded; undefined while the switch is off or when it does not load. */
+export function useCompareOrder(live: boolean): CompareOrder | undefined {
+  const [compare, setCompare] = useState<CompareOrder>();
+  const wanted = live && rankedBuildOrderEnabled();
+  useEffect(() => {
+    if (!wanted) return;
+    let current = true;
+    loadCompareOrder().then(
+      (loaded) => current && setCompare(() => loaded),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [wanted]);
+  return wanted ? compare : undefined;
+}
+
 /**
- * Aiur's comparison of a game's build order, ready to draw. Undefined keeps today's view: the switch is off, no package
- * is pinned, the answer cannot be read, the server's time or this reader's access is not known, or the package failed or did not give back every row in the creator's order.
+ * Aiur's comparison of a game's build order, ready to draw. Undefined keeps today's view: there is no comparison, the
+ * answer cannot be read, the server's time or this reader's access is not known, or the package failed or did not give back every row in the creator's order.
  */
-export function rankedOrder(answer: object | undefined, gameId: string, grant?: string): RankedRows | undefined {
-  if (!rankedBuildOrderEnabled() || !compareOrder || !answer || !grant) return undefined;
+export function rankedOrder(
+  compareOrder: CompareOrder | undefined,
+  answer: object | undefined,
+  gameId: string,
+  grant?: string,
+): RankedRows | undefined {
+  if (!compareOrder || !answer || !grant) return undefined;
   const input = orderInput(answer, gameId, grant);
   const asOfMs = serverNow();
   if (!input || asOfMs === undefined) return undefined;

@@ -25,5 +25,6 @@ skills/vendor/sprite-forge/
 skills/vendor/video-to-game/
 # Preserve the upstream source in its vendored form.
 apps/web/vendor/aiur-conversation/**
+apps/web/vendor/aiur-group-build-order/**
 # CMake writes dependency timestamps with a .ts extension.
 packages/handheld-runtime/build/

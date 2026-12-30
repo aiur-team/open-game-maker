@@ -9,7 +9,7 @@ import { GlassEmptyState, GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { RankedBuildOrder } from './RankedBuildOrder';
-import { rankedOrder } from './ranked-order';
+import { rankedOrder, useCompareOrder } from './ranked-order';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import './build-order.css';
@@ -39,7 +39,7 @@ export function BuildOrder({
   const live = presentation === 'activity';
   const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
   const { available, feature, document: parsedOrder, loading } = build;
-  const ranked = live ? rankedOrder(build.answer, gameId, build.grant) : undefined;
+  const ranked = rankedOrder(useCompareOrder(live), build.answer, gameId, build.grant);
   const error = build.error && !(ranked && build.unreadable);
   const [conversation, setConversation] = useState<ConversationTarget>();
   const openActivityTicket = (ticket: BuildOrderTicket) => {
