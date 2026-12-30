@@ -5,7 +5,7 @@ import { commandReviewKey, isOpenReview, reviewRowKey, sameRequestKey } from './
 import { useReviewLayout } from './TicketReviewLayout';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import type { Round } from '../../routes/review/RoundReviews';
@@ -342,6 +342,14 @@ function ReviewRowsDisplay({
 /** A read that was refused loads again on every poll, and what is on screen must stay there meanwhile. */
 const isFirstRead = (read: UseQueryResult) => read.isLoading && !read.isFetched;
 
+/** Only the instance's owner may read these lists (403 for every other maker): nothing to show, not a failed load. */
+function noneUnlessOwner<T>(none: T) {
+  return (error: unknown): T => {
+    if (error instanceof ApiError && error.status === 403) return none;
+    throw error;
+  };
+}
+
 function useConversationReviewQueries(gameId: string, ticket: string, creatorId?: string) {
   const commands = useQuery({
     queryKey: ['conversation-commands', creatorId, gameId],
@@ -352,7 +360,7 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
         (requestSignal) =>
           api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`, { signal: requestSignal }),
         REVIEW_LIST_MS,
-      ),
+      ).catch(noneUnlessOwner<GameCommandsPage>({ commands: [] })),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -368,7 +376,7 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
             signal: requestSignal,
           }),
         REVIEW_LIST_MS,
-      ),
+      ).catch(noneUnlessOwner<{ reviews: CommandReviewEntry[] }>({ reviews: [] })),
     refetchInterval: 30_000,
     retry: false,
   });

@@ -25,11 +25,17 @@ import {
   ticketTimeline,
   track,
 } from './github-reads.js';
+import { createContains, landedBy } from './landed.js';
 import { createOutsideClaims } from './outside-claim.js';
 
 /** `start` puts these on the issue; the fleet tick launches open issues carrying `source:app` + `agent:todo`. */
 export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as const;
 export { SOURCE_LABEL };
+/** How long a closed ticket goes without proof after GitHub did not say what closed it. */
+const ASK_AGAIN_MS = 5 * 60_000;
+/** An answer of GitHub's; `until` is set when a part of it is missing and must be asked for again. */
+type Kept = { etag: string; facts: WorkFacts; until?: number };
+const unexpired = (kept?: Kept) => (kept && Date.now() >= (kept.until ?? Infinity) ? undefined : kept);
 const KEY = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export type GitHubWorkRunnerDeps = {
@@ -138,7 +144,7 @@ async function ticketFacts(
   request: GitHubRequest,
   ref: WorkRef,
   view: IssueView,
-): Promise<{ facts: WorkFacts; isLate: boolean }> {
+): Promise<{ facts: WorkFacts; isLate: boolean; isUnproven?: boolean }> {
   const open = workFacts(view);
   const isWaiting = open.state === 'open';
   if (isWaiting && view.stateReason !== 'reopened') return { facts: { ...open, generation: 1 }, isLate: false };
@@ -146,7 +152,14 @@ async function ticketFacts(
   const { pr, generation, isLate } = await (isWaiting
     ? read.catch(() => ({ isLate: true }) as Awaited<typeof read>)
     : read);
-  return { facts: { ...(isWaiting ? open : workFacts(view, pr)), ...(generation && { generation }) }, isLate };
+  const facts = { ...(isWaiting ? open : workFacts(view, pr)), ...(generation && { generation }) };
+  if (facts.outcome !== 'delivered') return { facts, isLate };
+  try {
+    const landed = await landedBy(request, ref);
+    return { facts: { ...facts, ...(landed && { landed }) }, isLate };
+  } catch {
+    return { facts, isLate, isUnproven: true };
+  }
 }
 
 /** What the runner can say and do only while it keeps an event history. */
@@ -166,7 +179,7 @@ function withHistory(
  * its linked PR is the progress read. Reads use conditional requests, so an unchanged issue costs no rate limit.
  */
 export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
-  const cache = new Map<string, { etag: string; facts: WorkFacts }>();
+  const cache = new Map<string, Kept>();
   const getIssue = async (ref: WorkRef, headers?: Record<string, string>) =>
     deps.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
       ...split(ref),
@@ -199,6 +212,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
     ...(deps.workflow ? { workflow: deps.workflow } : {}),
     ...withHistory(deps, async (ref) => issueView((await getIssue(ref)).data)),
     file: (input) => fileOnce(deps, input),
+    contains: createContains(deps.request),
 
     start: (ref, key) =>
       keyed(ref, 'ticket.queued', key, async (view) => {
@@ -245,7 +259,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
 
     async read(ref) {
       const id = `${ref.repo.toLowerCase()}#${ref.issue}`;
-      const cached = cache.get(id);
+      const cached = unexpired(cache.get(id));
       let response;
       try {
         response = await getIssue(ref, cached ? { 'if-none-match': cached.etag } : undefined);
@@ -255,9 +269,10 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       }
       if (cached && response.status === 304) return cached.facts;
       const view = issueView(response.data);
-      const { facts, isLate } = await ticketFacts(deps.request, ref, view);
+      const { facts, isLate, isUnproven } = await ticketFacts(deps.request, ref, view);
       const etag = response.headers.etag;
-      if (typeof etag === 'string' && !isLate) cache.set(id, { etag, facts });
+      if (typeof etag === 'string' && !isLate)
+        cache.set(id, { etag, facts, ...(isUnproven && { until: Date.now() + ASK_AGAIN_MS }) });
       await track(deps.events, ref, facts, deps.workerStartedAt, view.closedAt);
       return facts;
     },
