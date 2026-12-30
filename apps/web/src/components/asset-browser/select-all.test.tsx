@@ -94,7 +94,7 @@ it('rates an album too big to select as one thing', slow, async () => {
   expect(screen.getByTestId<HTMLDataElement>('choices').value).toContain('["audio","music","chiptune","chip"]');
   expect(screen.getByRole('button', { name: 'Rate all of Chip, thumbs down' })).toBeVisible();
   await press('Select several');
-  fireEvent.click(await selectAll('Chip'));
+  fireEvent.click(await selectAll('Chip, thumbs down'));
   await selected(501);
   expect(await selectAll('Beats')).toBeVisible();
 });

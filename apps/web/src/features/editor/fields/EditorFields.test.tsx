@@ -163,7 +163,7 @@ describe('a catalogue pick', () => {
   it('comes from the shared browser, and gives way to the game’s own when it is removed', async () => {
     const { onChange } = show(attack);
     await press('Attack: choose');
-    await press('Select Roar');
+    await press('Select Roar, thumbs up');
     await press('Use for Attack');
     expect(onChange).toHaveBeenLastCalledWith('attack', { id: 't1:pack/roar' });
     expect(screen.queryByRole('region', { name: 'Use for Attack' })).toBeNull();
@@ -197,7 +197,7 @@ describe('a catalogue pick', () => {
   it('joins the others in a field that takes several', async () => {
     const { onChange } = show(cries, { cries: [{ id: 't1:pack/slash' }] });
     await press('Cries: choose');
-    await press('Select Roar');
+    await press('Select Roar, thumbs up');
     await press('Add to Cries');
     expect(onChange).toHaveBeenLastCalledWith('cries', [{ id: 't1:pack/slash' }, { id: 't1:pack/roar' }]);
 

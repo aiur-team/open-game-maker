@@ -15,6 +15,7 @@ import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
@@ -78,12 +79,9 @@ export function GlassAssetBrowser({
   const [bulkOn, setBulkOn] = useState(startInBulk);
   // Something that is selected, such as by an earlier visit, must show where it is.
   const bulk = bulkOn || selected.length > 0;
+  usePathEnd(crumbRef, breadcrumbs, packs || siblings, sort);
   useLayoutEffect(() => {
-    const nav = crumbRef.current;
-    if (nav) {
-      nav.scrollLeft = nav.scrollWidth;
-      if (focusBreadcrumb.current) nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-    }
+    if (focusBreadcrumb.current) crumbRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     focusBreadcrumb.current = false;
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
@@ -135,6 +133,7 @@ export function GlassAssetBrowser({
             {sort?.onChange && (
               <GlassSegmented
                 label="Sort sound"
+                variant="catalogue"
                 value={sort.value}
                 options={sortOptions}
                 onValueChange={(value) => {
