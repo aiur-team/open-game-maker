@@ -40,8 +40,8 @@ it('plays, switches and scrubs the decoded tracks', async () => {
   const view = render(
     <AudioPreview
       tracks={[
-        { url: '/a', title: 'A song', pack: 'Pack', license: 'CC0' },
-        { url: '/b', title: 'B song', pack: 'Pack', license: 'CC0' },
+        { url: '/a', title: 'A song', pack: 'Pack' },
+        { url: '/b', title: 'B song', pack: 'Pack' },
       ]}
     />,
   );
@@ -51,6 +51,11 @@ it('plays, switches and scrubs the decoded tracks', async () => {
   await waitFor(() => expect(calls.play).toHaveBeenCalledOnce());
   fireEvent.click(screen.getByRole('button', { name: 'Switch A and B at the same time' }));
   expect(calls.select).toHaveBeenCalledWith(1);
+  // Only the track that is heard shows how far it has played.
+  const played = [...view.container.querySelectorAll('.ogm-audio-track')].map(
+    (track) => track.querySelectorAll('.wf i:not(.off)').length,
+  );
+  expect(played).toEqual([0, 1]);
   fireEvent.change(screen.getByRole('slider', { name: 'Scrub B song' }), { target: { value: '3' } });
   expect(calls.seek).toHaveBeenCalledWith(3);
   view.unmount();
@@ -68,10 +73,10 @@ it('lets the user choose an audio type and a different comparison track', () => 
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
   const type = vi.fn();
   const choose = vi.fn();
-  const third = { url: '/c', title: 'Third song', pack: 'Pack', license: 'CC0', duration: 65 };
+  const third = { url: '/c', title: 'Third song', pack: 'Pack', duration: 65 };
   render(
     <AudioPreview
-      tracks={[{ url: '/a', title: 'First', pack: 'Pack', license: 'CC0' }]}
+      tracks={[{ url: '/a', title: 'First', pack: 'Pack' }]}
       kind="music"
       onKindChange={type}
       candidates={[third]}
@@ -98,8 +103,8 @@ it('starts a newly chosen comparison track after it decodes', async () => {
   render(
     <AudioPreview
       tracks={[
-        { url: '/a', title: 'A', pack: 'Pack', license: 'CC0' },
-        { url: '/b', title: 'B', pack: 'Pack', license: 'CC0' },
+        { url: '/a', title: 'A', pack: 'Pack' },
+        { url: '/b', title: 'B', pack: 'Pack' },
       ]}
       autoPlay
     />,
@@ -123,8 +128,8 @@ it('keeps the primary track playable when the comparison cannot load', async () 
   render(
     <AudioPreview
       tracks={[
-        { url: '/a', title: 'A', pack: 'Pack', license: 'CC0' },
-        { url: '/b', title: 'B', pack: 'Pack', license: 'CC0' },
+        { url: '/a', title: 'A', pack: 'Pack' },
+        { url: '/b', title: 'B', pack: 'Pack' },
       ]}
     />,
   );

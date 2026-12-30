@@ -18,7 +18,7 @@ const v1State: RoomState = {
   members: {
     'owner-1': {
       userId: 'owner-1',
-      name: 'Kevin',
+      name: 'Kit',
       role: 'owner',
       playerIndex: 0,
       connected: true,
@@ -35,7 +35,7 @@ const v2State = {
     {
       seat: 0,
       userId: 'owner-1',
-      name: 'Kevin',
+      name: 'Kit',
       team: 0,
       connected: true,
       ready: false,

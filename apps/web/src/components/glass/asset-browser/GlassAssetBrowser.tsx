@@ -15,6 +15,7 @@ import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
@@ -78,12 +79,9 @@ export function GlassAssetBrowser({
   const [bulkOn, setBulkOn] = useState(startInBulk);
   // Something that is selected, such as by an earlier visit, must show where it is.
   const bulk = bulkOn || selected.length > 0;
+  usePathEnd(crumbRef, breadcrumbs, packs || siblings, sort);
   useLayoutEffect(() => {
-    const nav = crumbRef.current;
-    if (nav) {
-      nav.scrollLeft = nav.scrollWidth;
-      if (focusBreadcrumb.current) nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-    }
+    if (focusBreadcrumb.current) crumbRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     focusBreadcrumb.current = false;
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
@@ -135,6 +133,7 @@ export function GlassAssetBrowser({
             {sort?.onChange && (
               <GlassSegmented
                 label="Sort sound"
+                variant="catalogue"
                 value={sort.value}
                 options={sortOptions}
                 onValueChange={(value) => {
@@ -151,7 +150,7 @@ export function GlassAssetBrowser({
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
             <AssetBrowserTools
-              {...{ packs, siblings, sort, filterRef, showFilter }}
+              {...{ packs, siblings, facet, sort, filterRef, showFilter }}
               onFilter={() => setShowFilter(true)}
               bulk={bulk}
               onBulk={() => {
@@ -160,14 +159,14 @@ export function GlassAssetBrowser({
               }}
             />
           </div>
-          {facet && <AssetBrowserFacetRow facet={facet} />}
+          {facet && !facet.outer && <AssetBrowserFacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
-            {view ? (
-              <AssetBrowserViewHead view={view} bulk={bulk} />
+            {view && bulk ? (
+              <AssetBrowserViewHead view={view} />
             ) : (
               packs && <AssetBrowserFilterResults filter={packs} />
             )}
@@ -226,8 +225,8 @@ export function GlassAssetBrowser({
         }}
       />
       {notice && <GlassToast className="asset-browser-toast">{notice}</GlassToast>}
-      {showFilter && (packs || siblings) && (
-        <AssetBrowserFilterSheet packs={packs} siblings={siblings} trigger={filterRef} onClose={closeFilter} />
+      {showFilter && (packs || siblings || facet) && (
+        <AssetBrowserFilterSheet {...{ packs, siblings, facet }} trigger={filterRef} onClose={closeFilter} />
       )}
       {review && (
         <AssetBrowserReviewDialog review={review.details} anchor={review.anchor} onClose={() => setReview(undefined)} />

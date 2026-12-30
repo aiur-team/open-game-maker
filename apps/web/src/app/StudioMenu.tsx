@@ -461,18 +461,12 @@ export function StudioMenu() {
   if (gamePath && canCreate) {
     circles.push(
       <MenuLink key="versions" label="Versions" icon="versions" to={`${gamePath}/versions`} close={close} />,
-      <MenuLink
-        key="publish"
-        label="Publish"
-        icon="publish"
-        to={`${gamePath}/releases?action=publish`}
-        close={close}
-      />,
+      <MenuLink key="publish" label="Publish" icon="publish" to={`${gamePath}/versions?step=publish`} close={close} />,
       <MenuLink
         key="rollback"
         label="Rollback"
         icon="rollback"
-        to={`${gamePath}/releases?action=rollback`}
+        to={`${gamePath}/versions?open=earlier`}
         close={close}
       />,
     );

@@ -12,8 +12,16 @@
             "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
           },
           "game_id": {
-            "type": "string",
-            "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+              },
+              {
+                "type": "string",
+                "pattern": "^g_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+              }
+            ]
           },
           "job_id": {
             "anyOf": [
@@ -53,9 +61,16 @@
             "maxLength": 8000
           },
           "option_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "likes": {
             "maxItems": 12,

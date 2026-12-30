@@ -149,6 +149,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The job tests the merge with today's main. Its first parent is that main; the event's base can be older, and main's
+      # own changes since then would count as the pull request's (#4841).
+      - name: Compare with the main this merge was made from
+        if: github.event_name == 'pull_request'
+        run: echo "PR_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - if: github.event_name == 'pull_request'
         uses: actions/setup-node@v4
         with:
@@ -166,7 +171,6 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           # The current body, not the event payload: a re-run after a body edit then checks the edit (#1761).
@@ -176,8 +180,6 @@ jobs:
         id: app_parity_scope
         # A PR body validation failure still allows the design check when the CLI is available.
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
             echo "::error title=Design check::Could not select changed app screens"
@@ -205,7 +207,6 @@ jobs:
       SCREENS: ${{ needs.pr_body.outputs.app_parity_screens || '[]' }}
       GH_TOKEN: ${{ github.token }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
-      PR_BASE: ${{ github.event.pull_request.base.sha }}
     steps:
       - id: checkout
         continue-on-error: true
@@ -220,6 +221,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The job tests the merge with today's main. Its first parent is that main; the event's base can be older, and main's
+      # own changes since then would count as the pull request's (#4841).
+      - name: Compare with the main this merge was made from
+        run: echo "PR_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24

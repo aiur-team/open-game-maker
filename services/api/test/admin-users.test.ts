@@ -30,7 +30,7 @@ const body = (value: unknown, init: RequestInit = {}): RequestInit => ({
   body: JSON.stringify(value),
 });
 
-async function adminSession(made: Made, email = 'kevin@example.com') {
+async function adminSession(made: Made, email = 'kit@example.com') {
   const { session } = await signIn(made.app, outbox(made.deps), email);
   setAllowedRole(made.deps.db, email, 'admin');
   return session;
@@ -41,8 +41,8 @@ describe('the seed of the allow list', () => {
     const made = await makeApp();
 
     expect(listAllowedUsers(made.deps.db).map((row) => [row.email, row.role, row.addedBy])).toEqual([
-      ['kevin@example.com', 'maker', 'env'],
       ['kim@example.com', 'maker', 'env'],
+      ['kit@example.com', 'maker', 'env'],
       ['sam@example.com', 'maker', 'env'],
     ]);
   });
@@ -52,7 +52,7 @@ describe('the seed of the allow list', () => {
     setAllowedRole(made.deps.db, 'kim@example.com', 'admin');
 
     vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com, later@example.com');
-    vi.stubEnv('OGM_MAINTAINER_EMAILS', 'kevin@example.com');
+    vi.stubEnv('OGM_MAINTAINER_EMAILS', 'kit@example.com');
     const restarted = await makeApp();
 
     expect(seedAllowList(restarted.deps.db, { allowed: new Set(['later@example.com']), maintainers: new Set() })).toBe(
@@ -63,8 +63,8 @@ describe('the seed of the allow list', () => {
       value: expect.any(String),
     });
     expect(listAllowedUsers(made.deps.db).map((row) => [row.email, row.role])).toEqual([
-      ['kevin@example.com', 'maker'],
       ['kim@example.com', 'admin'],
+      ['kit@example.com', 'maker'],
       ['sam@example.com', 'maker'],
     ]);
   });
@@ -83,7 +83,7 @@ describe('/api/v1/admin/users', () => {
   it('gives a newly invited player the listed games without granting private ones', async () => {
     const made = await makeApp();
     const admin = await adminSession(made);
-    const owner = made.deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+    const owner = made.deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
     const create = (title: string) =>
       createGameRow(made.deps.db, {
         ownerId: owner.id,
@@ -153,11 +153,11 @@ describe('/api/v1/admin/users', () => {
       .users;
     expect(listed.status).toBe(200);
     expect(rows.map((row) => [row.email, row.role])).toEqual([
-      ['kevin@example.com', 'admin'],
       ['kim@example.com', 'maker'],
+      ['kit@example.com', 'admin'],
       ['sam@example.com', 'maker'],
     ]);
-    expect(rows[0].lastSignInAt).toEqual(expect.any(String));
+    expect(rows[1].lastSignInAt).toEqual(expect.any(String));
 
     const added = await made.app.request('/api/v1/admin/users', {
       ...body({ email: ' New@Testers.example ', role: 'player' }),
@@ -186,7 +186,7 @@ describe('/api/v1/admin/users', () => {
     const removed = await made.app.request('/api/v1/admin/users/kim%40example.com', { method: 'DELETE', headers });
     expect(removed.status).toBe(204);
     expect(listAllowedUsers(made.deps.db).map((row) => row.email)).toEqual([
-      'kevin@example.com',
+      'kit@example.com',
       'sam@example.com',
       'new@testers.example',
     ]);
@@ -266,7 +266,7 @@ describe('/api/v1/admin/users', () => {
       .prepare('SELECT count(*) FROM session JOIN user ON user.id = session.user_id WHERE user.email = ?')
       .pluck()
       .get('kim@example.com');
-    const self = await made.app.request('/api/v1/admin/users/kevin%40example.com', { method: 'DELETE', headers });
+    const self = await made.app.request('/api/v1/admin/users/kit%40example.com', { method: 'DELETE', headers });
 
     expect(removed.status).toBe(204);
     expect(after.status).toBe(401);

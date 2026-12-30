@@ -402,7 +402,8 @@ describe('the release of an upload', () => {
     expect(await errorOf(switched)).toEqual([409, 'build_not_tested']);
     expect(newestBuild(deps, GAME)).toBeUndefined();
     give('edit');
-    expect((await publish(buildId, other.headers)).status).toBe(201);
+    expect((await publish(buildId, other.headers)).status).toBe(403);
+    expect((await publish(buildId)).status).toBe(201);
   });
 
   it('asks whether its commit holds the build that it replaces', async () => {

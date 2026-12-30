@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { GlassButton, GlassPane } from '../Glass';
-import { GlassSlider } from '../GlassForms';
 import { AnimationStage } from './animation-stage';
 import { installCapture } from './capture';
 import { PreviewIcon } from './PreviewIcon';
-import './preview-license.css';
+import { PreviewRange } from './PreviewRange';
+import './cat-board.css';
 import './model-preview.css';
 
 export function ModelPreview({
   source,
   camera,
   title,
-  license,
   resources,
   idle,
   related = [],
@@ -20,7 +18,6 @@ export function ModelPreview({
   source: string;
   camera?: 'iso' | 'topdown' | 'follow';
   title: string;
-  license?: string;
   resources?: readonly { path: string; url: string }[];
   idle?: { source: string; name: string };
   related?: readonly { id: string; title: string; image?: string; selected?: boolean }[];
@@ -98,22 +95,23 @@ export function ModelPreview({
   };
   return (
     <div className="ogm-model-preview">
-      <div className="ogm-model-stage">
+      <div className="stage ogm-model-stage">
         <canvas ref={canvas} aria-label={title} />
-        {license && <span className="ogm-preview-license">{license}</span>}
-        <GlassPane className="ogm-model-zoom">
-          <GlassButton embedded aria-label="Zoom in" onClick={() => changeZoom(zoom + 0.5)}>
-            <PreviewIcon name="zoom-in" />
-          </GlassButton>
-          <GlassButton embedded aria-label="Zoom out" onClick={() => changeZoom(zoom - 0.5)}>
-            <PreviewIcon name="zoom-out" />
-          </GlassButton>
-        </GlassPane>
+        <div aria-hidden="true" className="ogm-model-ring" />
+        <div className="gf ogm-model-zoom">
+          <button type="button" className="fb ic" aria-label="Zoom in" onClick={() => changeZoom(zoom + 0.5)}>
+            <PreviewIcon name="zoom-in" size={18} />
+          </button>
+          <button type="button" className="fb ic" aria-label="Zoom out" onClick={() => changeZoom(zoom - 0.5)}>
+            <PreviewIcon name="zoom-out" size={18} />
+          </button>
+        </div>
       </div>
       {error && <p role="alert">Preview unavailable</p>}
-      <GlassPane className="ogm-model-controls">
-        <GlassButton
-          embedded
+      <div className="gf ogm-model-controls">
+        <button
+          type="button"
+          className={`fb ic ogm-model-turn${playing ? ' on' : ''}`}
           aria-label={playing ? 'Turntable on' : 'Turntable off'}
           aria-pressed={playing}
           onClick={() => {
@@ -121,33 +119,31 @@ export function ModelPreview({
             setPlaying(!playing);
           }}
         >
-          <PreviewIcon name="turn" />
-        </GlassButton>
-        <GlassSlider
-          aria-label="Rotation"
-          min={0}
+          <PreviewIcon name="turn" size={18} />
+        </button>
+        <PreviewRange
+          label="Rotation"
           max={360}
-          step="any"
           value={rotation}
-          onChange={(event) => {
-            const degrees = Number(event.currentTarget.value);
+          onSeek={(degrees) => {
             angle.current = (degrees * Math.PI) / 180;
             setRotation(degrees);
           }}
         />
-        <span>{Math.round(rotation)}°</span>
-      </GlassPane>
+        <span className="t-num">{Math.round(rotation)}°</span>
+      </div>
       {related.length > 0 && (
         <div className="ogm-model-related">
           {related.map((item) => (
             <button
               key={item.id}
               type="button"
+              className={`tile${item.selected ? ' sel' : ''}`}
               aria-label={item.title}
               aria-pressed={!!item.selected}
               onClick={() => onSelect?.(item.id)}
             >
-              {item.image && <img src={item.image} alt="" />}
+              <span className="im">{item.image && <img src={item.image} alt="" />}</span>
             </button>
           ))}
         </div>

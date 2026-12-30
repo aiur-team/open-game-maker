@@ -11,12 +11,13 @@ import { ticketScope } from '../worker-progress/scope.js';
 import type { TrackerTicket } from '../worker-progress/tracker.js';
 import {
   boardState,
-  closedWithoutMerge,
+  closedWithoutProof,
   settled,
   trackerRow,
   workReader,
   workRef,
 } from '../worker-progress/work-view.js';
+import { liveCommits } from './live.js';
 
 /** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
 export const PLAN_FEATURE = 'plan';
@@ -46,24 +47,51 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
+
 /**
- * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists, or whose
- * prerequisite is not filed yet, is left out: an empty list means it needs nothing. The request's own issue, which also
- * blocks a planner's step on GitHub, is not a step.
+ * What each step waits for, as the plan that filed it says. `needs` holds the steps listed here; an empty list alone
+ * means it needs nothing. `unfiled` holds the titles of steps of the same plan that have no ticket yet. `outside` says
+ * that it also waits for a ticket that is not a step here, such as one in another repository. The reader may not be
+ * allowed to see that one, so nothing else about it is said, not even how many there are. A step is left out when its
+ * plan no longer lists it, or names a prerequisite that neither the plan nor a ticket knows. The request's own issue,
+ * which also blocks a planner's step on GitHub, is not a step.
  */
-function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, string[]> {
+function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds> {
   const { jobs, jobTickets } = schema;
+  const isStep = and(
+    inArray(jobTickets.issueNumber, issues),
+    sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`,
+  );
+  const plans = db.select({ id: jobTickets.jobId }).from(jobTickets).where(isStep);
   const rows = db
-    .select({ jobId: jobs.id, plan: jobs.plan, key: jobTickets.key, issue: jobTickets.issueNumber })
+    .select({
+      jobId: jobs.id,
+      plan: jobs.plan,
+      key: jobTickets.key,
+      issue: jobTickets.issueNumber,
+      listed: sql<number>`${isStep}`,
+    })
     .from(jobTickets)
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
-    .where(and(inArray(jobTickets.issueNumber, issues), sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`))
+    .where(inArray(jobTickets.jobId, plans))
     .all();
-  const needs = new Map<number, string[]>();
-  for (const { jobId, plan, key, issue } of rows) {
-    const step = JobPlan.safeParse(JSON.parse(plan)).data?.tickets.find((ticket) => ticket.key === key);
-    const filed = step?.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
-    if (filed?.every((need) => need !== undefined)) needs.set(issue, filed.map(String));
+  const needs = new Map<number, StepNeeds>();
+  for (const { jobId, plan, key, issue } of rows.filter(({ listed }) => listed)) {
+    const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
+    const waits = steps
+      .find((step) => step.key === key)
+      ?.dependsOn.map((need) => ({
+        ticket: rows.find((row) => row.jobId === jobId && row.key === need),
+        step: steps.find((step) => step.key === need),
+      }));
+    if (!waits?.every(({ ticket, step }) => ticket || step)) continue;
+    const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
+    needs.set(issue, {
+      needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
+      ...(unfiled.length > 0 && { unfiled }),
+      ...(waits.some(({ ticket }) => ticket && !ticket.listed) && { outside: true }),
+    });
   }
   return needs;
 }
@@ -79,7 +107,7 @@ const STATUS: Record<string, string> = {
 
 function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: ReadonlySet<string>): string {
   if (facts.outcome === 'cancelled') return 'not_planned';
-  if (closedWithoutMerge(facts)) return 'closed';
+  if (closedWithoutProof(facts)) return 'closed';
   const state = boardState(facts, row?.labels ?? [], slugs);
   // Only its labels say whether a step that has not started is queued, parked or stopped: without them, nothing does.
   if (state === null) return row ? 'planned' : 'unknown';
@@ -105,6 +133,8 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);
+  const landed = reads.flatMap((read) => (read.status === 'fulfilled' && read.value.landed) || []);
+  const live = await liveCommits(deps, runner, repository, game.id, landed);
   const tickets = issues.map((issue, index) => {
     const row = rows[index] ?? null;
     const read = reads[index]!;
@@ -120,10 +150,11 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       phase: 1,
       wave: 1,
       status: facts ? stepStatus(facts, row, slugs) : 'unknown',
-      // Beside the contract, whose reader ignores them. `merged` is about a pull request that names the ticket, and absent when none was found or looked for.
-      needs: needs.get(issue),
+      // Beside the contract, whose reader ignores them. `landed` and `live` are absent when nothing says so.
+      ...needs.get(issue),
       closed: facts && facts.state === 'closed',
-      merged: facts?.pr?.merged,
+      landed: facts?.landed && true,
+      live: facts?.landed && live?.has(facts.landed.commit),
     };
   });
   // Without a tracker row nothing says where a step that has not started stands.

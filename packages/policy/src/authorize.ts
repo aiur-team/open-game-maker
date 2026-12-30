@@ -44,12 +44,8 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
 
   // An owner's explicit edit grant is ordinary authorization, not maintainer
   // break-glass access, and applies equally to creators with that role.
-  if (
-    (action === 'game.edit' || action === 'game.publish') &&
-    resource.gameAccess === 'edit' &&
-    actor.capability === 'creator'
-  )
-    return allowed();
+  // It does not release the game: players' versions stay with the owner and administrators.
+  if (action === 'game.edit' && resource.gameAccess === 'edit' && actor.capability === 'creator') return allowed();
 
   if (actor.platformRole === 'maintainer') {
     if (ownerActions.has(action) && resource.ownerId !== actor.userId) {

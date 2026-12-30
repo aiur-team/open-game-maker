@@ -1,4 +1,4 @@
-export { GlassUserChevron, GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassUserChevron, GlassUserList, GlassUserRow, userInitial } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
 export { GlassRequestButton } from './GlassRequestButton';
 export {
@@ -33,6 +33,7 @@ export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
 export { GlassComposerCost } from './GlassComposerCost';
+export { GlassCostBar } from './GlassCostBar';
 export { GlassHostPointerPreview } from './GlassHostPointerPreview';
 export { GlassSelectionDots } from './GlassSelectionDots';
 export {

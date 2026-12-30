@@ -79,13 +79,13 @@ function entry(
 
 export const USER_LIST_ENTRY = entry(
   'glass-user-list',
-  ['GlassUserList', 'GlassUserRow', 'GlassUserChevron'],
-  'Users, members and invitations use divided glass lists with role-coloured avatars. material="canvas" is the plain hairline card, for a page whose board has no glass rim.',
+  ['GlassUserList', 'GlassUserRow', 'GlassUserChevron', 'userInitial'],
+  'Users, members and invitations use divided glass lists with role-coloured avatars. material="canvas" is the plain hairline card, for a page whose board has no glass rim. arrow={false} leaves out the arrow where the board has none.',
   'glass',
   () => (
     <GlassUserList label="Example user list" material="canvas">
-      <GlassUserRow name="Alexis" role="owner" detail="Owner" />
-      <GlassUserRow name="Kevin" role="admin" detail="Admin" />
+      <GlassUserRow name="Ari" role="owner" detail="Owner" />
+      <GlassUserRow name="Kit" role="admin" detail="Admin" />
       <GlassUserRow name="Kim" role="maker" detail="Maker" />
       <GlassUserRow name="Remy" role="player" detail="Player" />
       <GlassUserRow name="new@example.test" role="invited" detail="Invited · Maker" />

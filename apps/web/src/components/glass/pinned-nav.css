@@ -8,6 +8,8 @@
   position: absolute;
   z-index: -1;
   inset: 0;
+  /* Rows under the heading are blurred down to its last line: the band grows below it with the first scrolled pixels. */
+  bottom: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), 40px));
   background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);

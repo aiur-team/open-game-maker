@@ -25,8 +25,8 @@ async function playerGame() {
   getDesignRuntime(deps).source = source;
   const outbox = () =>
     deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-  const { session } = await signIn(app, outbox, 'kevin@example.com');
-  setAllowedRole(deps.db, 'kevin@example.com', 'player');
+  const { session } = await signIn(app, outbox, 'kit@example.com');
+  setAllowedRole(deps.db, 'kit@example.com', 'player');
   const headers = { cookie: session, 'content-type': 'application/json' };
   return { app, deps, source, headers };
 }

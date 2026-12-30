@@ -6,11 +6,11 @@ import { BATCHES_PER_USER_PER_HOUR, MAX_BODY_BYTES } from '../src/telemetry/rout
 import { pruneEvents, topFrame } from '../src/telemetry/store.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
-const kevin: TestUser = {
+const kit: TestUser = {
   kind: 'user',
-  userId: 'u-kevin',
-  displayName: 'Kevin',
-  email: 'kevin@example.test',
+  userId: 'u-kit',
+  displayName: 'Kit',
+  email: 'kit@example.test',
   platformRole: 'admin',
   capability: 'creator',
 };
@@ -42,9 +42,9 @@ function crash(overrides: Record<string, unknown> = {}) {
 
 async function setup() {
   const deps = makeDeps();
-  installUsers(deps, [kevin]);
+  installUsers(deps, [kit]);
   const { app } = await makeApp(deps);
-  const post = (events: unknown[], headers: Record<string, string> = asUser(kevin.userId)) =>
+  const post = (events: unknown[], headers: Record<string, string> = asUser(kit.userId)) =>
     app.request('/api/v1/telemetry/client-events', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
@@ -95,10 +95,10 @@ describe('POST /api/v1/telemetry/client-events', () => {
     expect(response.status).toBe(202);
     const kinds = deps.sqlite.prepare('SELECT kind, user_id FROM client_events ORDER BY id').all();
     expect(kinds).toEqual([
-      { kind: 'app_open', user_id: kevin.userId },
-      { kind: 'first_frame', user_id: kevin.userId },
-      { kind: 'in_world', user_id: kevin.userId },
-      { kind: 'session_end', user_id: kevin.userId },
+      { kind: 'app_open', user_id: kit.userId },
+      { kind: 'first_frame', user_id: kit.userId },
+      { kind: 'in_world', user_id: kit.userId },
+      { kind: 'session_end', user_id: kit.userId },
     ]);
     expect(groups()).toEqual([]);
   });
@@ -110,7 +110,7 @@ describe('POST /api/v1/telemetry/client-events', () => {
 
   it('rejects unknown fields so free text cannot ride along', async () => {
     const { post } = await setup();
-    expect((await post([{ ...crash(), email: 'kevin@example.test' }])).status).toBe(400);
+    expect((await post([{ ...crash(), email: 'kit@example.test' }])).status).toBe(400);
   });
 
   it('bounds the body and the rate a single account can send', async () => {

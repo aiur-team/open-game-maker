@@ -1,11 +1,17 @@
 import { EDITOR_FIXTURES } from './parity-app-editor.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
+import { GAME_PAGE_FIXTURES } from './parity-app-game-pages.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 import { ADMIN_FIXTURES } from './parity-app-admin.js';
+import { CHAT_FIXTURES } from './parity-app-chat.js';
+import { COSTS_FIXTURES } from './parity-app-costs.js';
 import { ASSET_FIXTURES } from './parity-app-assets.js';
 import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
+import { PLACE_FIXTURES } from './parity-app-editor-place.js';
+import { SCENE_FIXTURES } from './parity-app-editor-scenes.js';
 import { LIBRARY_FIXTURES } from './parity-app-library.js';
+import { PLAY_FIXTURES } from './parity-app-play.js';
 import { TICKET_FIXTURES } from './parity-app-ticket.js';
 import { WORK_FIXTURES } from './parity-app-work.js';
 
@@ -15,14 +21,20 @@ type Page = Awaited<ReturnType<Browser['newPage']>>;
 const FIXTURES: Record<string, AppFixture> = {
   ...LOGO_FIXTURES,
   ...EVERYDAY_FIXTURES,
+  ...GAME_PAGE_FIXTURES,
   ...EDITOR_FIXTURES,
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,
   ...ADMIN_FIXTURES,
+  ...COSTS_FIXTURES,
+  ...CHAT_FIXTURES,
   ...LIBRARY_FIXTURES,
   ...ASSET_FIXTURES,
   ...ARENA_FIXTURES,
+  ...PLACE_FIXTURES,
+  ...SCENE_FIXTURES,
   ...TICKET_FIXTURES,
+  ...PLAY_FIXTURES,
 };
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 

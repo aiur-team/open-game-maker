@@ -113,6 +113,13 @@ const stage = (id: string, kind: string, status: string, needs: string[] = []) =
   round: status === 'pending' ? null : 1,
 });
 
+const timeline = [
+  ['18:20', 'Mock started'],
+  ['18:48', 'Mock approved'],
+  ['19:36', 'Prototype approved'],
+  ['20:57', 'Build ready for review'],
+].map(([at, label]) => ({ at: `2026-12-01T${at}:00.000Z`, kind: 'round_started', label, quote: null }));
+
 const game = {
   id: GAME,
   slug: GAME,
@@ -135,7 +142,15 @@ const get: Record<string, unknown> = {
   '/api/v1/me/tasks': { tasks: elsewhere, incomplete: false },
   [`${at}/workers`]: {
     workers: [
-      { ticket: TICKET, title: TITLE, state: 'in-progress', percent: 80, last: 'Six models up', etaSeconds: null },
+      {
+        ticket: TICKET,
+        title: TITLE,
+        state: 'in-progress',
+        percent: 80,
+        last: 'Six models up',
+        etaSeconds: null,
+        elapsedSeconds: 9600,
+      },
     ],
   },
   [`${at}/build-order`]: { features: [] },
@@ -150,16 +165,16 @@ const get: Record<string, unknown> = {
   [`${task}/detail`]: {
     ticket: TICKET,
     title: TITLE,
-    status: 'working',
+    status: 'waiting_on_creator',
     phase: 'work',
-    running: true,
+    running: false,
     activity: null,
     summary: 'Six models up',
     issueUrl: null,
     pr: null,
     mediaPending: 0,
     media: [],
-    timeline: [],
+    timeline,
   },
   [`${task}/conversation`]: {
     workerState: 'running',
@@ -173,14 +188,17 @@ const get: Record<string, unknown> = {
       request: 'A much larger goblin boss',
       stages: [
         stage('mock', 'work', 'completed'),
-        stage('implementation', 'work', 'running', ['mock']),
-        stage('implementation_review', 'gate', 'pending', ['implementation']),
+        stage('prototype', 'work', 'completed', ['mock']),
+        stage('implementation', 'work', 'completed', ['prototype']),
+        stage('implementation_review', 'gate', 'waiting', ['implementation']),
+        stage('verification', 'work', 'pending', ['implementation_review']),
+        ...['boss_model', 'club_swing', 'arena_lights'].map((id) => ({ ...stage(id, 'work', 'completed'), lane: id })),
       ],
     },
   },
   [`${task}/model`]: { value: null, default: null, options: [], editable: false },
   [`${task}/stills`]: { stills: [] },
-  [`${task}/timeline`]: { timeline: [] },
+  [`${task}/timeline`]: { timeline },
   [`${task}/commands`]: { commands: [] },
   [`${task}/previews`]: { previews: [] },
   [`${task}/review-rounds`]: { rounds: [] },
@@ -206,6 +224,12 @@ async function rest(page: Page) {
 
 /** Menu, Activity, the running task, its Details, then its messages: the path a creator takes. */
 async function openTicketChat(page: Page): Promise<void> {
+  if (page.viewportSize()!.height < 600)
+    // On a sideways phone a small library opens its game by itself, over the menu.
+    await page
+      .getByRole('button', { name: 'Close game' })
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
   await page.locator('button[aria-label^="Menu"]').click(timeout);
   await page.getByRole('button', { name: 'Activity', exact: true }).click(timeout);
   const row = page

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import type { BlobHash } from '@ogm/blob-store';
-import { BuildChatMessage, type ChatAttachment, type ChatCommand } from '@ogm/contracts';
+import { BuildChatMessage, type ChatAttachment, type ChatCommand, type CommandReview } from '@ogm/contracts';
 import { withoutVoiceDirections } from '@ogm/contracts/voice-directions';
 import type { Sqlite } from '@ogm/db';
+
+import { likedNothing } from '../reviews/review-answer.js';
 
 export type ChatActor = BuildChatMessage['actor'];
 export type ChatKind = BuildChatMessage['kind'];
@@ -27,6 +29,7 @@ export type ChatRow = {
   aiurEventId: number | null;
   aiurTopic: string | null;
   mirrorState: MirrorState | null;
+  spoken: 1 | null;
 };
 
 export type StoredMedia = { hash: BlobHash; posterHash?: BlobHash; width: number; height: number; durationMs?: number };
@@ -42,6 +45,7 @@ export type NewChatRow = {
   command?: StoredCommand;
   aiur?: { ticket: string; eventId?: number; topic?: string };
   mirrorState?: MirrorState;
+  spoken?: true;
 };
 
 export type StoredCommand = ChatCommand & {
@@ -68,7 +72,7 @@ const columns = `
   seq, id, job_id AS jobId, at, actor, kind, text,
   media_hash AS mediaHash, poster_hash AS posterHash, width, height, duration_ms AS durationMs,
   command_json AS commandJson, aiur_ticket AS aiurTicket, aiur_event_id AS aiurEventId,
-  aiur_topic AS aiurTopic, mirror_state AS mirrorState
+  aiur_topic AS aiurTopic, mirror_state AS mirrorState, spoken
 `;
 
 export function newMessageId(): string {
@@ -83,8 +87,8 @@ export function insertChatRow(sqlite: Sqlite, input: NewChatRow): { row: ChatRow
     .prepare(
       `INSERT INTO build_chat_messages
        (id, job_id, at, actor, kind, text, media_hash, poster_hash, width, height, duration_ms,
-        command_json, aiur_ticket, aiur_event_id, aiur_topic, mirror_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        command_json, aiur_ticket, aiur_event_id, aiur_topic, mirror_state, spoken)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
     )
     .run(
@@ -104,6 +108,7 @@ export function insertChatRow(sqlite: Sqlite, input: NewChatRow): { row: ChatRow
       input.aiur?.eventId ?? null,
       input.aiur?.topic ?? null,
       input.mirrorState ?? null,
+      input.spoken ? 1 : null,
     );
   return { row: getChatRow(sqlite, id), inserted: result.changes > 0 };
 }
@@ -114,6 +119,29 @@ export function getChatRow(sqlite: Sqlite, id: string): ChatRow | null {
 
 export function parseCommand(row: ChatRow): StoredCommand | null {
   return row.commandJson === null ? null : (JSON.parse(row.commandJson) as StoredCommand);
+}
+
+// The option that stands as the Command's answer: the creator's change, else aiur's answer. None stands when the review
+// liked nothing; rows stored before #4850 still carry the recommended option beside such a review.
+export function standingOption(command: StoredCommand): string | undefined {
+  return command.corrected_option_id ?? (likedNothing(command.review) ? undefined : command.option_id);
+}
+
+// Whether the creator answered by turning every option down. An answer from elsewhere without an option does not count.
+export function pickedNothing(command: StoredCommand): command is StoredCommand & { review: CommandReview } {
+  return command.status === 'answered' && command.corrected_option_id === undefined && likedNothing(command.review);
+}
+
+// The Command as a chat card shows it: with the standing answer, and without a review that a later choice replaced.
+function shownCommand(commandJson: string): StoredCommand {
+  const { option_id: _answered, review, ...command } = JSON.parse(commandJson) as StoredCommand;
+  const standing = standingOption({ ...command, option_id: _answered, review });
+  const replaced = command.corrected_option_id !== undefined && likedNothing(review);
+  return {
+    ...command,
+    ...(standing === undefined ? {} : { option_id: standing }),
+    ...(review === undefined || replaced ? {} : { review }),
+  };
 }
 
 const commandQueries = new WeakMap<Sqlite, ReturnType<Sqlite['prepare']>>();
@@ -142,7 +170,7 @@ export function listCommandsForGame(sqlite: Sqlite, gameId: string): ChatRow[] {
          messages.media_hash AS mediaHash, messages.poster_hash AS posterHash, messages.width, messages.height,
          messages.duration_ms AS durationMs, messages.command_json AS commandJson, messages.aiur_ticket AS aiurTicket,
          messages.aiur_event_id AS aiurEventId, messages.aiur_topic AS aiurTopic,
-         messages.mirror_state AS mirrorState
+         messages.mirror_state AS mirrorState, messages.spoken
        FROM build_chat_messages AS messages
        INNER JOIN jobs ON jobs.id = messages.job_id
        WHERE jobs.game_id = ? AND messages.kind = 'command'
@@ -266,8 +294,9 @@ export async function toMessage(
     actor: row.actor,
     kind: row.kind,
     ...(row.text === null ? {} : { text: row.text }),
+    ...(row.spoken === null ? {} : { spoken: true }),
     ...(media === undefined ? {} : { media }),
-    ...(row.commandJson === null ? {} : { command: JSON.parse(row.commandJson) as unknown }),
+    ...(row.commandJson === null ? {} : { command: shownCommand(row.commandJson) }),
     ...(attachments.length === 0 ? {} : { attachments }),
     ...(row.aiurTicket === null
       ? {}

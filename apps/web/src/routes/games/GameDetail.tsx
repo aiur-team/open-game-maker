@@ -15,7 +15,7 @@ import type { ModerationScope } from './useModerationDirectory';
 import { ForkGameButton } from './ForkGameButton';
 import { GameTrailer } from './GameTrailer';
 import { RequestButton } from './RequestButton';
-import { DetailTagIcon } from './DetailIcons';
+import { DetailTagIcon, PlaysIcon } from './DetailIcons';
 import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
 import './game-detail-board.css';
@@ -222,7 +222,7 @@ export function GameDetail({
               {meta && <GlassTag className="games-version-pill">{meta}</GlassTag>}
               {stats.plays && (
                 <GlassTag className="games-plays-pill">
-                  <Icon name="play" />
+                  <PlaysIcon />
                   {stats.plays} plays
                 </GlassTag>
               )}
@@ -320,7 +320,10 @@ export function GameDetail({
         ) : null}
         {downloadOpen &&
           createPortal(
-            <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
+            <div
+              className="ogm-glass-scrim ogm-scrim-behind ogm-scrim-screen deck-export-scrim"
+              data-gm-overlay-allowed
+            >
               <DeckExportSheet onBack={() => setDownloadOpen(false)} onClose={() => setDownloadOpen(false)} />
             </div>,
             document.body,

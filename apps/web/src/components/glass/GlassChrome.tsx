@@ -150,13 +150,16 @@ export function GlassActivityRow({ title, detail, progress, state, status, child
 /**
  * `failed`: a message that did not send keeps its text, outlined in danger instead of filled.
  * `text`: words someone wrote, shown with their Markdown formatted above any `children` (#3518).
+ * `spoken`: the words were dictated, so NewGameChat.dc.html's voice mark stands above them.
  */
 type MessageProps = HTMLAttributes<HTMLDivElement> & {
   tone: 'agent' | 'self' | 'system';
   failed?: boolean;
   text?: string;
+  spoken?: boolean;
 };
-export function GlassChatMessage({ tone, failed, text, className, children, ...props }: MessageProps) {
+const SPOKEN_BARS = [6, 14, 10, 16, 8, 12];
+export function GlassChatMessage({ tone, failed, text, spoken, className, children, ...props }: MessageProps) {
   return (
     <div
       {...props}
@@ -167,6 +170,13 @@ export function GlassChatMessage({ tone, failed, text, className, children, ...p
         className,
       )}
     >
+      {spoken && (
+        <span className="ogm-message-wave" aria-hidden="true">
+          {SPOKEN_BARS.map((height) => (
+            <i key={height} style={{ height }} />
+          ))}
+        </span>
+      )}
       {text?.trim() ? <GlassMessageText text={text} /> : null}
       {children}
     </div>

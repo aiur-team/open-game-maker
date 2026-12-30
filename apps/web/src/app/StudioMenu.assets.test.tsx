@@ -14,7 +14,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AllowlistScreen } from '../routes/game/allowlist/AllowlistScreen';
-import { AssetScopeScreen } from '../routes/game/asset-scope/AssetScopeScreen';
+import { AssetScopeSheet } from '../routes/game/asset-scope/AssetScopeSheet';
 import { GameMenuProvider, useGameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
 
@@ -97,8 +97,9 @@ function openEditor(...entries: InitialEntry[]) {
           <StudioMenu />
           <Routes>
             <Route path="/g/:gameId" element={<Editor />}>
-              <Route path="assets" element={<AllowlistScreen />} />
-              <Route path="assets/scope" element={<AssetScopeScreen />} />
+              <Route path="assets" element={<AllowlistScreen />}>
+                <Route path="scope" element={<AssetScopeSheet />} />
+              </Route>
             </Route>
             <Route path="/settings" element={<Settings />} />
           </Routes>
@@ -121,9 +122,9 @@ it('opens the allowed assets from the editor menu, and Back opens that menu agai
   // The branch and edit mode stay on the address, or the editor behind the page would restart as a play session.
   expect(screen.getByText('/g/g1/assets?mode=edit&v=b_boss')).toBeVisible();
   press('Asset scope');
-  expect(await screen.findByRole('button', { name: 'Save asset scope' })).toBeVisible();
+  expect(await screen.findByRole('dialog', { name: 'Allowed assets' })).toBeVisible();
   expect(screen.getByText('/g/g1/assets/scope?mode=edit&v=b_boss')).toBeVisible();
-  press('Back');
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Allowed assets' }), { key: 'Escape' });
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   expect(screen.getByText('/g/g1/assets?mode=edit&v=b_boss')).toBeVisible();
   press('Back');

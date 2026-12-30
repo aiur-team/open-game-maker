@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { GlassButton, GlassOption, GlassOrb, GlassRow, GlassSheet, GlassStatus } from '../../components/glass';
+import { GlassButton, GlassOption, GlassOrb, GlassSheet, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { moveMenuFocus } from '../game-menu/family/menu-focus';
 import { deckExportDevices } from './DeckExportIcons';
 import { DECK_INSTALLER_NAME, downloadDeckInstaller } from './downloadDeckInstaller';
-import desktopMode from './art/desktop-mode.svg';
-import openInstaller from './art/open-installer.svg';
-import gamingMode from './art/gaming-mode.svg';
+import desktopMode from './art/desktop-mode.svg?no-inline';
+import openInstaller from './art/open-installer.svg?no-inline';
+import gamingMode from './art/gaming-mode.svg?no-inline';
 import './deck-export.css';
 
 const guide = [
@@ -22,7 +22,7 @@ function DeckInstallGuide({ bytes }: { bytes: number }) {
   const size = bytes < 1024 ? `${bytes} B` : `${Math.round((bytes / 1024) * 10) / 10} KB`;
   return (
     <>
-      <GlassRow material="card" className="deck-export-file">
+      <div className="deck-export-file">
         <svg
           viewBox="0 0 24 24"
           width="22"
@@ -40,11 +40,11 @@ function DeckInstallGuide({ bytes }: { bytes: number }) {
           <div className="deck-export-file-name">{DECK_INSTALLER_NAME}</div>
           <div className="deck-export-file-size">{size}</div>
         </div>
-      </GlassRow>
+      </div>
       <ol className="deck-export-guide" role="list">
         {guide.map(({ label, picture }, index) => (
           <li key={label}>
-            <GlassRow material="card" className="deck-export-step">
+            <div className="deck-export-step">
               <div className="deck-export-picture">
                 <img src={picture} alt="" width="132" height="88" />
                 <span className="deck-export-number" aria-hidden="true">
@@ -52,7 +52,7 @@ function DeckInstallGuide({ bytes }: { bytes: number }) {
                 </span>
               </div>
               <span>{label}</span>
-            </GlassRow>
+            </div>
           </li>
         ))}
       </ol>
@@ -111,11 +111,11 @@ export function DeckExportSheet({ onBack, onClose }: { onBack(): void; onClose()
     >
       <header className="deck-export-header">
         <GlassOrb ref={backRef} aria-label="Back" size="sm" onClick={back}>
-          <Icon name="caretLeft" />
+          <Icon name="back" size={18} />
         </GlassOrb>
         <h2 id={titleId}>Play on a handheld</h2>
         <GlassOrb aria-label="Close" size="sm" onClick={onClose}>
-          <Icon name="close" />
+          <Icon name="canvasClose" size={18} />
         </GlassOrb>
       </header>
 

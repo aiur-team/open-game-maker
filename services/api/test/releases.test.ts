@@ -384,7 +384,7 @@ describe('release routes', () => {
           createdAt: '2026-11-01T20:31:00.000Z',
         },
         { id: 'note_2', gameId: ids.game, kind: 'fix', text: 'Fixed jump', createdAt: now },
-        { id: 'note_3', gameId: ids.game, kind: 'fix', text: 'Email kevin@example.com', createdAt: now },
+        { id: 'note_3', gameId: ids.game, kind: 'fix', text: 'Email kit@example.com', createdAt: now },
       ])
       .run();
     insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
@@ -414,7 +414,7 @@ describe('release routes', () => {
         buildId: ids.build,
         changelog: {
           summary: 'See www.example.test/map',
-          items: [{ kind: 'change', text: 'Ask @kevin' }],
+          items: [{ kind: 'change', text: 'Ask @kit' }],
         },
       }),
     });

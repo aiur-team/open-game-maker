@@ -62,7 +62,7 @@ it('shows the rating a selection already has, which a second tap removes', slow,
   await press('Select Knight 1');
   fireEvent.click(down());
   fireEvent.click(apply());
-  await press('Select Knight 1');
+  await press('Select Knight 1, thumbs down');
   expect(down()).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(down());
   expect(apply()).toBeEnabled();

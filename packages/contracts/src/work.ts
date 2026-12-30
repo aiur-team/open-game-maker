@@ -20,6 +20,11 @@ export type WorkFacts = {
   reasons: string[];
   outcome?: WorkOutcome;
   pr?: { number: number; merged: boolean; mergedAt?: string };
+  /**
+   * The commit on the repository's default branch that closed the ticket, by the tracker's own close event, and when it
+   * got there. Absent when nothing proves it: `pr` is any pull request that names the ticket, which is no proof.
+   */
+  landed?: { commit: string; branch: string; at: string };
   /** The ticket's title now; the worker of a bug report shortens it first (#4106). */
   title?: string;
   /**
@@ -120,6 +125,8 @@ export interface WorkRunner {
   message(ref: WorkRef, text: string, key: string): Promise<WorkReceipt>;
   cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
   read(ref: WorkRef): Promise<WorkFacts>;
+  /** Whether the commit `head` contains `commit`. Throws when the tracker cannot say. */
+  contains?(repo: string, commit: string, head: string): Promise<boolean>;
   stills?(ref: WorkRef): Promise<WorkStill[]>;
   stillImage?(ref: WorkRef, id: string): Promise<Uint8Array>;
   history?(ref: WorkRef): Promise<WorkLogEntry[]>;

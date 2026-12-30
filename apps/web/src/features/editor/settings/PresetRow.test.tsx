@@ -206,8 +206,28 @@ it('gives a saved one new values under its own name, and offers that name after 
   expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveValue('Calm');
   await press('Save');
   await waitFor(() => expect(names().filter((name) => name === 'Calm')).toHaveLength(1));
-  expect(writes).toEqual([
-    { method: 'PATCH', id: 'p1', json: { body: { values: { 'hero.hearts': 7, 'hero.damagetaken': 100 } } } },
+  const body = { values: { 'hero.hearts': 7, 'hero.damagetaken': 100 } };
+  expect(writes).toEqual([{ method: 'PATCH', id: 'p1', json: { body, seen: '2026-12-01T10:00:00.000Z' } }]);
+});
+
+it('says that somebody else saved it since it was used, and replaces theirs only with the next save', async () => {
+  saved = [stored('p1', 'Calm', { 'hero.hearts': 9 })];
+  const { show } = open();
+  await press('Calm');
+  show({ schemaVersion: 1, globals: { 'hero.hearts': 7 }, entities: {} });
+  const theirs = '2026-12-01T11:00:00.000Z';
+  saved = [{ ...saved[0]!, updatedAt: theirs }];
+  refuse = new ApiError(409, { error: 'saved_changed' });
+  await press(KEEP);
+  await press('Save');
+  const message = 'Not saved: someone else saved this preset too. Save again to replace theirs.';
+  await waitFor(() => expect(pushToast).toHaveBeenCalledWith(message));
+  refuse = undefined;
+  await press('Save');
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes.map(({ json }) => json)).toEqual([
+    expect.objectContaining({ seen: '2026-12-01T10:00:00.000Z' }),
+    expect.objectContaining({ seen: theirs }),
   ]);
 });
 

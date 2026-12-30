@@ -102,7 +102,7 @@ describe('shared Glass asset browser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All assets' }));
     expect(scopeChanged).toHaveBeenCalledWith('all');
     expect(screen.queryByText('In-game')).not.toBeInTheDocument();
-    const select = screen.getByRole('checkbox', { name: 'Select Knight' });
+    const select = screen.getByRole('checkbox', { name: 'Select Knight, thumbs up' });
     expect(select).toHaveAttribute('data-vote', 'want');
     const waiting = screen.getByRole('button', { name: 'Review Rogue' });
     expect(waiting).toHaveAttribute('data-asset-state', 'unallowed');

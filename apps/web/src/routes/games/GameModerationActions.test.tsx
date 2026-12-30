@@ -132,7 +132,7 @@ function openGames(
   vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal(
     'matchMedia',
-    vi.fn(() => ({ matches: false })),
+    vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   vi.stubGlobal('scrollTo', vi.fn());
   render(

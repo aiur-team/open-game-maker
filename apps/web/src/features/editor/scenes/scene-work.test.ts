@@ -9,6 +9,7 @@ vi.mock('../api', () => api);
 vi.mock('./scene-api', () => ({ restoreSceneRevision }));
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 
+import { ApiError } from '../../../lib/api/client';
 import { record } from '../map/edit';
 import {
   goBackToRevision,
@@ -97,6 +98,51 @@ it('keeps the steps made while a save was out, and those of a save that failed',
   expect(pushToast).toHaveBeenCalledExactlyOnceWith('Not saved');
   expect(torches()).toBe(3);
   expect(sceneWork('game', hall).saving).toBe(false);
+});
+
+it('says that somebody else changed the same pieces, and replaces them only with the next save', async () => {
+  draw(2);
+  api.saveEditorScene.mockRejectedValueOnce(new ApiError(409, { error: 'scene_changed', details: { rev: 4 } }));
+  expect(await saveScene('game', hall)).toBe(false);
+  expect(pushToast).toHaveBeenCalledExactlyOnceWith(
+    'Not saved: someone else changed the same pieces. Save again to replace theirs.',
+  );
+  expect(torches()).toBe(2);
+
+  api.saveEditorScene.mockResolvedValue({ rev: 5, doc: doc(2), saved: true });
+  expect(await saveScene('game', hall)).toBe(true);
+  expect(api.saveEditorScene).toHaveBeenLastCalledWith(
+    'game',
+    hall,
+    expect.objectContaining({ baseRev: 1, replaces: 4 }),
+  );
+  draw(3);
+  await saveScene('game', hall);
+  expect(api.saveEditorScene.mock.lastCall![2]).not.toHaveProperty('replaces');
+});
+
+it('never takes away pieces that somebody else saved, by Undo or by steps made meanwhile', async () => {
+  draw(2);
+  api.saveEditorScene.mockResolvedValueOnce({ rev: 3, doc: doc(4), saved: true }); // Revision 2 was somebody else's.
+  await saveScene('game', hall);
+  expect(torches()).toBe(4);
+  expect(sceneWork('game', hall).drawing!.history.past).toEqual([]);
+
+  let finish!: (saved: unknown) => void;
+  draw(5);
+  api.saveEditorScene.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  const saving = saveScene('game', hall);
+  draw(6);
+  finish({ rev: 5, doc: doc(9), saved: true });
+  await saving;
+  api.saveEditorScene.mockResolvedValueOnce({ rev: 6, doc: doc(9), saved: true });
+  await saveScene('game', hall);
+  /* Based on the revision the steps were made on, so the server puts only them on the newest one. */
+  expect(api.saveEditorScene).toHaveBeenLastCalledWith(
+    'game',
+    hall,
+    expect.objectContaining({ baseRev: 3, doc: doc(6) }),
+  );
 });
 
 it('opens the newest saved head again, not the one the unsaved steps started from', async () => {

@@ -102,6 +102,7 @@ export async function track(
     {
       ...(facts.outcome ? { outcome: facts.outcome } : {}),
       ...(facts.pr ?? {}),
+      ...(facts.landed ? { landed: facts.landed } : {}),
       ...(launchedAt ? { launchedAt } : {}),
     },
     kind === 'ticket.closed' && closedAt ? notBeforeCancel(events, ref, closedAt) : undefined,

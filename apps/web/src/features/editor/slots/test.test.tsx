@@ -149,7 +149,7 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
     ],
   };
   const { arena } = renderPanel({ categories: [category] });
-  for (const name of ['Attack: Slash', 'Select Roar', 'Use for Attack', 'Remove Roar']) {
+  for (const name of ['Attack: Slash', 'Select Roar, thumbs up', 'Use for Attack', 'Remove Roar']) {
     fireEvent.click(await screen.findByRole(cornerRole(name), { name }));
     await act(async () => {});
   }

@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../lib/api/client';
 import { UpdateIndicator, type PublishedApi } from './UpdateIndicator';
 
 const currentBuild = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -31,4 +32,18 @@ it('offers no update without an update to make, yet still reports the new releas
   expect(screen.queryByRole('button', { name: 'Update available' })).not.toBeInTheDocument();
   view.rerender(<UpdateIndicator {...props} onUpdate={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Update available' })).toBeVisible();
+});
+
+it('says nothing about an update check that is refused because the sign-in ended', async () => {
+  const api = vi
+    .fn<PublishedApi>()
+    .mockRejectedValueOnce(new ApiError(401, undefined))
+    .mockRejectedValueOnce(new ApiError(500, undefined));
+  const onError = vi.fn();
+  render(<UpdateIndicator api={api} currentBuildId={currentBuild} gameId="game" onError={onError} />);
+  await act(async () => {});
+  expect(api).toHaveBeenCalledOnce();
+  expect(onError).not.toHaveBeenCalled();
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
 });

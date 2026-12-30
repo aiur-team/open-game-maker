@@ -34,6 +34,23 @@ export async function atStoredCommit<T>(
   }
 }
 
+/** Reads a version at its last commit, or where it started: the checkout of a shared repository may lack the former. */
+export async function atVersion<T>(
+  deps: AppDeps,
+  game: GameRow,
+  version: { gitSha: string | null; forkGitSha: string | null },
+  read: (sha: string) => Promise<T>,
+): Promise<T> {
+  const tried = [version.gitSha, version.forkGitSha].filter((sha) => sha !== null);
+  for (const [index, sha] of tried.entries())
+    try {
+      return await (index < tried.length - 1 ? read(sha) : atStoredCommit(deps, game, sha, read));
+    } catch (error) {
+      if (index === tried.length - 1 || !noSuchCommit(error)) throw error;
+    }
+  throw new Error('the version has no commit');
+}
+
 export function noSuchCommit(error: unknown): boolean {
   const { stderr } = error as { stderr?: Buffer | string };
   return !!stderr && String(stderr).includes('Needed a single revision');

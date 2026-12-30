@@ -3,3 +3,10 @@
 .asset-browser-audio-art {
   background: var(--asset-browser-art);
 }
+/* A disliked track of an album steps back. */
+.asset-browser-album .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-player img {
+  opacity: 0.5;
+}
+.asset-browser-album .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-name {
+  color: var(--ogm-ink-muted);
+}

@@ -11,9 +11,11 @@ import type {
   AssetBrowserItem,
   AssetBrowserOpenReview,
   AssetBrowserReview,
+  AssetBrowserVote,
   AssetBrowserWaveformLoader,
 } from './types';
 import './asset-browser.css';
+import './asset-browser-board.css';
 import './asset-browser-card-orbs.css';
 import './asset-browser-bulk.css';
 import './asset-browser-stack.css';
@@ -179,6 +181,10 @@ export function reviewLabel(review: AssetBrowserReview, action = `Review ${revie
   return [action, result, review.note && 'has a note'].filter(Boolean).join(', ');
 }
 
+function ReviewIcon({ vote }: { vote?: AssetBrowserVote }) {
+  return <CatalogueIcon name={vote === 'want' ? 'like' : vote ? 'dislike' : 'review'} size={16} asDrawn />;
+}
+
 /** Shows the thumb that was given, or a message where one can be: an empty circle would read as a checkbox. */
 export function BrowserReviewCircle({
   id,
@@ -201,7 +207,7 @@ export function BrowserReviewCircle({
       data-vote={review.vote}
       onClick={(event) => onOpen(review, event.currentTarget)}
     >
-      <CatalogueIcon name={review.vote === 'want' ? 'like' : review.vote ? 'dislike' : 'message'} size={16} />
+      <ReviewIcon vote={review.vote} />
       {review.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );
@@ -219,7 +225,7 @@ export function BrowserReviewCount({ of, count }: { of: keyof typeof reviewIcons
   );
 }
 
-/** The round checkbox of a bulk selection. Its ring keeps the colour of a thumb that was given. */
+/** The round checkbox of a bulk selection. Until it is checked it keeps the thumb that was given. */
 export function BrowserCheckCircle({
   id,
   className = '',
@@ -239,20 +245,22 @@ export function BrowserCheckCircle({
   describedBy?: string;
   onToggle(): void;
 }) {
+  const vote = checked ? undefined : review?.vote;
   return (
     <GlassOrb
       id={id}
       className={`asset-browser-review-circle asset-browser-check ${className}`}
       role="checkbox"
-      aria-label={label}
+      aria-label={review ? reviewLabel(review, label) : label}
       aria-describedby={describedBy}
       aria-checked={checked}
       aria-busy={busy || undefined}
       disabled={busy}
-      data-vote={review?.vote}
+      data-vote={vote}
       onClick={onToggle}
     >
       {checked && <CatalogueIcon name={checked === true ? 'check' : 'minus'} size={16} />}
+      {vote && <ReviewIcon vote={vote} />}
       {review?.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );

@@ -54,7 +54,11 @@ const picked =
 /** NewGameChat.dc.html: the builder has asked its question, and enough is known to make the plan. */
 const said = [
   { actor: 'agent', text: 'Tell me about the game in your own words.' },
-  { actor: 'creator', text: 'Two friends run a tiny bakery in a forest village and fight off goblins at night.' },
+  {
+    actor: 'creator',
+    text: 'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
+    spoken: true,
+  },
   {
     actor: 'agent',
     text: 'Is the fighting real-time or turn-based?',

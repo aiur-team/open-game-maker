@@ -1,5 +1,6 @@
 import type { AppFixture } from './parity-app-logo.js';
 import { planFixtures } from './parity-app-plan.js';
+import { versionsFixtures } from './parity-app-versions.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -54,43 +55,6 @@ const about = (it: { id: string }, more: Record<string, unknown> = {}) => {
     ...own,
   };
 };
-
-/** Versions.dc.html: a preview, Main, the live 3.0.0 opened, three older releases and the forest branch. */
-const release = (version: string, day: string, seq: number, items: string[]) => ({
-  id: `r${seq}`,
-  version,
-  seq,
-  buildId: `b${seq}`,
-  gameId: 'versions',
-  snapshotId: `s${seq}`,
-  gitTag: `v${version}`,
-  kind: 'publish',
-  publishedBy: 'u1',
-  publishedAt: `2026-${day}T12:00:00Z`,
-  changelog: { summary: items[0], items: items.map((text) => ({ kind: 'add', text })) },
-});
-const versions = about(game('versions', 'Dusk Helm', '726322b49cbb6779addc964e3cf5fdd9'), {
-  '/previews': {
-    previews: [{ ticket: '12', buildId: 'preview-1', createdAt: '2026-12-17T12:00:00Z', title: 'Boss arena' }],
-  },
-  '/releases': {
-    releases: [
-      release('2.0.0', '11-30', 1, ['First forest']),
-      release('2.2.0', '12-08', 2, ['Added forest levels', 'Improved torch lighting']),
-      release('2.2.1', '12-11', 3, ['Fixed the forest gate']),
-      release('3.0.0', '12-14', 4, ['Added the boss arena']),
-    ],
-  },
-  '/branches': {
-    branches: [
-      { id: 'main', name: 'main', status: 'active', version: '3.0.0', latestBuildId: 'b4' },
-      { id: 'forest', name: 'forest', status: 'active', version: '3.0.1', latestBuildId: 'b5' },
-    ],
-  },
-  '/branches/main/design': { rev: 1, buildId: 'b4', doc: { schemaVersion: 1, globals: {}, entities: {} } },
-  '/published': { buildId: 'b4', releaseId: 'r4', version: '3.0.0' },
-  '/builds': { builds: [{ id: 'b4', branchId: 'main', status: 'tested', artifact: 'present' }] },
-});
 
 /** Review.dc.html: the first of two questions, a picture for each answer, B picked. */
 const question = (number: number, title: string, text: string, options: { id: string; label: string }[]) => ({
@@ -224,27 +188,7 @@ const signedOut = {
 /** The title, an invite, and what happens to a game: its versions, its questions and the work on it. */
 export const WORK_FIXTURES: Record<string, AppFixture> = {
   ...planFixtures(activity),
-  versions: {
-    head: 'button[aria-label="Dusk Helm settings"]',
-    post: {},
-    get: versions,
-    async arrive(page) {
-      await page.getByRole('button', { name: 'Dusk Helm settings' }).click(timeout);
-      await page
-        .locator('.mf-tool')
-        .getByRole('button', { name: /^Versions/u })
-        .click(timeout);
-      const live = page.locator('.mf-versions-list .mf-version', { hasText: 'v3.0.0' });
-      await live.locator('button').first().click(timeout);
-      await page.getByText('Added the boss arena').waitFor(timeout);
-      // On a low screen the click scrolls the window; the boards show its top.
-      await page.locator('.mf-versions-window').evaluate((panel) => {
-        for (const box of [panel, ...panel.querySelectorAll('*')]) box.scrollTop = 0;
-      });
-      await rest(page);
-    },
-  },
-  'versions-page': { head: 'h1', post: {}, get: versions, arrive: showing('New version from here') },
+  ...versionsFixtures(about(game('versions', 'Dusk Helm', '726322b49cbb6779addc964e3cf5fdd9'))),
   title: {
     head: '.title-logo',
     post: {},
@@ -277,6 +221,11 @@ export const WORK_FIXTURES: Record<string, AppFixture> = {
     get: review,
     async arrive(page) {
       await page.getByRole('button', { name: 'B, thumbs up' }).click(timeout);
+      /* The board tints its one sample picture for each answer. */
+      await page.addStyleTag({
+        content: `.rv .cell:nth-child(1) img { filter: sepia(0.3) saturate(1.25); }
+          .rv .cell:nth-child(2) img { filter: hue-rotate(15deg) brightness(0.8) saturate(0.9); }`,
+      });
       await rest(page);
     },
   },

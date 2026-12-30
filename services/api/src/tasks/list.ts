@@ -15,6 +15,7 @@ import { readTaskSource } from '../review-rounds/task-provenance.js';
 import { coreEntries, listCoreCommands } from './core-commands.js';
 import { listCardCommands } from '../card-reviews/commands.js';
 import { findRaised } from '../agent-work/raised.js';
+import { isAppDecision } from '../job-commands/app-owned.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type CreatorPage = Awaited<ReturnType<typeof listCreatorCommands>>;
@@ -171,7 +172,8 @@ async function gameTasks(
   return result;
 }
 
-/** What an agent from outside raised (#4697): OGM keeps it itself, so no daemon has to confirm it. */
+/** What an agent from outside raised (#4697), or asked where the app owns questions (#4919): OGM keeps it itself, so
+ * no daemon has to confirm it. */
 function raisedTask(deps: AppDeps, command: CreatorPage['commands'][number]): TaskItem | undefined {
   const { game_id: gameId, ticket, decision_id: id, game_title: title } = command;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
@@ -189,7 +191,8 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
   const tasks: TaskItem[] = [];
   for (const command of page.commands) {
     if (command.decision_id.startsWith('report:')) continue;
-    if (findRaised(deps.db, command.game_id, command.decision_id)) {
+    // The app keeps an agent's question itself where no Aiur link answers its job (#4919): no daemon confirms it either.
+    if (isAppDecision(command.decision_id) || findRaised(deps.db, command.game_id, command.decision_id)) {
       const raised = raisedTask(deps, command);
       if (raised) tasks.push(raised);
       continue;

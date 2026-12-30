@@ -319,7 +319,7 @@ function browseFromEditorVersion(branch: { id: string; name: string }, ownerId?:
 it('attaches assets to the main draft when the editor uses the main branch ID', async () => {
   browseFromEditorVersion({ id: 'b_main', name: 'main' });
   fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Attach to chat' }));
   expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
   expect(readChatAssets(editorAssetDraftKey('game', 'main'))).toEqual([expect.objectContaining({ id: 'orc' })]);
@@ -331,7 +331,7 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
   onTestFinished(() => void vi.unstubAllEnvs());
   browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
   fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' }));
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   // The game keeps a rating and its note, so the asset opens as it does everywhere else.
@@ -342,7 +342,7 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
   const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
   fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
-  const tile = await screen.findByRole('checkbox', { name: 'Select Orc' });
+  const tile = await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();

@@ -43,7 +43,7 @@ afterEach(() => {
 
 const users = [
   { email: 'player@example.test', name: 'Player', userId: 'player', role: 'player', access: 'hide' },
-  { email: 'maker@example.test', name: 'Alexis', userId: 'maker', role: 'maker', access: 'play' },
+  { email: 'maker@example.test', name: 'Ari', userId: 'maker', role: 'maker', access: 'play' },
   { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'maker', access: 'edit' },
   { email: 'invite@example.test', name: null, userId: null, role: 'player', access: 'hide' },
 ];
@@ -131,11 +131,13 @@ function renderCog(game: Partial<ToolGame> = {}) {
                         ? { users }
                         : url.endsWith('/branches')
                           ? { branches: branches_ }
-                          : url.endsWith('/builds')
-                            ? { builds: [] }
-                            : url.endsWith('/releases')
-                              ? { releases }
-                              : game_,
+                          : url.endsWith('/offerable')
+                            ? { versions: [{ id: 'main', name: 'main', fromRev: 1, blocked: null }] }
+                            : url.endsWith('/builds')
+                              ? { builds: [] }
+                              : url.endsWith('/releases')
+                                ? { releases }
+                                : game_,
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
@@ -180,8 +182,6 @@ it('opens Activity in place and Versions in a window, with Back and Escape retur
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   expect(screen.getByRole('dialog', { name: 'Versions' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /^Other versions/ }));
-  expect(screen.getByRole('link', { name: /^Manage versions/ })).toHaveAttribute('href', '/g/g1/versions');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Escape' });
   expect(onEscape).not.toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole('button', { name: /^Versions/ }), { key: 'Escape' });
@@ -229,7 +229,7 @@ it('builds every tool from the UI library', async () => {
   const who = await screen.findByRole('group', { name: 'Who can play' });
   expect(who).toHaveClass('ogm-glass-segmented');
   fireEvent.click(await screen.findByRole('button', { name: /^Main/ }));
-  expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-menu-item');
+  expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-button');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
@@ -241,15 +241,19 @@ it('builds every tool from the UI library', async () => {
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
-  expect(await screen.findByRole('group', { name: 'Alexis access' })).toHaveClass('ogm-glass-segmented');
+  expect(await screen.findByRole('group', { name: 'Ari access' })).toHaveClass('ogm-glass-segmented');
   expect(rawControls(container)).toEqual([]);
+  // Access.dc.html is a page over the tiles (#4861): Back closes it.
+  const page = screen.getByRole('dialog', { name: 'Access' });
+  fireEvent.click(within(page).getByRole('button', { name: 'Back' }));
+  expect(page).not.toBeInTheDocument();
 });
 
 it('groups game access by owner, users and invites while keeping the access controls', async () => {
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
-  const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  const maker = within(members).getByRole('group', { name: 'Ari access' });
   // Access.dc.html, approved in #2583: the choices are words, and the chosen one takes the info blue.
   expect(
     within(maker)
@@ -297,7 +301,7 @@ it('sends a play invitation for this game and only submits once while sending', 
 
   finishSend(new Response(null, { status: 201 }));
   expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Invite by email' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Access' })).toBeVisible();
 });
 
@@ -393,15 +397,16 @@ it('lets a non-owner turn Soon off without listing the game', async () => {
 });
 
 // The rollback dialog is portalled out of the tool: its Escape must close it and leave the cog where it was.
-it('keeps Escape inside the rollback dialog', async () => {
+it('goes from the rollback step to the list with Escape, and closes nothing', async () => {
   const { onEscape } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   fireEvent.click(await screen.findByRole('button', { name: /^v1/ }));
-  fireEvent.click(screen.getByRole('button', { name: /^Roll back to v1/ }));
-  const window = screen.getByRole('dialog', { name: 'Versions' });
-  const dialog = screen.getAllByRole('dialog').find((each) => each !== window)!;
-  fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
-  expect(screen.getByRole('dialog')).toBe(window);
+  fireEvent.click(screen.getByRole('button', { name: 'Roll back to v1' }));
+  const window = within(screen.getByRole('dialog', { name: 'Versions' }));
+  expect(window.getByRole('heading', { name: 'Back to v1' })).toBeVisible();
+  fireEvent.keyDown(window.getByRole('button', { name: 'Back' }), { key: 'Escape' });
+  expect(window.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  expect(window.getByRole('button', { name: 'Roll back to v1' })).toHaveFocus();
   expect(onEscape).not.toHaveBeenCalled();
 });
 
@@ -474,20 +479,15 @@ it("lists what was offered back, and reviews an offer in a new version's merge o
 
 it("offers a copy's changed versions back to the original", async () => {
   forks_ = { ...allForks, canOffer: true };
-  branches_ = [
-    { id: 'main', name: 'main', status: 'active', headRev: 2 },
-    { id: 'b2', name: 'Night sky', status: 'active', headRev: 0 },
-  ];
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   const group = await screen.findByRole('group', { name: 'Offer back to Blobs VS Blocks' });
-  expect(within(group).queryByRole('button', { name: /Night sky/ })).toBeNull();
   fireEvent.click(within(group).getByRole('button', { name: /All my changes/ }));
   await waitFor(() =>
     expect(within(group).getByRole('button', { name: /All my changes/ })).toHaveTextContent('Offered'),
   );
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/offers',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify({ branchId: 'main' }) }),
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ branchId: 'main', fromRev: 1 }) }),
   );
 });

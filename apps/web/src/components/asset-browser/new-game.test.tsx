@@ -154,9 +154,8 @@ it('keeps a checked asset selected when an individual review records a dislike',
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('group', { name: 'Asset selection' })).toBeVisible();
-  const selection = within(starting).getByRole('checkbox', { name: 'Select Knight' });
+  const selection = within(starting).getByRole('checkbox', { name: 'Select Knight, thumbs down' });
   expect(selection).toHaveAttribute('aria-checked', 'true');
-  expect(selection).toHaveAttribute('data-vote', 'avoid');
   expect(within(starting).getByRole('button', { name: 'Review Knight, thumbs down' })).toBeVisible();
 });
 

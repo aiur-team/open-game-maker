@@ -34,7 +34,7 @@ import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
 import { useNotice } from './use-notice';
-import { useSearchText } from './use-search-text';
+import { useBrowserSearch } from './use-search-text';
 
 type Props = {
   surface?: AssetBrowserSurface;
@@ -138,12 +138,11 @@ export function AssetBrowser({
 }: Props) {
   const session = useSession();
   const user = session.data?.user.id;
-  const search = useSearchText();
-  const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
   const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
+  const { query, field } = useBrowserSearch(screenQuery, surface === 'allowlist' && scope === 'allowed');
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
   const [camera, setCamera] = useState<Camera>();
@@ -424,6 +423,7 @@ export function AssetBrowser({
       ? {
           label: 'View',
           icon: 'view',
+          outer: path.length > 2,
           options: views.map(([id, label]) => ({
             id,
             label,
@@ -520,7 +520,7 @@ export function AssetBrowser({
       game={game}
       scope={scope}
       onScopeChange={setScope}
-      search={screenQuery === undefined ? search.field : undefined}
+      search={field}
       breadcrumbs={breadcrumbs}
       categories={categories}
       groups={[...groups.values()]}

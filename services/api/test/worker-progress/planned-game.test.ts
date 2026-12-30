@@ -1,200 +1,7 @@
-import type { AiurClient } from '@ogm/aiur-client';
-import { workFacts } from '@ogm/builder';
-import type { WorkRef, WorkRunner } from '@ogm/contracts';
-import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseBuildOrder } from '../../../../apps/web/vendor/aiur-build-order/src/index.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
-
-// #3661: aiur is switched off on purpose, so a planned game's Ticket tab and Build order read OGM's own record of the
-// work: each ticket's job plan, and its state from the work runner. A QA maker's new game is the case that failed: its
-// request (59) and finished planner (60) plan the game, and its one step (62) is parked and blocked by the open request.
-// Another creator's game shares the repository, as every game of an instance does.
-const ids = {
-  owner: 'u_36610000-0000-4000-8000-000000000001',
-  other: 'u_36610000-0000-4000-8000-000000000002',
-  game: 'g_36610000-0000-4000-8000-000000000001',
-  dusk: 'g_36610000-0000-4000-8000-000000000002',
-};
-const AT = '2026-12-21T21:00:00.000Z';
-
-type Issue = {
-  title: string;
-  labels: string[];
-  state?: 'closed';
-  reason?: string;
-  blockers?: number;
-  pr?: { number: number; merged: boolean };
-};
-type Filed = {
-  id: string;
-  game?: string;
-  kind: 'new_game' | 'feature';
-  key: string | null;
-  worker?: 'external';
-  plan: object;
-  issues: [string, number][];
-};
-
-const ticket = (key: string, acceptanceCriteria: string[]) => ({
-  key,
-  skills: ['role:gameplay'],
-  dependsOn: [],
-  acceptanceCriteria,
-});
-const REQUEST: Filed = {
-  id: 'j_request',
-  kind: 'new_game',
-  key: null,
-  plan: {
-    title: 'Firefly Night',
-    summary: 'A calm forest game.',
-    scope: { included: ['A calm forest at night'], excluded: ['Combat'] },
-    tickets: [ticket('whole-game', ['The whole game is playable'])],
-  },
-  issues: [
-    ['new-game', 59],
-    ['new-game-plan', 60],
-  ],
-};
-const STEP: Filed = {
-  id: 'j_step',
-  kind: 'feature',
-  key: 'planner:j_request:first',
-  plan: {
-    title: 'First playable: light five fireflies',
-    summary: 'For the worker: read docs/decisions.json before starting.',
-    scope: { included: ['One forest clearing', 'Five fireflies to light'], excluded: ['A second level'] },
-    // The API stores these beside a planner step's plan (`admitPlannerChild`).
-    _plannerBase: { branch: 'aiur/60', sha: 'a'.repeat(40) },
-    _firstPlayable: true,
-    tickets: [ticket('build', ['All five fireflies light up', 'The game says when all are lit'])],
-  },
-  issues: [['build', 62]],
-};
-const NEXT: Filed = { ...STEP, id: 'j_next', key: 'planner:j_request:next', issues: [['build', 63]] };
-const DUSK: Filed = { ...STEP, id: 'j_dusk', game: ids.dusk, key: 'planner:j_other:first', issues: [['build', 71]] };
-const EDIT: Filed = {
-  id: 'j_edit',
-  kind: 'feature',
-  key: 'edit:1',
-  plan: {
-    title: 'Make the fireflies brighter',
-    summary: 'Make the fireflies brighter',
-    scope: { included: ['Make the fireflies brighter'], excluded: [] },
-    tickets: [ticket('edit', ['Make the fireflies brighter'])],
-  },
-  issues: [['edit', 64]],
-};
-const FINISHED = { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' } as const;
-const ISSUES: Record<number, Issue> = {
-  59: { title: 'Firefly Night', labels: ['request:new-game'] },
-  60: { title: 'Plan firefly-night', labels: ['game:firefly', 'agent:queued'], state: 'closed', reason: 'completed' },
-  62: { title: 'First playable: light five fireflies', labels: ['game:firefly', 'agent:parked'], blockers: 1 },
-  63: { title: 'Add a pond', labels: ['game:firefly', 'agent:in-progress'] },
-  64: { title: 'Make the fireflies brighter', labels: ['game:firefly', 'agent:in-progress'] },
-  70: { title: 'Filed by hand', labels: ['game:firefly', 'agent:todo'] },
-  71: { title: 'Another game', labels: ['game:dusk', 'agent:todo'] },
-};
-
-async function setup(jobs: Filed[], issues = ISSUES) {
-  const deps = makeDeps();
-  deps.config.aiurEnabled = false;
-  installUsers(
-    deps,
-    [ids.owner, ids.other].map((userId) => ({
-      kind: 'user' as const,
-      userId,
-      platformRole: 'none' as const,
-      capability: 'creator' as const,
-      email: `${userId}@example.test`,
-    })),
-  );
-  for (const game of [
-    { id: ids.game, ownerId: ids.owner, title: 'Firefly Night', slug: 'firefly' },
-    { id: ids.dusk, ownerId: ids.other, title: 'Dusk', slug: 'dusk' },
-  ])
-    deps.db
-      .insert(schema.games)
-      .values({
-        ...game,
-        githubOwner: 'fixture',
-        githubRepo: 'shared',
-        visibility: 'private',
-        repoVisibility: 'private',
-        createdAt: AT,
-      })
-      .run();
-  for (const job of jobs) {
-    deps.db
-      .insert(schema.jobs)
-      .values({
-        id: job.id,
-        gameId: job.game ?? ids.game,
-        branchId: 'main',
-        creatorId: ids.owner,
-        kind: job.kind,
-        complexity: 2,
-        state: 'queued',
-        start: 'now',
-        slot: 'edit',
-        worker: job.worker,
-        plan: JSON.stringify(job.plan),
-        reservation: '{}',
-        hardCapMicroUsd: 0,
-        idempotencyKey: job.key,
-        createdAt: AT,
-        updatedAt: AT,
-      })
-      .run();
-    for (const [key, issueNumber] of job.issues)
-      deps.db
-        .insert(schema.jobTickets)
-        .values({ jobId: job.id, key, issueNumber, repo: 'fixture/shared', sig: 's' })
-        .run();
-  }
-  const read = vi.fn(async ({ issue }: WorkRef) => {
-    const view = issues[issue]!;
-    return workFacts(
-      {
-        state: view.state ?? 'open',
-        stateReason: view.reason ?? null,
-        labels: view.labels,
-        updatedAt: AT,
-        openBlockers: view.blockers ?? 0,
-      },
-      view.pr,
-    );
-  });
-  deps.registry.workRunner = { read } as unknown as WorkRunner;
-  const rows = Object.entries(issues).map(([number, issue]) => ({
-    ticket: number,
-    title: issue.title,
-    labels: issue.labels,
-    closedAt: issue.state ? AT : null,
-    updatedAt: AT,
-    outcome: issue.reason === 'completed' ? 'Completed' : 'Closed',
-    url: `https://github.com/fixture/shared/issues/${number}`,
-  }));
-  deps.registry.trackerTickets = async (_repo, state) => ({
-    stale: false,
-    tickets: rows.filter(({ closedAt }) => (closedAt ? 'closed' : 'open') === state),
-  });
-  // Like the real lookup, it answers with a closed ticket only when asked to.
-  deps.registry.trackerTicket = async (_repo, id, options) =>
-    rows.find(({ ticket, closedAt }) => ticket === id && (options?.includeClosed || !closedAt)) ?? null;
-  // Off means no request reaches a daemon: a read that asked for a client would fail here.
-  deps.aiurClientForGame = vi.fn(async (): Promise<AiurClient> => {
-    throw new Error('aiur called');
-  });
-  const { app } = await makeApp(deps);
-  const get = async (path: string, as = ids.owner, game = ids.game) => {
-    const response = await app.request(`/api/v1/games/${game}${path}`, { headers: asUser(as) });
-    return { status: response.status, body: await response.json() };
-  };
-  return { deps, get, read };
-}
+import { ids, REQUEST, STEP, NEXT, DUSK, EDIT, FINISHED, LANDED, ISSUES, setup, type Issue } from './planned-game.js';
 
 /** GitHub fails every read of titles and labels, though not the runner's own. */
 function failTracker({ registry }: { registry: Awaited<ReturnType<typeof setup>>['deps']['registry'] }) {
@@ -317,7 +124,7 @@ describe('Build order while aiur is off', () => {
   it("counts the planner's steps, each in its own state, and leaves later requests out", async () => {
     const { get } = await setup([...PLANNED, NEXT], {
       ...ISSUES,
-      62: { ...FINISHED, pr: { number: 5, merged: true } },
+      62: { ...FINISHED, ...LANDED },
     });
     const { body } = await get('/build-order/plan');
     // An edit (64) asked for in chat is not a step of the plan, however busy it is.
@@ -358,52 +165,17 @@ describe('Build order while aiur is off', () => {
 });
 
 describe('what a planned step says beside its status', () => {
-  // An outside agent's plan has an order, and the plan's answer said nothing of it (#4797).
-  it('says which steps a step waits for, and leaves that out when it does not know', async () => {
-    const step = (key: string, dependsOn: string[]) => ({ ...ticket(key, ['It works']), dependsOn });
-    const handedIn: Filed = {
-      ...STEP,
-      id: 'j_outside',
-      kind: 'new_game',
-      key: null,
-      worker: 'external',
-      plan: { ...STEP.plan, tickets: [step('art', []), step('level', ['art']), step('boss', ['level', 'music'])] },
-      // `music` is not filed yet, and a later revision of the plan dropped `old`.
-      issues: [
-        ['new-game', 59],
-        ['level', 62],
-        ['art', 63],
-        ['boss', 64],
-        ['old', 70],
-      ],
-    };
-    const { get } = await setup([handedIn], { ...ISSUES, 63: FINISHED });
-    const needs = async () =>
-      (await get('/build-order/plan')).body.tickets.map((row: { id: string; needs?: string[] }) => [row.id, row.needs]);
-    expect(await needs()).toEqual([
-      ['62', ['63']],
-      ['63', []],
-      ['64', undefined],
-      ['70', undefined],
-    ]);
-    // A step an outside agent planned reads the same on its own page.
-    expect((await get('/tickets/63/detail')).body.status).toBe('closed');
-  });
-
-  it("does not take the request that blocks a planner's step for a step", async () => {
-    const { get } = await setup([REQUEST, STEP]);
-    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ id: '62', needs: [], closed: false }]);
-  });
-
   it.each([
-    ['done once merged', 'done', 100, { number: 5, merged: true }],
-    ['closed when closed by hand beside an open pull request', 'closed', 0, { number: 5, merged: false }],
-    ['closed when closed without a pull request', 'closed', 0, undefined],
-  ])('calls a finished step %s', async (_how, status, percent, pr) => {
-    const { get } = await setup([REQUEST, STEP], { 62: { ...FINISHED, pr } });
+    ['done once its commit is on the main branch', 'done', 100, LANDED],
+    ['closed when a merged pull request only mentions it', 'closed', 0, { pr: { number: 5, merged: true } }],
+    ['closed when closed without a pull request', 'closed', 0, {}],
+  ])('calls a finished step %s', async (_how, status, percent, proof) => {
+    const { get } = await setup([REQUEST, STEP], { 62: { ...FINISHED, ...proof } });
     const { tickets, progress } = (await get('/build-order/plan')).body;
     expect(tickets).toMatchObject([{ status, closed: true }]);
-    expect(tickets[0].merged).toBe(pr?.merged);
+    expect(tickets[0].landed).toBe('landed' in proof ? true : undefined);
+    // No version is served yet, so nothing says whether players have it.
+    expect(tickets[0]).not.toHaveProperty('live');
     expect(progress).toMatchObject({ open: 0, percent });
     expect((await get('/tickets/62/detail')).body.status).toBe(status);
   });
@@ -463,7 +235,7 @@ describe('both screens while GitHub is slow or failing', () => {
   it('names a finished step without waiting for the list of everything that ever closed', async () => {
     // What blocked it may still be open, which no longer matters.
     const { get, deps } = await setup([REQUEST, STEP], {
-      62: { ...FINISHED, pr: { number: 5, merged: true }, blockers: 1 },
+      62: { ...FINISHED, ...LANDED, blockers: 1 },
     });
     const lists = deps.registry.trackerTickets!;
     // With 2,000 closed tickets that list takes about 35 s, and the app's proxy gives up on an answer after 26 s.

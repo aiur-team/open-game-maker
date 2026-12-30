@@ -141,7 +141,7 @@ it('does not carry an already sent review into a later message', { timeout: 30_0
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
   expect(onAttach.mock.calls[0]![0]).toEqual([expect.objectContaining({ id: 'knight', review: 'want' })]);
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Knight' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Knight, thumbs up' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
@@ -220,7 +220,7 @@ it('sends a checked asset without a rating that was removed after it was checked
   const onAttach = vi.fn();
   openDrawer(onAttach);
   await review('Knight', 'Thumbs up', 'Lead hero');
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight, thumbs up, has a note' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up, has a note' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Knight' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Thumbs up' }));

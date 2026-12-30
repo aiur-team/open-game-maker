@@ -31,6 +31,8 @@ export function useCommandCardAnswer(command: ReviewCommand, callbacks: CommandA
   const [sending, setSending] = useState(false);
   const [answer, setAnswer] = useState<SentReview>();
   const [error, setError] = useState<string>();
+  // Another answer came first: it is the one that counts, and this person's own review stays readable.
+  const [takenBy, setTakenBy] = useState<string>();
   const requestId = JSON.stringify([creatorId, commandSource(command), ...decisionIdentity(command)]);
   const current = useRef(requestId);
   current.current = requestId;
@@ -44,6 +46,7 @@ export function useCommandCardAnswer(command: ReviewCommand, callbacks: CommandA
   useEffect(() => {
     setAnswer(undefined);
     setError(undefined);
+    setTakenBy(undefined);
   }, [requestId]);
   useEffect(() => {
     onSendingChange?.(sending);
@@ -86,6 +89,9 @@ export function useCommandCardAnswer(command: ReviewCommand, callbacks: CommandA
         queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
       ]);
     } catch (failure) {
+      const conflict = answerConflict(failure);
+      if (conflict && mounted.current && current.current === requestId)
+        return await settleConflict(conflict, failure, command, sent, { setError, setTakenBy, setAnswer, onAnswered });
       const state = classifyAnswerFailure(failure);
       const pendingAnswer = { ...sent, pendingMessage: state.message };
       if (state.pending) onSend?.result?.(pendingAnswer, true);
@@ -105,10 +111,54 @@ export function useCommandCardAnswer(command: ReviewCommand, callbacks: CommandA
   return {
     answer,
     error,
+    takenBy,
     advanceFailed: answer?.advancePending,
     submit,
     ticketState: ('source' in command ? liveTicketState : ticketState) ?? 'updating',
   };
+}
+
+const refreshCommands = (command: ReviewCommand) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
+  ]);
+
+// Another answer came first (409). A newer version of the question: show it again, keeping the draft to send. Already
+// answered: a retry can't succeed, so say which answer counts, keep this review readable, and let the card leave.
+async function settleConflict(
+  conflict: { status: 'answered' | 'open'; option_id?: string },
+  failure: unknown,
+  command: ReviewCommand,
+  sent: SentReview,
+  set: {
+    setError(message: string): void;
+    setTakenBy(message: string): void;
+    setAnswer(answer: SentReview): void;
+    onAnswered(answer: SentReview): void;
+  },
+) {
+  await refreshCommands(command);
+  if (conflict.status === 'open') {
+    set.setError('This question changed. Look at it again, then send.');
+    throw failure;
+  }
+  const taken = { ...sent, pendingMessage: takenMessage(command, conflict.option_id) };
+  set.setTakenBy(taken.pendingMessage);
+  set.setAnswer(taken);
+  set.onAnswered(taken);
+}
+
+function takenMessage(command: ReviewCommand, optionId?: string): string {
+  const counted = command.options.find(({ id }) => id === optionId)?.label;
+  return `Already answered${counted ? `: ${counted}` : ''}. That answer counts; yours was not sent.`;
+}
+
+function answerConflict(error: unknown): { status: 'answered' | 'open'; option_id?: string } | undefined {
+  if (!(error instanceof ApiError) || error.status !== 409) return undefined;
+  const body = error.body as { status?: unknown; by?: unknown; option_id?: unknown } | null;
+  if (!body || body.by !== 'other' || (body.status !== 'answered' && body.status !== 'open')) return undefined;
+  return { status: body.status, ...(typeof body.option_id === 'string' ? { option_id: body.option_id } : {}) };
 }
 
 function classifyAnswerFailure(error: unknown) {
@@ -164,7 +214,8 @@ async function deliverCommandAnswer(
     reauthenticate: true,
     ...(creatorId ? { expectedUserId: creatorId } : {}),
     json: {
-      option_id: optionId,
+      // This route still requires an id; it takes a review without a like from the review itself.
+      option_id: optionId ?? command.recommend ?? command.options[0]?.id,
       version: command.version,
       review,
       ...(changeRequest ? { change_request: true } : {}),

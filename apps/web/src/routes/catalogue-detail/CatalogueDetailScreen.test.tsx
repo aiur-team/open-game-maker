@@ -251,6 +251,18 @@ it('offers a compatible rig from another pack and uses a model as fallback for m
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('modelRig=rig%3Ashared'), expect.anything());
 });
 
+it.each([
+  [['in-game', 'style-reference'], false],
+  [['style-reference'], true],
+])('labels a map with rights to %j only when it is for reference', async (uses, labelled) => {
+  const map = { ...item('town', 'map'), rights: { uses, attribution: null }, license: labelled ? 'Reference' : 'CC0' };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(map)));
+  mount('town');
+  expect(await screen.findByRole('heading', { name: 'town' })).toBeVisible();
+  expect(screen.queryByText('Reference') !== null).toBe(labelled);
+  expect(screen.queryByText('CC0')).toBeNull();
+});
+
 it('compares audio with another accessible catalogue track', async () => {
   vi.stubGlobal(
     'fetch',
