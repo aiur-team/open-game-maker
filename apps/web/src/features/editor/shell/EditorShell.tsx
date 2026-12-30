@@ -151,6 +151,7 @@ export function EditorShell({
     subcategory: chip,
     scene,
     ...place,
+    folded: nav.collapsed.panel ?? false,
     tool: session.tool,
     setTool,
     snap,
