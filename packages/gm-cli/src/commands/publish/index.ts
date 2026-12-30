@@ -165,7 +165,7 @@ export const command: GmCommand = {
   name: 'publish',
   summary: 'build a game and publish it: here and through the app when signed in, or on the host of a studio',
   usage:
-    '[<slug>] [--build <id>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>]',
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--build <id>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
     build: { type: 'string', help: 'go on with a build uploaded with your sign-in: its state, then its release' },
