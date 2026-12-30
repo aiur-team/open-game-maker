@@ -217,6 +217,18 @@ it('delivers a linked job Command skipped to its recommendation', async () => {
   expect(message).toHaveBeenCalledTimes(1);
 });
 
+it('delivers a linked job review without a like as nothing picked', async () => {
+  const { app, answerAsCreator, message } = await setup(true);
+  await app.request(`/api/v1/jobs/${ids.running}/commands/cp-voice-1/answer`, {
+    method: 'POST',
+    headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+    body: JSON.stringify({ option_id: 'needs_work', review: { likes: [], dislikes: [], notes: 'Too dark' } }),
+  });
+  expect(answerAsCreator.mock.calls[0]![1].option).toBeUndefined();
+  const any = [expect.anything(), expect.anything()];
+  expect(message).toHaveBeenCalledWith('7', expect.stringContaining('was picked.\nToo dark'), ...any);
+});
+
 it('does not deliver a spoken sibling when a different answer wins', async () => {
   const { deps, decision, answerAsCreator, message } = await setup(false);
   answerAsCreator.mockImplementationOnce(async () => {

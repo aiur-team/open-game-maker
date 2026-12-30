@@ -53,9 +53,16 @@
             "maxLength": 8000
           },
           "option_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "likes": {
             "maxItems": 12,
