@@ -226,7 +226,6 @@ const centre: Record<string, [number, number]> = {
   layers: [0, -1.5],
   chevronRight: [0.5, 0],
   message: [0, 0.5],
-  'pack-order': [0.25, 0],
 };
 /** `asDrawn` keeps the board's own place for an icon beside a label; alone in a circle an icon is centred (#2190). */
 export function CatalogueIcon({ name, size = 18, asDrawn }: { name: string; size?: number; asDrawn?: boolean }) {

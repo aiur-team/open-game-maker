@@ -2955,8 +2955,7 @@
         "docs/design/ux-canvas/project/asset-browser.css",
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["390x844 frame", "390x844 visual", "390x844 review-visual", "390x844 audio", "390x844 animation"]
+      ]
     },
     "allowed-assets": {
       "source": "docs/design/ux-canvas/project/ABAllowlist.dc.html",
@@ -3038,7 +3037,7 @@
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
-      "known": ["390x844 frame", "390x844 title", "390x844 crumbs", "390x844 filter", "390x844 sort"]
+      "known": ["390x844 title"]
     },
     "asset-model": {
       "source": "docs/design/ux-canvas/project/CatModel.dc.html",
@@ -5296,8 +5295,7 @@
         "docs/design/ux-canvas/project/asset-browser.css",
         "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
-      ],
-      "known": ["1440x900 frame", "1440x900 visual", "1440x900 review-visual", "1440x900 audio"]
+      ]
     },
     "new-game-sound-landscape": {
       "source": "docs/design/ux-canvas/project/NgSoundALandscape.dc.html",

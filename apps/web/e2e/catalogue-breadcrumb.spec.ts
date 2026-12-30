@@ -56,9 +56,11 @@ async function expectBreadcrumbsInView(nav: Locator, labels: string[]) {
   for (const name of labels) {
     const box = await nav.getByRole('button', { name, exact: true }).boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);
+    /* As on the board, a deep trail may scroll by its end margin: that takes the first crumb's padding, not its icon. */
+    const padding = name === labels[0] && labels.length > 2 ? 8 : 0;
+    expect(box!.x + padding).toBeGreaterThanOrEqual(bounds!.x);
     expect(box!.x + box!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
-    expect(box!.x).toBeGreaterThanOrEqual(previousEnd);
+    expect(box!.x + padding).toBeGreaterThanOrEqual(previousEnd);
     previousEnd = box!.x + box!.width;
   }
 }
