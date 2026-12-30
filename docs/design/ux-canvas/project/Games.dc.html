@@ -135,6 +135,11 @@ html,body{margin:0;height:100%;background:#0f0e16}
   .gl .panel .acts{--h:46px;gap:8px}
   .gl .panel .acts .btn{font-size:18px}
 }
+/* Later decisions: games that are coming soon stand last, grey, with a stone tag (#2952, #3743, #3817); covers are never cropped
+   (2026-12-23, #4012); every opened game has the same aqua (#3924). */
+.gl .art.cs>img.bg{filter:grayscale(1)}.gl .art.cs>img.lg{filter:saturate(.5) drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.gl .art.cs>.pill.soon{background:color-mix(in oklab,var(--ink) 82%,var(--dark))}
+.gl .hero{background:#000}.gl .hero>img.bg{object-fit:contain}
 </style>
 </helmet>
 <div class="g gl rim" id="root">
@@ -146,22 +151,22 @@ html,body{margin:0;height:100%;background:#0f0e16}
 </div>
 <div class="list" id="list"><div class="unit"><button class="art" type="button" aria-label="Blobs VS Blocks">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
-  </button></div><div class="unit"><button class="art" type="button" aria-label="Dusk Helm">
-  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button></div><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
+  </button></div><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
   <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
   </button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
   <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div></div>
+  </button></div><div class="unit"><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
+  <span class="pill soon">Coming soon</span></button></div></div>
 <div class="grid" id="grid"><button class="art" type="button" aria-label="Blobs VS Blocks">
   <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
-  </button><button class="art" type="button" aria-label="Dusk Helm">
-  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Goblin Cellar">
+  </button><button class="art" type="button" aria-label="Goblin Cellar">
   <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
   </button><button class="art" type="button" aria-label="Restorebound">
   <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div>
+  </button><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
+  <span class="pill soon">Coming soon</span></button></div>
 <a class="orb new fab" href="NgGenre.dc.html" aria-label="New game"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"></path></svg></a>
 <div class="stage" id="stage"><div class="rail" id="rail"></div><div class="panel" id="panel"></div></div>
 </div>
