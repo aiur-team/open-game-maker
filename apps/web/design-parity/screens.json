@@ -129,9 +129,25 @@
         "actions": {
           "design": ".lg-foot",
           "live": "[data-part='logo-actions']"
+        },
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-logo-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".new-logo-head h1"
+        },
+        "tabs": {
+          "design": ".lg-seg",
+          "live": ".new-logo-tabs .lg-seg"
+        },
+        "options": {
+          "design": ".lg-gen",
+          "live": "[data-part='logo-options'] .lg-gen"
         }
       },
-      "known": ["390x844 frame", "390x844 header", "390x844 preview", "390x844 compose"]
+      "known": ["390x844 frame", "390x844 header", "390x844 compose"]
     },
     "games": {
       "source": "docs/design/ux-canvas/project/Games.dc.html",
@@ -4325,9 +4341,25 @@
         "compose": {
           "design": ".lg-field",
           "live": "[data-part='logo-chat'] .new-logo-composer"
+        },
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-logo-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".new-logo-head h1"
+        },
+        "tabs": {
+          "design": ".lg-seg",
+          "live": ".new-logo-tabs .lg-seg"
+        },
+        "next": {
+          "design": ".gb.acc[aria-label='Next']",
+          "live": "[data-part='logo-actions'] [aria-label='Next']"
         }
       },
-      "known": ["844x390 frame", "844x390 header", "844x390 preview", "844x390 compose"]
+      "known": ["844x390 frame", "844x390 header", "844x390 compose"]
     },
     "new-game-logo-desktop": {
       "source": "docs/design/ux-canvas/project/NgLogoDesktop.dc.html",
@@ -4380,9 +4412,25 @@
         "actions": {
           "design": ".lg-foot",
           "live": "[data-part='logo-actions']"
+        },
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-logo-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".new-logo-head h1"
+        },
+        "tabs": {
+          "design": ".lg-seg",
+          "live": ".new-logo-tabs .lg-seg"
+        },
+        "options": {
+          "design": ".lg-gen",
+          "live": "[data-part='logo-options'] .lg-gen"
         }
       },
-      "known": ["1440x900 frame", "1440x900 header", "1440x900 preview", "1440x900 compose", "1440x900 actions"]
+      "known": ["1440x900 header", "1440x900 compose"]
     },
     "versions-landscape": {
       "source": "docs/design/ux-canvas/project/VersionsLandscape.dc.html",

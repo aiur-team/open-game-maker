@@ -61,6 +61,25 @@ export function NewGameActions({
   );
 }
 
+/** The boards' Back arrow (NgLook.dc.html:18: `a.gb.round`). */
+export function BoardBackIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
 export function NewGameFrame({
   step,
   index,
@@ -134,19 +153,7 @@ export function NewGameFrame({
             </GlassOrb>
           ) : (
             <GlassBoardButton className="gb round" aria-label="Back" onClick={back} disabled={finishing}>
-              <svg
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
+              <BoardBackIcon />
             </GlassBoardButton>
           )}
         </div>
