@@ -16,7 +16,7 @@ import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerGameVoice } from './composer-game-voice';
-import { composerDictationStart } from './composer-dictation';
+import { composerDictationStart, watchTypedOver } from './composer-dictation';
 import { bindLiveEvents } from './composer-live-events';
 import { openingVoiceTurn } from './composer-live-opening';
 import { journalVoiceToken } from './composer-live-token';
@@ -68,7 +68,10 @@ type Props = {
   /** The chat's sign-in step. Without one, a refused microphone or call opens the sign-in page. */
   confirmation?: ChatConfirmation;
 } & (
-  | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
+  | {
+      postText: (jobId: string, text: string, attachmentIds?: string[], spoken?: true) => Promise<unknown>;
+      submitDraft?: never;
+    }
   | {
       submitDraft: (text: string, attachments: ComposerAttachment[], originalText: string) => Promise<void>;
       postText?: never;
@@ -122,6 +125,7 @@ export function AiurComposer({
   const cancelDictation = useRef<(() => void) | undefined>(undefined);
   const activeDictation = useRef<Dictation | undefined>(undefined);
   const dictationFailed = useRef(false);
+  const spoken = useRef(false);
   const voiceAvailability = useRef<VoiceAvailability>({ available: false });
   const pendingAdmission = useRef<{ text: string; jobId: string } | undefined>(undefined);
   const admissionInFlight = useRef(false);
@@ -189,6 +193,7 @@ export function AiurComposer({
       dictationFailed.current = false;
     };
     input?.addEventListener('input', edited);
+    const disposeTypedOver = watchTypedOver(input, spoken);
     const canTalkLive = !draftOnly && Boolean(voiceTarget || voicePending);
     const transcriptionTarget = dictationTarget ?? voiceTarget;
     const signIn = () => callbacks.current.confirmation?.ask ?? true;
@@ -388,6 +393,7 @@ export function AiurComposer({
                 input,
                 activeDictation,
                 dictationFailed,
+                spoken,
                 cancelDictation,
                 microphoneMuted,
                 setCaption,
@@ -558,16 +564,19 @@ export function AiurComposer({
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
       const uploaded = await uploadDraftAttachments(target, attachments, uploadAttachment, uploadedFiles.current);
       if (message || uploaded.length) {
+        const wasSpoken = spoken.current && Boolean(text.trim());
         const optimistic =
           opening ??
           optimisticMessage(
             target,
             message,
             attachments.map(({ file }) => file as File),
+            wasSpoken,
           );
         if (!opening) onOptimistic?.(optimistic);
         try {
-          const posted = await postText(target, message, uploaded.length ? uploaded.map(({ id }) => id) : undefined);
+          const ids = uploaded.length ? uploaded.map(({ id }) => id) : undefined;
+          const posted = await (wasSpoken ? postText(target, message, ids, true) : postText(target, message, ids));
           if (posted && typeof posted === 'object' && 'id' in posted) {
             onFailed?.(optimistic.id);
             onPosted?.(posted as Parameters<NonNullable<Props['onPosted']>>[0]);
@@ -598,6 +607,7 @@ export function AiurComposer({
         onSendingChange?.(true);
         // A chat that submits its own drafts also confirms them itself.
         await postConfirmed(element, submitDraft ? undefined : confirmation, () => postDraft(text, attachments));
+        spoken.current = false;
       } finally {
         enableComposer();
         onSendingChange?.(false);
@@ -622,6 +632,7 @@ export function AiurComposer({
       element.removeEventListener('keydown', draftKey, true);
       disposeAttachments?.();
       input?.removeEventListener('input', edited);
+      disposeTypedOver();
       style.remove();
       if (draftRef) draftRef.current = null;
     };

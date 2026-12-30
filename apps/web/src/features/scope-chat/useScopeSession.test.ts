@@ -302,6 +302,35 @@ describe('useScopeSession', () => {
     expect(transport.createSession).toHaveBeenCalledOnce();
   });
 
+  it('says that an answer was spoken, also when it waited for the draft or is said again', async () => {
+    const transport = fakeTransport();
+    vi.mocked(transport.postText).mockImplementation(async (job_id, text, _attachments, spoken) => ({
+      ...{ id: `m_${text}`, job_id, at: '2026-11-02T07:00:00.000Z', actor: 'creator', kind: 'text', text },
+      ...(spoken && { spoken }),
+    }));
+    let open!: (session: { sessionId: string; jobId: string }) => void;
+    vi.mocked(transport.createSession).mockReturnValueOnce(new Promise((resolve) => (open = resolve)));
+    const { result, unmount } = renderHook(() => useScopeSession('g_1', choices, transport));
+
+    await act(async () => result.current.send('a bakery', undefined, true));
+    expect(result.current.turns).toContainEqual(expect.objectContaining({ text: 'a bakery', spoken: true }));
+    await act(async () => open({ sessionId: 's_1', jobId: 'j_1' }));
+    await waitFor(() => expect(transport.postText).toHaveBeenCalledWith('j_1', 'a bakery', undefined, true));
+
+    await act(async () => result.current.send('on an island', undefined, true));
+    expect(result.current.turns).toContainEqual({
+      id: 'm_on an island',
+      who: 'you',
+      text: 'on an island',
+      spoken: true,
+    });
+
+    vi.mocked(transport.postText).mockClear();
+    await act(async () => result.current.tryAgain());
+    await waitFor(() => expect(transport.postText).toHaveBeenCalledWith('j_1', 'on an island', undefined, true));
+    unmount();
+  });
+
   // Kevin typed into a New Game screen that never opened (2026-12-10: "i never even see an input"). What the creator
   // says while the builder is still connecting must reach the builder once it joins, not vanish.
   it('holds what the creator says while connecting and sends it once the draft opens', async () => {

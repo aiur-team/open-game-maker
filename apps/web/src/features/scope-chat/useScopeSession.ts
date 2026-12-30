@@ -4,7 +4,7 @@ import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 
 import { reduceMessages, type StreamedChatMessage } from '../build-chat/stream';
 import { latestWins } from './latest-wins';
-import { scopeTurn, type ScopeTurn } from './scope-transcript';
+import { scopeTurn, spokenArgs, type ScopeTurn } from './scope-transcript';
 import { describeScopeFailure, isDraftFinished, isTransient } from './scope-errors';
 import { scopeTransport, type ScopeTransport } from './transport';
 import { awakeInterval } from '../../lib/awake';
@@ -146,22 +146,17 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     retainDraft.current = true;
   }, []);
 
-  const queue = useCallback((texts: string[]) => {
-    if (texts.length === 0) return;
-    setQueued((existing) => [
-      ...existing,
-      ...texts.map((text) => ({ id: `queued-${(queuedCount.current += 1)}`, who: 'you' as const, text })),
-    ]);
+  const queue = useCallback((text: string, spoken?: true) => {
+    const id = `queued-${(queuedCount.current += 1)}`;
+    setQueued((existing) => [...existing, { id, who: 'you' as const, text, ...(spoken && { spoken }) }]);
   }, []);
 
   const send = useCallback(
-    async (text: string, attachments?: string[]) => {
+    async (text: string, attachments?: string[], spoken?: true) => {
       if (frozen) throw new Error('The plan has been saved. Continue with Make the plan.');
-      if (!jobId || queueError || status === 'unavailable' || status === 'error') return queue([text]);
+      if (!jobId || queueError || status === 'unavailable' || status === 'error') return queue(text, spoken);
       try {
-        const posted = await (attachments
-          ? transport.postText(jobId, text, attachments)
-          : transport.postText(jobId, text));
+        const posted = await transport.postText(jobId, text, ...spokenArgs(attachments, spoken));
         addMessage(posted);
         return posted;
       } catch (cause) {
@@ -178,7 +173,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       return;
     flushing.current = true;
     transport
-      .postText(jobId, next.text)
+      .postText(jobId, next.text, ...spokenArgs(undefined, next.spoken))
       .then((message) => {
         flushing.current = false;
         addMessage(message);
@@ -202,12 +197,12 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
   // A new draft carries the creator's messages and agreed choices forward as text.
   const tryAgain = useCallback(() => {
     retainDraft.current = false;
-    const said = transcript.flatMap(({ who, text, quickReply }) => {
-      if (who === 'you') return [text];
+    const said = transcript.flatMap(({ who, text, quickReply, spoken }) => {
+      if (who === 'you') return [{ text, spoken }];
       const command = quickReply?.command;
       if (command?.status !== 'answered') return [];
       const option = command.options.find(({ id }) => id === command.option_id);
-      return option ? [`My answer to “${command.question}” was “${option.label}”.`] : [];
+      return option ? [{ text: `My answer to “${command.question}” was “${option.label}”.`, spoken: undefined }] : [];
     });
     setSessionId(undefined);
     setJobId(undefined);
@@ -215,7 +210,12 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     setFrozen(false);
     setMessages([]);
     setQueued((existing) => [
-      ...said.map((text) => ({ id: `queued-${(queuedCount.current += 1)}`, who: 'you' as const, text })),
+      ...said.map(({ text, spoken }) => ({
+        id: `queued-${(queuedCount.current += 1)}`,
+        who: 'you' as const,
+        text,
+        ...(spoken && { spoken }),
+      })),
       ...existing,
     ]);
     setStatus('connecting');

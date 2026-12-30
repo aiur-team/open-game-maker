@@ -785,6 +785,13 @@
       "when": 1798583213989,
       "tag": "20261229222653_agent_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "6",
+      "when": 1798631434883,
+      "tag": "20261230115034_chat_spoken",
+      "breakpoints": true
     }
   ]
 }

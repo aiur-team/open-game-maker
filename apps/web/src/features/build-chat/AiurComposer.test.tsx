@@ -617,7 +617,7 @@ it('keeps an unconfirmed dictation from being sent or passed to voice until edit
   expect(postText).not.toHaveBeenCalled();
   composer.shadowRoot!.querySelector('textarea')!.dispatchEvent(new Event('input', { bubbles: true }));
   await composer.onSend!('corrected words', []);
-  expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined);
+  expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined, true);
 });
 
 it('keeps an unconfirmed dictation blocked when the job connects', async () => {
@@ -682,7 +682,8 @@ it.each([true, false])('allows complete re-dictation when it replaces the interr
     expect(await sending).toBe(replace);
   });
 
-  if (replace) expect(postText).toHaveBeenCalledExactlyOnceWith('executor-thread', 'Replace the button', undefined);
+  if (replace)
+    expect(postText).toHaveBeenCalledExactlyOnceWith('executor-thread', 'Replace the button', undefined, true);
   else expect(postText).not.toHaveBeenCalled();
 });
 
@@ -750,7 +751,7 @@ it('sends a settled dictation before starting a live call', async () => {
   act(() => fake.listeners.get('transcript')!({ kind: 'final', text: 'Make it brighter' }));
   await waitFor(() => expect(composer.value).toBe('Make it brighter'));
   await act(async () => expect(await composer.send()).toBe(true));
-  expect(postText).toHaveBeenCalledWith('draft', 'Make it brighter', undefined);
+  expect(postText).toHaveBeenCalledWith('draft', 'Make it brighter', undefined, true);
   expect(composer.value).toBe('');
   await switchToLive(composer);
   await waitFor(() => expect(composer.hasAttribute('data-live-call')).toBe(true));

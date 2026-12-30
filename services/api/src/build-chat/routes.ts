@@ -333,6 +333,7 @@ export default new Hono<ApiBindings>()
         actor: 'creator',
         kind: 'text',
         ...(body.text === undefined ? {} : { text: body.text }),
+        ...(body.spoken ? { spoken: true } : {}),
         mirrorState: 'pending',
         ...(job.aiur ? { aiur: { ticket: job.aiur.ticket } } : {}),
       });

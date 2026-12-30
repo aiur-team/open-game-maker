@@ -49,7 +49,7 @@ export async function uploadDraftAttachments(
 
 let optimisticCount = 0;
 
-export function optimisticMessage(jobId: string, text: string, files: File[]): StreamedChatMessage {
+export function optimisticMessage(jobId: string, text: string, files: File[], spoken = false): StreamedChatMessage {
   const count = (optimisticCount += 1);
   return {
     id: `optimistic-${Date.now()}-${count}`,
@@ -58,6 +58,7 @@ export function optimisticMessage(jobId: string, text: string, files: File[]): S
     actor: 'creator',
     kind: 'text',
     ...(text ? { text } : {}),
+    ...(spoken ? { spoken } : {}),
     ...(files.length === 0
       ? {}
       : {

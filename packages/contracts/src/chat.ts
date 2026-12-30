@@ -210,6 +210,8 @@ export const BuildChatMessage = z.object({
   kind: ChatKind,
   text: z.string().optional(),
   media: BlobChatMedia.optional(),
+  /** The creator dictated the text. Absent on typed messages and on ones older than the mark. */
+  spoken: z.literal(true).optional(),
   command: ChatCommand.optional(),
   attachments: z.array(ChatAttachment).max(MAX_CHAT_ATTACHMENTS).optional(),
   aiur: z
@@ -294,6 +296,7 @@ export const ChatPostBody = z
   .object({
     text: z.string().regex(/\S/).trim().min(1).max(8000).optional(),
     attachments: z.array(Id).min(1).max(MAX_CHAT_ATTACHMENTS).optional(),
+    spoken: z.literal(true).optional(),
   })
   .strict()
   .refine((body) => body.text !== undefined || body.attachments !== undefined, {
