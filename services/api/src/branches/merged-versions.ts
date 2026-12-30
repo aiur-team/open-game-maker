@@ -3,7 +3,8 @@ import type { Sqlite } from '@ogm/db';
 
 /**
  * What a commit says of the versions a branch took in after one revision and up to another: where they stand in git. One
- * that brings an offer's files is left out until Main has them, because git would take them for merged and then removed.
+ * that ever took an offer is left out until Main has its files, because git would take them for merged and then removed.
+ * That holds after the offer was undone in it too: the version's commits still have it.
  */
 export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, toRev: number): { merged?: string[] } {
   const merged = sqlite
@@ -14,7 +15,10 @@ export function mergedVersions(sqlite: Sqlite, branchId: string, afterRev = 0, t
        JOIN branches source ON source.id = plan.source_branch_id
        WHERE plan.target_branch_id = ? AND plan.rolled_back_tx_id IS NULL
          AND source.game_id = plan.game_id
-         AND (plan.plan_json ->> '$.carries.sha' IS NULL OR plan.plan_json ->> '$.carries.onMain' IS NOT NULL)
+         AND (plan.plan_json ->> '$.carries.onMain' IS NOT NULL OR NOT EXISTS (
+           SELECT 1 FROM merge_plans took
+           WHERE took.target_branch_id = source.id AND took.landed_tx_id IS NOT NULL
+             AND took.plan_json ->> '$.offeredCommit' IS NOT NULL))
          AND landed.rev > ? AND landed.rev <= ? AND source.name <> 'main' AND source.git_sha IS NOT NULL`,
     )
     .pluck()
@@ -40,4 +44,17 @@ export function takenOffer(sqlite: Sqlite, branchId: string, afterRev: number, t
     saved && resolution === 'theirs' ? [`${saved.kind}/${saved.id}`] : [],
   );
   return { taken: { sha: plan.offeredCommit!, keep } };
+}
+
+/** The offers whose files were merged into Main here, and whether git has them there too. The oldest comes first. */
+export function landedOffers(sqlite: Sqlite, gameId: string): { id: string; waits: boolean }[] {
+  return sqlite
+    .prepare<[string], { id: string; onMain: string | null }>(
+      `SELECT id, plan_json ->> '$.carries.onMain' AS onMain FROM merge_plans
+       WHERE game_id = ? AND landed_tx_id IS NOT NULL AND rolled_back_tx_id IS NULL
+         AND plan_json ->> '$.carries.sha' IS NOT NULL
+       ORDER BY created_at, id`,
+    )
+    .all(gameId)
+    .map(({ id, onMain }) => ({ id, waits: onMain === null }));
 }

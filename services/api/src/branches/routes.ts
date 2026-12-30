@@ -14,8 +14,10 @@ import type { GameRow } from '../games/games.js';
 import { InvalidResolution, PatchTooLargeError, UnresolvedConflict } from '@ogm/design-log';
 import {
   InvalidBranchPair,
+  MergeBroughtOffer,
   MergeBuildMissing,
   MergePlanNotFound,
+  SourceMoved,
   TargetMoved,
   WrongMergeStatus,
   abandonMergePlan,
@@ -85,6 +87,8 @@ function mergeError(c: Context<ApiBindings>, error: unknown): Response {
   if (error instanceof UnresolvedConflict) return c.json({ error: 'unresolved_conflict' }, 409);
   if (error instanceof InvalidResolution) return c.json({ error: 'invalid_resolution' }, 422);
   if (error instanceof TargetMoved) return c.json({ error: 'target_moved' }, 409);
+  if (error instanceof SourceMoved) return c.json({ error: 'source_moved' }, 409);
+  if (error instanceof MergeBroughtOffer) return c.json({ error: 'merge_brought_offer' }, 409);
   if (error instanceof WrongMergeStatus) return c.json({ error: 'wrong_status', status: error.status }, 409);
   if (error instanceof InvalidBranchPair) return c.json({ error: 'invalid_branch_pair' }, 409);
   if (error instanceof MergePlanNotFound) return c.json({ error: 'merge_plan_not_found' }, 404);
@@ -176,7 +180,7 @@ const routes = new Hono<ApiBindings>()
           deps.sqlite,
           getDesignRuntime(deps).source,
           { gameId: game.id, sourceBranchId: source.id, targetBranchId: target.id },
-          { carried },
+          { carried, sourceHeadRev: source.headRev },
         ),
         201,
       );

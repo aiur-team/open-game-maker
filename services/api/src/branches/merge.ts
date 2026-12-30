@@ -49,6 +49,21 @@ export class TargetMoved extends Error {
   }
 }
 
+export class SourceMoved extends Error {
+  constructor() {
+    super('merge source moved after planning');
+    this.name = 'SourceMoved';
+  }
+}
+
+/** Its files are in the game's repository, or on their way there: undoing the design alone would leave half of it. */
+export class MergeBroughtOffer extends Error {
+  constructor() {
+    super('the merge brought an offer’s files into main');
+    this.name = 'MergeBroughtOffer';
+  }
+}
+
 export class WrongMergeStatus extends Error {
   constructor(readonly status: MergePlan['status']) {
     super(`merge plan cannot perform this operation from ${status}`);
@@ -176,11 +191,18 @@ export async function createMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
   input: { gameId: string; sourceBranchId: string; targetBranchId: string },
-  options: { id?: string; now?: Date; carried?: { sha: string; conflicts: MergeConflict[] } | undefined } = {},
+  options: {
+    id?: string;
+    now?: Date;
+    carried?: { sha: string; conflicts: MergeConflict[] } | undefined;
+    /** The revision of the source that `carried` was read at. */
+    sourceHeadRev?: number;
+  } = {},
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.gameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
   if (sourceBranch.id === targetBranch.id) throw new InvalidBranchPair();
+  if (options.sourceHeadRev !== undefined && sourceBranch.headRev !== options.sourceHeadRev) throw new SourceMoved();
   const fork = directFork(sourceBranch, targetBranch);
   const [{ doc: baseDoc }, oursManifest, theirsManifest] = await Promise.all([
     snapshotAt(sqlite, source, fork.baseBranchId, fork.baseRev),
@@ -353,6 +375,9 @@ export async function landMergePlan(
         now,
       );
       const sourceBranch = sourceBranchOf(sqlite, currentPlan);
+      /* An offer stays what was sent. A version of this game may have taken one since the plan was made. */
+      if (!currentPlan.sourceGameId && (currentPlan.sourceHeadRev ?? sourceBranch.headRev) !== sourceBranch.headRev)
+        throw new SourceMoved();
       const transaction = appendTransaction(
         sqlite,
         {
@@ -403,6 +428,7 @@ export function rollbackMergePlan(
       if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) {
         throw new WrongMergeStatus(plan.status);
       }
+      if (plan.carries?.rebuild || plan.carries?.saves) throw new MergeBroughtOffer();
       const landed = findTransaction(sqlite, row.landed_tx_id);
       if (!landed) throw new MergePlanNotFound();
       const target = resolveBranch(sqlite, gameId, plan.targetBranchId);

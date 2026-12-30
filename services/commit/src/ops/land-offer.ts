@@ -4,7 +4,7 @@ import { mainHead } from '../boundary/inputs.js';
 import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
-import type { MergedFiles } from './merge-files.js';
+import type { Keep, MergedFiles } from './merge-files.js';
 import { mergedCommits } from './merged-commits.js';
 import { isSavedBesideDesign } from './metadata-folder.js';
 import { nameOf, savedItem } from './offer-contents.js';
@@ -30,6 +30,12 @@ async function savesOf({ entries, offered }: MergedFiles): Promise<OfferedSave[]
   );
 }
 
+/** The studio commits the scenes, presets and fights that its owner chose. An asset is taken if Main still has what they saw. */
+const keptOnMain =
+  (take: ExtractCommitOp<'land_offer'>['take'] = []): Keep =>
+  ({ kind, id, seen }) =>
+    kind !== 'asset' || !take.some((each) => each.id === id && each.seen === seen);
+
 export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: OperationContext): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
   const { request } = await context.app.forOwner(repository.owner);
@@ -41,7 +47,12 @@ export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: Oper
     /* It is there already when only the answer got lost. */
     if ((await mergedCommits(request, repository, main, [op.sha])).length === 0)
       return { ok: true, sha: main, ...(op.check ? { landing: { saved: [], saves: [], rebuild: false } } : {}) };
-    const taken = await mergeTaken(context, change, { sha: op.sha, keep: op.check ? [] : 'all' }, main);
+    const taken = await mergeTaken(
+      context,
+      change,
+      { sha: op.sha, keep: op.check ? () => false : keptOnMain(op.take) },
+      main,
+    );
     if (!('merged' in taken)) return taken;
     const verdict = await checkTaken(context, change, { sha: taken.sha, onto: main });
     if (!verdict.allowed) return { ok: false, verdict };
@@ -55,7 +66,11 @@ export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: Oper
         ...{ owner: repository.owner, repo: repository.name },
         ...{ ref: 'heads/main', sha: taken.sha, force: false },
       });
-      return { ok: true, sha: taken.sha };
+      const stayed = taken.merged.saved.filter((clash) => clash.kind === 'asset' && keptOnMain(op.take)(clash));
+      return {
+        ...{ ok: true, sha: taken.sha },
+        ...(stayed.length ? { landing: { saved: stayed, saves: [], rebuild: false } } : {}),
+      };
     } catch (error) {
       /* Main moved: merge into what is there now. */
       if (statusOf(error) !== 422) throw error;

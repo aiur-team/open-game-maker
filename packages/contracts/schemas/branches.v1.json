@@ -266,7 +266,8 @@
               "enum": [
                 "scene",
                 "preset",
-                "fight"
+                "fight",
+                "asset"
               ]
             },
             "id": {
@@ -288,6 +289,9 @@
                 "changed",
                 "deleted"
               ]
+            },
+            "seen": {
+              "type": "string"
             }
           },
           "required": [
@@ -395,6 +399,10 @@
               "const": true
             },
             "built": {
+              "type": "boolean",
+              "const": true
+            },
+            "saves": {
               "type": "boolean",
               "const": true
             }
@@ -551,7 +559,8 @@
                     "enum": [
                       "scene",
                       "preset",
-                      "fight"
+                      "fight",
+                      "asset"
                     ]
                   },
                   "id": {
@@ -573,6 +582,9 @@
                       "changed",
                       "deleted"
                     ]
+                  },
+                  "seen": {
+                    "type": "string"
                   }
                 },
                 "required": [

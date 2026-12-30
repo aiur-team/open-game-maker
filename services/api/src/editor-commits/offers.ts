@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { MergePlanSchema } from '@ogm/contracts';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
@@ -49,6 +50,7 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
       .select({
         ...{ id: mergePlans.id, gameId: mergePlans.gameId, landedAt: designTransactions.createdAt },
         sha: sql<string>`${mergePlans.planJson} ->> '$.carries.sha'`,
+        plan: mergePlans.planJson,
       })
       .from(mergePlans)
       .innerJoin(designTransactions, eq(designTransactions.id, mergePlans.landedTxId))
@@ -61,12 +63,23 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
         ),
       )
       .all();
-    for (const { id, gameId, sha, landedAt } of landed) {
+    for (const { id, gameId, sha, plan, landedAt } of landed) {
       if (paused.holds(id)) continue;
       let onMain: string | undefined;
-      const reason = await commit.execute({ kind: 'land_offer', gameId, sha }).then(
+      const choices = MergePlanSchema.parse(JSON.parse(plan)).conflicts.filter(({ saved }) => saved?.kind === 'asset');
+      const take = choices.flatMap(({ saved, resolution }) =>
+        resolution === 'ours' ? [{ id: saved!.id, seen: saved!.seen ?? '' }] : [],
+      );
+      let stayed: string[] = [];
+      const op = { kind: 'land_offer' as const, gameId, sha, ...(take.length ? { take } : {}) };
+      const reason = await commit.execute(op).then(
         (result) => {
           if (result.ok) onMain = result.sha;
+          const kept = new Set(
+            choices.filter(({ resolution }) => resolution === 'theirs').map(({ saved }) => saved!.id),
+          );
+          if (result.ok)
+            stayed = (result.landing?.saved ?? []).map((each) => each.id).filter((each) => !kept.has(each));
           return reasonOf(result);
         },
         (error: unknown) => (error as Error).message,
@@ -77,6 +90,11 @@ export function offerLander(deps: Pick<AppDeps, 'db' | 'log'>, options: CommitOp
           .where(eq(mergePlans.id, id))
           .run();
         paused.worked(id);
+        /* Somebody chose again in Main after its owner did: the later choice stays, and is named. */
+        if (stayed.length)
+          await tell(
+            `offer merged into Main of game ${gameId}: changed there meanwhile and kept: ${stayed.join(', ').slice(0, 300)}`,
+          );
         continue;
       }
       paused.failed(id);

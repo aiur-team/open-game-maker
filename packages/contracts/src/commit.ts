@@ -176,7 +176,16 @@ export const CommitOp = z.discriminatedUnion('kind', [
    * The design stays as it is there, because a release writes it. Scenes, presets and fights that both changed stay too:
    * the studio commits what its owner chose. With `check` it only tells what it would meet.
    */
-  z.object({ kind: z.literal('land_offer'), gameId: Identifier, sha: Sha, check: z.literal(true).optional() }).strict(),
+  z
+    .object({
+      kind: z.literal('land_offer'),
+      gameId: Identifier,
+      sha: Sha,
+      check: z.literal(true).optional(),
+      // The assets that both changed and that its owner took from the offer. Any other stays as it is in Main.
+      take: z.array(z.strictObject({ id: z.string(), seen: z.string() })).optional(),
+    })
+    .strict(),
   // Takes an offer out of both repositories again.
   z.object({ kind: z.literal('drop_offer'), gameId: Identifier, copyId: Identifier, offer: OfferRef }).strict(),
   /*
@@ -345,6 +354,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .strict()
         .optional(),
       // What a `land_offer` with `check` would bring into Main, which of it changed there too, and whether it takes a build.
+      // Without `check`: the assets that both changed and that stayed as they are in Main.
       landing: z
         .object({ saved: z.array(SavedClash), saves: z.array(OfferedSave), rebuild: z.boolean() })
         .strict()

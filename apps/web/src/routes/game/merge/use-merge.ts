@@ -183,11 +183,20 @@ async function landWithLease(gameId: string, target: string, planId: string): Pr
   }
 }
 
+const REFUSED: Record<string, string> = {
+  source_moved: 'The version changed since you started this merge. Abandon it and start again.',
+  target_moved: 'The game changed since you started this merge. Abandon it and start again.',
+  offer_waits_for_main: 'Another offer is still being added to the game’s files. Try again in a few minutes.',
+  merge_brought_offer: 'This merge brought an offer’s files into the game, so it can’t be undone in one step.',
+};
+
 export function mergeErrorMessage(error: unknown): string {
   const refused = offerRefusal(error, 'This game');
   if (refused) return refused;
   if (refusal(error, 'offer_saves_waiting'))
     return 'Your last changes are still being saved. Try again in a few minutes.';
+  const said = Object.entries(REFUSED).find(([code]) => refusal(error, code));
+  if (said) return said[1];
   if (error instanceof ApiError) {
     if (typeof error.body === 'string') return error.body;
     if (error.body !== undefined) return JSON.stringify(error.body);

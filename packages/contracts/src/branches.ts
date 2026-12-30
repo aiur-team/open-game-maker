@@ -51,7 +51,7 @@ export const MergeConflictSchema = z.looseObject({
   kind: z.enum(['both_changed', 'delete_vs_edit', 'control_removed']),
   ours: conflictSideSchema,
   theirs: conflictSideSchema,
-  /** Set when a scene, preset or fight of an offer clashes, instead of a value of the design. */
+  /** Set when a scene, preset, fight or asset of an offer clashes, instead of a value of the design. */
   saved: SavedClash.optional(),
   resolution: resolutionSchema.optional(),
 });
@@ -81,6 +81,8 @@ export const MergePlanSchema = z.looseObject({
       /** It has code or assets, which reach players only with a build of them; `built` once there was one. */
       rebuild: z.literal(true).optional(),
       built: z.literal(true).optional(),
+      /** It put scenes, presets or fights into the editor. */
+      saves: z.literal(true).optional(),
     })
     .optional(),
   targetBranchId: StableIdSchema,
