@@ -40,7 +40,12 @@ export async function startBrowserSystem(
   editorBuildDirectory?: string,
   gamesOrigin?: string,
   directApi?: DirectApiFixture,
-  options: { port?: number; onBootLog?: (line: LogLine) => void; checkReady?: (origin: string) => Promise<void> } = {},
+  options: {
+    port?: number;
+    gamesPort?: number;
+    onBootLog?: (line: LogLine) => void;
+    checkReady?: (origin: string) => Promise<void>;
+  } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
   const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
@@ -91,6 +96,7 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      deps,
       ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
@@ -196,7 +202,7 @@ export async function startBrowserSystem(
             return response.ok && ((await response.json()) as { allowed: boolean }).allowed;
           },
         });
-        gamesServer = openServer(gameHost.fetch);
+        gamesServer = openServer(gameHost.fetch, options.gamesPort);
         await new Promise<void>((resolve, reject) => {
           gamesServer!.once('listening', resolve);
           gamesServer!.once('error', reject);
