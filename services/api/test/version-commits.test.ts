@@ -37,9 +37,9 @@ function studio() {
       appendTransaction(deps.sqlite, change(branchId, gravity), { now: new Date(clock) }),
     switchBuild(branchId: string, buildId: string) {
       insertBuild(deps, source, { id: buildId, branchId });
-      const patches = [{ op: 'replace' as const, path: ['latestBuildId'], value: buildId }];
-      const inverse = [{ op: 'replace' as const, path: ['latestBuildId'], value: ids.build }];
-      appendBuildSwitch(deps.sqlite, { ...change(branchId, 0), commands: [], patches, inverse }, buildId);
+      const args = { from: ids.build, to: buildId };
+      const commands = [{ op: 'invoke' as const, command: 'build.switch', args }];
+      appendBuildSwitch(deps.sqlite, { ...change(branchId, 0), commands, patches: [] }, buildId);
     },
     async later(minutes: number) {
       clock += minutes * 60_000;
