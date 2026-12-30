@@ -1,4 +1,4 @@
-import { TicketDetailController, type DetailReader, type DetailState } from '@aiur/ticket-details/controller';
+import type { DetailState } from '@aiur/ticket-details/controller';
 import type { TicketKey } from '@aiur/ticket-details/detail';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api } from '../../lib/api/client';
@@ -10,6 +10,7 @@ import {
   ticketDetailReader,
   ticketKey,
 } from './ticket-details-adapter';
+import { loadTicketDetails, useTicketDetails, type StartController } from './ticket-details-package';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { TaskRead, useTaskDetail } from './useTaskReads';
 import { conversationPath, type TicketConversationData } from './useTicketConversationData';
@@ -18,11 +19,6 @@ import type { TicketConversationPage } from './useTicketHistory';
 type TaskDetail = ReturnType<typeof useTaskDetail>;
 type Task = { gameId: string; ticket: string; title: string };
 type Shown = { detail: TaskDetail; data: TicketConversationData };
-type StartController = (
-  reader: DetailReader,
-  changed: (state: DetailState) => void,
-) => Pick<TicketDetailController, 'state' | 'open' | 'reconnect' | 'close' | 'loadEarlier'>;
-const startController: StartController = (reader, changed) => new TicketDetailController(reader, changed);
 
 /** One opening of one ticket by one person. Its lines keep their pictures, steps and decisions, by `rowKey`. */
 type Visit = {
@@ -126,6 +122,54 @@ function ledTask(
   };
 }
 
+/** The present reads go on polling. The controller hears of each change, and never asks by itself. */
+function useFollowedReads(
+  visit: RefObject<Visit | undefined>,
+  now: RefObject<Now>,
+  identity: string | undefined,
+  readAt: number,
+) {
+  const { detail, page, lost } = now.current;
+  useEffect(() => {
+    const mine = visit.current;
+    const { detail, page, key, lost } = now.current;
+    if (!mine || !key) return;
+    // After a lost read the older lines are read again too, although the newest page may be the same.
+    const isBack = mine.lost && !lost;
+    if (lost) mine.lost = true;
+    const changed = isBack || mine.detail !== detail.data || mine.page !== page;
+    const { status } = mine.controller.state;
+    if (changed) Object.assign(mine, { detail: detail.data, page, revision: mine.revision + 1 });
+    if (status === 'denied') {
+      // Only a newer answer says that access is back.
+      if (readAt <= mine.deniedAt) return;
+      keepLines(mine, page);
+      mine.controller.open(key);
+    } else if (changed || status === 'unavailable' || status === 'stale') {
+      keepLines(mine, page);
+      mine.controller.reconnect();
+    }
+  }, [detail.data, identity, lost, now, page, readAt, visit]);
+}
+
+/**
+ * Holds a request for earlier lines while it is open which view will lead (`undecided`): both would read the same page.
+ * Then it goes, once, to the view that does. Another `scope`, a person or ticket, drops it.
+ */
+function useHeldOlder(shown: Shown, undecided: boolean, scope: string): Shown {
+  const [heldFor, setHeldFor] = useState<string>();
+  const hold = useCallback(async () => setHeldFor(scope), [scope]);
+  const { hasOlder, loadOlder } = shown.data.history;
+  useEffect(() => {
+    if (heldFor === undefined || (undecided && heldFor === scope)) return;
+    setHeldFor(undefined);
+    if (heldFor === scope && hasOlder) void loadOlder();
+  }, [hasOlder, heldFor, loadOlder, scope, undecided]);
+  if (!undecided) return shown;
+  const history = { ...shown.data.history, loadingOlder: heldFor === scope, loadOlder: hold };
+  return { ...shown, data: { ...shown.data, history } };
+}
+
 /**
  * The open task, with Aiur's controller in charge of its conversation when the switch is on (#4798): which lines
  * belong here, earlier pages, late answers and lost access. It opens only once the server named the ticket's opening
@@ -136,15 +180,18 @@ export function useShownTask(
   read: TaskRead,
   detail: TaskDetail,
   data: TicketConversationData,
-  start: StartController = startController,
+  load: () => Promise<StartController> = loadTicketDetails,
 ): Shown {
   const present = { detail, data };
   const { chat: page, lost } = data;
-  const known = aiurTicketDetailsEnabled() && task && page?.access_generation;
+  const wanted = aiurTicketDetailsEnabled() && task !== undefined;
+  const { start, failed } = useTicketDetails(wanted, load);
+  const known = wanted && !failed && page?.access_generation;
   const key = known ? ticketKey(task, detail.data) : undefined;
   // Another person, session, game, ticket or opening is another visit.
   const identity = key && JSON.stringify([read.key, key]);
   const [opened, setOpened] = useState<{ identity: string; state: DetailState }>();
+  const [broken, setBroken] = useState<string>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const visit = useRef<Visit>(undefined);
   const now = useRef<Now>({ task, detail, page, key, lost });
@@ -170,7 +217,7 @@ export function useShownTask(
   }, []);
 
   useEffect(() => {
-    if (!identity) return;
+    if (!identity || !start) return;
     let mine: Visit | undefined;
     try {
       const controller = start(visitReader(visit, now), (state) => {
@@ -192,6 +239,7 @@ export function useShownTask(
       controller.open(key!);
     } catch {
       visit.current = undefined;
+      setBroken(identity);
     }
     return () => {
       visit.current = undefined;
@@ -201,33 +249,19 @@ export function useShownTask(
     };
   }, [identity, loadOlder, start]);
 
-  // The present reads go on polling. The controller hears of each change, and never asks by itself.
-  useEffect(() => {
-    const mine = visit.current;
-    const { detail, page, key } = now.current;
-    if (!mine || !key) return;
-    // After a lost read the older lines are read again too, although the newest page may be the same.
-    const isBack = mine.lost && !lost;
-    if (lost) mine.lost = true;
-    const changed = isBack || mine.detail !== detail.data || mine.page !== page;
-    const { status } = mine.controller.state;
-    if (changed) Object.assign(mine, { detail: detail.data, page, revision: mine.revision + 1 });
-    if (status === 'denied') {
-      // Only a newer answer says that access is back.
-      if (data.readAt <= mine.deniedAt) return;
-      keepLines(mine, page);
-      mine.controller.open(key);
-    } else if (changed || status === 'unavailable' || status === 'stale') {
-      keepLines(mine, page);
-      mine.controller.reconnect();
-    }
-  }, [identity, detail.data, page, data.readAt, lost]);
+  useFollowedReads(visit, now, identity, data.readAt);
 
-  if (!identity || opened?.identity !== identity) return present;
-  if (opened.state.status === 'denied') return refusedTask(present);
-  return ledTask(present, opened.state, visit.current?.lines, {
-    lost: lost || Boolean(visit.current?.lost),
-    loadingOlder,
-    loadOlder,
-  });
+  const state = identity && opened?.identity === identity ? opened.state : undefined;
+  const isStarting = state ? state.status === 'loading' && !state.history[CONVERSATION] : broken !== identity;
+  // A read that is not enabled never answers.
+  const isUnanswered = read.enabled && !detail.data && !detail.failed;
+  const undecided = Boolean(known) && (identity ? isStarting : isUnanswered);
+  const led = () =>
+    ledTask(present, state!, visit.current?.lines, {
+      lost: lost || Boolean(visit.current?.lost),
+      loadingOlder,
+      loadOlder,
+    });
+  const shown = !state ? present : state.status === 'denied' ? refusedTask(present) : led();
+  return useHeldOlder(shown, undecided, JSON.stringify(read.key));
 }

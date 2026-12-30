@@ -36,9 +36,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const broken = vi.fn(() => {
+const start = vi.fn(() => {
   throw new Error('broken');
 });
+const broken = async () => start;
+const unloadable = async () => {
+  throw new TypeError('Failed to fetch dynamically imported module');
+};
+let load: Parameters<typeof useShownTask>[4];
 const issueUrl = 'https://github.com/owner/blobs/issues/12';
 const detail = (over: Partial<TicketDetailView>) =>
   Response.json({
@@ -67,7 +72,7 @@ function open(gameId: string) {
   const useShown = ({ gameId }: { gameId: string }) => {
     const task = { gameId, ticket: '12', title: '' };
     const read = useTaskRead(task, 'owner');
-    return useShownTask(task, read, useTaskDetail(read), useTicketConversationData(task, 'owner'), broken).detail;
+    return useShownTask(task, read, useTaskDetail(read), useTicketConversationData(task, 'owner'), load).detail;
   };
   const view = renderHook(useShown, {
     initialProps: { gameId },
@@ -86,12 +91,14 @@ function open(gameId: string) {
   };
 }
 
-describe.each<[string, string, string | undefined]>([
-  ['off', '', '1'],
-  ['on without a generation', '1', undefined],
-  ['on with a failing package', '1', '1'],
-])('the present view, switch %s', (_state, value, known) => {
+describe.each<[string, string, string | undefined, typeof load]>([
+  ['off', '', '1', undefined],
+  ['on without a generation', '1', undefined, undefined],
+  ['on with a failing package', '1', '1', broken],
+  ['on with a package that does not load', '1', '1', unloadable],
+])('the present view, switch %s', (_state, value, known, loads) => {
   beforeEach(() => {
+    load = loads;
     vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
     generation = known;
   });
@@ -207,11 +214,12 @@ it('really asks the package in the third state, and only there', async () => {
   ] as const) {
     vi.stubEnv('VITE_AIUR_TICKET_DETAILS', value);
     generation = known;
-    broken.mockClear();
+    load = broken;
+    start.mockClear();
     client = new QueryClient();
     const task = open('one');
     await waitFor(() => expect(task.shown().title).toBe('Fix doors'));
     await settle();
-    expect(broken.mock.calls.length > 0).toBe(calls);
+    expect(start.mock.calls.length > 0).toBe(calls);
   }
 });

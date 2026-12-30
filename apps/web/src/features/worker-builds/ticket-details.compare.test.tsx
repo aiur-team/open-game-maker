@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TicketDetailView } from './TicketDetail';
+import { loadTicketDetails } from './ticket-details-package';
 import { useShownTask } from './useShownTask';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketConversationData, type TicketConversationData } from './useTicketConversationData';
@@ -91,6 +92,7 @@ const range = (name: string, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => `${name} ${from + index}`);
 
 async function open() {
+  await loadTicketDetails();
   const view = renderHook(
     ({ gameId }) => {
       const task = { gameId, ticket: '12', title: '' };
