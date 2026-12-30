@@ -51,6 +51,8 @@ const OPENS_IN = 'touch-tablet-chromium';
 const TRIES = 3;
 /** How long a press may take to start the next round before it is made again. */
 const AGAIN_MS = 5_000;
+/** How long a game may take to show its title again once the text box that ended a round is closed. */
+const TITLE_BACK_MS = 3_000;
 /** One case with both its tries: whatever it was doing then, it proves nothing. */
 const CASE_MS = 5 * 60_000;
 
@@ -181,14 +183,19 @@ class Player {
   async again(): Promise<void> {
     this.doing('starting the next round');
     const [start] = this.#presses;
+    if (start) await this.#titleAfterBox(start);
     if (!start || (await this.hand.shows(start)) !== true) await this.#openFresh();
     const { first, rest } = this.#steps();
     const steps = [...first, ...rest];
-    for (const step of steps.slice(0, -1))
+    for (const [index, step] of steps.slice(0, -1).entries()) {
       await this.take(step).catch((error: Error) => {
         /* It started once, so this is no fault of the game. */
         throw new Error(`the next round did not start: ${error.message}`);
       });
+      /* As at the start: the game's own screens after the title come once it has gone. A press before then is lost, or it
+         only completes a page that types itself out, where the path meant to skip it. */
+      if (index === first.length - 1 && rest.length) await this.#titleGone();
+    }
     const last = steps.at(-1);
     const blind = this.item.way === 'keyboard' || this.item.way === 'controller';
     for (let attempt = 0, end = Date.now() + SLOW_START_MS; Date.now() < end;) {
@@ -198,6 +205,27 @@ class Player {
       for (; Date.now() < wait; await this.page.waitForTimeout(100)) if (await this.inPlay()) return;
     }
     throw new Error('the round was over and the next one did not start');
+  }
+
+  /** False once the game did not go back to its title after the text box that ended a round was closed. */
+  #boxToTitle = true;
+  /**
+   * A round may end in the app's own text box, as for a name. Closed as a player would close it, the game may go back to
+   * its title, which is much quicker than opening the game again. A game that went on elsewhere once is not waited for again.
+   */
+  async #titleAfterBox(start: string): Promise<void> {
+    if (!this.#boxToTitle || !(await this.hand.textBox()) || !(await this.hand.uncover())) return;
+    for (const end = Date.now() + TITLE_BACK_MS; Date.now() < end; await this.page.waitForTimeout(250))
+      if ((await this.hand.shows(start)) === true) return;
+    this.#boxToTitle = false;
+  }
+
+  /** Waits, as the start does, until the presses that start the game have left the screen, looking at least once. */
+  async #titleGone(): Promise<void> {
+    for (const end = Date.now() + SLOW_START_MS; Date.now() < end;) {
+      await this.watch(STAY_MS);
+      if (await this.#gone(this.#presses)) return;
+    }
   }
 
   /** From the title to a started game: another picture, and the button that started it is gone. */
