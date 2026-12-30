@@ -265,6 +265,16 @@
   overflow: hidden;
 }
 
+/* On a computer it stands in the place of the bar's own Back. */
+@media (min-width: 700px) and (min-height: 541px) {
+  .editor-asset-browser-back.ogm-size-sm {
+    top: calc(var(--safe-t) + 17px);
+    left: max(14px, var(--safe-l));
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
 /* Its line and head set its height (shell/panel-height.ts), up to the button back. */
 .ogm-glass-sheet.editor-asset-browser[data-height] {
   top: auto;
