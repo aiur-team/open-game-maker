@@ -198,6 +198,11 @@
   z-index: 14;
 }
 
+/* The edge of the editor's own panes (V2ScenePool.dc.html). */
+.edit-workspace:has(> .ogm-board.ev) .map-topbar {
+  --ogm-component-rim: var(--access-pane-edge);
+}
+
 /* The map fills the page, also in a game whose own picture has a fixed, wide shape. */
 .edit-workspace:has(> .ogm-board.ev[data-framed][data-size]) .game-stage:has(> .map-editor) {
   inset: 0;

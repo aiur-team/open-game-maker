@@ -384,7 +384,7 @@ function MapEditorReady({
         </GlassPane>
         <GlassPane strong className="map-pill">
           <GlassOrb
-            className="map-save"
+            {...{ className: 'map-save', material: shellTools && 'canvas' }}
             tone={!dirty || reading || saving ? 'glass' : 'go'}
             aria-label={dirty ? 'Save' : 'Saved'}
             aria-busy={saving}

@@ -33,6 +33,7 @@ export function LayersButton(layers: Layers) {
     <div ref={around}>
       <GlassPane strong className="map-pill">
         <GlassOrb
+          material="canvas"
           aria-label="Layers"
           pressed={open}
           onClick={() => {
@@ -41,7 +42,7 @@ export function LayersButton(layers: Layers) {
             selectPieces([]);
           }}
         >
-          <Icon name="layers" />
+          <Icon name="layers" size={20} />
         </GlassOrb>
       </GlassPane>
       {open ? (
