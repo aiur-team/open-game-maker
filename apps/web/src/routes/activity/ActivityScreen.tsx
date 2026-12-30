@@ -29,13 +29,12 @@ import './activity.css';
 import { readList } from '../../lib/api/read-list';
 
 export function ActivityScreen() {
-  const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const requestedGame = params.get('game');
-  const scope = requestedGame ?? 'all';
+  const activity = useActivityGames(params.get('game') ?? 'all');
+  const { session, creatorId, admin, allGames, jobs, games, effectiveScope, refused } = activity;
   const requestedView = params.get('view');
   const view =
     requestedView === 'kanban' || requestedView === 'gantt' || requestedView === 'build' ? requestedView : 'list';
@@ -59,10 +58,6 @@ export function ActivityScreen() {
       else next.set(key, value);
     });
   };
-  const scopeReady = !jobs.isLoading && !(admin && allGames.isLoading);
-  const isScopeGone = scope !== 'all' && scopeReady && !games.some((game) => game.id === scope);
-  const isRefused = isScopeGone && jobs.data !== undefined && !jobs.isError && !allGames.isError;
-  const effectiveScope = isScopeGone ? 'all' : scope;
   const scopedGames = effectiveScope === 'all' ? games : games.filter((game) => game.id === effectiveScope);
   const scopedGameId = scopedGames.length === 1 ? scopedGames[0]?.id : undefined;
   const desktop = useActivityDesktop();
@@ -273,7 +268,7 @@ export function ActivityScreen() {
             presentEntry({ ...entry, key: `${entry.key}:${entry.bucket === 'closed' ? 'completed' : 'previous-run'}` }),
           )
       : [];
-  const scopedGame = games.find((game) => game.id === requestedGame);
+  const scopedGame = games.find((game) => game.id === effectiveScope);
   // Finished tasks that come late or fail are not worth a word while there is current work to look at (#3789).
   const ended = live.length > 0 ? undefined : past;
   const loading =
@@ -330,12 +325,7 @@ export function ActivityScreen() {
               openTicket={openTicket}
             />
           ) : view === 'build' ? (
-            isRefused ? (
-              <GlassEmptyState
-                message="You don’t have access to this game."
-                icon={<Icon name="activityBuildOrder" />}
-              />
-            ) : scopedGameId ? (
+            scopedGameId && !refused ? (
               <BuildOrder
                 key={scopedGameId}
                 gameId={scopedGameId}
@@ -348,7 +338,10 @@ export function ActivityScreen() {
             ) : (
               !loading && (
                 <GlassEmptyState
-                  message={scopedGames.length ? 'Choose a game to view its build order' : 'Build order unavailable'}
+                  message={
+                    refused ??
+                    (scopedGames.length ? 'Choose a game to view its build order' : 'Build order unavailable')
+                  }
                   icon={<Icon name="activityBuildOrder" />}
                 />
               )
