@@ -53,3 +53,15 @@
     right: 14px;
   }
 }
+
+/* The owner row's own arrow (AdminImport.dc.html `.ownr`). */
+.ogm-glass-select.ogm-select-with-avatar::before {
+  content: none;
+}
+.ogm-glass-select-arrow {
+  position: absolute;
+  top: calc(50% - 9px);
+  inset-inline-end: 12px;
+  pointer-events: none;
+  color: var(--ogm-ink-muted);
+}

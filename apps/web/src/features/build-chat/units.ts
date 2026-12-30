@@ -27,6 +27,7 @@ function singular(label: string): string {
   return trimmed.endsWith('s') ? trimmed.slice(0, -1) : trimmed;
 }
 
+/** Energy is an amount, not a thing to count: "9.2 energy". */
 function plural(label: string): string {
-  return label.endsWith('s') ? label : `${label}s`;
+  return label.endsWith('s') || label === 'energy' ? label : `${label}s`;
 }
