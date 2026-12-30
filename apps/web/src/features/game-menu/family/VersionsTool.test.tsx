@@ -108,7 +108,7 @@ it('says that a version was changed on GitHub, and what its maker can do', async
   show();
   fireEvent.click(await screen.findByRole('button', { name: /^Other versions/ }));
   const row = screen.getByRole('button', { name: 'forest Changed on GitHub' });
-  expect(row.closest('li')).toHaveTextContent('Your changes are safe here');
+  expect(row.closest('li')).toHaveTextContent('your changes stay safe here');
   expect(screen.getByRole('button', { name: 'New version from here' })).toBeEnabled();
   branches[1] = forest;
 });

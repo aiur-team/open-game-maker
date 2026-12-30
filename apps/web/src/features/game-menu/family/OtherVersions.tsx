@@ -102,8 +102,8 @@ function BranchRow({
     >
       {outside && rights.canEdit ? (
         <p className="mf-note">
-          Someone changed this version on GitHub. Your changes are safe here, but no longer go there. To have them there
-          too, make a new version from here.
+          Someone changed this version on GitHub: your changes stay safe here, and a new version from here takes them
+          there again.
         </p>
       ) : null}
       {active && rights.canPublish && mainId ? (
