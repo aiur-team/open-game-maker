@@ -83,6 +83,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/blobs/sha256/:hex': 'GET',
   '/api/v1/budget/estimate': 'POST',
   '/api/v1/budget/status': 'GET',
+  '/api/v1/build-files/:gameId/:buildId/:file': 'GET',
   '/api/v1/core/commands/:id/answer': 'POST',
   '/api/v1/core/commands/:id/dismiss': 'POST',
   '/api/v1/core/commands/:id/missing-media': 'POST',

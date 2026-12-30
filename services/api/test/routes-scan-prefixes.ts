@@ -18,6 +18,7 @@ export const shippedPrefixes = [
   '/api/v1/budget',
   '/api/v1',
   '/api/v1/jobs',
+  '/api/v1/build-files',
   '/api/v1',
   '/internal',
   '/api/v1',
