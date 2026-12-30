@@ -10110,6 +10110,10 @@
           "design": ".drawer",
           "live": ".ogm-board.ev .drawer"
         },
+        "thing": {
+          "design": ".ent",
+          "live": ".ev-canvas .ent:not(:has(.msg))"
+        },
         "facing": {
           "design": ".ctl:has([aria-label='Facing'])",
           "live": ".ogm-dev-control:has([aria-label='Facing'])"
@@ -10176,7 +10180,8 @@
         "apps/web/src/features/editor/place/",
         "apps/web/src/features/editor/tools/",
         "apps/web/src/features/editor/properties/"
-      ]
+      ],
+      "known": ["390x844 thing"]
     },
     "editor-place-play": {
       "source": "docs/design/ux-canvas/project/V2PlacePlay.dc.html",
