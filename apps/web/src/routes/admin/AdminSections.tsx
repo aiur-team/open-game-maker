@@ -17,13 +17,23 @@ export function adminSection(pathname: string): string {
 }
 
 /** The four tabs under an Admin page's title (Admin.dc.html, Users.dc.html, AdminCosts.dc.html). */
-export function AdminSections({ section, people = true }: { section: string; people?: boolean }) {
+export function AdminSections({
+  section,
+  people = true,
+  rim,
+}: {
+  section: string;
+  people?: boolean;
+  /** The section boards draw the glass rim round the tabs; People and Users don't. */
+  rim?: 'glass';
+}) {
   const navigate = useNavigate();
   return (
     <nav className="admin-sections" aria-label="Admin sections">
       <GlassSegmented
         label="Admin sections"
         value={section}
+        rim={rim}
         tone={people ? undefined : 'info'}
         variant={people ? undefined : 'flat'}
         options={[{ value: 'directory', label: people ? 'People' : 'Users' }, ...SECTIONS]}

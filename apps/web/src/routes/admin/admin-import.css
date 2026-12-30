@@ -1,16 +1,8 @@
 .admin-import-form {
-  --ogm-component-field-font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-/* iPhone Safari zooms into a field with text under 16px. */
-@supports (-webkit-touch-callout: none) {
-  .admin-import-form {
-    --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-  }
-}
-
 .admin-import-daemon {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);

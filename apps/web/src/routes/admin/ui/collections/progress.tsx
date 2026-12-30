@@ -4,6 +4,7 @@ import {
   GlassLoadingRows,
   GlassMenuProgressOrb,
   GlassOrb,
+  GlassCostBar,
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
@@ -63,6 +64,36 @@ export const PROGRESS_COLLECTION: Collection = {
       exports: ['GlassSpinner'],
       material: 'flat',
       demo: () => <GlassSpinner label="Loading" />,
+    },
+    {
+      id: 'glass-cost-bar',
+      name: 'GlassCostBar',
+      status: 'use',
+      rule: 'Spent, forecast and limit in one bar. The line marks the limit once the forecast passes it.',
+      importLine: lib('GlassCostBar'),
+      exports: ['GlassCostBar'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-stack">
+          <GlassCostBar label="$18.40 spent, $27 forecast, $40 limit" spent={18.4} forecast={27} limit={40} />
+          <GlassCostBar
+            label="$34.60 spent, $51 forecast, $40 limit"
+            spent={34.6}
+            forecast={51}
+            limit={40}
+            tone="near"
+          />
+          <GlassCostBar
+            label="$27.40 spent, $46 forecast, $25 limit"
+            spent={27.4}
+            forecast={46}
+            limit={25}
+            tone="over"
+          />
+          <GlassCostBar label="$7.10 spent, stopped" spent={7.1} forecast={7.1} limit={25} tone="off" />
+          <GlassCostBar label="No reading" spent={null} forecast={0} limit={30} />
+        </div>
+      ),
     },
     {
       id: 'menu-progress-orb',

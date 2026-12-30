@@ -15,6 +15,7 @@ const directory = vi.hoisted(() => ({ failed: false }));
 
 const access = vi.hoisted(() => ({ error: undefined as Error | undefined }));
 
+vi.mock('./costs/useCosts', () => ({ useAdminCosts: () => ({ isPending: false, isError: false, data: null }) }));
 vi.mock('./api', () => ({
   adminRequest: vi.fn(),
   useAdminMe: (() => {

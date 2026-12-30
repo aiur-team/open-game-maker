@@ -11,7 +11,7 @@ import { designFile, designPath, designUrl, serveDesign } from './parity-design.
 import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
-import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
+import { comparableParts, scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 import { image } from './score.js';
 
@@ -138,10 +138,11 @@ export async function appParity(
           );
           for (const error of actual.errors) errors.add(error);
           const [a, b] = await Promise.all([image(mock.image), image(actual.image)]);
+          const compared = comparableParts(mock.parts, parts, a);
           const sheet = `parity-${screen}-${width}x${height}.png`;
           writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
-            ...scoreParityFrame(mock.parts, entry.picture ? mock.parts : actual.parts, a, b),
+            ...scoreParityFrame(compared, entry.picture ? compared : actual.parts, a, b),
             sheet,
             sheetHash: hash(join(stage, sheet)),
           });

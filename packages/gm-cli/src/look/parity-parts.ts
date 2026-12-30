@@ -111,6 +111,20 @@ export function compareParts(
   );
 }
 
+/**
+ * The parts one screen of the app compares: every declared one, and the board's own marks that are on the page whole. A
+ * board's mark that runs off its page has no picture to compare; what shows of it is declared by its rows.
+ */
+export function comparableParts(
+  design: Record<string, Rect>,
+  declared: Record<string, unknown>,
+  { width, height }: Pick<Image, 'width' | 'height'>,
+): Record<string, Rect> {
+  return Object.fromEntries(
+    Object.entries(design).filter(([name, box]) => Object.hasOwn(declared, name) || valid(box, width, height)),
+  );
+}
+
 /** Score the entire frame and every named design part. An unannotated design cannot pass. */
 export function scoreParityFrame(
   design: Record<string, Rect>,

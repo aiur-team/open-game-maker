@@ -1,0 +1,41 @@
+/* AdminCosts.dc.html `.ac-bar`. */
+.ogm-cost-bar {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ogm-component-progress-track);
+}
+.ogm-cost-bar > :is(b, i) {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 5px;
+  background: var(--cost-bar-fill, var(--ogm-role-working));
+}
+.ogm-cost-bar > i {
+  opacity: 0.32;
+}
+.ogm-cost-bar > u {
+  position: absolute;
+  inset-block: -4px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--ogm-ink-ink);
+  box-shadow: 0 0 0 2px var(--ogm-ground-night);
+}
+.ogm-cost-bar[data-tone='near'] {
+  --cost-bar-fill: var(--ogm-role-needs-you);
+}
+.ogm-cost-bar[data-tone='over'] {
+  --cost-bar-fill: var(--ogm-role-danger);
+}
+.ogm-cost-bar[data-tone='off'] {
+  --cost-bar-fill: #8d8799;
+}
+.ogm-cost-bar[data-empty] {
+  border: 1.5px dashed color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
+  background: none;
+}

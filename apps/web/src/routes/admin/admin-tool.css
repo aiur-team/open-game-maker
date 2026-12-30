@@ -13,3 +13,18 @@
   transform-origin: 128px 128px;
   stroke-width: calc(21.33 * 176 / 170.67);
 }
+
+/* The boards' fields take the page's own 15px text. */
+.admin-import-form,
+.costs-fields,
+.admin-sheet {
+  --ogm-component-field-font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+/* iPhone Safari zooms into a field with text under 16px. */
+@supports (-webkit-touch-callout: none) {
+  .admin-import-form,
+  .costs-fields,
+  .admin-sheet {
+    --ogm-component-field-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  }
+}

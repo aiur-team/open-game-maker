@@ -69,7 +69,7 @@ export function AdminLayout() {
   if (tool) return <Outlet />;
   if (people || matchPath('/admin/users', pathname) || matchPath('/admin/ui', pathname)) return <Outlet />;
   return (
-    <AdminToolPage title="Admin" back="/admin" tabs={<AdminSections section={adminSection(pathname)} />}>
+    <AdminToolPage title="Admin" back="/admin" tabs={<AdminSections section={adminSection(pathname)} rim="glass" />}>
       <div className="admin-content">
         <Outlet />
       </div>

@@ -3,8 +3,28 @@
   max-width: none;
   padding-bottom: 24px;
 }
+.app-chrome:has(.admin-section) {
+  --admin-tool-body-gap: 12px;
+}
+@media (width >= 900px) {
+  .app-chrome:has(.admin-section) {
+    --admin-tool-body-gap: 22px;
+    --admin-tool-title-offset: 0px;
+  }
+  .settings-admin-tool .admin-section {
+    gap: 20px;
+  }
+}
+/* The section boards' Back is as large as Menu (`.top.hd .orb`). */
+.settings-glass-header:has(+ .admin-section) > .ogm-glass-orb {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
 .admin-sections {
   flex: none;
+}
+.admin-section > .admin-sections .ogm-glass-segmented > button {
+  height: 44px;
 }
 .admin-section > .admin-sections {
   width: min(100%, 560px);
@@ -223,38 +243,58 @@ form.admin-card > .ogm-glass-button {
   font: var(--ogm-type-h1);
 }
 
-/* ConfirmDialog is a GlassDialog; this centres it as a card instead of a full sheet. */
-.admin-dialog-backdrop {
-  display: grid;
-  place-items: center;
-  padding: 20px;
+/* The dialogs (AdminCosts.dc.html `.ac-dlg`): a question in the middle, a sheet at the bottom, both in the middle of a
+   computer. */
+.admin-dialog-scrim.ogm-glass-scrim {
+  background: color-mix(in srgb, var(--ogm-ground-night) 66%, transparent);
 }
-
 .ogm-glass-sheet.admin-dialog {
-  position: relative;
-  inset: auto;
-  width: min(100%, 32rem);
-  padding: 26px;
+  inset: 50% 14px auto;
+  gap: 16px;
+  max-height: calc(100% - 28px);
+  padding: 20px;
+  translate: 0 -50%;
 }
-
 .ogm-dialog.admin-dialog > h2 {
   margin: 0;
   padding: 0;
-  font-family: var(--display);
-  font-size: calc(2rem * var(--ogm-text-scale, 1));
+  font: var(--ogm-component-sheet-title-font);
+  text-align: start;
+  text-wrap: balance;
+}
+.admin-dialog > p {
+  margin: 0;
+}
+.admin-dialog-buttons {
+  display: flex;
+  gap: 10px;
+}
+.admin-dialog-buttons > .ogm-tone-glass {
+  --ogm-component-button-fill: var(--ogm-glass-card-fill-hi);
+  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
+}
+.admin-dialog-buttons > .ogm-glass-button {
+  flex: 1;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.ogm-glass-sheet.admin-dialog.admin-sheet {
+  inset: auto 10px max(10px, var(--safe-b));
+  translate: none;
+}
+@media (width >= 1280px) and (height > 600px) {
+  .ogm-glass-sheet.admin-dialog:is(*, .admin-sheet) {
+    inset: 50% auto auto 50%;
+    width: 500px;
+    padding: 26px;
+    translate: -50% -50%;
+  }
 }
 
 .admin-dialog-error {
-  margin: 16px 0 0;
+  margin: 0;
   color: var(--text-danger);
   font-weight: 800;
-}
-
-.admin-dialog-actions {
-  display: flex;
-  justify-content: end;
-  gap: 10px;
-  margin-top: 24px;
 }
 
 .admin-timeline-section,

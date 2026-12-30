@@ -5721,11 +5721,1350 @@
         "1440x900 merchant-stall",
         "1440x900 roadside-camp"
       ]
+    },
+    "admin-costs": {
+      "source": "docs/design/ux-canvas/project/AdminCosts.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        }
+      }
+    },
+    "admin-costs-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "headings": {
+          "design": ".ac-hdr",
+          "live": ".costs-headings"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        },
+        "row-5": {
+          "design": ".ac-col.r .ac-li:nth-of-type(5)",
+          "live": ".costs-list > .costs-item:nth-of-type(5)"
+        },
+        "row-6": {
+          "design": ".ac-col.r .ac-li:nth-of-type(6)",
+          "live": ".costs-list > .costs-item:nth-of-type(6)"
+        },
+        "row-7": {
+          "design": ".ac-col.r .ac-li:nth-of-type(7)",
+          "live": ".costs-list > .costs-item:nth-of-type(7)"
+        },
+        "row-8": {
+          "design": ".ac-col.r .ac-li:nth-of-type(8)",
+          "live": ".costs-list > .costs-item:nth-of-type(8)"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        }
+      }
+    },
+    "admin-costs-near": {
+      "source": "docs/design/ux-canvas/project/AdminCostsNear.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-near",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        }
+      }
+    },
+    "admin-costs-near-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsNearDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-near",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "headings": {
+          "design": ".ac-hdr",
+          "live": ".costs-headings"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        },
+        "row-5": {
+          "design": ".ac-col.r .ac-li:nth-of-type(5)",
+          "live": ".costs-list > .costs-item:nth-of-type(5)"
+        },
+        "row-6": {
+          "design": ".ac-col.r .ac-li:nth-of-type(6)",
+          "live": ".costs-list > .costs-item:nth-of-type(6)"
+        },
+        "row-7": {
+          "design": ".ac-col.r .ac-li:nth-of-type(7)",
+          "live": ".costs-list > .costs-item:nth-of-type(7)"
+        },
+        "row-8": {
+          "design": ".ac-col.r .ac-li:nth-of-type(8)",
+          "live": ".costs-list > .costs-item:nth-of-type(8)"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        }
+      }
+    },
+    "admin-costs-over": {
+      "source": "docs/design/ux-canvas/project/AdminCostsOver.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-over",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        }
+      }
+    },
+    "admin-costs-over-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsOverDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-over",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "headings": {
+          "design": ".ac-hdr",
+          "live": ".costs-headings"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        },
+        "row-5": {
+          "design": ".ac-col.r .ac-li:nth-of-type(5)",
+          "live": ".costs-list > .costs-item:nth-of-type(5)"
+        },
+        "row-6": {
+          "design": ".ac-col.r .ac-li:nth-of-type(6)",
+          "live": ".costs-list > .costs-item:nth-of-type(6)"
+        },
+        "row-7": {
+          "design": ".ac-col.r .ac-li:nth-of-type(7)",
+          "live": ".costs-list > .costs-item:nth-of-type(7)"
+        },
+        "row-8": {
+          "design": ".ac-col.r .ac-li:nth-of-type(8)",
+          "live": ".costs-list > .costs-item:nth-of-type(8)"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        }
+      }
+    },
+    "admin-costs-stop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsStop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stop",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .admin-dialog-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        }
+      }
+    },
+    "admin-costs-stop-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsStopDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stop",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .admin-dialog-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        }
+      }
+    },
+    "admin-costs-stopped": {
+      "source": "docs/design/ux-canvas/project/AdminCostsAllStopped.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stopped",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "still-works": {
+          "design": ".ac-ok",
+          "live": ".costs-ok"
+        }
+      }
+    },
+    "admin-costs-stopped-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsAllStoppedDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stopped",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "headings": {
+          "design": ".ac-hdr",
+          "live": ".costs-headings"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        },
+        "row-5": {
+          "design": ".ac-col.r .ac-li:nth-of-type(5)",
+          "live": ".costs-list > .costs-item:nth-of-type(5)"
+        },
+        "row-6": {
+          "design": ".ac-col.r .ac-li:nth-of-type(6)",
+          "live": ".costs-list > .costs-item:nth-of-type(6)"
+        },
+        "row-7": {
+          "design": ".ac-col.r .ac-li:nth-of-type(7)",
+          "live": ".costs-list > .costs-item:nth-of-type(7)"
+        },
+        "row-8": {
+          "design": ".ac-col.r .ac-li:nth-of-type(8)",
+          "live": ".costs-list > .costs-item:nth-of-type(8)"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        },
+        "still-works": {
+          "design": ".ac-ok",
+          "live": ".costs-ok"
+        }
+      }
+    },
+    "admin-costs-readings": {
+      "source": "docs/design/ux-canvas/project/AdminCostsReadings.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-readings",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        }
+      }
+    },
+    "admin-costs-readings-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsReadingsDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-readings",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".ac-tabs",
+          "live": ".admin-sections .ogm-glass-segmented"
+        },
+        "heading": {
+          "design": ".ac-h",
+          "live": ".costs-head"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "headings": {
+          "design": ".ac-hdr",
+          "live": ".costs-headings"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        },
+        "row-1": {
+          "design": ".ac-col.r .ac-li:nth-of-type(1)",
+          "live": ".costs-list > .costs-item:nth-of-type(1)"
+        },
+        "row-2": {
+          "design": ".ac-col.r .ac-li:nth-of-type(2)",
+          "live": ".costs-list > .costs-item:nth-of-type(2)"
+        },
+        "row-3": {
+          "design": ".ac-col.r .ac-li:nth-of-type(3)",
+          "live": ".costs-list > .costs-item:nth-of-type(3)"
+        },
+        "row-4": {
+          "design": ".ac-col.r .ac-li:nth-of-type(4)",
+          "live": ".costs-list > .costs-item:nth-of-type(4)"
+        },
+        "row-5": {
+          "design": ".ac-col.r .ac-li:nth-of-type(5)",
+          "live": ".costs-list > .costs-item:nth-of-type(5)"
+        },
+        "row-6": {
+          "design": ".ac-col.r .ac-li:nth-of-type(6)",
+          "live": ".costs-list > .costs-item:nth-of-type(6)"
+        },
+        "row-7": {
+          "design": ".ac-col.r .ac-li:nth-of-type(7)",
+          "live": ".costs-list > .costs-item:nth-of-type(7)"
+        },
+        "row-8": {
+          "design": ".ac-col.r .ac-li:nth-of-type(8)",
+          "live": ".costs-list > .costs-item:nth-of-type(8)"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        }
+      }
+    },
+    "admin-costs-provider": {
+      "source": "docs/design/ux-canvas/project/AdminCostsProvider.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-provider",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .costs-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        }
+      }
+    },
+    "admin-costs-provider-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsProviderDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-provider",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .costs-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        }
+      }
+    },
+    "admin-costs-stop-all": {
+      "source": "docs/design/ux-canvas/project/AdminCostsStopAll.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stop-all",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .admin-dialog-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        }
+      }
+    },
+    "admin-costs-stop-all-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsStopAllDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-stop-all",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .admin-dialog-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        }
+      }
+    },
+    "admin-costs-turn-on": {
+      "source": "docs/design/ux-canvas/project/AdminCostsTurnOn.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-turn-on",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["402x874"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .costs-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        }
+      }
+    },
+    "admin-costs-turn-on-desktop": {
+      "source": "docs/design/ux-canvas/project/AdminCostsTurnOnDesktop.dc.html",
+      "route": "/admin/budgets",
+      "fixture": "admin-costs-turn-on",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/components/glass/GlassCostBar.tsx",
+        "apps/web/src/components/glass/cost-bar.css",
+        "apps/web/src/routes/admin/AdminSections.tsx",
+        "apps/web/src/routes/admin/Budgets.tsx",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css",
+        "apps/web/src/routes/admin/costs/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/AdminCosts.dc.html"
+      ],
+      "parts": {
+        "dialog": {
+          "design": ".ac-dlg",
+          "live": ".admin-dialog"
+        },
+        "dialog-title": {
+          "design": "#ac-t",
+          "live": ".admin-dialog h2"
+        },
+        "dialog-buttons": {
+          "design": ".ac-dlg .ac-btns",
+          "live": ".admin-dialog .costs-buttons"
+        },
+        "total": {
+          "design": "[data-part=total]",
+          "live": ".costs-total"
+        },
+        "providers": {
+          "design": "[data-part=providers]",
+          "live": ".costs-list"
+        },
+        "allowances": {
+          "design": "[data-part=allowances]",
+          "live": ".costs-allowances"
+        }
+      }
     }
   },
   "waiting": {
     "/new": ["NgFonts"],
-    "/admin/budgets": ["AdminCosts"],
     "/g/:gameId/assets/scope": ["AssetScope"]
   },
   "none": {

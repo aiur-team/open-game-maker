@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareParts, parityImage, scoreParityFrame } from '../src/look/parity-parts.js';
+import { comparableParts, compareParts, parityImage, scoreParityFrame } from '../src/look/parity-parts.js';
 
 const image = (value: number) => ({ width: 10, height: 10, pixels: Buffer.alloc(300, value) });
 const box = { x: 1, y: 1, w: 4, h: 4 };
@@ -18,6 +18,13 @@ describe('design parity', () => {
     expect(parityImage(image(10), image(10), box)).toMatchObject({ pass: true, meanColour: 0 });
     expect(parityImage(image(10), image(30), box)).toMatchObject({ pass: false, meanColour: 20 });
     expect(() => parityImage(image(10), image(10), { ...box, x: -1 })).toThrow();
+  });
+
+  it("leaves out a board's own mark that runs off its page, never a declared part", () => {
+    const off = { x: 1, y: 8, w: 4, h: 4 };
+    const compared = comparableParts({ board: box, list: off, row: off }, { row: {} }, image(10));
+    expect(Object.keys(compared)).toEqual(['board', 'row']);
+    expect(compareParts(compared, { board: box, row: off }, image(10), image(10)).row?.pass).toBe(false);
   });
 
   it('requires annotated parts and a matching whole frame', () => {
