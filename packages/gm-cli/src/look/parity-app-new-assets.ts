@@ -160,7 +160,10 @@ const step = (styles: { id: string }[], values: object, arrive: AppFixture['arri
 /** The two steps of New Game that open the asset browser. */
 export const newGameAssets = (styles: { id: string }[]): Record<string, AppFixture> => ({
   'new-game-assets': step(styles, { choices: { family: { picks: ['pixel-art'] } } }, (page) =>
-    page.getByText('chierit Bosses').first().waitFor(timeout),
+    page
+      .getByRole('button', { name: /chierit Bosses/iu })
+      .last()
+      .waitFor(timeout),
   ),
   'new-game-sound': step(styles, { soundRatings: rated }, async (page) => {
     const browser = page.locator('.new-asset-browser');
