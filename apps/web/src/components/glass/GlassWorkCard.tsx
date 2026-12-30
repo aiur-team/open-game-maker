@@ -33,6 +33,8 @@ type Props = {
   progress?: number | 'unknown' | null;
   /** `wait` mutes the number of a task that waits. */
   progressTone?: 'work' | 'you' | 'done' | 'wait';
+  /** The bar colour its gradient keeps clear of, for a card that shows no bar. */
+  gradientTone?: 'work' | 'you';
   compact?: boolean;
   leading?: ReactNode;
   selected?: boolean;
@@ -64,6 +66,7 @@ export function GlassWorkCard({
   variant,
   progress,
   progressTone,
+  gradientTone,
   compact,
   leading,
   selected,
@@ -94,7 +97,7 @@ export function GlassWorkCard({
     selected && 'ogm-work-card-selected',
     blocked && 'ogm-work-card-blocked',
     critical && 'ogm-work-card-critical',
-    !compact && progressTone === 'you' && 'ogm-work-card-attention',
+    progressTone === 'you' && 'ogm-work-card-attention',
     className,
   ]
     .filter(Boolean)
@@ -105,7 +108,7 @@ export function GlassWorkCard({
     <span
       className="ogm-work-card-media"
       {...(fallbackLook ?? placeholderLooks([fallbackKey])[0])}
-      data-bar={compact ? progressTone : undefined}
+      data-bar={gradientTone}
       aria-hidden="true"
     />
   ) : null;

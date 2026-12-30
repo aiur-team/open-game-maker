@@ -111,10 +111,12 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
     const progressTone: 'you' | 'wait' | 'work' = status === 'human-review' ? 'you' : running?.old ? 'wait' : 'work';
     return { status, progress, progressTone };
   };
-  // The path's cards show no bar, but keep the colours their ticket has beside its bar in the waves.
-  const pathBar = (ticket: BuildOrderTicket) => {
-    const { progress, progressTone } = work(ticket);
-    return progress == null ? {} : { progressTone };
+  /* The board's `look` (Activity.dc.html, line 326): a card without a bar keeps its gradient clear of the ticket's bar
+     too, a blue one while the ticket is queued. Only a queued card of the computer's waves does not. */
+  const gradientTone = (ticket: BuildOrderTicket) => {
+    const { status, progress, progressTone } = work(ticket);
+    if (['queued', 'planned', 'open'].includes(status)) return 'work';
+    return progress == null ? undefined : progressTone === 'you' ? 'you' : 'work';
   };
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
@@ -151,6 +153,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                         critical={ticket.critical}
                         blocked={waiting.has(ticket.id)}
                         {...bar}
+                        gradientTone={desktop ? undefined : gradientTone(ticket)}
                         status={<TicketState status={status} />}
                         onSelect={open(ticket)}
                       />
@@ -187,7 +190,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 fallbackLook={criticalLooks[index]}
                 variant="build-order-path"
                 compact
-                {...pathBar(ticket)}
+                gradientTone={gradientTone(ticket)}
                 title={ticket.title}
                 onSelect={open(ticket)}
               />
