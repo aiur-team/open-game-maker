@@ -57,20 +57,15 @@ function mediaStates(root: Element): MediaState[] {
 /** Open the menu. Sideways on a phone an opened game covers it, as on its board, so that game is closed first. */
 async function openMenu(page: Page, timeout: number) {
   const menu = page.locator('button[aria-label="Menu"]');
-  const close = page.getByRole('button', { name: 'Close game' });
-  const deadline = Date.now() + timeout;
-  await reviewStep('wait for Menu button', () => menu.or(close).filter({ visible: true }).first().waitFor({ timeout }));
-  /* A small library opens its game by itself a moment after the page shows, so look again until the menu is open. */
-  while ((await menu.getAttribute('aria-expanded')) !== 'true') {
-    const left = Math.max(1, deadline - Date.now());
-    if (!(await menu.isVisible()) && (await close.isVisible())) await close.click({ timeout: left });
-    try {
-      await menu.click({ timeout: Math.min(5_000, left) });
-      return;
-    } catch (error) {
-      if (Date.now() >= deadline) throw error;
-    }
+  const sideways = (page.viewportSize()?.height ?? 0) < 600;
+  await reviewStep('wait for Menu button', () => menu.waitFor({ state: sideways ? 'attached' : 'visible', timeout }));
+  if ((await menu.getAttribute('aria-expanded')) === 'true') return;
+  if (sideways) {
+    /* A small library opens its game by itself a moment after the page shows: whichever comes, the menu is next. */
+    const close = page.getByRole('button', { name: 'Close game' });
+    await close.click({ timeout: 5_000 }).catch(() => undefined);
   }
+  await menu.click({ timeout });
 }
 
 export async function openTicketBuilds(page: Page, timeout = 20_000) {
