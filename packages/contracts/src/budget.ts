@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime, MicroUsd } from './api.js';
+import { GameId, Id, IsoTime, MicroUsd } from './api.js';
 import { Confidence, CreateJobRequest, SizeClass, Units } from './jobs.js';
 
 const SizeClassKind = z.enum(['new_game', 'feature', 'repair']);
@@ -26,7 +26,7 @@ export const MemberBudgetStatus = BudgetStatus.omit({ remainingMicroUsd: true })
   label: z.string(),
 });
 export const EstimateRequest = z.object({
-  gameId: Id,
+  gameId: GameId,
   summary: z.string().min(1).max(2000),
   complexity: CreateJobRequest.shape.complexity.optional(),
 });

@@ -63,7 +63,14 @@ export function answerResponse(c: Context<ApiBindings>, outcome: AnswerOutcome) 
         200,
       );
     case 'conflict':
-      return c.json({ status: outcome.status, by: 'other' as const }, 409);
+      return c.json(
+        {
+          status: outcome.status,
+          by: 'other' as const,
+          ...(outcome.optionId === undefined ? {} : { option_id: outcome.optionId }),
+        },
+        409,
+      );
   }
 }
 

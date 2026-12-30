@@ -255,6 +255,10 @@
         "verdict"
       ]
     },
+    "text_only": {
+      "type": "boolean",
+      "const": true
+    },
     "play_url": {
       "type": "string",
       "format": "uri"

@@ -13,7 +13,9 @@ export type CommandInboxRecord = {
   option_id?: string;
   // What the creator said when no option was picked, so a waiting worker does not read a missing option as no answer.
   answer?: string;
-  status: 'answered' | 'moot';
+  // 'stored' tells a waiting agent the app has its question; 'refused' says, in `reason`, why it never will (#4919).
+  status: 'answered' | 'moot' | 'stored' | 'refused';
+  reason?: string;
   at: string;
 };
 
