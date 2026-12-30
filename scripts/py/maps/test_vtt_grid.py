@@ -69,6 +69,17 @@ class GameSize(unittest.TestCase):
         self.assertEqual(G.game_size(4096, 1024, None), (2048, 512, None))
 
 
+class Board(unittest.TestCase):
+    def test_walls_doors_and_lights_are_in_squares_from_the_first_square(self):
+        point = lambda x, y: {"x": x, "y": y}
+        board = G.board({"resolution": {"map_origin": point(1, 2)}, "line_of_sight": [[point(1, 2), point(4, 2)]],
+                         "portals": [{"bounds": [point(4, 2), point(5, 2)], "closed": True}],
+                         "lights": [{"position": point(2, 3), "range": 4, "color": "ffeccd8b"}]})
+        self.assertEqual(board["walls"], [[[0, 0], [3, 0]]])
+        self.assertEqual(board["doors"], [{"from": [3, 0], "to": [4, 0], "closed": True}])
+        self.assertEqual(board["lights"], [{"at": [1, 1], "range": 4, "color": "#eccd8b"}])
+
+
 class ZipNames(unittest.TestCase):
     def test_an_apostrophe_in_the_place_name_does_not_split_a_look_from_its_export(self):
         self.assertEqual(member_look("maps/GL_Captain'sCave_Second_Floor_Day.jpg"), "Second Floor Day")

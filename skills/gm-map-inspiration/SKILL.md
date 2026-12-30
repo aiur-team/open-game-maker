@@ -45,6 +45,9 @@ An illustrated battle map `t1:vtt-maps/<layout>/<version>@v1` has a game copy `t
 of at most 2048 px. Find it with `gm assets search`, take it with `gm assets use`. The lock entry and the built manifest
 carry `meta.sprite.grid`: `cols`, `rows`, `cell_px` and `origin_px`, so a piece on square (x, y) is drawn at
 `origin_px + (x, y) * cell_px`. With `cut_off` the picture goes on past the last whole square, to the right or below.
+Most copies bring a companion file `<version>.board.json` (`files` in the lock entry) with `walls`, `doors` and `lights` in
+squares, for sight and movement; `left_out` means that the source's walls do not lie on the picture. The build does not ship
+it: read it when you make the level, and draw the walls on the picture once to check them.
 The phone build allows textures of 1024 px, so load a map after boot: give the lock entry `"phase": "lazy:map"` and set
 `"assetBudgets": { "lazy": { "map": { "maxTexture": 2048 } } }` in `gm.manifest.json`.
 
