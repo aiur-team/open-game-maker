@@ -1,10 +1,10 @@
-import { CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER } from '@ogm/contracts';
+import { AgentOutboxLine, CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER } from '@ogm/contracts';
 import { ulid } from 'ulid';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { alreadyAsked, appendDecision, DECISIONS_FILE, readDecisions } from '../../ledger/decisions.js';
 import { strings } from '../../ledger/provenance.js';
-import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
+import { appendOutboxLine, gameMetadataDir, optionalJobContext, workspaceRoot } from '../../outbox.js';
 import { MAX_QUESTION, pair, URL_TEXT } from '../command/request.js';
 
 function text(flags: Record<string, unknown>, name: string): string {
@@ -74,6 +74,18 @@ export const command: GmCommand = {
       ...(earlier ? { revisits: earlier.command } : {}),
     });
 
+    // In a build job the app gets the question too, and keeps it itself where no Aiur link answers the job (#4919).
+    const { root, jobId } = optionalJobContext({ cwd: ctx.cwd, environmentJob: ctx.config.jobId });
+    if (jobId !== null)
+      appendOutboxLine(
+        root,
+        'command.jsonl',
+        AgentOutboxLine.parse({
+          ...{ v: 1, id: ulid(), job_id: jobId, at: new Date().toISOString(), type: 'command.request' },
+          payload: { command_id: id, question, options, recommend, blocking: true, topic, text_only: true },
+        }),
+      );
+
     const emitEvent = {
       name: 'decision.requested',
       message: question,
@@ -94,8 +106,11 @@ export const command: GmCommand = {
         consequence_of_delay: 'Independent work continues; the dependent step waits for the answer.',
       },
     };
-    if (ctx.json) ctx.out(JSON.stringify({ id, emit_event: emitEvent }));
+    if (ctx.json) ctx.out(JSON.stringify({ id, emit_event: emitEvent, ...(jobId === null ? {} : { job_id: jobId }) }));
     else {
+      // Without a build job only Aiur can carry the question; say so rather than let it vanish.
+      if (jobId === null)
+        ctx.out('No build job here: the question reaches the creator only through emit_event (Aiur).');
       ctx.out('Now call emit_event with this payload:');
       ctx.out(JSON.stringify(emitEvent, null, 2));
     }

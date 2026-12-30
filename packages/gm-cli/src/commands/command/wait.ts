@@ -7,7 +7,7 @@ import { workspaceRoot } from '../../outbox.js';
 
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-function answer(file: string): { status: 'answered'; text: string } | { status: 'moot' } | null {
+function answer(file: string): { status: 'answered'; text: string; words?: string } | { status: 'moot' } | null {
   try {
     const value = JSON.parse(readFileSync(file, 'utf8')) as {
       status?: unknown;
@@ -15,8 +15,13 @@ function answer(file: string): { status: 'answered'; text: string } | { status: 
       answer?: unknown;
     };
     if (value.status === 'moot') return { status: 'moot' };
+    // The option first, for scripts; then what the creator wrote, when the server passed it on (#4919).
     if (value.status === 'answered' && typeof value.option_id === 'string' && value.option_id)
-      return { status: 'answered', text: value.option_id };
+      return {
+        status: 'answered',
+        text: value.option_id,
+        ...(typeof value.answer === 'string' && value.answer ? { words: value.answer } : {}),
+      };
     // An answer without an option is still the answer: the creator turned every option down or wrote their own (#4850).
     if (value.status === 'answered')
       return {
@@ -57,6 +62,7 @@ export const command: GmCommand = {
       const found = answer(file) ?? answer(legacy);
       if (found?.status === 'answered') {
         ctx.out(found.text);
+        if (found.words) ctx.out(found.words);
         return EXIT.ok;
       }
       if (found?.status === 'moot') {

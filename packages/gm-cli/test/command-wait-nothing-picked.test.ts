@@ -22,4 +22,18 @@ describe('gm command wait', () => {
       err: [],
     });
   });
+
+  it('prints the picked option first, then what the creator wrote', async () => {
+    const root = tempDir('gm-command-wait-');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const inbox = join(root, '.gm', 'inbox', 'commands');
+    mkdirSync(inbox, { recursive: true });
+    const answer = 'Liked Five tiles\nThe cave is wide';
+    writeFileSync(join(inbox, 'cp_words.json'), JSON.stringify({ status: 'answered', option_id: 'far', answer }));
+    expect(await gm(['command', 'wait', 'cp_words', '--timeout', '1'], { cwd: root })).toEqual({
+      code: 0,
+      out: ['far', answer],
+      err: [],
+    });
+  });
 });

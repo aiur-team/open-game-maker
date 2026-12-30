@@ -7,6 +7,9 @@
  * With OGM_SAMPLE_HOST=localhost (and the preview opened at http://localhost:23290), passkeys work too: browsers refuse
  * an IP address as a passkey's relying party, and localhost counts as a secure page without HTTPS.
  *
+ * A worker's workspace for one task sits in <out folder>/workspaces/bats: `gm ask` run there puts a question in the
+ * app as a worker's would, and `gm command wait <id>` there reads the answer.
+ *
  * It writes one Playwright storage state per account type to the folder: admin.json, maker.json, player.json. Nothing
  * leaves the machine: mail stays in the database, GitHub and the agents are answered by sample-data.ts.
  */
@@ -16,7 +19,8 @@ import process, { argv, env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { startBrowserSystem } from './browser-system-harness.js';
-import { fillSampleData, people } from './sample-data.js';
+import { registerWorkspace } from '../src/build-chat/outbox-relay.js';
+import { fillSampleData, people, sampleTaskJob } from './sample-data.js';
 
 const host = env.OGM_SAMPLE_HOST ?? '127.0.0.1';
 const appOrigin = `http://${host}:${env.OGM_WEB_E2E_PORT ?? '23290'}`;
@@ -28,6 +32,7 @@ env.OGM_REVIEW_CARDS_DIR = cards;
 const system = await startBrowserSystem(appOrigin, undefined, undefined, undefined, {
   port: Number(env.OGM_API_PORT ?? '8897'),
   gamesPort: Number(env.OGM_GAMES_PORT ?? '10000'),
+  workspaces: join(out, 'workspaces'),
 });
 const game = await fillSampleData(system, {
   gameBuild:
@@ -54,6 +59,12 @@ async function signIn(role: keyof typeof people) {
   if (!cookies.length) throw new Error(`no session for ${role}: ${answer.status} ${answer.headers.get('location')}`);
   writeFileSync(join(out, `${role}.json`), JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
 }
+/* One task's build workspace: `gm ask` run inside it reaches the app the way a worker's question does. */
+const workspace = join(out, 'workspaces', 'bats');
+mkdirSync(join(workspace, '.gm', 'context'), { recursive: true });
+writeFileSync(join(workspace, '.gm', 'context', 'job.json'), JSON.stringify({ job_id: sampleTaskJob }));
+registerWorkspace(system.deps.sqlite, sampleTaskJob, workspace);
+
 for (const role of Object.keys(people) as (keyof typeof people)[]) await signIn(role);
 console.log(`[sample app] ready ${system.origin} ${JSON.stringify(game)}`);
 

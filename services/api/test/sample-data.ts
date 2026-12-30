@@ -25,6 +25,8 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
 const taskJob = (issue: number) => `j_00000000-0000-4000-8000-0000000000${issue}`;
+/** The task whose worker can ask from a workspace (serve-sample-app.ts). */
+export const sampleTaskJob = taskJob(43);
 const picture = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 
 type Task = {

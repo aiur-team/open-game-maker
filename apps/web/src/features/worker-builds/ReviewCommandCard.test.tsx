@@ -295,6 +295,31 @@ it('explains when a ticket is held', async () => {
   expect(screen.getByLabelText('Review note')).toHaveValue('Keep blue');
 });
 
+it('says who answered first, keeps the note readable, and lets the card leave', async () => {
+  api.mockRejectedValueOnce(new ApiError(409, { status: 'answered', by: 'other', option_id: 'b' }));
+  const onAnswered = vi.fn();
+  render(card({ onAnswered }));
+  vote('A');
+  note('Keep blue');
+  send();
+  expect(await screen.findByRole('status')).toHaveTextContent('Already answered: Second. That answer counts');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  expect(screen.getByText('Keep blue')).toBeInTheDocument();
+  expect(onAnswered).toHaveBeenCalledOnce();
+});
+
+it('asks to look again when the question changed, keeping the draft', async () => {
+  api.mockRejectedValueOnce(new ApiError(409, { status: 'open', by: 'other' }));
+  render(card());
+  vote('A');
+  note('Keep blue');
+  send();
+  expect(await screen.findByRole('alert')).toHaveTextContent('This question changed');
+  expect(screen.getByLabelText('Review note')).toHaveValue('Keep blue');
+  expect(screen.getByRole('button', { name: 'Send review' })).toBeInTheDocument();
+});
+
 it('does not ask for an answer again when review recording is pending', async () => {
   api.mockRejectedValueOnce(new ApiError(503, { error: 'review_ledger_pending' }));
   render(card());

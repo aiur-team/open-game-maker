@@ -2,6 +2,7 @@ import { CommandRequestPayload, type AgentOutboxLine } from '@ogm/contracts';
 
 import type { OutboxContext } from '../build-chat/outbox-handlers.js';
 import { getChatRow, insertChatRow, type StoredCommand } from '../build-chat/store.js';
+import { appDecisionId } from './app-owned.js';
 
 export const type = 'command.request';
 // `gm checkpoint open` before #571 wrote `checkpoint.open` lines keyed `checkpoint_id`; a job running across the upgrade
@@ -32,9 +33,11 @@ export async function handle(line: AgentOutboxLine, ctx: OutboxContext): Promise
     delete withoutMedia.media_id;
     return withoutMedia;
   });
+  const appOwned = (await ctx.appOwnsQuestions?.()) === true;
   const command: StoredCommand = {
     command_id: payload.command_id,
-    decision_id: '',
+    decision_id: appOwned ? appDecisionId(payload.command_id) : '',
+    ...(appOwned ? { version: 1 } : {}),
     question: payload.question,
     options,
     ...(payload.recommend === undefined ? {} : { recommend: payload.recommend }),
@@ -43,6 +46,7 @@ export async function handle(line: AgentOutboxLine, ctx: OutboxContext): Promise
     ...(payload.topic === undefined ? {} : { topic: payload.topic }),
     ...(payload.play_url === undefined ? {} : { play_url: payload.play_url }),
     ...(payload.choice_kind === undefined ? {} : { choice_kind: payload.choice_kind }),
+    ...(payload.text_only ? { text_only: true as const } : {}),
     status: 'open',
   };
   const { inserted } = insertChatRow(ctx.sqlite, {

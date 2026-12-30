@@ -45,6 +45,8 @@ export async function startBrowserSystem(
     gamesPort?: number;
     onBootLog?: (line: LogLine) => void;
     checkReady?: (origin: string) => Promise<void>;
+    /** Where build jobs' workspaces live, so the outbox relay reads what their agents write. */
+    workspaces?: string;
   } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
@@ -80,6 +82,7 @@ export async function startBrowserSystem(
       };
     }
     deps.config.appOrigin = appOrigin;
+    if (options.workspaces) deps.config.builderWorkspacesRoot = options.workspaces;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
