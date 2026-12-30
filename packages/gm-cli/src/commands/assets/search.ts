@@ -11,15 +11,20 @@ import {
   packOf,
   readToolsPack,
   searchCatalogue,
-  TOOLS_PACK,
   withFullCatalogSearchLock,
   type CatalogKind,
   type CatalogRightsFilter,
 } from '@ogm/asset-cards/catalogue-search';
 
-import { assetScopeMatcher, resolveAssetScope, type ResolvedAssetScope } from '@ogm/contracts';
+import { assetScopeMatcher, type ResolvedAssetScope } from '@ogm/contracts';
 
-import { assetScopeLocation, catalogScopePacks, currentAssetScopeLocation, readAssetScope } from '../../asset-scope.js';
+import {
+  assetScopeLocation,
+  catalogScopePacks,
+  currentAssetScopeLocation,
+  readAssetScope,
+  searchScopes,
+} from '../../asset-scope.js';
 import {
   CARD_KIND_ALIASES,
   CATALOG_FILTER_FLAGS,
@@ -29,7 +34,8 @@ import {
   toQuery,
 } from '../../assets-query.js';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { printJson, requireAssetsRoot } from '../../context.js';
+import { printJson } from '../../context.js';
+import { matchSummary } from '../../match-summary.js';
 
 function reportBusySearch(error: unknown): never {
   if (error instanceof CatalogSearchBusyError) throw new CommandError(error.message);
@@ -42,21 +48,6 @@ async function hasSearchCatalogue(root: string): Promise<boolean> {
   if (!existsSync(file)) return false;
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown } | null;
   return Array.isArray(parsed?.packs) && (parsed.packs.length > 0 || (await readToolsPack(root)) !== undefined);
-}
-
-/**
- * One stderr line after a worded search: how many matched, from which packs, and how to page (#1665). Agents read
- * only the first page; without this they never learned that a second pack had the same thing.
- */
-export function matchSummary(packs: Record<string, number>, offset: number, shown: number): string | undefined {
-  const total = Object.values(packs).reduce((sum, n) => sum + n, 0);
-  if (total === 0 || (offset === 0 && shown >= total)) return undefined;
-  const ranked = Object.entries(packs).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const listed = ranked.slice(0, 8).map(([pack, n]) => `${pack} ${n}`);
-  if (ranked.length > 8) listed.push(`${ranked.length - 8} more packs`);
-  const range = shown > 0 ? `showing ${offset + 1}-${offset + shown}` : `none at --offset ${offset}`;
-  const next = offset + shown < total ? `; next page: --offset ${offset + shown}` : '';
-  return `${total} matches in ${ranked.length} pack${ranked.length === 1 ? '' : 's'} (${range}): ${listed.join(', ')}${next}`;
 }
 
 export const command: GmCommand = {
@@ -77,7 +68,9 @@ export const command: GmCommand = {
     offset: { type: 'number', default: 0, help: 'skip the first N results (the next page starts at --offset <limit>)' },
   },
   async run(ctx, args, flags) {
-    const assetsRoot = requireAssetsRoot(ctx);
+    const { assetsRoot } = ctx;
+    const app = assetsRoot ? undefined : await import('../../library-app/search.js');
+    app?.requireApp(ctx);
     // Imported only for --allowed: the allowlist helpers load the contracts' schemas (#1896).
     const selection = flags.allowed === true ? await import('../../assets-allowlist.js') : undefined;
     const file = selection?.allowlistPath(ctx.cwd);
@@ -116,18 +109,8 @@ export const command: GmCommand = {
     let scope: ResolvedAssetScope | undefined;
     let toolScope: ResolvedAssetScope | undefined;
     if (savedScope && !anyScope && !allowed) {
-      const packs = await catalogScopePacks(assetsRoot);
-      scope = resolveAssetScope(savedScope, packs);
-      // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
-      const included = savedScope.include;
-      const hasInclusions = Object.values(included).some((ids) => ids.length > 0);
-      const selectedTools =
-        included.packs.includes(TOOLS_PACK) || included.subpacks.some((id) => id.startsWith(`${TOOLS_PACK}/`));
-      const discoveryScope =
-        hasInclusions && !selectedTools
-          ? { ...savedScope, include: { ...included, packs: [...included.packs, TOOLS_PACK] } }
-          : savedScope;
-      toolScope = resolveAssetScope(discoveryScope, packs);
+      const packs = assetsRoot ? await catalogScopePacks(assetsRoot) : await app!.appScopePacks(ctx);
+      ({ scope, toolScope } = searchScopes(savedScope, packs));
     }
     if (savedScope && anyScope)
       ctx.emit('assets.scope_exception', { game: place?.slug, reason, query: args.join(' ') });
@@ -182,6 +165,10 @@ export const command: GmCommand = {
       ...(typeof flags.rights === 'string' ? { rightsFilter: flags.rights as CatalogRightsFilter } : {}),
       ...(flags['ai-generated'] === true ? { aiGenerated: true } : q.excludeAiGenerated ? { aiGenerated: false } : {}),
     };
+    if (!assetsRoot) {
+      const only = allowed && { ids: allowed, packs: allowedPacks, excluded };
+      return app!.searchInApp(ctx, args, flags, q, { offset, only, scope, toolScope });
+    }
     if (catalogQuery && (await hasSearchCatalogue(assetsRoot))) {
       const query = {
         words: args.join(' '),

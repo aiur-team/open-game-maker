@@ -62,7 +62,8 @@ export async function buildKit(job: BuildJob): Promise<FreshJobResult> {
       }
     }
     await source.transform(unweld());
-    await snapUvsToTexels(source);
+    /* One texel for each triangle would hide the marks of a stand-in. */
+    if (!item.standIn) await snapUvsToTexels(source);
     await source.transform(weld(), prune());
     const sourceScene = source.getRoot().listScenes()[0];
     if (!sourceScene) throw new Error(`${item.entry.id}: glTF has no scene`);
