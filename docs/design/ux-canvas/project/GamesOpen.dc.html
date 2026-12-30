@@ -142,10 +142,18 @@ html,body{margin:0;height:100%;background:#0f0e16}
 .gl .art.cs>img.bg{filter:grayscale(1)}.gl .art.cs>img.lg{filter:saturate(.5) drop-shadow(0 6px 14px rgba(0,0,0,.6))}
 .gl .art.cs>.pill.soon{background:color-mix(in oklab,var(--ink) 82%,var(--dark))}
 .gl .hero{background:#000}.gl .hero>img.bg{object-fit:contain}
+/* living background (creator 2026-12-14, #2949: "more of flowing gradients instead of just black with a few colored circles on top"; approved as it is live, December 22) */
+.gbd{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.gbd span{position:absolute;inset:-25%}
+.gbd span:nth-child(1){background:radial-gradient(closest-side,rgb(214 93 14/.32),rgb(214 93 14/.14) 55%,transparent);transform:translate(-22%,-17%) rotate(-12deg);--to:translate(-14%,-9%) rotate(8deg) scale(1.06)}
+.gbd span:nth-child(2){background:radial-gradient(closest-side,rgb(177 98 134/.3),rgb(177 98 134/.14) 55%,transparent);transform:translate(22%,-12%) rotate(12deg);--to:translate(12%,-3%) rotate(-10deg) scale(.95)}
+.gbd span:nth-child(3){background:radial-gradient(closest-side,rgb(69 133 136/.34),rgb(69 133 136/.15) 55%,transparent);transform:translate(0,21%) rotate(-8deg);--to:translate(9%,11%) rotate(14deg) scale(1.05)}
+@media (prefers-reduced-motion:no-preference){.gbd span{animation:gbd 90s ease-in-out infinite alternate}}
+@keyframes gbd{to{transform:var(--to)}}
 </style>
 </helmet>
 <div class="g gl rim open" id="root">
-<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="gbd" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="bar pinned-nav">
 <a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
 <div class="sp"></div>

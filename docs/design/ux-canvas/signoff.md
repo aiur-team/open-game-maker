@@ -208,7 +208,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | Saves, SavesSlot, SavesLandscape, SavesDesktop | changes requested, applied (r9); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2618: "all saves manual and auto should include a screenshot of the game. remove number circles and add image to the left of the card with gradient fade behind date time text, remove \"Slot X\"" | applied (r9, canvas 1797104574-ff92): every save row, auto and manual (and each earlier revision in SavesSlot), shows a game screenshot on the left of the card fading into a dark band behind the date and time; no number circles and no slot names: a row is its date and time, with "Auto save · v14" or the version under it; SavesSlot is titled "History". Before r9: cloud saves (#2618); Saves is now "Cloud saves (#2618)" | held, r9 |
 | MapBrowse, ModelSettings | no verdict yet | — | — | — |
 | Forks, ForksTree, ForksStates (new) | pending: Kevin's pick on #2967 is open (2026-12-15), not approved | — | Forks links to ForksTree; ForksTree redrawn and ForksStates added (owner fork card, player view, empty and merging states) from pc/2967 | #2967 |
-| ExternalGames | pending: Kevin's pick on #2958 is open (2026-12-15), not approved | — | "Source and updates" flow from pc/2958-external-game-design; GameSettings and GamesOpen changed with it | #2958 |
+| ExternalGames | approved 2026-12-20, round 5, all three pictures, no notes | — | "Source and updates" flow from pc/2958-external-game-design; GameSettings and GamesOpen changed with it | #2958 |
 
 ## Landscape & desktop
 
