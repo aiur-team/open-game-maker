@@ -246,7 +246,8 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
           becomesPublic={versions.data?.becomesPublic === true}
           listed={versions.data?.listed === true}
         />
-        {data?.forkRefusal && !selectedFork ? (
+        {/* About copying this game, which nobody asks who came to offer its changes. */}
+        {data?.forkRefusal && !selectedFork && offerable.length === 0 ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
         {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}

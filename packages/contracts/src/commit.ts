@@ -16,6 +16,7 @@ import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
+const OffersTaken = z.array(Sha).max(20);
 const VersionRef = z.string().regex(/^branch\/[A-Za-z0-9_-]{1,64}$/u);
 const OfferRef = z.string().regex(/^offer\/[A-Za-z0-9_-]{1,64}$/u);
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
@@ -126,8 +127,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
     })
     .strict(),
   /*
-   * Keeps what a copy offers as a branch of the copy, and brings it with its history into the original's repository.
-   * Both need a repository of their own with a shared history. The original's `main` is never touched.
+   * Keeps what a copy offers as one commit on a branch of the copy, and brings only that commit into the original's
+   * repository. Both need a repository of their own with a shared history. The original's `main` is never touched.
    */
   z
     .object({
@@ -142,6 +143,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       design: z.string(),
       // An offer of the same version that still waits: its commit is answered when it holds the same.
       waiting: Sha.optional(),
+      // Offers of this copy that the original took, the newest first: this one goes on from there.
+      taken: OffersTaken.optional(),
     })
     .strict(),
   // Says what a `bring_offer` would bring, and writes nothing.
@@ -152,6 +155,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       copyId: Identifier,
       from: Sha.optional(),
       design: z.string(),
+      taken: OffersTaken.optional(),
     })
     .strict(),
   // Says what taking the offer into the commit `from` meets, and refuses what the original may not hold. Changes no branch.

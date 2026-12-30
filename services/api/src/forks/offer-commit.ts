@@ -17,7 +17,7 @@ import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './fork-source.js';
 import { offersAsCommits } from './offer-switch.js';
 import { mayOfferChange } from './permissions.js';
-import { planCommittedOffer } from './taken-commit.js';
+import { mergeRefusal, planCommittedOffer } from './taken-commit.js';
 
 const { branches, forkOffers, uncommittedSaves } = schema;
 
@@ -59,7 +59,24 @@ async function offeredState(deps: AppDeps, runtime: ReleaseRuntime, copy: GameRo
   const from = await commitSaves(deps, runtime, copy, branch);
   const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id, branch.headRev);
   const design = JSON.stringify(doc);
-  return { gameId: original.id, copyId: copy.id, design, ...(from === null ? {} : { from }) };
+  const taken = deps.db
+    .select({ sha: forkOffers.offeredCommit })
+    .from(forkOffers)
+    .where(
+      and(
+        ...[eq(forkOffers.sourceGameId, copy.id), eq(forkOffers.targetGameId, original.id)],
+        ...[eq(forkOffers.status, 'taken'), isNotNull(forkOffers.offeredCommit)],
+      ),
+    )
+    .orderBy(desc(forkOffers.decidedAt), desc(forkOffers.id))
+    .limit(20)
+    .all()
+    .map(({ sha }) => sha!);
+  return {
+    ...{ gameId: original.id, copyId: copy.id, design },
+    ...(from === null ? {} : { from }),
+    ...(taken.length ? { taken } : {}),
+  };
 }
 
 /** What an offer of this version would hold, for its maker to see first; null when git can't say. */
@@ -144,6 +161,8 @@ export async function commitOffer(deps: AppDeps, runtime: ReleaseRuntime, offer:
     };
   }
   if (result.unrelated) return notInGit;
+  const refusal = mergeRefusal(result);
+  if (refusal.code !== 'offer_not_committed') throw refusal;
   deps.log({ event: 'offer_commit_failed', gameId: original.id, copyId: copy.id, reason: reasonOf(result) });
   throw new ForkError('offer_not_committed', 409);
 }

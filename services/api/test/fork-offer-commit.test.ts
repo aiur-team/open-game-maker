@@ -189,3 +189,27 @@ it('tells the maker before sending what the owner could not take, and leaves not
   expect(kinds()).toEqual(['bring_offer', 'drop_offer']);
   expect(rows()).toEqual([]);
 });
+
+it('tells the maker what the original may not hold, before anything is sent', async () => {
+  const { answers, offer, rows, kinds } = await ownRepositories();
+  const reasons = [{ code: 'secret' as const, path: 'src/key.js', detail: 'looks like a key' }];
+  answers.bring_offer = { ok: false, verdict: { allowed: false, reasons } };
+  const refused = await offer();
+  expect([refused.status, await refused.json()]).toEqual([422, { verdict: { allowed: false, reasons } }]);
+  expect(kinds()).toEqual(['bring_offer']);
+  expect(rows()).toEqual([]);
+});
+
+it('says which offers the original took, so that the next one goes on from there', async () => {
+  const { deps, answers, offer, rows, brought } = await ownRepositories();
+  await offer();
+  expect(brought()[0]).not.toHaveProperty('taken');
+  deps.db.update(schema.forkOffers).set({ status: 'declined', decidedAt: now }).run();
+  answers.bring_offer = { ok: true, sha: 'f'.repeat(40) };
+  await offer();
+  expect(brought()[1]).not.toHaveProperty('taken');
+  const [, second] = rows();
+  deps.db.update(schema.forkOffers).set({ status: 'taken' }).where(eq(schema.forkOffers.id, second!.id)).run();
+  await offer();
+  expect(brought()[2]).toMatchObject({ taken: ['f'.repeat(40)] });
+});

@@ -27,7 +27,7 @@ export type MergedFiles = {
 export type Keep = readonly string[] | 'all';
 
 /** A workflow of somebody else would run with this repository's secrets as soon as its branch is pushed. */
-const isAutomation = (path: string) => path.startsWith('.github/');
+export const isAutomation = (path: string) => path.startsWith('.github/');
 const isCredits = (path: string) => /^(?:ogm\/)?CREDITS\.md$/u.test(path);
 const isPlainFile = (entry: FolderEntry | undefined) => entry?.type === 'blob' && entry.mode !== '120000';
 

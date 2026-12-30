@@ -24,6 +24,31 @@ const clashing = (code: string[]): CommitResult => ({
   },
 });
 
+/**
+ * Checks the commit of an offer while only the copy has it, by the rules of the original: what it holds must not get
+ * there first. Neither game's makers may be named in it.
+ */
+export async function checkOffered(
+  { gameId, copyId }: { gameId: string; copyId: string },
+  context: OperationContext,
+  { copy, original, sha }: { copy: GameRepository; original: GameRepository; sha: string },
+): Promise<BoundaryVerdict> {
+  const { request } = await context.app.forOwner(copy.owner);
+  const commit = await findCommit(request, copy, sha);
+  if (!commit?.parents[0])
+    return { allowed: false, reasons: [{ code: 'denylist', detail: 'the copy lacks the offered commit' }] };
+  const repository = { ...copy, visibility: original.visibility };
+  for (const id of [gameId, copyId]) {
+    const verdict = await checkTaken(
+      context,
+      { gameId: id, repository, request },
+      { sha, onto: commit.parents[0].sha },
+    );
+    if (!verdict.allowed) return verdict;
+  }
+  return { allowed: true, reasons: [] };
+}
+
 /** Checks a commit that no branch holds yet like a change from outside: it may hold code of somebody else. */
 export async function checkTaken(
   context: OperationContext,
@@ -75,7 +100,10 @@ export async function compareOffer(op: CompareOffer, context: OperationContext):
   if (!(await findCommit(request, repository, op.sha))) {
     /* It waited in the copy, because everyone can read the original. */
     if (!context.offers) return refused('denylist', 'offers can’t be brought here');
-    await context.offers.bring(await context.repos.resolve(op.copyId), repository, op.offer);
+    const copy = await context.repos.resolve(op.copyId);
+    const verdict = await checkOffered(op, context, { copy, original: repository, sha: op.sha });
+    if (!verdict.allowed) return { ok: false, verdict };
+    await context.offers.bring({ ...copy, sha: op.sha }, repository, op.offer, await context.app.identity());
   }
   const change = { gameId: op.gameId, repository, request };
   const taken = await mergeTaken(context, change, { sha: op.sha, keep: [] }, op.from);

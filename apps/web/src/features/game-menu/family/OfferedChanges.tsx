@@ -60,7 +60,7 @@ export function OfferedChanges({ contents, from }: { contents: OfferContents; fr
       ) : null}
       {history.count > 0 ? (
         <Fold
-          summary={`${counted(history.count, 'save')} ${history.count === 1 ? 'goes' : 'go'} along`}
+          summary={counted(history.count, 'save')}
           lines={commits.map(({ subject, at }) => `${versionDay(at)} · ${subject}`)}
           rest={history.count - commits.length}
         />

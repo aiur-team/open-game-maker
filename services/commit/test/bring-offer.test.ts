@@ -18,12 +18,13 @@ it('brings what is in Main into the original’s repository, where nothing runs 
   expect(original.git(['log', '-1', '--format=%an %s', sha])).not.toMatch(/maker|creator/iu);
 });
 
-it('stays as it was sent, also when it is asked for again', async () => {
+it('brings what is offered now when an earlier try got no answer', async () => {
   const { original, copy, brought } = world();
-  const sha = await brought(4);
+  await brought(4);
   copy.commit({ [WELL]: '{"rev":3}\n' });
-  expect(await brought(4)).toBe(sha);
-  expect(original.text(`refs/ogm/${OFFER}`, WELL)).toBe('{"rev":1}\n');
+  const sha = await brought(4);
+  expect([original.git(['rev-parse', `refs/ogm/${OFFER}`]), copy.branch(OFFER)]).toEqual([sha, sha]);
+  expect(original.text(sha, WELL)).toBe('{"rev":3}\n');
 });
 
 it('gives back the offer that waits when a new one would hold the same', async () => {
@@ -101,7 +102,7 @@ it('says what is in an offer, and writes nothing when only asked', async () => {
   expect([refs(original.directory), refs(copy.directory)]).toEqual(before);
 
   const sent = await bring(4);
-  expect(sent).toMatchObject({ ok: true, contents: { ...contents, history: { count: 5 } } });
+  expect(sent).toMatchObject({ ok: true, contents: { ...contents, history: { count: 4 } } });
   /* Once the original has taken it, the next offer holds only what came after it. */
   original.git(['update-ref', 'refs/heads/main', await brought(4)]);
   original.git(['reset', '-q', '--hard']);

@@ -25,6 +25,8 @@ type Offered = {
   copy: GameRepository;
   /** The last commit that the original has too. */
   ancestor: string;
+  /** Where the commits start that are not in the original yet. */
+  since: string;
   base: string;
   /** What is offered beside what stands at `base`. */
   files: { path: string; content: string }[];
@@ -102,8 +104,8 @@ async function savedChanges(paths: string[], before: State, after: State): Promi
   );
 }
 
-async function historyOf({ request, copy, ancestor, base }: Offered): Promise<OfferContents['history']> {
-  const at = { owner: copy.owner, repo: copy.name, basehead: `${ancestor}...${base}`, per_page: 100 };
+async function historyOf({ request, copy, since, base }: Offered): Promise<OfferContents['history']> {
+  const at = { owner: copy.owner, repo: copy.name, basehead: `${since}...${base}`, per_page: 100 };
   const route = 'GET /repos/{owner}/{repo}/compare/{basehead}';
   type Page = { total_commits: number; commits: { commit: { message: string; author: { date: string } } }[] };
   const { data } = await request<Page>(route, at);

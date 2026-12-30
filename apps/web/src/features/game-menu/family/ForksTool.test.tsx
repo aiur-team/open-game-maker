@@ -414,12 +414,23 @@ it('shows a copy’s maker what goes along before anything is sent', async () =>
   expect(await screen.findByText('Code: 1 file')).toBeVisible();
   expect(listed()).toEqual(expect.arrayContaining(['3 settings', 'Scene Harbour new', 'Preset Fast deleted']));
   expect(listed()).toEqual(expect.arrayContaining(['Asset choices', 'src/main.ts', 'Dec 22 · editor: save castle']));
-  expect(screen.getByText('1 save goes along')).toBeVisible();
+  expect(screen.getByText('1 save')).toBeVisible();
   expect(screen.queryByText(/runs .* code in your game/)).toBeNull();
   const sent = [expect.stringMatching(/\/offers$/), expect.anything()] as const;
   expect(fetcher).not.toHaveBeenCalledWith(...sent);
   await send();
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith(...sent));
+});
+
+it('says why a game can’t be forked only where nobody came to offer changes', async () => {
+  const text = 'This game has no published version to fork yet.';
+  const refused = { ...copy, forkReleaseId: null, forkRefusal: 'not_published' as const };
+  setup(refused);
+  expect(await screen.findByRole('button', { name: /All my changes/ })).toBeVisible();
+  expect(screen.queryByText(text)).toBeNull();
+  cleanup();
+  setup({ ...refused, canOffer: false });
+  expect(await screen.findByText(text)).toBeVisible();
 });
 
 it('names code as code to the owner before taking an offer', async () => {

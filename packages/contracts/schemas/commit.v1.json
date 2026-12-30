@@ -467,6 +467,14 @@
         "waiting": {
           "type": "string",
           "minLength": 1
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [
@@ -499,6 +507,14 @@
         },
         "design": {
           "type": "string"
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": [

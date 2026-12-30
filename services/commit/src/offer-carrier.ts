@@ -4,12 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { git, repositoryUrl, type GitAccess, type Place } from './copy-history.js';
+import type { GitHubIdentity } from './types.js';
 
 export type OfferCarrier = {
   /** The last commit that the original's `main` and a commit of the copy share; undefined when there is none. */
   ancestor(copy: Place & { sha: string }, original: Place): Promise<string | undefined>;
-  /** Brings a branch of the copy with its history into the original's repository. */
-  bring(copy: Place, original: Place, branch: string): Promise<void>;
+  /**
+   * Brings one commit of the copy into the original's repository, and nothing else: it is refused unless the original
+   * has everything before it already and `identity` made it. The past of a copy may hold names, keys and paid files.
+   */
+  bring(copy: Place & { sha: string }, original: Place, branch: string, identity: GitHubIdentity): Promise<void>;
   drop(original: Place, branch: string): Promise<void>;
 };
 
@@ -44,11 +48,17 @@ export function offerCarrier(options: GitAccess): OfferCarrier {
         if (!(await roots(copy.sha)).some((root) => shared.includes(root))) return undefined;
         return git(directory, '', ['merge-base', ours, copy.sha]);
       }),
-    bring: (copy, original, branch) =>
+    bring: (copy, original, branch, identity) =>
       inRepository(async (directory) => {
-        const source = `refs/heads/${branch}`;
-        await git(directory, await options.token(copy.owner), [...fetch, url(copy), `${source}:${source}`]);
-        const push = ['push', '--quiet', url(original), `${source}:${offerRef(branch)}`];
+        const ours = 'refs/heads/main';
+        await git(directory, await options.token(original.owner), [...fetch, url(original), `${ours}:${ours}`]);
+        await git(directory, await options.token(copy.owner), [...fetch, url(copy), copy.sha]);
+        const news = await git(directory, '', ['rev-list', copy.sha, '--not', ours]);
+        const people = await git(directory, '', ['log', '-1', '--format=%an <%ae>%n%cn <%ce>', copy.sha]);
+        const studio = `${identity.name} <${identity.email}>`;
+        if (news !== copy.sha || people !== `${studio}\n${studio}`)
+          throw new Error('an offer is one commit of the studio on top of what the original has');
+        const push = ['push', '--quiet', url(original), `+${copy.sha}:${offerRef(branch)}`];
         await git(directory, await options.token(original.owner), push);
       }),
     drop: (original, branch) =>
