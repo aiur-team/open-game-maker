@@ -134,7 +134,8 @@ for (const name of ['game-2d', 'game-3d'])
     await expect(button('Play from here')).toHaveCount(name === 'game-3d' ? 1 : 0);
     if (name !== 'game-3d') return;
     await button('Play from here').click();
-    await hand.tap(await stage(page, 0.2, 0.72));
+    /* The game reaches down behind the panel, so the free corner over it. */
+    await hand.tap(await stage(page, 0.05, 0.66));
     await expect(page.locator('.ogm-glass-toast')).toHaveText('Outside the level');
     await hand.tap(await stage(page, 0.62, 0.42));
     await expect(button('Pause')).toBeVisible();

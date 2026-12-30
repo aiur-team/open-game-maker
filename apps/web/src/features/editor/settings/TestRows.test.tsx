@@ -12,9 +12,10 @@ vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 /* The saved layouts have their own tests and ask the server. */
 vi.mock('../fights/SavedLayouts', () => ({
-  LayoutButtons: () => null,
   LayoutName: () => null,
+  LoadLayout: () => null,
   SavedLayouts: () => null,
+  SaveLayout: () => null,
 }));
 
 beforeEach(() => localStorage.clear());
