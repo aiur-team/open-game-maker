@@ -43,7 +43,7 @@ import {
   type SentReview,
   type SessionAnsweredCommand,
 } from './useAnsweredReviews';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import '../build-chat/conversation-modal.css';
 import '../commands-inbox/review-deck.css';
 import '../commands-inbox/review-glass.css';

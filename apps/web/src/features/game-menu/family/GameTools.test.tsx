@@ -1,10 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { rawControls } from '../raw-controls.testing';
 import { CogTools, type ToolGame } from './GameTools';
+import { loadAllWindows } from '../../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 vi.mock('../../worker-builds/useWorkers', () => ({
   useWorkers: () => ({

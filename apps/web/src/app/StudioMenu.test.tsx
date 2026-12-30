@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 import type { EnergyView } from '@ogm/contracts/browser';
@@ -17,6 +17,9 @@ import { BLOBS, CASTLE, FOREIGN, VERDICT_OPTIONS, roundFixture, taskFixture } fr
 import { foreignReview } from './task-fixtures.testing';
 import { queryClient } from './query';
 import { notifyState, pushUpdate, scopedUpdates, setUpdateOwner } from '../lib/notify/slice';
+import { loadAllWindows } from '../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 function TestStudioMenu() {
   return (

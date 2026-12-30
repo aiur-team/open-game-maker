@@ -3,7 +3,7 @@ import { Dictation } from '@ogm/voice-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../lib/api/client';
 import { GameEditWorkspace } from '../../routes/game/EditWorkspace';
@@ -12,6 +12,9 @@ import { conversationJobQueryKey } from './conversation';
 import { useDock } from './dock';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 const api = vi.hoisted(() => vi.fn());
 const viewer = vi.hoisted(() => ({ id: 'creator' as string | undefined }));

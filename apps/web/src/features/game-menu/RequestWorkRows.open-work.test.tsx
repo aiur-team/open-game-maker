@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { TicketConversation } from '../worker-builds/TicketConversation';
 import { useOpenWork, withOpenWork } from '../worker-builds/useOpenWork';
 import { RequestWorkRows } from './RequestWorkRows';
 import { picturedTickets } from './taskScopes';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 vi.mock('../worker-builds/TicketConversation', () => ({
   TicketConversation: ({ ticket }: Parameters<typeof TicketConversation>[0]) => (

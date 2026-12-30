@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { GameMenuProvider, useGameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
@@ -10,6 +10,9 @@ import { taskFixture } from './task-fixtures.testing';
 import { useDock } from '../features/build-chat/dock';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { setUpdateOwner } from '../lib/notify/slice';
+import { loadAllWindows } from '../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 const games = [
   { id: 'g_00000000-0000-4000-8000-000000000001', title: 'Dusk Helm', ownerId: 'u_kit' },

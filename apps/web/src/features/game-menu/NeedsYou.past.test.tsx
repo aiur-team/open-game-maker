@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { CommandReviewEntry } from '@ogm/contracts';
 import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import type { Ticket } from './useTaskImages';
 import { NeedsYou } from './NeedsYou';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 /* Kevin 2026-12-22, on the requests inside the editor: "Keep only the active requests and the active test tasks open, but
    give the user a button … so that they can expand the list to include finished tasks." */

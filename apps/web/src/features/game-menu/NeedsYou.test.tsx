@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { NeedsYou } from './NeedsYou';
 import { rawControls } from './raw-controls.testing';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),

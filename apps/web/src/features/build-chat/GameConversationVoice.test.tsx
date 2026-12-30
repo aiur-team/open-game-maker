@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
@@ -19,6 +19,9 @@ import { chatWorkQueryKey } from './chat-work';
 import { useDock } from './dock';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 const fake = vi.hoisted(() => ({
   api: vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>(),

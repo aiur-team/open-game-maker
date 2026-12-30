@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { GameMenuProvider } from '../../app/GameMenu';
 import { clearViewAs, setViewAs } from '../../lib/api/view-as';
 import { adminKeys } from '../admin/api';
 import { GamesScreen } from './GamesScreen';
 import type { GameSummary } from './types';
 import { rememberModerationGame } from './useModerationDirectory';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'moderator' }, session: { id: 'session' } } }),

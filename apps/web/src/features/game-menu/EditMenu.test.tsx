@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CreatorCommand } from '@ogm/contracts/browser';
 
@@ -9,6 +9,9 @@ import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { EditMenu } from './EditMenu';
 import type { ReviewCard } from './model';
 import { rawControls } from './raw-controls.testing';
+import { loadAllWindows } from '../../test/load-screens';
+
+beforeAll(loadAllWindows);
 
 vi.mock('../worker-builds/useWorkers', () => ({
   useWorkers: () => ({ workers: [], loading: false, error: false }),

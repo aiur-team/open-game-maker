@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import { GlassTaskLoading, GlassTaskMessage, GlassTaskToast } from '../../components/glass';
 import { sameRequest, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
-import { ReviewInbox } from '../worker-builds/ReviewInbox';
-import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
+import { RequestInbox, ReviewInbox, TicketConversation } from '../../app/windows';
+import type { ConversationTarget } from '../worker-builds/review-conversation-target';
 import { ReviewDrafts } from '../worker-builds/review-drafts';
 import type { ReviewCardDraft } from '../worker-builds/review-card-model';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
@@ -405,8 +405,10 @@ export function NeedsYou({
   };
   const isReport =
     selected && 'command' in selected && !('source' in selected.command) && Boolean(selected.command.report);
+  /* A report opens over the list, any other request in it. */
+  const Inbox = isReport ? ReviewInbox : RequestInbox;
   const detail = selected && (
-    <ReviewInbox
+    <Inbox
       embedded
       inline={!isReport}
       allGames={scope === 'all'}

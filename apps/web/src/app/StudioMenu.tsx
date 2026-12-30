@@ -32,16 +32,14 @@ import { openConversation } from '../features/build-chat/conversation';
 import { ownerAnswerScope } from '../features/worker-builds/useAnsweredReviews';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
-import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import { useCreatorCommands } from '../features/commands-inbox/commands';
-import { QuestionSession } from '../features/commands-inbox/QuestionSession';
-import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
 import { ChatBar } from '../features/chat-bar/ChatBar';
 import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
+  useThreadStore,
   useThreadAccess,
   useThreadPolling,
   useUnreadReplies,
@@ -60,7 +58,7 @@ import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
-import { BuildPanel } from '../features/worker-builds/BuildTracker';
+import { BuildPanel, DecisionDeck, ExecutorThread, loadWindows, QuestionSession } from './windows';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
@@ -136,6 +134,14 @@ export function StudioMenu() {
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
   const canCreate = reviewPrincipal !== undefined;
+  // What the menu opens comes with it, so that its windows are there when they are tapped.
+  useEffect(() => {
+    if (open && canCreate) void loadWindows().catch(() => {});
+  }, [open, canCreate]);
+  const threadOpen = useThreadStore((state) => state.open);
+  // Kept from its first opening on: it holds the files of a message that is not sent yet.
+  const [threadKept, setThreadKept] = useState(threadOpen);
+  if (threadOpen && !threadKept) setThreadKept(true);
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);
@@ -887,7 +893,7 @@ export function StudioMenu() {
       {canCreate && threadAccess && creatorId && !noChatBar && dockView === 'collapsed' && !open && !deck && !questions
         ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
         : null}
-      {canCreate && threadAccess && creatorId ? (
+      {threadKept && canCreate && threadAccess && creatorId ? (
         <ExecutorThread
           creatorId={creatorId}
           title={(gameId && gameTitles.get(gameId)) || 'Executor'}

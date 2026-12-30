@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import type { TaskItem } from '@ogm/contracts/browser';
 import { unread } from '../../routes/admin/last-answer';
-import type { Preview } from '../../routes/review/PreviewReviews';
+import type { Preview } from '../../routes/review/previews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { WorkerReview } from './useWorkerReviews';
 import { readList } from '../../lib/api/read-list';

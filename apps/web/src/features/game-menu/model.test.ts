@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EnergyView, MemberJob } from '@ogm/contracts/browser';
 
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import type { ReviewCommand } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { DONE_VISIBLE_MS, energyCards, reviewCards, workRows } from './model';

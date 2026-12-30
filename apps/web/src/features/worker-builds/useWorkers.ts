@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { orDenied } from '../../routes/admin/last-answer';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import { readList } from '../../lib/api/read-list';
 
 type Game = { id: string };

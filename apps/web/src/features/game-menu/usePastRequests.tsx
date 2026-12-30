@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { GlassTaskCard, GlassOrb, type GlassTaskListRow } from '../../components/glass';
-import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassReviewCard';
-import { HistoricalReviewCard } from '../worker-builds/HistoricalReviewCard';
-import { ReviewCommandCard } from '../worker-builds/ReviewCommandCard';
+import { GlassTaskCard, type GlassTaskListRow } from '../../components/glass';
+import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { useAnsweredReviews, type AnsweredCommand, type AnsweredScope } from '../worker-builds/useAnsweredReviews';
 import { buildAnswerRows } from '../worker-builds/ReviewInboxAnswers';
-import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
+import { OpenPastRequest, TicketConversation } from '../../app/windows';
+import type { ConversationTarget } from '../worker-builds/review-conversation-target';
 import { commandConversation } from '../worker-builds/review-conversation-target';
 import { commandReviewKey } from '../worker-builds/review-row-key';
 import { roundAsks } from '../worker-builds/ticket-rounds';
-import { choiceLabel, ledgerChoice, ledgerSummary, pairLedgerAnswers } from '../worker-builds/decision-choice';
+import { choiceLabel, ledgerChoice, pairLedgerAnswers } from '../worker-builds/decision-choice';
 import { commandCardDraft, commandCardItems } from '../worker-builds/command-card-adapter';
 import { reviewOutcome } from '../worker-builds/review-card-model';
 import type { CommandReviewEntry } from '@ogm/contracts';
@@ -17,9 +16,8 @@ import type { Round } from '../../routes/review/RoundReviews';
 import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 import { TaskThumbnail } from './ReviewThumbnail';
 import { reviewAge } from './review-age';
-import { RequestChatButton } from '../worker-builds/request-row-actions';
 
-type PastAnswer = {
+export type PastAnswer = {
   key: string;
   at?: string;
   saved?: CommandReviewEntry;
@@ -129,59 +127,6 @@ function pastAnswers(saved: AnsweredCommand[], sent: SessionAnsweredCommand[]): 
       return [{ key: row.key, at: row.item.at, session: row.item, choice: row.item.review?.choice }];
     })
     .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
-}
-
-function OpenPastRequest({
-  answer: { saved, session, choice },
-  title,
-  scope,
-  onCollapse,
-  onChat,
-  onReply,
-}: {
-  answer: PastAnswer;
-  title: string;
-  scope: AnsweredScope;
-  onCollapse(): void;
-  onChat?(): void;
-  onReply?(itemId?: string): void;
-}) {
-  const everyGame = scope.scope === 'all';
-  const chat = onChat && <RequestChatButton iconOnly={!everyGame} onClick={onChat} />;
-  const actions = (
-    <>
-      {!everyGame && chat}
-      <GlassOrb size="sm" aria-label="Collapse" onClick={onCollapse}>
-        <ReviewGlyph name="collapse" />
-      </GlassOrb>
-    </>
-  );
-  return (
-    <div className="review-request-frame">
-      {everyGame && chat}
-      {session?.review ? (
-        <ReviewCommandCard
-          command={session.command}
-          creatorId={scope.creatorId}
-          answer={session.review}
-          readOnly
-          actions={actions}
-          onAnswered={() => {}}
-          onReply={onReply}
-        />
-      ) : saved ? (
-        <HistoricalReviewCard
-          title={title}
-          rowKey={`answered:answer:${saved.id}`}
-          entry={saved}
-          choice={choice}
-          note={ledgerSummary(saved)}
-          actions={actions}
-          onReply={onReply}
-        />
-      ) : null}
-    </div>
-  );
 }
 
 function pastConversation({ saved, session }: PastAnswer, sessionId?: string): ConversationTarget | undefined {

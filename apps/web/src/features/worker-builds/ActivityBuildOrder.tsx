@@ -3,7 +3,7 @@ import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-
 import { GlassPane, GlassStatus, GlassTag, GlassWorkCard, placeholderLooks } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { BuildOrderConnections } from './BuildOrderConnections';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import './activity-build-order.css';
 
 export type ActivityBuildMedia = ReadonlyMap<

@@ -1,6 +1,6 @@
 import type { CreatorCommand, MemberJob, QuestionSession } from '@ogm/contracts/browser';
 import type { RefObject } from 'react';
-import { combinedPercent, type WorkerBuild } from '../worker-builds/BuildTracker';
+import { combinedPercent, type WorkerBuild } from '../worker-builds/worker-build';
 import { commandSource, type ReviewCommand } from '../worker-builds/review-command';
 import type { ReviewCard } from './model';
 
