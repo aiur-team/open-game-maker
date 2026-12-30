@@ -29,7 +29,7 @@ async function studio(root = checkout().root) {
     return { status: response.status, body: (await response.json()) as T };
   }
   const execute = vi.fn(async (op: CommitOp): Promise<CommitResult> => ({ ok: true, sha: `sha of ${op.kind}` }));
-  const tell = vi.fn(async (_: string) => true);
+  const tell = vi.fn<(text: string) => Promise<boolean>>(async () => true);
   let clock = Date.now();
   const tick = editorCommitter(deps, { commit: { execute }, now: () => clock, tell });
   return {

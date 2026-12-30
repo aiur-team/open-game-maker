@@ -11,8 +11,7 @@ import {
 
 import { canonical } from './canonical.js';
 import { sha256Canonical } from './hash.js';
-
-type Units = Map<string, unknown>;
+import { isAgent, isLocked, locked, same, undoesCreatorIn, unlocked, type Units } from './scene-writers.js';
 
 export class InvalidSceneError extends Error {
   constructor(message: string) {
@@ -27,10 +26,6 @@ export class SceneBaseUnavailableError extends Error {
     super(message);
     this.name = 'SceneBaseUnavailableError';
   }
-}
-
-export function isAgent(author: string): boolean {
-  return author.startsWith('agent:');
 }
 
 export function emptyScene(game: string, scene: string, packAdapter: string): SceneDoc {
@@ -79,26 +74,6 @@ export function fromUnits(head: SceneDoc, units: Units): SceneDoc {
   return parsed.data;
 }
 
-function unlocked(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || !('lockedBy' in value)) return value;
-  const rest = { ...(value as Record<string, unknown>) };
-  delete rest.lockedBy;
-  return rest;
-}
-
-function locked(value: unknown, lock: boolean): unknown {
-  if (value === undefined || typeof value !== 'object' || value === null) return value;
-  return lock ? { ...(value as object), lockedBy: 'creator' } : unlocked(value);
-}
-
-function same(left: unknown, right: unknown): boolean {
-  return canonical(left ?? null) === canonical(right ?? null);
-}
-
-function isLocked(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && (value as { lockedBy?: unknown }).lockedBy === 'creator';
-}
-
 /** Rebuild the document as it was at `rev` by undoing later revisions from the head. */
 export function sceneAt(head: SceneHead, log: readonly SceneRevision[], rev: number): SceneDoc {
   if (rev === head.rev) return head.doc;
@@ -125,6 +100,15 @@ function containers(unit: string, ...values: unknown[]): string[] {
   return values.flatMap((value) => {
     const layer = (value as { layer?: unknown } | undefined)?.layer;
     return typeof layer === 'string' ? [`layer:${layer}`] : [];
+  });
+}
+
+function changesBetween(current: Units, next: Units): SceneChange[] {
+  return [...new Set([...current.keys(), ...next.keys()])].flatMap((unit) => {
+    const before = current.get(unit);
+    const after = next.get(unit);
+    if (same(before, after) && (before === undefined) === (after === undefined)) return [];
+    return [{ unit, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) }];
   });
 }
 
@@ -168,32 +152,21 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
   const current = sceneUnits(head.doc);
 
   const lastChange = new Map<string, SceneRevision>();
-  const lastByCreator = new Map<string, SceneRevision>();
   for (const revision of [...log].sort((left, right) => left.rev - right.rev)) {
     if (revision.rev > head.rev) continue;
-    for (const change of revision.changes) {
-      lastChange.set(change.unit, revision);
-      if (!isAgent(revision.author)) lastByCreator.set(change.unit, revision);
-    }
+    for (const change of revision.changes) lastChange.set(change.unit, revision);
   }
 
   const next: Units = new Map(current);
   const conflicts: SceneConflict[] = [];
-  /** Whether a creator's `value` for a unit undoes what another creator saved there unseen. */
-  const undoesCreator = (unit: string, value: unknown): boolean => {
-    const by = lastByCreator.get(unit);
-    if (input.replaces === undefined || !by || by.rev <= Math.max(input.replaces, input.baseRev)) return false;
-    const theirs = unlocked(current.get(unit));
-    if (same(theirs, unlocked(value)) || same(theirs, unlocked(base.get(unit)))) return false;
-    conflicts.push({
-      unit,
-      reason: 'changed_since_base',
-      ...(theirs === undefined ? {} : { theirs }),
-      ...(value === undefined ? {} : { mine: value }),
-      by: by.author,
-    });
-    return true;
-  };
+  const undoesCreator = undoesCreatorIn({
+    log,
+    seen: input.replaces,
+    baseRev: input.baseRev,
+    base,
+    current,
+    conflicts,
+  });
   for (const unit of new Set([...base.keys(), ...mine.keys()])) {
     const value = mine.get(unit);
     const edited = !same(unlocked(base.get(unit)), unlocked(value));
@@ -264,13 +237,7 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
   if (conflicts.length > 0) return { ok: false, conflicts };
 
   const doc = fromUnits(head.doc, next);
-  const changes: SceneChange[] = [];
-  for (const unit of new Set([...current.keys(), ...next.keys()])) {
-    const before = current.get(unit);
-    const after = next.get(unit);
-    if (same(before, after) && (before === undefined) === (after === undefined)) continue;
-    changes.push({ unit, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
-  }
+  const changes = changesBetween(current, next);
   const rebased = input.baseRev < head.rev;
   if (changes.length === 0) return { ok: true, head, revision: null, rebased };
   const revision: SceneRevision = {
