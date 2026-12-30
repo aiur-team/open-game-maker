@@ -60,6 +60,24 @@ export const passUnknownGame: MiddlewareHandler<ApiBindings> = async (c, next) =
   return !passesToStudio(config) || !id.startsWith('g_') || here() ? next() : passToStudio(c, next);
 };
 
+/**
+ * Prod: a play token for a version that prod doesn't have, one that isn't released, is the studio's to give or refuse
+ * (#4795). A version that prod has never waits for the studio.
+ */
+export const passUnknownBuild: MiddlewareHandler<ApiBindings> = async (c, next) => {
+  const { db, config } = c.get('deps');
+  if (!passesToStudio(config) || !makesGames(c.get('principal'))) return next();
+  // A copy, because the body still has to reach whoever answers.
+  const asked = (await c.req.raw
+    .clone()
+    .json()
+    .catch(() => null)) as { buildId?: unknown } | null;
+  if (typeof asked?.buildId !== 'string') return next();
+  const { builds } = schema;
+  const here = db.select({ id: builds.id }).from(builds).where(eq(builds.id, asked.buildId)).get();
+  return here ? next() : passToStudio(c, next);
+};
+
 const unavailable = () =>
   new HttpError(503, 'studio_unavailable', 'Editing is not available right now. Try again in a moment.');
 
