@@ -1,67 +1,66 @@
-.scope-screen {
-  display: flex;
-  flex-direction: column;
+/* The artists and styles sheet over Allowed assets: AssetScopeSheet.dc.html and AssetScopeSheetDesktop.dc.html. The
+   shade is drawn beside the sheet, not around it, so the sheet's own glass blurs the page and not the shade alone. */
+.ogm-glass-scrim.scope-shade {
+  position: absolute;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.scope-toolbar {
-  --ogm-orb-md: 44px;
-  display: grid;
-  grid-template-areas: 'back title save' 'tabs tabs tabs';
-  grid-template-columns: auto minmax(0, 1fr) auto;
+.scope-shade::before {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  content: '';
+}
+.scope-sheet.ogm-glass-sheet.ogm-bottom {
+  height: 78%;
+  padding-top: 14px;
+  border-radius: 28px 28px 0 0;
+  overflow: hidden;
+}
+.scope-bar {
+  display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
-  flex: none;
-  padding: calc(var(--safe-t) + 14px) max(14px, var(--safe-r)) 0 max(14px, var(--safe-l));
+  padding: 0 max(14px, var(--safe-r)) 12px max(14px, var(--safe-l));
 }
-.scope-toolbar h1 {
-  grid-area: title;
-  min-width: 0;
-  overflow: hidden;
+.scope-bar h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  font: 700 calc(26px * var(--ogm-text-scale, 1))/1.1 var(--display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.scope-back {
-  grid-area: back;
+.scope-bar .ogm-glass-segmented,
+.scope-bar .ogm-glass-segmented > button {
+  flex: 1;
 }
-.scope-save {
-  grid-area: save;
-}
-.scope-tabs {
-  grid-area: tabs;
+.scope-bar .ogm-glass-orb {
+  width: 44px;
+  height: 44px;
 }
 .scope-body {
-  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px max(14px, var(--safe-r)) calc(var(--safe-b) + 96px) max(14px, var(--safe-l));
+  padding: 2px max(14px, var(--safe-r)) calc(var(--safe-b) + 96px) max(14px, var(--safe-l));
   scrollbar-width: none;
 }
+/* Derived for a phone on its side: the computer's sheet, at the right. */
 @media (min-width: 760px) {
-  .scope-toolbar {
-    grid-template-areas: 'back title tabs save';
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    padding-top: calc(var(--safe-t) + 10px);
+  .scope-sheet.ogm-glass-sheet.ogm-bottom {
+    inset: auto max(24px, var(--safe-r)) max(24px, var(--safe-b)) auto;
+    width: 420px;
+    height: min(680px, calc(100% - 48px));
+    max-height: none;
+    border-radius: 28px;
   }
-  .scope-tabs {
-    min-width: 230px;
-  }
+  .scope-bar,
   .scope-body {
-    padding-top: 10px;
+    padding-inline: 14px;
   }
-}
-.scope-body h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.1 var(--display);
-}
-.scope-count {
-  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
-  color: var(--muted);
-}
-.scope-body .catalogue-search {
-  margin-bottom: 10px;
 }

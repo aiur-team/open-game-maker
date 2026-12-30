@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { GameMenuProvider } from '../../app/GameMenu';
 import { AllowlistScreen } from '../game/allowlist/AllowlistScreen';
-import { AssetScopeScreen } from '../game/asset-scope/AssetScopeScreen';
+import { AssetScopeSheet } from '../game/asset-scope/AssetScopeSheet';
 import { GameDetail } from './GameDetail';
 import type { GameSummary } from './types';
 
@@ -63,8 +63,9 @@ function openList({ game, props }: Viewer) {
         <MemoryRouter initialEntries={['/all?spotlight=g1']}>
           <Routes>
             <Route path="/all" element={<List />} />
-            <Route path="/g/:gameId/assets" element={<AllowlistScreen />} />
-            <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+            <Route path="/g/:gameId/assets" element={<AllowlistScreen />}>
+              <Route path="scope" element={<AssetScopeSheet />} />
+            </Route>
           </Routes>
         </MemoryRouter>
       </GameMenuProvider>
@@ -80,8 +81,7 @@ it('opens the allowed assets from the game list cog, and Back opens that cog aga
   press('Assets');
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   press('Asset scope');
-  expect(await screen.findByRole('button', { name: 'Save asset scope' })).toBeVisible();
-  press('Back');
+  fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Allowed assets' }), { key: 'Escape' });
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   press('Back');
   expect(screen.getByText('/all?spotlight=g1')).toBeVisible();

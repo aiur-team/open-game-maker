@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
 import {
@@ -96,6 +96,7 @@ export function AllowlistScreen() {
           <GlassButton onClick={() => setDetail(undefined)}>Close</GlassButton>
         </GlassDialog>
       )}
+      <Outlet context={outlet} />
     </section>
   );
 }

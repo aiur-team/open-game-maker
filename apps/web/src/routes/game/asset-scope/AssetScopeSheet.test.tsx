@@ -4,7 +4,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { rawControls } from '../../../test/library-controls';
-import { AssetScopeScreen } from './AssetScopeScreen';
+import { AssetScopeSheet } from './AssetScopeSheet';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -77,7 +77,7 @@ it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -185,7 +185,7 @@ it('keeps a newer draft through an earlier save and a catalogue refresh', async 
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -234,7 +234,7 @@ it('explains when the scope is inaccessible', async () => {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -268,7 +268,7 @@ it('retries an unavailable scope and opens the empty scope for editing', async (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -303,7 +303,7 @@ it('hides cached scope when a refresh reports revoked access', async () => {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
-          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -327,7 +327,7 @@ it('takes a read-only visitor back to the game without fetching the scope', asyn
         <Routes>
           <Route path="/g/:gameId" element={<Outlet context={{ readOnly: true }} />}>
             <Route index element={<p>Game destination</p>} />
-            <Route path="assets/scope" element={<AssetScopeScreen />} />
+            <Route path="assets/scope" element={<AssetScopeSheet />} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -355,7 +355,7 @@ it('offers an access retry when game metadata is unavailable', async () => {
       <MemoryRouter initialEntries={['/g/game/assets/scope']}>
         <Routes>
           <Route element={<Outlet context={{ readOnly: true, accessUnavailable: true, retryAccess }} />}>
-            <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+            <Route path="/g/:gameId/assets/scope" element={<AssetScopeSheet />} />
           </Route>
         </Routes>
       </MemoryRouter>
