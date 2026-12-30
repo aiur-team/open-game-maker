@@ -151,6 +151,9 @@ const art = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  /* A stepper's are shorter (V2PlaceEdit). */
+  'step-more': <path d="M12 6v12M6 12h12" />,
+  'step-less': <path d="M6 12h12" />,
   duplicate: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="2.5" />

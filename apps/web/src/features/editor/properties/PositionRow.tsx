@@ -68,18 +68,18 @@ function Stepper({
     setTyped(undefined);
     if (typed && Number(typed) !== Number(shown)) onChange(() => Number(typed));
   };
-  const button = (icon: 'minus' | 'plus', by: number) => (
+  const button = (way: 'less' | 'more', by: number) => (
     <GlassBoardButton
-      aria-label={`${name} ${icon === 'plus' ? 'more' : 'less'}`}
+      aria-label={`${name} ${way}`}
       disabled={disabled}
       onClick={() => onChange((now) => rounded(now + by))}
     >
-      <EditorIcon name={icon} size={16} stroke={2.4} />
+      <EditorIcon name={`step-${way}`} size={16} stroke={2.4} />
     </GlassBoardButton>
   );
   return (
     <span className="stepper">
-      {button('minus', -step)}
+      {button('less', -step)}
       <GlassInput
         type="number"
         step="any"
@@ -92,7 +92,7 @@ function Stepper({
           if (event.key === 'Enter') settle();
         }}
       />
-      {button('plus', step)}
+      {button('more', step)}
     </span>
   );
 }
