@@ -126,6 +126,7 @@
   --paper-2: rgba(255, 255, 255, 0.06);
   --paper-3: rgba(255, 255, 255, 0.1);
   --canvas-row-fill: rgba(42, 40, 50, 0.72);
+  --canvas-window-fill: #1c1b28;
   --ink: #f2ead6;
   --ink-2: rgba(242, 234, 214, 0.82);
   --muted: rgba(242, 234, 214, 0.6);

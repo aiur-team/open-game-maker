@@ -5,6 +5,9 @@
  */
 .mf.mf-panel:is(:has(.mf-versions), .mf-versions-window) {
   --mf-versions-height: min(492px, calc(100svh - 20px - var(--safe-b)));
+  --m-ink: var(--ogm-ink-ink);
+  --m-ink-2: var(--ogm-ink-ink-2);
+  --m-text-shadow: none;
   height: var(--mf-versions-height);
   min-height: var(--mf-versions-height) !important;
   max-height: var(--mf-versions-height);
@@ -12,6 +15,30 @@
 .mf-shade:has(.mf-versions) > .mf-lead,
 .mf-versions-shade > .mf-lead {
   flex-basis: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
+}
+/* The board's flat window with one thin line round it. The light themes keep their glass. */
+.mf.mf-panel:is(:has(.mf-versions), .mf-versions-window) {
+  border: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 48%, transparent);
+  box-shadow: none;
+}
+.mf.mf-panel:is(:has(.mf-versions), .mf-versions-window)::before {
+  content: none;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .mf.mf-panel:is(:has(.mf-versions), .mf-versions-window) {
+  background: var(--canvas-window-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.mf-shade:has(.mf-versions),
+.mf-versions-shade {
+  --m-shade: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+}
+.mf-panel:is(:has(.mf-versions), .mf-versions-window) .mf-head h2 {
+  color: var(--ogm-ink-ink);
+  line-height: 40px;
+  letter-spacing: 0.005em;
+  text-shadow: none;
 }
 /* The page behind the window at its own address. */
 .mf-versions-page {
@@ -26,9 +53,13 @@
   width: 18px;
   height: 18px;
 }
-.mf-versions .ogm-user-list {
+.mf-versions .mf-versions-list {
   overflow: hidden;
-  border-radius: inherit;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .mf-versions
+  .mf-versions-list.ogm-user-list-canvas {
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
 }
 .mf-versions .mf-versions-other {
   margin-top: 14px;
@@ -104,6 +135,8 @@
   flex: 1 1 auto;
   gap: 8px;
   padding: 0 12px;
+  font-family: var(--ogm-font-display);
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -128,6 +161,13 @@
   color: var(--ogm-ink-ink-2);
   font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1.45 var(--body);
   text-align: center;
+}
+/* What a step says without anything to fill in stands in its middle. */
+.mf-versions-step > .mf-versions-lead:first-child {
+  margin: auto 0;
+}
+.mf-versions-step > .mf-versions-lead:first-child ~ .mf-version-acts {
+  margin-top: 0;
 }
 .mf-versions-sides {
   display: grid;
@@ -156,6 +196,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  margin-top: 14px;
 }
 .mf-versions-more p {
   margin: 0;

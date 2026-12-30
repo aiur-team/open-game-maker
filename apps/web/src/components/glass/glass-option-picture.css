@@ -21,4 +21,5 @@
 .ogm-option-picture > .ogm-option-detail {
   padding: 0 6px 12px;
   color: var(--ogm-ink-muted);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }

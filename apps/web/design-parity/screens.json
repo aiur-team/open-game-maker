@@ -5762,12 +5762,16 @@
           "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
-          "design": ".entry .u[aria-expanded=\"true\"]",
-          "live": ".mf-version > button[aria-expanded=\"true\"]"
+          "design": ".versions-list:not(.versions-other) .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version > button[aria-expanded=\"true\"]"
         },
         "actions": {
-          "design": ".versions-acts",
-          "live": ".mf-version-acts"
+          "design": ".versions-list:not(.versions-other) .versions-acts",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version-acts"
+        },
+        "other-row": {
+          "design": ".versions-other .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-other .mf-version > button[aria-expanded=\"true\"]"
         }
       },
       "known": []
@@ -5823,12 +5827,16 @@
           "live": ".mf-versions-list:not(.mf-versions-other) .mf-version:nth-child(1)"
         },
         "open-row": {
-          "design": ".entry .u[aria-expanded=\"true\"]",
-          "live": ".mf-version > button[aria-expanded=\"true\"]"
+          "design": ".versions-list:not(.versions-other) .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version > button[aria-expanded=\"true\"]"
         },
         "actions": {
-          "design": ".versions-acts",
-          "live": ".mf-version-acts"
+          "design": ".versions-list:not(.versions-other) .versions-acts",
+          "live": ".mf-versions-list:not(.mf-versions-other) .mf-version-acts"
+        },
+        "other-row": {
+          "design": ".versions-other .u[aria-expanded=\"true\"]",
+          "live": ".mf-versions-other .mf-version > button[aria-expanded=\"true\"]"
         }
       },
       "known": []
