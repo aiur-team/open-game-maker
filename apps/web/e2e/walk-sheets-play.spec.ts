@@ -27,7 +27,6 @@ for (const { title, todo, run } of sheetTests([
   {
     name: 'Controls',
     open: (page) => openPlayMenu(page, 'Controls', 'More', 'Controls'),
-    known: [{ ticket: '#4972', fault: /^d-pad never reaches select "Edit"$/ }],
   },
   {
     name: 'New run',
@@ -41,7 +40,6 @@ for (const { title, todo, run } of sheetTests([
       );
       return page.getByRole('dialog', { name: 'New run' });
     },
-    known: [{ ticket: '#4975', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / }],
   },
   {
     name: 'Loading menu',

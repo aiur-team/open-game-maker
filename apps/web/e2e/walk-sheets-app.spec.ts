@@ -69,8 +69,6 @@ async function openVersionsWindow(page: Page, who: 'maker' | 'player') {
   return dialog(page, 'Versions');
 }
 
-const behindMenu = [{ ticket: '#4971', fault: /^(Shift\+)?Tab (leaves the sheet from|never reaches) / }];
-
 /** A step of the Versions window, or the question above it, from a row's action. */
 async function openVersionsStep(page: Page, row: RegExp, action: RegExp) {
   const window_ = await openVersionsWindow(page, 'maker');
@@ -84,12 +82,10 @@ for (const { title, todo, run } of sheetTests([
   {
     name: "Player's menu",
     open: (page) => openAppMenu(page, 'player'),
-    known: behindMenu,
   },
   {
     name: "Maker's menu",
     open: (page) => openAppMenu(page, 'creator'),
-    known: behindMenu,
   },
   {
     name: "Maker's menu, Report a bug",
@@ -99,7 +95,6 @@ for (const { title, todo, run } of sheetTests([
       await expect(menu.getByRole('textbox')).toBeVisible();
       return menu;
     },
-    known: behindMenu,
   },
   { name: 'Menu in Settings', open: (page) => openSettingsMenu(page) },
   {
