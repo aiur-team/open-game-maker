@@ -5,7 +5,7 @@ Workers cannot hold provider keys (bwrap --clearenv). They drop .gm-mock/request
 this loop generates the image and writes it back. References must be workspace files that resolve into
 any pack, assets-local/sets or assets-local/review (real-kit style refs, Kevin 2026-11-19), or the workspace. Image mocks
 need 2+ pack/set refs or the game logo (kit_refs_missing). A request naming its game (`game`) may use only packs in that
-game's asset scope, docs/<game>/assets.scope.json in the workspace (scope_refused, core #2382). Daily cap in images.
+game's asset scope, assets.scope.json in the game's folder (scope_refused, core #2382). Daily cap in images.
 
 Host paths come from the environment (~/.config/ogm/env/mock-broker.env):
   MOCK_LIBRARY       the asset library (assets-local); packs are MOCK_LIBRARY/packs
@@ -117,14 +117,23 @@ def _scope_packs():
     # The one Python copy of resolveAssetScope (packages/contracts/src/asset-scope.ts) lives in the asset audit.
     return _load('ogm_asset_audit', os.path.join('..', '..', 'scripts', 'assets', 'audit.py')).scope_packs
 
+def scope_file(ws, game):
+    # The game's folder in a shared repository; else the workspace is that game's own, imported games under ogm/.
+    named = os.path.join(ws, 'games', game)
+    folders = [named] if os.path.isdir(named) else [os.path.join(ws, 'ogm'), ws]
+    for folder in folders:
+        f = os.path.join(folder, 'assets.scope.json')
+        if os.path.isfile(f): return f
+    return None
+
 def scope_refused(ws, req, refs):
     # Kevin 2026-12-10 (#2382): a game's artists, styles, packs and sub-packs in scope are data, not a verbal directive.
     # Pack refs outside the named game's scope are refused; sets, review files and workspace files are not pack refs.
     # Resolved per pack (a pack admitted through a sub-pack passes whole), like the asset audit.
     game = req.get('game') or ''
     if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', game): return None
-    f = os.path.join(ws, 'docs', game, 'assets.scope.json')
-    if not os.path.isfile(f): return None
+    f = scope_file(ws, game)
+    if f is None: return None
     if (req.get('any_scope') or '').strip():
         log('scope-skip %s %s game=%s reason=%s' % (ws, req.get('id'), game, req['any_scope'].strip()[:200])); return None
     try:
@@ -140,9 +149,9 @@ def scope_refused(ws, req, refs):
     pk = os.path.realpath(PACKS) + '/'
     out = sorted({p[len(pk):].split('/')[0] for p in refs if p.startswith(pk)} - allowed)
     if not out: return None
-    return ('refused: pack %s is outside %s\'s asset scope (docs/%s/assets.scope.json). Attach packs from '
+    return ('refused: pack %s is outside %s\'s asset scope (assets.scope.json). Attach packs from '
             '`gm assets search <words> --game %s`, or pass --any-scope "<reason>" when the mock must leave the scope.'
-            % (', '.join(out), game, game, game))
+            % (', '.join(out), game, game))
 
 def used_today():
     d = datetime.datetime.now(datetime.timezone.utc).strftime('%F')

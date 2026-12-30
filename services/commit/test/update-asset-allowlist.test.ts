@@ -7,7 +7,7 @@ import { GitHubRequestError } from '../src/github-request.js';
 
 describe('update asset allowlist', () => {
   it('commits a dislike alongside the removal and clears the sidecar on reapproval', async () => {
-    const root = 'docs/sample/';
+    const root = 'games/sample/';
     const files = new Map([
       [
         root + 'assets.allow.json',
@@ -119,7 +119,7 @@ describe('update asset allowlist', () => {
           data: {
             encoding: 'base64',
             content: Buffer.from(
-              JSON.stringify(args.path === 'docs/sample/assets.pack-rules.json' ? rules : { version: 1, assets: [] }),
+              JSON.stringify(args.path === 'games/sample/assets.pack-rules.json' ? rules : { version: 1, assets: [] }),
             ).toString('base64'),
           },
         };
@@ -172,7 +172,7 @@ describe('update asset allowlist', () => {
     });
     expect(request).toHaveBeenCalledWith(
       expect.stringContaining('/git/trees'),
-      expect.objectContaining({ tree: [expect.objectContaining({ path: 'docs/sample/assets.pack-rules.json' })] }),
+      expect.objectContaining({ tree: [expect.objectContaining({ path: 'games/sample/assets.pack-rules.json' })] }),
     );
   });
   it('writes only the game asset scope and returns it when asked', async () => {
@@ -180,7 +180,7 @@ describe('update asset allowlist', () => {
     const request = vi.fn(async (route: string, args: Record<string, unknown> = {}) => {
       if (route.includes('/git/ref/')) return { data: { object: { sha: 'base' } } };
       if (route.includes('/contents/')) {
-        if (args.path !== 'docs/sample/assets.scope.json') throw new GitHubRequestError('missing', 404);
+        if (args.path !== 'games/sample/assets.scope.json') throw new GitHubRequestError('missing', 404);
         return { data: { encoding: 'base64', content: Buffer.from(JSON.stringify(stored)).toString('base64') } };
       }
       if (route.includes('/git/commits/{commit_sha}')) return { data: { tree: { sha: 'tree' } } };
@@ -210,7 +210,7 @@ describe('update asset allowlist', () => {
       path: string;
       content: string;
     }[];
-    expect(tree.map(({ path }) => path)).toEqual(['docs/sample/assets.scope.json']);
+    expect(tree.map(({ path }) => path)).toEqual(['games/sample/assets.scope.json']);
     expect(JSON.parse(tree[0]!.content)).toEqual(scope);
   });
   it('does not write a tree when the boundary gate denies the change', async () => {
@@ -273,13 +273,13 @@ describe('update asset allowlist', () => {
       expect.objectContaining({
         gamePath: 'games/sample',
         files: [
-          { path: 'docs/sample/assets.allow.json', content: serializeAssetAllowlist({ version: 1, assets: [entry] }) },
+          { path: 'games/sample/assets.allow.json', content: serializeAssetAllowlist({ version: 1, assets: [entry] }) },
         ],
       }),
     );
     expect(calls.find((call) => call.route.includes('/git/trees'))?.args.tree).toEqual([
       expect.objectContaining({
-        path: 'docs/sample/assets.allow.json',
+        path: 'games/sample/assets.allow.json',
         content: serializeAssetAllowlist({ version: 1, assets: [entry] }),
       }),
     ]);
@@ -290,7 +290,7 @@ describe('update asset allowlist', () => {
     const request = vi.fn(async (route: string, args: Record<string, unknown> = {}) => {
       if (route.includes('/git/ref/')) return { data: { object: { sha: attempt === 0 ? 'base' : 'moved' } } };
       if (route.includes('/contents/')) {
-        if (args.path !== 'docs/sample/assets.allow.json') throw new GitHubRequestError('missing', 404);
+        if (args.path !== 'games/sample/assets.allow.json') throw new GitHubRequestError('missing', 404);
         if (attempt === 0) throw new GitHubRequestError('missing', 404);
         return {
           data: {
@@ -344,7 +344,7 @@ describe('update asset allowlist', () => {
     const entry = { id: 'asset-a', addedBy: 'creator' };
     const request = vi.fn(async (route: string, args: Record<string, unknown> = {}) => {
       if (route.includes('/git/ref/')) return { data: { object: { sha: 'base' } } };
-      if (route.includes('/contents/') && args.path !== 'docs/sample/assets.allow.json')
+      if (route.includes('/contents/') && args.path !== 'games/sample/assets.allow.json')
         throw new GitHubRequestError('missing', 404);
       if (route.includes('/contents/'))
         return {

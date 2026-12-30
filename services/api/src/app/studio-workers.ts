@@ -16,6 +16,7 @@ import { isStopped } from '../costs/stops.js';
 import { syncStops } from '../costs/sync.js';
 import { createDecisionWaitPoller } from '../decision-waits/poller.js';
 import { createWaitTickets } from '../decision-waits/tickets.js';
+import { startEditorCommits } from '../editor-commits/worker.js';
 import { queueEnergyReminders } from '../energy/reminders.js';
 import { readEnergySnapshot } from '../energy/source.js';
 import { sendResourceThresholdMail } from '../energy/threshold-mail.js';
@@ -198,6 +199,7 @@ async function startBeforeRoutes(studio: Studio) {
   const stopEstimateRefinement = startEstimateRefinement({ db, events: deps.events, log });
   const stopAppCheckQueue = startAppCheckQueue(deps);
   const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
+  const stopEditorCommits = startEditorCommits(deps);
   const stopTaskRetirements = startTaskRetirementSweep(deps);
   const inputChecks = startInputChecks(deps);
   const prodFeed = startProdFeed(deps);
@@ -212,6 +214,7 @@ async function startBeforeRoutes(studio: Studio) {
     stopEstimateRefinement,
     stopAppCheckQueue,
     stopBuildSweep,
+    stopEditorCommits,
     stopTaskRetirements,
     inputChecks,
     prodFeed,
@@ -351,6 +354,7 @@ async function startAfterRoutes(
       early.stopPlannerTerminals();
       early.stopEstimateRefinement();
       early.stopBuildSweep();
+      early.stopEditorCommits();
       early.stopTaskRetirements();
       qaReportDelivery.stop();
       aiur.decisionWaits?.stop();

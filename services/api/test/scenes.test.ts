@@ -850,7 +850,7 @@ describe('shared scene store', () => {
     expect(pulled.head.rev).toBe(2);
     expect(pulled.log.map(({ author, source }) => [author, source])).toEqual([
       ['agent:1208', 'cli'],
-      ['kevin', 'editor'],
+      ['creator', 'editor'],
     ]);
 
     // Starting from the old base, the agent's change to Kevin's chest is refused; its other edit, alone, applies.

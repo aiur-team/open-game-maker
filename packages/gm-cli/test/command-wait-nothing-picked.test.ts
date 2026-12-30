@@ -22,4 +22,46 @@ describe('gm command wait', () => {
       err: [],
     });
   });
+
+  it('prints the picked option first, then what the creator wrote', async () => {
+    const root = tempDir('gm-command-wait-');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const inbox = join(root, '.gm', 'inbox', 'commands');
+    mkdirSync(inbox, { recursive: true });
+    const answer = 'Liked Five tiles\nThe cave is wide';
+    writeFileSync(join(inbox, 'cp_words.json'), JSON.stringify({ status: 'answered', option_id: 'far', answer }));
+    expect(await gm(['command', 'wait', 'cp_words', '--timeout', '1'], { cwd: root })).toEqual({
+      code: 0,
+      out: ['far', answer],
+      err: [],
+    });
+  });
+
+  it('stops with the reason when the app refused the question, and says when nothing stored it', async () => {
+    const root = tempDir('gm-command-wait-');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const inbox = join(root, '.gm', 'inbox', 'commands');
+    mkdirSync(inbox, { recursive: true });
+    writeFileSync(
+      join(inbox, 'cp_no.json'),
+      JSON.stringify({ status: 'refused', reason: 'The app did not store this question: no.' }),
+    );
+    expect(await gm(['command', 'wait', 'cp_no', '--timeout', '1'], { cwd: root })).toEqual({
+      code: 1,
+      out: [],
+      err: ['The app did not store this question: no.'],
+    });
+
+    mkdirSync(join(root, '.gm', 'outbox'));
+    writeFileSync(
+      join(root, '.gm', 'outbox', 'command.jsonl'),
+      `${JSON.stringify({ payload: { command_id: 'cp_lost' } })}\n`,
+    );
+    const lost = await gm(['command', 'wait', 'cp_lost', '--timeout', '1'], { cwd: root });
+    expect(lost.code).toBe(1);
+    expect(lost.err.join(' ')).toContain('has not stored question cp_lost');
+
+    writeFileSync(join(inbox, 'cp_lost.json'), JSON.stringify({ status: 'stored' }));
+    expect((await gm(['command', 'wait', 'cp_lost', '--timeout', '1'], { cwd: root })).code).toBe(3);
+  }, 15_000);
 });

@@ -20,6 +20,12 @@ export type BrowserAggregateState = {
 
 const preferredArtwork = (asset: CatalogAsset) => Boolean(catalogPreviewImage(asset) || isBrowserAudio(asset));
 
+/** Sprite Forge output lives in its own `*-generated` packs: ours, so it isn't counted as a pack. */
+const packTally = (packIds: string[]): Pick<BrowserCategory, 'packs' | 'ours'> => {
+  const packs = packIds.filter((id) => !id.endsWith('-generated')).length;
+  return packs < packIds.length ? { packs, ours: true } : { packs };
+};
+
 /** Fill spare sample slots with source-only cards, replacing them if explicit artwork is available. */
 function addSample(samples: CatalogAsset[], candidate: CatalogAsset, limit: number, distinctPacks: boolean) {
   const preferred = preferredArtwork(candidate);
@@ -113,7 +119,7 @@ export function catalogBrowserAggregate(
         categories: [...categories.values()]
           .map(({ packIds, representatives, ...category }) => ({
             ...category,
-            packs: packIds.size,
+            ...packTally([...packIds]),
             samples: root
               ? [
                   ...representatives.values(),

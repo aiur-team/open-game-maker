@@ -36,6 +36,8 @@ export const forkOffers = sqliteTable(
     mergePlanId: text('merge_plan_id').references(() => mergePlans.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     decidedAt: text('decided_at'),
+    /** JSON: the copy's changes the offer doesn't carry, as they were when it was made; null before this was recorded. */
+    leftOut: text('left_out'),
   },
   (table) => [
     index('fork_offers_target_game_index').on(table.targetGameId, table.status),

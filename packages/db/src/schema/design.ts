@@ -17,6 +17,13 @@ export const branches = sqliteTable(
     forkGitSha: text('fork_git_sha'),
     headRev: integer('head_rev').notNull().default(0),
     latestBuildId: text('latest_build_id'),
+    /** The commit that the studio last put on the version's branch, and the revision it holds. */
+    gitSha: text('git_sha'),
+    gitRev: integer('git_rev').notNull().default(0),
+    /** Since when the branch holds something that the studio didn't put there. */
+    changedOutsideAt: text('changed_outside_at'),
+    /** When the operator was told that a change waits for its commit. */
+    gitToldAt: text('git_told_at'),
     status: text('status', { enum: ['active', 'archived', 'merged'] }).notNull(),
     createdBy: text('created_by').notNull(),
     createdAt: text('created_at').notNull(),

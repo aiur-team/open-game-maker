@@ -23,6 +23,8 @@ export const BranchSchema = z.looseObject({
   status: z.enum(['active', 'archived', 'merged']),
   createdBy: StableIdSchema,
   createdAt: IsoTimeSchema,
+  /** Somebody pushed to the version's branch, so its changes are saved in the studio only. */
+  changedOutside: z.literal(true).optional(),
 });
 export type Branch = z.infer<typeof BranchSchema>;
 

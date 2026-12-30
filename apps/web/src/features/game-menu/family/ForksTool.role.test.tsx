@@ -52,8 +52,8 @@ it('does not reuse private forks or offerable versions after same-session role c
   };
   let calls = 0;
   const fetcher = vi.fn(async (url: string) => {
-    if (url.endsWith('/branches'))
-      return Response.json({ branches: [{ id: 'b1', name: 'Secret branch', status: 'active', headRev: 1 }] });
+    if (url.endsWith('/offerable'))
+      return Response.json({ versions: [{ id: 'b1', name: 'Secret branch', fromRev: 1, blocked: null }] });
     if (url.endsWith('/forks')) return ++calls === 1 ? roleResponse(owner) : calls === 2 ? creator : player;
     return Response.json({});
   });

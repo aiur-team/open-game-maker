@@ -1,11 +1,12 @@
-import { CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER } from '@ogm/contracts';
+import { AgentOutboxLine, CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER } from '@ogm/contracts';
 import { ulid } from 'ulid';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { alreadyAsked, appendDecision, DECISIONS_FILE, readDecisions } from '../../ledger/decisions.js';
 import { strings } from '../../ledger/provenance.js';
-import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
+import { appendOutboxLine, gameMetadataDir, optionalJobContext, workspaceRoot } from '../../outbox.js';
 import { MAX_QUESTION, pair, URL_TEXT } from '../command/request.js';
+import { firstReceipt, notStored } from '../command/wait.js';
 
 function text(flags: Record<string, unknown>, name: string): string {
   const value = flags[name];
@@ -28,6 +29,11 @@ export const command: GmCommand = {
     recommend: { type: 'string', help: 'option id you recommend' },
     reason: { type: 'string', help: 'one line: why the recommended option' },
     revisit: { type: 'boolean', default: false, help: 'ask a recorded question again because the creator reopened it' },
+    'store-wait': {
+      type: 'number',
+      default: 5,
+      help: 'seconds to wait for the app to say it stored the question (0 skips)',
+    },
   },
   async run(ctx, _args, flags) {
     const topic = text(flags, 'topic');
@@ -74,6 +80,29 @@ export const command: GmCommand = {
       ...(earlier ? { revisits: earlier.command } : {}),
     });
 
+    // In a build job the app gets the question too, and keeps it itself where no Aiur link answers the job (#4919).
+    const { root, jobId } = optionalJobContext({ cwd: ctx.cwd, environmentJob: ctx.config.jobId });
+    let stored: boolean | undefined;
+    if (jobId !== null) {
+      appendOutboxLine(
+        root,
+        'command.jsonl',
+        AgentOutboxLine.parse({
+          ...{ v: 1, id: ulid(), job_id: jobId, at: new Date().toISOString(), type: 'command.request' },
+          payload: { command_id: id, question, options, recommend, blocking: true, topic, text_only: true },
+        }),
+      );
+      // The app answers in the inbox: stored, or refused with the reason. Silence means no server reads this outbox.
+      const waitMs = (typeof flags['store-wait'] === 'number' ? flags['store-wait'] : 5) * 1000;
+      const said = await firstReceipt(root, id, waitMs);
+      if (said?.status === 'refused') {
+        ctx.err(said.reason);
+        return EXIT.failed;
+      }
+      stored = said !== null;
+      if (!stored && waitMs > 0) ctx.err(notStored(id));
+    }
+
     const emitEvent = {
       name: 'decision.requested',
       message: question,
@@ -94,8 +123,12 @@ export const command: GmCommand = {
         consequence_of_delay: 'Independent work continues; the dependent step waits for the answer.',
       },
     };
-    if (ctx.json) ctx.out(JSON.stringify({ id, emit_event: emitEvent }));
+    if (ctx.json)
+      ctx.out(JSON.stringify({ id, emit_event: emitEvent, ...(jobId === null ? {} : { job_id: jobId, stored }) }));
     else {
+      // Without a build job only Aiur can carry the question; say so rather than let it vanish.
+      if (jobId === null)
+        ctx.out('No build job here: the question reaches the creator only through emit_event (Aiur).');
       ctx.out('Now call emit_event with this payload:');
       ctx.out(JSON.stringify(emitEvent, null, 2));
     }
