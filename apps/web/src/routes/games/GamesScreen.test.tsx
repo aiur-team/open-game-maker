@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, MemoryRouter, useLocation, useNavigate, type InitialEntry } from 'react-router';
 
 import { commandFixture } from '../../features/commands-inbox/fixtures';
@@ -8,6 +8,7 @@ import { App } from '../../app/App';
 import { ApiError } from '../../lib/api/client';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { route as gameRoute } from '../game/route';
+import { loadScreens } from '../../test/load-screens';
 import { GamesScreen } from './GamesScreen';
 import { clearGamesDenial, denyGames } from './gamesCache';
 import { startTrailer } from './trailerVideo';
@@ -376,6 +377,8 @@ it('moves an older game to first when it is played most recently', async () => {
 });
 
 describe('GamesScreen', () => {
+  beforeAll(() => loadScreens(gameRoute));
+
   it('does not show a share button for a selected game', async () => {
     const { container } = renderGames('/all?spotlight=g_2');
     await screen.findByRole('heading', { name: 'Goblin Cellar' });
