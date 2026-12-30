@@ -38,6 +38,10 @@ it('keeps the plain dark page for a game the app knows nothing about', () => {
 
 it('says that editing is away when the makers’ server did not answer', () => {
   const away = new ApiError(503, { error: 'studio_unavailable' });
-  render(<PlayFailure game={{ title: '' }} editError={away} onRetry={vi.fn()} />);
+  const page = (editError: unknown) => <PlayFailure game={{ title: '' }} editError={editError} onRetry={vi.fn()} />;
+  const { rerender } = render(page(away));
+  expect(screen.getByRole('alert')).toHaveTextContent(/^Editing isn’t available right now\.Try again$/u);
+  // The page asks again by itself, and has no error while it waits.
+  rerender(page(null));
   expect(screen.getByRole('alert')).toHaveTextContent(/^Editing isn’t available right now\.Try again$/u);
 });

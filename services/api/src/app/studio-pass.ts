@@ -30,6 +30,13 @@ const makesGames = (principal: Principal | null): principal is User =>
 export const passesToStudio = ({ production, studioApiUrl, studioStatementKey }: AppDeps['config']): boolean =>
   production === true && !!studioApiUrl && !!studioStatementKey;
 
+/**
+ * Every start of a game asks for scene access, so it doesn't wait for the studio: a maker gets the players' answer and
+ * the game starts as theirs does. Only the studio can answer for a saved snapshot.
+ */
+const startsGame = ({ req }: Context<ApiBindings>): boolean =>
+  req.path.endsWith('/scene-access') && req.query('snapshot') === undefined;
+
 /** Prod: the studio answers this request, for a person who may make games. Anybody else gets prod's own answer. */
 export const passToStudio: MiddlewareHandler<ApiBindings> = async (c, next) => {
   const { config } = c.get('deps');
@@ -38,6 +45,7 @@ export const passToStudio: MiddlewareHandler<ApiBindings> = async (c, next) => {
     !passesToStudio(config) ||
     !METHODS.has(c.req.method) ||
     neverPassedOn.some((prefix) => c.req.path.startsWith(prefix)) ||
+    startsGame(c) ||
     !makesGames(principal) ||
     // Signed in here with a session: no agent, no paired device.
     principal.agent ||
