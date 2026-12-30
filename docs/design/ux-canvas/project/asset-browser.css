@@ -278,3 +278,5 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-grid:has(.ab-cat){padding-top:8px}
 .ab-cat .nm{display:flex;align-items:center;gap:3px}.ab-cat .nm>span{overflow:hidden;text-overflow:ellipsis}.ab-cat .nm>svg{flex:none}
 .ab-rv:has(>svg):not(.up,.down,.sel,.mixed){color:var(--ink)}
+/* Cards have no grey gradient (Kevin 2026-12-18, #3385). */
+.cat .mgrp.mcard{background:var(--card-fill)}
