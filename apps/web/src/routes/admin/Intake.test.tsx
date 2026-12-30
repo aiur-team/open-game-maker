@@ -20,7 +20,7 @@ describe('intake status', () => {
     render(<IntakeSummary data={data} now={Date.parse('2026-11-01T01:00:00.000Z')} />);
 
     for (const [label, value] of Object.entries({ Pending: 2, Downloaded: 1, Skipped: 1, Rejected: 1, Failed: 2 })) {
-      const stat = screen.getByText(label).closest('article');
+      const stat = screen.getByText(label).closest<HTMLElement>('.admin-stat');
       expect(stat).not.toBeNull();
       expect(within(stat!).getByText(String(value))).toBeVisible();
     }

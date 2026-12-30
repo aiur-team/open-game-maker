@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import kit from '../glass-kit.module.css';
-import { SettingsPage } from '../settings/SettingsPage';
+import { AdminToolPage } from './AdminToolPage';
 import { AdminError, adminAccountChanged, isTransientAdminError } from './AdminError';
 import { adminKeys, markAdminMailOpened, useAdminMail, useAdminMailMessage } from './api';
 import type { AdminMailMessage } from './types';
@@ -77,7 +77,7 @@ function MailRow({ message, opened, onOpen }: { message: AdminMailMessage; opene
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         ) : (
-          <span className="admin-mail-unopened" role="img" aria-label="Unopened" />
+          <span className="ogm-unread-dot" role="img" aria-label="Unopened" />
         )}
       </span>
     </GlassMenuItem>
@@ -141,6 +141,7 @@ function MailMessage({
       {!opened && (
         <GlassButton
           block
+          className="admin-mail-mark"
           labelStyle="body"
           disabled={!userId || mark.isPending}
           onClick={() => {
@@ -231,7 +232,7 @@ export function AdminMail() {
   }
 
   return (
-    <SettingsPage title="Mail" back={messageId ? returnToList : '/admin'} layout="admin-tool">
+    <AdminToolPage title="Mail" back={messageId ? returnToList : '/admin'}>
       {!messageId && (
         <GlassSegmented
           label="Show"
@@ -245,7 +246,7 @@ export function AdminMail() {
                 <>
                   Unopened{' '}
                   {count !== undefined && !unopened.isError && (
-                    <span className={kit.cnt}>{count === 50 ? '50+' : count}</span>
+                    <span className={`${kit.cnt} admin-mail-count`}>{count === 50 ? '50+' : count}</span>
                   )}
                 </>
               ),
@@ -266,6 +267,6 @@ export function AdminMail() {
           </GlassButton>
         </>
       )}
-    </SettingsPage>
+    </AdminToolPage>
   );
 }

@@ -101,8 +101,11 @@ const requestLight = Object.entries(tokens.requestLight)
 const canvasSlider = Object.entries(tokens.canvasSlider)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --ogm-canvas-slider-${name}: ${value};`);
+const costBar = Object.entries(tokens.costBar)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-cost-bar-${name}: ${value};`);
 /* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
-const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n/* prettier-ignore */\n.ogm-slider-canvas {\n${canvasSlider.join('\n')}\n}\n`;
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n/* prettier-ignore */\n.ogm-slider-canvas {\n${canvasSlider.join('\n')}\n}\n/* prettier-ignore */\n.ogm-cost-bar {\n${costBar.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +

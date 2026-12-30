@@ -1,5 +1,5 @@
 import type { AppScreen } from './app-screens.js';
-import { CORNER, cutOuts, scoreParityFrame, type ParityFrame } from './parity-parts.js';
+import { CORNER, comparableParts, cutOuts, scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { image, type Rect } from './score.js';
 
 /** The parts to measure on both pages, with the box they are measured from. */
@@ -29,6 +29,7 @@ export async function scoreScreen(
   const shown = entry.picture ? design.parts : app.parts;
   const cut = entry.from ? cutOuts(design.parts, shown, { x: 0, y: 0, w: width, h: height }) : undefined;
   const [a, b] = await Promise.all([image(design.image, cut?.[0]!.crop), image(app.image, cut?.[1]!.crop)]);
-  const frame = scoreParityFrame(cut?.[0]!.parts ?? design.parts, cut?.[1]!.parts ?? shown, a, b, entry.only);
+  const compared = comparableParts(cut?.[0]!.parts ?? design.parts, entry.parts ?? {}, a);
+  const frame = scoreParityFrame(compared, cut?.[1]!.parts ?? shown, a, b, entry.only);
   return { ...frame, width, height };
 }
