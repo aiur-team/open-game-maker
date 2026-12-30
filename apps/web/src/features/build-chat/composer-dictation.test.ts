@@ -65,6 +65,12 @@ describe('whether a message was spoken', () => {
     expect(spoken.current).toBe(false);
   });
 
+  it('keeps a finished dictation spoken when the composer stops it once more', () => {
+    say('A tiny bakery');
+    session.cancel!();
+    expect(spoken.current).toBe(true);
+  });
+
   it.each([
     ['everything is typed over', () => input.select()],
     ['the box was emptied', () => (input.value = '')],

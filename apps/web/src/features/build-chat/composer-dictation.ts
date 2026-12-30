@@ -90,7 +90,8 @@ export function composerDictationStart({
     void result.catch(() => {});
     cancelDictation.current = () => {
       dictation.cancel();
-      spoken.current = spokenBefore;
+      // Called again after it ended, a dictation leaves its words in the box.
+      if (activeDictation.current === dictation) spoken.current = spokenBefore;
       cleanup();
       resolveCancelled();
     };
