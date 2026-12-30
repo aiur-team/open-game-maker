@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
@@ -57,45 +59,62 @@ function savedByName(db: Db, copy: GameRow): LeftOut['changes'] {
     .all();
 }
 
-/** Whether the copy has asset choices, all made in it because a copy starts without any; undefined when nobody can say. */
-export async function hasAssetChoices(runtime: ReleaseRuntime, copy: GameRow): Promise<boolean | undefined> {
+/** The copy's asset choices, now or at one of its commits; undefined when nobody can say. */
+async function assetChoices(runtime: ReleaseRuntime, copy: GameRow, at?: string) {
+  const result = await runtime.commit.execute({
+    kind: 'update_asset_allowlist',
+    gameId: copy.id,
+    additions: [],
+    removals: [],
+    includePackRules: true,
+    includeDislikes: true,
+    includeDecisions: true,
+    includeScope: true,
+    ...(at === undefined ? {} : { at }),
+  });
+  if (!result.ok || !result.allowlist || !result.decisions || !result.scope) return undefined;
+  const { allowlist, packRules, dislikes, decisions, scope } = result;
+  /* Not `revision`, which is new after every write. */
+  const { packs = [], excluded = [] } = packRules ?? {};
+  return { assets: allowlist.assets, packs, excluded, dislikes: dislikes ?? [], decisions: decisions.assets, scope };
+}
+
+/**
+ * Whether the copy's asset choices are other than those it started with, which are the original's at that time;
+ * undefined when nobody can say. Its first build is the commit that made the copy.
+ */
+export async function changedAssetChoices(
+  db: Db,
+  runtime: ReleaseRuntime,
+  copy: GameRow,
+): Promise<boolean | undefined> {
+  const { builds } = schema;
+  const first = db
+    .select({ gitSha: builds.gitSha })
+    .from(builds)
+    .where(eq(builds.gameId, copy.id))
+    .orderBy(asc(builds.createdAt), asc(builds.id))
+    .get();
+  if (!first) return undefined;
   try {
-    const result = await runtime.commit.execute({
-      kind: 'update_asset_allowlist',
-      gameId: copy.id,
-      additions: [],
-      removals: [],
-      includePackRules: true,
-      includeDislikes: true,
-      includeDecisions: true,
-      includeScope: true,
-    });
-    if (!result.ok || !result.allowlist || !result.decisions || !result.scope) return undefined;
-    const { allowlist, packRules, dislikes, decisions, scope } = result;
-    return [
-      allowlist.assets,
-      packRules?.packs ?? [],
-      packRules?.excluded ?? [],
-      dislikes ?? [],
-      decisions.assets,
-      ...Object.values(scope.include),
-      ...Object.values(scope.exclude),
-    ].some((list) => list.length > 0);
+    const started = await assetChoices(runtime, copy, first.gitSha);
+    const now = started && (await assetChoices(runtime, copy));
+    return now && !isDeepStrictEqual(started, now);
   } catch (error) {
     if (error instanceof CommitUnavailable) return undefined;
     throw error;
   }
 }
 
-export function leftOutOf(db: Db, copy: GameRow, assetChoices: boolean | undefined, earlier: boolean): string {
+export function leftOutOf(db: Db, copy: GameRow, assetsChanged: boolean | undefined, earlier: boolean): string {
   const leftOut: LeftOut = {
     changes: [
       ...(earlier ? [{ kind: 'earlier' as const }] : []),
       ...changedScenes(db, copy),
       ...savedByName(db, copy),
-      ...(assetChoices ? [{ kind: 'assets' as const }] : []),
+      ...(assetsChanged ? [{ kind: 'assets' as const }] : []),
     ],
-    checked: assetChoices !== undefined,
+    checked: assetsChanged !== undefined,
   };
   return JSON.stringify(leftOut);
 }

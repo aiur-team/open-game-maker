@@ -17,6 +17,10 @@ const noChoices: CommitResult = {
   decisions: { version: 1, assets: [] },
   scope: EMPTY_ASSET_SCOPE,
 };
+const crateAllowed: CommitResult = {
+  ...noChoices,
+  decisions: { version: 1, assets: [{ id: 'crate', state: 'allowed', at: now, decidedBy: forker.userId }] },
+};
 
 async function copyWorld() {
   const context = await offeredWorld();
@@ -71,10 +75,7 @@ it('names each scene, preset, fight and asset choice the copy changed, to its ma
   decideScene(deps.db, forkId, 'cellar', { deleted: true });
   world.saved('preset', 'Night');
   world.saved('fight', 'Two bats');
-  world.commit.mockResolvedValue({
-    ...noChoices,
-    decisions: { version: 1, assets: [{ id: 'crate', state: 'allowed', at: now, decidedBy: forker.userId }] },
-  });
+  world.commit.mockImplementation(async (operation) => ('at' in operation ? noChoices : crateAllowed));
 
   const leftOut = {
     changes: [
@@ -99,6 +100,8 @@ it('names nothing that came with the game, or that its maker removed again', asy
   world.scene('try-out', after);
   decideScene(deps.db, forkId, 'try-out', { deleted: true });
   world.saved('preset', 'Night', now);
+  // The original's own asset choices came along with its files.
+  world.commit.mockResolvedValue(crateAllowed);
 
   expect(await world.leftOut()).toEqual({ changes: [], checked: true });
 });

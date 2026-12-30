@@ -16,7 +16,7 @@ import { canPlayGame, publishedFork } from './fork-tree.js';
 import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
-import { hasAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
+import { changedAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
 import { offerBuilds, planOffer, sourceBuildForOffer } from './offer-range.js';
 import { ForkError } from './service.js';
 
@@ -205,7 +205,7 @@ export async function offerChange(
     sourceBuildId: sourceBuild.id,
     sourceBaseBuildId: baseBuild?.id ?? null,
   });
-  const assetChoices = await hasAssetChoices(runtime, copy);
+  const assetsChanged = await changedAssetChoices(deps.db, runtime, copy);
 
   const row = deps.sqlite
     .transaction(() => {
@@ -245,7 +245,7 @@ export async function offerChange(
           ),
         )
         .get();
-      const leftOut = leftOutOf(deps.db, copy, assetChoices, fromRev > 1 || (branch.forkPoint?.parentRev ?? 0) > 0);
+      const leftOut = leftOutOf(deps.db, copy, assetsChanged, fromRev > 1 || (branch.forkPoint?.parentRev ?? 0) > 0);
       if (existing) {
         deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
         return { ...existing, leftOut };
