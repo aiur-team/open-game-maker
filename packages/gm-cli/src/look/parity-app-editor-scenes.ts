@@ -130,7 +130,7 @@ export const SCENE_FIXTURES: Record<string, AppFixture> = {
   'editor-scene-new': editor(
     async (page) => {
       await opened(page);
-      await page.locator('.ab-art canvas').nth(1).waitFor(timeout);
+      await page.locator('.ab-art canvas').first().waitFor(timeout);
       await rest(page);
       await page.getByRole('textbox', { name: 'Scene name' }).focus();
     },

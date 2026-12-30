@@ -39,7 +39,7 @@ test('the second of two gravestones goes to the chat and out with the message', 
   for (const spot of [await cell(6, 7), await cell(8, 7)]) {
     await hand.down(await middle(card));
     if (info.project.name === 'phone') await expect(page.locator('.ev .overlay .held')).toBeVisible();
-    await hand.move(pointAt(spot, info.project.name === 'phone'));
+    await hand.move(pointAt(spot, info.project.name === 'phone', 'map'));
     await hand.up();
     await expect(button('Attach to the chat')).toBeVisible();
   }

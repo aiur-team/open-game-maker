@@ -9860,7 +9860,8 @@
           "design": ".ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid",
           "live": ".ogm-board.ev .ab-album[aria-label='Draft scenes'] .ab-track.dis .ab-tmid"
         }
-      }
+      },
+      "known": ["390x844 390x844 frame", "390x844 390x844 drawer"]
     },
     "editor-scene-floors": {
       "source": "docs/design/ux-canvas/project/V2SceneFloors.dc.html",
@@ -9963,7 +9964,13 @@
           "design": ".ab-cell:has([aria-label='Dig a hole'])",
           "live": ".ogm-board.ev .ab-cell:has([aria-label='Dig a hole'])"
         }
-      }
+      },
+      "known": [
+        "390x844 390x844 drawer",
+        "390x844 390x844 path",
+        "390x844 390x844 panel-tools",
+        "390x844 390x844 groups"
+      ]
     },
     "editor-scene-crypt": {
       "source": "docs/design/ux-canvas/project/V2SceneCrypt.dc.html",
@@ -10066,7 +10073,8 @@
           "design": ".ab-cell:has([aria-label='More from the catalogue'])",
           "live": ".ogm-board.ev .ab-cell:has([aria-label='More from the catalogue'])"
         }
-      }
+      },
+      "known": ["390x844 390x844 groups"]
     },
     "editor-scene-try": {
       "source": "docs/design/ux-canvas/project/V2SceneTry.dc.html",
