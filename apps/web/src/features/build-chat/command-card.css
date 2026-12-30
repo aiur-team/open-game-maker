@@ -48,3 +48,9 @@
 .build-chat-row.command.command-answered .ogm-choice-picture:disabled {
   opacity: 1;
 }
+/* Options without a picture are words alone: one below the other on a phone. */
+@media (max-width: 600px) {
+  .build-chat-options:not(:has(.ogm-choice-media)) {
+    grid-template-columns: 1fr;
+  }
+}
