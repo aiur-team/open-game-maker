@@ -114,11 +114,9 @@
 .cat .fsty .gb{width:34px;height:28px;min-width:0;padding:0;font:800 15px/1 var(--body);letter-spacing:0;text-transform:none;color:var(--ink)}
 .cat .fsty .gb i{font:italic 600 16px/1 Georgia,serif}
 .cat .fsty .gb[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
-/* Raised-glass rim (core #1551): the same light top and bottom and dark sides, blended round the corners instead of
-   split at them. --rim is the corner radius the blend runs over. */
-.cat .gb,.cat .gf,.cat .ngames,.cat .qt,.cat .fprev{border-color:transparent;--rim:50%}
-.cat .gf,.cat .fprev{--rim:24px}.cat .qt{--rim:20px}
+/* The shared edge (glass.css --rim-grad), on the catalogue's own shapes too. */
+.cat .gb,.cat .gf,.cat .ngames,.cat .qt,.cat .fprev{border-color:transparent}
 .cat .qt,.cat .fprev,.cat .ngames.st{position:relative}
 .cat .gb::before,.cat .gf::before,.cat .ngames::before,.cat .qt::before,.cat .fprev::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(to bottom,var(--lt),var(--dk) var(--rim),var(--dk) calc(100% - var(--rim)),var(--lt));
+  background:var(--rim-grad);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}

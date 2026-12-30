@@ -260,7 +260,6 @@
 }
 
 .ogm-save-action.ogm-glass-button.ogm-tone-go {
-  border-color: var(--ogm-component-action-edge);
   box-shadow: var(--ogm-component-action-shadow);
 }
 

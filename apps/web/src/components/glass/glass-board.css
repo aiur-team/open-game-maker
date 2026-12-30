@@ -183,11 +183,27 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--access-art-34);
+  border: 1px solid transparent;
   background: var(--gloss), var(--access-art-35);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
+}
+.ogm-board .orb::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
 }
 .ogm-board .orb.sm {
   width: 40px;
@@ -350,12 +366,8 @@
    as on admin tools, settings.css). Boards stay dark in the light themes, but this button's icon doesn't, so its ring and
    fill follow the theme. The UI library's board specimen (.ui-demo-row) keeps the default orb. */
 .app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button {
-  border: 1px solid var(--ogm-component-orb-edge);
   background: var(--access-art-1), var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
-}
-.app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button::after {
-  display: none;
 }
 /* The board's menu icon: a 22px box, lines from 4 to 20 and at 7, 12 and 17 of 24 units, stroke 2. The app's icon (256
    units: 40 to 216, at 72, 128 and 184) is scaled onto the same lines in the same box. */

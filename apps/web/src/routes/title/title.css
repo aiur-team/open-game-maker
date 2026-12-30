@@ -104,7 +104,7 @@
   gap: 12px;
   min-height: 60px;
   padding: 0 26px 0 8px;
-  border: 1px solid var(--orb-edge);
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--gloss), var(--ogm-component-banner-fill);
   color: var(--ink);
@@ -123,13 +123,30 @@
   animation: title-sound-breathe 2.4s ease-in-out infinite;
 }
 
+:is(.title-sound, .title-sound-orb)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+
 .title-sound-orb {
   position: relative;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--orb-edge-bright);
+  border: 1px solid transparent;
   border-radius: 50%;
   background: var(--gloss), var(--blue-b);
   color: var(--dark);

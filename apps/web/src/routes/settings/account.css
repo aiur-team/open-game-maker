@@ -3,13 +3,8 @@
 .account-screen {
   --ogm-glass-gloss: var(--access-art-1);
 }
-/* The board draws these with a plain border, not the library rim (Kevin 12-17: copy the board exactly). */
-.account-screen :is(.ogm-glass-orb, .ogm-glass-button).ogm-size-sm::after {
-  content: none;
-}
 .account-screen .ogm-glass-button.ogm-size-sm {
   --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
-  border: 1px solid var(--ogm-component-button-edge);
   background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
   font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
@@ -32,7 +27,6 @@
   padding-bottom: max(14px, var(--safe-b, 0px));
 }
 .account-profile {
-  --ogm-component-rim: var(--access-pane-edge);
   display: flex;
   align-items: center;
   gap: 14px;

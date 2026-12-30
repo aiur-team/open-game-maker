@@ -181,7 +181,7 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--access-art-34);
+  border: 1px solid transparent;
   background: var(--gloss), var(--access-art-35);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
@@ -227,10 +227,26 @@
   border-radius: var(--r-pill);
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
-  border: 1px solid var(--ogm-component-button-edge);
+  border: 1px solid transparent;
   background: var(--gloss), var(--card-fill-hi);
   box-shadow: var(--ogm-component-button-shadow);
   text-decoration: none;
+}
+.task-screen :is(.btn, .orb)::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
 }
 .task-screen .btn.sm {
   min-height: 44px;

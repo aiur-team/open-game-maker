@@ -160,23 +160,8 @@
 .ogm-board:is(.history-part, .ogm-task-links, .tkm) {
   --gloss: var(--ogm-glass-gloss);
 }
-.ogm-board.history-part .pane::before,
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
+.ogm-board.history-part .pane::before {
   background: var(--resources-art-5);
-}
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb {
-  border-color: transparent;
-}
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
 }
 /* A button's count stands on the rim, not under its line. */
 .ogm-board.history-part .orb > .dot {

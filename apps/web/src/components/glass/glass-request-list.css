@@ -172,12 +172,12 @@
   position: relative;
   border-color: transparent;
 }
-.request-screen .top :is(.orb, .seg)::after {
+.request-screen .top .seg::after {
   position: absolute;
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: var(--board-rim);
+  background: var(--ogm-component-rim);
   pointer-events: none;
   content: '';
   mask:

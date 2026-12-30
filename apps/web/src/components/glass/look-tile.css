@@ -41,7 +41,7 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--board-rim-pill);
+  background: var(--ogm-component-rim);
   -webkit-mask:
     var(--ogm-component-mask-gradient) content-box,
     var(--ogm-component-mask-gradient);

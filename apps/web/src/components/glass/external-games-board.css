@@ -116,7 +116,7 @@
 }
 
 .external-game .pane {
-  --edge: var(--exg-pane-edge);
+  --edge: var(--ogm-component-rim);
 }
 .external-game .pane::before {
   content: '';
@@ -158,7 +158,7 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--ogm-component-orb-edge);
+  border: 1px solid transparent;
   background: var(--gloss), var(--ogm-component-orb-fill);
   box-shadow:
     inset 0 1px 0 var(--access-art-36),
@@ -182,12 +182,28 @@
   border-radius: var(--r-pill);
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
-  border: 1px solid var(--ogm-component-button-edge);
+  border: 1px solid transparent;
   background: var(--gloss), var(--card-fill-hi);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 40%, transparent),
     0 6px 18px color-mix(in srgb, black 25%, transparent);
   text-decoration: none;
+}
+.external-game :is(.orb, .btn:not(.ghost))::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
 }
 .external-game .btn.sm {
   min-height: 44px;
@@ -196,7 +212,6 @@
 }
 .external-game .btn.info {
   color: var(--dark);
-  border-color: var(--ogm-component-action-edge);
   box-shadow:
     inset 0 1px 0 var(--games-button-highlight),
     0 12px 30px -10px var(--c);

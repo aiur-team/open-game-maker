@@ -57,7 +57,8 @@ x-dc:has(#wf-progress:checked) .state-progress,x-dc:has(#wf-review:checked) .sta
 .stage-node.current{background:var(--gloss),var(--purple);border-color:rgba(255,255,255,.55);color:var(--dark)}
 .stage-node.future{background:var(--night);border-style:dashed;color:var(--faint)}
 .stage-name{font:700 10px/1 var(--body);color:var(--ink-2);white-space:nowrap}
-.review-gate{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid rgba(255,255,255,.55);border-radius:50%}
+.review-gate{display:grid;place-items:center;flex:none;width:40px;height:40px;position:relative;border:1px solid transparent;border-radius:50%}
+.review-gate::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .g a.review-gate.waiting{background:var(--gloss),var(--orange);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px -10px var(--orange)}
 .review-gate:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
 .count{color:var(--muted);font:700 12px var(--body)}.lanes{display:grid;gap:7px}.lane{padding:9px 12px}.lane-head{display:flex;align-items:center;gap:6px;margin-bottom:7px}.lane-head b{flex:1;font:600 14px var(--display)}

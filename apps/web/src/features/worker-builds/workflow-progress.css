@@ -157,16 +157,12 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--ogm-component-action-edge);
   border-radius: 50%;
 }
 /* The library orb (`ogm-tone-go` + `ogm-accent-warn`) gives the board's inset highlight and orange glow. */
 .ticket-workflow .review-gate.waiting {
   background: var(--gloss), var(--orange);
   color: var(--dark);
-}
-.ticket-workflow .review-gate::after {
-  content: none;
 }
 .ticket-workflow .workflow-state {
   display: flex;

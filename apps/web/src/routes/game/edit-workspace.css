@@ -345,15 +345,12 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
   --studio-orb-right: max(10px, var(--safe-r));
   --studio-orb-size: 48px;
 }
-/* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle, not the app-wide glass rim. */
+/* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle. */
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
-  border: 1px solid var(--ogm-component-orb-edge);
   background: var(--gloss), var(--ogm-component-orb-fill);
   color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
 }
-.editor-play-zone.editor-top > .ogm-glass-orb::after,
-body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,
 .editor-play-zone.editor-top .ogm-segment-touch::after {
   content: none;
 }

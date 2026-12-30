@@ -415,7 +415,7 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--board-rim-pill);
+  background: var(--ogm-component-rim);
   -webkit-mask:
     var(--ogm-component-mask-gradient) content-box,
     var(--ogm-component-mask-gradient);
@@ -426,7 +426,7 @@
 }
 .ngf.cat .gf::before,
 .ngf.cat .fprev::before {
-  background: var(--board-rim-field);
+  background: var(--ogm-component-rim);
 }
 /* The search box is flat, as every input box (glass.css .ogm-glass-input). */
 .ngf.cat .gf.search {

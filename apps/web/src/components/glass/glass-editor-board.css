@@ -392,7 +392,6 @@
 }
 /* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
-  --ogm-component-rim: var(--board-rim);
 }
 /* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
 @media (orientation: landscape) and (max-height: 500px) {

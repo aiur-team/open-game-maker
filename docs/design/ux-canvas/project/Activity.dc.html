@@ -51,7 +51,7 @@
 .kgrid{display:flex;flex-direction:column;gap:8px}
 .g a.sq,.sq{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px;border-radius:16px;color:var(--ink);text-decoration:none;text-align:center}
 .sq>img,.sq>.wk-ph{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 30%,rgba(0,0,0,.5) 62%,transparent 92%);mask-image:linear-gradient(180deg,#000 0,#000 30%,rgba(0,0,0,.5) 62%,transparent 92%)}
-.sq::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45)));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.sq::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .sq .t{font:600 16px/1.15 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(15,14,22,.85)}
 .sq.noimg{justify-content:center}
 .sq.noimg .t{font-size:18px}
