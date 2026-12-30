@@ -99,6 +99,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       gameId: Identifier,
       files: z.array(EditorSaveFile),
       removed: z.array(EditorSavePath),
+      // Nobody but the game's makers has this yet: refused while everyone can read the repository.
+      unreleased: z.literal(true).optional(),
     })
     .strict(),
   /*

@@ -305,6 +305,10 @@
         },
         "includeScope": {
           "type": "boolean"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -312,6 +316,57 @@
         "gameId",
         "additions",
         "removals"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_editor_files"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+          }
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "files",
+        "removed"
       ],
       "additionalProperties": false
     },
