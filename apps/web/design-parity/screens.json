@@ -38,7 +38,7 @@
       "route": "/all",
       "fixture": "ticket-chat",
       "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844", "844x390", "1440x900"],
+      "viewports": ["390x844", "844x390"],
       "own": [
         "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
         "apps/web/src/features/worker-builds/TicketConversation.tsx",
@@ -115,13 +115,101 @@
         }
       }
     },
+    "ticket-chat-desktop": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "chat",
+      "only": "window",
+      "route": "/all",
+      "fixture": "ticket-chat",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "window": {
+          "design": ".tkm",
+          "live": ".tkm"
+        },
+        "heading": {
+          "design": ".fixbar .rv-hd",
+          "live": ".fixbar .rv-hd"
+        },
+        "round": {
+          "design": ".fixbar .rv-tt .pill",
+          "live": ".fixbar .rv-tt .pill"
+        },
+        "question": {
+          "design": ".fixbar .rv-tt b",
+          "live": ".fixbar .rv-tt b"
+        },
+        "collapse": {
+          "design": ".fixbar .fold",
+          "live": ".fixbar .fold"
+        },
+        "letter-a": {
+          "design": ".fixbar .cell:nth-child(1) .k",
+          "live": ".fixbar .cell:nth-child(1) .k"
+        },
+        "letter-b": {
+          "design": ".fixbar .cell:nth-child(2) .k",
+          "live": ".fixbar .cell:nth-child(2) .k"
+        },
+        "letter-c": {
+          "design": ".fixbar .cell:nth-child(3) .k",
+          "live": ".fixbar .cell:nth-child(3) .k"
+        },
+        "letter-d": {
+          "design": ".fixbar .cell:nth-child(4) .k",
+          "live": ".fixbar .cell:nth-child(4) .k"
+        },
+        "letter-e": {
+          "design": ".fixbar .cell:nth-child(5) .k",
+          "live": ".fixbar .cell:nth-child(5) .k"
+        },
+        "letter-f": {
+          "design": ".fixbar .cell:nth-child(6) .k",
+          "live": ".fixbar .cell:nth-child(6) .k"
+        },
+        "another-round": {
+          "design": ".fixbar .again",
+          "live": ".fixbar .again"
+        },
+        "note": {
+          "design": ".fixbar .rv-ft",
+          "live": ".fixbar .rv-ft"
+        },
+        "dictate": {
+          "design": ".fixbar [aria-label=\"Dictate\"]",
+          "live": ".fixbar [aria-label=\"Dictate\"]"
+        }
+      }
+    },
     "ticket-chosen": {
       "source": "prototypes/ui/review-everywhere/design.json",
       "page": "chosen",
       "route": "/all",
       "fixture": "ticket-chosen",
       "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844", "844x390", "1440x900"],
+      "viewports": ["390x844", "844x390"],
       "own": [
         "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
         "apps/web/src/features/worker-builds/TicketConversation.tsx",
@@ -170,13 +258,14 @@
         }
       }
     },
-    "ticket-collapsed": {
+    "ticket-chosen-desktop": {
       "source": "prototypes/ui/review-everywhere/design.json",
-      "page": "collapsed",
+      "page": "chosen",
+      "only": "window",
       "route": "/all",
-      "fixture": "ticket-collapsed",
+      "fixture": "ticket-chosen",
       "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844", "844x390", "1440x900"],
+      "viewports": ["1440x900"],
       "own": [
         "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
         "apps/web/src/features/worker-builds/TicketConversation.tsx",
@@ -199,6 +288,117 @@
       ],
       "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
       "parts": {
+        "window": {
+          "design": ".tkm",
+          "live": ".tkm"
+        },
+        "heading": {
+          "design": ".fixbar .rv-hd",
+          "live": ".fixbar .rv-hd"
+        },
+        "thumbs-up": {
+          "design": ".fixbar .cell:nth-child(1) .k",
+          "live": ".fixbar .cell:nth-child(1) .k"
+        },
+        "letter-b": {
+          "design": ".fixbar .cell:nth-child(2) .k",
+          "live": ".fixbar .cell:nth-child(2) .k"
+        },
+        "another-round": {
+          "design": ".fixbar .again",
+          "live": ".fixbar .again"
+        },
+        "note": {
+          "design": ".fixbar .rv-ft",
+          "live": ".fixbar .rv-ft"
+        },
+        "send": {
+          "design": ".fixbar .rv .send",
+          "live": ".fixbar .rv .send"
+        }
+      }
+    },
+    "ticket-collapsed": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844", "844x390"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "card": {
+          "design": ".fixbar",
+          "live": ".fixbar"
+        },
+        "round": {
+          "design": ".fixbar .rv-tt .pill",
+          "live": ".fixbar .rv-tt .pill"
+        },
+        "question": {
+          "design": ".fixbar .rv-tt b",
+          "live": ".fixbar .rv-tt b"
+        },
+        "open": {
+          "design": ".fixbar .fold",
+          "live": ".fixbar .fold"
+        }
+      }
+    },
+    "ticket-collapsed-desktop": {
+      "source": "prototypes/ui/review-everywhere/design.json",
+      "page": "collapsed",
+      "only": "window",
+      "route": "/all",
+      "fixture": "ticket-collapsed",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/worker-builds/",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": ["prototypes/ui/review-everywhere/prototype.html", "apps/web/design-parity/fonts/"],
+      "parts": {
+        "window": {
+          "design": ".tkm",
+          "live": ".tkm"
+        },
         "card": {
           "design": ".fixbar",
           "live": ".fixbar"
