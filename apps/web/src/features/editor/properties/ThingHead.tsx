@@ -2,15 +2,30 @@ import { useEffect, useRef, useState } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { NameForm } from '../settings/NameForm';
-import { EditorIcon, useEditorShell, type EditorThing } from '../shell';
+import { EditorIcon, useEditorShell, type EditorCrumb, type EditorThing } from '../shell';
+import { Crumbs } from '../shell/Crumbs';
 import { usePlacedThings } from '../tools/placed-things';
 import { nameOf, numbered } from '../tools/thing-names';
 
 /** `Thing.name` holds no more. */
 const NAME_MAX = 40;
 
-/** Over the properties: what the thing is called, which can be changed, or how many there are. */
-export function ThingHead({ thing, close, onClose }: { thing: EditorThing; close: string; onClose(): void }) {
+/**
+ * Over the properties: what the thing is called, which can be changed, or how many there are. Where they take the cards'
+ * place, that is the end of the path (V2PlaceEdit).
+ */
+export function ThingHead({
+  thing,
+  from,
+  close,
+  onClose,
+}: {
+  thing: EditorThing;
+  /** The category, one step up. */
+  from?: EditorCrumb;
+  close: string;
+  onClose(): void;
+}) {
   const { size } = useEditorShell();
   const things = usePlacedThings();
   const [naming, setNaming] = useState(false);
@@ -42,6 +57,29 @@ export function ThingHead({ thing, close, onClose }: { thing: EditorThing; close
       </div>
     );
   const name = found ? nameOf(things, found) : thing.label;
+  const closing = (
+    <GlassBoardButton className="gb round" aria-label={close} onClick={onClose}>
+      <EditorIcon name={size === 'landscape' ? 'right' : 'down'} size={18} />
+    </GlassBoardButton>
+  );
+  if (from)
+    return (
+      <div className="ab-navrow">
+        <Crumbs crumbs={[from, { label: name }]}>
+          <GlassBoardButton
+            ref={title}
+            className="ab-crumb"
+            aria-current="page"
+            aria-label={found ? `Name: ${name}` : undefined}
+            disabled={found && things.disabled}
+            onClick={found && (() => setNaming(true))}
+          >
+            {name}
+          </GlassBoardButton>
+        </Crumbs>
+        <div className="ab-tools">{closing}</div>
+      </div>
+    );
   return (
     <div className="hd">
       {found ? (
@@ -58,9 +96,7 @@ export function ThingHead({ thing, close, onClose }: { thing: EditorThing; close
       ) : (
         <span className="h3">{name}</span>
       )}
-      <GlassBoardButton className="gb round" aria-label={close} onClick={onClose}>
-        <EditorIcon name={size === 'landscape' ? 'right' : 'down'} size={18} />
-      </GlassBoardButton>
+      {closing}
     </div>
   );
 }
