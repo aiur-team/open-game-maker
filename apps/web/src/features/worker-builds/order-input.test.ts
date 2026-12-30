@@ -38,6 +38,18 @@ it('says a step needs nothing only when the document lists dependencies and all 
   expect(needs({ ...ORDERS['changed rank'], sources })).toEqual([null, ['11']]);
 });
 
+it('takes a step without a ticket yet as an open one at the end of the plan', () => {
+  const input = read(answer([{ ...queued('10'), needs: [], unfiled: ['Compose the music'] }, queued('11')]));
+  const music = '10 Compose the music';
+  expect(input?.snapshot.rows).toMatchObject([
+    { id: '10', needs: [music] },
+    { id: '11', needs: null },
+    { id: music, rank: 2, needs: null, closed: false },
+  ]);
+  expect(input?.reader.readable).toEqual(['10', '11', music]);
+  expect(input?.document.tickets.map(({ id }) => id)).toEqual(['10', '11']);
+});
+
 it('keeps what a step needs, and that it also needs something outside the list', () => {
   const step = (said: object) => ({ ...queued('10'), ...said });
   const needs = (said: object) => rows(answer([step(said), queued('11')]))?.[0]?.needs;

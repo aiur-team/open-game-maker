@@ -237,6 +237,16 @@ it('says what is open before what is only not proven', async () => {
   ]);
 });
 
+it('names a step of the plan that has no ticket yet, which nobody can go to, and draws no card for it', async () => {
+  const [ten, eleven] = ORDERS['needs a later step'].tickets;
+  const tickets = [{ ...ten, needs: ['11'], unfiled: ['Compose the music'] }, eleven];
+  const { container } = await show({ ...ORDERS['needs a later step'], tickets, edges: [] });
+  const notes = [...container.querySelectorAll('.activity-build-note')];
+  expect(notes.map((note) => note.textContent)).toEqual(['Needs Step 11 first', 'Needs Compose the music first']);
+  expect(notes.map((note) => note.getAttribute('href') !== null)).toEqual([true, false]);
+  expect(titles()).toEqual(['Step 10', 'Step 11']);
+});
+
 it('says beside a known wait that a step also needs something outside the list, and never what', async () => {
   const [ten, eleven] = ORDERS['needs a later step'].tickets;
   const tickets = [{ ...ten, needs: ['11'], outside: true }, eleven];

@@ -44,7 +44,7 @@ export function useOrderPackage(live: boolean): OrderPackage | undefined {
 }
 
 /** The package's prerequisite groups as lines on the steps that wait, in its own order. */
-function waits(groups: Groups, document: BuildOrderDocument): Map<string, StepNote[]> {
+function waits(groups: Groups, document: BuildOrderDocument, unfiled: Map<string, string>): Map<string, StepNote[]> {
   const notes = new Map<string, StepNote[]>();
   const say = (ticket: string, note: StepNote) => notes.set(ticket, [...(notes.get(ticket) ?? []), note]);
   const titleOf = (id: string) => document.byId.get(id)?.title ?? id;
@@ -54,8 +54,12 @@ function waits(groups: Groups, document: BuildOrderDocument): Map<string, StepNo
     else
       for (const item of group.items) {
         const isClosed = 'lastObserved' in item ? item.lastObserved === 'closed' : group.kind === 'unconfirmed';
-        const title = titleOf(item.on);
-        say(item.ticket, { on: item.on, text: isClosed ? `Not proven: ${title}` : `Needs ${title} first` });
+        const later = unfiled.get(item.on);
+        const title = later ?? titleOf(item.on);
+        say(item.ticket, {
+          ...(!later && { on: item.on }),
+          text: isClosed ? `Not proven: ${title}` : `Needs ${title} first`,
+        });
       }
   }
   return notes;
@@ -75,7 +79,7 @@ export function rankedOrder(
   const input = orderInput(answer, gameId, grant);
   const asOfMs = serverNow();
   if (!input || asOfMs === undefined) return undefined;
-  const { snapshot, reader, own, document } = input;
+  const { snapshot, reader, own, document, unfiled } = input;
   try {
     const result = order.compareOrder(snapshot, { ...reader, asOfMs, maxAgeMs: MAX_AGE_MS });
     if (result.kind !== 'compared' && result.kind !== 'cycle') return undefined;
@@ -90,7 +94,7 @@ export function rankedOrder(
       return undefined;
     const summary = order.summarizePrerequisites(result);
     if (!('groups' in summary)) return undefined;
-    const waiting = waits(summary.groups, document);
+    const waiting = waits(summary.groups, document, unfiled);
     const loop = new Set(result.kind === 'cycle' ? result.cycle : []);
     const rows = document.tickets.map((ticket) => {
       const facts = own.get(ticket.id)?.facts;

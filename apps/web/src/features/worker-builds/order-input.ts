@@ -21,6 +21,8 @@ export type OrderInput = {
   >;
   /** The rows as they are drawn. */
   document: BuildOrderDocument;
+  /** The titles of the steps that have no ticket yet, by the id they have in the comparison. They are not drawn. */
+  unfiled: Map<string, string>;
 };
 
 /* `failed` is left out: the plan says it of a closed step without a result and of an open one whose agent stopped. */
@@ -79,10 +81,15 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
   /* What OGM's own plan says of a step beside the contract; its list of dependencies is always empty. Without that word
      only a document that lists dependencies can say that a step needs nothing. */
   const said = new Map(list(field(answer, 'tickets')).map((ticket) => [text(field(ticket, 'id')), ticket]));
+  const unfiledOf = (id: string) =>
+    list(field(said.get(id), 'unfiled')).flatMap((title) =>
+      text(title) ? [[`${id} ${text(title)}`, text(title)] as const] : [],
+    );
   const saidNeeds = (id: string) => {
     const needs = field(said.get(id), 'needs');
     if (!Array.isArray(needs) || !needs.every((need) => text(need))) return undefined;
-    return [...new Set([...needs.map(text), ...(field(said.get(id), 'outside') === true ? [OUTSIDE] : [])])];
+    const outside = field(said.get(id), 'outside') === true ? [OUTSIDE] : [];
+    return [...new Set([...needs.map(text), ...unfiledOf(id).map(([key]) => key), ...outside])];
   };
   const listsNeeds = document.status === 'known' && links.some(({ kind }) => kind === 'depends_on');
   const own: OrderInput['own'] = new Map();
@@ -107,6 +114,9 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
       ...(closed !== 'unknown' && { closed: closed === 'yes' }),
     };
   });
+  const unfiled = new Map(document.tickets.flatMap(({ id }) => unfiledOf(id)));
+  /* Part of the plan and open, after everything that has a ticket. What they need themselves is not said. */
+  rows.push(...[...unfiled.keys()].map((id, at) => ({ id, rank: rows.length + at, needs: null, closed: false })));
   const pin = {
     project: gameId,
     /* A plan's version does not change with its steps, so the revision is made from everything that is compared. */
@@ -126,5 +136,6 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
     reader: { ...pin, grant, readable: rows.map(({ id }) => id) },
     own,
     document,
+    unfiled,
   };
 }
