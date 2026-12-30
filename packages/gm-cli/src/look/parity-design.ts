@@ -11,6 +11,7 @@ export { designPath };
 import type { Rect } from './score.js';
 import { showPage, type DesignOptions } from './parity-page.js';
 import { ignoredResponse, reachPage } from './parity-design-page.js';
+import { OFFLINE_FONTS } from './parity-fonts.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -165,27 +166,6 @@ export async function failedImages(): Promise<string[]> {
   }
   return errors;
 }
-
-/** The families of apps/web/design-parity/fonts/fonts.css. */
-const OFFLINE_FONTS = [
-  'fredoka',
-  'nunito',
-  'lilita one',
-  'luckiest guy',
-  'alegreya',
-  'almendra',
-  'cinzel',
-  'grenze gotisch',
-  'im fell english',
-  'medievalsharp',
-  'patrick hand',
-  'pirata one',
-  'press start 2p',
-  'spectral',
-  'uncial antiqua',
-  'unifrakturmaguntia',
-  'vt323',
-];
 
 /** Detect a requested Google font that the offline fixture does not supply but visible text actually uses. */
 export function unsupportedFonts(families: string[]): string[] {
