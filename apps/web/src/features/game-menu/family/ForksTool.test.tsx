@@ -52,6 +52,10 @@ const data: Forks = {
     },
   ],
 };
+const leftOut: NonNullable<Forks['offers'][number]['leftOut']> = {
+  changes: [{ kind: 'scene', name: 'Harbour' }, { kind: 'assets' }],
+  checked: true,
+};
 const estimate = {
   sizeClass: 'small',
   rangeUnits: [2, 4],
@@ -86,6 +90,9 @@ function setup(
     if (url.endsWith('/budget/estimate')) return Response.json(typeof quote === 'function' ? quote() : quote);
     if (url.endsWith('/take') && take) return take;
     if (url.endsWith('/decline') && decline) return decline;
+    if (url.endsWith('/branches'))
+      return Response.json({ branches: [{ id: 'b1', name: 'main', status: 'active', headRev: 3 }] });
+    if (url.endsWith('/offers')) return Response.json({ ...data.offers[0], leftOut });
     return Response.json({});
   });
   vi.stubGlobal('fetch', fetcher);
@@ -326,4 +333,22 @@ it('opens What’s new rows as the board’s accordion', async () => {
   expect(screen.getByText('Lanterns light nearby blocks.')).not.toBeVisible();
   fireEvent.click(screen.getByText('Lantern pickups'));
   expect(screen.getByText('Lanterns light nearby blocks.')).toBeVisible();
+});
+
+it('names what an offer leaves out to the owner who reviews it', async () => {
+  setup({ ...data, offers: [{ ...data.offers[0]!, leftOut }] });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByText('Not included: scene Harbour, asset choices')).toBeVisible();
+});
+
+it('tells the owner when an offer could not be checked', async () => {
+  setup({ ...data, offers: [{ ...data.offers[0]!, leftOut: { changes: [], checked: false } }] });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByText('Some changes couldn’t be checked')).toBeVisible();
+});
+
+it('names what an offer leaves out to the maker who sent it', async () => {
+  setup({ ...data, canOffer: true, forkedFrom: { id: 'g0', title: 'Castle' }, forks: [], offers: [] });
+  fireEvent.click(await screen.findByRole('button', { name: /All my changes/ }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Not included: scene Harbour, asset choices');
 });

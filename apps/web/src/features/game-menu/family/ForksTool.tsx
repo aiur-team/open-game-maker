@@ -14,6 +14,7 @@ import { ForksTree } from './ForksTree';
 import {
   authorizedPlayerForks,
   forkNodes,
+  leftOutText,
   normalizeForks,
   playerForks,
   publisherForks,
@@ -131,7 +132,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     mutationFn: (branchId: string) =>
       api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId } }),
   });
-  const [offered, setOffered] = useState<ReadonlySet<string>>(new Set());
+  const [offered, setOffered] = useState<ReadonlyMap<string, ForkOffer>>(new Map());
   const review = useMutation({
     mutationFn: (offerId: string) =>
       api<{ plan: { id: string; targetBranchId: string } }>(
@@ -247,7 +248,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
                 disabled={offer.isPending || offered.has(version.id)}
                 onClick={() =>
                   offer.mutate(version.id, {
-                    onSuccess: () => setOffered((current) => new Set([...current, version.id])),
+                    onSuccess: (made) => setOffered((current) => new Map([...current, [version.id, made]])),
                   })
                 }
               >
@@ -262,6 +263,14 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             ))}
           </div>
         ) : null}
+        {offerable.map((version) => {
+          const leftOut = leftOutText(offered.get(version.id)?.leftOut);
+          return leftOut && !selectedFork ? (
+            <p key={version.id} className="mf-note" role="status">
+              {leftOut}
+            </p>
+          ) : null;
+        })}
         {offer.isError ? (
           <p role="alert">
             {offer.error instanceof ApiError && offer.error.status === 422

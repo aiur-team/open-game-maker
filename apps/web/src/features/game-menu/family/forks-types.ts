@@ -7,6 +7,12 @@ export type ForkOffer = {
   features?: Array<{ text: string; version: string; description?: string }>;
   baseReleaseId?: string | null;
   baseVersion?: string | null;
+  /** The copy's changes this offer doesn't carry; older API deployments leave it out. */
+  leftOut?: LeftOut;
+};
+type LeftOut = {
+  changes: Array<{ kind: 'scene' | 'preset' | 'fight'; name: string } | { kind: 'assets' }>;
+  checked: boolean;
 };
 export type ForkNode = {
   id: string;
@@ -139,6 +145,19 @@ export function forkNodes(data: Forks): ForkNode[] {
     });
   }
   return forks;
+}
+
+/** "Not included: scene Harbour, asset choices", or undefined when the offer carries everything. */
+export function leftOutText(leftOut: LeftOut | undefined): string | undefined {
+  if (!leftOut) return undefined;
+  const names = leftOut.changes.map((change) =>
+    change.kind === 'assets' ? 'asset choices' : `${change.kind} ${change.name}`,
+  );
+  const lines = [
+    ...(names.length > 0 ? [`Not included: ${names.join(', ')}`] : []),
+    ...(leftOut.checked ? [] : ['Some changes couldn’t be checked']),
+  ];
+  return lines.join('. ') || undefined;
 }
 
 export const STATUS = { offered: 'Offered', merged: 'Merged', open: 'Open' } as const;

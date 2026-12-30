@@ -7,7 +7,7 @@ import { GlassButton, GlassComposerCost, GlassMenuItem, GlassOrb, GlassStatus } 
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { estimateQuote } from '../../build-chat/useEditComposerEstimate';
-import { STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
+import { leftOutText, STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
 
 export function ForkDetails({
   gameId,
@@ -65,6 +65,7 @@ export function ForkDetails({
   const live = history.find((release) => release.live)?.version;
   const mergedInto = history.find((release) => release.id === fork.mergedIntoReleaseId)?.version;
   const features = canManage && offer ? (offer.features ?? []) : fork.features;
+  const leftOut = canManage ? leftOutText(offer?.leftOut) : undefined;
   const currentEstimate = estimate.isFetching || estimate.isError ? undefined : estimate.data;
   if (deciding)
     return (
@@ -145,6 +146,7 @@ export function ForkDetails({
         ) : (
           <p className="sub">No feature summaries available.</p>
         )}
+        {leftOut ? <p className="sub">{leftOut}</p> : null}
       </section>
       <div className="fd-actions">
         <GlassButton

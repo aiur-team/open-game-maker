@@ -20,6 +20,7 @@ import { canPlayGame, publishedFork } from './fork-tree.js';
 import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
 import { findForksGame } from './forkable.js';
+import { hasAssetChoices, leftOutOf, parseLeftOut, type LeftOut } from './left-out.js';
 import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
@@ -37,6 +38,7 @@ export type ForkOffer = {
   baseVersion: string | null;
   features: Array<{ text: string; version: string }>;
   estimateSummary: string | null;
+  leftOut: LeftOut;
 };
 
 const BRANCH_NAME_MAX = 60;
@@ -162,6 +164,7 @@ function offerViews(deps: AppDeps, rows: OfferRow[], actor: Actor): ForkOffer[] 
       from: { id: source.id, title: source.title },
       creatorName: names.get(row.sourceGameId) ?? 'Player',
       status: row.status,
+      leftOut: parseLeftOut(row.leftOut),
       ...offerFacts(deps, row, source, actor, cache),
     };
   });
@@ -213,6 +216,7 @@ export async function offerChange(
   const sourceBuild = sourceBuildForOffer(deps, copy.id, sourceId);
   const baseBuild = baseId ? sourceBuildForOffer(deps, copy.id, baseId) : null;
   await requireOfferRights(deps, runtime, sourceBuild.id, original);
+  const assetChoices = await hasAssetChoices(runtime, copy);
 
   const row = deps.sqlite
     .transaction(() => {
@@ -252,7 +256,11 @@ export async function offerChange(
           ),
         )
         .get();
-      if (existing) return existing;
+      const leftOut = leftOutOf(deps.db, copy, assetChoices);
+      if (existing) {
+        deps.db.update(schema.forkOffers).set({ leftOut }).where(eq(schema.forkOffers.id, existing.id)).run();
+        return { ...existing, leftOut };
+      }
       const now = runtime.now();
       const row: OfferRow = {
         id: stableId('offer', now),
@@ -272,6 +280,7 @@ export async function offerChange(
         mergePlanId: null,
         createdAt: now.toISOString(),
         decidedAt: null,
+        leftOut,
       };
       deps.db.insert(schema.forkOffers).values(row).run();
       return row;
