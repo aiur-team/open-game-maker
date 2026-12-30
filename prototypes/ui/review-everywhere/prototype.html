@@ -1303,9 +1303,9 @@ button.past-copy,.past-copy{flex:1}
 /* AppTaskScopes.dc.html .task-dismiss, over the row as approved on December 23 */
 .task-rows>.task-dismiss{position:relative;z-index:1;flex:none;align-self:flex-end;width:44px;height:44px;margin:-68px 3px 24px;border:0;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--glass-fill);color:var(--ink);cursor:pointer}
 .task-rows>.row:has(+.task-dismiss) .opts{right:52px}
-.task-rows>.row:has(+.task-dismiss) .wl{margin-right:124px}
+.task-rows>.row:has(+.task-dismiss) .wl{max-width:none;margin-right:124px}
 .task-rows>.row:has(+.task-dismiss):has(.opts>:nth-child(2):last-child) .wl{margin-right:96px}
-.task-rows>.row:has(+.task-dismiss):has(.opts>:only-child) .wl{margin-right:44px}
+.task-rows>.row:has(+.task-dismiss):has(.opts>:only-child) .wl{margin-right:68px}
 .task-rows>.row:has(+.task-dismiss:last-child){border-bottom-left-radius:18px;border-bottom-right-radius:18px}.task-past{display:flex;flex-direction:column;gap:8px}
 /* the Task page of approved picture 08, from WorkflowProgress */
 .progress-row{display:flex;align-items:center;gap:10px;margin-top:10px}
