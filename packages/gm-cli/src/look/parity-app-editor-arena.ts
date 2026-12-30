@@ -259,15 +259,19 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
   'editor-arena': editor(async () => {}),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
-    /* The boards' first track plays. There is no sound here, so the player only says that it does. */
+    /* The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
     await page.evaluate(() => {
-      HTMLMediaElement.prototype.play = async function () {
-        Object.defineProperty(this, 'paused', { value: false });
-        this.dispatchEvent(new Event('play'));
-      };
+      const say = (type: 'play' | 'pause') =>
+        function (this: HTMLMediaElement) {
+          Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
+          this.dispatchEvent(new Event(type));
+          return Promise.resolve();
+        };
+      Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
     });
-    await page.getByRole('button', { name: 'Play Dark Whispers' }).click(timeout);
-    await page.getByRole('button', { name: 'Pause Dark Whispers' }).waitFor(timeout);
+    for (const press of ['Play', 'Pause'])
+      await page.getByRole('button', { name: `${press} Dark Whispers` }).click(timeout);
+    await page.getByRole('button', { name: 'Play Dark Whispers' }).waitFor(timeout);
   }),
   'editor-settings': editor(async (page) => {
     /* The board's Save layout has something to save. */

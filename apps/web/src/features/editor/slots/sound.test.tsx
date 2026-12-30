@@ -193,6 +193,11 @@ describe('playing', () => {
     expect(row).not.toHaveAttribute('aria-current');
     press(card('Boss floor'), 'Pause Cursed Kingdoms');
     expect(sounding()).toEqual([]);
+    /* V2CellarSound: it stays the picked one, ready to go on. */
+    expect(card('Boss floor').getByRole('button', { name: 'Play Cursed Kingdoms' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     press(card('Boss floor'), 'Play Cursed Kingdoms');
     await browse('Floors', 'Add to Floors');
     expect(sounding()).toEqual([]);
