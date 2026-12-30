@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { waiting } from './parity-app-editor-arena.js';
+import { waiting } from './parity-app-editor-game.js';
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];

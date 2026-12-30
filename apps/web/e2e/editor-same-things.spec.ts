@@ -23,6 +23,11 @@ const monsters = {
   ],
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** A controller's arrows are the app's own events. */
+const press = (page: Page, key: string) =>
+  page.evaluate((key) => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }, key);
 
 test('a placed thing goes in steps, is copied beside itself, and stays when it is locked', async ({ page }, {
   project,
@@ -61,6 +66,14 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
   expect(await spots()).toEqual([[3, 4]]);
 
   await edit(3);
+  if (isPhone) {
+    /* Copy is under what V2PlaceEdit draws, so it comes up on the way down to it. */
+    await expect(button(page, 'Copy')).not.toBeInViewport();
+    await button(page, 'Done').focus();
+    for (let row = 0; row < 2; row += 1) await press(page, 'ArrowDown');
+    await expect(button(page, 'Copy')).toBeFocused();
+    await expect(button(page, 'Copy')).toBeInViewport({ ratio: 1 });
+  }
   await button(page, 'Copy').click();
   await expect.poll(async () => (await spots()).length).toBe(2);
   const [first, copy] = await spots();
