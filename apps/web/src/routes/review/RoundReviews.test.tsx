@@ -310,3 +310,17 @@ it('builds the note, Re-review and verdicts from the UI library', () => {
   expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveClass('k');
   expect(rawControls(document.body, ['.rv .choice', '.rv .k', '.rv .orb', '.rv .input', '.rv .btn'])).toEqual([]);
 });
+
+it('tells someone who may not answer the card so, instead of asking them to try again', async () => {
+  send.mockRejectedValue(Object.assign(new Error('forbidden'), { status: 403 }));
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('You don’t have permission to answer this review.');
+});

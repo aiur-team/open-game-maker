@@ -7,6 +7,9 @@
  * With OGM_SAMPLE_HOST=localhost (and the preview opened at http://localhost:23290), passkeys work too: browsers refuse
  * an IP address as a passkey's relying party, and localhost counts as a secure page without HTTPS.
  *
+ * Send on the Review screen reaches a stand-in for the Aiur link (sample-aiur.ts): OGM_SAMPLE_SEND=accept (default),
+ * refuse (another answer wins) or offline (the link is down).
+ *
  * It writes one Playwright storage state per account type to the folder: admin.json, maker.json, player.json. Nothing
  * leaves the machine: mail stays in the database, GitHub and the agents are answered by sample-data.ts.
  */
@@ -16,7 +19,8 @@ import process, { argv, env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { startBrowserSystem } from './browser-system-harness.js';
-import { fillSampleData, people } from './sample-data.js';
+import { linkSampleQuestions, type SampleSend } from './sample-aiur.js';
+import { fillSampleData, people, sampleQuestions } from './sample-data.js';
 
 const host = env.OGM_SAMPLE_HOST ?? '127.0.0.1';
 const appOrigin = `http://${host}:${env.OGM_WEB_E2E_PORT ?? '23290'}`;
@@ -34,6 +38,7 @@ const game = await fillSampleData(system, {
     env.OGM_TEST_TEMPLATE_DIST ?? fileURLToPath(new URL('../../../templates/game-2d/starter/dist', import.meta.url)),
   directory: cards,
 });
+linkSampleQuestions(system.deps, sampleQuestions, (env.OGM_SAMPLE_SEND ?? 'accept') as SampleSend);
 
 /** Signs in with the emailed link, as a person does, and keeps the session for a browser. */
 async function signIn(role: keyof typeof people) {

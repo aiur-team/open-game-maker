@@ -111,13 +111,6 @@
   "apps/web/src/routes/admin/GlassUsers.tsx": {
     "own-modal-sheet": 1
   },
-  "apps/web/src/routes/admin/admin-mobile.css": {
-    "box-shadow": 1
-  },
-  "apps/web/src/routes/admin/admin.css": {
-    "backdrop-filter": 3,
-    "box-shadow": 2
-  },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
     "own-chip-tag": 1
   },

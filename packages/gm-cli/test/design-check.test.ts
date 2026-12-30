@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { differences, exceptionsIn, quotes, screenFailures, summary } from '../../../scripts/design/gate.mjs';
 import { behind } from '../../../scripts/design/live.mjs';
-import { allPages, designLines, lineProblem } from '../../../scripts/design/pages.mjs';
+import { allPages, designLines, lineOf, lineProblem } from '../../../scripts/design/pages.mjs';
 import { greyBox, maybePackPicture, sha256 } from '../../../scripts/design/public-copy.mjs';
 import { outdated, review } from '../../../scripts/design/ticket.mjs';
 
@@ -38,6 +38,12 @@ test('a line passes only when it names the page, its sizes and the present versi
 });
 
 const ticket = (title: string, body = '', number = 0) => ({ number, title, body, labels: ['role:ui'] });
+
+test('the line the check asks for passes for every page, however tall its sheet is', () => {
+  const pages = allPages(fileURLToPath(new URL('../../..', import.meta.url))).filter((page) => page.sizes.length);
+  const wrong = pages.filter((page) => lineProblem(designLines(lineOf(page))[0], pages));
+  expect(wrong.map(lineOf)).toEqual([]);
+});
 
 test('a screen ticket is filled in when its page is certain and refused when it is not', () => {
   expect(review(ticket('Port it', 'Text.', 12), pages).body).toBe(`Text.\n\n${line}\n`);
