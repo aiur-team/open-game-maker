@@ -113,12 +113,8 @@ export function useDecisionVoice({
       const speech = speakingClock((speaking) => callbacks.current.onSpeaking(speaking));
       created.on('agent_audio', (frame) => speech.heard(frame.format, frame.data_b64));
       created.on('interrupted', () => speech.stop());
-      created.on('agent_text', (frame) => {
-        if (frame.final) callbacks.current.onHeard();
-      });
-      created.on('transcript', (frame) => {
-        if (frame.kind === 'final') callbacks.current.onHeard();
-      });
+      created.on('agent_text', (frame) => frame.final && callbacks.current.onHeard());
+      created.on('transcript', (frame) => frame.kind === 'final' && callbacks.current.onHeard());
       created.on('error', (frame) => {
         setNotice(frame.message);
         voiceFailed(codedError('provider_error', frame.message), target.kind);
@@ -129,10 +125,7 @@ export function useDecisionVoice({
       });
       setNotice('Voice chat uses ElevenLabs conversational-AI credits.');
       await created.startFromGesture();
-      if (!mounted.current) {
-        created.end();
-        return;
-      }
+      if (!mounted.current) return created.end();
       if (clientRef.current !== created) return;
       setClient(created);
       callbacks.current.onLive(true);

@@ -18,7 +18,7 @@ import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { keptCommands } from './kept.js';
 import { localCommandJobs } from './local.js';
 import { reviewableCommands, missingMediaReviewCommands } from './reviewable.js';
-import { voiceRefusedRecently } from '../voice/refusals.js';
+import { voiceConfigured, waitsForVoice } from './voice-wait.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -259,22 +259,6 @@ export async function findGameCommand(
 
 // One: a question waiting for a voice talk is always counted somewhere visible (#4919).
 export const DEFAULT_VOICE_QUESTIONS_AT = 1;
-
-// Product questions are asked in a voice session only when voice is configured; without it they are listed one by one
-// like any decision, so they always have a way to be answered.
-function voiceConfigured(deps: AppDeps): boolean {
-  return Boolean(deps.config.voiceTokenSecret && deps.config.voiceWsUrl);
-}
-
-// How long a product question waits for a voice talk before it shows as a card anyway (#4919).
-const VOICE_WAIT_MS = { blocking: 30 * 60_000, other: 4 * 3_600_000 };
-
-// A product question (#612) waits in its game's queue for a voice talk only while one can happen: voice is set up, the
-// last call did not fail on the provider's side, and it has not waited too long.
-export function waitsForVoice(deps: AppDeps, command: GameCommand, now = Date.now()): boolean {
-  if (command.text_only !== true || !voiceConfigured(deps) || voiceRefusedRecently(deps, now)) return false;
-  return now - Date.parse(command.opened_at) < VOICE_WAIT_MS[command.blocking ? 'blocking' : 'other'];
-}
 
 // The decisions shown one by one: everything but the product questions that wait for a voice talk.
 export function shownOneByOne<T extends GameCommand>(deps: AppDeps, commands: T[]): T[] {

@@ -33,7 +33,7 @@ import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '.
 import { latestTaskRound } from '../review-rounds/task-links.js';
 import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
-import { requireCommandOwner, requireReviewOwner } from './owner.js';
+import { requireAnswerer, requireCommandOwner } from './owner.js';
 import {
   dismissInbox,
   gameInboxSource,
@@ -175,14 +175,7 @@ export default new Hono<ApiBindings>()
   // validates the option and the version, so an answer from here lands exactly as one from the aiur dashboard would.
   .post('/games/:gameId/commands/:decisionId/answer', async (c) => {
     const decisionId = c.req.param('decisionId');
-    // A question the app keeps itself takes #4914's rule: the game's owner, an administrator, or an agent of either.
-    // Aiur's keep the instance owner until #4915 moves them too.
-    if (isAppDecision(decisionId)) {
-      const game = requireReviewOwner(c);
-      return answerAppOwned(c, game, decisionId, await parseBody(c, AnswerCommandBody));
-    }
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireAnswerer(c, decisionId);
     const deps = c.get('deps');
     const body = await parseBody(c, AnswerCommandBody);
     const kept = await answerKept(c, game, decisionId, body);
