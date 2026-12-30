@@ -369,10 +369,9 @@ export const command: GmCommand = {
     }
     if (existsSync(join(game, 'gm.manifest.json'))) {
       descriptionErrors = checkDescription(game);
-      if (!ctx.json) descriptionErrors.forEach(ctx.err);
       loadingErrors = await checkLoading(game);
       imageErrors = await checkImageSlots(game);
-      if (!ctx.json) [...loadingErrors, ...imageErrors].forEach(ctx.err);
+      if (!ctx.json) [...descriptionErrors, ...loadingErrors, ...imageErrors].forEach(ctx.err);
       const lookOut: string[] = [];
       lookCode = await lookCommand.run(
         { ...ctx, cwd: checkDir, json: true, fields: null, out: (line) => lookOut.push(line) },
