@@ -4171,15 +4171,15 @@
       "parts": {
         "back": {
           "design": ".top [aria-label='Back']",
-          "live": ".new-asset-head [aria-label='Back']"
+          "live": ".new-game-head [aria-label='Back']"
         },
         "progress": {
           "design": ".top .dots",
-          "live": ".new-asset-head .new-dots"
+          "live": ".new-game-head .new-dots"
         },
         "next": {
           "design": ".top [aria-label='Next']",
-          "live": ".new-asset-head button:last-child"
+          "live": ".new-head-next button"
         },
         "path": {
           "design": ".ab-crumbs",
