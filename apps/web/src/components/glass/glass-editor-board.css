@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-height.css';
 @import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from

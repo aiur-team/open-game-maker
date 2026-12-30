@@ -73,9 +73,13 @@ describe('the navs', () => {
     expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
   });
 
-  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', () => {
+  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', async () => {
     renderEditor({ slots: { assets: () => <p>Cards</p> } });
     const drawer = () => screen.getByRole('region', { name: 'Catalogue' });
+    /* A panel of 300px, 200px of them its list. */
+    const sizes = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, 390, this.matches('.scr') ? 200 : 300);
+    });
     const swipe = (from: Element, ...[x, y]: number[]) => {
       fireEvent.pointerDown(from, { clientX: 100, clientY: 600 });
       fireEvent.pointerUp(from, { clientX: 100 + x!, clientY: 600 + y! });
@@ -84,10 +88,17 @@ describe('the navs', () => {
     swipe(drawer().querySelector('.grab')!, 0, 30);
     swipe(chips().getByRole('button', { name: 'Environment' }), -120, 60);
     expect(screen.getByText('Cards')).toBeVisible();
+    expect(drawer().style.getPropertyValue('--panel-height')).toBe('270px');
+    swipe(drawer().querySelector('.grab')!, 0, -90);
+    expect(drawer().style.getPropertyValue('--panel-height')).toBe('390px');
     swipe(drawer().querySelector('.grab')!, 0, 90);
     expect(screen.queryByText('Cards')).toBeNull();
     swipe(chips().getByRole('button', { name: 'Environment' }), 0, -90);
     expect(screen.getByText('Cards')).toBeVisible();
+    expect(drawer()).not.toHaveAttribute('data-height');
+    sizes.mockRestore();
+    /* The click that ends a drag is over by then. */
+    await new Promise((done) => setTimeout(done));
   });
 
   it('opens a folded category nav from its one tile', () => {
