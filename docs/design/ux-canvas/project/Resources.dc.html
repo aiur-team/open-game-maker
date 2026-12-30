@@ -5,15 +5,19 @@
 <title>Resources</title>
 <script src="./support.js"></script>
 <script src="./proto.js"></script>
+<script src="./placeholder.js"></script>
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="resources.css">
 <link rel="stylesheet" href="workcard.css">
+<link rel="stylesheet" href="placeholder.css">
 </head>
 <body>
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* no grey sheen on any card (creator 2026-12-18, approved 2026-12-20, #3385) */
+.g{--card-gloss:linear-gradient(transparent,transparent)}</style>
 </helmet>
 <div class="g {{rootCls}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -44,7 +48,7 @@
 <div class="rs-tot"><span class="cap">This game, this period</span><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{edGame.minTxt}}</span><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{edGame.gasTxt}}</span></div>
 <div class="sec"><div class="cap">Working now <span class="cnt">{{edGame.activeN}}</span></div>
 <sc-for list="{{edGame.active}}" as="t" hint-placeholder-count="3">
-<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
 </sc-for>
 </div>
 </div>
@@ -52,7 +56,7 @@
 <button class="rs-more" aria-expanded="{{prevOpen}}" onClick="{{togglePrev}}"><span class="grow">Previous work</span><span class="cnt">{{edGame.prevN}}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
 <sc-if value="{{prevOpen}}" hint-placeholder-val="{{ false }}">
 <sc-for list="{{edGame.prev}}" as="t" hint-placeholder-count="4">
-<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
 </sc-for>
 </sc-if>
 </div>
@@ -76,13 +80,13 @@
 <div class="sec"><div class="cap">Working now <span class="cnt">{{selGame.activeN}}</span></div>
 <sc-if value="{{selGame.noActive}}" hint-placeholder-val="{{ false }}"><div class="sub" style="padding:2px 6px">No agents working</div></sc-if>
 <sc-for list="{{selGame.active}}" as="t" hint-placeholder-count="2">
-<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
 </sc-for>
 </div>
 <button class="rs-more" aria-expanded="{{prevOpen}}" onClick="{{togglePrev}}"><span class="grow">Previous work</span><span class="cnt">{{selGame.prevN}}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
 <sc-if value="{{prevOpen}}" hint-placeholder-val="{{ false }}">
 <sc-for list="{{selGame.prev}}" as="t" hint-placeholder-count="3">
-<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" style="{{t.phStyle}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
 </sc-for>
 </sc-if>
 </div>
@@ -170,11 +174,14 @@ class Component extends DCLogic {
     var self = this;
     var pct = function (v) { return v ? (Math.round(v * 10) / 10) + '%' : '—'; };
     var B = '/_blob/';
-    /* no still: a gradient from the work card palette (workcard.css .wk-ph g0..g11), fixed per task */
-    var gi = function (id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997; return h % 12; };
+    /* no still: a gradient fixed per task (placeholder.js); each list keeps its neighbours apart */
+    var look = function (list) {
+      var looks = window.placeholderLooks(list.map(function (t) { return t.hasPh ? t.name : null; }));
+      return list.map(function (t, i) { return Object.assign({}, t, { phStyle: looks[i] }); });
+    };
     var task = function (name, sub, min, gas, img) {
       return { name: name, sub: sub, minTxt: pct(min), gasTxt: pct(gas), gasCls: gas ? '' : 'none', hasMin: true,
-        img: img ? B + img : '', hasImg: !!img, hasPh: !img, phCls: 'wk-img wk-ph g' + gi(name), wkCls: 'pic' };
+        img: img ? B + img : '', hasImg: !!img, hasPh: !img, phCls: 'wk-img wk-ph ph', wkCls: 'pic' };
     };
     var raw = [
       { id: 'cellar', name: 'Goblin Cellar', img: '33655e496ef4fd332a1df4deee09c1b8', min: 17.7, gas: 22,
@@ -194,7 +201,7 @@ class Component extends DCLogic {
       return { id: g.id, name: g.name, img: B + g.img, minTxt: pct(g.min), gasTxt: pct(g.gas),
         sub: g.active.length + ' working · ' + g.prev.length + ' shipped',
         shareStyle: 'width:' + Math.round(g.min / 38 * 100) + '%',
-        active: g.active, prev: g.prev, activeN: g.active.length, noActive: !g.active.length, prevN: g.prev.length,
+        active: look(g.active), prev: look(g.prev), activeN: g.active.length, noActive: !g.active.length, prevN: g.prev.length,
         onCls: '', pick: function () { self.setState({ game: g.id, prevOpen: false }); } };
     });
     var gameId = st.game || (desk ? 'cellar' : null);
