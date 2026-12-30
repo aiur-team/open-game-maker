@@ -39,14 +39,14 @@ it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isom
 it('says that our own assets are in a category without counting them as a pack', () => {
   const browser = catalogBrowserAggregate({ path: ['visual', 'pixel'], mode: 'categories' });
   for (const pack of ['smallscaleint-2d-hd-undead-pack-1', 'smallscaleint-2d-desert-fantasy-tileset'])
-    browser.add(model(pack, { kind: 'sprite' }), 1);
+    browser.add(model(pack, { kind: 'sprite' }), 1, []);
   expect(browser.result().categories).toMatchObject([{ id: 'smallscaleint', packs: 2 }]);
   expect(browser.result().categories[0]).not.toHaveProperty('ours');
   const own = model('smallscaleint-generated', { kind: 'sprite' });
   browser.add(
     own,
     1,
-    [own],
+    [],
     [
       { id: 'visual', label: 'Visual' },
       { id: 'pixel', label: 'Pixel art' },
