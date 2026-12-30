@@ -64,7 +64,9 @@
   padding-left: 0;
 }
 .new-game-screen .new-canvas-head > h1 {
+  justify-self: center;
   max-width: 100%;
+  letter-spacing: 0.005em;
   transform: translateX(calc((var(--new-right-inset) - var(--new-left-inset)) / 2));
 }
 .new-game-screen .new-canvas-head > .new-dots {
@@ -136,6 +138,7 @@
   }
   .new-game-screen[data-step='sound'] .new-game-head > h1 {
     font-size: calc(22px * var(--ogm-text-scale, 1));
+    justify-self: start;
     line-height: 1;
     transform: none;
   }

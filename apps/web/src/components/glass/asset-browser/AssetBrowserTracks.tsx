@@ -128,7 +128,7 @@ export function AssetBrowserTracks({
 
 const albumGap = 14;
 /** `grid-auto-rows` of the wide album grid. */
-const albumRow = 4;
+const albumRow = 2;
 
 /** Albums hold from one track to dozens. Each takes the rows its height needs, so the next one starts right under it. */
 function fitAlbum(album: HTMLElement | null) {

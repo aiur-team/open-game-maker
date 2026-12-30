@@ -137,6 +137,7 @@ export function GlassAssetBrowser({
             {sort?.onChange && (
               <GlassSegmented
                 label="Sort sound"
+                variant="catalogue"
                 value={sort.value}
                 options={sortOptions}
                 onValueChange={(value) => {

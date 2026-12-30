@@ -125,11 +125,19 @@ const SOUNDS = [
     folder('calm', 'Calm', 3, 1),
   ],
 ];
-const browse = ({ path }: { path: string[] }) => {
+const browse = ({ path, packs }: { path: string[]; packs?: string[] }) => {
   // The board has no effects among its looks.
   if (path[0] === 'vfx') return level(path, [], {});
   if (path[0] !== 'audio') return level(path, PACKS, Object.fromEntries(PACKS.map(({ id, count }) => [id, count])));
   const albums = Object.fromEntries(songs.map((song) => [song.pack.id, 3]));
+  // The pack filter asks for the pictures of one pack.
+  if (packs)
+    return level(
+      path,
+      [],
+      albums,
+      songs.filter((song) => packs.includes(song.pack.id)),
+    );
   return SOUNDS[path.length - 1] ? level(path, SOUNDS[path.length - 1]!, albums) : level(path, [], albums, songs);
 };
 
