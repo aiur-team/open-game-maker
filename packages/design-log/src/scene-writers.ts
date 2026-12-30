@@ -29,22 +29,22 @@ export function isLocked(value: unknown): boolean {
 }
 
 /**
- * Whether a creator's `value` for a unit undoes what another creator, or another tab, saved there after `seen`. Each
+ * Whether a creator's `value` for a unit undoes what another creator, or another tab, saved there after `replaces`. Each
  * one that does becomes a conflict.
  */
 export function undoesCreatorIn(scene: {
   log: readonly SceneRevision[];
   /** The newest revision the writer knows they replace; undefined lets everything through. */
-  seen: number | undefined;
+  replaces?: number;
   baseRev: number;
   base: Units;
   current: Units;
   conflicts: SceneConflict[];
 }): (unit: string, value: unknown) => boolean {
-  const { log, seen, baseRev, base, current, conflicts } = scene;
+  const { log, replaces, baseRev, base, current, conflicts } = scene;
   const later = new Map<string, SceneRevision>();
-  for (const revision of seen === undefined ? [] : log) {
-    if (revision.rev <= Math.max(seen!, baseRev) || isAgent(revision.author)) continue;
+  for (const revision of replaces === undefined ? [] : log) {
+    if (revision.rev <= Math.max(replaces!, baseRev) || isAgent(revision.author)) continue;
     for (const { unit } of revision.changes) later.set(unit, revision);
   }
   return (unit, value) => {

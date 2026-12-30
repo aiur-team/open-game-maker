@@ -31,7 +31,8 @@ it('commits what the editor saved to the game’s folder, once, and takes away w
 
 it('keeps the files of an imported game with the others we add to it', async () => {
   const { own, run } = changeFixture();
-  own.commit({ 'gm.manifest.json': null, 'ogm/gm.manifest.json': '{}\n' });
+  const lock = JSON.stringify({ version: 1, family: 'isometric-2d', pov: 'iso', assets: [] });
+  own.commit({ 'gm.manifest.json': null, 'ogm/gm.manifest.json': '{}\n', 'ogm/assets.lock.json': lock });
   const saved = await run(op('g_harbour', cave));
   expect(saved).toMatchObject({ ok: true, sha: own.branch('main') });
   expect(own.text('main', 'ogm/scenes/cave.scene.json')).toBe(head(2));

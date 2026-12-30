@@ -159,14 +159,7 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
 
   const next: Units = new Map(current);
   const conflicts: SceneConflict[] = [];
-  const undoesCreator = undoesCreatorIn({
-    log,
-    seen: input.replaces,
-    baseRev: input.baseRev,
-    base,
-    current,
-    conflicts,
-  });
+  const undoesCreator = undoesCreatorIn({ ...input, base, current, conflicts });
   for (const unit of new Set([...base.keys(), ...mine.keys()])) {
     const value = mine.get(unit);
     const edited = !same(unlocked(base.get(unit)), unlocked(value));
