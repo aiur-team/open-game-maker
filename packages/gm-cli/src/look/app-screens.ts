@@ -16,8 +16,12 @@ export type AppScreen = {
   viewports?: string[];
   fonts: string[];
   parts?: Record<string, { design: string; live: string }>;
-  /** Which page to compare of a board that draws several side by side: its selector. */
+  /** Which page to compare: its name in a `design.json`, or its selector on a board that draws several side by side. */
   page?: string;
+  /** The part to compare, when the design is approved for that part alone. Without it the whole frame counts. */
+  only?: string;
+  /** The box that the parts are measured from, when the app shows it at another place on its page. */
+  from?: { design: string; live: string };
   /** The pictures Kevin approved, when his last yes was to a build and not to a board; `{size}` is the viewport. */
   picture?: string;
 };
@@ -67,6 +71,9 @@ function validateScreens(screens: Inventory): Record<string, AppScreen> {
       !entry.resources.every(workspacePath) ||
       (entry.picture !== undefined && (!workspacePath(entry.picture) || !entry.picture.includes('{size}'))) ||
       (entry.page !== undefined && (typeof entry.page !== 'string' || !entry.page)) ||
+      (entry.only !== undefined && !Object.hasOwn(entry.parts ?? {}, entry.only)) ||
+      (entry.from !== undefined &&
+        (!entry.only || typeof entry.from?.design !== 'string' || typeof entry.from.live !== 'string')) ||
       (entry.pendingDesignUpdate !== undefined &&
         (typeof entry.pendingDesignUpdate !== 'string' || !entry.pendingDesignUpdate.trim())) ||
       !Array.isArray(entry.fonts) ||

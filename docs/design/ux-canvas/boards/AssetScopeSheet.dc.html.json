@@ -1,0 +1,17 @@
+{
+  "id": "AssetScopeSheet.dc.html",
+  "order": [
+    "201216",
+    "6268958394861206774880200120272330158816940928915500396"
+  ],
+  "board": {
+    "x": 0,
+    "y": 7460,
+    "w": 390,
+    "h": 844,
+    "title": "Allowlist, scope",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}
