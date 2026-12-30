@@ -54,3 +54,9 @@
     grid-template-columns: 1fr;
   }
 }
+/* Sideways the question and both of its pictures fit between the chat's head and its message box. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .build-chat-row.command .ogm-choice-media {
+    aspect-ratio: 3 / 2;
+  }
+}
