@@ -1,3 +1,5 @@
+@import '../../glass-board-tokens.css';
+
 /*
  * The UX canvas's plain controls, for screens ported from a canvas board (Kevin 12-17: copy the board exactly). Values
  * are the canvas's own (docs/design/ux-canvas/project/glass.css `.btn`, `.btn.warn`, `.btn.ghost`, `.orb`), read from
@@ -136,7 +138,7 @@
   --ogm-component-slider-height: 24px;
   --ogm-component-slider-track-height: 6px;
   --ogm-component-slider-shadow: none;
-  --ogm-component-slider-track: var(--ogm-component-slider-track-canvas);
+  --ogm-component-slider-track: var(--ogm-canvas-slider-track);
   margin-inline: -12px;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
