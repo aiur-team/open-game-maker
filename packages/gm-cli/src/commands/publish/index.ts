@@ -187,9 +187,11 @@ export const command: GmCommand = {
     if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
     const home = ctx.home ?? homedir();
     const env = hostEnv(ctx, home);
-    const outside = await publishFromOutside(ctx, slug, flags, env.OGM_INTERNAL_TOKEN);
-    if (typeof outside === 'number') return outside;
-    const { token } = outside;
+    for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
+      if (env[name] < 1)
+        throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
+    const token = await publishFromOutside(ctx, slug, flags, env.OGM_INTERNAL_TOKEN);
+    if (typeof token === 'number') return token;
     let api = typeof flags.api === 'string' ? flags.api : '';
     if (!api) {
       if (!env.OGM_API_PORT) throw new UsageError('no API port', 'set OGM_API_PORT in api.env or pass --api <url>');

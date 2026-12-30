@@ -53,9 +53,9 @@ export async function publishFromOutside(
   slug: string,
   flags: Record<string, unknown>,
   token: string | undefined,
-): Promise<number | { token: string }> {
+): Promise<number | string> {
   const { build, checkout } = flags as { build?: string; checkout?: string };
-  if (build === undefined && token) return { token };
+  if (build === undefined && token) return token;
   if (build === undefined && !readCredential(ctx))
     throw new UsageError(
       'not signed in, and no internal token of a studio',
