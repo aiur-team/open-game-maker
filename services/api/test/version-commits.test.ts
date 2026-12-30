@@ -110,7 +110,7 @@ it('keeps saving a version that somebody pushed to, and says so to the maker and
   const { app } = await makeApp(deps);
   const listed = async () => {
     const response = await app.request(`/api/v1/games/${ids.game}/branches`, { headers: asUser(ids.user) });
-    const { branches } = (await response.json()) as { branches: { id: string; changedOutside?: true }[] };
+    const { branches } = (await response.json()) as { branches: { id: string; changedOutside?: string }[] };
     return branches.filter(({ changedOutside }) => changedOutside).map(({ id }) => id);
   };
   expect(await listed()).toEqual([version.id]);
