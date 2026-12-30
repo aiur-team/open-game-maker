@@ -25,6 +25,11 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
 const taskJob = (issue: number) => `j_00000000-0000-4000-8000-0000000000${issue}`;
+/** The questions the Review screen lists, by job and chat row. */
+export const sampleQuestions = [
+  { jobId: taskJob(42), rowId: 'm_door' },
+  { jobId: taskJob(43), rowId: 'm_bats' },
+];
 const picture = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 
 type Task = {
@@ -193,6 +198,26 @@ async function openReviews({ blobStore, db, sqlite }: Deps, gameId: string) {
       ...{ command_id: 'door', decision_id: 'dec_door', version: 1, status: 'open', choice_kind: 'media' },
       ...{ topic: 'Waterfall door', question: 'Where does the second door go?', recommend: 'behind' },
       options: looks.map(({ id, label }) => ({ id, label, media_id: `m_door-${id}` })),
+    },
+  });
+  /* A second numbered review, so arrows can walk from /review/1 to /review/2. */
+  for (const [id, media] of [
+    ['near', wide],
+    ['far', tall],
+  ] as const)
+    insertChatRow(sqlite, {
+      ...{ ...line, jobId: taskJob(43), id: `m_bats-${id}`, kind: 'image' },
+      media: { hash: media.hash, width: 844, height: 390 },
+    });
+  insertChatRow(sqlite, {
+    ...{ ...line, jobId: taskJob(43), id: 'm_bats', kind: 'command' },
+    command: {
+      ...{ command_id: 'bats', decision_id: 'dec_bats', version: 1, status: 'open', choice_kind: 'media' },
+      ...{ topic: 'Bat wake-up', question: 'How far away do bats hear you run?', recommend: 'near' },
+      options: [
+        { id: 'near', label: 'Two tiles', media_id: 'm_bats-near' },
+        { id: 'far', label: 'Five tiles', media_id: 'm_bats-far' },
+      ],
     },
   });
   db.insert(schema.reviewRounds)
