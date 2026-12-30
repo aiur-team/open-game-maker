@@ -176,7 +176,6 @@ export function AdminImport() {
         </GlassButton>
         <GlassButton
           block
-          className="admin-import-another"
           tone="ghost"
           rim="tone"
           onClick={() => {

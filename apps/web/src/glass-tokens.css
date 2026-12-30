@@ -137,7 +137,6 @@
     transparent 6px 12px
   );
   --ogm-component-progress-track: rgba(15, 14, 22, 0.6);
-  --ogm-component-cost-bar-stopped: #8d8799;
   --ogm-component-scrim-fill: rgba(15, 14, 22, 0.5);
   --ogm-component-scrim-blur: blur(5px);
   --ogm-component-disabled-opacity: 0.45;

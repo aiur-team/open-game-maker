@@ -962,15 +962,6 @@ textarea.ogm-glass-input {
 .ogm-menu-list > .ogm-glass-menu-item:focus-visible {
   outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }
-/* The glowing dot of an unopened row (AdminMail.dc.html `.nd`). */
-.ogm-unread-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ogm-role-working);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ogm-role-working) 60%, transparent);
-}
 .ogm-progress-minerals > span {
   background: var(--ogm-component-minerals-gradient);
 }
@@ -1475,17 +1466,6 @@ div.ogm-choice-picture {
   border-right: 2px solid var(--ogm-ink-ink-2);
   border-bottom: 2px solid var(--ogm-ink-ink-2);
   transform: translateY(-70%) rotate(45deg);
-}
-/* The owner row's own arrow (AdminImport.dc.html `.ownr`). */
-.ogm-glass-select.ogm-select-with-avatar::before {
-  content: none;
-}
-.ogm-glass-select-arrow {
-  position: absolute;
-  top: calc(50% - 9px);
-  inset-inline-end: 12px;
-  pointer-events: none;
-  color: var(--ogm-ink-muted);
 }
 .ogm-glass-checkbox {
   display: inline-flex;

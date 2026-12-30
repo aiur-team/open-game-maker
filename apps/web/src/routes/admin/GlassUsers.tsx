@@ -6,7 +6,7 @@ import { GlassButton, GlassInput, GlassOrb, GlassPane, GlassProgress, GlassSheet
 import { GlassSegmented } from '../../components/glass/GlassForms';
 import { GlassUserList, GlassUserRow, userInitial } from '../../components/glass/GlassUserList';
 import { AdminSections } from './AdminSections';
-import { MailIcon, PlusIcon, sentText, useLandscapeUsers, UserSheetHost } from './glass-users-parts';
+import { keepKeysInSheet, MailIcon, PlusIcon, sentText, useLandscapeUsers, UserSheetHost } from './glass-users-parts';
 import type { AdminAllowedUser, AdminBudget, AllowListRole } from './types';
 import '../games/game-access.css';
 import './glass-users.css';
@@ -332,32 +332,7 @@ export function GlassUsers({
             aria-modal="true"
             aria-label={name(selected)}
             tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                closeUser();
-              }
-              if (event.key !== 'Tab') return;
-              const buttons = Array.from(
-                event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-              );
-              if (!buttons.length) {
-                event.preventDefault();
-                return;
-              }
-              if (event.target === event.currentTarget) {
-                event.preventDefault();
-                (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
-                return;
-              }
-              if (event.shiftKey && document.activeElement === buttons[0]) {
-                event.preventDefault();
-                buttons.at(-1)?.focus();
-              } else if (!event.shiftKey && document.activeElement === buttons.at(-1)) {
-                event.preventDefault();
-                buttons[0]?.focus();
-              }
-            }}
+            onKeyDown={(event) => keepKeysInSheet(event, closeUser)}
           >
             <span className="game-access-avatar glass-users-large" aria-hidden="true">
               {userInitial(name(selected))}

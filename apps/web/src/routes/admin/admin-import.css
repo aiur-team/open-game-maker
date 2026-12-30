@@ -29,7 +29,7 @@
 }
 
 /* The board's link pill: full ink. */
-.ogm-glass-button.admin-import-another {
+.admin-import-result ~ .ogm-glass-button.ogm-tone-ghost {
   color: var(--ogm-ink-ink);
 }
 

@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { AdminAllowedUser } from './types';
@@ -71,3 +71,29 @@ export function UserSheetHost({ landscape, children }: { landscape: boolean; chi
 
 /** The boards' sideways layout, with the invite form beside the list. */
 export const useLandscapeUsers = () => useSyncExternalStore(subscribeLandscape, landscapeSnapshot, () => false);
+
+/** Escape closes the sheet; Tab goes round its buttons. */
+export function keepKeysInSheet(event: KeyboardEvent<HTMLElement>, close: () => void) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    close();
+  }
+  if (event.key !== 'Tab') return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+  if (!buttons.length) {
+    event.preventDefault();
+    return;
+  }
+  if (event.target === event.currentTarget) {
+    event.preventDefault();
+    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+    return;
+  }
+  if (event.shiftKey && document.activeElement === buttons[0]) {
+    event.preventDefault();
+    buttons.at(-1)?.focus();
+  } else if (!event.shiftKey && document.activeElement === buttons.at(-1)) {
+    event.preventDefault();
+    buttons[0]?.focus();
+  }
+}

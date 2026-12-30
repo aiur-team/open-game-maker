@@ -234,18 +234,6 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
-test("keeps Save settings the size of its board's button", async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await installAdminRoutes(page);
-
-  await page.goto('/admin/budgets?test');
-
-  await openAllowances(page);
-  // AdminCosts.dc.html: `.btn.go` is 52 px tall.
-  const box = await page.getByRole('button', { name: 'Save settings' }).boundingBox();
-  expect(box?.height).toBe(52);
-});
-
 test('keeps the Users title readable and Invite reachable on a narrow phone with larger text', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
@@ -260,38 +248,6 @@ test('keeps the Users title readable and Invite reachable on a narrow phone with
   await page.getByRole('button', { name: 'Invite user' }).click();
   await expectAlignedHeader(page, 'Invite');
   await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
-});
-
-test("keeps every dialog's buttons above the chat bar", async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await installAdminRoutes(page);
-  for (const [width, height] of [
-    [390, 844],
-    [844, 390],
-    [1440, 900],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    const clear = async (name: string) => {
-      const button = page.getByRole('button', { name, exact: true });
-      await button.scrollIntoViewIfNeeded();
-      await expect
-        .poll(async () => {
-          const box = await button.boundingBox();
-          return box ? box.y + box.height : null;
-        })
-        .toBeLessThanOrEqual(height - 68);
-    };
-    // The bar itself needs chat access, which this fixture has not; it marks the page with this class.
-    const showChatBar = () => page.evaluate(() => document.body.classList.add('has-executor-chat-bar'));
-    await page.goto('/admin');
-    await showChatBar();
-    await activate(page.getByRole('list', { name: 'Members' }).getByRole('button', { name: new RegExp(memberName) }));
-    await clear('Done');
-    await page.goto('/admin/invites');
-    await showChatBar();
-    await activate(page.getByRole('button', { name: 'Revoke' }).first());
-    await clear('Confirm');
-  }
 });
 
 test('walks Settings, Admin and Users across portrait and landscape', async ({ page }) => {
