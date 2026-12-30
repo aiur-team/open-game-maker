@@ -47,6 +47,7 @@ const studioLoops = [
   // Started once the routes' setup has registered the mail sender and the notification runtime.
   'api/reports/qa-outbox',
   'api/app/studio-workers', // resource-threshold mail
+  'api/costs/schedule', // provider bills
   'api/review-rounds/ready-notifications', // reviews ready
   'api/review-rounds/ready-notifications', // first playable builds
   'api/app/studio-workers', // energy reminders

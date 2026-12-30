@@ -1,0 +1,41 @@
+import type { EnvName } from './names.js';
+
+/** Read-only billing keys for Admin > Resources (#3721). All optional: without one, that provider has no reading. */
+export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
+  {
+    name: 'OGM_COSTS_CLOUDFLARE_TOKEN',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'optional Cloudflare API token with Billing Read only, for the account in OGM_ASSET_CDN_R2_ACCOUNT_ID',
+  },
+  {
+    name: 'OGM_COSTS_RAILWAY_TOKEN',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'optional Railway workspace token for the bill (Railway has no read-only token; a project token cannot read it)',
+  },
+  {
+    name: 'OGM_COSTS_RAILWAY_WORKSPACE_ID',
+    unit: 'api',
+    kind: 'string',
+    doc: 'id of the Railway workspace whose bill is read',
+  },
+  {
+    name: 'OGM_COSTS_GITHUB_TOKEN',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'optional GitHub token for the Actions bill: organization Administration read, or Plan read for a user account',
+  },
+  {
+    name: 'OGM_COSTS_GITHUB_ACCOUNT',
+    unit: 'api',
+    kind: 'string',
+    doc: 'whose Actions bill is read: orgs/<organization> or users/<user>',
+  },
+  {
+    name: 'OGM_ASSET_CDN_REPORT',
+    unit: 'api',
+    kind: 'path',
+    doc: 'R2 cost estimate that the hourly CDN report writes (default ~/.local/share/ogm/asset-cdn-report.json)',
+  },
+];
