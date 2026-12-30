@@ -13,7 +13,7 @@ import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
 import { measuredParts, scoreScreen } from './parity-app-score.js';
-import { partOff, type ParityFrame } from './parity-parts.js';
+import { partsOff, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 
 type Size = { width: number; height: number };
@@ -185,9 +185,7 @@ export async function appParity(
     const offDesign = frames
       .filter((frame) => !frame.pass)
       .map((frame) => {
-        const names = Object.entries(frame.parts)
-          .filter(([, part]) => !part.pass)
-          .map(([name, part]) => `${name} [${partOff(part)}]`);
+        const names = partsOff(frame.parts);
         if (!frame.image.pass) names.unshift('frame');
         return `${frame.width}x${frame.height} ${names.join(', ')}`;
       });
