@@ -11,7 +11,7 @@ export { designPath };
 import type { Rect } from './score.js';
 import { showPage, type DesignOptions } from './parity-page.js';
 import { ignoredResponse, reachPage } from './parity-design-page.js';
-import { OFFLINE_FONTS } from './parity-fonts.js';
+import { unsupportedGoogleFonts } from './parity-fonts.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -196,13 +196,6 @@ export function unsupportedFonts(families: string[]): string[] {
       errors.add(`offline font unavailable: ${firstRequested}`);
   }
   return [...errors];
-}
-
-export function unsupportedGoogleFonts(url: URL): string[] {
-  return url.searchParams
-    .getAll('family')
-    .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
-    .filter((family) => !OFFLINE_FONTS.includes(family.toLowerCase()));
 }
 
 /**

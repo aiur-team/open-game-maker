@@ -1,5 +1,5 @@
 /** The families of apps/web/design-parity/fonts/fonts.css. */
-export const OFFLINE_FONTS = [
+const OFFLINE_FONTS = [
   'fredoka',
   'nunito',
   'lilita one',
@@ -18,3 +18,10 @@ export const OFFLINE_FONTS = [
   'unifrakturmaguntia',
   'vt323',
 ];
+
+export function unsupportedGoogleFonts(url: URL): string[] {
+  return url.searchParams
+    .getAll('family')
+    .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
+    .filter((family) => !OFFLINE_FONTS.includes(family.toLowerCase()));
+}
