@@ -17,7 +17,6 @@ describe('the package on the same answers as today', () => {
       titles: ['Gate, changed'],
       gaps: [{ kind: 'conflict', link: expect.objectContaining({ project: GARDEN, revision: 1 }) }],
     },
-    'a blocking decision before an older one': { titles: ['Gate', 'Sky'] },
   };
   it.each(Object.keys(CASES) as Case[])('%s', (name) => {
     const page: OpenPage = CASES[name];
@@ -52,17 +51,17 @@ it('keeps two games apart that hold the very same ticket and decision id', () =>
   expect(titles(openDecisions({ commands }, NOW)!.commands)).toEqual(['Gate', 'Pier']);
 });
 
-it('keeps a decision whose time is unreadable or ahead of this device, after the others', () => {
+it('keeps a decision whose time is unreadable or ahead of this device, in its place', () => {
   const commands = [
     openDecision(1, 'Unreadable', { opened_at: 'soon' }),
     openDecision(2, 'Ahead', { opened_at: '2027-01-01T00:00:00.000Z' }),
     openDecision(3, 'Gate'),
   ];
-  expect(titles(openDecisions({ commands }, NOW)!.commands)).toEqual(['Gate', 'Unreadable', 'Ahead']);
+  expect(titles(openDecisions({ commands }, NOW)!.commands)).toEqual(['Unreadable', 'Ahead', 'Gate']);
 });
 
 describe('the switch', () => {
-  const page: OpenPage = CASES['a blocking decision before an older one'];
+  const page: OpenPage = CASES['a repeated row'];
   it("hands today's list on untouched while it is off", () => {
     expect(shownDecisions(page, NOW)).toBe(page.commands);
   });

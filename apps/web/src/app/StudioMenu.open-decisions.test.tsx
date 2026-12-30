@@ -120,7 +120,6 @@ const cases = Object.keys(CASES) as Case[];
 const WITH_AIUR: Partial<Record<Case, Shown>> = {
   'a repeated row': same('Gate', 'Sky'),
   'two versions at once': same('Gate, changed'),
-  'a blocking decision before an older one': same('Gate', 'Sky'),
 };
 const switchOn = () => vi.stubEnv('VITE_AIUR_OPEN_DECISIONS', '1');
 

@@ -1,7 +1,7 @@
 import { inbox, type CasePage } from '@aiur/attention-inbox/inbox';
 import type { CreatorCommand, CreatorCommandsPage } from '@ogm/contracts';
 
-/** Aiur's list of what waits for a person, in place of today's order (#4809). Off unless the build sets it to 1. */
+/** Aiur's list of what waits for a person, in place of today's (#4809). Off unless the build sets it to 1. */
 export function aiurOpenDecisionsEnabled(): boolean {
   return import.meta.env.VITE_AIUR_OPEN_DECISIONS === '1';
 }
@@ -37,8 +37,8 @@ export function gameCases(gameId: string, { commands, unavailable }: Page): Case
 }
 
 /**
- * The open decisions as the package lists them, oldest first, each once and at its newest version, with the gaps it
- * found. Undefined when it fails or leaves a decision out, so that today's list stays.
+ * The open decisions the package lists, each once and at its newest version, in today's order, with the gaps it found.
+ * Undefined when it fails or leaves a decision out, so that today's list stays.
  */
 export function openDecisions(
   page: Page,
@@ -65,14 +65,11 @@ export function openDecisions(
         gap.kind === 'conflict' ? [key(gap.link.project, gap.link.object, gap.link.revision)] : [],
       ),
     );
-    const listed = rows
-      .sort((left, right) => (right.ageMs ?? -1) - (left.ageMs ?? -1))
-      .map(({ link }) => key(link.project, link.object, link.revision))
-      .filter((row) => !replaced.has(row));
-    const found = new Map(
-      commands.map((command) => [key(command.game_id, objectOf(command), command.version), command]),
+    const listed = new Set(
+      rows.map(({ link }) => key(link.project, link.object, link.revision)).filter((row) => !replaced.has(row)),
     );
-    const shown = listed.flatMap((row) => found.get(row) ?? []);
+    // The API's order stays, blocking first: the package knows only the age. Each row is taken once.
+    const shown = commands.filter((command) => listed.delete(key(command.game_id, objectOf(command), command.version)));
     const decision = (command: CreatorCommand) => JSON.stringify([command.game_id, objectOf(command)]);
     const kept = new Map(shown.map((command) => [decision(command), command.version]));
     const complete = commands.every((command) => {
