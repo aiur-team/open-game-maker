@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
+  execFileSync('git', ['-C', cwd, '-c', 'user.name=studio', '-c', 'user.email=studio@example.test', ...args], {
     encoding: 'utf8',
   }).trim();
 
@@ -29,15 +29,15 @@ function world() {
   for (const name of ['original', 'fork']) execFileSync('git', ['init', '-q', '--bare', join(root, `${name}.git`)]);
   const work = join(root, 'work');
   execFileSync('git', ['clone', '-q', join(root, 'original.git'), work], { stdio: 'ignore' });
-  const commit = (files: Files, message = 'work') => {
+  const commit = (files: Files, message = 'work', ...by: string[]) => {
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(work, path)), { recursive: true });
       if (content === null) rmSync(join(work, path));
       else writeFileSync(join(work, path), content);
     }
     git(work, 'add', '-A');
-    git(work, 'commit', '-qm', message);
-    git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
+    git(work, 'commit', '-qm', message, ...by);
+    git(work, 'push', '-qf', 'origin', 'HEAD:refs/heads/main');
     return git(work, 'rev-parse', 'HEAD');
   };
   const owners: string[] = [];
@@ -115,11 +115,11 @@ it.each(FINDINGS)(
   'gives the copy one clean commit after %s was taken out',
   async (_name, before, after, what, path) => {
     const { commit, copy } = world();
-    commit({ 'main.txt': 'game' }, 'by Outside');
+    commit({ 'main.txt': 'game' });
     const old = commit(before);
-    const released = commit({ ...after, 'saves/slot.json': '{}', 'saves/[a]*.json': '{}' });
+    const released = commit({ ...after, 'saves/slot.json': '{}', 'saves/[a]*.json': '{ }' });
     const result = await copy(released, { without: ['saves/slot.json', 'saves/[a]*.json'] });
-    expect(result.pastLeft).toEqual({ why: 'found', found: [{ path, commit: old, sha256: expect.any(String), what }] });
+    expect(result.pastLeft?.found).toContainEqual({ path, commit: old, sha256: expect.any(String), what });
 
     /* The release's files, one commit of the studio, and nothing else of the original in the whole repository. */
     expect(fork('for-each-ref', '--format=%(refname) %(objectname)')).toBe(`refs/ogm/forked-from ${result.sha}`);
@@ -139,7 +139,6 @@ const HARMLESS: [string, Files, Files][] = [
   ['a licence with its author’s contact', { 'LICENSE.txt': 'a@author.dev' }, { 'LICENSE.txt': '' }],
   ['the hashes of a package list', { 'pnpm-lock.yaml': random }, { 'pnpm-lock.yaml': '' }],
   ['an old package of ours', { 'ogm/vendor/core/a.js': random }, { 'ogm/vendor/core/a.js': '' }],
-  ['a file type that no release may have', { 'a.zip': Buffer.from([0]) }, { 'a.zip': null }],
   ['a placeholder', { 'a.ts': 'OGM_CORE=<core checkout> node a.ts' }, { 'a.ts': '' }],
   ['an example of a key file', { '.env.example': 'A=' }, { '.env.example': null }],
   [
@@ -155,6 +154,63 @@ it.each(HARMLESS)('keeps the history with %s', async (_name, before, after) => {
   const { commit, copy } = world();
   commit(before);
   const released = commit(after);
+  expect(await copy(released)).toEqual({ sha: released, pastLeft: undefined });
+});
+
+/* What tells of a commit that a copy starts without the history; `git` arguments come last. */
+const PNG = Buffer.from([0, 9, 9, 9]);
+const TIGHT: [string, Parameters<ReturnType<typeof world>['commit']>[], string, string][] = [
+  ['a file that stays with its working copy', [[{ 'saves/slot.json': '{}' }]], 'excluded', 'saves/slot.json'],
+  ['one that was there once', [[{ '.gm/a.txt': '{}' }], [{ '.gm/a.txt': null }]], 'excluded', '.gm/a.txt'],
+  ['one with the contents of another file', [[{ 'saves/slot.json': 'game' }]], 'excluded', 'saves/slot.json'],
+  ['a contact in a message', [[{ 'a.txt': '1' }, 'thanks to robin@maker.dev']], 'personal', ''],
+  ['a name in a message', [[{ 'a.txt': '1' }, 'for Robin Maker']], 'personal', ''],
+  ['an author', [[{ 'a.txt': '1' }, 'work', '--author=Robin <robin@example.test>']], 'author', ''],
+  ['a binary that no list knows', [[{ 'a.png': PNG }], [{ 'a.png': null }]], 'asset', 'a.png'],
+  [
+    'a binary that only the list of another commit allows',
+    [
+      [{ 'a.png': PNG }],
+      [
+        {
+          'a.png': null,
+          'assets.lock.json': lock({ id: 'a', sha256: sha256(PNG), rights: { redistribution: 'free' } }),
+        },
+      ],
+    ],
+    'asset',
+    'a.png',
+  ],
+];
+it.each(TIGHT)('starts anew after %s', async (_name, commits, what, path) => {
+  const { commit, copy } = world();
+  commit({ 'main.txt': 'game' });
+  const shas = commits.map((each) => commit(...each));
+  const without = commits.flatMap(([files]) => Object.keys(files)).filter((each) => each === 'saves/slot.json');
+  const { sha, pastLeft } = await copy(commit({ 'b.txt': 'end' }), { without });
+  expect(pastLeft).toEqual({ why: 'found', found: [{ path, commit: shas[0], sha256: expect.any(String), what }] });
+  expect(fork('rev-list', '--count', '--all')).toBe('1');
+  expect(fork('log', '-1', '--format=%an%cn', sha)).toBe('studiostudio');
+  expect(fork('ls-tree', '-r', '--name-only', sha)).not.toMatch(/saves|\.gm/u);
+});
+
+it('keeps the history with a binary that its list allows, and with a merge that GitHub made for the studio', async () => {
+  const { commit, copy } = world();
+  const list = lock({ id: 'a', sha256: sha256(PNG), rights: { redistribution: 'free' } });
+  commit({ 'a.png': PNG, 'assets.lock.json': list });
+  commit({ 'a.png': null });
+  git(
+    join(root, 'work'),
+    '-c',
+    'committer.name=GitHub',
+    '-c',
+    'committer.email=noreply@github.com',
+    'commit',
+    '-q',
+    '--amend',
+    '--no-edit',
+  );
+  const released = commit({ 'b.txt': 'end' });
   expect(await copy(released)).toEqual({ sha: released, pastLeft: undefined });
 });
 

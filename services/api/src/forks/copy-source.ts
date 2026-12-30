@@ -26,7 +26,9 @@ const WHAT = {
   key: 'a key',
   random: 'a string that may be a key',
   asset: 'an asset that may not be passed on',
-  personal: 'personal data that the release no longer has',
+  personal: 'personal data that the release does not hand on',
+  excluded: 'a file that stays with its working copy',
+  author: 'the name of somebody who made it',
 } as const;
 const WHY = {
   found: 'its original’s old commits hold what a copy may not get',
@@ -38,7 +40,7 @@ const WHY = {
 async function reportPast(deps: AppDeps, { gameId, from }: CreateOp, { why, found }: PastLeft) {
   deps.log({ event: 'fork_without_history', gameId, from: from!.gameId, why, found });
   const places = found.map(
-    ({ path, commit, what }) => `${WHAT[what]} in ${path || 'the message'} @${commit.slice(0, 9)}`,
+    ({ path, commit, what }) => `${WHAT[what]} in ${path || 'the commit'} @${commit.slice(0, 9)}`,
   );
   const text = `copy ${gameId} of ${from!.gameId} starts from one commit: ${WHY[why]}`;
   await noteAttention(deps, [text, ...places].join('; '));

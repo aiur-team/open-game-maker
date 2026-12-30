@@ -9,6 +9,8 @@ import { binaryFile } from './boundary/blob-input.js';
 import { personalData } from './boundary/rules/pii.js';
 import { explicitSecret, suspectLines, textFile } from './boundary/rules/secret.js';
 import { git } from './copy-history.js';
+import { excludedFromCopy } from './ops/game-folder.js';
+import type { GitHubIdentity } from './types.js';
 
 /** What an old commit may not hold for a copy to get it: the hashes of files that nobody may pass on, and the names of the game's people. */
 export type NotForCopies = {
@@ -16,6 +18,8 @@ export type NotForCopies = {
   names: string[];
   /** Files whose addresses, names and random strings somebody has looked at. A key or an asset in them still counts. */
   reviewed: readonly ReviewedFile[];
+  /** Whose commits name nobody. */
+  studio: GitHubIdentity;
 };
 
 type PastFile = { path: string; blob: string; commit: string; locks: Set<string> };
@@ -89,7 +93,7 @@ async function* contentsOf(directory: string, blobs: string[]): AsyncGenerator<[
   }
 }
 
-/** Every file version that a commit before `sha` has and `sha` itself does not, whatever its name there. */
+/** Every file version that a commit up to `sha` has and a copy of `sha` does not get, whatever its name there. */
 async function pastFiles(directory: string, commits: string[], released: ReadonlySet<string>) {
   const past = new Map<string, PastFile>();
   const locks = new Set<string>();
@@ -98,7 +102,7 @@ async function pastFiles(directory: string, commits: string[], released: Readonl
     const lock = LOCKS.map((path) => entries.find((entry) => entry.path === path)?.blob).find(Boolean) ?? '';
     if (lock) locks.add(lock);
     for (const { path, blob } of entries) {
-      if (released.has(blob)) continue;
+      if (released.has(blob) && !excludedFromCopy(path)) continue;
       const key = `${path}\0${blob}`;
       const file = past.get(key) ?? { path, blob, commit, locks: new Set<string>() };
       file.locks.add(lock);
@@ -126,26 +130,48 @@ function readLock(text: string): Map<string, boolean> {
   return allowed;
 }
 
+/** GitHub commits a merge that the studio asks it for. */
+const GITHUB = 'GitHub <noreply@github.com>';
+
+/** What the commits themselves say, beside their files. */
+async function commitFindings(directory: string, sha: string, { names, studio }: NotForCopies): Promise<PastFinding[]> {
+  const found = new Map<string, PastFinding>();
+  const own = `${studio.name} <${studio.email}>`;
+  const log = await git(directory, '', ['log', '--reverse', '-z', '--pretty=format:%H%n%an <%ae>%n%cn <%ce>%n%B', sha]);
+  for (const entry of log.split('\0')) {
+    const [commit = '', author, committer, ...message] = entry.split('\n');
+    const text = message.join('\n');
+    const report = (key: string, what: PastFinding['what']) => {
+      if (!found.has(key)) found.set(key, { path: '', commit, sha256: '', what });
+    };
+    /* One finding for each person: they can have made hundreds of commits. */
+    if (author !== own) report(`by ${author}`, 'author');
+    if (committer !== own && committer !== GITHUB) report(`by ${committer}`, 'author');
+    if (explicitSecret(text)) report(`key ${commit}`, 'key');
+    if (personalData(text, names).length) report(`personal ${commit}`, 'personal');
+  }
+  return [...found.values()];
+}
+
 const normal = (text: string) => text.replace(/\s+/gu, ' ').toLowerCase();
 
 /**
- * What the commits before `sha` hold that a copy of `sha` may not get. What `sha` itself holds is not in it: it comes
- * along in any case, and the release was checked. Neither are old packages, file types and licence texts.
+ * What the commits up to `sha` hold that a copy of `sha` may not get. The files that the copy gets anyway are not in it:
+ * the release was checked. Neither are the hashes of old packages and the names in licence texts.
  */
-export async function pastFindings(
-  directory: string,
-  sha: string,
-  { blocklist, names, reviewed }: NotForCopies,
-): Promise<PastFinding[]> {
+export async function pastFindings(directory: string, sha: string, lists: NotForCopies): Promise<PastFinding[]> {
+  const { blocklist, names, reviewed } = lists;
   const commits = (await git(directory, '', ['rev-list', '--reverse', sha])).split('\n');
-  const released = new Set((await filesAt(directory, sha)).map(({ blob }) => blob));
+  const released = new Set(
+    (await filesAt(directory, sha)).filter(({ path }) => !excludedFromCopy(path)).map(({ blob }) => blob),
+  );
   const { past, locks } = await pastFiles(directory, commits, released);
-  const lists = new Map<string, Map<string, boolean>>();
-  for await (const [blob, bytes] of contentsOf(directory, [...locks])) lists.set(blob, readLock(bytes.toString()));
+  const allowed = new Map<string, Map<string, boolean>>();
+  for await (const [blob, bytes] of contentsOf(directory, [...locks])) allowed.set(blob, readLock(bytes.toString()));
 
   const versions = new Map<string, PastFile[]>();
   for (const file of past.values()) versions.set(file.blob, [...(versions.get(file.blob) ?? []), file]);
-  const found: PastFinding[] = [];
+  const found = await commitFindings(directory, sha, lists);
   /* Strings that are a finding only while the release lacks them. */
   const gone: { text: string; finding: PastFinding }[] = [];
   for await (const [blob, bytes] of contentsOf(directory, [...versions.keys()])) {
@@ -154,9 +180,12 @@ export async function pastFindings(
       const finding = (what: PastFinding['what']) => ({ path, commit, sha256: hash, what });
       const report = (what: PastFinding['what']) => found.push(finding(what));
       if (KEY_FILE.test(path)) report('key');
+      if (excludedFromCopy(path)) report('excluded');
+      const binary = binaryFile(path, bytes);
+      const rights = [...its].map((lock) => allowed.get(lock)?.get(hash));
       if (blocklist.has(hash) || bytes.includes(PRIVATE_CATALOGUE_TILE_MARKER)) report('asset');
-      else if ([...its].some((lock) => lists.get(lock)?.get(hash) === false)) report('asset');
-      if (binaryFile(path, bytes)) continue;
+      else if (rights.includes(false) || (binary && !rights.includes(true))) report('asset');
+      if (binary) continue;
       const text = bytes.toString();
       if (explicitSecret(text)) report('key');
       if (HASH_LIST.test(path)) continue;
@@ -167,9 +196,6 @@ export async function pastFindings(
       for (const each of personalData(text, names)) gone.push({ text: normal(each), finding: finding('personal') });
     }
   }
-  const messages = await git(directory, '', ['log', '-z', '--format=%H %B', sha]);
-  for (const message of messages.split('\0'))
-    if (explicitSecret(message)) found.push({ path: '', commit: message.slice(0, 40), sha256: '', what: 'key' });
 
   const seen = new Set(reviewed.map(({ path, sha256 }) => `${path}\0${sha256}`));
   const open = gone.filter(({ finding: f }) => f.what === 'key' || !seen.has(`${f.path}\0${f.sha256}`));
@@ -181,9 +207,8 @@ export async function pastFindings(
   }
   found.push(...open.filter(({ text }) => missing.has(text)).map(({ finding }) => finding));
   /* Each version of a file is named once for each kind of thing in it. */
-  return [
-    ...new Map(
-      found.reverse().map((each) => [`${each.what} ${each.path} ${each.sha256 || each.commit}`, each]),
-    ).values(),
-  ].reverse();
+  const once = new Map(
+    found.reverse().map((each) => [`${each.what} ${each.path} ${each.sha256 || each.commit}`, each]),
+  );
+  return [...once.values()].reverse();
 }
