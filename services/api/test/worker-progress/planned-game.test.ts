@@ -19,12 +19,20 @@ const ids = {
 };
 const AT = '2026-12-21T21:00:00.000Z';
 
-type Issue = { title: string; labels: string[]; state?: 'closed'; reason?: string; blockers?: number };
+type Issue = {
+  title: string;
+  labels: string[];
+  state?: 'closed';
+  reason?: string;
+  blockers?: number;
+  pr?: { number: number; merged: boolean };
+};
 type Filed = {
   id: string;
   game?: string;
   kind: 'new_game' | 'feature';
   key: string | null;
+  worker?: 'external';
   plan: object;
   issues: [string, number][];
 };
@@ -79,6 +87,7 @@ const EDIT: Filed = {
   },
   issues: [['edit', 64]],
 };
+const FINISHED = { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' } as const;
 const ISSUES: Record<number, Issue> = {
   59: { title: 'Firefly Night', labels: ['request:new-game'] },
   60: { title: 'Plan firefly-night', labels: ['game:firefly', 'agent:queued'], state: 'closed', reason: 'completed' },
@@ -130,6 +139,7 @@ async function setup(jobs: Filed[], issues = ISSUES) {
         state: 'queued',
         start: 'now',
         slot: 'edit',
+        worker: job.worker,
         plan: JSON.stringify(job.plan),
         reservation: '{}',
         hardCapMicroUsd: 0,
@@ -146,13 +156,16 @@ async function setup(jobs: Filed[], issues = ISSUES) {
   }
   const read = vi.fn(async ({ issue }: WorkRef) => {
     const view = issues[issue]!;
-    return workFacts({
-      state: view.state ?? 'open',
-      stateReason: view.reason ?? null,
-      labels: view.labels,
-      updatedAt: AT,
-      openBlockers: view.blockers ?? 0,
-    });
+    return workFacts(
+      {
+        state: view.state ?? 'open',
+        stateReason: view.reason ?? null,
+        labels: view.labels,
+        updatedAt: AT,
+        openBlockers: view.blockers ?? 0,
+      },
+      view.pr,
+    );
   });
   deps.registry.workRunner = { read } as unknown as WorkRunner;
   const rows = Object.entries(issues).map(([number, issue]) => ({
@@ -304,7 +317,7 @@ describe('Build order while aiur is off', () => {
   it("counts the planner's steps, each in its own state, and leaves later requests out", async () => {
     const { get } = await setup([...PLANNED, NEXT], {
       ...ISSUES,
-      62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' },
+      62: { ...FINISHED, pr: { number: 5, merged: true } },
     });
     const { body } = await get('/build-order/plan');
     // An edit (64) asked for in chat is not a step of the plan, however busy it is.
@@ -341,6 +354,58 @@ describe('Build order while aiur is off', () => {
     const unplanned = await setup([REQUEST, EDIT, DUSK]);
     expect((await unplanned.get('/build-order')).body).toEqual({ features: [], source: 'off' });
     expect((await unplanned.get('/build-order/plan')).status).toBe(404);
+  });
+});
+
+describe('what a planned step says beside its status', () => {
+  // An outside agent's plan has an order, and the plan's answer said nothing of it (#4797).
+  it('says which steps a step waits for, and leaves that out when it does not know', async () => {
+    const step = (key: string, dependsOn: string[]) => ({ ...ticket(key, ['It works']), dependsOn });
+    const handedIn: Filed = {
+      ...STEP,
+      id: 'j_outside',
+      kind: 'new_game',
+      key: null,
+      worker: 'external',
+      plan: { ...STEP.plan, tickets: [step('art', []), step('level', ['art']), step('boss', ['level', 'music'])] },
+      // `music` is not filed yet, and a later revision of the plan dropped `old`.
+      issues: [
+        ['new-game', 59],
+        ['level', 62],
+        ['art', 63],
+        ['boss', 64],
+        ['old', 70],
+      ],
+    };
+    const { get } = await setup([handedIn], { ...ISSUES, 63: FINISHED });
+    const needs = async () =>
+      (await get('/build-order/plan')).body.tickets.map((row: { id: string; needs?: string[] }) => [row.id, row.needs]);
+    expect(await needs()).toEqual([
+      ['62', ['63']],
+      ['63', []],
+      ['64', undefined],
+      ['70', undefined],
+    ]);
+    // A step an outside agent planned reads the same on its own page.
+    expect((await get('/tickets/63/detail')).body.status).toBe('closed');
+  });
+
+  it("does not take the request that blocks a planner's step for a step", async () => {
+    const { get } = await setup([REQUEST, STEP]);
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ id: '62', needs: [], closed: false }]);
+  });
+
+  it.each([
+    ['done once merged', 'done', 100, { number: 5, merged: true }],
+    ['closed when closed by hand beside an open pull request', 'closed', 0, { number: 5, merged: false }],
+    ['closed when closed without a pull request', 'closed', 0, undefined],
+  ])('calls a finished step %s', async (_how, status, percent, pr) => {
+    const { get } = await setup([REQUEST, STEP], { 62: { ...FINISHED, pr } });
+    const { tickets, progress } = (await get('/build-order/plan')).body;
+    expect(tickets).toMatchObject([{ status, closed: true }]);
+    expect(tickets[0].merged).toBe(pr?.merged);
+    expect(progress).toMatchObject({ open: 0, percent });
+    expect((await get('/tickets/62/detail')).body.status).toBe(status);
   });
 });
 
@@ -398,7 +463,7 @@ describe('both screens while GitHub is slow or failing', () => {
   it('names a finished step without waiting for the list of everything that ever closed', async () => {
     // What blocked it may still be open, which no longer matters.
     const { get, deps } = await setup([REQUEST, STEP], {
-      62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed', blockers: 1 },
+      62: { ...FINISHED, pr: { number: 5, merged: true }, blockers: 1 },
     });
     const lists = deps.registry.trackerTickets!;
     // With 2,000 closed tickets that list takes about 35 s, and the app's proxy gives up on an answer after 26 s.

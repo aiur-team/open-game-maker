@@ -8,12 +8,13 @@ import { appScreens, type AppScreen } from './app-screens.js';
 import { APP_BUILD_RECEIPT, verifiedAppBuild } from './parity-app-build.js';
 import { buildFingerprint } from './parity-build.js';
 import { designFile, designPath, designUrl, serveDesign } from './parity-design.js';
+import { designSource } from './parity-design-page.js';
 import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
-import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
+import { measuredParts, scoreScreen } from './parity-app-score.js';
+import type { ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
-import { image } from './score.js';
 
 type Size = { width: number; height: number };
 
@@ -78,22 +79,12 @@ export async function appParity(
       if (!entry) throw new Error('app screen has no approved design source');
       if (entry.pendingDesignUpdate)
         errors.add(`app design source needs an approved update: ${entry.pendingDesignUpdate}`);
-      const parts = entry.parts ?? {};
-      if (
-        typeof parts !== 'object' ||
-        (!entry.picture && !Object.keys(parts).length) ||
-        Object.values(parts).some(
-          (part) => !part || typeof part.design !== 'string' || typeof part.live !== 'string',
-        ) ||
-        !Array.isArray(entry.viewports) ||
-        !entry.viewports.length ||
-        entry.viewports.some((size) => typeof size !== 'string' || !/^\d+x\d+$/.test(size))
-      )
-        throw new Error('app screen needs parts and supported viewports');
+      const parts = measuredParts(entry);
       if (entry.source === 'assets-local' || entry.source.startsWith('assets-local/'))
         throw new Error('app design source is in the host-local asset library');
       const source = designFile(root, `/${entry.source.split('/').map(encodeURIComponent).join('/')}`);
-      if (!entry.picture) designUrl('http://127.0.0.1/', root, source);
+      const opened = entry.picture ? undefined : designSource(root, entry.source, entry.page);
+      if (opened) designUrl('http://127.0.0.1/', root, opened.file);
       sourceHash = hash(source);
       const dist = typeof flags.dist === 'string' ? resolve(ctx.cwd, flags.dist) : join(root, 'apps/web/dist');
       distHash = buildFingerprint(dist, APP_BUILD_RECEIPT);
@@ -108,15 +99,18 @@ export async function appParity(
         appServer = await serveApp(root, dist, entry.route);
         // Use the same software renderer in CI and local app captures.
         browser = await verify.launch(true, true);
-        const design = entry.picture ? '' : designUrl(designServer.url, root, source);
+        const design = {
+          url: opened ? designUrl(designServer.url, root, opened.file) : '',
+          state: opened?.state,
+        };
         const live = new URL(entry.route, appServer.url).href;
         const clock = { time: Date.parse('2026-12-01T12:00:00Z'), ms: 0 };
         for (const { width, height } of sizes) {
-          if (!entry.viewports.includes(`${width}x${height}`)) {
+          if (!entry.viewports!.includes(`${width}x${height}`)) {
             notDesigned.push(`${width}x${height}`);
             continue;
           }
-          const mock = await captureMock(browser, root, entry, design, width, height, clock);
+          const mock = await captureMock(browser, root, entry, design, width, height, parts, clock);
           for (const error of mock.errors) errors.add(error);
           if (!mock.assetsVerified) errors.add('design assets could not be verified');
           for (const [path, digest] of Object.entries(mock.assets)) {
@@ -137,11 +131,10 @@ export async function appParity(
             entry.fonts,
           );
           for (const error of actual.errors) errors.add(error);
-          const [a, b] = await Promise.all([image(mock.image), image(actual.image)]);
           const sheet = `parity-${screen}-${width}x${height}.png`;
           writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
-            ...scoreParityFrame(mock.parts, entry.picture ? mock.parts : actual.parts, a, b),
+            ...(await scoreScreen(entry, mock, actual, width, height)),
             sheet,
             sheetHash: hash(join(stage, sheet)),
           });

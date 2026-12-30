@@ -38,6 +38,7 @@ cat >"$tmp/run" <<EOS
 #!/usr/bin/env bash
 echo "\$*" >>"$tmp/runs"
 case "\$*" in *maps\ index*) touch "$root/index/maps.index.json" ;;
+  *cards:check*) node "$asset_cards/scripts/check-cards.mjs" "$root" ;;
   *index:build*) node "$asset_cards/scripts/build-index.mjs" "$root" ;;
   *build_catalog*) touch "$root/catalog.json" ;; esac
 EOS
@@ -163,6 +164,23 @@ run rebuild >/dev/null
 assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one card build republishes the edited card"
 rc=0; out=$(run check) || rc=$?
 assert_eq '0:' "$rc:$out" "publications are fresh after the edited card is rebuilt"
+
+# One refused card stops an update: it is named before the build, and in the log of a rebuild that it fails.
+bad="$test_pack/cards/bad.card.json"
+echo '{"schema":"ogm.asset-card/1.0"}' >"$bad"
+before=$(stat -c %Y.%i "$root/index/cards.index.json")
+rc=0; out=$(run cards 2>&1) || rc=$?
+[[ $rc == 1 && $out == *"invalid card packs/kenney-mini-dungeon/cards/bad.card.json: "* && $out == *" 1 invalid"* ]] ||
+  fail "the card check names the refused card: $rc $out"
+assert_eq "$before" "$(stat -c %Y.%i "$root/index/cards.index.json")" "the card check writes no index"
+rm "$root/index/cards.ids.sqlite"
+rc=0; out=$(run rebuild) || rc=$?
+[[ $rc == 1 && $out == *"rebuild cards FAILED"*"skipped invalid card packs/kenney-mini-dungeon/cards/bad.card.json: "* ]] ||
+  fail "a failed rebuild says why: $rc $out"
+rm "$bad"
+rc=0; out=$(run cards) || rc=$?
+[[ $rc == 0 && $out == *" 0 invalid"* ]] || fail "the card check passes valid cards: $rc $out"
+run rebuild >/dev/null
 
 # A checkout may get this check before building the new helper.
 mv "$repo/packages/asset-cards/dist" "$tmp/dist"
