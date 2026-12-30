@@ -341,6 +341,14 @@
   padding-block-start: calc(var(--safe-t) + var(--admin-tool-top));
   padding-inline: max(var(--admin-tool-inset), var(--safe-l)) max(var(--admin-tool-inset), var(--safe-r));
 }
+.settings-glass.settings-admin-tool > .settings-glass-header {
+  top: calc(var(--safe-t, 0px) + var(--admin-tool-top));
+}
+/* This header starts below the screen's edge and beside its padding; once rows pass, its blur covers both. */
+.settings-admin-tool > .settings-glass-header.ogm-pinned-nav::before {
+  top: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--safe-t, 0px) + var(--admin-tool-top)));
+  inset-inline: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--admin-tool-inset)));
+}
 .settings-admin-tool > .settings-glass-header {
   min-height: var(--ogm-pill-sm);
   grid-template-columns: var(--ogm-pill-sm) minmax(0, 1fr) var(--ogm-pill-sm);
