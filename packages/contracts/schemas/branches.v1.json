@@ -390,6 +390,10 @@
               "type": "string",
               "pattern": "^[0-9a-f]{40}$"
             },
+            "offer": {
+              "type": "boolean",
+              "const": true
+            },
             "onMain": {
               "type": "string",
               "pattern": "^[0-9a-f]{40}$"

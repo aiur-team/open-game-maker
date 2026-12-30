@@ -50,7 +50,7 @@ export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: Oper
     const taken = await mergeTaken(
       context,
       change,
-      { sha: op.sha, keep: op.check ? () => false : keptOnMain(op.take) },
+      { sha: op.sha, keep: op.check ? () => false : keptOnMain(op.take), ...(op.offer ? { offer: true } : {}) },
       main,
     );
     if (!('merged' in taken)) return taken;

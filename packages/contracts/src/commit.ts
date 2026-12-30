@@ -179,6 +179,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('land_offer'),
       gameId: Identifier,
       sha: Sha,
+      // The commit is the offer itself, not a version that took it: a public original may have no commit of the version.
+      offer: z.literal(true).optional(),
       check: z.literal(true).optional(),
       // The assets that both changed and that its owner took from the offer. Any other stays as it is in Main.
       take: z.array(z.strictObject({ id: z.string(), seen: z.string() })).optional(),
