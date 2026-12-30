@@ -5618,7 +5618,7 @@
           "live": ".activity-board-column:nth-child(3) .activity-board-item:nth-child(1) .ogm-work-card"
         }
       },
-      "known": ["1440x900 back"]
+      "known": ["1440x900 back", "1440x900 boss-door"]
     },
     "activity-timeline": {
       "source": "docs/design/ux-canvas/project/BuildOrder.dc.html",
@@ -5889,17 +5889,7 @@
           "live": "[data-build-ticket='51'] .ogm-work-card"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 back",
-        "390x844 menu",
-        "390x844 views",
-        "390x844 summary",
-        "390x844 path",
-        "390x844 hero-base-bodies",
-        "390x844 dusk-and-torch",
-        "390x844 cave-entrance"
-      ]
+      "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 views", "390x844 path"]
     },
     "activity-build-order-desktop": {
       "source": "docs/design/ux-canvas/project/ActivityBuildOrderDesktop.dc.html",
@@ -5979,10 +5969,8 @@
       "known": [
         "1440x900 frame",
         "1440x900 back",
-        "1440x900 summary",
         "1440x900 hero-base-bodies",
         "1440x900 dusk-and-torch",
-        "1440x900 cave-entrance",
         "1440x900 path"
       ]
     },
@@ -6053,7 +6041,13 @@
           "live": ".activity-table tbody:nth-of-type(3) tr:nth-of-type(2)"
         }
       },
-      "known": ["1440x900 frame", "1440x900 back", "1440x900 dusk-and-torch", "1440x900 forest-road"]
+      "known": [
+        "1440x900 frame",
+        "1440x900 back",
+        "1440x900 dusk-and-torch",
+        "1440x900 forest-road",
+        "1440x900 merchant-stall"
+      ]
     },
     "versions-release": {
       "source": "docs/design/ux-canvas/project/VersionsRelease.dc.html",
