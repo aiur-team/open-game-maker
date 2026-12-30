@@ -3,36 +3,71 @@ import { Link } from 'react-router';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
+import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
 
 // The glossy review surface: the games screen's drifting glows behind glass, with the app's own header for
 // getting around.
 export function ReviewFrame({
   head,
   headClass,
-  glow,
   children,
 }: {
   head?: ReactNode;
   headClass?: string;
-  glow?: 'studio' | 'canvas';
   children?: ReactNode;
 }) {
   return (
     <div className="review-screen">
-      <GlowBackdrop presentation={glow ?? (head ? 'studio' : 'canvas')} />
+      <GlowBackdrop presentation="canvas" />
       {head && (
-        <GlassPinnedNav className={['review-screen-head', headClass].filter(Boolean).join(' ')}>{head}</GlassPinnedNav>
+        <GlassPinnedNav className={['review-screen-head ogm-pinned-nav-column', headClass].filter(Boolean).join(' ')}>
+          {head}
+        </GlassPinnedNav>
       )}
       {children}
     </div>
   );
 }
 
-export function CloseButton({ onClose }: { onClose(): void }) {
+export function CloseButton({ onClose, size }: { onClose(): void; size?: 'sm' }) {
   return (
-    <GlassOrb className="review-screen-close" material="canvas" onClick={onClose} aria-label="Close">
+    <GlassOrb size={size} className="review-screen-close" material="canvas" onClick={onClose} aria-label="Close">
       <Icon name="canvasClose" size={18} />
     </GlassOrb>
+  );
+}
+
+/** A question's header (Review.dc.html): close, its title in the middle with its place among the others, then the chat. */
+export function ReviewHead({
+  title,
+  place,
+  onClose,
+  onChat,
+  children,
+}: {
+  title: string;
+  /** Such as "1 of 2". */
+  place?: string;
+  onClose(): void;
+  onChat?(): void;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <CloseButton size="sm" onClose={onClose} />
+      <div className="review-screen-title">
+        <h1>{title}</h1>
+        {place && <span>{place}</span>}
+      </div>
+      <div className="review-screen-head-end">
+        {children}
+        {onChat && (
+          <GlassOrb size="sm" material="canvas" aria-label="Show in chat" onClick={onChat}>
+            <ReviewGlyph name="chat" strokeWidth={2} />
+          </GlassOrb>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -49,14 +84,7 @@ export function ReviewNotOpen({
   onClose(): void;
 }) {
   return (
-    <ReviewFrame
-      head={
-        <>
-          <h1>Review</h1>
-          <CloseButton onClose={onClose} />
-        </>
-      }
-    >
+    <ReviewFrame head={<ReviewHead title="Review" onClose={onClose} />}>
       {failed ? (
         <div className="review-screen-state">
           <p role="alert">The review could not be loaded.</p>

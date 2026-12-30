@@ -1,0 +1,16 @@
+{
+  "id": "AssetScopeSheetDesktop.dc.html",
+  "order": [
+    "201472",
+    "451726059057569176921325438345757373961119990453293994842919569127140716"
+  ],
+  "board": {
+    "x": 430,
+    "y": 7460,
+    "w": 1280,
+    "h": 800,
+    "title": "Allowlist, scope, desktop",
+    "page": "catalogue",
+    "is_interactive": true
+  }
+}
