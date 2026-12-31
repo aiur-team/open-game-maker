@@ -13,7 +13,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  box-shadow: 0 10px 24px -6px color-mix(in srgb, black 50%, transparent);
+  --ogm-component-pane-shadow: var(--games-card-shadow);
 }
 
 /* The glass edge lies over the picture. */
