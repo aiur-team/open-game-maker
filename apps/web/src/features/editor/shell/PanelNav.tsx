@@ -22,6 +22,8 @@ type PanelNavProps = {
   section?: ReactNode;
   /** Without a desktop's room, `children` are that section and take the cards' place. */
   bare?: boolean;
+  /** That section is the list of what is placed, which scrolls by itself under its search. */
+  finds?: boolean;
 };
 
 /**
@@ -34,7 +36,7 @@ export function PanelNav(props: PanelNavProps) {
   return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
 }
 
-function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavProps) {
+function Drawer({ collapsed, onCollapse, children, bare, finds, ...panel }: PanelNavProps) {
   const height = usePanelHeight({
     folded: collapsed,
     onFold: () => onCollapse(true),
@@ -60,20 +62,20 @@ function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavPro
       <div className="grab" aria-hidden="true" />
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
-      <div className="scr">{children}</div>
+      {finds ? children : <div className="scr">{children}</div>}
     </section>
   );
 }
 
-function RightPanel({ onCollapse, children, section, bare, ...panel }: PanelNavProps) {
+function RightPanel({ onCollapse, children, section, bare, finds, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
-      <div className="scr">{children}</div>
+      {bare && finds ? children : <div className="scr">{children}</div>}
       {section ? (
-        <div className="sect">
+        <div className={finds ? 'sect fill' : 'sect'}>
           {thing ? (
             <ThingHead
               key={thing.id}
@@ -82,7 +84,7 @@ function RightPanel({ onCollapse, children, section, bare, ...panel }: PanelNavP
               onClose={() => openProperties(undefined)}
             />
           ) : null}
-          <div className="scr">{section}</div>
+          {finds ? section : <div className="scr">{section}</div>}
         </div>
       ) : null}
     </section>

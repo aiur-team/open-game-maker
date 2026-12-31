@@ -22,10 +22,6 @@
   color: var(--ogm-ink-ink);
 }
 
-.ogm-save-sheet.ogm-glass-pane::before {
-  background: var(--ogm-component-rim);
-}
-
 .ogm-save-header {
   display: flex;
   flex: none;
@@ -97,14 +93,15 @@
 .ogm-save-history-list::after {
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
   content: '';
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+}
+
+/* The recovery board's flat cards (SavesRecovery1386 `.ulist`): one even line. */
+.ogm-save-recovery-list::after {
+  box-shadow: inset 0 0 0 1px var(--ogm-component-row-edge);
 }
 
 .ogm-save-open.ogm-glass-button {
@@ -244,8 +241,6 @@
 }
 
 .ogm-save-actions .ogm-glass-orb {
-  border-color: var(--ogm-component-resource-edge);
-  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -254,23 +249,11 @@
 .ogm-save-action.ogm-glass-button {
   min-height: 40px;
   padding: 0 14px;
-  border-color: var(--ogm-component-resource-edge);
   box-shadow: none;
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 
-/* The boards give these an even line, and no second edge on top. */
-.ogm-save-actions .ogm-glass-orb::after,
-:is(.ogm-save-actions, .ogm-save-content) .ogm-save-action.ogm-glass-button::after {
-  content: none;
-}
-
-.ogm-save-action.ogm-glass-button.ogm-tone-glass {
-  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
-}
-
 .ogm-save-action.ogm-glass-button.ogm-tone-go {
-  border-color: var(--ogm-component-action-edge);
   box-shadow: var(--ogm-component-action-shadow);
 }
 

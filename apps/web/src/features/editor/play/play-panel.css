@@ -53,7 +53,7 @@
 }
 /* Pause, one step and the speed (issue 4441), from prototypes/ui/editor-time: prototype.html (.playfold, .time). */
 .ev :is(.playfold, .time) .on {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev .time {

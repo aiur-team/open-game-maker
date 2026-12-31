@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
-import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
 import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
+import { FindThings } from '../find/FindThings';
+import { useFinds } from '../find/use-finds';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
 import { PlayPanel } from '../play/PlayPanel';
 import { usePlayMark } from '../play/PlayAnswer';
-import { PlayFromHere } from '../properties/PlayFromHere';
 import { showsTests } from '../test-values';
-import { usePlayFrom } from '../tools/play-from';
+import { showsScenes } from '../scenes/use-waiting-scenes';
 import {
   EditorShellContext,
   SEVERAL,
@@ -41,10 +42,6 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   if (entry.kind !== 'group') return { chip: entry };
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
-
-/** Whether a category shows the game's map scenes: on its canvas, or in a Scenes chip beside the running level. */
-const showsScenes = (category?: EditorCategory) =>
-  category?.canvas === 'scene' || (!!category && editorSubcategories(category).some(({ kind }) => kind === 'scenes'));
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
@@ -158,11 +155,9 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const from = usePlayFrom(shell);
-  /* The gear shows its settings, also in Edit. */
-  const showsFrom = from !== undefined && !thing && !settings;
+  const finds = useFinds(shell);
   const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
-  const properties = showsFrom ? <PlayFromHere from={from} /> : picked;
+  const properties = finds ? <FindThings /> : picked;
   const bare = properties !== null && size !== 'desktop';
   const places = categories.some(({ canvas }) => canvas);
   /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
@@ -171,10 +166,7 @@ export function EditorShell({
     size === 'portrait' &&
     (dragging ||
       (nav.collapsed.tools ??
-        (showsFrom ||
-          chip?.kind !== 'assets' ||
-          settings !== undefined ||
-          (thing !== undefined && thing.id !== SEVERAL))));
+        (finds || chip?.kind !== 'assets' || settings !== undefined || (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
@@ -195,6 +187,7 @@ export function EditorShell({
           className="ogm-board cat ev"
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
+          data-dragging={dragging || undefined}
           data-shows={shows}
           data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
@@ -226,11 +219,12 @@ export function EditorShell({
                 }}
                 group={group?.id}
                 gear={gear}
-                trail={bare && showsFrom ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
+                trail={bare && finds ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
                 toolsRef={setToolsHost}
                 chipsRef={setChipsHost}
                 section={bare ? undefined : properties}
                 bare={bare}
+                finds={finds}
               >
                 {bare ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>

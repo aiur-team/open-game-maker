@@ -23,7 +23,6 @@
   --glass-blur: blur(22px) saturate(1.4);
   --edge-top: var(--access-art-32);
   --edge-bottom: var(--access-art-33);
-  --gloss: var(--access-art-1);
   --r-md: 16px;
   --r-lg: 20px;
   --r-pill: 999px;
@@ -138,7 +137,6 @@
 
 /* glass.css 45-49 */
 .task-screen .pane {
-  --edge: var(--task-art-3);
   position: relative;
   border-radius: var(--r-lg);
   background: var(--glass-fill);
@@ -151,16 +149,8 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
   pointer-events: none;
-  background: var(--edge);
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
+  box-shadow: var(--ogm-component-rim);
 }
 
 /* glass.css 53 */
@@ -181,8 +171,8 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--access-art-34);
-  background: var(--gloss), var(--access-art-35);
+  border: 1px solid transparent;
+  background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
@@ -227,8 +217,8 @@
   border-radius: var(--r-pill);
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
-  border: 1px solid var(--ogm-component-button-edge);
-  background: var(--gloss), var(--card-fill-hi);
+  border: 1px solid transparent;
+  background: var(--ogm-component-button-fill);
   box-shadow: var(--ogm-component-button-shadow);
   text-decoration: none;
 }
@@ -300,7 +290,7 @@
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .task-screen .seg button[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .task-screen .seg button:disabled {

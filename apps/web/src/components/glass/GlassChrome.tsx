@@ -57,6 +57,12 @@ type ResourceChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children
   mineralIcon: ReactNode;
   gasIcon: ReactNode;
 };
+/** The meter's warning border, once Minerals or Gas has 10% or nothing left. */
+export function resourceWarning(minerals: number | null, gas: number | null) {
+  const low = Math.min(minerals ?? 100, gas ?? 100);
+  return low <= 0 ? 'ogm-out' : low <= 10 ? 'ogm-low' : undefined;
+}
+
 /** Minerals and Gas as one combined figure (#4035); the border warns as soon as either of them runs low. */
 export function GlassResourceChip({
   minerals,
@@ -72,8 +78,6 @@ export function GlassResourceChip({
     value === null ? null : Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   const min = percent(minerals);
   const remainingGas = percent(gas);
-  const known = [min, remainingGas].filter((value) => value !== null);
-  const low = known.length ? Math.min(...known) : null;
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value}%`);
   return (
     <button
@@ -81,11 +85,7 @@ export function GlassResourceChip({
       type={type}
       onClick={glassActivation(props['aria-disabled'], onClick)}
       aria-label={props['aria-label'] ?? `Minerals ${spoken(min)}, Gas ${spoken(remainingGas)}`}
-      className={classes(
-        'ogm-glass-resources',
-        low === null ? undefined : low === 0 ? 'ogm-out' : low <= 10 ? 'ogm-low' : undefined,
-        className,
-      )}
+      className={classes('ogm-glass-resources', resourceWarning(min, remainingGas), className)}
     >
       {/* A lone reading shows its own icon only, so it is not taken for both. */}
       {(min !== null || remainingGas === null) && <span aria-hidden="true">{mineralIcon}</span>}

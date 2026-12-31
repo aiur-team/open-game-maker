@@ -116,7 +116,7 @@ export async function openSlowOption(command = fallSpeedCommand()) {
 
 export async function renderDeck() {
   await openSlowOption();
-  await playOption();
+  await advance(0);
 }
 
 export async function playOption() {

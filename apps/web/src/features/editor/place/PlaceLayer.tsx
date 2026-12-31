@@ -13,8 +13,9 @@ import { AttachThing } from './attach';
 import type { PlaceCard } from './cards';
 import { useFigure, type Figure } from './figure';
 import { useMapPresses } from './map-presses';
-import { useGameHeld } from './game-held';
+import { keepHeld, useGameHeld } from './game-held';
 import { aimAt, emptyHand, usePlacing, type Spot } from './placing';
+import { useSway } from './sway';
 import { usePlaceTarget, type PlaceTarget } from './target';
 
 /** A game on an older core gets 120 messages a second through, and a drag is not all it reports. */
@@ -55,7 +56,7 @@ export function PlaceLayer() {
             <Surface card={card} target={target} focusable={focusable} through={onMap || tool === 'hand'} />
           )}
           {aim && (spot || !onMap) ? (
-            <Ghost aim={aim} spot={spot} painting={target.brush !== undefined}>
+            <Ghost aim={aim} spot={spot} painting={target.brush !== undefined} hangs={!held}>
               {drawn ? null : <Thing card={card} figure={figure} />}
             </Ghost>
           ) : null}
@@ -89,7 +90,10 @@ function Surface({
   };
   const press = (point: PagePoint) => {
     if (target.brush) target.brush(point).end(point);
-    else void target.land(point);
+    else {
+      const release = keepHeld();
+      void target.land(point).then((landed) => release(landed ? 'dropped' : 'cancelled'));
+    }
   };
   return (
     <div
@@ -157,19 +161,24 @@ function Ghost({
   aim,
   spot,
   painting,
+  hangs,
   children,
 }: {
   aim: PagePoint;
   spot?: Spot;
   painting: boolean;
+  /** It is the only picture of the thing in hand, not where a dragged one would land. */
+  hangs: boolean;
   children: ReactNode;
 }) {
   const stage = useEditorShell().editor.compareRoot;
+  const element = useSway(aim, hangs && !painting);
   // The layer is inside the stage's border.
   const { left, top } = stage?.getBoundingClientRect() ?? { left: 0, top: 0 };
   const { x, y, width, height, box, points } = markOf(aim, painting, spot?.cell);
   return (
     <div
+      ref={element}
       className="gst"
       data-refused={(spot && !spot.place) || undefined}
       aria-hidden="true"
@@ -196,7 +205,7 @@ function Ghost({
 }
 
 function Held({ card, figure, at }: { card: PlaceCard; figure?: Figure; at: PagePoint }) {
-  const element = useRef<HTMLDivElement>(null);
+  const element = useSway(at);
   const [origin, setOrigin] = useState({ left: 0, top: 0 });
   useEffect(() => {
     const overlay = element.current?.parentElement;
@@ -278,8 +287,8 @@ function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, a
       for (;;) {
         const { card, aim, spot } = usePlacing.getState();
         if (!latest.current || !card || !aim) return;
-        /* A held thing that the game draws is asked about with its picture (useGameHeld). */
-        if (latest.current.draws && usePlacing.getState().held) return;
+        /* A thing that the game draws is asked about with its picture (useGameHeld). */
+        if (latest.current.draws) return;
         const { contents, look } = latest.current;
         if (spot?.x === aim.x && spot.y === aim.y && spot.contents === contents) return;
         const said = await look(card, aim);

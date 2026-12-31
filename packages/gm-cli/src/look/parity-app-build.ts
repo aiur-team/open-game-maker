@@ -50,6 +50,8 @@ export async function buildAppForParity(ctx: GmContext, root: string, timeoutMs 
     const env = { ...process.env };
     for (const name of Object.keys(env))
       if (/^VITE_/i.test(name) || name === 'NODE_ENV' || name === 'NODE_OPTIONS') delete env[name];
+    /* The public app has the game's own chat on, so the check looks at that one. */
+    env.VITE_PRIVATE_GAME_CONVERSATION = '1';
     const store = (await runParityBuildCommand('pnpm', ['store', 'path'], root, 60_000, controller.signal, env)).trim();
     await runParityBuildCommand(
       'pnpm',

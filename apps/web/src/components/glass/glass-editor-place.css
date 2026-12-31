@@ -81,6 +81,11 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   color: var(--acc);
   filter: drop-shadow(var(--place-art-1));
 }
+/* What hangs from the creator's hand sways from its top (sway.ts). */
+:is(.ev .held > *, .ev-canvas .gst > :not(:first-child)) {
+  rotate: var(--sway, 0deg);
+  transform-origin: 50% 0;
+}
 .ev .held :is(img, canvas) {
   width: 100%;
   height: 100%;

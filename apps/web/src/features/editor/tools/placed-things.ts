@@ -119,6 +119,9 @@ export type CanvasThings = PlacedThings & {
     at(point: PagePoint): string | undefined;
     between(from: PagePoint, to: PagePoint): readonly string[];
     box(id: string): CSSProperties | undefined;
+    /** The middle of one on the page, and the map moved by this many page pixels. */
+    middle(id: string): PagePoint | undefined;
+    pan(by: PagePoint): void;
   };
 };
 

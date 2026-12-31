@@ -94,14 +94,14 @@ try {
         }
         const usesSharedRim = await specimen.evaluate((element, pseudoElement) => {
           const probe = document.createElement('span');
-          probe.style.backgroundImage = 'var(--ogm-component-rim)';
+          probe.style.boxShadow = 'var(--ogm-component-rim)';
           element.append(probe);
-          const expected = getComputedStyle(probe).backgroundImage;
+          const expected = getComputedStyle(probe).boxShadow;
           probe.remove();
-          return expected !== 'none' && getComputedStyle(element, pseudoElement).backgroundImage === expected;
+          return expected !== 'none' && getComputedStyle(element, pseudoElement).boxShadow === expected;
         }, pseudo);
         if (!usesSharedRim && process.env.RIM_ALLOW_LEGACY !== '1') {
-          throw new Error(`${backdrop} ${kind} does not resolve its rim background to the shared token`);
+          throw new Error(`${backdrop} ${kind} does not resolve its edge to the shared token`);
         }
         const box = await specimen.boundingBox();
         if (!box) throw new Error(`${backdrop} ${kind} has no visible bounds`);

@@ -92,7 +92,10 @@ function carry(
   };
   const showing =
     lead &&
-    showLanding(shell, { prefab: lead.asset ?? lead.enemy, asset: lead.asset }, () => ({ by, at: inPicture() }));
+    showLanding(shell, { id: lead.id, prefab: lead.asset ?? lead.enemy, asset: lead.asset }, () => ({
+      by,
+      at: inPicture(),
+    }));
   const letGo = (end: HeldEnd) => {
     showing?.(end);
     useCanvasView.setState({ held: undefined });

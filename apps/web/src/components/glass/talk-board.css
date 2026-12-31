@@ -5,11 +5,11 @@
 }
 
 .ogm-talk-board .ogm-message-agent:not(.ogm-message-failed) {
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: var(--ogm-component-voice-card-fill);
 }
 
 .ogm-talk-board .ogm-message-self:not(.ogm-message-failed) {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 
 .ogm-talk-board .ogm-glass-button.qr {

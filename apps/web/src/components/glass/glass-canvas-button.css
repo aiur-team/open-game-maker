@@ -11,17 +11,7 @@
   .ogm-glass-button.ogm-button-canvas {
   font-family: var(--ogm-font-body);
   line-height: 1.35;
-  border: 1px solid var(--ogm-component-button-edge);
-  background: var(--gloss), var(--ogm-glass-card-fill-hi);
   box-shadow: var(--ogm-component-button-shadow);
-}
-:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  :is(
-    .ogm-glass-button.ogm-button-canvas,
-    .ogm-glass-orb.ogm-orb-canvas,
-    .app-chrome:has(.ogm-nav-canvas) > .studio-menu-control > .studio-menu-button
-  )::after {
-  content: none;
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-button.ogm-button-canvas:is(
@@ -31,8 +21,7 @@
     .ogm-tone-info,
     .ogm-tone-danger
   ) {
-  border-color: var(--ogm-component-action-edge);
-  background: var(--gloss), var(--ogm-action-color);
+  background: var(--ogm-action-color);
   box-shadow: var(--ogm-component-action-shadow);
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
@@ -46,16 +35,14 @@
     .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass,
     .app-chrome:has(.ogm-nav-canvas) > .studio-menu-control > .studio-menu-button
   ) {
-  border: 1px solid var(--orb-edge);
-  background: var(--gloss), var(--ogm-component-orb-fill);
+  background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
 }
 
 /* The canvas's `.orb.go`, `.orb.new` and the like: the action fill with the 1 px action edge and its coloured shadow. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-orb.ogm-orb-canvas:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger) {
-  border: 1px solid var(--ogm-component-action-edge);
-  background: var(--gloss), var(--ogm-action-color);
+  background: var(--ogm-action-color);
   box-shadow: var(--ogm-component-action-shadow);
 }
 
@@ -80,6 +67,10 @@
   border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
   background: var(--canvas-row-fill);
   box-shadow: none;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-canvas-row:not([data-state='draft'], [data-state='sent'])::after {
+  content: none;
 }
 
 /* The canvas's `.top h1` has no shadow behind its words. */
@@ -111,29 +102,22 @@
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   :is(
     .ogm-glass-pane,
-    .ogm-glass-button.ogm-button-canvas:not(.ogm-tone-glass),
-    .ogm-glass-orb.ogm-orb-canvas:not(.ogm-tone-glass)
-  ).ogm-edge-cut {
-  border: 1px solid;
-  border-color: var(--access-art-42) var(--access-art-47);
-}
-:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  :is(
-    .ogm-glass-pane,
     .ogm-glass-button.ogm-button-canvas.ogm-no-action-glow,
     .ogm-glass-orb.ogm-orb-canvas.ogm-no-action-glow
   ).ogm-edge-cut {
   box-shadow: 0 6px 18px -6px var(--access-art-49);
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
-  .ogm-glass-pane.ogm-edge-cut::before {
-  content: none;
+  .ogm-glass-pane.ogm-edge-cut:not(.ogm-glass-sheet) {
+  border: 1px solid transparent;
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-edge-cut:not(.ogm-glass-sheet)::before {
+  inset: -1px;
 }
 /* The canvas's `.orb.gb` (Access): the cut edge round a darker fill without a gloss. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass.ogm-edge-cut {
-  border-color: var(--access-art-42) var(--access-art-47);
-  background: var(--ogm-glass-card-fill-hi);
   box-shadow: 0 6px 18px -6px var(--access-art-49);
 }
 
@@ -155,13 +139,12 @@
   .ogm-glass-segmented.ogm-segment-canvas
   > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
-  background: var(--gloss), var(--ogm-ink-ink);
+  background: var(--ogm-ink-ink);
 }
 
 /* The canvas's `.switch`: its strong card fill and sharp gloss. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-switch.ogm-switch-canvas {
-  --ogm-glass-gloss: var(--gloss);
   --ogm-component-switch-fill: var(--card-fill-strong);
 }
 
@@ -170,7 +153,6 @@
    neighbours need the board's 12 px gap; the track is painted inside it, with its two round ends. */
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-slider.ogm-slider-canvas {
-  --ogm-glass-gloss: none;
   --ogm-component-bar-radius: 0;
   --ogm-component-slider-height: 24px;
   --ogm-component-slider-track-height: 6px;

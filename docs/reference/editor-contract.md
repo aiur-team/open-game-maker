@@ -126,9 +126,9 @@ first screen that uses them.
   `{ music: { control, pick, missing?, vol?, loop? } | null, effects?: [{ control, pick, missing? }] }`, at most four
   times a second and only when something is new. The SDK fills it from the `slot` of `music`, `musicStems`, `play` and
   `playOneOf` (SDK README, "Editor asset slots"). A build that never sends it shows no marks.
-- **A spot.** The tool Edit offers "Play from here" while nothing is selected, in a category with `canvas: 'level'` and on an
-  open map scene; in the arena `editor.start` is refused. `playFrom` gets the point `screenToWorld` gives there: stand the
-  player on it, still, and refuse with a few words a creator understands. They are shown as they are.
+- **A spot.** The app has no button for it: Play in the top bar starts a game. In the arena `editor.start` is refused.
+  `playFrom` gets the point `screenToWorld` gives there: stand the player on it, still, and refuse with a few words a
+  creator understands.
 
 ## What the check says
 

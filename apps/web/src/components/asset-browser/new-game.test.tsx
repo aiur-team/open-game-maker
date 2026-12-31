@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const root = ['visual', 'pixel', 'smallscaleint'];
-const tile = {
+const picture = {
   id: 'knight',
   title: 'Knight',
   kind: 'sprite',
@@ -24,10 +24,10 @@ const tile = {
   previews: { thumb: '/api/catalog/media/knight.png' },
   usedIn: [],
 };
-const category = { id: 'characters', label: 'Characters', count: 1, packs: 1, samples: [tile] };
+const category = { id: 'characters', label: 'Characters', count: 1, packs: 1, samples: [picture] };
 const explosions = { ...category, id: 'explosions', label: 'Explosions' };
 
-function mount() {
+function mount(tile = picture) {
   const requests: { path: string[]; kinds?: string[] }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -170,4 +170,18 @@ it('uses the exact selected set path and leaves an unchosen look at the visual r
   expect(newGameVisualRoot()).toEqual(['visual']);
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('animation');
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('map');
+});
+
+it.each([
+  [picture, 0],
+  [{ ...picture, previews: { ...picture.previews, sheet: '/api/catalog/media/knight-walk.png' } }, 1],
+  [{ ...picture, kind: 'model' }, 1],
+])('offers Details only for an asset that plays or turns on its page', { timeout: 30_000 }, async (asset, count) => {
+  mount(asset);
+  fireEvent.click(await screen.findByRole('button', { name: 'Characters, 1 assets' }, { timeout: 5000 }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Starting picks' })).toBeNull());
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Knight' }, { timeout: 5000 }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Knight' }));
+  expect(dialog.getByRole('button', { name: 'Full screen, Knight' })).toBeVisible();
+  expect(dialog.queryAllByRole('button', { name: 'Details' })).toHaveLength(count);
 });

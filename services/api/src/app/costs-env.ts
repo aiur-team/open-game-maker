@@ -16,6 +16,8 @@ export const costsEnvSpec = {
   OGM_COSTS_RAILWAY_WORKSPACE_ID: { kind: 'string', required: false },
   OGM_COSTS_GITHUB_TOKEN: { kind: 'secret', required: false },
   OGM_COSTS_GITHUB_ACCOUNT: { kind: 'string', required: false },
+  // What an admin stopped, for this host's scripts (#3721): deploys, the image broker, the fal client, the launcher.
+  OGM_COST_STOPS_FILE: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'cost-stops.json') },
   OGM_ASSET_CDN_REPORT: {
     kind: 'path',
     default: join(homedir(), '.local', 'share', 'ogm', 'asset-cdn-report.json'),

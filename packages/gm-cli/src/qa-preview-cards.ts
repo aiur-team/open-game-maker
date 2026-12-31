@@ -18,8 +18,17 @@ export async function previewFailed(page: Page, timeout: number): Promise<boolea
     );
   await settled(['playable', 'ready', 'error', 'unchecked']);
   for (const card of await page.locator(previewCards).all())
-    if ((await card.getAttribute('data-qa-preview-state')) === 'playable')
+    if ((await card.getAttribute('data-qa-preview-state')) === 'playable') {
       await card.getByRole('button', { name: 'Play', exact: true }).click();
-  await settled(['ready', 'error', 'unchecked']);
+      await page.waitForFunction(
+        (named) => ['ready', 'error', 'unchecked'].includes(named?.getAttribute('data-qa-preview-state') ?? ''),
+        await card.elementHandle(),
+        { timeout },
+      );
+      if ((await card.getAttribute('data-qa-preview-state')) === 'error') return true;
+      // The game covers the page; an earlier build plays inside the card.
+      const close = page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true });
+      if (await close.isVisible()) await close.click();
+    }
   return (await page.locator('[data-qa-preview-state="error"]').count()) > 0;
 }

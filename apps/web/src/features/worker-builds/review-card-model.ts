@@ -43,9 +43,9 @@ export type ReviewCardProps = {
   dictationTarget?: VoiceTarget;
   playUrl?: string;
   onPlay?(): void;
+  /** The card's own build, which its Play button opens over the card. */
+  playable?: ReactNode;
   children?: ReactNode;
-  /** The build while it plays in the card: it stands with the options, above the note. */
-  playing?: ReactNode;
   playControl?: ReactNode;
   advanceLabel?: string;
   version?: number;

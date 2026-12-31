@@ -347,6 +347,11 @@ if ! source_unchanged "$ROOT" "$BUILD_GIT_SHA"; then
   printf 'deploy: commit or source files changed during staging\n' >&2
   exit 1
 fi
+# Asked again: the build took minutes.
+if cost_stopped netlify; then
+  printf 'deploy: paused by an admin (Admin > Resources, Netlify); nothing was uploaded\n' >&2
+  exit 1
+fi
 # Reserve before contacting Netlify so an interrupted upload cannot leave the daily slot open.
 web_deploy_record "$BUILD_GIT_SHA" uploading
 PUBLISH_RESULT=failed

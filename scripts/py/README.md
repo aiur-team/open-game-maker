@@ -43,8 +43,10 @@ measures it round after round. It stops with exit 1 and the reason when that com
 nothing new while files are still open.
 
 `vtt_grid.py` decides each picture's grid (columns, rows, pixels per square) and says whether it comes from the VTT export,
-the file name or the picture itself. A picture that ends inside a square counts its whole squares and has `cut_off`. `vtt_game_maps.py [--select layout/variation,...]` then makes copies of at most 2048 px as the private
+the file name or the picture itself. A picture that ends inside a square counts its whole squares and has `cut_off`. `vtt_game_maps.py [--first | --select layout/variation,...] [--out DIR]` then makes copies of at most 2048 px as the private
 pack `battle-maps`, if the map collection's own rights allow in-game use. Run `gm packs index` afterwards.
+A copy from a VTT export brings walls, doors and lights in squares (`<variation>.board.json`), unless `vtt_wall_fit.py` finds
+that they do not lie on the picture.
 
 Set `OGM_ASSETS_ROOT` to a private staging library when testing. Use `--select map-id:variation-id,...` to reproduce
 specific bake-off source images and `--no-fallback` when only validated Qwen tags are acceptable. No model weights or

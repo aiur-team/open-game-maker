@@ -269,6 +269,30 @@ it('says beside a known wait that a step also needs something outside the list, 
   expect(notes.map((note) => note.getAttribute('href') !== null)).toEqual([true, false]);
 });
 
+it('names a ticket outside the plan that the server names, and never calls it finished without proof', async () => {
+  const [ten, eleven] = ORDERS['needs a later step'].tickets;
+  const linesOf = async (beyond: object[]) => {
+    const tickets = [
+      { ...ten, needs: [], beyond },
+      { ...eleven, needs: [] },
+    ];
+    const { container, unmount } = await show({ ...ORDERS['needs a later step'], tickets, edges: [] });
+    const notes = [...container.querySelectorAll('.activity-build-note')];
+    const said = notes.map((note) => note.textContent);
+    expect(notes.some((note) => note.hasAttribute('href'))).toBe(false);
+    expect(titles()).toEqual(['Step 10', 'Step 11']);
+    unmount();
+    return said;
+  };
+  expect(await linesOf([{ title: 'Ending scene', closed: false }])).toEqual([
+    'Waits for Ending scene (not in this list)',
+  ]);
+  expect(await linesOf([{ title: 'Moss floor', closed: true }])).toEqual(['Moss floor was closed, not finished']);
+  expect(await linesOf([{ title: 'Echo' }])).toEqual(['Waits for Echo (not in this list)']);
+  expect(await linesOf([{ title: 'Lantern light', closed: true, landed: true }])).toEqual([]);
+  expect(await linesOf([{ closed: false }])).toEqual(['Waits for a task outside this plan']);
+});
+
 it('says two reasons at a card and how many more there are, which opens the task', async () => {
   const [ten, eleven] = ORDERS['needs a later step'].tickets;
   const step = (id: string) => ({ ...eleven, id, number: Number(id), title: `Step ${id}`, needs: [] });

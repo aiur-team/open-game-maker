@@ -30,7 +30,7 @@ def picture_grid(record: dict, variation: dict) -> tuple[dict | None, str | None
     cols, rows = max(1, round(width / STANDARD_PX)), max(1, round(height / STANDARD_PX))
     if fits(width, height, cols, rows, STANDARD_PX):
         return {"cols": cols, "rows": rows, "cell_px": STANDARD_PX, "from": "derived"}, None
-    cols, rows = width // STANDARD_PX, height // STANDARD_PX
+    cols, rows = int(width / STANDARD_PX + SLACK), int(height / STANDARD_PX + SLACK)
     if cols and rows:
         return {"cols": cols, "rows": rows, "cell_px": STANDARD_PX, "from": "derived", "cut_off": True}, None
     return None, f"{width}x{height} px is smaller than one square"

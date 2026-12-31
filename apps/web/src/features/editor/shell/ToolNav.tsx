@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { useCanvasView } from '../canvas-view';
@@ -26,6 +26,13 @@ export function ToolNav({
   const { tool } = useEditorShell();
   const active = EDITOR_TOOLS.find(({ id }) => id === tool) ?? EDITOR_TOOLS[0];
   const adding = useCanvasView((view) => view.adding) && active.id === 'select';
+  /* Edit folds them while it is the pressed one, so the keys and a controller go on from the button in their place. */
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (wasOpen.current && collapsed && document.activeElement === document.body)
+      document.querySelector<HTMLElement>('.orb[data-editor-nav="left"]')?.focus();
+    wasOpen.current = !collapsed;
+  }, [collapsed]);
   if (collapsed)
     return (
       <GlassBoardButton

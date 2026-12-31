@@ -222,6 +222,7 @@ export function parseAnswer(text: string, scope: Input['scope']): Answer | null 
  */
 export function createHeadlessConversation(options: {
   transports: Transport[];
+  stopped?: () => boolean;
   facts: (gameId: string) => Promise<GameFacts>;
   charge: (turnId: string, microUsd: number) => void;
   log: (line: LogLine) => void;

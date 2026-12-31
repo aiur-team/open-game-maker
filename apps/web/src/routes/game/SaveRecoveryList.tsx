@@ -11,7 +11,7 @@ function SaveSection({ title, children }: { title: string; children: ReactNode }
   return (
     <section className="ogm-save-history" aria-label={title}>
       <h3>{title}</h3>
-      <div className="ogm-save-history-list">{children}</div>
+      <div className="ogm-save-history-list ogm-save-recovery-list">{children}</div>
     </section>
   );
 }

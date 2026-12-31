@@ -125,7 +125,7 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-menu-control:not([data-play-view]) > .studio-menu-button[data-game-play='true'],
 .studio-back-button:not([data-play-view])[data-game-play='true'] {
-  background: var(--glow-sheen), color-mix(in srgb, var(--night-3) 85%, transparent);
+  background: color-mix(in srgb, var(--night-3) 85%, transparent);
   color: var(--cream);
 }
 

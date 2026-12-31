@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
 import { gameId, first, second, installPreviewReview } from './support/preview-review-fixture';
-import { gameId as taskGame, installApi } from './support/ticket-detail-fixtures';
 
 test('plays a preview, sends a verdict and shows a newer push', async ({ page }, testInfo) => {
   const state = await installPreviewReview(page);
@@ -11,7 +9,8 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   const card = page.getByRole('region', { name: 'Preview for task 42' });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(card.locator('iframe')).toBeVisible();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.locator('iframe')).toBeVisible();
   await expect(page.frameLocator('iframe').getByText('Bridge fixture')).toBeVisible();
   await expect(page.frameLocator('iframe').locator('body')).toHaveAttribute('data-cache', 'blocked');
   await expect(page.frameLocator('iframe').locator('body')).toHaveAttribute('data-locks', 'undefined');
@@ -24,9 +23,15 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
         .evaluate(() => (window as unknown as { __fixture?: { applies: unknown[] } }).__fixture?.applies.length ?? 0),
     )
     .toBeGreaterThan(0);
+  // The message box floats over the viewer, so the game ends above it.
+  const game = (await viewer.locator('iframe').boundingBox())!;
+  const bar = await page.locator('.executor-chat-bar').boundingBox();
+  if (bar) expect(game.y + game.height).toBeLessThanOrEqual(bar.y);
   const still = testInfo.outputPath('preview-review.png');
   await page.screenshot({ path: still });
   await testInfo.attach('preview-review', { path: still, contentType: 'image/png' });
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toHaveCount(0);
   await card.getByLabel('Review note').fill('  The jump feels good  ');
   await card.getByRole('button', { name: 'A, thumbs up' }).click();
   await card.getByRole('button', { name: 'Send review' }).click();
@@ -43,44 +48,13 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   await page.clock.fastForward(30_000);
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(card.locator('iframe')).not.toHaveAttribute('src');
+  await expect(viewer.locator('iframe')).not.toHaveAttribute('src');
   await expect
     .poll(() => page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/${second}/index.html`)))
     .toBe(true);
+  await viewer.getByRole('button', { name: 'Close' }).click();
   const review = page.getByRole('article', { name: 'Which look?' });
   await review.getByRole('button', { name: 'B, thumbs up' }).click();
   await review.getByRole('button', { name: 'Send review' }).click();
   await expect.poll(() => state.choice).toMatchObject({ option_id: 'blue', version: 1 });
-});
-
-test('gives a preview played in a task’s chat the shape of a game', async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await installApi(page, { hasFiledJob: false });
-  const api = `**/api/v1/games/${taskGame}`;
-  await page.route(`${api}/review-play-check*`, (route) => route.fulfill({ json: { state: 'pass' } }));
-  await page.route(`${api}/previews/12/design*`, (route) =>
-    route.fulfill({ json: { rev: 0, doc: { schemaVersion: 1, globals: {}, entities: {} } } }),
-  );
-  await page.route(`${api}/previews`, (route) =>
-    route.fulfill({
-      json: {
-        previews: [
-          {
-            ticket: '12',
-            buildId: first,
-            createdAt: '2026-11-17T10:00:00.000Z',
-            question: 'Does the jump feel right?',
-          },
-        ],
-      },
-    }),
-  );
-  await page.goto(`/all/activity?game=${taskGame}&ticket=${encodeURIComponent(`${taskGame}#12`)}`);
-  const card = page.getByRole('article', { name: 'Does the jump feel right?' });
-  await card.getByRole('button', { name: 'Play', exact: true }).click();
-  // The card is as tall as what it holds, so a game that brings no shape of its own shrinks to a strip.
-  const game = (await card.locator('.review-deck-playable').boundingBox())!;
-  const frame = (await card.locator('.review-deck-playable-frame').boundingBox())!;
-  expect(game.width / game.height).toBeCloseTo(16 / 9, 1);
-  expect(frame.height).toBeCloseTo(game.height, 0);
 });

@@ -22,6 +22,11 @@
       "minLength": 1,
       "maxLength": 2000
     },
+    "tagline": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
     "scope": {
       "type": "object",
       "properties": {

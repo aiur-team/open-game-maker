@@ -9,6 +9,7 @@ import { useBuilds, useVersionBranches } from '../../../routes/game/versions/api
 import { publishableBuild } from '../../../routes/game/versions/rules';
 import '../../../routes/game/versions/versioning.css';
 import { getGame } from '../../editor/api';
+import { OfferClashes } from './OfferClash';
 import { VersionsList } from './VersionsList';
 import { VersionsMerge } from './VersionsMerge';
 import { VersionsPublish } from './VersionsPublish';
@@ -118,6 +119,7 @@ export function VersionsTool({
             </GlassButton>
           </p>
         ) : null}
+        <OfferClashes gameId={gameId} owner={versions.owner} />
         <VersionsList gameId={gameId} versions={versions} rows={rows} onStep={show} onNavigate={onNavigate} />
       </div>
       {step}

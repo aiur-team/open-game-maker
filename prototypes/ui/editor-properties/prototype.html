@@ -72,18 +72,14 @@ const now = boards[state] ?? boards.one;
 /* On the game: rings, a lock, a wave's number. */
 const at = wide ? [[300, 330, 130], [520, 440, 110], [440, 230, 100]] : upright ? [[212, 150, 76], [110, 190, 66], [300, 200, 62]] : [[330, 170, 84], [200, 210, 74], [410, 90, 70]];
 const alone = [{ img: state === 'wave' ? 'goblin-chief.png' : 'goblin-brute.png', at: at[0], ring: locked ? 'locked' : true, badge: locked ? icon('lock', 14, 2.4) : state === 'wave' ? 2 : '', handles: !locked }];
-const people = state === 'nothing' ? [] : ['several', 'group'].includes(state) ? at.map((spot) => ({ img: 'goblin-brute.png', at: spot, ring: true })) : alone;
+const people = ['several', 'group'].includes(state) ? at.map((spot) => ({ img: 'goblin-brute.png', at: spot, ring: true })) : alone;
 
 /* On a phone the values take the cards' place; on a wide screen they stand under them. */
 const title = (words) => `<div class="hd"><button class="title" aria-label="Name: ${words}"><span>${words}</span>${/things/.test(words) ? '' : icon('edit', 16)}</button>${round('down', wide ? 'Close' : 'Collapse the panel')}</div>`;
 /* The title becomes the field, and goes back when it is kept or left. */
 const values = (now.naming ? `<div class="set" style="padding-bottom:8px">${now.naming}</div>` : title(now.title)) + list(...now.rows);
 const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles grid3">${goblinCards()}</div></div>`;
-/* Edit is on and nothing is selected: from here a tap picks where to play from. The list is board editor-find. */
-const nothing = `<div class="set">${pair(`<button class="btn sm">${icon('play', 18)}Play from here</button>`)}</div>`;
-const inside = state === 'nothing'
-  ? wide ? cards + `<div class="sect" style="padding-top:12px">${nothing}</div>` : panelHead({ open: 'Placed', bare: true }) + nothing
-  : wide ? cards + `<div class="sect fill">${values}</div>` : values;
+const inside = wide ? cards + `<div class="sect fill">${values}</div>` : values;
 screen({ tools: !upright, hand: { tool: 'edit' }, over: people.map(placed).join(''), section: panel(inside, { width: 340 }) });
 </script>
 </body>

@@ -33,6 +33,12 @@ export const OGM_COSTS_ENV_NAMES: readonly EnvName[] = [
     doc: 'whose Actions bill is read: orgs/<organization> or users/<user>',
   },
   {
+    name: 'OGM_COST_STOPS_FILE',
+    unit: 'shared',
+    kind: 'path',
+    doc: "the paid services an admin stopped, written by the API for this host's deploy scripts, image broker and worker launcher",
+  },
+  {
     name: 'OGM_ASSET_CDN_REPORT',
     unit: 'api',
     kind: 'path',

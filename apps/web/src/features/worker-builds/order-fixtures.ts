@@ -9,6 +9,7 @@ type Step = {
   /** What OGM's own plan says beside the contract. */
   needs?: unknown;
   unfiled?: string[];
+  beyond?: { title: string; closed?: boolean; landed?: boolean }[];
   outside?: boolean;
   closed?: boolean;
   merged?: boolean;

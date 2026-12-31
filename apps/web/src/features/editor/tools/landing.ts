@@ -16,7 +16,7 @@ const refuse = (refused: boolean) => {
  */
 export function showLanding(
   { editor: { frame }, size }: EditorShell,
-  thing: { prefab: string; asset?: string },
+  thing: { id: string; prefab: string; asset?: string },
   carried: () => { by: PagePoint; at?: NormalizedPoint },
 ): (end: HeldEnd) => void {
   const draws = frame?.drawsHeld?.() ?? false;

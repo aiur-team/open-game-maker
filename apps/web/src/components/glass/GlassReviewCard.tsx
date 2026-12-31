@@ -203,7 +203,8 @@ export function GlassReviewChoice({
   voteDisabled?: boolean;
   single?: boolean;
   children: ReactNode;
-  onOpen(): void;
+  /** `choice`: the picture that was pressed. */
+  onOpen(choice: HTMLElement): void;
   onPick(): void;
 }) {
   const face = verdict ? (
@@ -215,7 +216,11 @@ export function GlassReviewChoice({
   );
   return (
     <div className={`cell ${verdict ?? ''}`}>
-      <GlassBoardButton className="choice" aria-label={`Open ${letter}: ${label}`} onClick={onOpen}>
+      <GlassBoardButton
+        className="choice"
+        aria-label={`Open ${letter}: ${label}`}
+        onClick={({ currentTarget }) => onOpen(currentTarget)}
+      >
         {children}
       </GlassBoardButton>
       {original ? (

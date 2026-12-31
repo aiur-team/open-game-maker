@@ -22,7 +22,6 @@ import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
 import { sayLocked, usePlacedThings, type CanvasThings, type PlacedThing } from './placed-things';
-import { usePlayFrom } from './play-from';
 import { groupOf, tapped } from './thing-names';
 import { usePress, type By, type Drag, type Press } from './press';
 import { useGameRings } from './rings';
@@ -52,7 +51,10 @@ function useProperties({ selection, thing: find }: CanvasThings) {
   };
   const latest = useRef(show);
   latest.current = show;
-  useEffect(() => latest.current(selection), [selected, count, several]);
+  const listed = useCanvasView((view) => view.listed);
+  useEffect(() => {
+    if (listed === undefined || listed !== selected) latest.current(selection);
+  }, [selected, count, several, listed]);
   return show;
 }
 
@@ -159,10 +161,8 @@ function Surface({
   carry: ReturnType<typeof useCarry>;
   focusable: boolean;
 }) {
-  const shell = useEditorShell();
-  const { category, editor, size, tool } = shell;
+  const { category, editor, size, tool } = useEditorShell();
   const { arena, compareRoot, frame } = editor;
-  const from = usePlayFrom(shell);
   const { map, readOnly, select, selection } = things;
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
@@ -209,7 +209,6 @@ function Surface({
     if (tool === 'hand') return map ? {} : hand.press(at);
     /* Moves the view. An open map moves itself where a press has no drag. */
     const look = map ? undefined : hand.press(at).drag;
-    if (from?.picking) return { tap: () => from.at(at), drag: look };
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
       return { tap: () => void (spot && arena.place(spot)), drag: by === 'finger' ? look : undefined };

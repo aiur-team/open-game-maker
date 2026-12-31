@@ -36,7 +36,24 @@ const keptOnMain =
   ({ kind, id, seen }) =>
     kind !== 'asset' || !take.some((each) => each.id === id && each.seen === seen);
 
+const running = new Map<string, Promise<unknown>>();
+
+/**
+ * One at a time for each offer. A caller that stopped waiting for its answer asks again, and may undo the merge once it
+ * hears of a clash: by then the first one must be over.
+ */
 export async function landOffer(op: ExtractCommitOp<'land_offer'>, context: OperationContext): Promise<CommitResult> {
+  if (op.check) return land(op, context);
+  const key = `${op.gameId}/${op.sha}`;
+  const before = running.get(key) ?? Promise.resolve();
+  const landing = before.catch(() => undefined).then(() => land(op, context));
+  running.set(key, landing);
+  return landing.finally(() => {
+    if (running.get(key) === landing) running.delete(key);
+  });
+}
+
+async function land(op: ExtractCommitOp<'land_offer'>, context: OperationContext): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
   const { request } = await context.app.forOwner(repository.owner);
   if (repository.path !== ROOT_GAME_PATH || !(await findCommit(request, repository, op.sha)))

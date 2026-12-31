@@ -83,6 +83,11 @@ export function useScenePieces(): CanvasThings | undefined {
         const boxed = map.drawn().pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to));
         return meant(categories, boxed);
       },
+      middle(unit) {
+        const piece = map.drawn().pieces.find((drawn) => drawn.unit === unit);
+        return piece && pagePoint(map, piece.center);
+      },
+      pan: ({ x, y }) => map.see({ ...map.view, x: map.view.x + x, y: map.view.y + y }),
       box(unit) {
         const shown = held?.doc ?? doc;
         /* One in hand is the selected one, and it may have another unit where it is now. */

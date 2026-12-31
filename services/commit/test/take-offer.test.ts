@@ -1,6 +1,7 @@
 import type { CommitOp, LockEntry } from '@ogm/contracts';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
+import { executeOperation } from '../src/ops/registry.js';
 import { OFFER, WELL, design, offerWorld, text } from './offer-fixture.js';
 
 type SaveVersion = Extract<CommitOp, { kind: 'save_version' }>;
@@ -357,4 +358,24 @@ it('saves no version without the offer that it took', async () => {
   const { original, take, refs } = world();
   expect(await take('e'.repeat(40))).toMatchObject({ ok: false });
   expect(refs(original.directory)).toEqual(['refs/heads/main']);
+});
+
+it('starts no second merge of an offer into Main while the first one runs', async () => {
+  const { context, offers, brought, take, original } = offerWorld();
+  const sha = await take(await brought(4));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const forOwner = vi.fn<typeof context.app.forOwner>(async (owner) => {
+    await gate;
+    return context.app.forOwner(owner);
+  });
+  const slow = { ...context, offers, app: { ...context.app, forOwner } };
+  const land = () => executeOperation({ kind: 'land_offer', gameId: 'g_harbour', sha }, slow);
+  const both = Promise.all([land(), land()]);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(forOwner).toHaveBeenCalledOnce();
+  release();
+  const [first, second] = await both;
+  expect(first).toMatchObject({ ok: true, sha: original.branch('main') });
+  expect(second).toEqual({ ok: true, sha: original.branch('main') });
 });

@@ -68,17 +68,9 @@
   position: absolute;
   inset: 0;
   content: '';
-  padding: var(--ogm-component-rim-width);
   border-radius: inherit;
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
 }
 .new-font-preview[data-appearance='canvas'] .new-font-preview-title {
   color: var(--ogm-component-white);

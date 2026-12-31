@@ -8,8 +8,6 @@
   --body: var(--ogm-font-body);
   --acc: var(--ogm-role-working);
   --acc-ink: var(--catalogue-on-blue);
-  --lt: color-mix(in srgb, white 30%, transparent);
-  --dk: color-mix(in srgb, black 42%, transparent);
   --soft: 0 6px 18px color-mix(in srgb, black 30%, transparent);
 }
 .cat .gb {
@@ -39,26 +37,12 @@
   content: '';
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--board-rim-pill);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 /* glass.css 234-235, 244-245: boards with .rim (Genre, Vibe, World, Players, Sound) gloss the pill and brighten its
    rim; the .rim --gloss is the same value as --ogm-glass-gloss. */
-.cat.rim .gb::before {
-  background: var(--ogm-component-rim);
-}
-.cat.rim .gb {
-  background-image: var(--ogm-glass-gloss);
-}
 .cat .gb svg {
   display: block;
   flex: none;
@@ -175,9 +159,7 @@
 }
 /* NgSoundA's own `.gb.acc` shadow: Next floats over the tracks. */
 .new-game-screen[data-step='sound'] .new-sound-next {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 60%, transparent),
-    0 12px 30px -10px var(--acc);
+  box-shadow: 0 12px 30px -10px var(--acc);
 }
 
 /* App-only: the step body scrolls, so it would clip the tiles' shadows and the picked circles' glow, which the boards

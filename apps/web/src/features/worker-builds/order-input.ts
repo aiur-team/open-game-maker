@@ -21,8 +21,9 @@ export type OrderInput = {
   >;
   /** The rows as they are drawn. */
   document: BuildOrderDocument;
-  /** The titles of the steps that have no ticket yet, by the id they have in the comparison. They are not drawn. */
-  unfiled: Map<string, string>;
+  /** The titles of what steps wait for that is not drawn, by the id it has in the comparison: steps without a ticket yet,
+   *  and tickets outside the plan. */
+  elsewhere: Map<string, string>;
 };
 
 /* `failed` is left out: the plan says it of a closed step without a result and of an open one whose agent stopped. */
@@ -43,6 +44,10 @@ const field = (value: unknown, name: string): unknown =>
   value && typeof value === 'object' ? (value as Record<string, unknown>)[name] : undefined;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const factOf = (value: unknown, name: string): Fact => {
+  const said = field(value, name);
+  return typeof said === 'boolean' ? (said ? 'yes' : 'no') : 'unknown';
+};
 
 /**
  * The build order answer as Aiur's comparison takes it. The present reader refuses a whole answer when a prerequisite is
@@ -85,21 +90,28 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
     list(field(said.get(id), 'unfiled')).flatMap((title) =>
       text(title) ? [[`${id} ${text(title)}`, text(title)] as const] : [],
     );
+  const beyondOf = (id: string) =>
+    list(field(said.get(id), 'beyond')).map((ticket, at) => ({
+      key: `${id} beyond ${at}`,
+      title: text(field(ticket, 'title')),
+      closed: factOf(ticket, 'closed'),
+      landed: factOf(ticket, 'landed'),
+    }));
   const saidNeeds = (id: string) => {
     const needs = field(said.get(id), 'needs');
     if (!Array.isArray(needs) || !needs.every((need) => text(need))) return undefined;
-    const outside = field(said.get(id), 'outside') === true ? [OUTSIDE] : [];
-    return [...new Set([...needs.map(text), ...unfiledOf(id).map(([key]) => key), ...outside])];
+    const beyond = beyondOf(id);
+    const isOutside = field(said.get(id), 'outside') === true || beyond.some(({ title }) => !title);
+    const named = beyond.flatMap(({ key, title }) => (title ? [key] : []));
+    const outside = isOutside ? [OUTSIDE] : [];
+    return [...new Set([...needs.map(text), ...unfiledOf(id).map(([key]) => key), ...named, ...outside])];
   };
   const listsNeeds = document.status === 'known' && links.some(({ kind }) => kind === 'depends_on');
   const own: OrderInput['own'] = new Map();
   const rows = document.tickets.map(({ id, status }, rank) => {
     const listed = targets(id, 'depends_on');
     const needs = saidNeeds(id) ?? (listed.length > 0 || listsNeeds ? listed : null);
-    const word = (name: string): Fact => {
-      const value = field(said.get(id), name);
-      return typeof value === 'boolean' ? (value ? 'yes' : 'no') : 'unknown';
-    };
+    const word = (name: string) => factOf(said.get(id), name);
     const isClosed = word('closed');
     const closed = isClosed === 'unknown' ? (CLOSED[status] ?? 'unknown') : isClosed;
     own.set(id, {
@@ -117,6 +129,11 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
   const unfiled = new Map(document.tickets.flatMap(({ id }) => unfiledOf(id)));
   /* Part of the plan and open, after everything that has a ticket. What they need themselves is not said. */
   rows.push(...[...unfiled.keys()].map((id, at) => ({ id, rank: rows.length + at, needs: null, closed: false })));
+  const beyond = document.tickets.flatMap(({ id }) => beyondOf(id)).filter(({ title }) => title);
+  for (const { key, closed, landed } of beyond) {
+    own.set(key, { facts: { closed, landed, live: 'unknown' }, holds: [] });
+    rows.push({ id: key, rank: rows.length, needs: null, ...(closed !== 'unknown' && { closed: closed === 'yes' }) });
+  }
   const pin = {
     project: gameId,
     /* A plan's version does not change with its steps, so the revision is made from everything that is compared. */
@@ -136,6 +153,6 @@ export function orderInput(answer: object, gameId: string, grant: string): Order
     reader: { ...pin, grant, readable: rows.map(({ id }) => id) },
     own,
     document,
-    unfiled,
+    elsewhere: new Map([...unfiled, ...beyond.map(({ key, title }) => [key, title] as const)]),
   };
 }
