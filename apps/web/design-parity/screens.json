@@ -12217,8 +12217,7 @@
           "design": ".ft-footer .btn",
           "live": ".ft-footer .btn"
         }
-      },
-      "known": ["390x844 frame", "390x844 offered", "390x844 merged"]
+      }
     },
     "forks-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12277,8 +12276,7 @@
           "live": ".ft-footer .btn"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(2)",
-      "known": ["844x390 offered"]
+      "page": "body [style*='6628px'] > div:nth-child(2)"
     },
     "forks-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12349,8 +12347,7 @@
           "live": ".ft-footer .btn"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(3)",
-      "known": ["1280x800 offered", "1280x800 merged"]
+      "page": "body [style*='6628px'] > div:nth-child(3)"
     },
     "forks-detail": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12418,7 +12415,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(4)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-detail-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12482,7 +12479,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(5)",
-      "known": ["844x390 frame", "844x390 summary"]
+      "known": ["844x390 frame"]
     },
     "forks-detail-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12550,7 +12547,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(6)",
-      "known": ["1280x800 frame", "1280x800 summary", "1280x800 merge"]
+      "known": ["1280x800 frame", "1280x800 merge"]
     },
     "forks-over": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12618,7 +12615,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(7)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-unavailable": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12686,7 +12683,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(10)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 cost", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 cost", "390x844 merge"]
     },
     "forks-player": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12745,8 +12742,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(13)",
-      "known": ["390x844 frame", "390x844 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(13)"
     },
     "forks-player-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12805,8 +12801,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(14)",
-      "known": ["844x390 frame", "844x390 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(14)"
     },
     "forks-player-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12865,8 +12860,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(15)",
-      "known": ["1280x800 frame", "1280x800 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(15)"
     },
     "forks-empty": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",

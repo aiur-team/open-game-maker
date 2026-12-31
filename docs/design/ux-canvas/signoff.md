@@ -275,3 +275,7 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
 decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
 link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.
+
+## The game's own chat in the drawings (#4051, 2026-12-31)
+
+AgentChat, VoiceLive, ComposerCost and ComposerCostOver show the game's own chat that makers have, with the editor's bar of Editor v2 behind it ("replace message button with menu top right", 2026-12-22). VoiceLive has the "Show live voice" button, the way back to the call page; that button has no word from the creator yet. ComposerCost and ComposerCostOver wait for #4992 and are not in the design check until it is built. ForksTree uses the invented names and square screen corners. None of these is a new approval.
