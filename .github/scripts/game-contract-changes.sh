@@ -8,7 +8,6 @@ git diff --quiet --no-renames "$1" "$2" -- \
   packages/gm-cli/src/references.ts packages/gm-cli/src/resolve.ts packages/gm-cli/src/rules.ts \
   packages/gm-cli/src/fork-build.ts packages/gm-cli/src/asset-inventory.ts packages/gm-cli/src/inventory-io.ts \
   packages/gm-cli/src/assets-export \
-  packages/gm-cli/src/legacy-publish-rights.ts \
   packages/gm-cli/test/publish-open-games.test.ts packages/gm-cli/test/publish-open-games-fixture.ts \
   .github/workflows/ci.yml .github/scripts/game-contract-changes.sh .github/scripts/game-typecheck.sh \
   ':(exclude,glob)**/*.md' ':(exclude,glob)**/*.mdx' ':(exclude,glob)**/docs/**'
