@@ -89,6 +89,12 @@ const settings = (globals: object, then?: AppFixture['arrive']) =>
     }
     await page.locator('.ev .chiprow').getByRole('button', { name: 'Settings', exact: true }).click(timeout);
     await page.getByRole('group', { name: 'Presets' }).waitFor(timeout);
+    /* They wait for what was saved before. */
+    for (const name of ['Keep these values as a preset', 'Load layout'])
+      await page
+        .locator('.ev button:enabled')
+        .and(page.getByRole('button', { name, exact: true }))
+        .waitFor(timeout);
     await (then ?? rest)(page);
   });
 const changed = (then?: AppFixture['arrive']) =>
