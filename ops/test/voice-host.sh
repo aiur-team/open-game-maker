@@ -229,13 +229,24 @@ assert_eq 1 "$health_status" 'a foreign /healthz answer is not the voice host'
 assert_eq 1 "$stop_status" 'stop should refuse a foreign listener'
 assert_grep 'which is not the voice host' "$scratch/stop.err"
 
-# The OpenAI provider needs its own key and still the ElevenLabs one, which dictation uses.
+# The OpenAI provider needs its own key, and the ElevenLabs one only when narration is on.
 sed -i 's/^OGM_VOICE_PROVIDER=.*/OGM_VOICE_PROVIDER=openai_realtime/; /^ELEVENLABS_API_KEY=/d' "$OGM_ENV_DIR/voice-host.env"
 set +e
 vh check-env > /dev/null 2> "$scratch/openai.err"
 set -e
-assert_grep 'ELEVENLABS_API_KEY is empty (provider openai_realtime)' "$scratch/openai.err"
 assert_grep 'OPENAI_API_KEY is empty (provider openai_realtime)' "$scratch/openai.err"
+assert_not_grep ELEVENLABS "$scratch/openai.err"
+echo OPENAI_API_KEY=key-must-not-print >> "$OGM_ENV_DIR/voice-host.env"
+vh check-env > "$scratch/openai.out"
+assert_grep 'env ok (provider openai_realtime' "$scratch/openai.out"
+echo OGM_VOICE_NARRATION_ENABLED=true >> "$OGM_ENV_DIR/voice-host.env"
+set +e
+vh check-env > /dev/null 2> "$scratch/narration.err"
+status=$?
+set -e
+assert_eq 1 "$status" 'narration without an ElevenLabs key fails the check'
+assert_grep 'ELEVENLABS_API_KEY is empty (provider openai_realtime)' "$scratch/narration.err"
+assert_not_grep key-must-not-print "$scratch/narration.err"
 
 # A provider the host does not know is named before start, not discovered by a crash loop.
 sed -i 's/^OGM_VOICE_PROVIDER=.*/OGM_VOICE_PROVIDER=elevenlabs/' "$OGM_ENV_DIR/voice-host.env"
