@@ -3,6 +3,7 @@
 import { noteSessionUser } from './asset-pass';
 import { endHeadStart, headStart } from './head-start';
 import { apiUrl } from './origin';
+import { noteServerTime } from './server-clock';
 
 export type ApiInit = RequestInit & {
   json?: unknown;
@@ -76,9 +77,11 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
   if (!reads) endHeadStart();
   const plain = reads && !expectedUserId && body == null;
   const early = plain ? headStart(`/api/v1${path}`, requestInit.signal) : undefined;
+  const given = early && (await early);
   const response =
-    (early && (await early)) ??
-    (await fetch(apiUrl(`/api/v1${path}`), { ...requestInit, body, credentials: 'include', headers }));
+    given ?? (await fetch(apiUrl(`/api/v1${path}`), { ...requestInit, body, credentials: 'include', headers }));
+  /* An early answer waited for the app, so its time is not now. */
+  if (!given) noteServerTime(response.headers);
   if (reauthenticate && response.status === 401 && typeof window !== 'undefined') {
     const body: unknown = await response
       .clone()

@@ -5,7 +5,6 @@ import type {
   GameManifest,
   MergeConflict,
   MergePlan,
-  Patch,
   Transaction,
 } from '@ogm/contracts';
 import { MergePlanSchema } from '@ogm/contracts';
@@ -16,6 +15,7 @@ import type { BaseDocSource } from '../design/base-doc.js';
 import { assertLeaseForWrite } from '../design/lease.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { appendTransaction, findTransaction, readTransactions, resolveBranch, stableId } from '../design/store.js';
+import { patchesWithInverse, stillMerged } from './patches.js';
 import { setStatus } from './service.js';
 
 type Resolution = NonNullable<MergeConflict['resolution']>;
@@ -46,6 +46,21 @@ export class TargetMoved extends Error {
   constructor() {
     super('merge target moved after planning');
     this.name = 'TargetMoved';
+  }
+}
+
+export class SourceMoved extends Error {
+  constructor() {
+    super('merge source moved after planning');
+    this.name = 'SourceMoved';
+  }
+}
+
+/** Its files are in the game's repository, or on their way there: undoing the design alone would leave half of it. */
+export class MergeBroughtOffer extends Error {
+  constructor() {
+    super('the merge brought an offer’s files into main');
+    this.name = 'MergeBroughtOffer';
   }
 }
 
@@ -176,11 +191,18 @@ export async function createMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
   input: { gameId: string; sourceBranchId: string; targetBranchId: string },
-  options: { id?: string; now?: Date } = {},
+  options: {
+    id?: string;
+    now?: Date;
+    carried?: { carries: NonNullable<MergePlan['carries']>; conflicts: MergeConflict[] } | undefined;
+    /** The revision of the source that `carried` was read at. */
+    sourceHeadRev?: number;
+  } = {},
 ): Promise<MergePlan> {
   const sourceBranch = resolveBranch(sqlite, input.gameId, input.sourceBranchId);
   const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
   if (sourceBranch.id === targetBranch.id) throw new InvalidBranchPair();
+  if (options.sourceHeadRev !== undefined && sourceBranch.headRev !== options.sourceHeadRev) throw new SourceMoved();
   const fork = directFork(sourceBranch, targetBranch);
   const [{ doc: baseDoc }, oursManifest, theirsManifest] = await Promise.all([
     snapshotAt(sqlite, source, fork.baseBranchId, fork.baseRev),
@@ -191,17 +213,19 @@ export async function createMergePlan(
   const theirs = sideDelta(baseDoc, transactionsThrough(sqlite, targetBranch, fork.targetAfter));
   const merge = planMerge({ baseDoc, ours, theirs, oursManifest, theirsManifest });
   const now = options.now ?? new Date();
+  const conflicts = [...merge.conflicts, ...(options.carried?.conflicts ?? [])];
   const plan: MergePlan = {
     id: options.id ?? stableId('merge', now),
     gameId: input.gameId,
     sourceBranchId: sourceBranch.id,
     sourceHeadRev: sourceBranch.headRev,
+    ...(options.carried ? { carries: options.carried.carries } : {}),
     targetBranchId: targetBranch.id,
     baseRev: fork.baseRev,
     auto: merge.auto,
-    conflicts: merge.conflicts,
+    conflicts,
     code: 'clean',
-    status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
+    status: conflicts.length > 0 ? 'resolving' : 'planned',
   };
   insertPlan(sqlite, plan, targetBranch.headRev, now);
   return plan;
@@ -218,7 +242,8 @@ export function resolveMergeConflict(
   if (plan.status !== 'resolving') throw new WrongMergeStatus(plan.status);
   const conflict = plan.conflicts.find((candidate) => candidate.id === conflictId);
   if (!conflict) throw new MergePlanNotFound();
-  if (resolution === 'both' && conflict.kind !== 'delete_vs_edit') {
+  const whole = resolution === 'ours' || resolution === 'theirs';
+  if ((conflict.saved && !whole) || (resolution === 'both' && conflict.kind !== 'delete_vs_edit')) {
     throw new InvalidResolution(conflict.id);
   }
   conflict.resolution = resolution;
@@ -284,40 +309,13 @@ export async function previewMergePlan(
     .immediate();
 }
 
-function previousValue(doc: DesignDoc, path: Patch['path']): unknown {
-  let value: unknown = doc;
-  for (const part of path) {
-    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, part)) return undefined;
-    value = (value as Record<string | number, unknown>)[part];
-  }
-  return value;
-}
-
-function patchesWithInverse(doc: DesignDoc, patches: Patch[]): { patches: Patch[]; inverse: Patch[] } {
-  let current = structuredClone(doc);
-  const inverse: Patch[] = [];
-  for (const patch of patches) {
-    const before = previousValue(current, patch.path);
-    const path = structuredClone(patch.path);
-    if (patch.op === 'remove') {
-      if (before !== undefined) inverse.unshift({ op: 'add', path, value: structuredClone(before) });
-    } else if (before === undefined) {
-      inverse.unshift({ op: 'remove', path });
-    } else {
-      inverse.unshift({ op: 'replace', path, value: structuredClone(before) });
-    }
-    current = apply(current, [patch]);
-  }
-  return { patches, inverse };
-}
-
 export async function landMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
   gameId: string,
   planId: string,
   lease: MergeLease,
-  options: { now?: Date } = {},
+  options: { now?: Date; onLanded?: ((plan: MergePlan) => void) | undefined } = {},
 ): Promise<Transaction> {
   const row = planRow(sqlite, gameId, planId);
   const plan = parsedPlan(row);
@@ -350,6 +348,9 @@ export async function landMergePlan(
         now,
       );
       const sourceBranch = sourceBranchOf(sqlite, currentPlan);
+      /* An offer stays what was sent. A version of this game may have taken one since the plan was made. */
+      if (!currentPlan.sourceGameId && (currentPlan.sourceHeadRev ?? sourceBranch.headRev) !== sourceBranch.headRev)
+        throw new SourceMoved();
       const transaction = appendTransaction(
         sqlite,
         {
@@ -368,6 +369,7 @@ export async function landMergePlan(
         { now },
       );
       currentPlan.status = 'landed';
+      options.onLanded?.(currentPlan);
       writePlan(sqlite, currentPlan);
       sqlite.prepare('UPDATE merge_plans SET landed_tx_id = ? WHERE id = ?').run(transaction.id, planId);
       if (currentTarget.name === 'main') setStatus(sqlite, sourceBranch.id, 'merged');
@@ -384,25 +386,37 @@ export function abandonMergePlan(sqlite: Sqlite, gameId: string, planId: string)
   return plan;
 }
 
-export function rollbackMergePlan(
+/** Undoes what of the merge is still as it was merged, in the design as it is now; `kept` names what changed since. */
+export async function rollbackMergePlan(
   sqlite: Sqlite,
+  source: BaseDocSource,
   gameId: string,
   planId: string,
   lease: MergeLease,
   options: { now?: Date } = {},
-): Transaction {
+): Promise<{ transaction: Transaction; kept: string[] }> {
+  const undoable = () => {
+    const row = planRow(sqlite, gameId, planId);
+    const plan = parsedPlan(row);
+    if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) throw new WrongMergeStatus(plan.status);
+    if (plan.carries?.rebuild || plan.carries?.saves) throw new MergeBroughtOffer();
+    const landed = findTransaction(sqlite, row.landed_tx_id);
+    if (!landed) throw new MergePlanNotFound();
+    const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
+    if (!target.latestBuildId) throw new MergeBuildMissing();
+    return { plan, landed, target, buildId: target.latestBuildId };
+  };
+  const { landed, target: read } = undoable();
+  const { doc: current } = await snapshotAt(sqlite, source, read.id, read.headRev);
+  const { patches, kept } = stillMerged(current, landed);
+  const prepared = patchesWithInverse(current, patches);
+  /* As every later read will, all at once: a change that the design can't take, or is too big, is never saved. */
+  apply(current, prepared.patches);
   const now = options.now ?? new Date();
-  return sqlite
+  const transaction = sqlite
     .transaction(() => {
-      const row = planRow(sqlite, gameId, planId);
-      const plan = parsedPlan(row);
-      if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) {
-        throw new WrongMergeStatus(plan.status);
-      }
-      const landed = findTransaction(sqlite, row.landed_tx_id);
-      if (!landed) throw new MergePlanNotFound();
-      const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
-      if (!target.latestBuildId) throw new MergeBuildMissing();
+      const { plan, target, buildId } = undoable();
+      if (target.headRev !== read.headRev || buildId !== read.latestBuildId) throw new TargetMoved();
       assertLeaseForWrite(
         sqlite,
         {
@@ -414,8 +428,7 @@ export function rollbackMergePlan(
         },
         now,
       );
-      const sourceBranch = sourceBranchOf(sqlite, plan);
-      const transaction = appendTransaction(
+      const undone = appendTransaction(
         sqlite,
         {
           gameId,
@@ -424,16 +437,17 @@ export function rollbackMergePlan(
           leaseToken: 0,
           actor: lease.actor,
           kind: 'merge',
-          label: `Undid merge of ${sourceBranch.name}`,
-          baseBuildId: target.latestBuildId,
+          label: `Undid merge of ${sourceBranchOf(sqlite, plan).name}`,
+          baseBuildId: buildId,
           commands: [{ op: 'invoke', command: 'merge.rollback', args: { planId } }],
-          patches: landed.inverse,
-          inverse: landed.patches,
+          patches: prepared.patches,
+          inverse: prepared.inverse,
         },
         { now },
       );
-      sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(transaction.id, planId);
-      return transaction;
+      sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(undone.id, planId);
+      return undone;
     })
     .immediate();
+  return { transaction, kept };
 }

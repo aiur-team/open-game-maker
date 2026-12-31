@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { GameId, Id, IsoTime, MicroUsd } from './api.js';
 import { EditorContext } from './editor-context.js';
+import { MAX_PLAN_STEPS, TOO_MANY_STEPS } from './plan-steps.js';
 
 export const JobKind = z.enum(['new_game', 'feature', 'repair', 'scope']);
 export const JobState = z.enum([
@@ -35,7 +36,7 @@ export const JobPlan = z.object({
       }),
     )
     .min(1)
-    .max(12),
+    .max(MAX_PLAN_STEPS, TOO_MANY_STEPS),
   /** What the creator had open in the editor when asking. The server adds it; a model never writes it. */
   context: EditorContext.optional(),
 });

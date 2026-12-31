@@ -41,7 +41,11 @@ function commands(directory: string) {
     const above = parents!.split(' ').filter(Boolean);
     return { sha, tree: { sha: tree }, message, author: { name }, parents: above.map((sha) => ({ sha })) };
   };
-  return { run, git, has, at, commit };
+  const remove = (ref: string) => {
+    git(['update-ref', '-d', ref, at(ref)]);
+    return {};
+  };
+  return { run, git, has, at, commit, remove };
 }
 
 /**
@@ -49,7 +53,7 @@ function commands(directory: string) {
  * git's own, so two repositories share a file's id and never a commit's.
  */
 export function gitRepository(directory: string): GitRepository {
-  const { run, git, has, at, commit } = commands(directory);
+  const { run, git, has, at, commit, remove } = commands(directory);
 
   const createTree = (base: string | undefined, entries: Record<string, string | null>[]) => {
     const index = { GIT_INDEX_FILE: `${directory}/.git/github-index` };
@@ -129,6 +133,8 @@ export function gitRepository(directory: string): GitRepository {
       case 'POST git/refs':
         git(['update-ref', text('ref'), text('sha')]);
         return {};
+      case 'DELETE git/refs/{ref}':
+        return remove(`refs/${text('ref')}`);
       case 'POST labels':
         return {};
       case 'POST pulls':

@@ -1,5 +1,5 @@
-import { appendFile, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { FRAME_FILE } from './frame.js';
@@ -12,7 +12,7 @@ import { FsCdnTarget, type CdnTarget } from './target.js';
 
 const HOUR_MS = 3_600_000;
 const USAGE = `usage: ogm-asset-cdn gc --db <ogm.sqlite3> [--target-dir <dir>] --ledger <file> [--grace-days 14] [--apply]
-       ogm-asset-cdn report [--target-dir <dir>] [--cap-usd <n>] [--pricing <json>] [--usage <file>] [--attention <file>]`;
+       ogm-asset-cdn report [--target-dir <dir>] [--cap-usd <n>] [--pricing <json>] [--usage <file>] [--attention <file>] [--state <file>]`;
 
 /**
  * The kept builds (the NUC keep set: every build whose artifact is still present) and the object keys each one's
@@ -142,6 +142,13 @@ async function gcCommand(values: Record<string, string | boolean | undefined>, n
   return 0;
 }
 
+/** What Admin > Resources reads (#3721), replaced in one step so that no reader sees half a file. */
+async function writeState(path: string, at: string, r2MonthToDateUsd: number): Promise<void> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(`${path}.new`, `${JSON.stringify({ at, r2MonthToDateUsd })}\n`, { mode: 0o600 });
+  await rename(`${path}.new`, path);
+}
+
 async function reportCommand(values: Record<string, string | boolean | undefined>, now: Date): Promise<number> {
   const store = target(values['target-dir'] as string | undefined);
   const pricingText = (values.pricing as string | undefined) || undefined;
@@ -163,7 +170,11 @@ async function reportCommand(values: Record<string, string | boolean | undefined
       usageFailed = true;
     }
   }
-  const lines = reportLines(await storageReport({ target: store, pricing, usage, capUsd, now }));
+  const report = await storageReport({ target: store, pricing, usage, capUsd, now });
+  const state = values.state as string | undefined;
+  // Without the provider's prices the cost is not known, and a zero would read as a bill.
+  if (state && pricingText) await writeState(state, report.at, report.costMonthToDateUsd);
+  const lines = reportLines(report);
   for (const line of lines) console.log(line);
   const attention = values.attention as string | undefined;
   const alerts = lines.filter((line) => line.startsWith('HS_ATTENTION '));
@@ -189,6 +200,7 @@ export async function runAssetCdnCli(argv: string[], now = new Date()): Promise<
         pricing: { type: 'string' },
         usage: { type: 'string' },
         attention: { type: 'string' },
+        state: { type: 'string' },
       },
     });
     if (positionals[0] === 'gc') return await gcCommand(values, now);

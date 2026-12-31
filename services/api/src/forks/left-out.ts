@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import type { Branch } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ import type { ReleaseRuntime } from '../releases/service.js';
 import { allSceneSettings, type SceneSettings } from '../scenes/settings.js';
 import { readScene } from '../scenes/store.js';
 import { FROM_ORIGINAL } from './inherited-saves.js';
+import type { OfferCommit } from './offer-commit.js';
 
 const LeftOutSchema = z.object({
   changes: z.array(
@@ -115,7 +117,12 @@ export async function changedAssetChoices(
   }
 }
 
-export function leftOutOf(db: Db, copy: GameRow, assetsChanged: boolean | undefined, earlier: boolean): string {
+type Offered = Pick<OfferCommit, 'offeredCommit'> & { branch: Branch; fromRev: number };
+
+export function leftOutOf(db: Db, copy: GameRow, assetsChanged: boolean | undefined, offered: Offered): string {
+  /* A commit holds all that the maker changed. */
+  if (offered.offeredCommit !== null) return JSON.stringify({ changes: [], checked: true } satisfies LeftOut);
+  const earlier = offered.fromRev > 1 || (offered.branch.forkPoint?.parentRev ?? 0) > 0;
   const leftOut: LeftOut = {
     changes: [
       ...(earlier ? [{ kind: 'earlier' as const }] : []),

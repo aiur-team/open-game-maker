@@ -114,7 +114,10 @@ test('takes back a change to a pool, with Undo and with Revert', async ({ page }
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('picks a track with the keyboard, which stays on the sheet and comes back to the slot', async ({ page }) => {
+test('picks a track with the keyboard, which stays on the sheet and comes back to the slot', async ({
+  page,
+  isMobile,
+}) => {
   await openSound(page, 'Goblin Cellar');
   const boss = page.getByRole('region', { name: 'Boss floor', exact: true });
   const add = button(boss, 'Add from the catalogue');
@@ -125,6 +128,8 @@ test('picks a track with the keyboard, which stays on the sheet and comes back t
   await page.keyboard.press('Enter');
   await expect(button(sheet, 'Select Crypt of Echoes')).toBeVisible();
   await expect.poll(onSheet).toBe(true);
+  /* On a phone the sheet hides the editor, which has to take the focus again the moment the sheet is gone. */
+  if (isMobile) await expect(add).toBeHidden();
   for (const key of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     await page.keyboard.press(key);
     expect(await onSheet()).toBe(true);

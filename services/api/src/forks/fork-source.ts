@@ -12,7 +12,11 @@ export class ForkError extends Error {
   constructor(
     readonly code: string,
     readonly status: 403 | 404 | 409 | 422 | 502,
-    readonly payload?: { verdict: BoundaryVerdict } | { rights: RightsReason[] } | { error: string; terms: string },
+    readonly payload?:
+      | { verdict: BoundaryVerdict }
+      | { rights: RightsReason[] }
+      | { error: string; terms: string }
+      | { error: string; clashes: string[] },
   ) {
     super(code);
     this.name = 'ForkError';
