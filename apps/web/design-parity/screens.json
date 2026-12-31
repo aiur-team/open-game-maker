@@ -4082,7 +4082,10 @@
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "parts": {
-        "name": { "design": ".rp .sect .hd", "live": ".ogm-board.ev .rp .sect .hd" },
+        "name": {
+          "design": ".rp .sect .hd",
+          "live": ".ogm-board.ev .rp .sect .hd"
+        },
         "games": {
           "design": ".ctop [aria-label='Games']",
           "live": ".ogm-board.ev .ctop [aria-label='Games']"
@@ -8922,8 +8925,7 @@
           "design": ".pane a.btn",
           "live": ".limit-reached-actions > button:last-child"
         }
-      },
-      "known": ["390x844 frame"]
+      }
     },
     "bug-report": {
       "source": "docs/design/ux-canvas/project/BugReport.dc.html",
@@ -9795,8 +9797,7 @@
           "design": ".sv.u:nth-of-type(4)",
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
-      },
-      "known": ["390x844 auto"]
+      }
     },
     "saves-landscape": {
       "source": "docs/design/ux-canvas/project/SavesLandscape.dc.html",
@@ -9857,8 +9858,7 @@
           "design": ".sv.u:nth-of-type(4)",
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
-      },
-      "known": ["844x390 auto", "844x390 first"]
+      }
     },
     "saves-desktop": {
       "source": "docs/design/ux-canvas/project/SavesDesktop.dc.html",
@@ -9919,8 +9919,7 @@
           "design": ".sv.u:nth-of-type(4)",
           "live": ".ogm-save-sheet [data-part='slot-3']"
         }
-      },
-      "known": ["1440x900 auto", "1440x900 first"]
+      }
     },
     "saves-slot": {
       "source": "docs/design/ux-canvas/project/SavesSlot.dc.html",
@@ -9985,8 +9984,7 @@
           "design": ".sv-big .act.go",
           "live": ".ogm-save-sheet [data-part=current] [aria-label^='Load']"
         }
-      },
-      "known": ["390x844 current"]
+      }
     },
     "saves-conflict": {
       "source": "docs/design/ux-canvas/project/SavesRecovery1386.dc.html",
@@ -10051,8 +10049,7 @@
           "design": ".sr-actions",
           "live": ".ogm-save-sheet .ogm-save-body > .ogm-save-content-actions"
         }
-      },
-      "known": ["390x844 frame", "390x844 sheet", "390x844 device", "390x844 cloud", "390x844 actions"]
+      }
     },
     "new-game-fonts": {
       "source": "docs/design/ux-canvas/project/NgFonts.dc.html",
@@ -10116,9 +10113,12 @@
         "next": {
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
+        },
+        "list": {
+          "design": ".flist",
+          "live": ".flist"
         }
-      },
-      "known": ["390x844 frame", "390x844 preview", "390x844 heading"]
+      }
     },
     "new-game-fonts-picked": {
       "source": "docs/design/ux-canvas/project/NgFontsPicked.dc.html",
@@ -10182,9 +10182,12 @@
         "next": {
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
+        },
+        "list": {
+          "design": ".flist",
+          "live": ".flist"
         }
-      },
-      "known": ["390x844 frame", "390x844 preview", "390x844 heading", "390x844 search"]
+      }
     },
     "new-game-fonts-landscape": {
       "source": "docs/design/ux-canvas/project/NgFontsLandscape.dc.html",
@@ -10244,9 +10247,16 @@
         "next": {
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
+        },
+        "list": {
+          "design": ".flist",
+          "live": ".flist"
+        },
+        "heading": {
+          "design": ".fsel .lbl",
+          "live": ".fsel .lbl"
         }
-      },
-      "known": ["844x390 frame", "844x390 preview", "844x390 search", "844x390 tabs"]
+      }
     },
     "new-game-fonts-desktop": {
       "source": "docs/design/ux-canvas/project/NgFontsDesktop.dc.html",
@@ -10310,9 +10320,12 @@
         "next": {
           "design": ".gb.acc[aria-label='Next']",
           "live": ".gb.acc[aria-label='Next']"
+        },
+        "list": {
+          "design": ".flist",
+          "live": ".flist"
         }
-      },
-      "known": ["1440x900 frame", "1440x900 preview", "1440x900 heading", "1440x900 search", "1440x900 tabs"]
+      }
     },
     "new-game-effects": {
       "source": "docs/design/ux-canvas/project/NgSoundAEffects.dc.html",
@@ -12794,8 +12807,7 @@
         "apps/web/src/features/editor/slots/",
         "apps/web/src/features/editor/settings/",
         "apps/web/src/features/editor/fields/"
-      ],
-      "known": ["844x390 frame", "844x390 drawer", "844x390 difficulty"]
+      ]
     },
     "editor-tuning-desktop": {
       "source": "docs/design/ux-canvas/project/V2LokiTuningDesktop.dc.html",
