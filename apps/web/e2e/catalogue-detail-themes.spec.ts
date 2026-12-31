@@ -47,6 +47,38 @@ for (const [theme, kind] of ['dark', 'light', 'prism'].flatMap((name) =>
     if (kind !== 'map') expect(await contrast(header.locator('.sub'))).toBeGreaterThanOrEqual(4.5);
   });
 
+// #4815: a fade as wide as the column or the padded page showed its two ends as straight edges on the glow.
+for (const [name, address, header] of [
+  ['asset page', `/all/catalogue/asset/${encodeURIComponent(ASSET.id)}`, '.ogm-catalogue-detail-header'],
+  ['Catalogue', '/all/catalogue', '.catalogue-header'],
+] as const)
+  test(`the fade behind the header of the ${name} runs across the window`, async ({ page }) => {
+    await installAuthRoutes(page, { signedIn: true });
+    await page.route('**/api/catalog/**', (route) =>
+      json(
+        route,
+        route.request().url().includes('/asset') ? ASSET : { trail: [], categories: [], packs: {}, assets: [] },
+      ),
+    );
+    await page.goto(address);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const ends = await page.locator(header).evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        const fade = getComputedStyle(element, '::before');
+        return [left + parseFloat(fade.left), right - parseFloat(fade.right)];
+      });
+      expect(ends[0]).toBeLessThanOrEqual(0);
+      expect(ends[1]).toBeGreaterThanOrEqual(width);
+    }
+    // It adds no way to scroll sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  });
+
 /** The text's colour against the least favourable pixel painted behind it (WCAG 2 contrast). */
 async function contrast(text: Locator) {
   const ink = await text.evaluate((element) =>

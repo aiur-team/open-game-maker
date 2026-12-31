@@ -182,6 +182,19 @@
   flex: none;
   padding-inline-start: 0;
 }
+/* New Game's boards draw the totals alone, in one size on every screen. */
+.new-asset-browser .asset-browser-selection-frame[data-bulk='false'] {
+  --asset-browser-bar-inset: 12px;
+  --asset-browser-bar-height: 52px;
+}
+.new-asset-browser .asset-browser-selection-frame[data-bulk='false'] .asset-browser-selection {
+  padding-inline: 13px;
+  background: color-mix(in srgb, var(--ogm-ground-night-2) 72%, transparent);
+  box-shadow: 0 6px 18px color-mix(in srgb, black 30%, transparent);
+}
+.new-asset-browser .asset-browser-review-totals svg {
+  stroke-width: 2.4;
+}
 .asset-browser-selection .asset-browser-clear {
   border: 0;
   background: transparent;

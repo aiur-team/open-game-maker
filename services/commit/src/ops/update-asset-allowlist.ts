@@ -1,5 +1,3 @@
-import { basename } from 'node:path';
-
 import {
   AssetAllowlist,
   AssetDecisions,
@@ -25,7 +23,9 @@ import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
+import { assetChoicePaths, metadataFolder } from './metadata-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
+import { storedCommit } from './stored-commit.js';
 
 /** Re-read on every retry so concurrent selections cannot overwrite one another. */
 export async function updateAssetAllowlist(
@@ -33,20 +33,15 @@ export async function updateAssetAllowlist(
   context: OperationContext,
 ): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
-  const slug = basename(repository.path);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug)) return refused('path', 'invalid game folder');
-  const folder = `docs/${slug}`;
-  const path = `${folder}/assets.allow.json`;
-  const rulesPath = `${folder}/assets.pack-rules.json`;
-  const dislikesPath = `${folder}/assets.dislikes.json`;
-  const scopePath = `${folder}/assets.scope.json`;
-  const decisionsPath = `${folder}/assets.decisions.json`;
   const wantsScope = op.scope !== undefined || op.includeScope === true;
   const wantsDecisions = op.decisions !== undefined || op.includeDecisions || op.includeDislikes || op.dislikes?.length;
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const base = await mainHead(github.request, repository);
+    const earlier = op.at && (await storedCommit(context, github.request, op.gameId, repository, op.at));
+    const base = earlier ? earlier.sha : await mainHead(github.request, repository);
+    const folder = await metadataFolder(github.request, repository, base);
+    const [path, rulesPath, dislikesPath, scopePath, decisionsPath] = assetChoicePaths(folder);
     let current: AssetAllowlist = { version: 1, assets: [] };
     let rules: AssetPackRules = { version: 1, packs: [], excluded: [] };
     let hasRules = false;
@@ -164,6 +159,7 @@ export async function updateAssetAllowlist(
         ...scopeResult(scope),
         ...decisionsResult(decisions),
       };
+    if (op.at !== undefined) return refused('denylist', 'asset choices change only on main', path);
     const previousDecisions = new Map(decisions.assets.map((entry) => [entry.id, entry]));
     const dislikeById = new Map(dislikes.map((entry) => [entry.id, entry]));
     const explicitUpdates = new Set(op.decisions?.map(({ id }) => id));
@@ -257,7 +253,9 @@ export async function updateAssetAllowlist(
         },
       );
       const tree = await createTreeFromFiles(github.request, repository, files, parent.data.tree.sha);
-      const sha = await createCommit(github.request, repository, `assets: update ${slug}`, tree, identity, [base]);
+      const sha = await createCommit(github.request, repository, `assets: update ${repository.slug}`, tree, identity, [
+        base,
+      ]);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         owner: repository.owner,
         repo: repository.name,

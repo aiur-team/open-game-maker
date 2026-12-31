@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react';
 
-import {
-  CatalogueIcon,
-  GlassBoardButton,
-  GlassBoardDots,
-  GlassOrb,
-  GlassPinnedNav,
-  GlassStepDots,
-} from '../../components/glass';
+import { GlassBoardButton, GlassBoardDots, GlassOrb, GlassPinnedNav, GlassStepDots } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { STEP_ORDER, type StepKey } from './options';
@@ -61,15 +54,15 @@ export function NewGameActions({
   );
 }
 
-function BoardChevron({ d }: { d: string }) {
+function BoardChevron({ d, size = 20, stroke = 2 }: { d: string; size?: number; stroke?: number }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="20"
-      height="20"
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={stroke}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -79,9 +72,9 @@ function BoardChevron({ d }: { d: string }) {
   );
 }
 
-/** The boards' Back arrow (NgLook.dc.html:18: `a.gb.round`). */
-export function BoardBackIcon() {
-  return <BoardChevron d="M15 5l-7 7 7 7" />;
+/** The boards' Back arrow (NgLook.dc.html:18: `a.gb.round`). Talk's board draws it in a smaller orb. */
+export function BoardBackIcon({ talk }: { talk?: boolean }) {
+  return <BoardChevron d="M15 5l-7 7 7 7" {...(talk && { size: 18, stroke: 2.2 })} />;
 }
 
 export function NewGameFrame({
@@ -130,7 +123,7 @@ export function NewGameFrame({
         <div className="new-head-back">
           {talk ? (
             <GlassOrb className="new-back orb sm" size="sm" aria-label="Back" onClick={back} disabled={finishing}>
-              <CatalogueIcon name="back" size={18} />
+              <BoardBackIcon talk />
             </GlassOrb>
           ) : (
             <GlassBoardButton className="gb round" aria-label="Back" onClick={back} disabled={finishing}>

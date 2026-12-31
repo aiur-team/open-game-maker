@@ -272,7 +272,6 @@ form.admin-card > .ogm-glass-button {
 }
 .admin-dialog-buttons > .ogm-tone-glass {
   --ogm-component-button-fill: var(--ogm-glass-card-fill-hi);
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
 }
 .admin-dialog-buttons > .ogm-glass-button {
   flex: 1;

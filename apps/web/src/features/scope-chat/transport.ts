@@ -18,7 +18,7 @@ export type ScopeTransport = {
   createSession(gameId: string, choices: ScopeChoices): Promise<{ sessionId: string; jobId: string }>;
   getSession(gameId: string, sessionId: string): Promise<ScopeSessionResponse>;
   abandonSession(gameId: string, sessionId: string): Promise<void>;
-  postText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage>;
+  postText(jobId: string, text: string, attachments?: string[], spoken?: true): Promise<StreamedChatMessage>;
   subscribe(jobId: string, onMessage: (message: StreamedChatMessage, live: boolean) => void): () => void;
 };
 

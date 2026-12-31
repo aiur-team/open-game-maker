@@ -4,7 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
 import { attachmentType, inlineTextAttachment, uploadChatAttachment, type UploadAttachment } from './attachments';
-import { optimisticMessage, postConfirmed, uploadDraftAttachments } from './composer-send';
+import { optimisticMessage, postConfirmed, postShown, uploadDraftAttachments } from './composer-send';
 import { readChatAssets, removeChatAssets, withChatAssetIds, type ChatAsset } from './asset-draft';
 import { bindComposerAttachments } from './composer-attachments';
 import type { ComposerAssetGame } from './ComposerAssetDrawer';
@@ -14,9 +14,8 @@ import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voi
 import { VoiceLive } from './VoiceLive';
 import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
-import { ApiError } from '../../lib/api/client';
 import { composerGameVoice } from './composer-game-voice';
-import { composerDictationStart } from './composer-dictation';
+import { composerDictationStart, watchTypedOver } from './composer-dictation';
 import { bindLiveEvents } from './composer-live-events';
 import { openingVoiceTurn } from './composer-live-opening';
 import { journalVoiceToken } from './composer-live-token';
@@ -33,7 +32,7 @@ import {
   type VoiceAvailability,
 } from './voice';
 import type { StreamedChatMessage } from './stream';
-import { stopComposerVoice } from './stop-composer-voice';
+import { composerVoiceEnd, useComposerShown } from './stop-composer-voice';
 import type { ChatConfirmation } from './useChatConfirmation';
 type Props = {
   jobId: string;
@@ -68,7 +67,10 @@ type Props = {
   /** The chat's sign-in step. Without one, a refused microphone or call opens the sign-in page. */
   confirmation?: ChatConfirmation;
 } & (
-  | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
+  | {
+      postText: (jobId: string, text: string, attachmentIds?: string[], spoken?: true) => Promise<unknown>;
+      submitDraft?: never;
+    }
   | {
       submitDraft: (text: string, attachments: ComposerAttachment[], originalText: string) => Promise<void>;
       postText?: never;
@@ -122,6 +124,7 @@ export function AiurComposer({
   const cancelDictation = useRef<(() => void) | undefined>(undefined);
   const activeDictation = useRef<Dictation | undefined>(undefined);
   const dictationFailed = useRef(false);
+  const spoken = useRef(false);
   const voiceAvailability = useRef<VoiceAvailability>({ available: false });
   const pendingAdmission = useRef<{ text: string; jobId: string } | undefined>(undefined);
   const admissionInFlight = useRef(false);
@@ -162,7 +165,7 @@ export function AiurComposer({
     returnVoiceFocus.current = false;
     (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
   }, [showVoice, voiceStartedAt]);
-  useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
+  useEffect(() => composerVoiceEnd(ref, voiceRef, cancelDictation), [useComposerShown(isVisible)]);
   useEffect(() => {
     if (sendDisabled && voiceTarget?.kind !== 'executor') voiceRef.current?.end();
     if (lastGameVoiceTarget.current && lastGameVoiceTarget.current !== voiceTarget) voiceRef.current?.end();
@@ -189,6 +192,7 @@ export function AiurComposer({
       dictationFailed.current = false;
     };
     input?.addEventListener('input', edited);
+    const disposeTypedOver = watchTypedOver(input, spoken);
     const canTalkLive = !draftOnly && Boolean(voiceTarget || voicePending);
     const transcriptionTarget = dictationTarget ?? voiceTarget;
     const signIn = () => callbacks.current.confirmation?.ask ?? true;
@@ -388,6 +392,7 @@ export function AiurComposer({
                 input,
                 activeDictation,
                 dictationFailed,
+                spoken,
                 cancelDictation,
                 microphoneMuted,
                 setCaption,
@@ -558,31 +563,18 @@ export function AiurComposer({
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
       const uploaded = await uploadDraftAttachments(target, attachments, uploadAttachment, uploadedFiles.current);
       if (message || uploaded.length) {
-        const optimistic =
-          opening ??
-          optimisticMessage(
-            target,
-            message,
-            attachments.map(({ file }) => file as File),
-          );
-        if (!opening) onOptimistic?.(optimistic);
-        try {
-          const posted = await postText(target, message, uploaded.length ? uploaded.map(({ id }) => id) : undefined);
-          if (posted && typeof posted === 'object' && 'id' in posted) {
-            onFailed?.(optimistic.id);
-            onPosted?.(posted as Parameters<NonNullable<Props['onPosted']>>[0]);
-          }
-        } catch (error) {
-          // A refused attachment id cannot be posted again. Keep the cached uploads for transient failures.
-          if (
-            error instanceof ApiError &&
-            error.status === 422 &&
-            (error.body as { error?: unknown } | null)?.error === 'attachment_not_found'
-          )
-            for (const attachment of attachments) uploadedFiles.current.delete(attachment);
-          onFailed?.(optimistic.id);
-          throw error;
-        }
+        await postShown(postText, {
+          target,
+          message,
+          opening,
+          attachments,
+          uploaded,
+          uploadedFiles: uploadedFiles.current,
+          spoken: spoken.current && Boolean(text.trim()),
+          onOptimistic,
+          onFailed,
+          onPosted,
+        });
       }
       removeChatAssets(assetsKey, taggedAssets);
       pendingAdmission.current = undefined;
@@ -598,6 +590,7 @@ export function AiurComposer({
         onSendingChange?.(true);
         // A chat that submits its own drafts also confirms them itself.
         await postConfirmed(element, submitDraft ? undefined : confirmation, () => postDraft(text, attachments));
+        spoken.current = false;
       } finally {
         enableComposer();
         onSendingChange?.(false);
@@ -622,6 +615,7 @@ export function AiurComposer({
       element.removeEventListener('keydown', draftKey, true);
       disposeAttachments?.();
       input?.removeEventListener('input', edited);
+      disposeTypedOver();
       style.remove();
       if (draftRef) draftRef.current = null;
     };

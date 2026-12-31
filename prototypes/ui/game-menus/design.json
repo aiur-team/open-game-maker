@@ -5,6 +5,36 @@
     "words": "Approve",
     "url": "https://github.com/its-everdred/open-game-maker/issues/2155#issuecomment-7555785022"
   },
+  "title": "One menu family: play, edit and game select menus",
+  "ticket": 2155,
+  "source": {
+    "url": "https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf"
+  },
+  "date": "2026-12-08",
+  "version": "caad1c4c1638",
+  "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved.",
+  "changes": [
+    {
+      "words": "Make sure eye icons (and all icons) in circle buttons are always centered, enforced at a UI library level.",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2190"
+    },
+    {
+      "words": "this is the menu i expect on esc or menu button click",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/3774#issuecomment-7963116058"
+    },
+    {
+      "words": "expand down to show full list without scrolling",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/3745"
+    },
+    {
+      "words": "Approve: the Settings | Account | Devices hierarchy board (text size and switch)",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/3359#issuecomment-7829909655"
+    },
+    {
+      "words": "The top nav should always be pinned elements. And if scrolling through a list like this, we can add a blur so that those elements are a little more clear to see",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2974"
+    }
+  ],
   "code": [
     "prototype.html",
     "menu-family.css",
@@ -226,13 +256,5 @@
         "1180x820"
       ]
     }
-  ],
-  "title": "One menu family: play, edit and game select menus",
-  "ticket": 2155,
-  "source": {
-    "url": "https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf"
-  },
-  "date": "2026-12-08",
-  "version": "783517b5eb1c",
-  "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved."
+  ]
 }

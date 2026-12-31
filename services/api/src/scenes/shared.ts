@@ -1,14 +1,15 @@
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
+import { gameCheckout } from '../game-source/game-checkout.js';
 import type { GameRow } from '../games/games.js';
 import { readSceneFiles, sceneFilesExist } from '../scenery/source.js';
-import { sceneCheckout, sceneGameSlugs } from './identity.js';
+import { sceneGameSlugs } from './identity.js';
 import { sceneSettings } from './settings.js';
 import { readScene, readSceneHead, sceneIds, seedRefusal, seedScene, type SceneStore } from './store.js';
 
 /** The game's main checkout, where scenes committed to the repository are read from on first open. */
 export function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow) {
-  return sceneCheckout(c.get('deps').db, game);
+  return gameCheckout(c.get('deps'), game);
 }
 
 /** The shared store for a scene, started from the repository's copy the first time anyone opens it. */
@@ -20,7 +21,7 @@ export async function sharedScene(
   const db = c.get('deps').db;
   const stored = readScene(db, game.id, scene);
   if (stored && stored.head.rev > 0) return stored;
-  const target = checkoutOf(c, game);
+  const target = await checkoutOf(c, game);
   const files = target ? await readSceneFiles(target.checkout, target.path, scene).catch(() => undefined) : undefined;
   /* A scene file copied from another game must not become this game's shared scene. */
   if (
@@ -56,7 +57,7 @@ export async function runtimeScene(
   if (sceneSettings(c.get('deps').db, game.id, scene).deleted) return undefined;
   const stored = readSceneHead(c.get('deps').db, game.id, scene);
   if (stored && stored.rev > 0) return stored;
-  const target = checkoutOf(c, game);
+  const target = await checkoutOf(c, game);
   if (!target) throw new HttpError(503, 'scene_source_unavailable');
   let files: Awaited<ReturnType<typeof readSceneFiles>>;
   try {
@@ -75,7 +76,7 @@ export async function repositorySceneExists(
   game: GameRow,
   scene: string,
 ): Promise<boolean> {
-  const target = checkoutOf(c, game);
+  const target = await checkoutOf(c, game);
   if (!target) throw new HttpError(503, 'scene_source_unavailable');
   try {
     return await sceneFilesExist(target.checkout, target.path, scene);

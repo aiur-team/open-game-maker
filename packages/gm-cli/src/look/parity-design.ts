@@ -5,12 +5,13 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import sharp from 'sharp';
-import { blobType, designPath, ignoredDesignResponse } from './parity-design-blobs.js';
+import { blobType, designPath } from './parity-design-blobs.js';
 import { inlineCssImages } from './parity-inline-images.js';
 export { designPath };
 import type { Rect } from './score.js';
 import { showPage, type DesignOptions } from './parity-page.js';
-import { reachPage } from './parity-design-page.js';
+import { ignoredResponse, reachPage } from './parity-design-page.js';
+import { unsupportedGoogleFonts } from './parity-fonts.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -197,13 +198,6 @@ export function unsupportedFonts(families: string[]): string[] {
   return [...errors];
 }
 
-export function unsupportedGoogleFonts(url: URL): string[] {
-  return url.searchParams
-    .getAll('family')
-    .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
-    .filter((family) => !['fredoka', 'nunito', 'lilita one', 'luckiest guy'].includes(family.toLowerCase()));
-}
-
 /**
  * Render the artboard at a fixed CSS-pixel viewport with the supplied browser. `game` is the same still with the artboard's drawing of
  * the OGM host layer (`data-host` elements and everything inside them) hidden. The page runs on a paused clock at `clock.time`, advanced by `clock.ms` as the live game's
@@ -269,7 +263,7 @@ export async function captureDesign(
     let assetsVerified = true;
     page.on('response', (response) => {
       const resource = new URL(response.url());
-      if (ignoredDesignResponse(resource, response.status(), url, options.fontStylesheet)) return;
+      if (ignoredResponse(response, resource, url, options)) return;
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);
@@ -312,7 +306,7 @@ export async function captureDesign(
     const response = await page.goto(url + (options.state?.at ?? ''), { waitUntil: 'networkidle', timeout: 30_000 });
     if (!response?.ok()) throw new Error(`design navigation failed (${response?.status() ?? 'no response'})`);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await reachPage(page, options.state);
+    for (const error of await reachPage(page, options.state)) errors.add(error);
     if (options.strictResources)
       for (const error of await page.evaluate(failedFonts, options.requiredFonts ?? [])) errors.add(error);
     if (options.strictResources)

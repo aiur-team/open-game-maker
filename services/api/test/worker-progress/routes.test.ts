@@ -14,6 +14,8 @@ const user = 'u_60000000-0000-4000-8000-000000000001';
 const outsider = 'u_60000000-0000-4000-8000-000000000002';
 const game = 'g_60000000-0000-4000-8000-000000000001';
 const at = '2026-11-01T00:00:00.000Z';
+/* The revision is a hash of the rows and the two flags beside them (#4809). */
+const HISTORY = { cursor: 4, completed: [{ ticket: '11', seq: 4, at }], revision: expect.any(String) };
 describe('worker progress route', () => {
   it('returns empty progress and commands for a game without a repository', async () => {
     const deps = makeDeps();
@@ -370,8 +372,7 @@ describe('worker progress route', () => {
       ],
       daemonUnavailable: false,
       trackerStale: false,
-      cursor: 4,
-      completed: [{ ticket: '11', seq: 4, at }],
+      ...HISTORY,
     });
     state.mockResolvedValue({ running: [{ issue_identifier: '12', title: 'Forest backdrop' }] });
     const resumed = await app.request(`/api/v1/games/${game}/workers`, { headers: asUser(user) });
@@ -562,8 +563,7 @@ describe('worker progress route', () => {
       ],
       daemonUnavailable: true,
       trackerStale: false,
-      cursor: 4,
-      completed: [{ ticket: '11', seq: 4, at }],
+      ...HISTORY,
     });
   });
 });

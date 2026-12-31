@@ -26,5 +26,7 @@ skills/vendor/video-to-game/
 # Preserve the upstream source in its vendored form.
 apps/web/vendor/aiur-conversation/**
 apps/web/vendor/aiur-group-build-order/**
+apps/web/vendor/aiur-attention-inbox/**
+apps/web/vendor/aiur-build-activity-board/**
 # CMake writes dependency timestamps with a .ts extension.
 packages/handheld-runtime/build/

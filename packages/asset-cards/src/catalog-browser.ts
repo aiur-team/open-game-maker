@@ -11,7 +11,8 @@ export type BrowserQuery = {
   sort?: 'az' | 'za';
   mode?: 'categories' | 'results' | 'facets';
 };
-export type BrowserCategory = BrowserNode & { count: number; samples: CatalogAsset[]; packs: number };
+/** `packs` counts bought or free packs; `ours` says that assets made for our own games are among them too. */
+export type BrowserCategory = BrowserNode & { count: number; samples: CatalogAsset[]; packs: number; ours?: true };
 
 const visual = { id: 'visual', label: 'Visual' };
 const audio = { id: 'audio', label: 'Audio' };

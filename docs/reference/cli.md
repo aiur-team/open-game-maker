@@ -72,7 +72,8 @@ gm new submit <plan.json> [--choices <choices.json>] [--json]
 After `gm login`, it hands in the plan that an agent agreed with its owner. The plan is `scope.agreed.v1` and the choices are
 `scope.choices.v1`, the same as in New Game ([examples](../../skills/gm-new-game/references/hand-in.md)). The app then makes
 the game as it does for any other: it decides the quota, the name, the rights and the repository, and files the request and
-one ticket for each ticket of the plan. The command writes the draft's `session_id` into the plan file. To revise the plan,
+one ticket for each ticket of the plan. A plan holds up to 200 of them, and one may also wait for a ticket outside the plan
+(`#12`, `owner/name#12`). The command writes the draft's `session_id` into the plan file. To revise the plan,
 edit that file, add one to `revision` and run the command again; it needs no choices then. Running it again unchanged goes
 on where a lost connection stopped it.
 
@@ -1139,7 +1140,8 @@ Gameplay, rules, feel and controls choices require `--play-link` with an HTTPS p
 `gm chat post` copies media into `.gm/outbox/media/` and prints the chat message id. `gm command request` requires
 an image, audio, or video attachment for each option, then prints
 the Command id and the `decision.requested` `emit_event` call the agent must make. `gm command wait` prints
-the selected option id (or, when the creator picked none, a sentence saying so with their reasons), exits 3 on timeout, and exits 4 when the Command becomes moot.
+the selected option id (or, when the creator picked none, a sentence saying so with their reasons), then any words of the creator's review, exits 3 on timeout, and exits 4 when the Command becomes moot.
+It exits 1 with the app's reason when the app refused the question (for example a gameplay question without a play link), and exits 1 when a question that went through the outbox has no "stored" receipt after 30 seconds (or the timeout, if shorter): then no server reads this workspace's outbox.
 `gm command request` raises every creator Command with `blocking: true`. `gm decide` raises picks non-blocking
 (gm-design-review); pass `--blocking` only when the ticket cannot proceed without the answer. Boolean flags also
 accept `--no-<flag>`.
@@ -1539,10 +1541,10 @@ gm assets allow --remove <id...>
 gm assets allow --list [--json]
 ```
 
-Run these from a game workspace. The commands read or update `docs/<slug>/assets.allow.json`, the same versioned list
+Run these from a game workspace. The commands read or update the game's `assets.allow.json`, the same versioned list
 used by the app. Additions must exist in the catalogue. The
 allowlist records permitted choices; `assets.lock.json` separately records assets actually used by the game.
-When the app admits a whole pack, its rules live separately in `docs/<slug>/assets.pack-rules.json` and `--list` shows
+When the app admits a whole pack, its rules live separately in `assets.pack-rules.json` beside it and `--list` shows
 a `pack:` entry. Removing one of its assets records an `excluded:`
 exception; adding that asset again clears the exception. `assets search --allowed` respects both.
 Because those choices were explicitly approved, `--allowed` searches them even when they sit outside the game's initial
@@ -1555,7 +1557,7 @@ gm assets scope [--game <slug>] [--json]
 gm assets scope <include|exclude|drop> <artist|style|pack|subpack> <id...> [--game <slug>]
 ```
 
-A game's asset scope, `docs/<slug>/assets.scope.json` (the app's asset scope screen edits the same file), names the
+A game's asset scope, `assets.scope.json` in its folder (the app's asset scope screen edits the same file), names the
 artists, style sets, packs and sub-packs it draws from. A pack is in scope when it is included by id, has an included
 sub-pack (then only that sub-pack), or matches every non-empty one of the included artists and styles; with nothing
 included every pack is. Excludes always win. A pack's artist, styles and sub-packs come from `catalog.json`

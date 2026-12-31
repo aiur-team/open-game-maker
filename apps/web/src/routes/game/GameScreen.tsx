@@ -14,7 +14,6 @@ import {
   type ReapplyReport,
   type SceneHead,
 } from '@ogm/contracts/browser';
-import type { ReplayRecord } from '@gm/host';
 
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
@@ -166,10 +165,7 @@ type GameTestState = {
 };
 
 type TestHost = OgmHost & {
-  game?: GameTestState & {
-    captureReplay(): Promise<unknown>;
-    verifyReplay(replay: ReplayRecord): Promise<unknown>;
-  };
+  game?: GameTestState & ReturnType<typeof testCaptures>;
 };
 
 function snapshotAccessDenied(error: unknown): boolean {
@@ -1718,7 +1714,7 @@ export function GameScreen({
     captureReplay: captureBugReplay,
     unsentScope: bugScope,
     gameTitle: game.data?.title,
-    version: bugVersion,
+    version: bugVersion && `v${bugVersion}`,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
     errorCount: () => frameFaults.current.count + Number(Boolean(frameState.error)),
     dictationOwner: bugDictationOwner,

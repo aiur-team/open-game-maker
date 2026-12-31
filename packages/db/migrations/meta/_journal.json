@@ -785,6 +785,55 @@
       "when": 1798583213989,
       "tag": "20261229222653_agent_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "6",
+      "when": 1798631434883,
+      "tag": "20261230115034_chat_spoken",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "6",
+      "when": 1798640394203,
+      "tag": "20261230141954_offer_left_out",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "6",
+      "when": 1798644784769,
+      "tag": "20261230153304_uncommitted_saves",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "6",
+      "when": 1798648230537,
+      "tag": "20261230163030_version_branches",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "6",
+      "when": 1798655135742,
+      "tag": "20261230182535_offer_commit",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "6",
+      "when": 1798656298861,
+      "tag": "20261230184458_offer_contents",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "6",
+      "when": 1798658338013,
+      "tag": "20261230191858_offer_without_design",
+      "breakpoints": true
     }
   ]
 }

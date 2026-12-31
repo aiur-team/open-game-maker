@@ -16,7 +16,7 @@ export function agentsStartText(resetsAt: string): string {
 }
 
 /**
- * The one sheet a creator sees when a request is refused at zero Minerals (#2255, prototypes/ogm-glass/LimitReached.html):
+ * The one sheet a creator sees when a request is refused at zero Minerals (#2255, docs/design/ux-canvas/project/LimitReached.dc.html):
  * when agents start again, that hand edits stay free, the refused request kept, and Remind me / Edit by hand.
  */
 export function LimitReachedSheet({
@@ -60,7 +60,7 @@ export function LimitReachedSheet({
       title="Out of Minerals"
       onClose={onClose}
       className="limit-reached"
-      backdropClassName="limit-reached-scrim"
+      backdropClassName="ogm-scrim-behind ogm-scrim-screen limit-reached-scrim"
     >
       <img className="limit-reached-art" src="/resources/minerals.svg" alt="" />
       <p className="limit-reached-when">
@@ -92,11 +92,16 @@ export function LimitReachedSheet({
         </p>
       ) : null}
       <div className="limit-reached-actions">
-        <GlassButton disabled={remind === 'sending' || remind === 'set'} onClick={() => void remindMe()}>
+        <GlassButton
+          material="canvas"
+          labelStyle="body"
+          disabled={remind === 'sending' || remind === 'set'}
+          onClick={() => void remindMe()}
+        >
           {remind === 'set' ? 'Reminder set' : 'Remind me'}
         </GlassButton>
         {onEditByHand ? (
-          <GlassButton tone="go" onClick={onEditByHand}>
+          <GlassButton material="canvas" labelStyle="display" tone="go" onClick={onEditByHand}>
             Edit by hand
           </GlassButton>
         ) : null}

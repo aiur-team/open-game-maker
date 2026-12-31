@@ -1,17 +1,11 @@
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  type PointerEvent,
-  type ReactNode,
-  type RefCallback,
-  type RefObject,
-} from 'react';
+import type { ReactNode, RefCallback } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { ThingHead } from '../properties/ThingHead';
 import { useEditorShell, type EditorCrumb } from './context';
+import { Crumbs } from './Crumbs';
 import { EditorIcon } from './icons';
+import { usePanelHeight } from './panel-height';
 
 type PanelNavProps = {
   collapsed: boolean;
@@ -40,36 +34,15 @@ export function PanelNav(props: PanelNavProps) {
   return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
 }
 
-/** As far as the chat sheet's own swipe. */
-const SWIPE = 48;
-
-/** Swiping the drawer's handle, header or chips down folds it, and up opens it. Its content scrolls instead. */
-export function useSwipe(onSwipe: (down: boolean) => void) {
-  const from = useRef<{ x: number; y: number }>(undefined);
-  return {
-    onPointerDown: ({ target, clientX, clientY }: PointerEvent) => {
-      from.current = (target as Element).closest('.scr') ? undefined : { x: clientX, y: clientY };
-    },
-    onPointerUp: ({ clientX, clientY }: PointerEvent) => {
-      const start = from.current;
-      from.current = undefined;
-      if (!start) return;
-      const down = clientY - start.y;
-      if (Math.abs(down) >= SWIPE && Math.abs(down) > Math.abs(clientX - start.x)) onSwipe(down > 0);
-    },
-    onPointerCancel: () => {
-      from.current = undefined;
-    },
-  };
-}
-
 function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavProps) {
-  const swipe = useSwipe((down) => {
-    if (down !== collapsed) onCollapse(down);
+  const height = usePanelHeight({
+    folded: collapsed,
+    onFold: () => onCollapse(true),
+    onOpen: () => onCollapse(false),
   });
   if (collapsed)
     return (
-      <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
+      <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
         <Chips {...panel} onOpen={() => onCollapse(false)}>
           <GlassBoardButton
             className="gb round"
@@ -83,7 +56,7 @@ function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavPro
       </section>
     );
   return (
-    <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
+    <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
       <div className="grab" aria-hidden="true" />
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
@@ -164,33 +137,17 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
   );
 }
 
-/**
- * A path too long for its row shows its end, where the creator is, as the asset browser's does (#3880). The row also
- * narrows when a card in hand adds a button beside it.
- */
-function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
-  useLayoutEffect(() => {
-    const element = row.current;
-    if (!element) return;
-    const show = () => {
-      element.scrollLeft = 0;
-      /* The row's own padding may lie outside it, as on V2SceneSettings. Only a cut-off end moves the path. */
-      const here = element.lastElementChild?.getBoundingClientRect().right ?? 0;
-      if (here > element.getBoundingClientRect().right) element.scrollLeft = element.scrollWidth;
-    };
-    show();
-    if (typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(show);
-    resize.observe(element);
-    return () => resize.disconnect();
-  }, [row, path]);
-}
-
 /** Where a thing's properties have the panel, its name does too. */
 function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
-  const { thing } = useEditorShell();
+  const { category, open, thing } = useEditorShell();
   return bare && thing ? (
-    <ThingHead key={thing.id} thing={thing} close="Collapse the panel" onClose={header.onCollapse} />
+    <ThingHead
+      key={thing.id}
+      thing={thing}
+      from={category && { label: category.label, open: () => open(category.id) }}
+      close="Collapse the panel"
+      onClose={header.onCollapse}
+    />
   ) : (
     <Header {...header} />
   );
@@ -198,31 +155,13 @@ function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boole
 
 function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | 'toolsRef'> & { onCollapse(): void }) {
   const { category, open, openSettings, settings, size } = useEditorShell();
-  const path = useRef<HTMLElement>(null);
-  useShownEnd(path, [category?.label, ...trail.map(({ label }) => label)].join('/'));
   if (!category) return null;
   /* From an open scene's settings the category is one step up, at its own settings. */
   const up = () => (settings === 'scene' ? openSettings('category') : open(category.id));
   const crumbs: readonly EditorCrumb[] = [{ label: category.label, open: up }, ...trail];
   return (
     <div className="ab-navrow">
-      <nav ref={path} className="ab-crumbs" aria-label="Breadcrumbs">
-        {crumbs.map((crumb, index) => {
-          const here = index === crumbs.length - 1;
-          return (
-            <Fragment key={`${index}-${crumb.label}`}>
-              {index > 0 ? <EditorIcon className="sep" name="crumb" size={14} stroke={2.4} /> : null}
-              <GlassBoardButton
-                className="ab-crumb"
-                aria-current={here ? 'page' : undefined}
-                onClick={here ? undefined : () => crumb.open?.()}
-              >
-                {crumb.label}
-              </GlassBoardButton>
-            </Fragment>
-          );
-        })}
-      </nav>
+      <Crumbs crumbs={crumbs} />
       <div className="ab-tools">
         <span className="host" ref={toolsRef} />
         <GlassBoardButton

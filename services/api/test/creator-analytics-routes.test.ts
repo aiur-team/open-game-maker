@@ -124,7 +124,7 @@ describe('creator analytics frame timing', () => {
       frames('s-1', { reloadedMidMatch: 1, loadRestarts: 1 }),
       frames('s-2', { worstMs: 40, buckets: [10, 0, 0, 0, 0, 0] }),
       frames('s-3', { email: 'player@example.test' }),
-      frames('s-4', { deviceKind: 'Kevin’s iPad' }),
+      frames('s-4', { deviceKind: 'Kit’s iPad' }),
       frames('s-5', { buckets: [1, 2, 3] }),
       frames('s-6', {}, { scope: 'free text' }),
       { ...playEvent('s-7'), name: 'frame_stats' },

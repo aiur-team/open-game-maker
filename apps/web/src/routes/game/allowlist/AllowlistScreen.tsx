@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
 import {
@@ -39,9 +39,14 @@ export function AllowlistScreen() {
   const readOnly = Boolean(outlet?.readOnly || game.data?.canEdit === false);
   const places = detail?.usedIn.filter((place) => place.game === game.data?.slug) ?? [];
   const from = (state as { from?: string } | null)?.from;
+  const scoping = useMatch('/g/:gameId/assets/scope') !== null;
+  // The sheet's address also answers a visitor, who may not open this page: the sheet says so, over an empty page.
+  const visitor = scoping && outlet?.readOnly === true;
   const back = () => {
+    // Under the open sheet, Back closes the sheet.
+    if (scoping && !visitor) navigate(`${gamePath}/assets${search}`, { state: state as unknown, replace: true });
     // The settings grid this page was opened from opens again.
-    if (from) navigate(from, { state: { restoreCog: gameId } });
+    else if (from) navigate(from, { state: { restoreCog: gameId } });
     else navigate(gamePath + search);
   };
 
@@ -58,7 +63,7 @@ export function AllowlistScreen() {
         </GlassOrb>
       </GlassPinnedNav>
       <div className="allowlist-browser">
-        {game.isPending ? (
+        {visitor ? null : game.isPending ? (
           <p role="status">Loading assets…</p>
         ) : game.isError ? (
           <p role="alert">
@@ -96,6 +101,7 @@ export function AllowlistScreen() {
           <GlassButton onClick={() => setDetail(undefined)}>Close</GlassButton>
         </GlassDialog>
       )}
+      <Outlet context={outlet} />
     </section>
   );
 }

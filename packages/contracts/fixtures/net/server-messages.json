@@ -27,7 +27,7 @@
       "members": {
         "u_01JOWNER": {
           "userId": "u_01JOWNER",
-          "name": "Kevin",
+          "name": "Kit",
           "role": "owner",
           "playerIndex": 0,
           "connected": true,
@@ -42,7 +42,7 @@
         {
           "seat": 0,
           "userId": "u_01JOWNER",
-          "name": "Kevin",
+          "name": "Kit",
           "team": 0,
           "connected": true,
           "ready": true,
@@ -80,7 +80,7 @@
       {
         "seat": 0,
         "userId": "u_01JOWNER",
-        "name": "Kevin",
+        "name": "Kit",
         "team": 0,
         "connected": true,
         "ready": true,
@@ -112,7 +112,7 @@
       {
         "seat": 0,
         "userId": "u_01JOWNER",
-        "name": "Kevin",
+        "name": "Kit",
         "team": 0,
         "connected": true,
         "ready": true,

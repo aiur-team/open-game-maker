@@ -56,10 +56,7 @@ export function screenRoutes(routeModules: Record<string, ScreenModule>, AppChro
         path: screen.path,
         element,
         errorElement: <RouteCrash />,
-        children: screen.children?.map((child) => ({
-          path: child.path,
-          element: child.element,
-        })),
+        children: screen.children,
       };
     });
 }

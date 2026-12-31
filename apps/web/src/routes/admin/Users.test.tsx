@@ -5,7 +5,7 @@ import { UsersTable } from './Users';
 
 const users = [
   {
-    email: 'kevin@example.com',
+    email: 'kit@example.com',
     role: 'admin' as const,
     addedBy: 'env',
     addedAt: '2026-11-01T00:00:00.000Z',
@@ -35,7 +35,7 @@ describe('allow-list user management', () => {
       const remove = vi.fn();
       render(
         <UsersTable
-          currentEmail="kevin@example.com"
+          currentEmail="kit@example.com"
           users={users}
           onChangeRole={changeRole}
           onInvite={vi.fn()}
@@ -43,9 +43,9 @@ describe('allow-list user management', () => {
         />,
       );
 
-      expect(screen.getByRole('combobox', { name: 'Role for kevin@example.com' })).toBeDisabled();
+      expect(screen.getByRole('combobox', { name: 'Role for kit@example.com' })).toBeDisabled();
       expect(screen.getByText('Never').closest('tr')).toHaveTextContent('tester@example.com');
-      expect(screen.queryByRole('button', { name: 'Remove kevin@example.com' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remove kit@example.com' })).not.toBeInTheDocument();
 
       fireEvent.change(screen.getByRole('combobox', { name: 'Role for tester@example.com' }), {
         target: { value: 'maker' },
@@ -61,7 +61,7 @@ describe('allow-list user management', () => {
   it('builds role, budget and row actions from the UI library (core #2423)', () => {
     render(
       <UsersTable
-        currentEmail="kevin@example.com"
+        currentEmail="kit@example.com"
         users={users}
         onChangeRole={vi.fn()}
         onInvite={vi.fn()}
@@ -84,7 +84,7 @@ describe('allow-list user management', () => {
     const save = vi.fn();
     render(
       <UsersTable
-        currentEmail="kevin@example.com"
+        currentEmail="kit@example.com"
         users={users}
         onChangeRole={vi.fn()}
         onInvite={vi.fn()}
@@ -104,7 +104,7 @@ describe('allow-list user management', () => {
 
   it('refreshes budget inputs when a role change updates the server defaults', () => {
     const props = {
-      currentEmail: 'kevin@example.com',
+      currentEmail: 'kit@example.com',
       onChangeRole: vi.fn(),
       onInvite: vi.fn(),
       onRemove: vi.fn(),
@@ -121,7 +121,7 @@ describe('allow-list user management', () => {
   it('reports a failed invite resend', () => {
     render(
       <UsersTable
-        currentEmail="kevin@example.com"
+        currentEmail="kit@example.com"
         inviteFailed
         users={users}
         onChangeRole={vi.fn()}
@@ -136,7 +136,7 @@ describe('allow-list user management', () => {
   it('reports a failed role change', () => {
     render(
       <UsersTable
-        currentEmail="kevin@example.com"
+        currentEmail="kit@example.com"
         roleFailed
         users={users}
         onChangeRole={vi.fn()}

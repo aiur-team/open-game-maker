@@ -35,7 +35,8 @@ import {
   updateBuild,
   type ReleaseRuntime,
 } from './service.js';
-import { publishPreview, rollbackPreview } from './preview.js';
+import { missingOffer } from './merged-offers.js';
+import { publishPreview, requireMainBuild, rollbackPreview } from './preview.js';
 import { musicAdded } from './music-added.js';
 import { proofOf } from '../input-checks/gate.js';
 import { isInstanceOwner } from '../input-checks/owner.js';
@@ -100,18 +101,10 @@ function requirePlayer(c: Parameters<typeof requirePrincipal>[0], gameId: string
   return { principal, game };
 }
 
+/** The game's owner or an administrator: an Edit grant is not enough. */
 function requirePublisher(c: Parameters<typeof requirePrincipal>[0], gameId: string) {
-  const principal = requirePrincipal(c, ['user']);
-  if (
-    principal.platformRole === 'qa' &&
-    c.req.method === 'GET' &&
-    (c.req.path.endsWith('/releases') || c.req.path.endsWith('/publish-checks') || c.req.path.endsWith('/builds'))
-  ) {
-    authorizedGameById(c, 'game.edit', gameId);
-    return principal;
-  }
   authorizedGameById(c, 'game.publish', gameId);
-  return principal;
+  return requirePrincipal(c, ['user']);
 }
 
 function errorResponse(c: Parameters<Parameters<Hono<ApiBindings>['onError']>[0]>[1], error: unknown): Response {
@@ -236,7 +229,7 @@ const routes = new Hono<ApiBindings>()
     return c.json(await buildRetention(c.get('deps'), await parseBody(c, retentionBody)));
   })
   .get('/api/v1/games/:gameId/builds', (c) => {
-    requirePublisher(c, c.req.param('gameId'));
+    authorizedGameById(c, 'game.edit', c.req.param('gameId'));
     return c.json({ builds: listBuilds(c.get('deps'), c.req.param('gameId')) });
   })
   /* Which commit a build came from, for anyone who can play it: `gm design parity` checks a capture's build this way. */
@@ -250,7 +243,7 @@ const routes = new Hono<ApiBindings>()
     return c.json({ id: build.id, gitSha: build.gitSha, status: build.status });
   })
   .get('/api/v1/games/:gameId/publish-checks', (c) => {
-    requirePublisher(c, c.req.param('gameId'));
+    authorizedGameById(c, 'game.edit', c.req.param('gameId'));
     return c.json({ records: listCheckRecords(c.get('deps'), c.req.param('gameId')) });
   })
   .get('/api/v1/games/:gameId/publish-preview', async (c) => {
@@ -262,7 +255,10 @@ const routes = new Hono<ApiBindings>()
         const input = { gameId: c.req.param('gameId'), buildId: query.buildId };
         const preview = await publishPreview(c.get('deps'), runtime(c), input);
         const music = await musicAdded(c.get('deps'), runtime(c), input);
-        return { ...preview, ...(music ? { music } : {}) };
+        const { build } = requireMainBuild(c.get('deps'), input.gameId, input.buildId);
+        /* When nobody can say now, publishing asks once more. */
+        const missing = await missingOffer(c.get('deps'), build).catch(() => undefined);
+        return { ...preview, ...(music ? { music } : {}), ...(missing ? { missing } : {}) };
       },
       200,
     );
@@ -310,7 +306,7 @@ const routes = new Hono<ApiBindings>()
     );
   })
   .get('/api/v1/games/:gameId/releases', (c) => {
-    requirePublisher(c, c.req.param('gameId'));
+    authorizedGameById(c, 'game.edit', c.req.param('gameId'));
     const [deps, gameId] = [c.get('deps'), c.req.param('gameId')];
     const players = playersVersion(deps, gameId);
     return c.json({ releases: listReleases(deps, gameId), ...(players ? { players } : {}) });

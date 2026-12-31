@@ -130,16 +130,16 @@ describe('a card carried by a finger', () => {
     expect(screen.queryByRole('button', { name: 'Attach to the chat' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Select tool, show the tools' })).toBeVisible();
 
-    finger.move(200, 283);
-    // The held thing is in the middle of the finger; its spot is at its top edge, on the 400 by 800 stage at (0, 44).
-    // The mark's diamond is 50 high, and has its middle on the spot.
-    expect(held()).toHaveStyle({ left: '200px', top: '283px' });
+    finger.move(219, 284);
+    // The held thing is in the middle of the finger; its spot is as far from there as on V2PlaceDrag, on the 400 by 800
+    // stage at (0, 44). The mark's diamond is 50 high, and has its middle on the spot.
+    expect(held()).toHaveStyle({ left: '219px', top: '284px' });
     expect(ghost()).toHaveStyle({ left: '200px', top: '225px', width: '100px', height: '100px' });
     await wait(50);
     expect(editor.project).toHaveBeenLastCalledWith(0.5, 0.25, 'scout');
     expect(ghost()).not.toHaveAttribute('data-refused');
 
-    finger.up(200, 283);
+    finger.up(219, 284);
     await wait(50);
     const [thing] = editor.arena().layout;
     expect(editor.arena().layout).toEqual([{ id: thing!.id, enemy: 'scout', position: [2, 0, 3], data: { hp: 7 } }]);
@@ -242,8 +242,8 @@ describe('a card let go', () => {
     const answers: (() => void)[] = [];
     const project = vi.fn(() => new Promise<Spot>((resolve) => answers.push(() => resolve([0, 0, 0]))));
     openEditor({ project });
-    const finger = await lift([100, 283]);
-    for (const x of [120, 140, 160]) finger.move(x, 283);
+    const finger = await lift([119, 284]);
+    for (const x of [139, 159, 179]) finger.move(x, 284);
     expect(project).toHaveBeenCalledTimes(1);
     await act(async () => answers[0]!());
     await wait(50);
@@ -261,7 +261,7 @@ it('a mouse drags a card at once and points at the spot itself', async () => {
   mouse.move(357, 300);
   expect(held()).toBeNull();
   mouse.move(100, 244);
-  expect(held()).toHaveStyle({ left: '100px', top: '283px' });
+  expect(held()).toHaveStyle({ left: '119px', top: '284px' });
   mouse.up(100, 244);
   await wait(50);
   expect(editor.project).toHaveBeenLastCalledWith(0.25, 0.25, 'scout');

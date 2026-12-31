@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
@@ -19,33 +19,16 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/telemetry/client-events', (route) => route.fulfill({ status: 204 }));
 });
 
-test('artist cards still share a row above the compact breakpoint', async ({ page }) => {
-  await page.setViewportSize({ width: 541, height: 844 });
-  await page.route('**/api/v1/games/game/assets/scope', (route) =>
-    route.fulfill({
-      json: {
-        ...scopeView,
-        artists: [...scopeView.artists, { id: 'kaykit', label: 'KayKit', packs: 1, assets: 1 }],
-      },
-    }),
-  );
-  await page.goto('/g/game/assets/scope?test', {
-    waitUntil: 'domcontentloaded',
-  });
-  const artists = page.getByRole('region', { name: 'Artists' }).getByRole('button');
-  await expect(artists).toHaveCount(2);
-  const tops = await artists.evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
-  expect(tops[0]).toBe(tops[1]);
-});
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Allowed assets' });
+const kenneyTile = (page: Page) => sheet(page).getByRole('button', { name: /^Kenney, 1 pack/ });
+const open = (page: Page) => page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
 
 test('owner can edit the scope when the game design fails', async ({ page }) => {
   await page.route('**/api/v1/games/game/branches/main/design*', (route) => route.fulfill({ status: 503 }));
   await page.route('**/api/v1/games/game/assets/scope', (route) => route.fulfill({ json: scopeView }));
-  await page.goto('/g/game/assets/scope?test', {
-    waitUntil: 'domcontentloaded',
-  });
-  await page.getByRole('button', { name: 'Kenney, 1 pack' }).click();
-  await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
+  await open(page);
+  await kenneyTile(page).click();
+  await expect(kenneyTile(page)).toHaveAttribute('data-scope-state', 'included');
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
@@ -57,151 +40,131 @@ test('owner can retry a cold catalogue and edit an empty scope', async ({ page }
       ? route.fulfill({ status: 503, json: { error: 'catalog_unavailable' } })
       : route.fulfill({ json: scopeView });
   });
-  await page.goto('/g/game/assets/scope?test', {
-    waitUntil: 'domcontentloaded',
-  });
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await page.getByRole('button', { name: 'Kenney, 1 pack' }).click();
-  await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
+  await open(page);
+  await sheet(page).getByRole('button', { name: 'Try again' }).click();
+  await kenneyTile(page).click();
+  await expect(sheet(page).getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
-test('non-owner gets an access message and can leave the screen', async ({ page }) => {
+test('non-owner gets an access message, and leaves for the game without seeing its assets', async ({ page }) => {
   await page.route('**/api/v1/games/game', (route) =>
     route.fulfill({
-      json: {
-        id: 'game',
-        title: 'Sample',
-        ownerId: 'someone-else',
-        canEdit: false,
-        visibility: 'listed',
-      },
+      json: { id: 'game', title: 'Sample', ownerId: 'someone-else', canEdit: false, visibility: 'listed' },
     }),
   );
-  await page.goto('/g/game/assets/scope?test', {
-    waitUntil: 'domcontentloaded',
-  });
-  await expect(page.getByRole('alert').filter({ hasText: 'You do not have access' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await open(page);
+  await expect(sheet(page).getByRole('alert')).toContainText('You do not have access');
+  await expect(sheet(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(page.locator('.glass-asset-browser')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/g\/game(?:\?.*)?$/);
+  await expect(sheet(page)).toHaveCount(0);
 });
 
-test('R10 scope cards reflow and round-trip included, excluded and cleared choices', async ({ page }) => {
-  test.skip(test.info().project.name !== 'desktop', 'One browser session covers both signed sizes.');
-  test.setTimeout(240_000);
-  let saved = scopeView.scope as {
-    version: number;
-    include: Record<keyof typeof empty, string[]>;
-    exclude: Record<keyof typeof empty, string[]>;
-  };
+type Choices = Record<keyof typeof empty, string[]>;
+
+/** Five artists and a style, on a server that keeps what is saved. */
+async function keepScope(page: Page) {
+  const server = { saved: scopeView.scope as { version: number; include: Choices; exclude: Choices }, writes: 0 };
   const artists = ['kenney', 'kaykit', 'smallscaleint', 'quaternius', 'leartes'].map((id) => ({
     id,
     label: id,
     packs: 1,
     assets: 1,
   }));
-  const packs = artists.map(({ id }) => ({
-    id: `${id}-kit`,
-    title: `${id} kit`,
-    artist: id,
-    styles: id === 'kenney' ? ['kenney-lowpoly-3d'] : [],
-    subpacks: [],
-    assets: 1,
-    previews: { thumb: `/api/catalog/assets/${id}/media/thumb` },
-  }));
-  await page.route('**/api/catalog/assets/*/media/thumb', (route) =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-        'base64',
-      ),
-    }),
-  );
+  const styles = [{ id: 'kenney-lowpoly-3d', label: 'Kenney Low Poly 3D', packs: 1, assets: 1 }];
   await page.route('**/api/v1/games/game/assets/scope', (route) => {
-    if (route.request().method() === 'PUT') {
-      saved = route.request().postDataJSON().scope;
-      return route.fulfill({ json: { scope: saved } });
-    }
-    return route.fulfill({
-      json: {
-        scope: saved,
-        artists,
-        styles: [
-          {
-            id: 'kenney-lowpoly-3d',
-            label: 'Kenney Low Poly 3D',
-            packs: 1,
-            assets: 1,
-          },
-        ],
-        packs,
-      },
-    });
+    if (route.request().method() !== 'PUT')
+      return route.fulfill({ json: { scope: server.saved, artists, styles, packs: [] } });
+    server.writes++;
+    server.saved = route.request().postDataJSON().scope;
+    return route.fulfill({ json: { scope: server.saved } });
   });
+  return server;
+}
+
+test('choices round-trip by tap, by keyboard and by controller, at each size', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'One browser session covers every size.');
+  test.setTimeout(240_000);
+  const server = await keepScope(page);
+  const opener = page.getByRole('button', { name: 'Asset scope' });
+  const save = sheet(page).getByRole('button', { name: 'Save' });
+  const tiles = sheet(page).getByRole('listitem').getByRole('button');
+
+  // A phone: the sheet stands on the bottom edge, and Back and the title stay in reach above the shade.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/g/game/assets/scope?test', {
-    waitUntil: 'domcontentloaded',
-  });
-  const cards = page.getByRole('region', { name: 'Artists' }).getByRole('button');
-  await expect(cards).toHaveCount(5);
-  const rowTops = () => cards.evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().top));
-  const phone = await rowTops();
-  expect(phone[1]).toBe(phone[0]);
-  expect(phone[2]).toBeGreaterThan(phone[1]!);
-  await expect
-    .poll(() =>
-      cards
-        .first()
-        .locator('img')
-        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  const kenney = page.getByRole('button', { name: /^Kenney, 1 pack/ });
-  const back = page.getByRole('button', { name: 'Back', exact: true });
-  const save = page.getByRole('button', { name: 'Save asset scope' });
-  const saveScope = async () => {
-    const write = page.waitForResponse(
-      (response) => response.url().endsWith('/api/v1/games/game/assets/scope') && response.request().method() === 'PUT',
-    );
-    await save.click();
-    expect((await write).ok()).toBe(true);
-    await expect(save).toBeDisabled();
-  };
-  const reloadScope = async () => {
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(kenney).toBeVisible({ timeout: 90_000 });
-  };
-  await kenney.click();
-  await expect(kenney).toHaveAttribute('data-scope-state', 'included');
-  await back.focus();
+  await open(page);
+  await expect(tiles).toHaveCount(5);
+  const box = async () => (await sheet(page).boundingBox())!;
+  expect(await box()).toMatchObject({ x: 0, width: 390 });
+  const tops = await tiles.evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect().top));
+  expect(tops[1]).toBe(tops[0]);
+  expect(tops[2]).toBeGreaterThan(tops[1]!);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/g\/game\/assets\?test/);
+
+  await opener.click();
+  await kenneyTile(page).click();
+  await expect(kenneyTile(page)).toHaveAttribute('data-scope-state', 'included');
+  await save.click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(server.saved.include.artists).toEqual(['kenney']);
+
+  // The keyboard: focus moves into the sheet, stays in it, and goes back to the button that opened it.
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page).getByRole('button', { name: 'Artists' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tiles.last()).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(save).toBeFocused();
-  await page.setViewportSize({ width: 844, height: 390 });
-  expect(new Set(await rowTops()).size).toBe(1);
-  await back.focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Artists', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Styles', exact: true }).click();
-  const lowPoly = page.getByRole('button', { name: /^Low-poly 3D, 1 pack/ });
-  await lowPoly.click();
-  await lowPoly.click();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page).getByRole('button', { name: 'Styles' })).toHaveAttribute('aria-pressed', 'true');
+  const lowPoly = sheet(page).getByRole('button', { name: /^Low-poly 3D, 1 pack/ });
+  await lowPoly.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Space');
   await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
-  await saveScope();
-  await reloadScope();
-  await expect(kenney).toHaveAttribute('data-scope-state', 'included');
-  await page.getByRole('button', { name: 'Styles', exact: true }).click();
-  await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
-  await lowPoly.click();
-  await expect(lowPoly).not.toHaveAttribute('data-scope-state');
-  await saveScope();
-  await reloadScope();
-  await page.getByRole('button', { name: 'Styles', exact: true }).click();
-  await expect(lowPoly).toBeVisible();
-  await expect(lowPoly).not.toHaveAttribute('data-scope-state');
-  expect(saved.include.artists).toEqual(['kenney']);
-  expect(saved.exclude.styles).toEqual([]);
-  await page.getByRole('button', { name: 'Packs', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Search packs' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^kenney kit, 1 asset, in scope/ })).toBeVisible();
+  await save.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(server.saved.exclude.styles).toEqual(['kenney-lowpoly-3d']);
+
+  // Sideways and on a computer it floats at the right; a tap beside it closes it, and nothing is sent.
+  for (const [width, height] of [
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await opener.click();
+    await expect(kenneyTile(page)).toHaveAttribute('data-scope-state', 'included');
+    // It slides in, so its place is read until it stands.
+    await expect
+      .poll(async () => {
+        const { x, y, width: wide, height: high } = await box();
+        return [wide, width - x - wide, height - y - high].map(Math.round);
+      })
+      .toEqual([420, 24, 24]);
+    await page.mouse.click(200, height / 2);
+    await expect(sheet(page)).toHaveCount(0);
+  }
+
+  // A controller's cross and buttons arrive as these keys, sent by the page.
+  const pad = (key: string) =>
+    page.evaluate((name) => {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+      );
+    }, key);
+  await opener.click();
+  await expect(sheet(page).getByRole('button', { name: 'Artists' })).toBeFocused();
+  await pad('ArrowDown');
+  await expect(kenneyTile(page)).toBeFocused();
+  await pad('ArrowRight');
+  await expect(tiles.nth(1)).toBeFocused();
+  await pad('Escape');
+  await expect(sheet(page)).toHaveCount(0);
+  expect(server.writes).toBe(2);
 });

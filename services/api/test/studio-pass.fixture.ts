@@ -16,7 +16,7 @@ import { INTERNAL_TOKEN, makeDeps } from './helpers.js';
 
 export const PROMOTION_TOKEN = 'promotion-token-for-tests-0123456789';
 export const STATEMENT_KEY = 'statement-key-for-tests-0123456789abcdef';
-export const [ADMIN, MAKER, PLAYER] = ['kevin@example.com', 'kim@example.com', 'sam@example.com'] as const;
+export const [ADMIN, MAKER, PLAYER] = ['kit@example.com', 'kim@example.com', 'sam@example.com'] as const;
 export const [ADMINS_GAME, MAKERS_GAME, DRAFT] = ['g_admins', 'g_makers', 'g_draft'] as const;
 
 async function side(role: ApiRole) {

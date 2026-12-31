@@ -229,7 +229,7 @@ it.each([
   expect(heartsOf(game.file())).toBe(9);
 });
 
-it('lets a person with edit access save, and nobody without', async () => {
+it('lets the owner save, and nobody else', async () => {
   const game = await studio();
   await game.save();
   await game.set(5);
@@ -259,8 +259,10 @@ it('lets a person with edit access save, and nobody without', async () => {
     });
     expect(baseline.status, user).toBe(403);
   }
+  // Edit access is not enough: a save gives players a new version.
+  expect((await game.ask('/publish', body, helper)).status).toBe(403);
   expect(game.commit).not.toHaveBeenCalled();
-  expect((await game.ask('/publish', body, helper)).status).toBe(201);
+  expect((await game.ask('/publish', body)).status).toBe(201);
   expect(heartsOf(await game.played())).toBe(5);
 });
 

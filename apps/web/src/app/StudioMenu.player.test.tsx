@@ -91,3 +91,22 @@ it('keeps the creators’ rows, with Admin for an admin', () => {
     'Sign out',
   ]);
 });
+
+// The d-pad looks for the nearest control inside a focus scope; without one it wandered to the page behind the menu.
+it('keeps controller focus inside the open menu', () => {
+  const { menu } = openMenuAt('/all');
+  expect(menu).toHaveAttribute('data-controller-focus-scope');
+});
+
+it('keeps Tab inside the open menu', () => {
+  const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  const { menu } = openMenuAt('/all');
+  const first = within(menu).getByRole('button', { name: 'Close menu' });
+  const last = within(menu).getByRole('button', { name: 'Sign out' });
+  last.focus();
+  fireEvent.keyDown(last, { key: 'Tab' });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+  expect(last).toHaveFocus();
+  rects.mockRestore();
+});

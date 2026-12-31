@@ -1,5 +1,6 @@
 import type { AppFixture } from './parity-app-logo.js';
 import { newGameAssets } from './parity-app-new-assets.js';
+import { newGameFonts } from './parity-app-new-fonts.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -54,7 +55,11 @@ const picked =
 /** NewGameChat.dc.html: the builder has asked its question, and enough is known to make the plan. */
 const said = [
   { actor: 'agent', text: 'Tell me about the game in your own words.' },
-  { actor: 'creator', text: 'Two friends run a tiny bakery in a forest village and fight off goblins at night.' },
+  {
+    actor: 'creator',
+    text: 'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
+    spoken: true,
+  },
   {
     actor: 'agent',
     text: 'Is the fighting real-time or turn-based?',
@@ -94,6 +99,7 @@ const talk: Partial<AppFixture> = {
 /** The steps of New Game that have a board, except Genre (compared with pictures) and Logo (its own file). */
 export const NEW_GAME_FIXTURES: Record<string, AppFixture> = {
   ...newGameAssets(LOOKS),
+  ...newGameFonts(LOOKS),
   'new-game-vibe': step('.new-game-head', { vibe: { picks: ['cozy', 'epic'] } }, picked('Cozy', 'Epic')),
   'new-game-look': step('.new-game-head', { family: { picks: ['isometric-2d'] } }, picked('Isometric')),
   'new-game-world': step('.new-game-head', { world: { picks: ['dungeon', 'forest'] } }, picked('Dungeon', 'Forest')),

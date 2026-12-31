@@ -122,14 +122,34 @@ function Surface({
   );
 }
 
-/** The mark's box on the page and its shape: the cell the card is for, or the boards' diamond with its middle on the spot. */
-function markOf(aim: PagePoint, cell?: readonly PagePoint[]) {
-  if (!cell) return { x: aim.x - 50, y: aim.y - 25, width: 100, height: 50, points: '50,1 99,25 50,49 1,25' };
+/**
+ * The mark's box on the page and its shape: the boards' diamond with its middle on the spot, or the cell the card is for.
+ * A brush fills the cell (V2SceneFloors). A thing stands on it, a little inside (V2SceneCrypt).
+ */
+function markOf(aim: PagePoint, painting: boolean, cell?: readonly PagePoint[]) {
+  if (!cell)
+    return {
+      x: aim.x - 50,
+      y: aim.y - 25,
+      width: 100,
+      height: 50,
+      box: { wide: 100, high: 50 },
+      points: '50,1 99,25 50,49 1,25',
+    };
   const xs = cell.map((corner) => corner.x);
   const ys = cell.map((corner) => corner.y);
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  const points = cell.map((corner) => `${corner.x - x},${corner.y - y}`).join(' ');
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, points };
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const [wide, high] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  const share = painting ? 1 : 7 / 8;
+  const [width, height] = [wide * share, high * share];
+  /* The line is drawn inside the shape, as on the boards. A thing's is drawn 100 wide, like the diamond. */
+  const box = { wide: painting ? width : 100, high: painting ? height : (100 * height) / width };
+  const along = (part: number, size: number) => 1 + part * (size - 2);
+  const points = cell.map(
+    (corner) => `${along((corner.x - left) / wide, box.wide)},${along((corner.y - top) / high, box.high)}`,
+  );
+  const [x, y] = [left + (wide - width) / 2, top + (high - height) / 2];
+  return { x, y, width, height, box, points: points.join(' ') };
 }
 
 /** The mark on the floor: V2PlaceDrag's, with the thing standing on it, or V2SceneFloors' cell under the brush. */
@@ -147,7 +167,7 @@ function Ghost({
   const stage = useEditorShell().editor.compareRoot;
   // The layer is inside the stage's border.
   const { left, top } = stage?.getBoundingClientRect() ?? { left: 0, top: 0 };
-  const { x, y, width, height, points } = markOf(aim, spot?.cell);
+  const { x, y, width, height, box, points } = markOf(aim, painting, spot?.cell);
   return (
     <div
       className="gst"
@@ -160,7 +180,7 @@ function Ghost({
         height: width,
       }}
     >
-      <svg viewBox={`0 0 ${width} ${height}`}>
+      <svg viewBox={`0 0 ${box.wide} ${box.high}`}>
         <polygon
           points={points}
           fill="var(--acc)"

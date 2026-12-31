@@ -37,6 +37,26 @@ it('gives an audio category its first sound, so the tile can load the wave', () 
   expect(tile.audio?.waveformUrl).toBe('/api/catalog/assets/jazz-1/waveform');
 });
 
+it('counts our own assets beside the packs, as the New Game board does', () => {
+  const subtitle = (packs: number, ours?: true) =>
+    browserCategory(
+      { ...category('ssi', 0), packs, ours },
+      {
+        path: ['visual', 'pixel'],
+        taxonomy: undefined,
+        revision: '1',
+        browseThumbnails: false,
+        thumbnailPending: false,
+        scope: 'all',
+        open: () => {},
+      },
+    ).subtitle;
+  expect(subtitle(6, true)).toBe('6 packs + ours');
+  expect(subtitle(1, true)).toBe('1 pack + ours');
+  expect(subtitle(0, true)).toBe('Ours');
+  expect(subtitle(6)).toBe('6 packs');
+});
+
 it('shows a pack’s vendor as a name', () => {
   expect(artistName('humble-audio')).toBe('Humble Audio');
   expect(artistName(undefined)).toBe('');

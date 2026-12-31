@@ -237,6 +237,10 @@ function press(key: string, target = activeControl(document) ?? document.body): 
     target.matches('button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]')
   ) {
     target.click();
+  } else if (key === 'Enter' && !event.defaultPrevented && target instanceof HTMLVideoElement) {
+    // A video plays and stops on a real key press; a synthetic one is ignored, so A does it here.
+    if (target.paused) void target.play().catch(() => {});
+    else target.pause();
   }
   return event.defaultPrevented;
 }

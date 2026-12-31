@@ -107,7 +107,10 @@ it('keeps the bulk selection while reviewing a separate asset', { timeout: 30_00
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   for (const name of ['Knight', 'Mage'])
     expect(screen.getByRole('checkbox', { name: `Select ${name}` })).toHaveAttribute('aria-checked', 'true');
-  expect(screen.getByRole('checkbox', { name: 'Select Archer' })).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByRole('checkbox', { name: 'Select Archer, thumbs up, has a note' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
   expect(screen.getByRole('button', { name: 'Review Archer, thumbs up, has a note' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Details for/ })).toBeNull();
 });

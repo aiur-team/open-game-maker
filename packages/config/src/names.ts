@@ -323,7 +323,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_VOICE_QUESTIONS_AT',
     unit: 'api',
     kind: 'int',
-    doc: 'queued product questions that offer the creator a quick voice chat (default 5)',
+    doc: 'queued product questions that offer the creator a quick voice chat (default 1, so a waiting question is always counted)',
   },
   {
     name: 'OGM_PLATFORM_ISSUE_REPO',

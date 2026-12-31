@@ -474,7 +474,7 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
     .click();
   await expect(page.getByRole('heading', { name: 'Access', exact: true })).toBeVisible();
   await expect(page.getByText('Owner', { exact: true })).toBeVisible();
-  await page.locator('.mf-tool').getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('dialog', { name: 'Access' }).getByRole('button', { name: 'Back' }).click();
   await play.click();
   await expect(page).toHaveURL(/\/g\/g_2\?(?:v=main&)?mode=play$/);
 });
@@ -483,7 +483,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },
 ]) {
-  test(`keeps Access clear of the logo at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  test(`opens Access as a page over the logo at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
       games: Array<Record<string, unknown>>;
@@ -499,10 +499,10 @@ for (const viewport of [
       .getByRole('button', { name: /Access/ })
       .first()
       .click();
-    const logo = await page.locator('.studio-logo').boundingBox(); // None sideways, as on the board.
-    const heading = (await page.getByRole('heading', { name: 'Access', exact: true }).boundingBox())!;
-    expect(heading.y).toBeGreaterThanOrEqual(logo ? logo.y + logo.height : 0);
-    await expect(page.locator('.mf-tool').getByRole('button', { name: 'Back' })).toBeVisible();
+    const access = page.getByRole('dialog', { name: 'Access' });
+    await expect.poll(() => access.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+    await access.getByRole('button', { name: 'Back' }).click();
+    await expect(page.locator('[data-menu-tool="access"]')).toBeFocused();
   });
 }
 

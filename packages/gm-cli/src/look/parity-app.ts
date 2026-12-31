@@ -12,7 +12,7 @@ import { designSource } from './parity-design-page.js';
 import { captureApp, serveApp } from './parity-app-live.js';
 import { captureMock } from './parity-app-mock.js';
 import { paritySheet } from './parity-app-sheet.js';
-import { measuredParts, scoreScreen } from './parity-app-score.js';
+import { SAME_LETTERS, measuredParts, scoreScreen } from './parity-app-score.js';
 import type { ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 
@@ -97,8 +97,8 @@ export async function appParity(
       try {
         designServer = await serveDesign(root);
         appServer = await serveApp(root, dist, entry.route);
-        // Use the same software renderer in CI and local app captures.
-        browser = await verify.launch(true, true);
+        // Use the same software renderer and lettering in CI and local app captures.
+        browser = await verify.launch(true, true, true, SAME_LETTERS);
         const design = {
           url: opened ? designUrl(designServer.url, root, opened.file) : '',
           state: opened?.state,

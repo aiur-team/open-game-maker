@@ -137,7 +137,8 @@
 .pinned-nav{pointer-events:none}
 :is(.top,.pinned-nav)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:rgba(15,14,22,.28);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-  -webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent);mask-image:linear-gradient(to bottom,#000 60%,transparent)}
+  /* fades without a line (creator 2026-12-20, #3365) */
+  -webkit-mask-image:linear-gradient(to bottom,#000 20%,rgb(0 0 0/.957) 30%,rgb(0 0 0/.844) 40%,rgb(0 0 0/.684) 50%,rgb(0 0 0/.5) 60%,rgb(0 0 0/.316) 70%,rgb(0 0 0/.156) 80%,rgb(0 0 0/.043) 90%,transparent);mask-image:linear-gradient(to bottom,#000 20%,rgb(0 0 0/.957) 30%,rgb(0 0 0/.844) 40%,rgb(0 0 0/.684) 50%,rgb(0 0 0/.5) 60%,rgb(0 0 0/.316) 70%,rgb(0 0 0/.156) 80%,rgb(0 0 0/.043) 90%,transparent)}
 .pinned-nav :is(a,button,input,select,textarea){pointer-events:auto}
 .pinned-nav .search{background:rgba(15,14,22,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 
@@ -274,3 +275,9 @@
 .rim .ulist{border-color:transparent}
 .rim .ulist::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+
+/* The glass edge approved on 2026-12-16 (GlassEdge2156), for boards whose newest approved picture shows it: .edge on a
+   board for all of it, .edge on one round button for that button. The other boards keep the edge above, until the
+   creator says it goes everywhere. */
+.rim.edge,.orb.edge{--rim-grad:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.18) 16%,rgba(0,0,0,.32) 50%,rgba(255,255,255,.18) 84%,rgba(255,255,255,.68))}
+.rim.edge .orb,.orb.edge{border-color:transparent;box-shadow:0 2px 8px rgba(0,0,0,.16)}

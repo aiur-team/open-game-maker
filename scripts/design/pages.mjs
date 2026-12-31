@@ -83,7 +83,7 @@ export function designLines(body) {
     const path = /(?:prototypes\/ui|docs\/design)\/[^\s`)@,]+/.exec(text)?.[0];
     const version = /@([0-9a-f]{12})\b/.exec(text)?.[1];
     const none = /^none\b[:.( ]*(.*)$/i.exec(text)?.[1];
-    return { raw, path, version, none, sizes: text.match(/\b\d{3,4}x\d{3,4}\b/g) ?? [] };
+    return { raw, path, version, none, sizes: text.match(/\b\d{3,4}x\d{3,5}\b/g) ?? [] };
   });
 }
 

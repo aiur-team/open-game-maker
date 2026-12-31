@@ -1,8 +1,11 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { ResourcesRoute } from './ResourcesRoute';
-import { SettingsAgents } from './SettingsAgents';
-import { SettingsDevices } from './SettingsDevices';
-import { SettingsScreen } from './SettingsScreen';
+
+const screens = () => import('./screens');
+const ResourcesRoute = lazyScreen(screens, 'ResourcesRoute');
+const SettingsAgents = lazyScreen(screens, 'SettingsAgents');
+const SettingsDevices = lazyScreen(screens, 'SettingsDevices');
+const SettingsScreen = lazyScreen(screens, 'SettingsScreen');
 
 export const route: ScreenRoute = {
   path: '/settings',

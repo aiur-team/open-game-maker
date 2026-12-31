@@ -188,8 +188,8 @@ export const redact = (text: string) =>
     .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z][\w-]*/giu, '[hidden]')
     .replace(/(?:\/home|\/Users|\/root|\/tmp)\/[^\s"'\\]*/gu, '[hidden]');
 
-// Lowercase letters and digits only, with spelled-out "at" and "dot" dropped: "K e v i n at mail dot com" squashes the
-// same as "kevin@mail.com", so an answer cannot slip a login past the check by spacing or spelling it.
+// Lowercase letters and digits only, with spelled-out "at" and "dot" dropped: "K i t at mail dot com" squashes the
+// same as "kit@mail.com", so an answer cannot slip a login past the check by spacing or spelling it.
 const squash = (text: string) =>
   text
     .toLowerCase()

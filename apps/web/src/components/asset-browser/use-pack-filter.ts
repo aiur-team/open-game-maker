@@ -76,7 +76,8 @@ export function usePackFilter({
   );
   const counts = available.data?.packs ?? first?.packs ?? {};
   const title = (id: string) => packTitle(id) ?? id;
-  const ids = Object.keys(counts).sort((a, b) => title(a).localeCompare(title(b)));
+  // The server counts packs in the list's own order, and the filter keeps it (NgSoundALandscape.dc.html).
+  const ids = Object.keys(counts);
   for (const id of packs) if (!ids.includes(id)) ids.push(id);
   // An editor slot lists its assets from the top.
   if (!(browse.path.length || browse.editorKind) || !(tagged || ids.length)) return undefined;

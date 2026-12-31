@@ -63,7 +63,6 @@
 /* The board's plain `.btn` under its rim. */
 .costs-buttons > .ogm-tone-glass {
   --ogm-component-button-fill: var(--ogm-glass-card-fill-hi);
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
 }
 .costs-buttons > .ogm-glass-button.costs-stop {
   border-color: color-mix(in srgb, var(--ogm-role-danger) 55%, transparent);
@@ -215,7 +214,7 @@
   border: 0;
   border-radius: var(--ogm-radius-lg);
   background: transparent;
-  font: 600 calc(17px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font: 600 calc(17px * var(--ogm-text-scale, 1)) / calc(18px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 .costs-more > span {
   flex: 1;

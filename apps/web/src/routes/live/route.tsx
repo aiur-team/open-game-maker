@@ -1,5 +1,7 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { LiveScreen } from './LiveScreen';
+
+const LiveScreen = lazyScreen(() => import('./LiveScreen'), 'LiveScreen');
 
 export const route: ScreenRoute = {
   path: '/live/:slug/:ticket',

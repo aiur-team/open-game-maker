@@ -92,16 +92,15 @@
 .fork-screen .ogm-glass-orb {
   border: 1px solid var(--access-art-34);
   background: var(--access-art-1), var(--access-art-35);
-  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
 }
 .fork-screen .btn {
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--access-art-1), var(--ogm-glass-card-fill-hi);
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
 }
 .fork-screen .btn:is(.ogm-tone-go, .ogm-tone-create) {
   border-color: var(--ogm-component-action-edge);
   background: var(--access-art-1), var(--ogm-action-color);
+  color: var(--dark);
 }
 .fork-screen :is(.ogm-glass-orb, .btn)::before {
   content: none;
@@ -441,4 +440,9 @@
 .fork-screen .mf-rows {
   max-width: 820px;
   margin: 18px auto 0;
+}
+
+/* What an offer leaves out or what stands in its way, under its row. */
+.fork-screen .mf-rows ~ .mf-note {
+  margin-top: 10px;
 }

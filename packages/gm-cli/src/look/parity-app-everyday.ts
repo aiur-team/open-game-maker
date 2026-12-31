@@ -10,7 +10,7 @@ const created = (day: number) => `2026-11-${day}T12:00:00.000Z`;
 const maker = { ownerId: 'u1', canPlay: true, canEdit: true, canManageAccess: true, canManageRelease: true };
 
 /** The four games of Games.dc.html, GamesOpen.dc.html and GamesLandscape.dc.html, with the boards' words. */
-const GAMES = [
+export const GAMES = [
   {
     ...maker,
     id: 'g_blobs',
@@ -62,7 +62,7 @@ const GAMES = [
   },
 ];
 
-const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
+export const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
   head: 'button[aria-label="Menu"]',
   post: {},
   get: {
@@ -92,7 +92,7 @@ const GAS = {
 };
 
 /** The boards have no pointer resting on a control and no focus ring. */
-async function rest(page: Page) {
+export async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
@@ -156,6 +156,31 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     get: settingsGet,
     async arrive(page) {
       await page.getByText('None paired').waitFor(timeout);
+      await rest(page);
+    },
+  },
+  /* The board's own models. The page around the picker follows SettingsHierarchy.dc.html, which is newer, so the
+     picker stands alone here, where its board has it. */
+  'settings-models': {
+    head: '.settings-screen',
+    post: {},
+    get: {
+      ...settingsGet,
+      '/api/v1/energy/agent-defaults': {
+        source: 'saved',
+        value: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
+        options: [
+          { backend: 'claude', models: ['Opus 5.5', 'Fable', 'Sonnet 5'], efforts: ['low', 'medium', 'high', 'max'] },
+          { backend: 'codex', models: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'] },
+        ],
+      },
+    },
+    async arrive(page) {
+      const place = page.viewportSize()!.width < 700 ? '398.29px 14px auto' : '104px 40px auto 632px';
+      await page.locator('.agent-defaults-source').waitFor(timeout);
+      await page.addStyleTag({
+        content: `.settings-group{visibility:hidden}[data-part=defaults]{position:fixed;inset:${place}}`,
+      });
       await rest(page);
     },
   },

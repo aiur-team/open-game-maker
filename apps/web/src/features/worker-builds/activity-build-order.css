@@ -126,8 +126,7 @@ a.activity-build-note:is(:hover, :focus-visible) {
   }
   /* The phone's path is one line of text that wraps (`.crit .ctx`, line 91); each title still opens its ticket. */
   .activity-build-chain {
-    flex-wrap: wrap;
-    column-gap: 3.5px;
+    display: block;
     font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
   }
 }

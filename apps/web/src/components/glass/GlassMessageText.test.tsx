@@ -102,3 +102,13 @@ it('stays quick on hostile text', () => {
   for (const text of ['[', '**a ', '`', '> ', '![a](', '*_', '- ', '|', 'a  ']) html(text.repeat(20_000));
   expect(performance.now() - start).toBeLessThan(5_000);
 });
+
+it("puts the voice mark above a spoken message's words, and none on a typed one", () => {
+  const { container, rerender } = render(<GlassChatMessage tone="self" text="A tiny bakery" spoken />);
+  const mark = container.querySelector('.ogm-message-wave')!;
+  expect(mark).toHaveAttribute('aria-hidden', 'true');
+  expect(mark.children).toHaveLength(6);
+  expect(mark.nextElementSibling).toHaveTextContent('A tiny bakery');
+  rerender(<GlassChatMessage tone="self" text="A tiny bakery" />);
+  expect(container.querySelector('.ogm-message-wave')).toBeNull();
+});

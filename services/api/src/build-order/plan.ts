@@ -47,24 +47,51 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
+
 /**
- * The steps that each step waits for, as the plan that filed it says. A step that plan no longer lists, or whose
- * prerequisite is not filed yet, is left out: an empty list means it needs nothing. The request's own issue, which also
- * blocks a planner's step on GitHub, is not a step.
+ * What each step waits for, as the plan that filed it says. `needs` holds the steps listed here; an empty list alone
+ * means it needs nothing. `unfiled` holds the titles of steps of the same plan that have no ticket yet. `outside` says
+ * that it also waits for a ticket that is not a step here, such as one in another repository. The reader may not be
+ * allowed to see that one, so nothing else about it is said, not even how many there are. A step is left out when its
+ * plan no longer lists it, or names a prerequisite that neither the plan nor a ticket knows. The request's own issue,
+ * which also blocks a planner's step on GitHub, is not a step.
  */
-function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, string[]> {
+function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds> {
   const { jobs, jobTickets } = schema;
+  const isStep = and(
+    inArray(jobTickets.issueNumber, issues),
+    sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`,
+  );
+  const plans = db.select({ id: jobTickets.jobId }).from(jobTickets).where(isStep);
   const rows = db
-    .select({ jobId: jobs.id, plan: jobs.plan, key: jobTickets.key, issue: jobTickets.issueNumber })
+    .select({
+      jobId: jobs.id,
+      plan: jobs.plan,
+      key: jobTickets.key,
+      issue: jobTickets.issueNumber,
+      listed: sql<number>`${isStep}`,
+    })
     .from(jobTickets)
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
-    .where(and(inArray(jobTickets.issueNumber, issues), sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`))
+    .where(inArray(jobTickets.jobId, plans))
     .all();
-  const needs = new Map<number, string[]>();
-  for (const { jobId, plan, key, issue } of rows) {
-    const step = JobPlan.safeParse(JSON.parse(plan)).data?.tickets.find((ticket) => ticket.key === key);
-    const filed = step?.dependsOn.map((need) => rows.find((row) => row.jobId === jobId && row.key === need)?.issue);
-    if (filed?.every((need) => need !== undefined)) needs.set(issue, filed.map(String));
+  const needs = new Map<number, StepNeeds>();
+  for (const { jobId, plan, key, issue } of rows.filter(({ listed }) => listed)) {
+    const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
+    const waits = steps
+      .find((step) => step.key === key)
+      ?.dependsOn.map((need) => ({
+        ticket: rows.find((row) => row.jobId === jobId && row.key === need),
+        step: steps.find((step) => step.key === need),
+      }));
+    if (!waits?.every(({ ticket, step }) => ticket || step)) continue;
+    const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
+    needs.set(issue, {
+      needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
+      ...(unfiled.length > 0 && { unfiled }),
+      ...(waits.some(({ ticket }) => ticket && !ticket.listed) && { outside: true }),
+    });
   }
   return needs;
 }
@@ -103,13 +130,14 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const needs = stepNeeds(deps.db, repository, issues);
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
   const [rows, reads] = await Promise.all([
-    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => trackerRow(deps, repo, String(issue))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);
   const landed = reads.flatMap((read) => (read.status === 'fulfilled' && read.value.landed) || []);
   const live = await liveCommits(deps, runner, repository, game.id, landed);
   const tickets = issues.map((issue, index) => {
-    const row = rows[index] ?? null;
+    const found = rows[index]!;
+    const row = found.status === 'fulfilled' ? found.value : null;
     const read = reads[index]!;
     const facts = read.status === 'fulfilled' ? read.value : undefined;
     return {
@@ -124,7 +152,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       wave: 1,
       status: facts ? stepStatus(facts, row, slugs) : 'unknown',
       // Beside the contract, whose reader ignores them. `landed` and `live` are absent when nothing says so.
-      needs: needs.get(issue),
+      ...needs.get(issue),
       closed: facts && facts.state === 'closed',
       landed: facts?.landed && true,
       live: facts?.landed && live?.has(facts.landed.commit),

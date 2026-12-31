@@ -83,7 +83,7 @@ it('approves a track from all assets and uses it, without leaving the editor', a
 
   press('Settings');
   press('Music');
-  expect(await screen.findByRole('checkbox', { name: 'Select Current' })).toBeVisible();
+  expect(await screen.findByRole('checkbox', { name: /^Select Current/u })).toBeVisible();
   expect(screen.queryByRole('checkbox', { name: 'Select New track' })).toBeNull();
 
   press('All assets');
@@ -104,6 +104,6 @@ it('approves a track from all assets and uses it, without leaving the editor', a
 
   // The other slot starts over, at what the game now approves.
   press('Ambient music');
-  expect(await screen.findByRole('checkbox', { name: 'Select New track' })).toHaveAttribute('aria-checked', 'false');
+  expect(await screen.findByRole('checkbox', { name: /^Select New track/u })).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByRole('button', { name: 'Allowed' })).toHaveAttribute('aria-pressed', 'true');
 });

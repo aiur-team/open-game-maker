@@ -9,7 +9,7 @@ it('uses the current owner name unless a game has an override', () => {
   db.insert(schema.user)
     .values({
       id: 'owner',
-      name: 'Kevin',
+      name: 'Kit',
       email: 'owner@example.test',
       emailVerified: true,
       createdAt: new Date(),
@@ -27,9 +27,9 @@ it('uses the current owner name unless a game has an override', () => {
     })
     .run();
   const game = () => db.select().from(schema.games).where(eq(schema.games.id, 'game')).get()!;
-  expect(gameCreatorName(db, game())).toBe('Kevin');
-  db.update(schema.user).set({ name: 'Uncle Kevin' }).where(eq(schema.user.id, 'owner')).run();
-  expect(gameCreatorName(db, game())).toBe('Uncle Kevin');
+  expect(gameCreatorName(db, game())).toBe('Kit');
+  db.update(schema.user).set({ name: 'Uncle Kit' }).where(eq(schema.user.id, 'owner')).run();
+  expect(gameCreatorName(db, game())).toBe('Uncle Kit');
   db.update(schema.games).set({ creatorName: 'Finn' }).where(eq(schema.games.id, 'game')).run();
   expect(gameCreatorName(db, game())).toBe('Finn');
 });

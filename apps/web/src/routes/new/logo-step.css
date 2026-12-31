@@ -5,8 +5,6 @@
   --logo-preview: clamp(112px, 26svh, 180px);
   --logo-left: max(14px, var(--safe-l));
   --logo-right: max(14px, var(--safe-r));
-  /* NgLogo's .rim --rim-grad (ux-canvas glass.css), the ring on its panes and buttons. */
-  --ogm-component-rim: var(--board-rim);
   isolation: isolate;
   display: grid;
   grid-template-rows: 84px auto minmax(0, 1fr);

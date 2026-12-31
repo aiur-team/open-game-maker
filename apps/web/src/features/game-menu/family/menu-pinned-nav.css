@@ -12,6 +12,15 @@
   z-index: 1;
 }
 
+/* Rows that slide under the name stay visible, blurred (preferences/ui-pinned-navigation.json). The shared header's blur
+   ends below this short head, or it would already be half gone behind the letters. The panel's rim lies over both. */
+.mf .mf-head.is-scrolled::before {
+  bottom: -30px;
+}
+.mf.mf-panel::before {
+  z-index: 2;
+}
+
 .mf .mf-body {
   margin-top: -80px;
   padding: 84px 20px 22px;

@@ -243,40 +243,6 @@
   text-align: center;
 }
 
-/* Sound: the same panel grows downward */
-.mf-sound {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: -10px;
-}
-/* Only opening animates: closing snaps, so the panel measures its own height. */
-.mf-sound.is-on {
-  grid-template-rows: 1fr;
-  margin-top: 0;
-  transition:
-    grid-template-rows 0.28s var(--m-ease),
-    margin 0.28s var(--m-ease);
-}
-.mf-sound > div {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  overflow: hidden;
-}
-.mf-sound.is-on > div {
-  padding-top: 6px;
-}
-.mf-vol input {
-  flex: 1;
-}
-.mf-toggles {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 10px;
-}
-
 /* Grouped rows: More, controls, accessibility, versions, activity, access */
 .mf-rows {
   display: flex;
@@ -341,24 +307,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 60%, transparent);
   color: var(--k);
 }
-.mf .mf-switch {
-  margin-left: auto;
-}
-.mf-ctl input[type='range'] {
-  flex: 1;
-  min-width: 0;
-}
-.mf-ctl output {
-  width: 42px;
-  color: var(--m-ink-2);
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.mf-ctl .ogm-glass-select {
-  margin-left: auto;
-}
-
 .mf-binds-head,
 .mf-bind {
   display: grid;

@@ -91,8 +91,8 @@ it('call a track what the game calls it: in its row, on its buttons and in the a
   press(card('Floors'), 'Play Floor song 1');
   expect(card('Floors').getByRole('button', { name: 'Pause Floor song 1' })).toBeVisible();
   const browser = await browse('Floors', 'Add to Floors');
-  expect(browser.getByRole('checkbox', { name: 'Select Floor song 2' })).toBeVisible();
-  expect(browser.getByRole('checkbox', { name: 'Select Twilight Sanctuary' })).toBeVisible();
+  expect(browser.getByRole('checkbox', { name: 'Select Floor song 2, thumbs up' })).toBeVisible();
+  expect(browser.getByRole('checkbox', { name: 'Select Twilight Sanctuary, thumbs up' })).toBeVisible();
 });
 
 describe('Play while a track runs', () => {
@@ -231,7 +231,7 @@ describe('changing what plays', () => {
     const { store, saved, gamePlays, postTransaction } = open('Goblin Cellar');
     const browser = await browse('Floors', 'Add to Floors');
     expect(browser.queryByText('Slash')).toBeNull();
-    press(browser, 'Select all of dungeon album');
+    press(browser, 'Select all of dungeon album, thumbs up');
     fireEvent.click(await browser.findByRole('button', { name: 'Add to Floors' }));
     expect(screen.queryByRole('region', { name: 'Add to Floors' })).toBeNull();
     expect(card('Floors').getByRole('button', { name: 'Add from the catalogue' })).toHaveFocus();
