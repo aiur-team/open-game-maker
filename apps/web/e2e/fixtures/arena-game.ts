@@ -51,10 +51,6 @@ const drawsRings = {
 /* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
 const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
 
-/* A build that can put its player somewhere, also only then. */
-const startsAnywhere = (window as { __startsAnywhere?: boolean }).__startsAnywhere === true;
-let startedAt: Vec3 | undefined;
-
 /* A scene with a light, which tints its floor, and every light the editor sent it to look at. */
 const own = (window as { __light?: Hd2dSceneConfig }).__light;
 const lights: { doc: Hd2dSceneConfig; weather?: string }[] = [];
@@ -98,47 +94,35 @@ const game: GameModule<Design, CounterSave> = {
         return held?.position != null;
       },
     };
-    const startsHere = {
-      playFrom(position: Vec3): PlacementResult {
-        startedAt = position;
-        return { ok: true };
+    return Object.assign(instance, draws ? drawsHeld : {}, ringsHow ? drawsRings : {}, {
+      rewinds,
+      applyDesign({ entities = {}, globals: values = {} }: Design) {
+        globals = values;
+        level = Object.values(entities).map(({ prefab }) => prefab);
+        return 'live' as const;
       },
-    };
-    return Object.assign(
-      instance,
-      draws ? drawsHeld : {},
-      ringsHow ? drawsRings : {},
-      startsAnywhere ? startsHere : {},
-      {
-        rewinds,
-        applyDesign({ entities = {}, globals: values = {} }: Design) {
-          globals = values;
-          level = Object.values(entities).map(({ prefab }) => prefab);
-          return 'live' as const;
-        },
-        liveEdit: { setMode() {}, applyScene() {} },
-        editorArena({ phase, layout }: ArenaUpdate) {
-          if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
-            throw new Error('This build has no model for it.');
-          playing = phase === 'play';
-          arena = phase === 'close' ? undefined : layout;
-        },
-        setTest: (values: Record<string, unknown>) => void (tests = values),
-        editorAction: (id: string) => void actions.push(id),
-        screenToWorld(nx: number, ny: number): Vec3 | null {
-          const [x, z] = [Math.floor(nx * COLUMNS), Math.floor(ny * ROWS)];
-          const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
-          return isWall(x, z) || taken ? null : [x, 0, z];
-        },
-        validatePlacement: (prefab: string): PlacementResult =>
-          prefab === 'boss' ? { ok: false, reason: 'It has its own room.' } : { ok: true },
-        worldToScreen(id: string) {
-          const thing = arena?.find((placed) => placed.id === id);
-          return thing ? { x: (thing.position[0] + 0.5) / COLUMNS, y: (thing.position[2] + 0.5) / ROWS } : null;
-        },
-        setSelection: (ids: string[]) => void (selected = ids),
+      liveEdit: { setMode() {}, applyScene() {} },
+      editorArena({ phase, layout }: ArenaUpdate) {
+        if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
+          throw new Error('This build has no model for it.');
+        playing = phase === 'play';
+        arena = phase === 'close' ? undefined : layout;
       },
-    );
+      setTest: (values: Record<string, unknown>) => void (tests = values),
+      editorAction: (id: string) => void actions.push(id),
+      screenToWorld(nx: number, ny: number): Vec3 | null {
+        const [x, z] = [Math.floor(nx * COLUMNS), Math.floor(ny * ROWS)];
+        const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
+        return isWall(x, z) || taken ? null : [x, 0, z];
+      },
+      validatePlacement: (prefab: string): PlacementResult =>
+        prefab === 'boss' ? { ok: false, reason: 'It has its own room.' } : { ok: true },
+      worldToScreen(id: string) {
+        const thing = arena?.find((placed) => placed.id === id);
+        return thing ? { x: (thing.position[0] + 0.5) / COLUMNS, y: (thing.position[2] + 0.5) / ROWS } : null;
+      },
+      setSelection: (ids: string[]) => void (selected = ids),
+    });
   },
 };
 
@@ -170,7 +154,6 @@ const state = () => {
     heldStates,
     rings,
     ringLists,
-    startedAt,
     light,
     lights,
     weather,

@@ -7,7 +7,9 @@ export function CatalogueSearch({
   value,
   onChange,
   searchLabel = 'Search the catalogue',
+  placeholder = 'Search',
   dictateLabel = 'Dictate',
+  dictates = true,
   clearLabel,
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
@@ -16,7 +18,10 @@ export function CatalogueSearch({
   value: string;
   onChange(value: string): void;
   searchLabel?: string;
+  placeholder?: string;
   dictateLabel?: string;
+  /** Without words there is a microphone, unless the design has none. */
+  dictates?: boolean;
   clearLabel?: string;
   className?: string;
   buttonClassName?: string;
@@ -68,7 +73,7 @@ export function CatalogueSearch({
       <input
         ref={input}
         aria-label={searchLabel}
-        placeholder="Search"
+        placeholder={placeholder}
         value={value}
         maxLength={200}
         onChange={(event) => changeValue(event.target.value)}
@@ -86,7 +91,7 @@ export function CatalogueSearch({
         >
           <CatalogueIcon name="close" size={18} />
         </button>
-      ) : (
+      ) : !dictates ? null : (
         <button
           key="dictate"
           type="button"

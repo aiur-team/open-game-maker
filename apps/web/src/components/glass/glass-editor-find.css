@@ -1,0 +1,82 @@
+/* The list of what is placed (issue 4469), from prototypes/ui/editor-find/prototype.html (.toprow .finding .found
+   .nothing .sect.fill) and its board.css (.rp .cards). */
+.ev .toprow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 8px;
+  flex: none;
+}
+.ev .finding {
+  flex: 1;
+  min-width: 0;
+}
+.ev .finding .fb {
+  position: relative;
+  flex: none;
+}
+.ev .finding .fb::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  translate: -50% -50%;
+  content: '';
+}
+.ev .finding .fb svg {
+  width: 16px;
+  height: 16px;
+}
+.ev .found .ab-track {
+  min-height: 56px;
+  padding: 4px 6px;
+}
+.ev .found .ab-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+.ev .found .ab-art img {
+  object-fit: contain;
+}
+.ev .found .ab-art img.px {
+  image-rendering: pixelated;
+}
+.ev .found .ab-art .more {
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+.ogm-board.ev .found .cnt {
+  background: var(--access-art-38);
+  color: var(--ink);
+}
+.ev .found button.ab-tmid {
+  min-height: 48px;
+  justify-content: center;
+}
+.ev .found .ab-track.in {
+  min-height: 48px;
+  padding-left: 56px;
+}
+.ev .found .ab-track[aria-current='true'] {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--acc);
+}
+.ev .nothing {
+  padding: 14px 16px 10px;
+  color: var(--muted);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.2 var(--body);
+}
+/* On a wide screen one row of cards stays, and the list takes the rest. */
+.ev .rp > .scr:has(+ .sect.fill) {
+  flex: none;
+  max-height: 154px;
+}
+.ev .rp .sect.fill {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding-top: 12px;
+}

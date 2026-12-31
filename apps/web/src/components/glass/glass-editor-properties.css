@@ -151,7 +151,7 @@
 }
 /* V2PlaceEdit has no scroll box, so the glow of Done reaches the panel's edge. The boards of the settings have
    one, which cuts it. */
-.ev[data-shows='properties']:not([data-size='desktop']) :is(.drawer, .rp) > .scr:last-child {
+.ev[data-shows='properties']:not([data-size='desktop']) :is(.drawer, .rp) > .scr:last-child:not(.found) {
   margin-bottom: -12px;
   padding-bottom: 12px;
 }
