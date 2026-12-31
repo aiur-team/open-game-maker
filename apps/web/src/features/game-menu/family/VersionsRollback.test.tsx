@@ -14,10 +14,17 @@ vi.mock('../../../lib/api/client', async (original) => ({
 }));
 
 const release = { id: 'r1', version: '1.0.0' } as Release;
-const open = () =>
+const open = ({ fromPress = true } = {}) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <VersionsRollback release={release} gameId="g1" onTitle={() => {}} onBusy={() => {}} onDone={() => {}} />
+      <VersionsRollback
+        release={release}
+        fromPress={fromPress}
+        gameId="g1"
+        onTitle={() => {}}
+        onBusy={() => {}}
+        onDone={() => {}}
+      />
     </QueryClientProvider>,
   );
 const button = () => screen.getByRole('button', { name: 'Roll back' });
@@ -63,5 +70,12 @@ it("takes a key's or a controller's press at once", async () => {
   open();
   await counted();
   fireEvent.click(button());
+  await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+});
+
+it('takes the first press when the page came up on this step (#5078)', async () => {
+  open({ fromPress: false });
+  await counted();
+  fireEvent.click(button(), { detail: 1 });
   await waitFor(() => expect(sent).toHaveBeenCalledOnce());
 });

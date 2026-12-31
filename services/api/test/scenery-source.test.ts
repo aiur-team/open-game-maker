@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { buildIndex, writeIndex } from '@ogm/asset-cards';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { schema } from '@ogm/db';
 import { emptyScene } from '@ogm/design-log';
@@ -19,6 +19,7 @@ import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helper
 const roots: string[] = [];
 const LIBRARY_FIXTURE = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -176,6 +177,23 @@ describe('no-build scenery source', () => {
     });
     expect(Buffer.from(result)).toEqual(bytes);
   });
+  it("waits for a slow git, and gives no date instead of the checkout's when it takes too long (#5078)", async () => {
+    const [slow, stuck] = [fixture(), fixture()];
+    const camera = { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 };
+    const scene = { version: 1, items: [], terrain: [], lighting: 'warm-forest', camera };
+    for (const { game } of [slow, stuck]) writeFileSync(join(game, 'scenery.json'), JSON.stringify(scene));
+    const answer = 'sleep 3; echo 2026-11-01T00:00:00Z';
+    writeFileSync(
+      join(slow.root, 'git'),
+      `#!/bin/sh\ncase "$*" in *${stuck.root}*' log '*) exec sleep 60 ;; *' log '*) ${answer} ;; esac\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('PATH', `${slow.root}:/usr/bin:/bin`);
+    const read = ({ root }: { root: string }) => readScenerySource(root, 'games/fixture');
+    const [late, never] = await Promise.all([read(slow), read(stuck)]);
+    expect(late.updatedAt).toBe('2026-11-01T00:00:00.000Z');
+    expect(never.updatedAt).toBeUndefined();
+  }, 20_000);
   it('uses the tracked scene commit time rather than checkout file time', async () => {
     const { root, game } = fixture();
     const scenePath = join(game, 'scenery.json');
