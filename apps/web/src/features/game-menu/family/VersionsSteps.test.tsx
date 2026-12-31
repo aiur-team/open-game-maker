@@ -259,7 +259,12 @@ describe('roll back', () => {
     open('/versions?step=rollback&release=r1');
     expect(await title('Back to v1.0.0')).toBeVisible();
     await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
-    expect(button('Roll back')).toBeDisabled();
+    // Off, but a controller can already step onto it.
+    expect(button('Roll back')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Roll back')).toHaveAttribute('aria-busy', 'true');
+    expect(button('Roll back')).toBeEnabled();
+    fireEvent.click(button('Roll back'));
+    expect(sent('/rollback')).toEqual([]);
     await act(async () => count({ affectedSaves: 3 }));
     expect(await screen.findByText('3 saves stop loading until you publish again.')).toBeVisible();
     fireEvent.click(button('Roll back'));
@@ -274,10 +279,24 @@ describe('roll back', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Roll back to v1.0.0' }));
     const confirm = button('Roll back');
     await waitFor(() => expect(screen.queryByText('Checking saves…')).toBeNull());
-    fireEvent.click(confirm);
+    // The second press of a finger or a mouse. The button never looks off for it: a controller would stay stuck on Back.
+    fireEvent.click(confirm, { detail: 1 });
     expect(sent('/rollback')).toEqual([]);
     expect(screen.queryByText(/save/u)).toBeNull();
-    await waitFor(() => expect(confirm).toBeEnabled(), { timeout: 2_000 });
+    expect(confirm).toBeEnabled();
+    expect(confirm).not.toHaveAttribute('aria-disabled');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    fireEvent.click(confirm, { detail: 1 });
+    await waitFor(() => expect(sent('/rollback')).toHaveLength(1));
+  });
+
+  it("takes a key's or a controller's press at once", async () => {
+    answers['/rollback-preview'] = { affectedSaves: 0 };
+    open('/versions?open=earlier');
+    fireEvent.click(await screen.findByRole('button', { name: 'Roll back to v1.0.0' }));
+    await waitFor(() => expect(screen.queryByText('Checking saves…')).toBeNull());
+    fireEvent.click(button('Roll back'));
+    await waitFor(() => expect(sent('/rollback')).toHaveLength(1));
   });
 
   it('offers no way back to the version that is live', async () => {
