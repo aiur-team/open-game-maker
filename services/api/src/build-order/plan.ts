@@ -53,6 +53,12 @@ const isElsewhere = (need: string, repository: string) => {
   return home !== undefined && home.toLowerCase() !== repository.toLowerCase();
 };
 
+/** The ticket of the game's own repository that a plan names, as `#12` or `owner/name#12`; a step if it is listed. */
+function ownTicket(need: string, repository: string, issues: number[]) {
+  const issue = isElsewhere(need, repository) ? undefined : ticketReference(need)?.number;
+  return issue === undefined ? undefined : { issue, listed: issues.includes(issue) };
+}
+
 type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
 
 /**
@@ -87,15 +93,19 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, St
     const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
     const waits = steps
       .find((step) => step.key === key)
-      ?.dependsOn.map((need) => ({
-        ticket: rows.find((row) => row.jobId === jobId && row.key === need),
-        step: steps.find((step) => step.key === need),
-        elsewhere: isElsewhere(need, repository),
-      }));
+      ?.dependsOn.map((need) => {
+        const step = steps.find((other) => other.key === need);
+        const filed = rows.find((row) => row.jobId === jobId && row.key === need);
+        return {
+          ticket: filed ?? (step ? undefined : ownTicket(need, repository, issues)),
+          step,
+          elsewhere: isElsewhere(need, repository),
+        };
+      });
     if (!waits?.every(({ ticket, step, elsewhere }) => ticket || step || elsewhere)) continue;
     const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
     needs.set(issue, {
-      needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
+      needs: [...new Set(waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])))],
       ...(unfiled.length > 0 && { unfiled }),
       ...(waits.some(({ ticket, elsewhere }) => elsewhere || (ticket && !ticket.listed)) && { outside: true }),
     });

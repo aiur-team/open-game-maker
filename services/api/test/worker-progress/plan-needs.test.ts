@@ -165,11 +165,47 @@ it('says only outside of a ticket in another repository that has no record here'
   expect(said).toEqual([
     ['62', ['63'], true],
     ['63', [], undefined],
-    // Mistyped, and a ticket of this repository that is not a step: neither is known to be outside.
+    // Mistyped, so not known to be outside. A ticket of this repository that is not a step is outside the plan.
     ['64', undefined, undefined],
-    ['70', undefined, undefined],
+    ['70', [], true],
     // The other repository's 62 is not the 62 here.
     ['71', ['63'], true],
+  ]);
+  expect(JSON.stringify(body)).not.toMatch(/kim|hidden|4815/iu);
+});
+
+// #4851: a later plan can wait for a step of an earlier one, which has only its ticket's number.
+it('takes a ticket of this repository for the step it is, and says outside of any other', async () => {
+  const step = (key: string, dependsOn: string[]) => ({ ...ticket(key, ['It works']), dependsOn });
+  const handedIn: Filed = {
+    ...STEP,
+    id: 'j_outside',
+    kind: 'new_game',
+    key: null,
+    worker: 'external',
+    plan: {
+      ...STEP.plan,
+      tickets: [
+        step('art', []),
+        step('level', ['#63']),
+        step('boss', ['art', '#63', 'fixture/Shared#62']),
+        step('music', ['#62', '#48154', 'kim/hidden-game#63']),
+      ],
+    },
+    issues: [
+      ['level', 62],
+      ['art', 63],
+      ['boss', 64],
+      ['music', 70],
+    ],
+  };
+  const { get } = await setup([handedIn]);
+  const { body } = await get('/build-order/plan');
+  expect(body.tickets.map(({ id, needs, outside }: Record<string, unknown>) => [id, needs, outside])).toEqual([
+    ['62', ['63'], undefined],
+    ['63', [], undefined],
+    ['64', ['63', '62'], undefined],
+    ['70', ['62'], true],
   ]);
   expect(JSON.stringify(body)).not.toMatch(/kim|hidden|4815/iu);
 });
