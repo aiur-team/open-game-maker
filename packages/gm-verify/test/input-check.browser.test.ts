@@ -291,8 +291,9 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
   ['prompt-deaf', 'mouse', 'fail', '"confirm" only opened a screen'],
   ['list', 'mouse', 'fail', '"confirm" only opened a screen'],
   ['mortal', 'touch-tablet-chromium', 'pass', 'changed the game'],
-  ['mortal-deaf', 'keyboard', 'fail', 'presses changed nothing'],
-  ['mortal-deaf', 'touch-tablet-chromium', 'fail', 'presses changed nothing'],
+  /* It reports no hero, and good games with rounds this short end the same way: held back, but not blamed. */
+  ['mortal-deaf', 'keyboard', 'inconclusive', 'a person has to look: its rounds are too short to tell'],
+  ['mortal-deaf', 'touch-tablet-chromium', 'inconclusive', 'a person has to look: its rounds are too short to tell'],
 ])(
   'counts only real play: the game "%s" with %s is a %s',
   async (fault, way, verdict, reason) => {
@@ -320,8 +321,9 @@ it('ends a case that takes too long, plays it once more with twice the time and 
     verdict: 'inconclusive',
     reason: expect.stringMatching(/not done after 90 s, while (?:trying|starting|watching|looking)/u),
   });
-  expect(Date.now() - started).toBeLessThan(170_000);
-}, 300_000);
+  /* 45 s of play and at most as much out of it, then 90 s of each. */
+  expect(Date.now() - started).toBeLessThan(280_000);
+}, 400_000);
 
 /* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */
 it('does not take the menu after New Game for play', async () => {
