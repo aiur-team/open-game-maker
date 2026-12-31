@@ -49,6 +49,17 @@ describe('PublishDialog', () => {
     );
   }, 15_000);
 
+  it('says that a merged offer needs a build first, and publishes nothing', async () => {
+    const preview = { version: '3.0.0', changelog: { summary: 'Updates', items: [] }, missing: 'offer_needs_build' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(json(preview))),
+    );
+    renderDialog({ publicRepo: false });
+    expect(await screen.findByRole('alert')).toHaveTextContent('They need a new build before this can go live.');
+    expect(screen.getByRole('button', { name: 'Publish 3.0.0' })).toBeDisabled();
+  });
+
   it('says how much music the release adds, before it is published', async () => {
     const MB = 1024 * 1024;
     const music = { added: 84 * MB, total: 84 * MB, limit: 256 * MB, estimated: true };

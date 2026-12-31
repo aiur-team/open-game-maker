@@ -259,6 +259,12 @@
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 
+/* The boards give these an even line, and no second edge on top. */
+.ogm-save-actions .ogm-glass-orb::after,
+:is(.ogm-save-actions, .ogm-save-content) .ogm-save-action.ogm-glass-button::after {
+  content: none;
+}
+
 .ogm-save-action.ogm-glass-button.ogm-tone-glass {
   background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
 }

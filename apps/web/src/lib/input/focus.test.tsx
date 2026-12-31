@@ -62,6 +62,22 @@ it('steps on from a zone inside another one', () => {
   expect(step('Speed', 'prev')).toBe('tools');
 });
 
+it('passes over a zone a stylesheet took off the screen', () => {
+  initFocus();
+  const { container } = render(
+    ['tools', 'change', 'canvas'].map((zone) => (
+      <div key={zone} data-focus-zone={zone}>
+        <button>{zone}</button>
+      </div>
+    )),
+  );
+  const change = container.querySelectorAll('[data-focus-zone="change"], [data-focus-zone="change"] *');
+  change.forEach((element) => Object.assign(element, { checkVisibility: () => false }));
+  screen.getByRole('button', { name: 'tools' }).focus();
+  window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: 'next' }));
+  expect(setFocus).toHaveBeenLastCalledWith('canvas');
+});
+
 it('marks gamepad navigation so focused controls show a visible focus ring', () => {
   initFocus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));

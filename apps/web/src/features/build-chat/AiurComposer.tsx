@@ -32,7 +32,7 @@ import {
   type VoiceAvailability,
 } from './voice';
 import type { StreamedChatMessage } from './stream';
-import { stopComposerVoice } from './stop-composer-voice';
+import { composerVoiceEnd, useComposerShown } from './stop-composer-voice';
 import type { ChatConfirmation } from './useChatConfirmation';
 type Props = {
   jobId: string;
@@ -165,7 +165,7 @@ export function AiurComposer({
     returnVoiceFocus.current = false;
     (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
   }, [showVoice, voiceStartedAt]);
-  useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
+  useEffect(() => composerVoiceEnd(ref, voiceRef, cancelDictation), [useComposerShown(isVisible)]);
   useEffect(() => {
     if (sendDisabled && voiceTarget?.kind !== 'executor') voiceRef.current?.end();
     if (lastGameVoiceTarget.current && lastGameVoiceTarget.current !== voiceTarget) voiceRef.current?.end();

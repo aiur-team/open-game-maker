@@ -275,6 +275,10 @@ placed with `editor.track`, and the SDK reports the things that moved with `edit
 To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
 [the held thing](../../skills/gm-tunables/references/held-thing.md).
 
+To draw the ring under a selected thing on the game's own floor, behind the thing, implement `drawRings(rings)` beside
+`worldToScreen`; see [the rings](../../skills/gm-tunables/references/rings.md). Without it the editor lays its ring over the
+picture.
+
 ### Tests, time and moments
 
 What a game can declare for its editor, and every hook, is in

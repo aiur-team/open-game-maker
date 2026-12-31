@@ -1,3 +1,5 @@
+import type { OfferContents } from '@ogm/contracts/browser';
+
 export type ForkOffer = {
   id: string;
   title: string;
@@ -9,6 +11,8 @@ export type ForkOffer = {
   baseVersion?: string | null;
   /** The copy's changes this offer doesn't carry; older API deployments leave it out. */
   leftOut?: LeftOut;
+  contents?: OfferContents;
+  senderLostAccess?: true;
 };
 type LeftOut = {
   changes: Array<{ kind: 'scene' | 'preset' | 'fight'; name: string } | { kind: 'assets' | 'earlier' }>;
@@ -148,11 +152,15 @@ export function forkNodes(data: Forks): ForkNode[] {
 }
 
 /** A version of a copy with changes. `blocked`: why the original can't take them, so they can't be sent. */
-export type OfferableVersion = {
+export type OfferableVersion = OfferRange & {
   id: string;
   name: string;
+  /** What of it can be offered when git can't list what is in it. */
+  asRange?: OfferRange;
+};
+type OfferRange = {
   fromRev: number;
-  blocked: 'new_build' | 'no_build' | 'unsupported' | null;
+  blocked: 'new_build' | 'no_build' | 'unsupported' | 'changed_outside' | null;
 };
 
 /** What stands in the way of an offer, and what its maker can do. */
@@ -161,6 +169,7 @@ export function blockedText(blocked: NonNullable<OfferableVersion['blocked']>, o
     new_build: 'This copy has a new build, so its changes can’t be offered yet. Changes you make from now on can.',
     no_build: 'This copy has no finished build. You can offer its changes once it has one.',
     unsupported: `${original} can’t take these changes yet. To show them to its owner, give them access to your copy.`,
+    changed_outside: 'This version was changed on GitHub. To offer it, make a new version from it first.',
   }[blocked];
 }
 

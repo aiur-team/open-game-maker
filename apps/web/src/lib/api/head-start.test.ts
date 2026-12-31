@@ -73,6 +73,19 @@ it('asks nothing ahead when the API is at another address', () => {
   expect(asked).toEqual([]);
 });
 
+it("does not read the server's time from an early answer", async () => {
+  const sent = { headers: { date: 'Thu, 31 Dec 2026 05:00:00 GMT' } };
+  answers['/api/v1/me'] = () => new Response('{}', sent);
+  openPage('/all');
+  const { api } = await app();
+  const { serverNow } = await import('./server-clock');
+  await api('/me');
+  expect(serverNow()).toBeUndefined();
+  await api('/me');
+  await api('/me');
+  expect(serverNow()).toBeDefined();
+});
+
 it('asks again when an early question failed', async () => {
   let first = true;
   answers['/api/v1/me'] = () => {

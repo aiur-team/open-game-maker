@@ -7,6 +7,8 @@ export type TicketConversationPage = {
   messages: TicketMessage[];
   older?: string;
   workerUnavailable: boolean;
+  /** Names the access this page was read under, only to compare. Absent when not known (#4848). */
+  access_generation?: string;
   workerState?: string;
 };
 
