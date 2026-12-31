@@ -1,5 +1,4 @@
-import type { AppFixture } from './parity-app-logo.js';
-import { BoardPicture } from './parity-app-logo.js';
+import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 import { cellar, filled, placeBrute } from './parity-app-editor-arena.js';
 import { control, gameEditor, rest, slider, timeout, type BoardGame } from './parity-app-editor-game.js';
 
@@ -105,6 +104,46 @@ const changed = (then?: AppFixture['arrive']) =>
       await then?.(page);
     },
   );
+/** prototypes/ui/editor-time: what the game offers while its creator plays, over the same picture. */
+const base = game({}) as BoardGame & { manifest: { editorCategories: { settings: object }[] } };
+const [first, ...others_] = base.manifest.editorCategories;
+const running: BoardGame = {
+  ...base,
+  manifest: {
+    ...base.manifest,
+    capabilities: ['safe-area'],
+    editor: {
+      play: ['hero.hearts', 'hero.damagetaken', 'test.safe', 'test.still', 'arena.spawn'],
+      test: [
+        { id: 'test.safe', label: "Can't die", widget: { kind: 'toggle' }, default: true },
+        { id: 'test.still', label: 'Enemies still', widget: { kind: 'toggle' }, default: false },
+      ],
+      moments: ['First goblins', 'Low on hearts', 'Chief at the gate', 'Boss floor', 'Treasure room'].map((label) => ({
+        label,
+        scenario: label.toLowerCase().replaceAll(' ', '-'),
+      })),
+    },
+    editorCategories: [
+      { ...first!, settings: { ...first!.settings, actions: [{ id: 'arena.spawn', label: 'Spawn' }] } },
+      ...others_,
+    ],
+  } as never,
+  editor: ['action', 'arena', 'mark', 'test', 'time', 'track'],
+};
+const plays = (then: AppFixture['arrive']) =>
+  gameEditor(running, async (page) => {
+    const { width, height } = page.viewportSize()!;
+    await placeBrute(page, width * 0.4, height * 0.24);
+    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Play' }).click(timeout);
+    await page.getByRole('button', { name: 'Play settings', exact: true }).waitFor(timeout);
+    await then(page);
+    await rest(page);
+  });
+const opened = (then: AppFixture['arrive']) =>
+  plays(async (page) => {
+    await page.getByRole('button', { name: 'Play settings', exact: true }).click(timeout);
+    await then(page);
+  });
 const mix = { 'hero.hearts': 7, 'hero.damagetaken': 75 };
 
 export const LIST_FIXTURES: Record<string, AppFixture> = {
@@ -114,6 +153,9 @@ export const LIST_FIXTURES: Record<string, AppFixture> = {
     await page.getByRole('button', { name: 'Keep these values as a preset' }).click(timeout);
     await page.getByRole('textbox', { name: 'Preset name' }).fill('Boss rush', timeout);
   }),
+  'editor-play-folded': plays(async () => {}),
+  'editor-play-quarter': opened((page) => page.getByRole('button', { name: 'Quarter speed' }).click(timeout)),
+  'editor-play-moments': opened((page) => page.getByRole('button', { name: 'Go to', exact: true }).click(timeout)),
   'editor-changed': changed(),
   'editor-compare': changed(async (page) => {
     await page.getByRole('button', { name: 'Compare' }).hover(timeout);
