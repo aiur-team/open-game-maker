@@ -41,7 +41,7 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_INPUT_CHECK_WEBKIT',
     unit: 'api',
     kind: 'secret',
-    doc: "ws address with its secret path of Safari's engine on another computer, for the input check (ops/webkit-server)",
+    doc: 'ws address with its secret path of the browsers on another computer, for the input check (ops/webkit-server)',
   },
   {
     name: 'OGM_UPLOAD_MIN_FREE_GB',

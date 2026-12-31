@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DesignDoc } from '@ogm/contracts/browser';
 import type { Browser, Page } from 'playwright';
-import { launch } from '../src/browser';
+import { launch, launchWebkit } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
 import {
   blindSteps,
@@ -29,12 +29,12 @@ import { cutOff, endWithParent, type Health } from './case-end';
 import { sampleGrid } from './game-grid';
 import { bridgeReady, waitForGameShown } from './game-shown';
 import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
+import { openBrowser } from './elsewhere';
 import { InputPlay } from './input-play';
 import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from './input-times';
 import { openShell } from './open-shell';
 import { playAgain } from './play-again';
 import { GameFault, LONGEST_PLAY_MS, NothingMoved } from './play-terms';
-import { openSafari } from './safari';
 
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
@@ -368,7 +368,7 @@ async function playThrough(
   if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
     said.push(`controls: ${await play.controlsShown()}`);
   const moved = await play.play();
-  said.push(`${moved} changed the game${play.notProven(moved.split(' and '))}`);
+  said.push(`${moved} changed the game${play.notProven(moved.replace(/ \(in \d.*\)$/u, '').split(' and '))}`);
   const skipped = player.hand.skipped();
   if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
   await player.still('played');
@@ -401,9 +401,10 @@ async function playCase(
   end: number,
   longer = 1,
 ): Promise<InputResult> {
-  const open = async () =>
-    item.browser === 'webkit' ? openSafari() : { browser: await launch(software, true, true, [], sandbox), where: '' };
-  const started = await open().catch((error: unknown) => error as Error);
+  const own = () => (item.browser === 'webkit' ? launchWebkit() : launch(software, true, true, [], sandbox));
+  const started = await openBrowser(item.browser, own, software ? '' : undefined).catch(
+    (error: unknown) => error as Error,
+  );
   if (started instanceof Error)
     return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
   const { browser, where } = started;
@@ -415,7 +416,7 @@ async function playCase(
     /* What still runs then ends with the browser. */
     const reason = await Promise.race([playThrough(item, server, browser, plan, health, longer), cut.late]);
     if (health.crashed || (await pageExceededMemory(browser))) throw new Error('the browser crashed');
-    return { id: item.id, verdict: 'pass', reason: reason + where };
+    return { id: item.id, verdict: 'pass', reason: where + reason };
   } catch (error) {
     /* A tab that dies in the middle of a step looks like a button that does nothing. Its own event can come just after. */
     await new Promise((settle) => setTimeout(settle, 1_000));
@@ -432,10 +433,10 @@ async function playCase(
         ?.screenshot({ path: resolve(out, `${item.id}-failed.png`), scale: 'css', timeout: screenshotTimeout })
         .catch(() => undefined);
       if (error instanceof NothingMoved) unsure.add(item.id);
-      return { id: item.id, verdict: 'fail', reason: reason + where };
+      return { id: item.id, verdict: 'fail', reason: where + reason };
     }
     const load = `load ${loadavg()[0]!.toFixed(0)}`;
-    return { id: item.id, verdict: 'inconclusive', reason: `could not play (${load}): ${reason}${where}` };
+    return { id: item.id, verdict: 'inconclusive', reason: `${where}could not play (${load}): ${reason}` };
   } finally {
     cut.clear();
     browser.off('disconnected', lost);

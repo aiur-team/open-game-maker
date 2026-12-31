@@ -1,7 +1,7 @@
-# On the API's computer: the one way to the browser of ogm-webkit-server.service, over the SSH access that is there
+# On the API's computer: the one way to the browsers of ogm-webkit-server.service, over the SSH access that is there
 # already. Put OGM_WEBKIT_HOST=<user>@<the other computer> into ~/.config/ogm/webkit-tunnel.env.
 [Unit]
-Description=SSH tunnel to Safari's engine for the input check
+Description=SSH tunnel to the browsers for the input check
 StartLimitIntervalSec=0
 
 [Service]
