@@ -2,12 +2,12 @@ import { numbersIn } from './stick-follow.js';
 
 /** Pushes of the first series, and how many more of them the number it picks has to follow than not. */
 const PICK = { pushes: 16, ahead: 6 };
-/** Pushes that change the number in the second series, and how many of them it has to follow: by chance 1 in 5000 does. */
-const PROOF = { pushes: 20, followed: 18 };
+/** Pushes that change the number in the second series, and how many of them it has to follow, by chance 1 in 5000 does: so many each way at least, and half of all pushes that way. */
+const PROOF = { pushes: 20, followed: 18, eachWay: 5 };
 /** So often the two series are made, which leaves chance less than 1 in 2000. */
 const SERIES = 2;
 
-type Seen = { right: number; wrong: number; places: Set<number> };
+type Seen = { right: number; toRight: number; wrong: number; places: Set<number> };
 
 /**
  * Whether some number in a game's state goes the way of pushes to the right and to the left in random order, as the
@@ -20,6 +20,8 @@ export class StickSteers {
   way: 1 | -1;
   #series = 1;
   #pushes = 0;
+  /** Those of them to the right. */
+  #toRight = 0;
   #seen = new Map<string, Seen>();
   #picked?: string;
   #proven?: string;
@@ -33,13 +35,15 @@ export class StickSteers {
     for (const [path, value] of numbersIn(after)) {
       const step = this.way * (value - from.get(path)!);
       if (!step || Number.isNaN(step) || (this.#picked !== undefined && path !== this.#picked)) continue;
-      const seen = this.#seen.get(path) ?? { right: 0, wrong: 0, places: new Set() };
+      const seen = this.#seen.get(path) ?? { right: 0, toRight: 0, wrong: 0, places: new Set() };
       if (step > 0) seen.right += 1;
       else seen.wrong += 1;
+      if (step > 0 && this.way > 0) seen.toRight += 1;
       seen.places.add(value).add(from.get(path)!);
       this.#seen.set(path, seen);
     }
     this.#pushes += 1;
+    if (this.way > 0) this.#toRight += 1;
     this.way = this.#turn();
     if (this.#picked === undefined) this.#pick();
     else this.#prove(this.#picked);
@@ -61,6 +65,7 @@ export class StickSteers {
   #start(picked?: string): void {
     this.#picked = picked;
     this.#pushes = 0;
+    this.#toRight = 0;
     this.#seen = new Map();
     if (picked === undefined) this.#series += 1;
   }
@@ -75,10 +80,20 @@ export class StickSteers {
   }
 
   #prove(path: string): void {
-    const { right, wrong, places } = this.#seen.get(path) ?? { right: 0, wrong: 0, places: new Set() };
+    const { right, toRight, wrong, places } = this.#seen.get(path) ?? {
+      right: 0,
+      toRight: 0,
+      wrong: 0,
+      places: new Set(),
+    };
     const counted = right + wrong;
     const leftOut = this.#pushes - counted;
-    if (counted === PROOF.pushes && right >= PROOF.followed && places.size > 2)
+    /* A side that does nothing leaves its pushes out, and only a new piece that starts farther there seems to follow it. */
+    const bothWays = [
+      [toRight, this.#toRight],
+      [right - toRight, this.#pushes - this.#toRight],
+    ].every(([times, pushes]) => times! >= PROOF.eachWay && times! * 2 >= pushes!);
+    if (counted === PROOF.pushes && right >= PROOF.followed && bothWays && places.size > 2)
       this.#proven = `in ${right} of ${counted} pushes in random order${leftOut ? `, ${leftOut} more changed nothing` : ''}`;
     else if (counted - right > PROOF.pushes - PROOF.followed || leftOut > PROOF.pushes || counted === PROOF.pushes)
       this.#start();

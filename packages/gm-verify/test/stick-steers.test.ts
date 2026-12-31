@@ -47,6 +47,20 @@ function play(seed: number, steers: boolean): string | undefined {
   return search.proof;
 }
 
+/** One piece that starts in the middle again after so many pushes, moved by those that work. */
+function falling(seed: number, columns: number, fall: number, works: (way: 1 | -1) => boolean): string | undefined {
+  const search = new StickSteers(random(seed));
+  const middle = columns >> 1;
+  let column = middle;
+  for (let push = 1; !search.over && !search.proof; push += 1) {
+    const before = { column };
+    if (push % fall === 0) column = middle;
+    else if (works(search.way)) column = Math.min(columns - 1, Math.max(0, column + search.way));
+    search.push(before, { column });
+  }
+  return search.proof;
+}
+
 describe('StickSteers', () => {
   it('finds the column of a falling pair, though some pushes do nothing', () => {
     const proofs = Array.from({ length: 200 }, (_, seed) => play(seed, true));
@@ -71,4 +85,24 @@ describe('StickSteers', () => {
       expect(search.proof).toBeUndefined();
     }
   });
+
+  /* The pushes of a dead side change nothing and are left out: without a look at each side the other one alone would do. */
+  it.each([1, -1] as const)(
+    'proves no stick on which only one side works (%i), not with short pieces either',
+    (works) => {
+      for (const [columns, fall] of [
+        [6, 6],
+        [10, 8],
+        [6, 13],
+      ] as const) {
+        let [both, one] = [0, 0];
+        for (let seed = 0; seed < 300; seed += 1) {
+          if (falling(seed, columns, fall, () => true)) both += 1;
+          if (falling(seed, columns, fall, (way) => way === works)) one += 1;
+        }
+        expect(both).toBeGreaterThan(260);
+        expect(one).toBe(0);
+      }
+    },
+  );
 });
