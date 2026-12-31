@@ -78,7 +78,7 @@ listed in the Archive section below.
 | New Game 8: fonts | `NgFonts` (+ NgFontsLandscape, NgFontsDesktop) | Approved 2026-12-22 (round 4) | /new (fonts) | | equal | One game text font, one preview with actual game text. | #3366 | |
 | New Game 8: fonts picked | `NgFontsPicked` | Approved 2026-12-22 (round 4) | /new (fonts) | | equal | Single font selected, preview in the chosen font. | #3366 | |
 | New Game 9: logo chat | `NgLogo` (+ NgLogoLandscape, NgLogoDesktop) | r7 logo chat (#2590) | /new (logo) |  | behind | Layout matches (checkerboard logo preview, chat, font button, composer, Skip/arrow); Prod keeps the GM logo and menu orb in the header (design: Back + title only); Prod showed 'Generating logos...' and in an earlier probe 'Logos couldn't be generated' with Retry: no logo was produced for the QA account during this pass | #2590, #3049, #2934 |  |
-| New Game 10: interview | `NewGameChat` | Newest board for this screen | /new (talk) |  | matches | Layout matches (title, progress dots, chat, composer, Make the plan); Prod showed 'Connecting...' and no pick chips because no earlier steps were picked in this session |  |  |
+| New Game 10: interview | `NewGameChat` (+ NewGameChatLandscape, NewGameChatDesktop) | Finished game card once the plan is ready, approved 2026-12-31 for all three sizes (#5032) | /new (talk) |  | matches | Picture, name in the chosen font, one line, picks as tags; the talk below it, beside it on wide screens |  |  |
 
 ## Play
 

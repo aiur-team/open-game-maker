@@ -45,7 +45,15 @@ for (const { title, todo, run } of sheetTests([
   { name: 'Editor menu', open: (page) => openEditMenu(page, 'Menu') },
   { name: 'Editor menu, Activity', open: (page) => openEditMenu(page, 'Menu', /^Activity/) },
   { name: 'Editor menu, Versions', open: (page) => openEditMenu(page, 'Menu', /^Versions/) },
-  { name: 'Editor menu, Forks', open: (page) => openEditMenu(page, 'Forks', /^Forks/) },
+  {
+    name: 'Editor menu, Forks',
+    open: async (page) => {
+      const forks = await openEditMenu(page, 'Forks', /^Forks/);
+      /* The list may come after the sheet. */
+      await forks.getByRole('button', { name: 'Fork this game' }).waitFor();
+      return forks;
+    },
+  },
   { name: 'Editor menu, Fork details', open: (page) => openEditMenu(page, 'Fork details', /^Forks/, /Cellar Night/) },
   { name: 'Editor menu, More', open: (page) => openEditMenu(page, 'Menu', 'More') },
   { name: 'Editor, Monsters', docked: true, open: (page) => openPanel(page, 'Goblin Cellar', 'Arena', 'Monsters') },

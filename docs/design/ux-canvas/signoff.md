@@ -100,7 +100,8 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 | NgVibe, NgWorld, NgPlayers (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | New Game steps 2, 4 and 5 (#2580) | held |
 | NgLogo, NgLogoLandscape, NgLogoDesktop | changes requested, applied (r7); awaiting his look | "the logo UX should have a separate client chat so user can describe it and have image mock generate it on a transparent bg. player can optionally asset catalogue select fonts they like and dislike and send those in the chat, but all logos should be image generated" | applied: a logo chat; the generated logo on a transparent ground, fonts liked and disliked from the catalogue in a message, generated options in the reply (#2590) | held, r7 |
 | NgLook | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) (#2580) | — | changed in the held pass | held |
-| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat | no verdict yet | — | — | — |
+| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked | no verdict yet | — | — | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | approved 2026-12-31, all three pictures, no note | the finished game card at the end of New Game: picture, name, one line, tags | the card takes the place of the row of picks once the plan is ready | #5032 |
 | Prod* (6) | no verdict yet | — | prod stills | — |
 
 ## New Game: sound

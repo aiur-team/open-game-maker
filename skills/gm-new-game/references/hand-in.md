@@ -30,6 +30,7 @@ gm new submit plan.json                          # a revision
 {
   "revision": 1,
   "title": "Fox Workshop",
+  "tagline": "Run a cozy workshop on a floating island.",
   "summary": "Run a cozy workshop on one floating island.",
   "scope": { "included": ["one workshop", "one helper fox"], "excluded": ["combat"] },
   "tickets": [

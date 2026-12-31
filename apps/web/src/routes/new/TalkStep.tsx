@@ -1,6 +1,9 @@
+import { useContext } from 'react';
 import { ScopeChoices } from '@ogm/contracts/browser';
 import { GlassTag } from '../../components/glass';
 import { ScopeChat } from '../../features/scope-chat';
+import { ScopeSessionContext } from '../../features/scope-chat/ScopeSessionContext';
+import { FinishedCard, type CardArt } from './FinishedCard';
 import type { FinishNewGame } from './useNewGameFinish';
 import { choiceLabels, scopeChoicesFrom, type ChoiceKey, type NewGameChoices } from './options';
 
@@ -20,6 +23,7 @@ export function TalkStep({
   choices,
   scopeChoices,
   lookLabel,
+  art,
   canAnswerCommands,
   onFinish,
   onSession,
@@ -27,17 +31,21 @@ export function TalkStep({
   choices: NewGameChoices;
   scopeChoices?: ScopeChoices;
   lookLabel?: string;
+  art: CardArt;
   canAnswerCommands: boolean;
   onFinish: FinishNewGame;
   onSession(sessionId: string): void;
 }) {
+  const scope = useContext(ScopeSessionContext)?.scope;
   const rows = (Object.keys(choices) as ChoiceKey[]).flatMap((key) => {
     const choice = choices[key];
     const labels = key === 'family' && lookLabel ? [lookLabel] : choiceLabels(key, choice);
     if (choice?.other && !labels.includes(choice.other)) labels.push(`“${choice.other}”`);
     return labels.length > 0 ? [{ key, labels }] : [];
   });
-  if (scopeChoices?.fonts?.gameText?.family) rows.push({ key: 'family', labels: [scopeChoices.fonts.gameText.family] });
+  const font = scopeChoices?.fonts?.gameText;
+  // The finished card shows the font itself, on the game's name.
+  if (font?.family && !scope) rows.push({ key: 'family', labels: [font.family] });
   if (!scopeChoices) {
     return (
       <p role="alert">
@@ -46,8 +54,10 @@ export function TalkStep({
     );
   }
   return (
-    <>
-      {rows.length > 0 ? (
+    <div className={scope ? 'talk-step finished' : 'talk-step'}>
+      {scope ? (
+        <FinishedCard scope={scope} art={art} font={font} picks={[...new Set(rows.flatMap(({ labels }) => labels))]} />
+      ) : rows.length > 0 ? (
         <div className="talk-picks" role="group" aria-label="Your picks">
           {rows.flatMap((row) => row.labels.map((label) => <GlassTag key={`${row.key}-${label}`}>{label}</GlassTag>))}
         </div>
@@ -59,6 +69,6 @@ export function TalkStep({
         onFinish={onFinish}
         onSession={onSession}
       />
-    </>
+    </div>
   );
 }
