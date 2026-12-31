@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { imageId, job as fixture, messages as fixtures } from './support/build-chat-fixtures';
 import { openShell } from './support/editor-shell';
+import { gameFrame } from './support/visibility';
 
 // #3733: a running task opened from the editor's chat came up in a window of its own over that chat, so two message
 // boxes showed, and Back led to a list of builds.
@@ -40,6 +41,11 @@ for (const size of [
     expect(panel.x + panel.width).toBeGreaterThanOrEqual(size.width - 16);
     expect(foot.y + foot.height).toBeGreaterThan(panel.y + panel.height - 40);
     await expect(back).toBeFocused();
+    /* The editor under it is not drawn while the chat fills a phone, and its game goes on. */
+    const editor = page.locator('.edit-workspace-game');
+    await expect(editor).toHaveCSS('opacity', size.width === 390 ? '0' : '1');
+    const frame = gameFrame(page)!;
+    await frame.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next))));
 
     /* Each chat keeps its half-written message, and Escape leads back as Back does. */
     await box.pressSequentially('Paint it red');
@@ -50,6 +56,7 @@ for (const size of [
     await box.press('Escape');
     await expect(title).toHaveCount(0);
     await expect(line).toBeFocused();
+    if (size.width === 390) expect(gameFrame(page)).toBe(frame);
     await expect(box).toHaveCount(1);
     await expect(box).toHaveValue('Make the goblins faster');
     await expect(picture).toHaveCount(0);
