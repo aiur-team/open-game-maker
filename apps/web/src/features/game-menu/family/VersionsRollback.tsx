@@ -13,7 +13,15 @@ import { useStepHead, type StepProps } from './versions-step';
 const DOUBLE_PRESS_MS = 600;
 
 /** docs/design/ux-canvas/project/VersionsRollback.dc.html */
-export function VersionsRollback({ release, ...step }: StepProps & { release: Release }) {
+export function VersionsRollback({
+  release,
+  fromPress,
+  ...step
+}: StepProps & {
+  release: Release;
+  /** A press opened this, so a second one can follow. Not so when the page came up on it. */
+  fromPress: boolean;
+}) {
   const { gameId, onDone } = step;
   const preview = useRollbackPreview(gameId, release.id);
   const [opened] = useState(() => performance.now());
@@ -23,7 +31,7 @@ export function VersionsRollback({ release, ...step }: StepProps & { release: Re
 
   const confirm = async (event: MouseEvent) => {
     // Only a pointer can press twice in one place. A key or a controller starts on Back, so its press is meant.
-    if (event.detail > 0 && performance.now() - opened < DOUBLE_PRESS_MS) return;
+    if (fromPress && event.detail > 0 && performance.now() - opened < DOUBLE_PRESS_MS) return;
     setBusy(true);
     setWriteError(undefined);
     try {
