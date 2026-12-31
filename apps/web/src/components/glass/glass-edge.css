@@ -1,0 +1,74 @@
+/*
+ * The one glass edge (tokens.json `component.rim`, ticket 5022) on glass that has no edge layer in its own component:
+ * light at the top and bottom that fades round the corners, dark thin sides. The parts have a 1px transparent border.
+ * Flat parts never join this list (skills/gm-glass/references/glass-or-flat.md).
+ */
+.ogm-board .orb::after,
+.task-screen .orb::after,
+.task-screen .btn:not(.ghost)::after,
+.external-game .orb::after,
+.external-game .btn:not(.ghost)::after,
+.ev .res::after,
+.ogm-glass-resources:not(.ogm-low, .ogm-out)::after,
+.catalogue-chip::after,
+.title-sound::before,
+.title-sound-orb::before,
+.glass-control::after,
+.game-access-back::after,
+.game-access-card::after,
+.ogm-asset-flag::after,
+.review-screen .review-deck-thumb::after,
+.review-screen .review-deck-undo::after,
+.review-row-link::after,
+.studio-review-detail.build-review-dialog::after {
+  position: absolute;
+  inset: calc(-1 * var(--ogm-component-rim-width));
+  content: '';
+  border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
+  pointer-events: none;
+}
+/* Panes and pictures without a border: the edge lies on their own outline. */
+.ogm-board .wk.pic::after,
+.ogm-glass-select[data-appearance='scope']::after,
+.ticket-workflow .pane::before,
+.games-screen .game-tile::after,
+.games-screen .games-spotlight-media::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
+  pointer-events: none;
+}
+/* Joined rows are one card with one edge: where they meet it runs on past the row and is cut there. */
+.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after,
+.ogm-board :is(.sec, .rows) > .row:has(+ .row)::after {
+  bottom: -31px;
+  clip-path: inset(0 0 31px);
+}
+.activity-work-item + .activity-work-item > .ogm-work-card::after,
+.ogm-board :is(.sec, .rows) > .row + .row::after {
+  top: -31px;
+  clip-path: inset(31px 0 0);
+}
+.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after,
+.ogm-board :is(.sec, .rows) > .row + .row:has(+ .row)::after {
+  clip-path: inset(31px 0);
+}
+.activity-work-item + .activity-work-item > .ogm-work-card::before,
+.ogm-board :is(.sec, .rows) > .row + .wk.pic::before {
+  box-shadow: inset 0 1px var(--ogm-component-row-edge);
+}
+/* Above the cover's own layers. */
+.games-screen .game-tile::after,
+.games-screen .games-spotlight-media::after {
+  z-index: 5;
+}
+/* A colored edge carries meaning and takes the glass edge's place. */
+.ogm-work-card.ogm-work-card-selected::after,
+.ogm-work-card:is(.ogm-work-card-attention, .ogm-work-card-critical, .ogm-work-card-blocked)::after {
+  padding: 1px;
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
+}

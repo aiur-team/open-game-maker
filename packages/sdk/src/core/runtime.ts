@@ -11,6 +11,7 @@ import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
+import { oncePerWaitActions } from '../menu/host-frames.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
 
 export type BuildKind = 'draft' | 'test' | 'published';
@@ -76,6 +77,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private readonly frameListeners = new Set<FrameListener>();
   private readonly stepListeners = new Set<StepListener>();
   private readonly hostInputListeners = new Set<HostInputListener>();
+  private readonly inputRecorders = new WeakSet<HostInputListener>();
   private readonly injectedInputListeners = new Set<HostInputListener>();
   private readonly rawInputListeners = new Set<(frame: ActionFrame) => void>();
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
@@ -181,6 +183,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     };
   }
 
+  /** Like `onHostInputConsumed`, for a listener that only records, such as replay capture. */
+  recordHostInput(listener: HostInputListener): () => void {
+    this.inputRecorders.add(listener);
+    return this.onHostInputConsumed(listener);
+  }
+
   onRawHostInput(listener: (frame: ActionFrame) => void): () => void {
     this.rawInputListeners.add(listener);
     return () => this.rawInputListeners.delete(listener);
@@ -194,6 +202,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   attachInput(options: RuntimeInputOptions): InputMerger {
     this.inputMerger?.dispose();
     const merger = new InputMerger({
+      oncePerWait: oncePerWaitActions(),
       ...options,
       localPlayerIndex: options.localPlayerIndex ?? this.currentLocalPlayerIndex,
       bridge: {
@@ -261,6 +270,9 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     if (injected.length)
       for (const listener of this.injectedInputListeners) listener([...injected], this.clock.tick, true);
     if (this.inputMerger && hostFrames) {
+      // A raw consumer sees presses on arrival, so none may move; a recorder's online replay cannot be played anyway.
+      const online = this.netController?.mode === 'per-seat';
+      this.inputMerger.queuePresses = [...this.hostInputListeners].every((l) => online && this.inputRecorders.has(l));
       for (const frame of hostFrames) this.inputMerger.acceptHostFrame(frame);
       for (const frame of frames.splice(0)) this.inputMerger.inject(frame);
       frames.push(...this.inputMerger.sample(this.clock.tick));

@@ -16,11 +16,8 @@
   --dark: var(--ogm-ink-dark);
   --blue: var(--ogm-role-working);
   --aqua: var(--access-art-21);
-  --gloss: var(--access-art-1);
   --acc: var(--ogm-role-working);
   --acc-ink: var(--catalogue-on-blue);
-  --lt: var(--catalogue-border-light);
-  --dk: var(--access-art-47);
   --soft: 0 6px 18px color-mix(in srgb, black 30%, transparent);
 }
 .ngf.g * {
@@ -169,8 +166,7 @@
   min-width: 44px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid;
-  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  border: 1px solid transparent;
   background: var(--ogm-component-option-catalogue-fill);
   color: var(--ink);
   box-shadow: var(--soft);
@@ -191,8 +187,7 @@
 .ngf.cat .gf {
   position: relative;
   border-radius: 24px;
-  border: 1px solid;
-  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  border: 1px solid transparent;
   background: var(--catalogue-panel-fill);
   box-shadow: var(--soft);
   -webkit-backdrop-filter: blur(22px) saturate(1.3);
@@ -274,8 +269,7 @@
 }
 .ngf.cat .fprev {
   border-radius: 24px;
-  border: 1px solid;
-  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  border: 1px solid transparent;
   box-shadow: var(--soft);
 }
 .ngf.cat .fprev > img {
@@ -313,7 +307,7 @@
 /* Drawn inside the list, which clips anything on its border. */
 .ngf.cat .flist::before {
   inset: 0;
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 .ngf.cat .flist > .frow {
   gap: 8px;
@@ -412,21 +406,13 @@
   content: '';
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--board-rim-pill);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 .ngf.cat .gf::before,
 .ngf.cat .fprev::before {
-  background: var(--board-rim-field);
+  box-shadow: var(--ogm-component-rim);
 }
 /* The search box is flat, as every input box (glass.css .ogm-glass-input). */
 .ngf.cat .gf.search {

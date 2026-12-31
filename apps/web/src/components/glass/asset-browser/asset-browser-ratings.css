@@ -24,7 +24,7 @@
 }
 .asset-browser-ratings .ogm-menu-list::before {
   inset: 0;
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-menu-list > .asset-browser-rating.ogm-glass-row {
   gap: 4px;

@@ -31,12 +31,11 @@
   backdrop-filter: var(--ogm-glass-blur);
 }
 
-.ogm-glass-menu-item.ogm-glass-card::before {
-  background: var(--ogm-component-rim);
-}
-
 .ogm-glass-menu-item.ogm-glass-card[data-card-emphasis='attention']::before {
+  padding: 1px;
   background: var(--ogm-component-card-attention-rim);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-glass-card-image {

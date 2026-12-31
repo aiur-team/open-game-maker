@@ -42,7 +42,7 @@
   left: 6px;
   width: 28px;
   height: 28px;
-  background: var(--ogm-glass-gloss), var(--ogm-role-needs-you);
+  background: var(--ogm-role-needs-you);
   font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
 }
 .build-chat-row.command.command-answered .ogm-choice-picture:disabled {

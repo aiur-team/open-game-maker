@@ -23,6 +23,11 @@ export const gameInputSchema = z
     touchGroups: z
       .object({ left: z.array(z.string().min(1).max(32)).max(2), right: z.array(z.string().min(1).max(32)).max(2) })
       .optional(),
+    /**
+     * Buttons pressed again while an online match waits that count once, like a hard drop into a picture that has not
+     * moved. Every other press keeps its count when the wait ends.
+     */
+    oncePerWait: z.array(z.string().min(1).max(32)).max(16).optional(),
     /** The game plays with the mouse itself: a mouse press never shows the host's on-screen controls. Touch is unchanged. */
     mouse: z.literal('game').optional(),
   })

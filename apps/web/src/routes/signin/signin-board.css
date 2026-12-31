@@ -55,7 +55,7 @@
 
 /* Passkey on a light fill so both buttons carry dark text (Kevin 2026-12-11). */
 .si .btn.light {
-  background: var(--gloss), var(--light-fill);
+  background: var(--light-fill);
   color: var(--dark);
 }
 

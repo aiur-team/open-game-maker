@@ -39,13 +39,13 @@ example only.
 - **Glass or flat.** Chrome is glass (controls, navigation, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
   Every input box is flat too, the composer included.
-- One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom
-  (`component.rim`), soft gloss. Inactive controls are glass; the active one is solid (accent fill).
+- One glass recipe for every shape (circle, pill, panel): frosted fill, a 1 px edge, light at the top and bottom with
+  dark thin sides (`component.rim`, #5022), and no wide shine. Inactive controls are glass; the active one is solid (accent fill).
 
 ## Deprecated
 
 - `components/Pill` → `GlassTag`.
-- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its dark rim already reads `component.rim`.
+- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its edge already reads `component.rim`.
 - A raw `<button>`, `<input>`, `<select>` or `role="progressbar"` styled by a screen stylesheet.
 
 ## The gate
