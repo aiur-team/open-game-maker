@@ -256,7 +256,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
         <div className="ft-footer">
           <GlassButton
             tone="create"
-            className="btn new"
+            className="btn new block"
             block
             disabled={fork.isPending}
             onClick={() => fork.mutate(data.forkReleaseId!)}

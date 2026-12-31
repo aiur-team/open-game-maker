@@ -10456,6 +10456,1241 @@
         }
       }
     },
+    "forks": {
+      "source": "docs/design/ux-canvas/project/ForksTree.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": ".ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": ".ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "live": {
+          "design": ".ft-row:nth-of-type(1) .ft-version",
+          "live": "[data-release-id=r10] .ft-version"
+        },
+        "offered": {
+          "design": ".ft-link[aria-label='Night Mode fork']",
+          "live": ".ft-link[aria-label='Night Mode fork']"
+        },
+        "merged": {
+          "design": ".ft-link[aria-label='Chain sounds fork']",
+          "live": ".ft-link[aria-label='Chain sounds fork']"
+        },
+        "open": {
+          "design": ".ft-link[aria-label='Zen fork']",
+          "live": ".ft-link[aria-label='Zen fork']"
+        },
+        "lines": {
+          "design": ".ft-lines",
+          "live": ".ft-lines"
+        },
+        "fork": {
+          "design": ".ft-footer .btn",
+          "live": ".ft-footer .btn"
+        }
+      },
+      "known": ["390x844 frame", "390x844 back", "390x844 offered", "390x844 merged", "390x844 open"]
+    },
+    "forks-landscape": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "live": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-row:nth-of-type(1) .ft-version",
+          "live": "[data-release-id=r10] .ft-version"
+        },
+        "offered": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-link[aria-label='Night Mode fork']",
+          "live": ".ft-link[aria-label='Night Mode fork']"
+        },
+        "fork": {
+          "design": "body [style*='6628px'] > div:nth-child(2) .ft-footer .btn",
+          "live": ".ft-footer .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(2)",
+      "known": ["844x390 back", "844x390 offered"]
+    },
+    "forks-desktop": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "live": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-row:nth-of-type(1) .ft-version",
+          "live": "[data-release-id=r10] .ft-version"
+        },
+        "offered": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-link[aria-label='Night Mode fork']",
+          "live": ".ft-link[aria-label='Night Mode fork']"
+        },
+        "merged": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-link[aria-label='Chain sounds fork']",
+          "live": ".ft-link[aria-label='Chain sounds fork']"
+        },
+        "open": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-link[aria-label='Zen fork']",
+          "live": ".ft-link[aria-label='Zen fork']"
+        },
+        "lines": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-lines",
+          "live": ".ft-lines"
+        },
+        "fork": {
+          "design": "body [style*='6628px'] > div:nth-child(3) .ft-footer .btn",
+          "live": ".ft-footer .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(3)",
+      "known": ["1280x800 frame", "1280x800 back", "1280x800 offered", "1280x800 merged", "1280x800 open"]
+    },
+    "forks-detail": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-detail",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        },
+        "cost": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .fd-cost",
+          "live": ".fd-cost"
+        },
+        "merge": {
+          "design": "body [style*='6628px'] > div:nth-child(4) .fd-actions .btn.go, body [style*='6628px'] > div:nth-child(4) .fd-actions button.go",
+          "live": ".fd-actions .ogm-tone-go"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(4)",
+      "known": ["390x844 frame", "390x844 back", "390x844 summary", "390x844 merge"]
+    },
+    "forks-detail-landscape": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-detail",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        },
+        "cost": {
+          "design": "body [style*='6628px'] > div:nth-child(5) .fd-cost",
+          "live": ".fd-cost"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(5)",
+      "known": ["844x390 frame", "844x390 back", "844x390 summary"]
+    },
+    "forks-detail-desktop": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-detail",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        },
+        "cost": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .fd-cost",
+          "live": ".fd-cost"
+        },
+        "merge": {
+          "design": "body [style*='6628px'] > div:nth-child(6) .fd-actions .btn.go, body [style*='6628px'] > div:nth-child(6) .fd-actions button.go",
+          "live": ".fd-actions .ogm-tone-go"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(6)",
+      "known": ["1280x800 frame", "1280x800 back", "1280x800 summary", "1280x800 merge"]
+    },
+    "forks-over": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-over",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        },
+        "cost": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .fd-cost",
+          "live": ".fd-cost"
+        },
+        "merge": {
+          "design": "body [style*='6628px'] > div:nth-child(7) .fd-actions .btn.go, body [style*='6628px'] > div:nth-child(7) .fd-actions button.go",
+          "live": ".fd-actions .ogm-tone-go"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(7)",
+      "known": ["390x844 frame", "390x844 back", "390x844 summary", "390x844 merge"]
+    },
+    "forks-unavailable": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-unavailable",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        },
+        "cost": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .fd-cost",
+          "live": ".fd-cost"
+        },
+        "merge": {
+          "design": "body [style*='6628px'] > div:nth-child(10) .fd-actions .btn.go, body [style*='6628px'] > div:nth-child(10) .fd-actions button.go",
+          "live": ".fd-actions .ogm-tone-go"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(10)",
+      "known": ["390x844 frame", "390x844 back", "390x844 summary", "390x844 cost", "390x844 merge"]
+    },
+    "forks-player": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(13) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(13)",
+      "known": ["390x844 frame", "390x844 back", "390x844 summary"]
+    },
+    "forks-player-landscape": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(14) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(14)",
+      "known": ["844x390 frame", "844x390 back", "844x390 summary"]
+    },
+    "forks-player-desktop": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-player",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "summary": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .fd-summary",
+          "live": ".fd-summary"
+        },
+        "news": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .fd-features",
+          "live": ".fd-features"
+        },
+        "play": {
+          "design": "body [style*='6628px'] > div:nth-child(15) .fd-actions .btn:first-child",
+          "live": ".fd-actions .btn:first-child"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(15)",
+      "known": ["1280x800 frame", "1280x800 back", "1280x800 summary"]
+    },
+    "forks-empty": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-empty",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(16) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(16)",
+      "known": ["390x844 back", "390x844 card", "390x844 card-title"]
+    },
+    "forks-empty-landscape": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-empty",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(17) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(17)",
+      "known": ["844x390 frame", "844x390 back", "844x390 card", "844x390 card-title"]
+    },
+    "forks-empty-desktop": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-empty",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(18) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(18)",
+      "known": ["1280x800 frame", "1280x800 back", "1280x800 card", "1280x800 card-title"]
+    },
+    "forks-merging": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-merging",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(19) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(19)",
+      "known": ["390x844 frame", "390x844 back", "390x844 card", "390x844 card-title", "390x844 button"]
+    },
+    "forks-merging-landscape": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-merging",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(20) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(20)",
+      "known": ["844x390 frame", "844x390 back", "844x390 card", "844x390 card-title", "844x390 button"]
+    },
+    "forks-merging-desktop": {
+      "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
+      "route": "/all?spotlight=g_blobs",
+      "fixture": "forks-merging",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1280x800"],
+      "own": [
+        "apps/web/src/features/game-menu/family/ForksTool.tsx",
+        "apps/web/src/features/game-menu/family/ForksTree.tsx",
+        "apps/web/src/features/game-menu/family/ForkDetails.tsx",
+        "apps/web/src/features/game-menu/family/forks-tool.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/game-menu/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/games/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/ForksTree.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .ft-head .orb",
+          "live": ".ft-head .ogm-glass-orb"
+        },
+        "heading": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .ft-head h1",
+          "live": ".ft-head h1"
+        },
+        "main-version": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .ft-head .sub",
+          "live": ".ft-head .sub"
+        },
+        "card": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .fd-state",
+          "live": ".fd-state"
+        },
+        "card-title": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .fd-state h2",
+          "live": ".fd-state h2"
+        },
+        "button": {
+          "design": "body [style*='6628px'] > div:nth-child(21) .fd-state .btn",
+          "live": ".fd-state .btn"
+        }
+      },
+      "page": "body [style*='6628px'] > div:nth-child(21)",
+      "known": ["1280x800 frame", "1280x800 back", "1280x800 card", "1280x800 card-title", "1280x800 button"]
+    },
+    "settings-models": {
+      "source": "docs/design/ux-canvas/project/SettingsModels2158.dc.html",
+      "route": "/settings",
+      "fixture": "settings-models",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/energy/AgentDefaults.tsx",
+        "apps/web/src/features/energy/AgentChoices.tsx",
+        "apps/web/src/features/energy/agent-defaults.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "defaults": {
+          "design": "[data-part='defaults']",
+          "live": "[data-part='defaults']"
+        },
+        "heading": {
+          "design": "[data-part='defaults'] .cap",
+          "live": "#settings-new-tickets"
+        },
+        "picker": {
+          "design": "[data-part='defaults'] .sm-pick",
+          "live": ".agent-defaults"
+        },
+        "summary": {
+          "design": "[data-part='defaults'] .sm-sum",
+          "live": ".agent-defaults-summary"
+        },
+        "source": {
+          "design": "[data-part='defaults'] .sm-src",
+          "live": ".agent-defaults-source"
+        },
+        "model-label": {
+          "design": "#sm-model",
+          "live": ".agent-defaults-label:nth-of-type(1)"
+        },
+        "model": {
+          "design": "[aria-labelledby='sm-model']",
+          "live": ".agent-defaults [aria-label='Model']"
+        },
+        "class-label": {
+          "design": "#sm-class",
+          "live": ".agent-defaults-label:nth-of-type(2)"
+        },
+        "class": {
+          "design": "[aria-labelledby='sm-class']",
+          "live": ".agent-defaults [aria-label='Class']"
+        },
+        "effort-label": {
+          "design": "#sm-effort",
+          "live": ".agent-defaults-label:nth-of-type(3)"
+        },
+        "effort": {
+          "design": "[aria-labelledby='sm-effort']",
+          "live": ".agent-defaults [aria-label='Effort']"
+        }
+      },
+      "known": ["390x844 frame", "390x844 usage", "390x844 resources", "390x844 summary", "390x844 source"]
+    },
+    "settings-models-desktop": {
+      "source": "docs/design/ux-canvas/project/SettingsModels2158Desktop.dc.html",
+      "route": "/settings",
+      "fixture": "settings-models",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/features/energy/AgentDefaults.tsx",
+        "apps/web/src/features/energy/AgentChoices.tsx",
+        "apps/web/src/features/energy/agent-defaults.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/settings/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/SettingsModels2158.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "defaults": {
+          "design": "[data-part='defaults']",
+          "live": "[data-part='defaults']"
+        },
+        "heading": {
+          "design": "[data-part='defaults'] .cap",
+          "live": "#settings-new-tickets"
+        },
+        "picker": {
+          "design": "[data-part='defaults'] .sm-pick",
+          "live": ".agent-defaults"
+        },
+        "summary": {
+          "design": "[data-part='defaults'] .sm-sum",
+          "live": ".agent-defaults-summary"
+        },
+        "source": {
+          "design": "[data-part='defaults'] .sm-src",
+          "live": ".agent-defaults-source"
+        },
+        "model-label": {
+          "design": "#sm-model",
+          "live": ".agent-defaults-label:nth-of-type(1)"
+        },
+        "model": {
+          "design": "[aria-labelledby='sm-model']",
+          "live": ".agent-defaults [aria-label='Model']"
+        },
+        "class-label": {
+          "design": "#sm-class",
+          "live": ".agent-defaults-label:nth-of-type(2)"
+        },
+        "class": {
+          "design": "[aria-labelledby='sm-class']",
+          "live": ".agent-defaults [aria-label='Class']"
+        },
+        "effort-label": {
+          "design": "#sm-effort",
+          "live": ".agent-defaults-label:nth-of-type(3)"
+        },
+        "effort": {
+          "design": "[aria-labelledby='sm-effort']",
+          "live": ".agent-defaults [aria-label='Effort']"
+        }
+      },
+      "known": ["1440x900 frame", "1440x900 usage", "1440x900 resources"]
+    },
     "editor-settings-map": {
       "source": "docs/design/ux-canvas/project/V2SettingsMap.dc.html",
       "route": "/g/cellar?mode=edit",

@@ -100,6 +100,7 @@
 .fork-screen .btn:is(.ogm-tone-go, .ogm-tone-create) {
   border-color: var(--ogm-component-action-edge);
   background: var(--access-art-1), var(--ogm-action-color);
+  color: var(--dark);
 }
 .fork-screen :is(.ogm-glass-orb, .btn)::before {
   content: none;
