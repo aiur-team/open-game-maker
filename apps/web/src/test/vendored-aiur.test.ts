@@ -22,4 +22,5 @@ it.each(packages)('%s holds exactly the files of the reviewed package', (folder)
   expect(actual.sort()).toEqual(recorded(folder)!.trim().split('\n').sort());
 });
 
+it('finds the ticket details package', () => expect(packages).toContain('aiur-ticket-details'));
 it('finds the vendored packages', () => expect(packages.length).toBeGreaterThan(0));
