@@ -204,8 +204,8 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-pop{position:absolute;z-index:21;width:min(280px,calc(100% - 16px));box-sizing:border-box;padding:12px;border-radius:28px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .ab-pname{font:700 15px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ab-ppic{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:18px;background:#1a1824}.ab-ppic img{display:block;width:100%;height:100%;object-fit:contain}.ab-ppic img.px{image-rendering:pixelated}
-.ab-pbtns{display:flex;align-items:center;gap:8px}
-.ab-pbtns .ab-act{width:42px;height:42px;min-width:42px}.ab-pop .gb.ab-pdetails{height:44px;padding:0 16px;font:600 16px/1 var(--display)}
+.ab-pbtns{min-height:42px;display:flex;align-items:center;gap:8px}
+.ab-pbtns .ab-act{width:42px;height:42px;min-width:42px}
 .ab-pbtns .ab-act svg{width:18px;height:18px;stroke-width:2}
 .ab-pdone{margin-left:auto}
 .ab-act.sel{--k:var(--blue)}

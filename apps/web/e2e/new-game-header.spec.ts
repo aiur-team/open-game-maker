@@ -221,7 +221,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
 test('Assets detail remains full width and returns to the browser', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
-  await installNewRoutes(page);
+  await installNewRoutes(page, 'model');
   await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   await page.getByRole('button', { name: /^Pixel Art,/ }).click();

@@ -454,13 +454,6 @@
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-role-working);
 }
-.glass-asset-browser .asset-browser-review-circle::after {
-  inset: -8px;
-  background: none;
-  /* Only the area that takes the press: the edge belongs to the circle. */
-  box-shadow: none;
-  pointer-events: auto;
-}
 .asset-browser-review-form {
   display: grid;
   gap: 10px;
