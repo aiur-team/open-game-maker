@@ -326,7 +326,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   border-radius: 50%;
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button[aria-pressed='true'] {
-  background: var(--gloss), var(--yellow-b);
+  background: var(--yellow-b);
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button svg {
   width: 20px;
@@ -352,21 +352,14 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 /* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle, not the app-wide glass rim. */
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
-  border: 1px solid var(--ogm-component-orb-edge);
-  background: var(--gloss), var(--ogm-component-orb-fill);
-  color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
-}
-/* Menu keeps its own rim, as on every page (app/bright-rim.css). */
-body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
   border-color: transparent;
-}
-.editor-play-zone.editor-top > .ogm-glass-orb::after,
-.editor-play-zone.editor-top .ogm-segment-touch::after {
-  content: none;
 }
 .editor-play-zone.editor-top .ogm-segment-touch {
   border: 1px solid var(--ogm-ink-rule);
   background: var(--ogm-component-segment-fill);
+}
+.editor-play-zone.editor-top .ogm-segment-touch::after {
+  content: none;
 }
 /* The board's Menu orb has no idle ring; the agents' progress arc still shows while work runs. */
 body:has(.editor-play-zone.editor-top) .studio-menu-button .menu-circle-ring circle:first-child {

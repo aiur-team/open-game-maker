@@ -7,13 +7,18 @@
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave.ogm-work-card-blocked:not(.ogm-work-card-selected)::after {
-  background: var(--ogm-component-rim);
+  background: none;
+  box-shadow: var(--ogm-component-rim);
+  mask: none;
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave:is(.ogm-work-card-critical, .ogm-work-card-attention):not(
     .ogm-work-card-selected
   )::after {
+  padding: 1px;
   background: var(--ogm-component-work-card-attention-rim);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave {

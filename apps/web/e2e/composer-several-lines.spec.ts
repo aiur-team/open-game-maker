@@ -66,8 +66,8 @@ for (const [width, height] of [
     await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport({ ratio: 1 });
   });
 
-// ChatComposer.dc.html: `.cbox.pane` is flat (field fill, even 1px rule line, no glass rim), and `.rim .orb` keeps one
-// blended ring instead of a border on the buttons. The board clips that ring on Send (`.vx`).
+// ChatComposer.dc.html: `.cbox.pane` is flat (field fill, even 1px rule line, no glass rim), and `.rim .orb` keeps the
+// shared glass edge instead of a border on the buttons. The board clips that ring on Send (`.vx`).
 test('the box, its buttons and its icons are drawn as on the approved board', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
@@ -81,23 +81,22 @@ test('the box, its buttons and its icons are drawn as on the approved board', as
     const card = getComputedStyle(part('card'));
     const probe = document.createElement('i');
     element.parentElement!.append(probe);
-    probe.style.backgroundImage = 'var(--ogm-component-rim)';
-    probe.style.boxShadow = 'inset 0 0 0 1px var(--ogm-ink-rule)';
-    const expected = {
-      rim: getComputedStyle(probe).backgroundImage,
-      line: getComputedStyle(probe).boxShadow,
+    const shadow = (value: string) => {
+      probe.style.boxShadow = value;
+      return getComputedStyle(probe).boxShadow;
     };
+    const expected = { rim: shadow('var(--ogm-component-rim)'), line: shadow('inset 0 0 0 1px var(--ogm-ink-rule)') };
     probe.remove();
     const button = (name: string) => ({
       border: getComputedStyle(part(name)).borderTopColor,
-      ring: getComputedStyle(part(name), '::after').backgroundImage === expected.rim,
+      ring: getComputedStyle(part(name), '::after').boxShadow === expected.rim,
       stroke: getComputedStyle(part(name).querySelector('svg')!).strokeWidth,
     });
     return {
       fill: [card.backgroundColor, card.backgroundImage],
       line: card.boxShadow === expected.line,
-      rim: getComputedStyle(part('card'), '::before').backgroundImage,
-      orbRim: expected.rim.startsWith('linear-gradient('),
+      rim: getComputedStyle(part('card'), '::before').boxShadow,
+      orbRim: expected.rim.includes('inset'),
       attach: button('attach'),
       mic: button('mic'),
       send: button('send'),

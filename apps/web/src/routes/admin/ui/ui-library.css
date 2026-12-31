@@ -120,14 +120,20 @@
 .ui-specimen.is-phone {
   max-width: 390px;
 }
-.ui-specimen.is-colour {
+:is(.ui-specimen, .ui-ground).is-colour {
   background: var(--ui-specimen-colour);
 }
-.ui-specimen.is-dark {
+:is(.ui-specimen, .ui-ground).is-dark {
   background: var(--ui-specimen-dark);
 }
-.ui-specimen.is-light {
+:is(.ui-specimen, .ui-ground).is-light {
   background: var(--ui-specimen-light);
+}
+.ui-ground {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border-radius: var(--ogm-radius-lg);
 }
 .ui-demo-row {
   display: flex;

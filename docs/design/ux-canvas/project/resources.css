@@ -30,7 +30,7 @@
 .rs-src .meter .hd b{font-size:15px}
 .rs-src .meter .bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
 .rs-src .meter .bar.gas>b{background:linear-gradient(90deg,var(--gas-1),var(--gas-3))}
-.rs-ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 16px/1 var(--display);color:var(--dark);background:var(--gloss),var(--aqua)}
+.rs-ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 16px/1 var(--display);color:var(--dark);background:var(--aqua)}
 .rs-kind{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(15,14,22,.45);color:var(--gas-1)}
 .rs-tot{display:flex;align-items:center;gap:10px;padding:0 6px}
 .rs-tot .cap{flex:1}

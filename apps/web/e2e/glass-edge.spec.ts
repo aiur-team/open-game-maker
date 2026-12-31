@@ -1,16 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState, gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
-
-/* The shared edge, and the brighter one of the pause menu, Activity and the Menu button (src/app/bright-rim.css). */
-const sharedRim =
-  'linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.14) 22%, rgba(0,0,0,.22) 50%, rgba(255,255,255,.14) 78%, rgba(255,255,255,.45))';
-const brightRim =
-  'linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.18) 16%, rgba(0,0,0,.32) 50%, rgba(255,255,255,.18) 84%, rgba(255,255,255,.68))';
 
 type Specimen = 'button' | 'card' | 'modal' | 'pause' | 'option' | 'catalogue-option' | 'picture';
 
@@ -77,31 +72,14 @@ for (const theme of ['dark', 'light', 'prism'] as const) {
       await installAuthRoutes(page, { signedIn: true });
 
       const specimen = kind === 'pause' ? await openPause(page) : await openCatalogueSpecimen(page, kind);
-      await expect(specimen).toHaveCount(kind === 'card' ? 3 : 1);
+      await expect(specimen).toHaveCount(kind === 'card' ? 4 : 1);
       await expect(page.locator('html')).toHaveAttribute('data-ogm-theme', theme);
-      let resolvedRim = '';
+      const pseudo = kind === 'button' ? '::after' : '::before';
       for (const element of await specimen.all()) {
         await expect(element).toBeVisible();
-        const rim = await element.evaluate(
-          (target, { pseudo, recipe }) => {
-            const probe = document.createElement('i');
-            target.append(probe);
-            probe.style.backgroundImage = recipe;
-            const approved = getComputedStyle(probe).backgroundImage;
-            probe.style.backgroundImage = 'var(--ogm-component-rim)';
-            const shared = getComputedStyle(probe).backgroundImage;
-            probe.remove();
-            const style = getComputedStyle(target, pseudo);
-            return { approved, shared, actual: style.backgroundImage, content: style.content, mask: style.maskImage };
-          },
-          { pseudo: kind === 'button' ? '::after' : '::before', recipe: kind === 'pause' ? brightRim : sharedRim },
-        );
-        resolvedRim = rim.approved;
-        expect(rim.actual).toBe(rim.approved);
-        expect(rim.shared).toBe(rim.approved);
-        expect(rim.content).not.toBe('none');
-        expect(rim.content).not.toBe('normal');
-        expect(rim.mask).not.toBe('none');
+        const [actual, shared] = await edgeOf(element, pseudo);
+        expect(actual).toBe(shared);
+        expect(shared).toContain('inset');
       }
       if (kind === 'option' || kind === 'picture') {
         await specimen.click();
@@ -132,12 +110,93 @@ for (const theme of ['dark', 'light', 'prism'] as const) {
         await specimen.click();
         await expect(specimen).toHaveAttribute('aria-pressed', 'true');
         expect(await specimen.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(fill);
-        expect(await specimen.evaluate((element) => getComputedStyle(element, '::before').backgroundImage)).toBe(
-          resolvedRim,
-        );
+        const [actual, shared] = await edgeOf(specimen, '::before');
+        expect(actual).toBe(shared);
       }
     });
   }
+}
+
+/* The creator's picture of 2026-12-30 (ticket 5022): how light (plus) or dark (minus) the edge of a circle is, by the angle
+   from its top. Approved with "looks good"; a change needs the creator's word. */
+const TARGET: [angle: number, light: number][] = [
+  [0, 0.78],
+  [15, 0.59],
+  [30, 0.36],
+  [45, 0.14],
+  [60, -0.06],
+  [90, -0.22],
+  [120, -0.06],
+  [135, 0.13],
+  [150, 0.28],
+  [165, 0.39],
+  [180, 0.53],
+];
+const TOLERANCE = 0.08;
+
+test('a drawn circle is light at its top and bottom and dark at its sides, by the approved numbers', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  await installAuthRoutes(page, { signedIn: true });
+  await openCatalogueSpecimen(page, 'button');
+  await expect(page.locator('#glass-edge .ogm-glass-orb').first()).toBeVisible();
+  /* A copy of the library's button on whole pixels and middle grey: a pixel's distance from the ground is the light or the
+     dark that the edge adds. */
+  await page
+    .locator('#glass-edge .ogm-glass-orb')
+    .first()
+    .evaluate((orb) => {
+      const ground = document.createElement('div');
+      ground.id = 'edge-ground';
+      ground.style.cssText = 'position: fixed; inset: 0; z-index: 99999; background: #808080';
+      const copy = orb.cloneNode(false) as HTMLElement;
+      copy.style.cssText =
+        'position: absolute; left: 20px; top: 20px; background: none; box-shadow: none; backdrop-filter: none';
+      ground.append(copy);
+      document.body.append(ground);
+    });
+  for (const size of [40, 48, 60]) {
+    await page.locator('#edge-ground > *').evaluate((copy: HTMLElement, side) => {
+      copy.style.width = copy.style.height = `${side}px`;
+    }, size);
+    const { x, y, width } = (await page.locator('#edge-ground > *').boundingBox())!;
+    const clip = { x: x - 4, y: y - 4, width: width + 8, height: width + 8 };
+    const { data, info } = await sharp(await page.screenshot({ clip }))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const radius = width / 2;
+    const lightAt = (angle: number) => {
+      const turn = (angle * Math.PI) / 180;
+      let strongest = 0;
+      for (let depth = 0.2; depth < 2; depth += 0.17) {
+        const column = Math.round((x - clip.x + radius + (radius - depth) * Math.sin(turn)) * 3 - 0.5);
+        const row = Math.round((y - clip.y + radius - (radius - depth) * Math.cos(turn)) * 3 - 0.5);
+        const value = data[(row * info.width + column) * info.channels]!;
+        const light = value >= 128 ? (value - 128) / 127 : (value - 128) / 128;
+        if (Math.abs(light) > Math.abs(strongest)) strongest = light;
+      }
+      return strongest;
+    };
+    for (const [angle, light] of TARGET)
+      for (const side of [angle, 360 - angle])
+        expect(Math.abs(lightAt(side) - light), `${size}px, ${side} degrees: ${lightAt(side).toFixed(2)}`).toBeLessThan(
+          TOLERANCE,
+        );
+  }
+  await page.close();
+});
+
+/** What the part draws on its edge, and what the shared token gives there. */
+async function edgeOf(element: Locator, pseudo: string): Promise<string[]> {
+  return element.evaluate((target, from) => {
+    const probe = document.createElement('i');
+    target.append(probe);
+    probe.style.boxShadow = 'var(--ogm-component-rim)';
+    const shared = getComputedStyle(probe).boxShadow;
+    probe.remove();
+    return [getComputedStyle(target, from).boxShadow, shared];
+  }, pseudo);
 }
 
 async function expectLightButton(button: Locator): Promise<void> {
@@ -173,7 +232,7 @@ async function openCatalogueSpecimen(page: Page, kind: Exclude<Specimen, 'pause'
   if (kind === 'card')
     return page
       .getByTestId('specimen-glass-pane')
-      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas):not(.ogm-edge-cut)');
+      .locator('.ogm-glass-pane:not(.ogm-glass-well):not(.ogm-strong):not(.ogm-pane-canvas)');
   if (kind === 'option') return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Puzzle' });
   if (kind === 'catalogue-option')
     return page.getByTestId('specimen-glass-option').getByRole('button', { name: 'Solo' });
@@ -193,15 +252,8 @@ async function openPause(page: Page): Promise<Locator> {
     (window as Window & { __fixture: { send(type: string, payload: object): void } }).__fixture.send('load.frame', {}),
   );
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  const rims = await menu.evaluate((element, recipe) => {
-    const probe = document.createElement('i');
-    element.append(probe);
-    probe.style.backgroundImage = recipe;
-    const values = [getComputedStyle(element, '::after').backgroundImage, getComputedStyle(probe).backgroundImage];
-    probe.remove();
-    return values;
-  }, brightRim);
-  expect(rims[0]).toBe(rims[1]);
+  const [actual, shared] = await edgeOf(menu, '::after');
+  expect(actual).toBe(shared);
   await menu.click();
   return page.getByRole('dialog', { name: 'Paused' });
 }
