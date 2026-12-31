@@ -39,7 +39,13 @@ wait "$watcher"
 exit "$status"`;
 }
 
-/** Keep a host-supervised capture in its capped slice when creating a separate browser memory scope. */
+/**
+ * Keep a host-supervised capture in its capped slice when creating a separate browser memory scope.
+ *
+ * No core dumps: a WebKit page process can crash while the browser closes. A dump handler (systemd-coredump on GitHub's
+ * runner) then keeps the dead process, and the browser's output, open until it has saved the dump: up to 30 seconds
+ * (#5014). A limit of 0 does not stop a handler; the kernel skips it only at exactly 1 byte.
+ */
 export function scopedBrowserCommand(
   executable: string,
   marker: string,
@@ -47,6 +53,7 @@ export function scopedBrowserCommand(
   cgroupPath = '/proc/self/cgroup',
 ): string {
   return `#!/bin/sh
+prlimit --pid $$ --core=1 2>/dev/null || ulimit -c 0
 capture_slice=
 cgroup=$(sed -n 's/^0:://p' ${quote(cgroupPath)} 2>/dev/null)
 case "$cgroup/" in
