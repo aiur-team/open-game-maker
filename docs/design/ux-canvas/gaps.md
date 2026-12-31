@@ -122,7 +122,7 @@ the tickets show; the prod column was not re-audited.
 | NgAdjust, NgAdjustPacks, NgAdjustAssets (+ landscape, desktop) | New Game adjust: sets, packs, assets | `routes/new/AdjustStep.tsx`, `AdjustAssetGrid.tsx` | shipped-matches | built after the 12-02 mirror |
 | NgSummary | Start with | Retired by Kevin 2026-12-20 | superseded | #3366, shared browser shows picks in each step |
 | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked (+ landscape, desktop) | Fonts step | `routes/new/FontsStep.tsx`, `font-catalog.ts` | shipped-matches | `step=fonts` |
-| NewGameChat | Interview | `step=talk`: `features/scope-chat/ScopeChat.tsx` | shipped-matches | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | Interview with the finished game card | `step=talk`: `features/scope-chat/ScopeChat.tsx` | shipped-matches | — |
 | CatAnim, CatAudio, CatModel, CatMap | Catalogue asset previews | `components/glass/catalogue/{Animation,Audio,Model,Map}Preview.tsx` | shipped-matches | CSS files cite these artboards |
 | CatFlag | Useful for a game | `components/glass/GlassAssetFlag.tsx`, `routes/catalogue-detail/FlagForGame.tsx` | shipped-matches | ogm-glass/components.md |
 | CatEditorAnim, CatEditorMusic | Editor asset pickers | replaced by the shared asset browser (`features/editor/SlotBrowser.tsx`) | superseded | #1525, #3620 |
