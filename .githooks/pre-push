@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+/* Refuses a push to the public repositories that carries a word of this machine's private list.
+   The list never belongs in the repository, and no message of this file may print a word of it. */
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/* Core and every fork of it: GitHub keeps a fork of a public repository public. */
+const PUBLIC = /(^|[/:])[^/:]+\/open-game-maker(-2000)?(\.wiki)?(\.git)?\/?$/iu;
+const LIST = process.env.OGM_PRIVATE_WORDS_FILE || join(homedir(), '.config/ogm/private-words.txt');
+const SHOWN = 20;
+const SEPARATOR = '(?:[-_./\\s]|\\\\t)*';
+const LOG = [
+  '-c',
+  'core.quotePath=false',
+  '-c',
+  'log.showRoot=true',
+  'log',
+  '--no-color',
+  '--no-show-signature',
+  '--no-notes',
+];
+
+const git = (...args) => {
+  const { status, stdout } = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 2 ** 28 });
+  return status === 0 ? stdout : '';
+};
+
+/** One pattern per entry; what stands between its words does not matter (`two-words`, `TwoWords`, `two/words`).
+    The longest comes first, or masking a shorter one would leave the rest of it readable. */
+function patterns() {
+  let text;
+  try {
+    text = readFileSync(LIST, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return [];
+  }
+  return text
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('#'))
+    .map((line) => line.split(/[-_\s]+/u).filter(Boolean))
+    .filter((parts) => parts.length > 0)
+    .sort((a, b) => b.join('').length - a.join('').length)
+    .map((parts) => parts.map((part) => part.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')).join(SEPARATOR));
+}
+
+/** Each line of a git command, split at newlines alone, so that line numbers stay right. */
+async function* lines(args) {
+  const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'inherit'] });
+  const ended = new Promise((resolve) => child.on('close', resolve));
+  child.stdout.setEncoding('utf8');
+  let rest = [];
+  for await (const chunk of child.stdout) {
+    const parts = chunk.split('\n');
+    rest.push(parts.shift());
+    if (parts.length === 0) continue;
+    yield rest.join('');
+    rest = [parts.pop()];
+    yield* parts;
+  }
+  if (rest.join('')) yield rest.join('');
+  if ((await ended) !== 0) throw new Error('git could not list the commits of this push');
+}
+
+async function readStdin() {
+  let text = '';
+  for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk;
+  return text;
+}
+
+/** New file names as `[name]` and added lines as `[file, line number, text]`, of plain and of combined (merge) diffs. */
+async function* additions(range) {
+  const diff = ['--raw', '-p', '-M', '-c', '-U0', '--text', '--no-ext-diff', '--no-textconv', '--submodule=short'];
+  let file = '';
+  let number = 0;
+  let old = [];
+  let added = 0;
+  for await (const line of lines([...LOG, ...diff, '--src-prefix=a/', '--dst-prefix=b/', '--format=', ...range])) {
+    if (added === 0 && old.every((count) => count === 0)) {
+      const raw = /^:+[^\t]* ([A-Z]+)\d*\t(.*)$/u.exec(line);
+      if (raw && /[ACR]/u.test(raw[1])) yield [raw[2].split('\t').at(-1)];
+      if (line.startsWith('+++ '))
+        file = line
+          .slice(4)
+          .replace(/^"?b\//u, '')
+          .replace(/"?\t?$/u, '');
+      const hunk = /^@@+ ((?:-\S+ )+)\+(\d+)(?:,(\d+))? @@/u.exec(line);
+      if (!hunk) continue;
+      old = hunk[1]
+        .trim()
+        .split(' ')
+        .map((side) => Number(side.split(',')[1] ?? 1));
+      number = Number(hunk[2]);
+      added = Number(hunk[3] ?? 1);
+      continue;
+    }
+    if (line.startsWith('\\')) continue;
+    const marks = line.slice(0, old.length);
+    const removed = marks.includes('-');
+    old = old.map((count, side) => (marks[side] === (removed ? '-' : ' ') ? count - 1 : count));
+    if (removed) continue;
+    if (!marks.includes(' ')) yield [file, number, line.slice(old.length)];
+    number += 1;
+    added -= 1;
+  }
+}
+
+async function main() {
+  const [, , , url = ''] = process.argv;
+  if (!PUBLIC.test(url)) return 0;
+  const refs = (await readStdin())
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.split(' '))
+    .filter(([, sha]) => !/^0+$/u.test(sha));
+  if (refs.length === 0) return 0;
+  const words = patterns();
+  if (words.length === 0) {
+    console.error(`No private words to check on this machine (${LIST}); this push is not checked.`);
+    return 0;
+  }
+  const any = new RegExp(words.join('|'), 'iu');
+  const every = new RegExp(any.source, 'giu');
+  const mask = (text) => text.replace(every, '***');
+  const found = new Set();
+  for (const [, sha, ref] of refs) {
+    if (any.test(ref)) found.add(`${mask(ref)}: the name of the branch or tag`);
+    if (
+      ref.startsWith('refs/tags/') &&
+      git('cat-file', '-t', sha).trim() === 'tag' &&
+      any.test(git('cat-file', '-p', sha))
+    )
+      found.add(`${mask(ref)}: the message of the tag`);
+  }
+
+  /* Published already: what the public remotes had at the last fetch, and what the pushed branches point to now. */
+  const known = git('remote')
+    .split('\n')
+    .filter((name) => name && PUBLIC.test(git('remote', 'get-url', name).trim()))
+    .map((name) => `--remotes=${name}`);
+  const before = refs.map(([, , , sha]) => sha).filter((sha) => git('cat-file', '-t', sha) !== '');
+  const range = [...refs.map(([, sha]) => sha), '--not', ...known, ...before, '--'];
+
+  /* A phrase may run over the end of a line: then the place is the line where it begins. */
+  let last = { text: '' };
+  const look = (group, number, text, place) => {
+    if (any.test(text)) {
+      found.add(place(number));
+      last = { text: '' };
+      return;
+    }
+    const follows = last.group === group && last.number === number - 1;
+    if (follows && any.test(`${last.text}\n${text}`)) found.add(place(number - 1));
+    last = { group, number, text };
+  };
+  let commit = '';
+  let number = 0;
+  for await (const line of lines([...LOG, '--no-patch', '--format=%x01%H%n%B', ...range])) {
+    if (line.startsWith('\x01')) [commit, number] = [line.slice(1, 11), 0];
+    else look(commit, (number += 1), line, (at) => `commit ${commit}, line ${at} of its message`);
+  }
+  for await (const [file, at, text] of additions(range)) {
+    if (at !== undefined) look(file, at, text, (start) => `${mask(file)}:${start}`);
+    else if (any.test(file)) found.add(`${mask(file)}: the name of the file`);
+  }
+  if (found.size === 0) return 0;
+
+  const all = [...found];
+  console.error(
+    'Push refused: this repository is public, and the push contains words from the private list of this machine.',
+  );
+  all.slice(0, SHOWN).forEach((place) => console.error(`  ${place}`));
+  if (all.length > SHOWN) console.error(`  and ${all.length - SHOWN} more`);
+  console.error(`
+Every new commit counts, also when a later one removes the word.
+- A file of a private game: move it to that game's own repository, or to a folder outside this checkout.
+  git rm --cached <file> takes it out of the commit and keeps it on the disk.
+- A sentence, a branch or a commit message: say "an imported game" in place of the name.
+Then make the commits again without it: git reset --soft <the commit before>, and commit.
+A place you did not write came with main: run git fetch origin and push again.`);
+  return 1;
+}
+
+process.exitCode = await main().catch((error) => {
+  console.error(`Push refused: the check for private words failed (${error.code ?? error.message}).`);
+  return 1;
+});

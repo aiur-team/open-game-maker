@@ -73,6 +73,7 @@ vi.mock('./voice', () => ({
   voiceProbeFailure: (error: unknown) => ({ available: false, code: String(error) }),
   probeVoice: vi.fn().mockResolvedValue({ available: true, url: 'wss://example.test', token: 'token' }),
 }));
+vi.mock('../../routes/games/useGames', () => ({ useGames: () => ({ data: undefined }) }));
 vi.mock('../../components/asset-browser/AssetBrowser', () => ({
   AssetBrowser: ({
     game,
@@ -295,14 +296,8 @@ it('preserves the oversized tagged opening when switching from dictation to live
 
 it('opens the game drawer from the composer and can send checked assets without typed text', async () => {
   const postText = vi.fn().mockResolvedValue(undefined);
-  const { container } = render(
-    <AiurComposer
-      jobId="draft"
-      assetGame={{ id: 'forest', name: 'Forest' }}
-      attachmentsEnabled={false}
-      postText={postText}
-    />,
-  );
+  const props = { jobId: 'draft', attachmentsEnabled: false, postText };
+  const { container } = render(<AiurComposer {...props} assetGame={{ id: 'forest', name: 'Forest' }} />);
   const composer = container.querySelector('aiur-composer') as ComposerElement;
   const add = composerButton(composer, 'attach');
   await waitFor(() => expect(add).not.toHaveAttribute('hidden'));
@@ -622,7 +617,7 @@ it('keeps an unconfirmed dictation from being sent or passed to voice until edit
   expect(postText).not.toHaveBeenCalled();
   composer.shadowRoot!.querySelector('textarea')!.dispatchEvent(new Event('input', { bubbles: true }));
   await composer.onSend!('corrected words', []);
-  expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined);
+  expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined, true);
 });
 
 it('keeps an unconfirmed dictation blocked when the job connects', async () => {
@@ -687,8 +682,7 @@ it.each([true, false])('allows complete re-dictation when it replaces the interr
     expect(await sending).toBe(replace);
   });
 
-  if (replace) expect(postText).toHaveBeenCalledExactlyOnceWith('executor-thread', 'Replace the button', undefined);
-  else expect(postText).not.toHaveBeenCalled();
+  expect(postText.mock.calls).toEqual(replace ? [['executor-thread', 'Replace the button', undefined, true]] : []);
 });
 
 it('mutes the active dictation when the job connects during recording', async () => {
@@ -755,7 +749,7 @@ it('sends a settled dictation before starting a live call', async () => {
   act(() => fake.listeners.get('transcript')!({ kind: 'final', text: 'Make it brighter' }));
   await waitFor(() => expect(composer.value).toBe('Make it brighter'));
   await act(async () => expect(await composer.send()).toBe(true));
-  expect(postText).toHaveBeenCalledWith('draft', 'Make it brighter', undefined);
+  expect(postText).toHaveBeenCalledWith('draft', 'Make it brighter', undefined, true);
   expect(composer.value).toBe('');
   await switchToLive(composer);
   await waitFor(() => expect(composer.hasAttribute('data-live-call')).toBe(true));

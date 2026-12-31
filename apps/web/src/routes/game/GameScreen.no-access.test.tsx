@@ -44,7 +44,7 @@ it('keeps Try again when the server fails instead of refusing', async () => {
 it('changes from a failure to a refusal and back when the server does', () => {
   const failure = (error?: Error) => (
     <MemoryRouter>
-      <PlayFailure accessError={error} onRetry={vi.fn()} />
+      <PlayFailure game={{ title: '' }} accessError={error} onRetry={vi.fn()} />
     </MemoryRouter>
   );
   const view = render(failure());

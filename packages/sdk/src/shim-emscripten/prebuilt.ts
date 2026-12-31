@@ -15,6 +15,7 @@ import { loadPrebuiltFactory, readBoundedPayload } from './prebuilt-loader.js';
 import { preparePrebuiltMemfs } from './prebuilt-storage.js';
 import type { EmscriptenRuntimeV1 } from './runtime.js';
 import { fitEmscriptenViewport } from './viewport.js';
+import { applyVolumes, type SetVolumes } from './volumes.js';
 
 type InputFrame = Pick<ActionFrame, 'actions' | 'playerIndex' | 'cancelPending'>;
 export type PrebuiltModule = {
@@ -26,6 +27,7 @@ export type PrebuiltModule = {
   Browser?: { mainLoop?: { pause(): void; resume(): void } };
   ogmPause?(): void;
   ogmResetFrameTime?(): void;
+  ogmSetVolumes?: SetVolumes;
   ogmPrepareDispose?(): void;
   ogmDispose?(): void;
   callMain?(args: readonly string[]): number | void;
@@ -127,6 +129,8 @@ class PrebuiltSession {
   private disposed = false;
   private rejectStartup: ((error: Error) => void) | undefined;
 
+  private settings: PlayerSettings = { volume: 1, mute: false, textScale: 1, reduceMotion: false };
+
   constructor(
     private readonly config: EmscriptenPrebuiltConfigV1,
     private readonly host: ShimHostV1<never>,
@@ -147,7 +151,7 @@ class PrebuiltSession {
       this.unsubs.push(maskGamepads());
       canvas.setAttribute(canvasMarker, '');
       this.updateViewport(host.viewport.current());
-      this.audio.setVolume({ volume: 1, mute: false, textScale: 1, reduceMotion: false });
+      this.setVolume(this.settings);
       this.audio.setPaused(false);
       this.input.setPaused(false);
       if (options.listenTextInput) {
@@ -261,7 +265,8 @@ class PrebuiltSession {
   }
 
   setVolume(settings: PlayerSettings) {
-    this.audio.setVolume(settings);
+    this.settings = settings;
+    applyVolumes(settings, this.audio, this.module?.ogmSetVolumes);
   }
 
   prepareSaveCapture() {
@@ -456,6 +461,7 @@ class PrebuiltSession {
     if (!pauseValid || typeof module.ogmResetFrameTime !== 'function' || typeof module.ogmDispose !== 'function') {
       throw new Error('Missing prebuilt pause, clock reset or dispose hook');
     }
+    this.setVolume(this.settings);
     const save = this.config.save;
     this.storageHandle = preparePrebuiltMemfs(
       module.FS,

@@ -36,7 +36,13 @@ export function poke(): void {
  * grants) must not reload under the player.
  */
 export function refetchOnWake(query: { observers: readonly { options: { refetchInterval?: unknown } }[] }): boolean {
-  return !wokeFromIdle || query.observers.some((observer) => Boolean(observer.options.refetchInterval));
+  if (!wokeFromIdle) return true;
+  // A function says for itself whether it is polling now (#3705): the game's design stops once there is a build.
+  return query.observers.some(({ options: { refetchInterval } }) =>
+    Boolean(
+      typeof refetchInterval === 'function' ? (refetchInterval as (asked: unknown) => unknown)(query) : refetchInterval,
+    ),
+  );
 }
 
 /** Stays awake, while visible, until released: a hands-free voice call has no input to watch. */

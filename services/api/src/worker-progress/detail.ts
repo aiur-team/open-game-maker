@@ -17,6 +17,8 @@ export type TicketDetailView = {
   ticket: string;
   // Aiur's snapshot version. OGM media copies can finish without a new Aiur snapshot.
   version?: string;
+  // Which opening of the ticket this is, for comparing only. Another after each reopening; absent when not known.
+  generation?: string;
   title: string;
   status: string;
   phase: string | null;
@@ -217,11 +219,10 @@ export async function ownsTicket(
   ticket: string,
 ): Promise<boolean> {
   if (scope.owned.has(ticket)) return true;
-  for (const state of ['open', 'closed'] as const) {
-    const snapshot = await deps.registry.trackerTickets!(repo, state);
-    const found = snapshot.tickets.find((item) => item.ticket === ticket);
-    if (found && !snapshot.stale) return belongsToGame(found, scope);
-  }
-  const looked = deps.registry.trackerTicket ? await deps.registry.trackerTicket(repo, ticket) : null;
+  const snapshot = await deps.registry.trackerTickets!(repo, 'open');
+  const found = snapshot.tickets.find((item) => item.ticket === ticket);
+  if (found && !snapshot.stale) return belongsToGame(found, scope);
+  /* One ticket's read, never the closed list: a shared repository's takes longer than the app waits (#3761). */
+  const looked = (await deps.registry.trackerTicket?.(repo, ticket, { includeClosed: true })) ?? null;
   return looked !== null && belongsToGame(looked, scope);
 }

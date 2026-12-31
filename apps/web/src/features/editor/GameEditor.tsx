@@ -51,7 +51,12 @@ function previewsShell(): boolean {
   }
 }
 
-export function GameEditor({ shell, ...props }: GameEditorProps & { shell: boolean }) {
+/** Why the editor the game declares is not here (`parseInbound` in `@gm/host`). */
+const editorProblem = ({ manifest }: GameEditorProps) =>
+  typeof manifest.editorProblem === 'string' ? manifest.editorProblem : undefined;
+
+export function GameEditor({ shell, ...given }: GameEditorProps & { shell: boolean }) {
+  const props = { ...given, baselineError: given.baselineError ?? editorProblem(given) };
   const editor = useSceneSteps(props);
   return shell ? <EditorShell {...editor} /> : <EditorChrome {...props} />;
 }

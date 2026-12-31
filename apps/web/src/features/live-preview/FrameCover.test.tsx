@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { FrameCover, UnreachableLine } from './FrameCover';
 
@@ -22,6 +22,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetcher);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -133,18 +134,99 @@ it('leaves no broken picture behind the line', async () => {
 
 it('gives a card that links to its game the same reason', async () => {
   fetcher.mockImplementation(down('games.example.test'));
-  render(<UnreachableLine published={false} />, { wrapper: queries() });
+  render(<UnreachableLine gameId="g1" />, { wrapper: queries() });
   expect(await screen.findByRole('status', {}, { timeout: 5_000 })).toHaveTextContent(
     'This only works on the private preview.',
   );
 });
 
-it('says nothing about a published build, which the games’ CDN can serve', async () => {
-  fetcher.mockImplementation(down('games.example.test'));
-  const wrapper = queries();
-  render(<UnreachableLine published={false} />, { wrapper });
-  await screen.findByRole('status', {}, { timeout: 5_000 });
-  /* The other card already knows that the server is down. */
-  const { container } = render(<UnreachableLine published />, { wrapper });
-  expect(container).toBeEmptyDOMElement();
+/* A published build plays from the games' CDN, whatever the preview's servers do (#3324). */
+const token = `${'a'.repeat(20)}.${'b'.repeat(43)}`;
+const list = `https://cdn.example.test/g/g1/build_1/files.json?t=${token}`;
+type Cdn = 'has it' | 'does not have it' | 'never answers';
+
+/** Both cards of one published build, with a games server that fails as `games` says. */
+function published(games: 'answers' | 'refuses' | 'is silent', cdn: () => Cdn) {
+  const hangs = (signal?: AbortSignal | null) =>
+    new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason as Error)));
+  fetcher.mockImplementation((url: string | URL, init?: RequestInit) => {
+    if (String(url) === '/api/v1/games/g1/play-token') return Promise.resolve(Response.json({ token }));
+    if (String(url) === list)
+      return cdn() === 'never answers'
+        ? hangs(init?.signal)
+        : Promise.resolve(new Response('{"files":{}}', { status: cdn() === 'has it' ? 200 : 404 }));
+    if (games === 'is silent' && String(url).includes('games.example.test')) return hangs(init?.signal);
+    return games === 'refuses' ? down('games.example.test')(url as URL) : Promise.resolve({ type: 'opaque' });
+  });
+  return render(
+    <>
+      <UnreachableLine gameId="g1" build="build_1" />
+      <FrameCover gameId="g1" state="connecting" build="build_1" />
+    </>,
+    { wrapper: queries() },
+  ).container;
+}
+const asked = () => fetcher.mock.calls.filter(([url]) => String(url) === list).length;
+const BOTH = 'This only works on the private preview.'.repeat(2);
+
+/* AbortSignal.timeout runs on its own clock, which fake timers don't move. */
+function fakeClock() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new DOMException('timed out', 'TimeoutError')), ms);
+    return stop.signal;
+  });
+}
+
+it.each([
+  ['refuses', 'does not have it'],
+  ['is silent', 'does not have it'],
+  ['is silent', 'never answers'],
+] as const)(
+  'says within 10 seconds why a published build can’t load when the games’ server %s and the CDN %s',
+  async (games, cdn) => {
+    fakeClock();
+    const container = published(games, () => cdn);
+    await vi.advanceTimersByTimeAsync(9_500);
+    expect(container.textContent).toBe(BOTH);
+  },
+);
+
+it('says nothing about a published build that the games’ CDN has, however late the servers fail', async () => {
+  fakeClock();
+  const container = published('is silent', () => 'has it');
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(asked()).toBeGreaterThan(0);
+  expect(container.textContent).toBe('');
+});
+
+it('takes the line back once the games’ CDN has the build again', async () => {
+  fakeClock();
+  let cdn: Cdn = 'does not have it';
+  const container = published('refuses', () => cdn);
+  await vi.advanceTimersByTimeAsync(9_500);
+  expect(container.textContent).toBe(BOTH);
+  cdn = 'has it';
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(container.textContent).toBe('');
+});
+
+it('does not ask the games’ CDN while the servers answer', async () => {
+  fakeClock();
+  const container = published('answers', () => 'has it');
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(asked()).toBe(0);
+  expect(container.textContent).toBe('');
+});
+
+/* Chrome's local-network probe (#3901) waits for the same silent server. */
+it('says it within 10 seconds in a browser that may ask for the local network, too', async () => {
+  fakeClock();
+  Object.defineProperty(Request.prototype, 'targetAddressSpace', { configurable: true, value: 'public' });
+  onTestFinished(() => void Reflect.deleteProperty(Request.prototype, 'targetAddressSpace'));
+  vi.stubGlobal('navigator', { onLine: true, permissions: { query: async () => ({ state: 'prompt' }) } });
+  const container = published('is silent', () => 'does not have it');
+  await vi.advanceTimersByTimeAsync(9_900);
+  expect(container.textContent).toBe(BOTH);
 });

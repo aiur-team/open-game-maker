@@ -10,7 +10,7 @@ import { REPAIR_ATTEMPTS, REPAIR_COMPLEXITY } from './policy.js';
 
 export type RepairInput = {
   gameId: string;
-  ownerId: string;
+  requesterId: string;
   reportId: string;
   releaseId?: string | null;
   signature: string;
@@ -56,16 +56,20 @@ export function repairPlan(input: Pick<RepairInput, 'reportId' | 'releaseId' | '
   };
 }
 
-function ownerActor(deps: AdmissionDeps, input: RepairInput): Actor {
-  // The owner's account type comes from the allow list (core#2272).
-  const owner = deps.db
+function requesterActor(deps: AdmissionDeps, input: RepairInput): Actor {
+  // The requester's account type comes from the allow list (core#2272).
+  const requester = deps.db
     .select({ role: schema.allowedUsers.role })
     .from(schema.user)
     .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
-    .where(eq(schema.user.id, input.ownerId))
+    .where(eq(schema.user.id, input.requesterId))
     .get();
-  if (!owner) throw new HttpError(409, 'owner_not_account');
-  return { userId: input.ownerId, platformRole: 'none', capability: owner.role === 'player' ? 'player' : 'creator' };
+  if (!requester) throw new HttpError(409, 'owner_not_account');
+  return {
+    userId: input.requesterId,
+    platformRole: requester.role === 'admin' ? 'admin' : 'none',
+    capability: requester.role === 'player' ? 'player' : 'creator',
+  };
 }
 
 // Earlier repair jobs for this crash signature on this game, other than the one `key` names.
@@ -85,7 +89,7 @@ function earlierRepairs(deps: AdmissionDeps, input: RepairInput, key: string): n
     .all().length;
 }
 
-// The owner pays for repairs on their game, inside their own allowance; a refusal never spends.
+// Whoever files or approves the report (the owner, an editor or an administrator) pays, inside their own allowance; a refusal never spends.
 // A signature gets at most REPAIR_ATTEMPTS repair jobs; after that the report is stored for the owner.
 export async function admitRepair(deps: AdmissionDeps, input: RepairInput): Promise<RepairOutcome> {
   const idempotencyKey = input.previousJobId
@@ -103,7 +107,7 @@ export async function admitRepair(deps: AdmissionDeps, input: RepairInput): Prom
   };
   let accepted: CreateJobAccepted;
   try {
-    accepted = await admit(deps, request, ownerActor(deps, input));
+    accepted = await admit(deps, request, requesterActor(deps, input));
   } catch (error) {
     if (error instanceof AdmissionRefused)
       return {

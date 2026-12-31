@@ -55,7 +55,9 @@ it('loads only the still-live Task’s historical round and its exact preview', 
       { kind: 'preview', gameId: game, round: { id: 'round-1' }, preview: { buildId } },
     ]),
   );
-  expect(api).toHaveBeenCalledWith(`/games/${game}/previews/42/${buildId}/task?commandId=${id}`);
+  expect(api).toHaveBeenCalledWith(`/games/${game}/previews/42/${buildId}/task?commandId=${id}`, {
+    signal: expect.any(AbortSignal),
+  });
   rerender({ tasks: [] });
   expect(result.current.reviews).toEqual([]);
   unmount();

@@ -10,8 +10,15 @@ export function codedError(code: string, message: string): Error & { code: strin
   return Object.assign(new Error(message), { code });
 }
 
+/** An admin stopped what this needs; the server answers so before anything is charged. */
+export const pausedByAdmin = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  error.status === 503 &&
+  (error.body as { error?: string } | null)?.error === 'paused_by_admin';
+
 /** What a refusal at a limit says, with the time to come back when the server gave one; nothing for other errors. */
 export function chatLimitLine(error: unknown): string | undefined {
+  if (pausedByAdmin(error)) return 'Paused by an admin. Try again later.';
   if (!(error instanceof ApiError) || error.status !== 429) return undefined;
   const { error: code, details } = (error.body ?? {}) as { error?: string; details?: { resetsAt?: string } };
   const [limit, again] = code === 'conversation_upload_limit' ? ['Picture', 'send pictures'] : ['Message', 'write'];
@@ -52,6 +59,7 @@ const UNAVAILABLE = new Set([
 
 function creatorText(action: ComposerErrorDetail['action'], code: string): string {
   if (code === 'mic_denied') return MIC_BLOCKED;
+  if (code === 'paused_by_admin') return 'Voice is paused by an admin.';
   if (code === 'starting') return 'Still starting. Try again in a moment.';
   if (code === 'dictation_interrupted') return 'Dictation stopped. Review the draft.';
   if (code === 'incomplete_transcript') return 'Review the dictation before continuing.';
@@ -91,4 +99,9 @@ export function reportComposerError(
       ...(targetKind ? { target_kind: targetKind } : {}),
     },
   }).catch(() => {});
+}
+
+/** A voice call that could not start, so the server shows queued product questions as cards until voice works (#4919). */
+export function reportVoiceFailure(error: unknown, targetKind: string) {
+  reportComposerError('voice', describeComposerError({ action: 'voice', error }), targetKind);
 }

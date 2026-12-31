@@ -19,12 +19,14 @@ export type TicketJob = {
 };
 export type TicketJobResolver = (repo: string, identifier: string) => Promise<TicketJob | null>;
 export type RepoProvisioner = {
-  // A new game is a folder in the instance repository: `path` is `games/<slug>`.
+  // A new game is a folder in the instance repository: `path` is `games/<slug>`. With `ownRepository` it gets a private
+  // repository of its own and `path` is `''` (#4708).
   provision(game: {
     id: string;
     title: string;
     slug: string;
     visibility: 'public' | 'private';
+    ownRepository?: boolean;
   }): Promise<{ owner: string; repo: string; url: string; path: string; sha: string }>;
 };
 // A pre-#3435 draft's worker ticket on the shared aiur daemon; new drafts have none.
@@ -44,6 +46,8 @@ export type GitHubInstallationLookup = {
   revalidate(installationId: string): Promise<string | null>;
   // False when this host cannot connect any account, because the App has no OAuth client.
   available?(): Promise<boolean>;
+  // Whether the App is installed on this repository; throws when the commit service cannot say.
+  installedOn?(owner: string, name: string): Promise<boolean>;
 };
 export type MailSender = {
   send(message: { to: string; subject: string; text: string }): Promise<void>;
@@ -112,7 +116,8 @@ export interface Registry {
     client: import('@ogm/aiur-client').AiurClient;
     repo?: { owner: string; name: string };
   }[];
-  workerWorkpad: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
+  workerWorkpad:
+    ((ticket: string, repo?: { owner: string; name: string }, updatedAt?: string | null) => Promise<string>) | null;
   workerTitle: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
   trackerTickets:
     | ((
@@ -131,6 +136,9 @@ export interface Registry {
         options?: { fresh?: boolean; includeClosed?: boolean },
       ) => Promise<import('../worker-progress/tracker.js').TrackerTicket | null>)
     | null;
+  openPulls:
+    | ((repo: { owner: string; name: string }) => Promise<import('../worker-progress/open-pulls.js').PullsSnapshot>)
+    | null;
   ticketConversation:
     | ((
         repo: { owner: string; name: string },
@@ -147,6 +155,10 @@ export interface Registry {
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
   ticketModelWriter: import('../review-rounds/issues.js').ReviewIssues['setModel'] | null;
+  /** Whether the API's GitHub identity can read the repository's issues. */
+  reviewRepoReadable: ((repo: string) => Promise<boolean>) | null;
+  /** Whether the builder bot account may push to the repository. */
+  botCanWrite: ((repo: string) => Promise<boolean>) | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
   reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -154,6 +166,8 @@ export interface Registry {
   energyReadings: import('../energy/providers.js').ProviderReadings | null;
   // The production deploy log `deploy.sh` appends to (#1219); null leaves Netlify unknown.
   energyNetlifyLog: string | null;
+  /** Where an emergency stop reaches past the API; null outside the studio (#3721). */
+  costStops: import('../costs/sync.js').CostStopSeams | null;
 }
 
 export function createRegistry(): Registry {
@@ -175,6 +189,7 @@ export function createRegistry(): Registry {
     workerTitle: null,
     trackerTickets: null,
     trackerTicket: null,
+    openPulls: null,
     reviewEpisode: null,
     ticketConversation: null,
     plannerBaseVerifier: null,
@@ -182,11 +197,14 @@ export function createRegistry(): Registry {
     workRunner: null,
     fidelityWriter: null,
     ticketModelWriter: null,
+    reviewRepoReadable: null,
+    botCanWrite: null,
     reviewHold: null,
     reviewLabels: null,
     reviewProofRequired: null,
     energyReadings: null,
     energyNetlifyLog: null,
+    costStops: null,
   };
 }
 

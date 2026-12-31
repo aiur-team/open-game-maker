@@ -63,4 +63,14 @@ describe('hit feedback tiers card', () => {
     expect(effects.state.hitStopMs).toBeGreaterThan(0);
     expect(effects.state.flashMs).toBeGreaterThan(0);
   });
+
+  it('adds the trauma of overlapping hits up to 1, as the SDK camera does', async () => {
+    const effects = await feedback();
+    effects.trigger('light');
+    const one = effects.state.trauma;
+    effects.trigger('light');
+    expect(effects.state.trauma).toBeCloseTo(one * 2);
+    for (let hit = 0; hit < 10; hit += 1) effects.trigger('heavy');
+    expect(effects.state.trauma).toBe(1);
+  });
 });

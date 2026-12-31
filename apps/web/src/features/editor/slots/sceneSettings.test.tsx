@@ -9,6 +9,7 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
+import { ApiError } from '../../../lib/api/client';
 import { record } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
 import {
@@ -21,6 +22,7 @@ import {
 } from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
 import SceneSettings from './sceneSettings';
+import Settings from './settings';
 
 const map: EditorCategory = {
   id: 'map',
@@ -41,8 +43,9 @@ const map: EditorCategory = {
     },
   ],
 };
+const table = { asset: 't3:pack/table', pose: { x: 1, y: 1 }, layer: 'objects' };
 const doc = {
-  ...{ schemaVersion: 1 as const, game: 'game', scene: 'hall', packAdapter: 'models-3d', hd2d: {}, objects: {} },
+  ...{ schemaVersion: 1 as const, game: 'game', scene: 'hall', packAdapter: 'models-3d', hd2d: {}, objects: { table } },
   layers: { objects: { kind: 'objects' as const, order: 0 } },
 };
 let hall: ListedScene;
@@ -101,10 +104,28 @@ it("saves the scene's name, pool and every declared setting as shown, then shows
   fireEvent.click(button('Save'));
   expect(await screen.findByText('The list')).toBeVisible();
   const saved = { name: 'Bone hall', inPool: true, fields: { floors: [1, 9], chance: 20 } };
-  expect(sent()).toEqual([{ path, json: saved }]);
+  const seen = { name: 'Crypt hall', inPool: false, fields: { floors: [1, 9], chance: 60 } };
+  expect(sent()).toEqual([{ path, json: { ...saved, seen } }]);
   /* The game checks the scene again with what is saved now. */
   expect(sceneWork('game', 'hall').settings).toBeUndefined();
   expect(watcher.onHead).toHaveBeenCalled();
+});
+
+it('says that somebody else changed the same setting, and replaces theirs only with the next save', async () => {
+  await openSettings();
+  fireEvent.change(slider('How often'), { target: { value: '20' } });
+  hall = { ...hall, fields: { chance: 80 } };
+  api.mockImplementationOnce(async () => {
+    throw new ApiError(409, { error: 'scene_settings_changed' });
+  });
+  fireEvent.click(button('Save'));
+  const message = 'Not saved: someone else changed the same settings. Save again to replace theirs.';
+  await waitFor(() => expect(pushToast).toHaveBeenCalledWith(message));
+  expect(slider('How often')).toHaveValue('20');
+  fireEvent.click(button('Save'));
+  expect(await screen.findByText('The list')).toBeVisible();
+  const chances = sent().map(({ json }) => (json as { seen: { fields: { chance: number } } }).seen.fields.chance);
+  expect(chances).toEqual([60, 80]);
 });
 
 it('saves the unsaved drawing too, and stays open when that fails', async () => {
@@ -144,9 +165,33 @@ it('asks the game about a changed setting, and shows why it refuses the scene', 
   expect(await screen.findByText('Draft: too big for a room')).toBeVisible();
 });
 
+/* V2SceneSettings.dc.html has no line above the buttons, and V2SceneNew.dc.html calls a new scene a plain draft. */
+it('gives the reason for an empty scene only once it should be in the pool', async () => {
+  const { drawing } = sceneWork('game', 'hall');
+  const empty = { ...doc, objects: {} };
+  setSceneDrawing('game', 'hall', { ...drawing!, saved: empty, history: { ...drawing!.history, present: empty } });
+  setSceneRefused('game', 'hall', 'empty');
+  await openSettings();
+  expect(screen.queryByText('Draft: empty')).toBeNull();
+  fireEvent.click(screen.getByRole('switch', { name: 'In the pool' }));
+  expect(screen.getByText('Draft: empty')).toBeVisible();
+  setSceneDrawing('game', 'hall', drawing!);
+});
+
 it('says so when the scene is gone', async () => {
   api.mockResolvedValue({ scenes: [] });
   renderEditor({ categories: [map], slots: { sceneSettings: SceneSettings }, editorSearch: 'scene=hall' });
   fireEvent.click(button('Settings'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the scene');
+});
+
+it('offers the asset search in the header, as on the boards', async () => {
+  await openSettings();
+  expect(screen.getByRole('button', { name: 'Search assets' })).toBeVisible();
+});
+
+it('offers it in the Map’s own settings too', async () => {
+  renderEditor({ categories: [{ ...map, settings: { controls: [] } }], slots: { settings: Settings } });
+  fireEvent.click(button('Settings'));
+  expect(await screen.findByRole('button', { name: 'Search assets' })).toBeVisible();
 });

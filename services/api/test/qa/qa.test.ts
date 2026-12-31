@@ -465,7 +465,7 @@ describe('QA Energy budget probe', () => {
     deps.config.instanceOwnerId = qa.userId;
     const assistantCreate = vi.fn().mockResolvedValue({ reply: 'Tell me about the game.' });
     deps.draftConversation = { answer: assistantCreate };
-    deps.db.insert(schema.weeklyJobBudgets).values({ email: QA_EMAIL, newGames: 3, edits: 4 }).run();
+    deps.db.insert(schema.weeklyJobBudgets).values({ email: QA_EMAIL, newGames: 3 }).run();
     expect((await app.request('/internal/qa/energy-budget/begin', { method: 'POST' })).status).toBe(401);
     const begun = await internal('/internal/qa/energy-budget/begin', { method: 'POST' });
     expect(begun.status).toBe(200);
@@ -496,15 +496,17 @@ describe('QA Energy budget probe', () => {
       scope: { included: [], excluded: [] },
       tickets: [{ key: 'qa', skills: [], dependsOn: [], acceptanceCriteria: ['refused'] }],
     };
-    for (const kind of ['new_game', 'feature', 'repair']) {
-      const response = await app.request('/api/v1/jobs', {
+    const job = (kind: string) =>
+      app.request('/api/v1/jobs', {
         method: 'POST',
         headers,
         body: JSON.stringify({ gameId: qa.gameId, branchId: 'main', kind, complexity: 1, start: 'now', plan }),
       });
-      expect(response.status).toBe(402);
-      expect(await response.json()).toMatchObject({ reason: 'weekly_user', window: 'week' });
-    }
+    const newGame = await job('new_game');
+    expect(newGame.status).toBe(402);
+    expect(await newGame.json()).toMatchObject({ reason: 'weekly_user', window: 'week' });
+    // Edits and fixes have no weekly count (#4034), so only the fence stops the probe from starting them.
+    for (const kind of ['feature', 'repair']) expect((await job(kind)).status).toBe(409);
     const report = {
       gameId: qa.gameId,
       buildHash: '0'.repeat(64),
@@ -520,32 +522,18 @@ describe('QA Energy budget probe', () => {
       headers,
       body: JSON.stringify(report),
     });
-    expect(reportResponse.status).toBe(201);
-    expect(await reportResponse.json()).toMatchObject({
-      pendingBudget: true,
-      budgetReason: 'weekly_user',
-      resetsAt: expect.any(String),
-    });
+    expect(reportResponse.status).toBe(502);
     expect(deps.db.select().from(schema.reports).all()).toEqual([]);
     expect(deps.db.select().from(schema.reportSignatures).all()).toEqual([]);
     // Simulate a missing personal guard: the independent fence still prevents dispatch.
-    deps.db.update(schema.weeklyJobBudgets).set({ newGames: null, edits: null }).run();
+    deps.db.update(schema.weeklyJobBudgets).set({ newGames: null }).run();
     expect((await draft()).status).toBe(409);
-    const fencedReport = await app.request('/api/v1/reports', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(report),
-    });
-    expect(fencedReport.status).toBe(502);
-    expect(deps.db.select().from(schema.reports).all()).toEqual([]);
     expect(assistantCreate).not.toHaveBeenCalled();
     expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
     expect(
       (await internal('/internal/qa/energy-budget/end', { method: 'POST', body: JSON.stringify({ id }) })).status,
     ).toBe(204);
-    expect(deps.db.select().from(schema.weeklyJobBudgets).all()).toMatchObject([
-      { email: QA_EMAIL, newGames: 3, edits: 4 },
-    ]);
+    expect(deps.db.select().from(schema.weeklyJobBudgets).all()).toMatchObject([{ email: QA_EMAIL, newGames: 3 }]);
     // Requests delayed until after restoration still cannot dispatch work or leave a report.
     const staleReport = await app.request('/api/v1/reports', { method: 'POST', headers, body: JSON.stringify(report) });
     expect(staleReport.status).toBe(409);

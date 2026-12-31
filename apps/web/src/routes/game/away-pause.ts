@@ -2,52 +2,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, readAway, scopedAway, storageKey, writeAway, type AwayScope } from './away-storage';
+import { clearAway, readAway, storageKey, type AwayScope } from './away-storage';
 import { useAwayEvents } from './use-away-events';
+import { useAwayNote } from './use-away-note';
+export { useEarlyAwayHold } from './early-away-hold';
 export { readAway, type AwayScope, type AwaySnapshot } from './away-storage';
 
 import type { GameFrameController } from '../../features/editor/frame';
 
-/** Track a background transition before the asynchronous game frame is mounted. */
-export function useEarlyAwayHold(
-  active: boolean,
-  gameId: string,
-  hold: { current: boolean },
-  openMenu: () => void,
-  playerId?: string,
-): void {
-  const key = storageKey(gameId, playerId);
-  const openRef = useRef(openMenu);
-  openRef.current = openMenu;
-  useLayoutEffect(() => {
-    if (!active) return;
-    const onVisibility = () => {
-      if (document.visibilityState !== 'hidden') return;
-      hold.current = true;
-      openRef.current();
-    };
-    const onPageHide = () => {
-      hold.current = true;
-      openRef.current();
-      if (!gameId) return;
-      try {
-        if (sessionStorage.getItem(key) === null) writeAway(key, { buildId: '' });
-      } catch {
-        // Storage is optional; the in-memory hold still applies.
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
-    onVisibility();
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
-    };
-  }, [active, gameId, hold, key]);
-}
-
 type AwayPauseOptions = {
-  /** The running play frame; undefined while editing or before the game is ready. */
+  /**
+   * The running play frame; undefined while editing or before the game is ready, and for a slice or a snapshot run.
+   * Those two keep no away save: reopening either starts from its link again.
+   */
   frame: GameFrameController | undefined;
   /** Empty for play sessions that pause without storing an away state. */
   gameId: string;
@@ -61,6 +28,8 @@ type AwayPauseOptions = {
   openMenu(): void;
   requestRoomPause?(): void;
   releaseHold?(): void;
+  /** Whether nothing of the app's own holds the game still. */
+  mayResume?(): boolean;
 };
 
 /**
@@ -78,6 +47,7 @@ export function useAwayPause({
   openMenu,
   requestRoomPause,
   releaseHold,
+  mayResume,
   captureSaves = true,
   scope,
 }: AwayPauseOptions) {
@@ -85,6 +55,7 @@ export function useAwayPause({
   const scopeUser = scope?.userId;
   const scopeBranch = scope?.branch;
   const away = useRef(false);
+  const note = useAwayNote({ frame, key, buildId, solo, scopeUser, scopeBranch });
   /** The game and build already checked for a snapshot, so a re-render does not restore twice. */
   const restoredFor = useRef<string | undefined>(undefined);
   /**
@@ -126,10 +97,10 @@ export function useAwayPause({
       playerId,
       scopeUser === undefined ? undefined : { userId: scopeUser, branch: scopeBranch ?? '' },
     );
-    restoredSave.current = snapshot?.save;
+    restoredSave.current = snapshot?.inPlay === false ? undefined : snapshot?.save;
     latestSave.current = snapshot?.save;
     awaitingPersistence.current = Boolean(snapshot?.save);
-    if (!snapshot) return;
+    if (!snapshot || snapshot.inPlay === false) return;
     away.current = true;
     frame.pause();
     openMenuRef.current();
@@ -140,10 +111,10 @@ export function useAwayPause({
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      if (!awaitingPersistence.current) clearAway(key);
+      if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
-  }, [key, menuOpen, releaseHold]);
+  }, [frame, key, menuOpen, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -151,10 +122,9 @@ export function useAwayPause({
     return observe(({ saveSchemaVersion, data }) => {
       if (restoredSave.current) return;
       latestSave.current = { saveSchemaVersion, data };
-      if ((away.current || awaitingPersistence.current) && solo)
-        writeAway(key, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
+      if (away.current || awaitingPersistence.current) note.keep(latestSave.current);
     });
-  }, [buildId, captureSaves, frame, key, solo, scopeUser, scopeBranch]);
+  }, [buildId, captureSaves, frame, note]);
 
   useAwayEvents({
     frame,
@@ -162,14 +132,14 @@ export function useAwayPause({
     gameId,
     key,
     solo,
-    scopeUser,
-    scopeBranch,
+    note,
     away,
     latestSave,
     awaitingPersistence,
     requestRoomPauseRef,
     openMenuRef,
     releaseHold,
+    mayResume,
   });
   const isActiveFrame = useCallback(() => {
     const current = active.current;
@@ -189,9 +159,9 @@ export function useAwayPause({
       restoredSave.current = undefined;
       latestSave.current = current;
       awaitingPersistence.current = true;
-      writeAway(key, scopedAway(buildId, current, scopeUser, scopeBranch));
+      note.keep(current);
     },
-    [buildId, isActiveFrame, key, solo, scopeUser, scopeBranch],
+    [buildId, isActiveFrame, note, solo],
   );
   const onSavePersisted = useCallback(
     (save: SaveData<unknown>, restored = false) => {
@@ -199,8 +169,7 @@ export function useAwayPause({
       const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
       if (restored) {
         latestSave.current = current;
-        if (away.current && solo && buildId !== undefined)
-          writeAway(key, scopedAway(buildId, current, scopeUser, scopeBranch));
+        if (away.current) note.keep(current);
       } else if (
         current.data !== latestSave.current?.data &&
         (isSaveBytes(current.data) || JSON.stringify(current) !== JSON.stringify(latestSave.current))
@@ -210,7 +179,7 @@ export function useAwayPause({
       awaitingPersistence.current = false;
       if (!away.current) clearAway(key);
     },
-    [buildId, isActiveFrame, key, solo, scopeUser, scopeBranch],
+    [isActiveFrame, key, note],
   );
   const resetAway = useCallback(() => {
     away.current = false;

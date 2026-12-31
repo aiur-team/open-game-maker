@@ -14,7 +14,7 @@ type LogProps = {
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
-  /** Changes when the creator sends a message and explicitly returns to the bottom of the log. */
+  /** Changes when the creator sends a message other than from the message bar: the log returns to the newest one. */
   latestRequest?: number;
   /** An element id to reveal, including a history row that has yet to be loaded. */
   jumpTarget?: string;
@@ -39,6 +39,7 @@ export function Conversation({
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
 }) {
+  const [sends, setSends] = useState(0);
   const layout = useReviewLayout();
   const thread = useTaskThread();
   const covered = useContext(ChatCovered);
@@ -53,27 +54,54 @@ export function Conversation({
     confirmation,
     sendDisabled: given.sendDisabled || asking.length > 0,
     isVisible: composerVisible,
+    onSendingChange: (sending: boolean) => {
+      if (sending) setSends((count) => count + 1);
+      given.onSendingChange?.(sending);
+    },
   };
+  const taskLog = useTaskLog();
   const {
     logClassName = 'build-chat-messages',
     firstKey,
-    latestRequest,
     jumpTarget,
     onJumpResolved,
     onNearTop,
-  }: LogProps = { ...logProps, ...useTaskLog() };
+  }: LogProps = { ...logProps, ...taskLog };
+  // Changes with every message sent, from this message bar or another way (a retry, a call, the task's review).
+  const latestRequest = [sends, logProps.latestRequest, taskLog?.latestRequest].join();
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
   const [away, setAway] = useState(false);
   const lastLatestRequest = useRef(latestRequest);
 
-  const last = useRef({ height: 0, first: firstKey });
+  const last = useRef({ height: 0, view: 0, first: firstKey });
+
+  const input = useRef(-Infinity);
+
+  /* A redraw can land between the reader's scroll and its event (#3719), and the browser moves a list up by itself when
+     its view or its content changes, late fonts and pictures included. So a move up is the reader's when he has just
+     used the list, or when nothing else in it has changed (a screen reader scrolls without any input here). */
+  const noticeReader = (list: HTMLDivElement) => {
+    const { height, view } = last.current;
+    const { scrollHeight, clientHeight, scrollTop } = list;
+    if (!pinned.current || scrollTop >= top.current || scrollHeight - scrollTop - clientHeight <= 32) return;
+    const unchanged = clientHeight === view && scrollHeight === height;
+    if (!unchanged && performance.now() - input.current > 1000) return;
+    pinned.current = false;
+    setAway(true);
+  };
+  const leftAt = (list: HTMLDivElement) => {
+    top.current = list.scrollTop;
+    last.current.height = list.scrollHeight;
+    last.current.view = list.clientHeight;
+  };
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
+    noticeReader(list);
     if (lastLatestRequest.current !== latestRequest) {
       lastLatestRequest.current = latestRequest;
       pinned.current = true;
@@ -81,26 +109,45 @@ export function Conversation({
     }
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
-    top.current = list.scrollTop;
-    last.current = { height: list.scrollHeight, first: firstKey };
+    leftAt(list);
+    last.current.first = firstKey;
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
     const keepLatest = () => {
-      const height = list.scrollHeight;
-      if (pinned.current) list.scrollTop = height;
-      top.current = list.scrollTop;
-      last.current.height = height;
+      noticeReader(list);
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+      leftAt(list);
     };
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
     resize?.observe(list);
+    // A late font or picture changes a row's height and nothing in the document. A task's rows stand in a wrapper that
+    // has no box of its own.
+    const holders = new Set<Node>([list]);
+    const watch = (row: Node) => {
+      if (!(row instanceof Element)) return;
+      if (getComputedStyle(row).display !== 'contents') return resize?.observe(row);
+      holders.add(row);
+      row.childNodes.forEach(watch);
+    };
+    list.childNodes.forEach(watch);
     // Reviews and other asynchronous children render inside the log without resizing its fixed scroll box.
-    const mutations = new MutationObserver(keepLatest);
+    const mutations = new MutationObserver((records) => {
+      for (const { target, addedNodes } of records) if (holders.has(target)) addedNodes.forEach(watch);
+      keepLatest();
+    });
     mutations.observe(list, { childList: true, subtree: true, characterData: true });
     list.addEventListener('load', keepLatest, true);
+    const onInput = (event: Event) => {
+      // A press on the list itself is its scrollbar; one on a card inside scrolls nothing.
+      if (event.type !== 'pointerdown' || event.target === list) input.current = performance.now();
+    };
+    const inputs = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
+    for (const type of inputs) list.addEventListener(type, onInput, { passive: true });
     return () => {
+      for (const type of inputs) list.removeEventListener(type, onInput);
       resize?.disconnect();
       mutations.disconnect();
       list.removeEventListener('load', keepLatest, true);
@@ -140,13 +187,19 @@ export function Conversation({
         role="log"
         aria-live="polite"
         aria-relevant="additions text"
+        // At the latest message this component moves the list. The browser's own scroll anchoring would move it up when
+        // a line above shrinks, which noticeReader takes for the reader.
+        style={away ? undefined : { overflowAnchor: 'none' }}
         onScroll={(event) => {
           const list = event.currentTarget;
           // A late event for our own scroll can arrive after a phone turned and the view shrank. The reader has not
           // moved then, however far away the latest message now is (#3637).
-          const atLatest = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
-          if (atLatest || list.scrollTop !== top.current) pinned.current = atLatest;
-          top.current = list.scrollTop;
+          const left = list.scrollHeight - list.scrollTop - list.clientHeight;
+          // On its way up, a jump to an older message starts within this distance too.
+          if (left <= 1 || (left <= 32 && list.scrollTop >= top.current)) pinned.current = true;
+          else noticeReader(list);
+          if (pinned.current && left > 32) list.scrollTop = list.scrollHeight;
+          leftAt(list);
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}

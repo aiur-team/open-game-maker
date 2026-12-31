@@ -1,5 +1,4 @@
 import { currentBuild } from '../../app/app-version';
-import { gameRootMode } from '../../app/screen';
 import type { Pointed } from '../executor-thread/thread';
 import { cropAround } from './point-capture';
 
@@ -139,20 +138,6 @@ export async function boundedCapture(
   }
 }
 
-function pointRoute({ pathname, search }: Location): string {
-  if (gameRootMode(pathname, search) !== 'edit') return clean(pathname, 300);
-  const source = new URLSearchParams(search);
-  const params = new URLSearchParams({ mode: 'edit' });
-  for (const key of ['v', 'scene', 'build']) {
-    const value = source.get(key);
-    if (!value) continue;
-    params.set(key, value);
-    if (pathname.length + 1 + params.toString().length > 300) params.delete(key);
-  }
-  const query = `?${params}`;
-  return `${clean(pathname, 300 - query.length)}${query}`;
-}
-
 export async function describePoint(
   element: Element,
   component: string,
@@ -161,7 +146,7 @@ export async function describePoint(
 ): Promise<Pointed> {
   const label = pointLabel(element);
   const url = location.href;
-  const route = pointRoute(location);
+  const route = clean(location.pathname, 300);
   const dimensions = viewport();
   const crop = await boundedCapture((signal) => cropAround(element, skip, signal), cancellation);
   return {

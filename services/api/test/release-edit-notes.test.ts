@@ -101,7 +101,27 @@ it('lists a kept edit by its name in the editor, and neither an undone edit nor 
   set('world.gravity', 4);
   undo('world.gravity');
 
-  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor'] });
+  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor: 1 → 3'] });
+});
+
+it('says on and off, and the names of choices, but only names a value without a short form', async () => {
+  const { source, set, release } = await editor();
+  const control = (id: string, widget: object, initial: unknown) =>
+    ({ id, label: id, scope: 'global', path: `/globals/${id}`, widget, default: initial }) as ControlDecl;
+  const options = [
+    { value: 'e', label: 'Easy' },
+    { value: 'h', label: 'Hard' },
+  ];
+  const controls = [
+    control('world.fog', { kind: 'toggle' }, false),
+    control('game.level', { kind: 'choice', options }, 'e'),
+    control('bat.ways', { kind: 'path' }, []),
+  ];
+  source.set(ids.game, ids.build, designDoc(), { ...manifest, controls } as GameManifest);
+  set('world.fog', true);
+  set('game.level', 'h');
+  set('bat.ways', [[1, 2]]);
+  expect((await release()).texts).toEqual(['world.fog: off → on', 'game.level: Easy → Hard', 'bat.ways']);
 });
 
 /** Each step sets a value; one without a value is an undo. */
@@ -145,9 +165,9 @@ it('still releases a build whose names can’t be read', async () => {
 it('lists an edit that players already had once it is taken back, and only in that release', async () => {
   const { set, undo, release } = await editor();
   set('editor.floor', 3);
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 1 → 3']);
   undo('editor.floor');
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 3 → 1']);
   expect((await release()).texts).toEqual([]);
 });
 
@@ -174,6 +194,15 @@ it('names the things that were placed, moved and removed', async () => {
   place(thing('e_3', 'cave-stone'));
   place(thing('e_4', 'scenery:t1:pack/tree@v1'));
   expect((await release()).texts).toEqual(['Placed Goblin', 'Placed Boulder']);
+
+  /* A name and the numbers of a thing are the creator's own: no note, and no "Moved" for a thing that stayed. */
+  const marks = { thing: { name: 'Doorstop' }, data: { health: 3 } };
+  save(
+    'Named cave-stone',
+    [{ op: 'invoke', command: 'entity.transform', args: { entityId: 'e_3', ...marks } }],
+    Object.entries(marks).map(([key, value]) => ({ op: 'add', path: ['entities', 'e_3', 'props', key], value })),
+  );
+  expect((await release()).texts).toEqual([]);
 
   const pose = { position: [5, 0, 0] };
   save(

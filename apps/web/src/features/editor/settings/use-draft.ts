@@ -16,9 +16,10 @@ const isComing = ({ saved, error }: Pick<EditorSessionState, 'saved' | 'error'>,
   saved === 'saving' || (saved === 'retrying' && !isInDesign && !error);
 
 /** Brings the running game to a value without saving it. The game may refuse it and play on. */
-function useShow(preview?: Preview) {
+function useShow(preview?: Preview, own?: (value: unknown) => void) {
   const { frame, session } = useEditorShell().editor;
   return (value: unknown) => {
+    if (own) return own(value);
     try {
       const change = preview?.(value);
       if (change) frame?.applyDesign(session.headRev, change.doc, change.patches, () => undefined);
@@ -28,26 +29,24 @@ function useShow(preview?: Preview) {
   };
 }
 
-/**
- * A setting whose value moves through steps, such as a slider under a thumb. The running game shows every step at once.
- * The design saves the one it stops at: when the pointer lets go, when the input loses focus or when nothing has moved
- * for a while. So one drag is one Undo.
- */
-export function useDraft({
-  isSaved,
-  isShown = () => true,
-  save,
-  preview,
-  restMs = REST_MS,
-}: {
+interface DraftOptions {
   /** The design already holds this value. */
   isSaved(value: unknown): boolean;
   /** The running game already has this value. It can differ from the design's, such as after its own menu changed it. */
   isShown?(value: unknown): boolean;
   save(value: unknown): void;
   preview?: Preview;
+  /** Shows a step in the running game in a way of its own, in place of `preview`. */
+  show?(value: unknown): void;
   restMs?: number;
-}) {
+}
+
+/**
+ * A setting whose value moves through steps, such as a slider under a thumb. The running game shows every step at once.
+ * The design saves the one it stops at: when the pointer lets go, when the input loses focus or when nothing has moved
+ * for a while. So one drag is one Undo.
+ */
+export function useDraft({ isSaved, isShown = () => true, save, preview, show: own, restMs = REST_MS }: DraftOptions) {
   const { editor, sessionStore } = useEditorShell();
   const { frame, session } = editor;
   const { doc, headRev, saved, error } = session;
@@ -56,7 +55,7 @@ export function useDraft({
   const [sent, setSent] = useState<Value>();
   const latest = useRef({ step, sent, isSaved, save });
   latest.current = { step, sent, isSaved, save };
-  const show = useShow(preview);
+  const show = useShow(preview, own);
   const held = useRef(false);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 

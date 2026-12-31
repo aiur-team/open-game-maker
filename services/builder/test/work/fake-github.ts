@@ -6,11 +6,14 @@ type Issue = {
   body: string;
   state: 'open' | 'closed';
   state_reason: string | null;
+  closed_at?: string;
   labels: string[];
   updated_at: string;
   comments: string[];
   timeline: Record<string, unknown>[];
   blockers: number;
+  /** What GitHub's close event names as its cause. */
+  closer?: Record<string, unknown>;
 };
 
 type Store = { issues: Map<number, Issue>; clock: number; loseCreateAcks: number; failCreates: number[] };
@@ -27,6 +30,7 @@ const view = (issue: Issue) => ({
   body: issue.body,
   state: issue.state,
   state_reason: issue.state_reason,
+  closed_at: issue.closed_at ?? null,
   labels: issue.labels.map((name) => ({ name })),
   updated_at: issue.updated_at,
   issue_dependencies_summary: { blocked_by: issue.blockers },
@@ -45,7 +49,8 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
     case 'GET /repos/{owner}/{repo}/issues': {
       const label = String(parameters.labels);
       const found = [...store.issues.values()].filter((issue) => issue.labels.includes(label)).reverse();
-      return ok(page === 1 ? found.map(view) : []);
+      const size = Number(parameters.per_page ?? 30);
+      return ok(found.slice((page - 1) * size, page * size).map(view));
     }
     case 'POST /repos/{owner}/{repo}/issues': {
       const failed = store.failCreates.shift();
@@ -79,8 +84,13 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
     }
     case 'PATCH /repos/{owner}/{repo}/issues/{issue_number}': {
       const issue = get(store, parameters);
-      issue.state = parameters.state as 'open' | 'closed';
-      issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+      if (parameters.title !== undefined) issue.title = String(parameters.title);
+      if (parameters.body !== undefined) issue.body = String(parameters.body);
+      if (parameters.state !== undefined) {
+        issue.state = parameters.state as 'open' | 'closed';
+        issue.state_reason = (parameters.state_reason as string | undefined) ?? 'completed';
+        if (issue.state === 'closed') issue.timeline.push({ event: 'closed' });
+      }
       touch(store, issue);
       return ok(view(issue));
     }
@@ -92,6 +102,12 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
 function sideRoutes(store: Store, route: string, parameters: Params) {
   const page = Number(parameters.page ?? 1);
   switch (route) {
+    case 'POST /graphql': {
+      const { closer = null } = get(store, { issue_number: (parameters.variables as Params).issue });
+      const timelineItems = { nodes: [{ createdAt: '2026-12-18T01:00:00Z', closer }] };
+      const repository = { nameWithOwner: 'owner/game', defaultBranchRef: { name: 'main' }, issue: { timelineItems } };
+      return ok({ data: { repository } });
+    }
     case 'POST /repos/{owner}/{repo}/labels':
       return ok({});
     case 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels': {
@@ -139,7 +155,9 @@ export function fakeGitHub() {
     /** What a worker or the launcher does to the issue outside the runner. */
     edit(number: number, change: (issue: Issue) => void) {
       const issue = issues.get(number)!;
+      const before = issue.state;
       change(issue);
+      if (issue.state === 'closed' && before === 'open') issue.timeline.push({ event: 'closed' });
       touch(store, issue);
     },
     /** GitHub creates the next `count` issues but the response never arrives. */

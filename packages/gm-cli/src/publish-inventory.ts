@@ -14,6 +14,8 @@ const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants
 const gameAssetLock = 'assets.lock.json';
 const hostAssetLocks = ['loading-assets.json', 'host-media/assets.lock.json'] as const;
 export const publishAssetManifests = [gameAssetLock, ...hostAssetLocks, LIBRARY_INVENTORY_FILE] as const;
+/** Files of the repository itself that go out with every build. */
+export const publishRepoFiles = ['manifest.json', 'design/design.json', 'achievements.json'] as const;
 
 async function readPublishLock(game: string): Promise<AssetsLock | null> {
   const lockPath = join(game, gameAssetLock);

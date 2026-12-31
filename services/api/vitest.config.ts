@@ -16,7 +16,7 @@ export default defineConfig({
       OGM_APP_ORIGIN: 'https://makeopen.games',
       OGM_SESSION_SECRET: 'session-secret-for-tests-0123456789abcdef',
       OGM_WS_TOKEN_SECRET: 'ws-token-secret-for-tests-0123456789',
-      OGM_ALLOWED_EMAILS: 'kim@example.com,sam@example.com,kevin@example.com',
+      OGM_ALLOWED_EMAILS: 'kim@example.com,sam@example.com,kit@example.com',
       OGM_MAINTAINER_EMAILS: '',
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',

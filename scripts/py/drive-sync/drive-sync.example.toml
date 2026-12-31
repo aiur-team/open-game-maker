@@ -11,7 +11,9 @@ poll_seconds = 45        # 30-60 recommended
 quiet_seconds = 180      # a drop is settled after 3 minutes with no changes
 
 max_file_mb = 4096       # bigger files reject the whole drop (nothing downloaded)
-max_drop_mb = 16384
+max_part_mb = 16384      # a bigger drop is fetched in parts, one per poll
+min_free_mb = 153600     # a drop waits rather than leave a drive with less than this
+# stores = ["/mnt/big/inbox"]   # folders on other drives, used when the inbox's drive has no room
 max_unpacked_mb = 32768  # per archive, from its own listing
 max_archive_members = 200000
 max_compression_ratio = 200
@@ -25,3 +27,8 @@ max_compression_ratio = 200
 # with the title and body appended as two arguments, no shell).
 notify = ["log", "desktop"]
 # notify_command = ["/usr/local/bin/my-push", "--topic", "ogm"]
+
+# Runs once, with one line of text appended, when a drop is refused, fails, waits for space or has no finished
+# intake after stalled_hours. Point it at something a person or the coordinating agent reads.
+# alarm_command = ["/usr/local/bin/tell-coordinator"]
+# stalled_hours = 2

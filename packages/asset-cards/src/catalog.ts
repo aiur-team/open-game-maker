@@ -9,6 +9,7 @@ import { catalogMedia, catalogMediaRefs, type CatalogMedia } from './catalog-med
 import { clipMedia } from './catalog-clip-media.js';
 import { matchesRigQuery } from './catalog-rig-filter.js';
 import { sourceMedia } from './catalog-source-media.js';
+import { catalogAudio, type CatalogAudio } from './catalog-sound.js';
 import { randomUUID } from 'node:crypto';
 import {
   catalogStyle,
@@ -99,14 +100,13 @@ export type CatalogAsset = {
   rigId?: string;
   targetRigId?: string;
   mannequin?: boolean;
-  durationSeconds?: number;
   sourceResources?: { path: string; url: string }[];
   sprite?: {
     sheet: { frame_w: number; frame_h: number; cols: number; rows: number; spacing_px?: number; margin_px?: number };
     animations: { name: string; frames: number[]; fps?: number }[];
   };
   font?: ResolvedCard['font'];
-};
+} & CatalogAudio;
 export type CatalogIndex = {
   assets: CatalogAsset[];
   packs: CatalogPack[];
@@ -440,7 +440,7 @@ export function toCatalogAsset(
     })),
     ...(card.rig?.rig_id ? { rigId: card.rig.rig_id } : {}),
     ...(card.anim?.target_rig_id ? { targetRigId: card.anim.target_rig_id } : {}),
-    ...(card.audio?.duration_s === undefined ? {} : { durationSeconds: card.audio.duration_s }),
+    ...catalogAudio(card.audio),
     ...(card.sprite?.sheet
       ? {
           sprite: {
@@ -522,7 +522,7 @@ export type CatalogQuery = {
   gameFamily?: string;
   gameSets?: string[];
   gamePacks?: string[];
-  /** A game's resolved asset scope (`docs/<slug>/assets.scope.json`, #2382). */
+  /** A game's resolved asset scope (`assets.scope.json` in its folder, #2382). */
   scope?: ResolvedAssetScope;
   /** Alternative discovery scope for tool cards; non-tool assets still use `scope`. */
   toolScope?: ResolvedAssetScope;

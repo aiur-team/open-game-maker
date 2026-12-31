@@ -10,10 +10,15 @@ export function CardPicture({
   image,
   imageMode,
   icon,
-}: Pick<AssetBrowserItem, 'image' | 'imageMode'> & { icon: ComponentProps<typeof EditorIcon>['name'] }) {
+  className = 'im',
+}: Pick<AssetBrowserItem, 'image' | 'imageMode'> & {
+  icon: ComponentProps<typeof EditorIcon>['name'];
+  /** The square it is in: a card's, or `ab-art` at the start of a row. */
+  className?: string;
+}) {
   const [broken, setBroken] = useState<string>();
   return (
-    <span className="im">
+    <span className={className}>
       {image && image !== broken ? (
         <CatalogueTileImage
           key={image}

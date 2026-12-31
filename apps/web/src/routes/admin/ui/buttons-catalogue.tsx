@@ -16,7 +16,8 @@ import {
   LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
-import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY } from './edit-pencil-entry';
+import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY, WAITING_DOT_ENTRY } from './edit-pencil-entry';
+import { GLASS_EDGE_ENTRY } from './glass-edge-entry';
 
 function ScreenshotButtonDemo() {
   const [included, setIncluded] = useState(true);
@@ -111,11 +112,12 @@ export const BUTTONS_COLLECTION: Collection = {
   title: 'Buttons',
   rule: 'Use GlassButton for pills and GlassOrb for circles. Use GlassPlayButton to launch a game. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
   entries: [
+    GLASS_EDGE_ENTRY,
     {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, labelStyle="display" with it for the canvas’s a.btn, edge="cut" with it for the canvas’s .gb edge, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
       importLine: "import { GlassButton } from '../components/glass';",
       exports: ['GlassButton'],
       material: 'glass',
@@ -126,6 +128,9 @@ export const BUTTONS_COLLECTION: Collection = {
             <GlassButton material="catalogue">Skip</GlassButton>
             <GlassButton material="canvas" size="sm">
               Decline
+            </GlassButton>
+            <GlassButton material="canvas" edge="cut" labelStyle="display" tone="info">
+              Send invite
             </GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>
@@ -243,6 +248,7 @@ export const BUTTONS_COLLECTION: Collection = {
     },
     EDIT_PENCIL_ENTRY,
     REQUEST_BUTTON_ENTRY,
+    WAITING_DOT_ENTRY,
     {
       id: 'glass-board-button',
       name: 'GlassBoardButton',
@@ -286,7 +292,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope.',
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices and the picture material, with a detail, for one side of a merge; New Game Look art tiles use LookTile inside a .cat scope.',
       importLine: "import { GlassOption, LookTile } from '../components/glass';",
       exports: ['GlassOption', 'LookTile'],
       material: 'glass',
@@ -302,6 +308,23 @@ export const BUTTONS_COLLECTION: Collection = {
               material="device"
               aria-disabled="true"
               badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+            />
+          </div>
+          <div className="ui-demo-row">
+            <GlassOption
+              label="Gate"
+              detail="Forest"
+              icon={<img src="/proto/art/goblin-play.webp" alt="" />}
+              accent="info"
+              material="picture"
+              selected
+            />
+            <GlassOption
+              label="Clearing"
+              detail="Main"
+              icon={<img src="/proto/art/goblin-fight.webp" alt="" />}
+              accent="info"
+              material="picture"
             />
           </div>
         </div>

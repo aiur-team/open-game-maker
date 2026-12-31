@@ -14,9 +14,9 @@ build with it. A stage that is only judged against the stage before it can never
 
 | # | Stage | What's made | Review (a Command in the deck, media on every option) | Roles |
 |---|---|---|---|---|
-| 1 | **Concepts** | Image, audio and art concepts: looks, characters, music, sound effects, voices (`gm-image-mock`, `gm-audio`, `gm-voiceover`) | Pick or reject per concept: about ten options with images or audio | role:game-design, role:audio |
+| 1 | **Concepts** | Image, audio and art concepts: looks, characters, music, sound effects, voices (`gm-image-mock`, `gm-audio`, `gm-voiceover`) | Pick or reject per concept: images or audio on every option (how many: gm-design-review) | role:game-design, role:audio |
 | 2 | **Dioramas** | Each picked image rebuilt as a diorama from real pack assets in the game's engine and camera; stills beside the concept, plus a feasibility list of what the kit can't match | "Keep this diorama, or change one of these?" (diorama beside concept) | role:3d, role:assets |
-| 3 | **Rendered gameplay clips** | The approved diorama animated into short scripted gameplay videos (a few seconds each: a move, a clear, a chain, a round end) through the real renderer, with the picked audio | Pick per clip (phone-ready MP4) | role:visual |
+| 3 | **Rendered gameplay clips** | The approved diorama animated into short scripted gameplay videos (a few seconds each: a move, a clear, a chain, a round end) through the real renderer, with the picked audio | Pick per clip (phone-ready MP4) | role:concept |
 | 4 | **Video to real gameplay** | The approved clips implemented as playable slices that look and sound like the clips; the video-to-game study and compare scripts make the side-by-side | Play-then-vote cards beside the approved clip (`gm decide --playable`) | role:gameplay, role:qa |
 | 5 | **Gameplay iterations** | Tuned snippets (feel, speed, difficulty, modes) as playable variants | Play-then-vote per variant, one feature at a time | role:gameplay, role:qa |
 
@@ -50,6 +50,11 @@ What each `phase:prototype` round delivers is in `gm-design-prototype`; each bui
 - **The approved output is the next stage's acceptance target.** A diorama is judged against its concept, a clip against
   its diorama, and stage 4 and 5 screens against the stage 3 clip and the stage 2 diorama, never against the stage 1
   concept.
+- **A prototype answers one question.** Write three lines before building it: the question; *keep it if* (a new player does the
+  main action without being told within about 30 s, and does it again); *drop it if* (it is only good after an
+  explanation, or needs systems the scope does not have). Judge by those lines, not by the work that went in.
+- **A slice promises one verb and one consequence**: what the player does, and what the game does because of it. Finish both
+  before adding a second pair.
 - **The flow diagram places every screen.** Each screen node in the session loop gets its feature ladder; a stage covers
   the screens on it, and each feature ticket names its node (`flow: round_end`).
 - **Silence is a provisional default, never approval.** Commands get a provisional default after about five minutes, so
@@ -115,8 +120,8 @@ What each `phase:prototype` round delivers is in `gm-design-prototype`; each bui
 
 ## Tickets
 
-- File **one ticket per feature**, with `game:<slug>` and every applicable `role:*` from the table. Start it at
-  `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
+- File **one ticket per feature**, with `game:<slug>`, its `area:<name>` and the `role:*` hints of the table. Start
+  it at `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
   polish / high. Rejection stays on the current rung. Never file Review, Continue or Verify follow-ups.
 - Plan the evidence for all five activities in `games/<name>/design/ladder.md`; use the same ticket in every row for
   a feature. Research later activities when their inputs exist. Skeleton work provides scenarios and evidence folders.
@@ -141,3 +146,8 @@ gap goes back to the creator as a question; it never ships as "close enough".
 
 Record superseding decisions and rejected options. Rework the affected feature on its existing ticket and carry the
 new target forward; do not file revision or continuation tickets. Preserve merged work until its replacement lands.
+
+Sources of the two rules on questions and slices: ideas from `prototype-fast` in
+gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0, Copyright 2026 Abhishek Barali; licence in
+`vendor/gamedev/`) and `vertical-slice` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+[licence](../../gm-core/references/licenses/gamedev-craft.txt)).

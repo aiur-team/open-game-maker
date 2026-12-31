@@ -97,6 +97,8 @@ export const RoomGrantSchema = z
     /* A paired device's grant also names the only build it may join, and the device so it can be revoked (#2690). */
     buildId: id.optional(),
     deviceId: id.optional(),
+    /* An agent's grant names the agent, so that ending it also ends its connections (#4691). */
+    agentId: id.optional(),
   })
   .refine((grant) => grant.deviceId === undefined || grant.buildId !== undefined, {
     message: 'a device grant names its build',

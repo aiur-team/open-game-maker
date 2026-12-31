@@ -13,7 +13,22 @@ import {
 } from '@ogm/asset-cards';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { requireAssetsRoot } from '../../context.js';
+
+/** The cards of some ids, with the previews and the sprites that the library itself holds. */
+async function libraryCards(root: string, ids: string[]): Promise<{ root: string; cards: ResolvedCard[] }> {
+  const index = await loadIndex(root);
+  const found = ids.map((id) => cardById(root, index, id) ?? { id, missing: true as const });
+  const missing = found.filter((card) => 'missing' in card).map((card) => card.id);
+  if (missing.length > 0)
+    throw new UsageError(`unknown card id ${missing.join(', ')}`, 'gm assets search <words> to find ids');
+  const cards = await Promise.all(
+    (found as ResolvedCard[]).map(async (card) => {
+      if (!isAtlasSpriteId(card.id)) return card;
+      return (await materializeAtlasSprite(root, card))?.card ?? card;
+    }),
+  );
+  return { root, cards };
+}
 
 export const command: GmCommand = {
   name: 'assets sheet',
@@ -36,18 +51,9 @@ export const command: GmCommand = {
     if (args.length > max) throw new UsageError(`at most ${max} ids per sheet`, `gm assets sheet <up to ${max} ids>`);
     if (flags.type !== undefined && !collections)
       throw new UsageError('--type needs --collections', 'gm assets sheet <id...> --collections --type <word>');
-    const root = requireAssetsRoot(ctx);
-    const index = await loadIndex(root);
-    const found = args.map((id) => cardById(root, index, id) ?? { id, missing: true as const });
-    const missing = found.filter((card) => 'missing' in card).map((card) => card.id);
-    if (missing.length > 0)
-      throw new UsageError(`unknown card id ${missing.join(', ')}`, 'gm assets search <words> to find ids');
-    const cards = await Promise.all(
-      (found as ResolvedCard[]).map(async (card) => {
-        if (!isAtlasSpriteId(card.id)) return card;
-        return (await materializeAtlasSprite(root, card))?.card ?? card;
-      }),
-    );
+    const { root, cards } = ctx.assetsRoot
+      ? await libraryCards(ctx.assetsRoot, args)
+      : await (await import('../../library-app/catalogue.js')).previewCards(ctx, args);
     const out = resolve(ctx.cwd, flags.out as string);
     if (collections) {
       const type = flags.type as string | undefined;

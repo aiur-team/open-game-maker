@@ -151,6 +151,7 @@ export {
   taxonomyThumbnailNodeKey,
   type TaxonomyThumbnail,
   type TaxonomyThumbnailManifest,
+  writeThumbnailFile,
 } from './taxonomy-thumbnail-store.js';
 
 export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
@@ -192,6 +193,7 @@ export {
   MAX_LIBRARY_INVENTORY_BYTES,
   createLibraryInventory,
   parseLibraryInventory,
+  uncoveredPacks,
   verifyLibraryInventory,
   isInventoryHostVerification,
   inventoryMatches,

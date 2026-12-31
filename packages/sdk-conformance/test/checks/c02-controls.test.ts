@@ -51,6 +51,22 @@ describe('C2 controls-round-trip', () => {
     });
   });
 
+  it('sets a colour the game has no place for in its own design', async () => {
+    const looks: ControlDecl = {
+      id: 'look.things',
+      label: 'Colours',
+      scope: 'global',
+      path: '/globals/look.things',
+      widget: { kind: 'looks', kinds: [{ id: 'scout', label: 'Scout', group: 'enemy' }] },
+      default: {},
+    };
+    /* The colour and none: a check that only sets none would pass a game that cannot be recoloured. */
+    expect(await c02Controls.run(fakeContext({ controls: [looks] }))).toMatchObject({
+      status: 'pass',
+      detail: '2 control values applied and reverted byte-equal',
+    });
+  });
+
   it('is unchecked, not passed, when there are no controls', async () => {
     expect((await c02Controls.run(fakeContext({ controls: [] }))).status).toBe('unchecked');
   });

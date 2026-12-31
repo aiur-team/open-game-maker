@@ -59,4 +59,12 @@ describe('gm-combat skill', () => {
     const row = encounters.match(/\| Ordinary melee \| (\d+)-(\d+) f/);
     expect(Number(row?.[1])).toBeGreaterThanOrEqual(28);
   });
+
+  it('states the wind-up floor once: the skill links to encounters and the card starts at the same frame', () => {
+    const encounters = readFileSync(join(ROOT, 'references/encounters.md'), 'utf8');
+    const floor = encounters.match(/\| Ordinary melee \| (\d+)-/)?.[1];
+    const card = readFileSync(join(ROOT, 'references/cards/attack-phases.md'), 'utf8');
+    expect(card).toContain(`enemy wind-up: ${floor} and up`);
+    expect(readFileSync(SKILL, 'utf8')).not.toMatch(/\d+ frames \(\d+ ms\)/);
+  });
 });

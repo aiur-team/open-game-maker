@@ -1,9 +1,10 @@
+import { useContext, useState, type CSSProperties } from 'react';
 import { DisplayImage } from './DisplayImage';
-import type { CSSProperties } from 'react';
 import { Icon } from '../../components/Icon';
 import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover, hasCoverTitle } from './Cover';
+import { GameCoverFailed } from './GameCell';
 import { tiltHandlers } from './tilt';
 import { useResumeCreation } from './useResumeCreation';
 import './game-imported-pill.css';
@@ -25,7 +26,15 @@ type TileProps = {
   onFocus(): void;
 };
 
-export function TileLogo({ game, eager }: { game: GameSummary; eager?: boolean | 'low' }) {
+export function TileLogo({
+  game,
+  eager,
+  onError,
+}: {
+  game: GameSummary;
+  eager?: boolean | 'low';
+  onError?: () => void;
+}) {
   if (game.logoInArt || !game.logoUrl) return null;
   return (
     <DisplayImage
@@ -35,6 +44,7 @@ export function TileLogo({ game, eager }: { game: GameSummary; eager?: boolean |
       sizes="(max-width: 600px) 80vw, 560px"
       priority={eager}
       keepShown
+      onError={onError}
     />
   );
 }
@@ -51,7 +61,24 @@ export function Tile({
   owned,
 }: TileProps) {
   const { resuming, resume } = useResumeCreation(listed.id);
-  const game: GameSummary = resuming ? { ...listed, creationStatus: 'creating' } : listed;
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
+  const sharedCoverFailed = useContext(GameCoverFailed);
+  const baseGame: GameSummary = resuming ? { ...listed, creationStatus: 'creating' } : listed;
+  const logoFailed = Boolean(baseGame.logoUrl && failedLogo === baseGame.logoUrl);
+  const coverFailed = sharedCoverFailed || Boolean(baseGame.coverUrl && failedCover === baseGame.coverUrl);
+  const game: GameSummary =
+    logoFailed || coverFailed
+      ? {
+          ...baseGame,
+          ...(logoFailed ? { logoUrl: undefined, logoImage: undefined } : {}),
+          ...(coverFailed
+            ? { coverUrl: undefined, coverImage: undefined, slotImages: undefined, logoInArt: false }
+            : {}),
+        }
+      : baseGame;
+  const onLogoError = () => setFailedLogo(baseGame.logoUrl ?? null);
+  const onCoverError = () => setFailedCover(baseGame.coverUrl ?? null);
   const resumable = Boolean(owned) && game.creationStatus === 'failed';
   const tap = () => {
     onClick();
@@ -87,7 +114,7 @@ export function Tile({
         <span className="game-cover" data-coming-soon={comingSoon || undefined}>
           {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
           {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
-          {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
+          {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} onError={onCoverError} />}
           {unavailable && (
             <span className="game-building-chip">
               {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
@@ -98,7 +125,7 @@ export function Tile({
           ) : (
             game.showcase.badge && <span className="game-new-badge">{game.showcase.badge}</span>
           )}
-          <TileLogo game={game} eager={eager} />
+          <TileLogo game={game} eager={eager} onError={onLogoError} />
           <span className="game-tile-meta">
             {hasCoverTitle(game) && (
               <strong style={{ fontFamily: `'${game.showcase.font}', var(--display)`, color: game.showcase.color }}>
@@ -149,7 +176,7 @@ export function Tile({
       <span className="game-cover" data-coming-soon={comingSoon || undefined}>
         {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
         {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
-        {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
+        {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} onError={onCoverError} />}
         {unavailable && (
           <span className="game-building-chip">
             {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
@@ -160,9 +187,9 @@ export function Tile({
         ) : (
           <span className="game-new-badge">{typeof rating === 'number' ? `★ ${rating}` : 'New'}</span>
         )}
-        <TileLogo game={game} eager={eager} />
+        <TileLogo game={game} eager={eager} onError={onLogoError} />
         <span className="game-tile-meta">
-          {hasCoverTitle(game) && game.coverUrl && <strong>{game.title}</strong>}
+          {hasCoverTitle(game) && (game.coverUrl || (sharedCover && logoFailed)) && <strong>{game.title}</strong>}
           {tags.length > 0 && (
             <span className="game-tag-icons" aria-label={tags.join(', ')}>
               {tags.map((tag) => (

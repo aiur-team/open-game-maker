@@ -11,6 +11,7 @@ test-py:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/drive-sync/test_drive_sync.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_audit.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_check_glb.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_kaykit_clip_words.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_render_spec.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_set_critic.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_pack_watch.py
@@ -32,11 +33,11 @@ test-py:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_guard_walk.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_trim_bvh.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_blade.py
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_route_media_broker.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_recipe.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-sprite-forge/tests/test_pixel_scale.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-vfx/tests/test_efkgen.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_mock_broker.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_reference_count.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_image_cost.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_bakeoff_spend.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_provenance.py

@@ -3,6 +3,7 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { sourceError } from './incomplete-log.js';
+import { createOpenPullsReader } from './open-pulls.js';
 import { createTicketLookup } from './lookup.js';
 import {
   createTrackerReader,
@@ -213,5 +214,6 @@ export function startTracker(deps: AppDeps, token: string | undefined): () => vo
   const closed = createClosedTickets(deps, token);
   deps.registry.trackerTickets = createTrackerReader(token, closed.read);
   deps.registry.trackerTicket = createTicketLookup(token);
+  deps.registry.openPulls = createOpenPullsReader(token);
   return closed.start();
 }

@@ -20,8 +20,9 @@ export type Tier = z.infer<typeof tierSchema>;
  * 7: lock and manifest entries may carry Game Maker provenance.
  * 8: manifest model entries may list coarser `lod` files per tier.
  * 9: lock entries may carry an asset-provenance record (`provenance`).
+ * 10: manifest assets built from a stand-in say so (`standIn`).
  */
-export const ASSETS_SCHEMA_MINOR = 9;
+export const ASSETS_SCHEMA_MINOR = 10;
 const minorSchema = z.number().int().min(0).optional();
 
 export const loadPhaseSchema = z.enum(['boot', 'ready', 'stream']);
@@ -180,6 +181,8 @@ const assetEntrySchema = z.looseObject({
   lod: z.partialRecord(tierSchema, z.array(z.string().min(1))).optional(),
   source: z.looseObject({ pack: z.string(), version: z.string(), path: z.string() }).optional(),
   meta: assetMetadataSchema.optional(),
+  /** Built from a stand-in, on a machine that may not have the original (#4694). Such a build cannot be published. */
+  standIn: z.literal(true).optional(),
   license: z.looseObject({
     id: z.string().min(1),
     attribution: z.string().optional(),
@@ -384,3 +387,12 @@ export const assetsSchemas = {
   'assets-lock.v1': assetsLockSchema,
   'cache-plan.v1': cachePlanSchema,
 } satisfies Record<'assets.v1' | 'assets-lock.v1' | 'cache-plan.v1', z.ZodType>;
+
+/**
+ * The kinds New Game lists in each of its steps. The catalogue's index saves the counts of these lists; after a change here,
+ * a list reads every asset until the index is built again.
+ */
+export const NEW_GAME_KINDS = {
+  visual: ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit', 'tool'],
+  sound: ['music', 'sfx'],
+} as const;

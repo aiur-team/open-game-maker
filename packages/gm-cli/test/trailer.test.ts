@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -132,11 +133,41 @@ it('checks the game media against the trailer standard and fails on a second cut
       `trailer-landscape.mp4 is missing from ${join(root, 'public', 'media')}`,
     ],
   });
+  mkdirSync(join(root, 'generated', 'public'), { recursive: true });
+  const staged = await gm(['trailer', 'demo', '--check', '--json'], { cwd: root });
+  expect(JSON.parse(staged.out[0]!)).toEqual({
+    ok: false,
+    failures: [`trailer-landscape.mp4 is missing from ${join(root, 'generated', 'public', 'media')}`],
+  });
   const capture = await gm(['trailer', 'demo', '--check', '--out', 'media'], { cwd: root });
   expect(capture.code).toBe(2);
   const portrait = await gm(['trailer', 'demo', '--check', '--portrait'], { cwd: root });
   expect(portrait.code).toBe(2);
   expect(portrait.err.join('\n')).toContain('--check does not capture');
+});
+
+it('finds the song of a trailer by its sha256 in the game, never in review', async () => {
+  const { songFinder } = await import('../src/trailer-songs.js');
+  const root = tempDir('gm-trailer-song-');
+  const sha256Of = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+  for (const [dir, name] of [
+    ['public/a', 'theme.mp3'],
+    ['review/1', 'joined.wav'],
+  ] as const) {
+    mkdirSync(join(root, dir), { recursive: true });
+    writeFileSync(join(root, dir, name), name);
+  }
+  const joined = join(root, 'review/1/joined.wav');
+  const ctx = { assetsRoot: null, blobRoot: null } as Parameters<typeof songFinder>[0];
+  const find = await songFinder(ctx, root, join(root, 'none.json'), undefined, sha256Of);
+  expect(find(sha256Of(join(root, 'public/a/theme.mp3')))).toBe(join(root, 'public/a/theme.mp3'));
+  expect(find(sha256Of(joined))).toBeUndefined();
+  const named = await songFinder(ctx, root, join(root, 'none.json'), joined, sha256Of);
+  expect(named(sha256Of(joined))).toBeUndefined();
+  const library = join(tempDir('gm-trailer-library-'), 'song.wav');
+  writeFileSync(library, 'song');
+  const outside = await songFinder(ctx, root, join(root, 'none.json'), library, sha256Of);
+  expect(outside(sha256Of(library))).toBe(library);
 });
 
 it('refuses a manifest whose menu markers are malformed', async () => {

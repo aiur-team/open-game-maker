@@ -14,6 +14,7 @@ type InviteAttempt = {
   buildId: string;
   maxPlayers: number;
   minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   authorityMode?: AuthorityMode;
   initialPhase: 'editing' | 'playing';
   roomId?: string;
@@ -29,6 +30,7 @@ function requestRoom({
   buildId,
   maxPlayers,
   minPlayers,
+  pauseOnDisconnect,
   authorityMode,
   initialPhase,
 }: InviteAttempt) {
@@ -39,6 +41,7 @@ function requestRoom({
     minPlayers,
     protocol: PROTOCOL_VERSION,
     initialPhase,
+    ...(pauseOnDisconnect === undefined ? {} : { pauseOnDisconnect }),
     ...(authorityMode ? { mode: authorityMode } : {}),
   });
 }
@@ -53,7 +56,7 @@ export async function prepareRoomInvite(options: InviteAttempt): Promise<RoomInv
   const id = created?.roomId ?? roomId!;
   const invitation =
     (created && existing?.invitation) ||
-    (await api<RoomInvite>(`/rooms/${encodeURIComponent(id)}/invites`, { method: 'POST', json: {} }));
+    (await api<RoomInvite>(`/rooms/${encodeURIComponent(id)}/invites?link=short`, { method: 'POST', json: {} }));
   if (!isCurrent()) return undefined;
   if (created && pending.current?.room === created) pending.current.invitation = invitation;
   if (created && (await onRoomCreated?.(created, isCurrent)) === false) return undefined;

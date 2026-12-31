@@ -1,9 +1,10 @@
 import { useQueries } from '@tanstack/react-query';
 import type { TaskItem } from '@ogm/contracts/browser';
-import { api } from '../../lib/api/client';
+import { unread } from '../../routes/admin/last-answer';
 import type { Preview } from '../../routes/review/PreviewReviews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { WorkerReview } from './useWorkerReviews';
+import { readList } from '../../lib/api/read-list';
 
 // History supplies media only for a still-live Task; it never creates Tasks on its own.
 export function useTaskReviewHistory(
@@ -46,7 +47,7 @@ export function useTaskReviewHistory(
     queries: scopes.map(({ gameId, ticket }) => ({
       queryKey: ['task-review-history', gameId, ticket, creatorId],
       queryFn: () =>
-        api<{ rounds: Round[] }>(
+        readList<{ rounds: Round[] }>(
           `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&historyTicket=${encodeURIComponent(ticket)}`,
         ),
       refetchInterval: 30_000,
@@ -67,7 +68,7 @@ export function useTaskReviewHistory(
     queries: builds.map(({ gameId, ticket, commandId, round }) => ({
       queryKey: ['task-review-preview', gameId, ticket, round.buildId, commandId, creatorId],
       queryFn: () =>
-        api<{ preview: Preview }>(
+        readList<{ preview: Preview }>(
           `/games/${encodeURIComponent(gameId)}/previews/${encodeURIComponent(ticket)}/${encodeURIComponent(round.buildId!)}/task?commandId=${encodeURIComponent(commandId)}`,
         ),
       refetchInterval: 30_000,
@@ -87,6 +88,6 @@ export function useTaskReviewHistory(
   return {
     reviews,
     loading: history.some((query) => query.isLoading) || previews.some((query) => query.isLoading),
-    error: history.some((query) => query.isError) || previews.some((query) => query.isError),
+    error: history.some(unread) || previews.some(unread),
   };
 }

@@ -5,7 +5,7 @@ import { CommandError, type GmContext } from './command.js';
 import { api } from './commands/context/index.js';
 import { answeredOverlap, sameText, type AnsweredEntry } from './decision-inventory.js';
 import { DECISIONS_FILE, readDecisions } from './ledger/decisions.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { gameMetadataDir, workspaceRoot } from './outbox.js';
 import { answeredDecisions, type Comment } from './related-work.js';
 import { ticketFor } from './ticket.js';
 
@@ -13,8 +13,9 @@ type Ask = { id?: string; topic: string; question: string };
 
 /** An in-app answer (#2152): a Command this game put in its ledger and the app answered into `.gm/inbox/commands/`. */
 function inAppAnswers(cwd: string, question: string): AnsweredEntry[] {
-  const inbox = join(workspaceRoot(cwd), '.gm', 'inbox', 'commands');
-  return readDecisions(gameDir(cwd)).decisions.flatMap((entry) => {
+  const root = workspaceRoot(cwd);
+  const inbox = join(root, '.gm', 'inbox', 'commands');
+  return readDecisions(gameMetadataDir(cwd, root)).decisions.flatMap((entry) => {
     if (!sameText(entry.question, question)) return [];
     const file = join(inbox, `${entry.command}.json`);
     let value: { status?: unknown; option_id?: unknown; at?: unknown };

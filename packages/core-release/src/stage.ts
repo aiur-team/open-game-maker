@@ -1,7 +1,8 @@
-import { cp, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
-import { basename, isAbsolute, join } from 'node:path';
+import { cp, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import type { Manifest, WorkspacePackage } from './graph.js';
+import { deterministicTarball } from './deterministic-tar.js';
 import { ReleaseError } from './graph.js';
 import type { RegistryProfile } from './profile.js';
 import type { RunCommand } from './run.js';
@@ -175,9 +176,25 @@ export async function stagePackage(args: {
   return { source: pkg, name, version, dir, files, manifest };
 }
 
+/**
+ * Inside a workspace `pnpm pack` adds the workspace root's LICENSE to a package without one, so the
+ * archive would depend on where it was staged.
+ */
+async function refuseInsideWorkspace(dir: string): Promise<void> {
+  for (let at = await realpath(dir); ; at = dirname(at)) {
+    if (await exists(join(at, 'pnpm-workspace.yaml'))) {
+      throw new ReleaseError(
+        `${dir} is inside the pnpm workspace ${at}, which changes the packed files; stage outside it (check TMPDIR)`,
+      );
+    }
+    if (at === dirname(at)) return;
+  }
+}
+
 /** Packs a staged directory and returns the tarball's absolute path. */
 export async function packTarball(args: { dir: string; outDir: string; run: RunCommand }): Promise<string> {
   const { dir, outDir, run } = args;
+  await refuseInsideWorkspace(dir);
   await mkdir(outDir, { recursive: true });
   const result = await run('pnpm', ['pack', '--pack-destination', outDir], { cwd: dir, env: {} });
   if (result.code !== 0) {
@@ -188,10 +205,16 @@ export async function packTarball(args: { dir: string; outDir: string; run: RunC
     .map((token) => token.trim())
     .filter((token) => token.endsWith('.tgz'))
     .pop();
-  if (printed !== undefined && printed !== '') return isAbsolute(printed) ? printed : join(outDir, basename(printed));
-
-  const tarballs = (await readdir(outDir)).filter((entry) => entry.endsWith('.tgz'));
-  if (tarballs.length === 0) throw new ReleaseError(`pnpm pack printed no tarball for ${dir}`);
-  tarballs.sort();
-  return join(outDir, tarballs[tarballs.length - 1] as string);
+  let tarball: string;
+  if (printed !== undefined && printed !== '')
+    tarball = isAbsolute(printed) ? printed : join(outDir, basename(printed));
+  else {
+    const tarballs = (await readdir(outDir)).filter((entry) => entry.endsWith('.tgz'));
+    if (tarballs.length === 0) throw new ReleaseError(`pnpm pack printed no tarball for ${dir}`);
+    tarballs.sort();
+    tarball = join(outDir, tarballs[tarballs.length - 1] as string);
+  }
+  // pnpm's entry order follows readdir and its gzip follows Node's zlib; the release check needs equal bytes.
+  await writeFile(tarball, deterministicTarball(await readFile(tarball)));
+  return tarball;
 }

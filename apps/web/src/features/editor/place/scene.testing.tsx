@@ -35,6 +35,8 @@ export const mapCategory: EditorCategory = {
 /** The page as large as `openEditor`'s stage, and a scene with what is `drawn` in it. For beforeEach. */
 export function stubMap(drawn?: Partial<SceneDoc>) {
   localStorage.clear();
+  // Placed things fold a phone's tools, unless the creator wants them open.
+  localStorage.setItem('ogm.editor.nav.game', '{"portrait":{"tools":false}}');
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal(
     'ResizeObserver',

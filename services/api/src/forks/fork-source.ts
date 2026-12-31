@@ -3,18 +3,34 @@ import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { isImportedGame } from '../external-games/imported.js';
 import { mayHoldGrantedFiles } from '../games/file-grants.js';
+import type { GameRow } from '../games/games.js';
 import type { RightsReason } from '../releases/rights.js';
 
 export class ForkError extends Error {
   constructor(
     readonly code: string,
     readonly status: 403 | 404 | 409 | 422 | 502,
-    readonly payload?: { verdict: BoundaryVerdict } | { rights: RightsReason[] },
+    readonly payload?:
+      | { verdict: BoundaryVerdict }
+      | { rights: RightsReason[] }
+      | { error: string; terms: string }
+      | { error: string; clashes: string[] },
   ) {
     super(code);
     this.name = 'ForkError';
   }
+}
+
+/**
+ * A game made by someone else is copied only under recorded terms that allow it (#4714). The commit service also looks
+ * at the files, for an import that this registry does not know as one.
+ */
+export function requireCopyTerms(deps: AppDeps, game: GameRow): void {
+  if (game.copyTerms?.copies === 'forbidden')
+    throw new ForkError('terms_forbid_copy', 403, { error: 'terms_forbid_copy', terms: game.copyTerms.reason });
+  if (game.copyTerms === null && isImportedGame(deps.db, game)) throw new ForkError('terms_not_recorded', 409);
 }
 
 /** The release a fork copies. */

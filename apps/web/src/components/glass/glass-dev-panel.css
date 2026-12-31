@@ -117,6 +117,16 @@
   content: '';
   translate: 0 -50%;
 }
+.ogm-dev-control-label > small {
+  display: block;
+  color: var(--ogm-role-working);
+  font: 700 calc(11px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-body);
+}
+/* The saved value stands in for the changed one. */
+.ogm-dev-control[data-compared='true'] {
+  --ogm-role-create: var(--ogm-role-working);
+  --ogm-component-disabled-opacity: 1;
+}
 .ogm-dev-control > :is(.ogm-glass-slider, .ogm-slider-field, .ogm-glass-segmented) {
   flex: 1;
   min-width: 0;

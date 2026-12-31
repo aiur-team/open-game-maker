@@ -5,11 +5,13 @@ import { createPaintedScenery } from '@gm/sdk/phaser';
 import { sceneryFromDesign } from '@gm/sdk/scenery';
 import Phaser from 'phaser';
 
+import { WALKER_SIZE } from '../arena.js';
 import { cameraView, game, getGameContext, type TemplateContext } from '../game.js';
 import { GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH } from '../state.js';
 
 export class Level extends Phaser.Scene {
   private readonly playerViews = new Map<number, Phaser.GameObjects.Rectangle>();
+  private readonly walkerViews = new Map<string, Phaser.GameObjects.Rectangle>();
   private cameraRig: CameraRig | undefined;
   private cameraRigs: RigSet | undefined;
   private freeCamera: PhaserEditorCamera | undefined;
@@ -22,6 +24,7 @@ export class Level extends Phaser.Scene {
   create(): void {
     const context = getGameContext();
     this.playerViews.clear();
+    this.walkerViews.clear();
     const levelWidth = context.design.globals['level.width'];
     this.data.set('level.bounds', { x: 0, y: 0, width: levelWidth, height: 480 });
 
@@ -115,6 +118,7 @@ export class Level extends Phaser.Scene {
   }
 
   private syncViews(context: TemplateContext): void {
+    this.syncWalkers(context);
     for (const [playerIndex, player] of context.state.players) {
       let view = this.playerViews.get(playerIndex);
       if (!view) {
@@ -129,6 +133,22 @@ export class Level extends Phaser.Scene {
       if (context.state.players.has(playerIndex)) continue;
       view.destroy();
       this.playerViews.delete(playerIndex);
+    }
+  }
+
+  private syncWalkers({ arena }: TemplateContext): void {
+    for (const { id, x, y } of arena.walkers) {
+      let view = this.walkerViews.get(id);
+      if (!view) {
+        view = this.add.rectangle(x, y, WALKER_SIZE, WALKER_SIZE, 0xe0675a).setOrigin(0.5, 1);
+        this.walkerViews.set(id, view);
+      }
+      view.setPosition(x, y);
+    }
+    for (const [id, view] of this.walkerViews) {
+      if (arena.walkers.some((walker) => walker.id === id)) continue;
+      view.destroy();
+      this.walkerViews.delete(id);
     }
   }
 }

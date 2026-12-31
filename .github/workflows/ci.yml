@@ -25,11 +25,18 @@ concurrency:
 
 env:
   GM_VERIFY_SOFTWARE_GL: '1'
+  # A fetch that stops receiving data ends after 30 seconds, and checkout tries again. Without this a silent
+  # connection held a job until its time limit (run 52190997917). A healthy full fetch takes under 20 seconds.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+  # A silent connection can outlast that limit and held a job for 45 minutes (run 52293469035) and the merge queue for as
+  # long (run 52356928674). So each job that a merge waits for ends a stalled checkout after a few minutes and asks once more.
 
 jobs:
   changes:
     name: detect changes
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -40,7 +47,15 @@ jobs:
       handheld: ${{ steps.detect.outputs.handheld }}
       game_typecheck: ${{ steps.detect.outputs.game_typecheck }}
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Detect changes
@@ -125,6 +140,7 @@ jobs:
     timeout-minutes: 11
     outputs:
       app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
+      design_touches: ${{ steps.app_parity_scope.outputs.touches }}
     steps:
       - name: Pull request?
         if: github.event_name != 'pull_request'
@@ -133,6 +149,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The job tests the merge with today's main. Its first parent is that main; the event's base can be older, and main's
+      # own changes since then would count as the pull request's (#4841).
+      - name: Compare with the main this merge was made from
+        if: github.event_name == 'pull_request'
+        run: echo "PR_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - if: github.event_name == 'pull_request'
         uses: actions/setup-node@v4
         with:
@@ -150,7 +171,6 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           # The current body, not the event payload: a re-run after a body edit then checks the edit (#1761).
@@ -158,59 +178,79 @@ jobs:
           node packages/gm-cli/dist/index.js work pr-check --body "$RUNNER_TEMP/pr-body.md" --base "$PR_BASE" --pr "$PR_NUMBER" --json
       - name: Select changed app screens with a design source
         id: app_parity_scope
-        # A PR body validation failure still allows advisory parity when the CLI is available.
+        # A PR body validation failure still allows the design check when the CLI is available.
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
-        continue-on-error: true
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
-            echo "::warning title=App design parity::Could not select changed app screens"
+            echo "::error title=Design check::Could not select changed app screens"
             exit 1
           fi
           printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+          # A design published but not in the repository fails here too, with no screen to compare.
+          if git diff --name-only "$PR_BASE...HEAD" | grep -qE '^(prototypes|docs/design)/'; then
+            echo "touches=true" >> "$GITHUB_OUTPUT"
+          fi
 
   app_parity:
-    name: App design parity (advisory)
+    # Compares every screen the pull request touches with its approved design, and blocks one that left it (#3945).
+    # Skipped when no screen in apps/web/design-parity/screens.json and no design is touched. Takes about 4 minutes.
+    name: Design check
     needs: pr_body
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]' }}
-    # Advisory per #2154. Keep this job outside required.needs so even setup failures cannot block a PR.
-    continue-on-error: true
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.pr_body.outputs.design_touches == 'true' || (needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]')) }}
     permissions:
       contents: read
+      issues: read
+      pull-requests: write
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 35
+    timeout-minutes: 15
+    env:
+      SCREENS: ${{ needs.pr_body.outputs.app_parity_screens || '[]' }}
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The job tests the merge with today's main. Its first parent is that main; the event's base can be older, and main's
+      # own changes since then would count as the pull request's (#4841).
+      - name: Compare with the main this merge was made from
+        run: echo "PR_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Enable pnpm
-        run: corepack enable || npm i -g pnpm@10.33.0
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @ogm/gm-cli exec tsc -b
-      - name: Build the app for parity
-        run: node packages/gm-cli/dist/index.js design app-build
-      - name: Install Chromium
-        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
-      - name: Compare changed app screens
-        env:
-          APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
+      - name: Build the app and install Chromium
+        if: ${{ env.SCREENS != '[]' }}
         run: |
-          screens=$(jq -r '.[].screen' <<< "$APP_PARITY_SCREENS")
-          while IFS= read -r screen; do
-            viewport_args=()
-            if sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | arrays | join(",")' apps/web/design-parity/screens.json) && [[ -n "$sizes" ]]; then
-              viewport_args=(--sizes "$sizes")
-            fi
-            if ! node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --out "$RUNNER_TEMP/app-parity/$screen" "${viewport_args[@]}"; then
-              echo "::warning title=App design parity::$screen reported differences or a capture error"
-            fi
-          done <<< "$screens"
-      - name: Upload app parity reports
-        if: ${{ !cancelled() }}
+          corepack enable || npm i -g pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          # Beside the build, which takes longer: one after the other they cost about 35 seconds more.
+          bash .github/scripts/browser-deps.sh packages/gm-verify chromium &
+          browser=$!
+          pnpm --filter @ogm/gm-cli exec tsc -b
+          node packages/gm-cli/dist/index.js design app-build
+          wait "$browser"
+      - name: Compare the touched screens with their designs
+        if: ${{ env.SCREENS != '[]' }}
+        run: |
+          compare() {
+            sizes=$(jq -r --arg screen "$1" '.screens[$screen].viewports | join(",")' apps/web/design-parity/screens.json)
+            node packages/gm-cli/dist/index.js design parity --app --screen "$1" --sizes "$sizes" --out "$RUNNER_TEMP/app-parity/$1" || true
+          }
+          export -f compare
+          # Three at a time: a change to a shared file compares every screen, and the job stays under 5 minutes.
+          jq -r '.[].screen' <<< "$SCREENS" | xargs -P 3 -I {} bash -c 'compare "$1"' _ {}
+      - name: Upload the comparison
+        if: ${{ !cancelled() && env.SCREENS != '[]' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: app-design-parity
@@ -218,6 +258,24 @@ jobs:
             ${{ runner.temp }}/app-parity/*/parity.json
             ${{ runner.temp }}/app-parity/*/parity-*.png
           if-no-files-found: ignore
+      - name: Decide
+        if: ${{ !cancelled() }}
+        run: |
+          # The current body and not the event's, so a re-run sees an edited `Design:` line.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          code=0
+          node scripts/design/gate.mjs --pr "$RUNNER_TEMP/pr.json" --base "$PR_BASE" --reports "$RUNNER_TEMP/app-parity" \
+            --screens "$SCREENS" --out "$RUNNER_TEMP/design.md" || code=$? # no pipe: it would hide a failure
+          if [[ -s "$RUNNER_TEMP/design.md" ]]; then cat "$RUNNER_TEMP/design.md" >> "$GITHUB_STEP_SUMMARY"; else exit 1; fi
+          # A comment is a courtesy: a fork's token can't write one, and the result above stands without it.
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          old=$(gh api "$comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- design-check -->")) | .id][0] // ""') || old=
+          if [[ -n "$old" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$RUNNER_TEMP/design.md" > /dev/null || echo "::warning::Could not update the comment"
+          elif [[ "$code" != 0 ]]; then
+            gh api "$comments" -F body=@"$RUNNER_TEMP/design.md" > /dev/null || echo "::warning::Could not comment"
+          fi
+          exit "$code"
 
   gates:
     # The quick static checks. The heavy jobs wait for these, so a lint or size failure does not hold their runners (#3025).
@@ -226,7 +284,15 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -260,6 +326,7 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
+      - run: node .github/scripts/check-pack-imports.mjs && node --test .github/scripts/check-pack-imports.test.mjs
       # UI library gate (core #2424): no new raw colours, glass recipes or raw controls outside the library.
       - name: UI library gate
         env:
@@ -274,12 +341,18 @@ jobs:
 
   build:
     # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
+    # It runs beside the gates, which takes 3 minutes off every run (#3637). The heavy jobs wait for both.
     name: build
-    needs: gates
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -306,11 +379,19 @@ jobs:
     # Tests for every package except those in workspace_apps and workspace_web (#3637). All three jobs use the restored build,
     # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
     name: workspace
-    needs: build
+    needs: [gates, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -328,7 +409,7 @@ jobs:
       - name: Test the smaller packages
         env:
           VITEST_MAX_WORKERS: '2'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' --filter '!@ogm/game-repo-template' --filter '!@ogm/rooms' -r --if-present run test
       - name: Test gm-cli
         env:
           VITEST_MAX_WORKERS: '4'
@@ -339,11 +420,19 @@ jobs:
 
   workspace_apps:
     name: workspace apps
-    needs: build
+    needs: [gates, build]
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -363,11 +452,19 @@ jobs:
 
   workspace_web:
     name: workspace web
-    needs: build
+    needs: [gates, build]
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -386,7 +483,7 @@ jobs:
 
   browser:
     name: browser tests (${{ matrix.shard }})
-    needs: [changes, build]
+    needs: [changes, gates, build]
     # Only the shards whose suite the change can affect (#3027); none takes no runner at all.
     if: needs.changes.outputs.browser_matrix != '{"include":[]}'
     runs-on: ubuntu-24.04
@@ -397,7 +494,13 @@ jobs:
       # duration-weighted groups, gm-verify, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -470,11 +573,21 @@ jobs:
 
   ops:
     name: ops shell tests
-    needs: build
+    needs: [gates, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -486,8 +599,14 @@ jobs:
       # because this job is short and already has the build (#3637).
       - name: Typecheck
         run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
+      # Two slow suites of the `workspace` job, which ended most runs (#3637). That job has the same kind of runner.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      - name: Test the game repo template and the rooms service
+        env:
+          VITEST_MAX_WORKERS: '2'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter @ogm/game-repo-template --filter @ogm/rooms -r run test
       - name: Install Chromium
-        run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
+        run: bash .github/scripts/browser-deps.sh packages/gm-verify chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
         timeout-minutes: 10
         # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
@@ -518,7 +637,14 @@ jobs:
           cache: true
       - name: Fetch voice-host dependencies
         working-directory: services/voice-host
-        run: mise exec -- mix deps.get
+        # A stalled download gives up (GIT_HTTP_LOW_SPEED_* above) and is asked for again.
+        run: |
+          for attempt in 1 2 3; do
+            mise exec -- mix deps.get && exit 0
+            echo "::warning::Fetching voice-host dependencies failed (attempt $attempt of 3)"
+            sleep 5
+          done
+          exit 1
       - name: Compile voice host
         working-directory: services/voice-host
         run: mise exec -- mix compile --warnings-as-errors
@@ -595,6 +721,7 @@ jobs:
       [
         changes,
         pr_body,
+        app_parity,
         gates,
         build,
         workspace,
@@ -614,6 +741,7 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PR_BODY_RESULT: ${{ needs.pr_body.result }}
+          DESIGN_RESULT: ${{ needs.app_parity.result }}
           GATES_RESULT: ${{ needs.gates.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
@@ -639,11 +767,11 @@ jobs:
               [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
           }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$WORKSPACE_WEB_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$WORKSPACE_WEB_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$DESIGN_RESULT" && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT workspace-web=$WORKSPACE_WEB_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT design=$DESIGN_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT workspace-web=$WORKSPACE_WEB_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
       - name: Require base-aware merge runner for stacked PRs
         # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.

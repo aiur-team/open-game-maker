@@ -31,8 +31,13 @@ export async function recordPlayCheck(ctx: GmContext, summary: PlayCheckSummary)
         signal: AbortSignal.timeout(20_000),
       },
     );
-    if (response.ok) return undefined;
-    const problem = `the API did not record the play or post its held round (HTTP ${response.status})`;
+    if (response.ok) {
+      const { review } = (await response.json().catch(() => ({}))) as { review?: { state?: string; reason?: string } };
+      if (review?.state === 'waiting')
+        ctx.err(`play-check: note: the play is recorded; its review round waits (${review.reason})`);
+      return undefined;
+    }
+    const problem = `the API did not record the play (HTTP ${response.status})`;
     ctx.err(`play-check: ${problem}`);
     return problem;
   } catch (error) {

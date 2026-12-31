@@ -7,6 +7,9 @@ export function useEditorBaseline(gameId: string, branch: string, rev: number | 
     queryFn: () => getEditorBaseline(gameId, branch),
     enabled,
     retry: 2,
+    /* Until the next revision's answer comes, the last one still says what players have. `rev` tells them apart. */
+    placeholderData: (last, query) =>
+      query?.queryKey[1] === gameId && query.queryKey[2] === branch ? last : undefined,
   });
 }
 

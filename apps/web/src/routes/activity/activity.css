@@ -28,6 +28,10 @@
   .activity-header.ogm-pinned-nav {
     --ogm-pinned-nav-fade: var(--ogm-component-two-row-nav-fade);
   }
+  /* The dark tint ends where the board's does (`.top`, 76px); under the scope row only the blur goes on. */
+  .activity-header.ogm-pinned-nav::before {
+    background: var(--ogm-component-one-row-nav-tint) top / 100% calc(var(--safe-t, 0px) + 76px) no-repeat;
+  }
 }
 /* Activity.dc.html `.top` (glass.css line 132) over `.ac-scope` (line 28): the bar spans the screen's full width. */
 .activity-header {
@@ -50,8 +54,11 @@
   margin: 0;
   font: 700 calc(26px * var(--ogm-text-scale, 1)) / 48px var(--ogm-font-display);
   letter-spacing: 0.005em;
+  /* Room for the menu orb and the bar's gap. */
+  margin-inline-end: calc(var(--ogm-orb-md) + 10px);
+}
+.activity-header.ogm-pinned-nav h1 {
   text-shadow: none;
-  padding-inline-end: var(--ogm-orb-md);
 }
 /* The shell's menu orb takes the board's place in the bar (line 191): 48px, 14px in, level with Back. */
 .app-chrome:has(.activity-screen) > .studio-menu-control {
@@ -119,15 +126,6 @@
 .activity-work-item + .activity-work-item > .ogm-work-card {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-}
-.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  clip-path: inset(0 0 1px);
-}
-.activity-work-item + .activity-work-item > .ogm-work-card::after {
-  clip-path: inset(1px 0 0);
-}
-.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  clip-path: inset(1px 0);
 }
 .activity-work-item > .ogm-glass-menu-item {
   flex: 1;
@@ -210,98 +208,6 @@
   grid-column: 1 / -1;
   margin-block-start: 6px;
 }
-.activity-table-scroll {
-  overflow-x: auto;
-}
-/* Desktop list (lines 107-119): the board's columns, with the progress bar also taking the width of "Waits on", which
-   Kevin removed (2026-12-12, issue 2584: "remove “Waits on” column and ship it", "let progress bar take up a bit more space").
-   Each cell carries half of the board's 16px column gap on either side. */
-.activity-table {
-  width: 100%;
-  min-width: 800px;
-  table-layout: fixed;
-  border-spacing: 0;
-}
-.activity-table :is(th, td) {
-  padding: 0 8px;
-  text-align: start;
-}
-.activity-table :is(th, td):first-child {
-  padding-inline-start: 8px;
-}
-.activity-table :is(th, td):last-child {
-  padding-inline-end: 17px;
-  text-align: end;
-}
-.activity-table thead th {
-  height: 23px;
-  color: var(--ogm-ink-muted);
-  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-.activity-table thead th:nth-child(1) {
-  width: 112px;
-}
-.activity-table thead th:nth-child(2) {
-  width: 52px;
-}
-.activity-table thead th:nth-child(4) {
-  width: 166px;
-}
-.activity-table thead th:nth-child(5) {
-  width: clamp(72px, 9.5vw, 136px);
-}
-.activity-table thead th:nth-child(6) {
-  width: clamp(196px, 33vw, 472px);
-}
-.activity-table thead th:nth-child(7) {
-  width: 89px;
-}
-/* A small laptop keeps the room for the ticket's name. */
-@media (max-width: 1199px) {
-  .activity-table thead th:nth-child(4) {
-    width: 140px;
-  }
-  .activity-table thead th:nth-child(6) {
-    width: clamp(196px, 22vw, 264px);
-  }
-}
-.activity-table th.activity-table-section {
-  height: 48px;
-  padding: 14px 16px 6px;
-  text-align: start;
-}
-.activity-table td:nth-child(2) {
-  color: var(--ogm-ink-ink-2);
-  font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
-}
-.activity-table td:last-child {
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-body);
-}
-.activity-table-ticket,
-.activity-table-progress {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-}
-.activity-table-progress {
-  gap: 10px;
-}
-.activity-table-ticket > :first-child,
-.activity-table-progress > .ogm-glass-progress {
-  flex: 1;
-}
-.activity-table-progress > .ogm-glass-progress {
-  border-radius: 5px;
-}
-.activity-table-progress > .activity-number {
-  min-width: 42px;
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-  text-align: end;
-}
 .activity-error {
   display: flex;
   align-items: center;
@@ -324,7 +230,7 @@
     padding-inline-end: calc(var(--activity-gutter-end) + var(--ogm-orb-md) + 10px);
   }
   .activity-header h1 {
-    padding-inline-end: 0;
+    margin-inline-end: 0;
   }
   .activity-toolbar {
     grid-column: auto;
@@ -358,7 +264,6 @@
   }
   .activity-header h1 {
     margin-inline-end: 6px;
-    padding-inline-end: 0;
   }
   .activity-toolbar {
     grid-column: auto;

@@ -30,6 +30,7 @@
     "@ogm/game-repo-template": "workspace:*",
     "hono": "4.13.16",
     "octokit": "5.0.5",
+    "tar": "7.5.22",
     "yaml": "2.9.1"
   },
   "devDependencies": {

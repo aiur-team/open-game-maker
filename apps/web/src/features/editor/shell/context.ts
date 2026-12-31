@@ -8,6 +8,9 @@ import type { EditorSessionState } from '../session';
 import type { SnapPrefs } from '../SnapPrefs';
 import type { EditorSize } from './size';
 
+/** Stands for a thing's id while the properties are those of several. */
+export const SEVERAL = 'several';
+
 /** A thing on the canvas: a placed arena item or a design entity, by its id. */
 export type EditorThing = { id: string; label: string };
 export type EditorLeaf = Exclude<EditorSubcategory, { kind: 'group' }>;
@@ -28,6 +31,8 @@ export type EditorShell = {
 
   /** The gear is pressed: the panel shows the open scene's settings or the category's, in place of the chip's cards. */
   settings?: 'scene' | 'category';
+  /** The panel is folded away. */
+  folded: boolean;
   /** Open settings, or without an argument go back to the chip's cards. */
   openSettings(settings?: 'scene' | 'category'): void;
   /** The thing whose properties are open. */

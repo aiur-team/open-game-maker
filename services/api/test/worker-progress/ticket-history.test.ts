@@ -12,7 +12,7 @@ import { insertChatRow } from '../../src/build-chat/store.js';
 import { answerRound, postRound } from '../../src/review-rounds/store.js';
 import { linkObservedReviewCommand } from '../../src/review-rounds/task-links.js';
 import { recordReview } from '../../src/reviews/store.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 
 // #3518: a task's chat loads the worker's whole story from its run logs, through the work runner, with aiur off.
 const ids = {
@@ -130,7 +130,7 @@ async function setup() {
           ]
         : [],
   });
-  deps.registry.trackerTicket = async () => null;
+  deps.registry.trackerTicket = lookupIn(deps.registry.trackerTickets);
   deps.registry.ticketConversation = async () => [];
   deps.aiurClientForGame = vi.fn(async () => unreachable);
   const { app } = await makeApp(deps);

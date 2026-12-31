@@ -10,6 +10,7 @@ import {
 
 import { GlassOrb, GlassPinnedNav, GlassSheet } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import { keepTabInside } from './menu-focus';
 import { MenuLongBody } from './MenuLongBody';
 import './menu-family.css';
 import './menu-pinned-nav.css';
@@ -24,24 +25,7 @@ export function MenuShade({ label, hidden, ...props }: ComponentPropsWithoutRef<
   useEffect(() => {
     const container = shade.current;
     if (!container || hidden) return;
-    const trapTab = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented) return;
-      const elements = [
-        ...container.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
-      const first = elements[0];
-      const last = elements.at(-1);
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    container.addEventListener('keydown', trapTab);
-    return () => container.removeEventListener('keydown', trapTab);
+    return keepTabInside(container);
   }, [hidden]);
   return <div {...props} ref={shade} hidden={hidden} {...dialogAttributes(label)} />;
 }
@@ -61,6 +45,7 @@ export function MenuPanel({
   wide,
   bare,
   modal = true,
+  material,
   moreLabel,
   children,
   ...props
@@ -74,6 +59,8 @@ export function MenuPanel({
   /** The child draws its own head (the bug composer). */
   bare?: boolean;
   modal?: boolean;
+  /** Back as the UX canvas draws it, for a page that is ported from its board. */
+  material?: 'canvas';
   /** Names the button that opens a page longer than the screen. */
   moreLabel?: string;
   children: ReactNode;
@@ -83,6 +70,7 @@ export function MenuPanel({
   const panel = useRef<HTMLDivElement>(null);
   const [rootHeight, setRootHeight] = useState<number>();
   const sub = Boolean(onBack) || bare;
+  const [scrolled, setScrolled] = useState(false);
   const [viewport, setViewport] = useState(() => window.innerHeight);
   useEffect(() => {
     const resize = () => setViewport(window.innerHeight);
@@ -95,6 +83,8 @@ export function MenuPanel({
     if (!element || sub || element.querySelector('.mf-sound.is-on')) return;
     if (element.offsetHeight > 0) setRootHeight(element.offsetHeight);
   }, [sub, children, viewport, rootHeight]);
+  // Another kind of page brings a new list, which starts at its top.
+  useLayoutEffect(() => setScrolled(false), [bare, moreLabel]);
   const top = rootHeight ? Math.max(10, Math.round((viewport - rootHeight) / 2)) : undefined;
   const place = top ? ({ '--mf-top': `${top}px` } as React.CSSProperties) : undefined;
 
@@ -114,10 +104,10 @@ export function MenuPanel({
           children
         ) : (
           <>
-            <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
+            <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}${scrolled ? ' is-scrolled' : ''}`}>
               {onBack ? (
-                <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
-                  <Icon name="caretLeft" />
+                <GlassOrb ref={backRef} size="sm" material={material} aria-label="Back" onClick={onBack}>
+                  {material ? <Icon name="back" size={18} /> : <Icon name="caretLeft" />}
                 </GlassOrb>
               ) : null}
               <h2>{title}</h2>
@@ -125,7 +115,9 @@ export function MenuPanel({
             {moreLabel ? (
               <MenuLongBody moreLabel={moreLabel}>{children}</MenuLongBody>
             ) : (
-              <div className="mf-body">{children}</div>
+              <div className="mf-body" onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}>
+                {children}
+              </div>
             )}
           </>
         )}

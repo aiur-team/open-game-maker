@@ -1,4 +1,4 @@
-// Render set-piece lineups inside Dusk Helm's fields map through the real SmallScaleInt adapter (Phaser, headless
+// Render set-piece lineups inside Dusk Helm's fields map through the SDK's isometric grid (Phaser, headless
 // Chromium on the GPU), one shot per plan entry, at phone and desktop sizes.
 //
 //   node scripts/assets/env-variety/lineup.mjs <plan.json> <pack Environment dir> <variants dir> <dry-grass dir> <out dir>
@@ -13,8 +13,8 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const adapter = resolve(here, '../../../packages/pack-adapters/smallscaleint');
-const require = createRequire(join(adapter, 'package.json'));
+const sdk = resolve(here, '../../../packages/sdk');
+const require = createRequire(join(sdk, 'package.json'));
 const { build } = require('esbuild');
 const { chromium } = require('@playwright/test');
 
@@ -76,7 +76,7 @@ const bundle = (
     write: false,
     format: 'iife',
     platform: 'browser',
-    nodePaths: [join(adapter, 'node_modules')],
+    nodePaths: [join(sdk, 'node_modules')],
     logLevel: 'error',
   })
 ).outputFiles[0].text;

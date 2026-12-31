@@ -1,3 +1,4 @@
+import { OGM_COSTS_ENV_NAMES } from './names-costs.js';
 import type { EnvName } from './names.js';
 
 // The names that open OGM_ENV_NAMES (names.ts spreads them first, keeping .env.example order).
@@ -24,10 +25,31 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     doc: 'bearer token for studio to prod game promotion (unset: promotion is off)',
   },
   {
+    name: 'OGM_INPUT_CHECK_PUBLIC_KEY',
+    unit: 'api',
+    kind: 'string',
+    prod: true,
+    doc: "the studio's public key, from `gm qa inputs --exceptions` (unset: prod takes no new game version)",
+  },
+  {
     name: 'OGM_PROD_API_URL',
     unit: 'api',
     kind: 'url',
     doc: 'the prod API base URL the studio calls (unset: no promotion or sync)',
+  },
+  {
+    name: 'OGM_STUDIO_API_URL',
+    unit: 'api',
+    kind: 'url',
+    prod: true,
+    doc: "the studio's public API, https, the same on both: prod passes makers' requests on to it (unset: off)",
+  },
+  {
+    name: 'OGM_STUDIO_STATEMENT_KEY',
+    unit: 'api',
+    kind: 'secret',
+    prod: true,
+    doc: 'signs who asks when prod passes a request on, the same on both, 32 bytes or more (unset: off)',
   },
   { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
   {
@@ -55,7 +77,19 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'answered chat turns per user per 24 hours, except the instance owner and admins (default 200)',
   },
+  {
+    name: 'OGM_GAME_CONVERSATION_CHANGES',
+    unit: 'api',
+    kind: 'string',
+    doc: "the editor's chat changes declared settings at once when on (default off)",
+  },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
+  {
+    name: 'OGM_REVIEW_CARDS_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: "the relay's review card folders (<dir>/<round>/card.json); the owner's Reviews screen shows them",
+  },
   {
     name: 'OGM_RUN_LOGS_DIR',
     unit: 'api',
@@ -81,4 +115,17 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: "studio: the games Worker, which serves the pictures and trailers of the games list (unset: this host's games origin)",
   },
+  {
+    name: 'OGM_NEW_GAME_OWN_REPOSITORY',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'New Game makes a private repository for each new game (default false: a folder in the instance repository)',
+  },
+  {
+    name: 'OGM_OFFERS_AS_COMMITS',
+    unit: 'api',
+    kind: 'string',
+    doc: '`true`: a copy offers its files with its design; anything else is off (design changes only)',
+  },
+  ...OGM_COSTS_ENV_NAMES,
 ];

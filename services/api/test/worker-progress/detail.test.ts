@@ -6,7 +6,7 @@ import { aiurMediaTiming } from '../../src/commands/aiur-media.js';
 import { MAX_DETAIL_COPIES } from '../../src/worker-progress/detail.js';
 
 import type { TrackerTicket } from '../../src/worker-progress/tracker.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 
 // Kevin taps a ticket in the hammer panel, running or closed, and sees what it did (#873). The detail comes from the
 // game's aiur (aiur-team/aiur#8043) and must only open for the game's own tickets, with media the browser can load
@@ -94,6 +94,8 @@ async function setup(read: (id: string) => Promise<TicketDetail>) {
     tickets:
       state === 'open' ? [tracked('12', 'blobs', false)] : [tracked('11', 'blobs', true), tracked('99', 'other', true)],
   });
+  /* One ticket's own read answers from the same tickets as the lists. */
+  deps.registry.trackerTicket = lookupIn(deps.registry.trackerTickets);
   const ticketDetail = vi.fn(read);
   const ticketDetailMedia = vi.fn(async () => ({
     mime: 'video/mp4',

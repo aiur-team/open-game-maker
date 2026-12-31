@@ -4,38 +4,34 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { parseReplay } from '@gm/host';
-import type { ReplayRunnerResult } from '@gm/host';
+import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
-  changedShare,
   expectsHostStick,
   firstTapPath,
-  frameStddev,
   hasTapPath,
   installPlayTrace,
   judgePlay,
-  moveKey,
   requiredReplayFailure,
   sawFirstFrame,
-  settledBaseline,
   startsInPlay,
   updatePlayState,
-  type PlayInput,
   type PlayManifest,
   type PlayObservation,
   type PlayTraceEntry,
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
-import { stateInputChange, type StateSample } from '../../qa-play-state.js';
+import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
+import { tryPlayInput } from '../../qa-play-input.js';
+import { pressOnBeforeVerdict } from '../../qa-play-prompt.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
 import { playContext } from '../../qa-phone-context.js';
 import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
-import { tapGameStep } from '../../qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
@@ -71,15 +67,13 @@ import {
 
 /* Blobs reports its first frame about 50 s in on the host under load; leave room before calling a boot failed. */
 const BOOT_MS = 110_000;
-/* Idle state sampling before the frame baseline: long enough for the game's own periodic changes, a piece landing. */
-const IDLE_STATE_MS = 6_000;
 /* Each Back screen reloads the game; the walk's extra time is capped to stay inside the hook's 1100 s. */
 const SCREEN_MS = 45_000;
 const SCREENS_MAX_MS = 200_000;
 
 export const command: GmCommand = {
   name: 'qa play-check',
-  summary: 'play a build in the production app shell on phone portrait and landscape',
+  summary: 'play a build in the preview app shell on phone portrait and landscape',
   usage:
     '<game id> <build id> --out <dir> [--release-check --release-rev <rev>] [--mode <id>] [--require-replay] [--web-dist <dir>] [--stall <seconds>] [--timeout 170]',
   example: 'qa play-check g_123 build_456 --out assets-local/review/app/play-check/blobs',
@@ -102,7 +96,7 @@ export const command: GmCommand = {
     const out = resolve(ctx.cwd, flags.out as string);
     rmSync(join(out, 'play-check.json'), { force: true });
     const results = [];
-    const cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number } = {
+    const cleanup: ViewportState = {
       stalled: false,
       priorGameFailure: false,
     };
@@ -145,9 +139,7 @@ export const command: GmCommand = {
       if (result === EXIT.host || cleanup.stalled) break;
     }
     mkdirSync(out, { recursive: true });
-    const failures = results.flatMap((item) =>
-      (item.failures ?? []).map((line: string) => `${item.viewport}: ${line}`),
-    );
+    const failures = results.flatMap((item) => (item.failures ?? []).map((line: string) => viewportLine(item, line)));
     const unchecked = results.flatMap((item) =>
       (item.unchecked ?? []).map((line: string) => `${item.viewport}: ${line}`),
     );
@@ -217,7 +209,7 @@ async function runViewport(
   args: string[],
   flags: Record<string, unknown>,
   viewport: { name: string; width: number; height: number },
-  cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number },
+  cleanup: ViewportState,
 ): Promise<number> {
   const [gameId, buildId] = args as [string, string];
   const releaseCheck = flags['release-check'] === true;
@@ -408,7 +400,7 @@ async function runViewport(
     bootMs: null,
     tryAgain: false,
     tapPath: manifest ? firstTapPath(manifest, flags.mode as string | undefined) : [],
-    steps: [],
+    steps: firstSteps(cleanup.earlier),
     tapPathDeclared: manifest
       ? typeof flags.mode === 'string'
         ? manifest.modes?.some((mode) => mode.id === flags.mode) === true
@@ -526,8 +518,7 @@ async function runViewport(
         else observedHostProblem ??= problem;
       });
     crashWatch = verify.watchReviewCrash(page, browser);
-    observation.peakJsHeapBytes = null;
-    observation.peakDecodedImageBytes = null;
+    observation.peakJsHeapBytes = observation.peakDecodedImageBytes = null;
     const sampleMemory = () => {
       if (memoryPending) return;
       memoryPending = verify
@@ -551,6 +542,7 @@ async function runViewport(
       title: manifest.title ?? gameId,
       doc,
       ...(designRev === undefined ? {} : { designRev }),
+      ...(cleanup.earlier ? { save: cleanup.earlier } : {}),
     });
     if (!releaseCheck)
       page.on('pageerror', (error) => {
@@ -663,97 +655,33 @@ async function runViewport(
         return box;
       };
       const moveStick = page.locator('[data-stick="move"]').first();
-      const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
+      const firstStick = canTryInput
+        ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick)
+        : null;
       if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        const exclude = await ownControls(page, frame);
-        /* The game's own state, the shell's newest replay keyframe: what a key changed that idling never does (#2143). */
-        const gameState = () =>
-          page
-            .evaluate(async () => {
-              const host = window as unknown as {
-                __ogmHost?: { game?: { captureReplay?: () => Promise<{ keyframes?: StateSample[] } | undefined> } };
-              };
-              const frame = (await host.__ogmHost?.game?.captureReplay?.())?.keyframes?.at(-1);
-              return frame && typeof frame.tick === 'number' ? { tick: frame.tick, state: frame.state } : null;
-            })
-            .catch(() => null);
-        const idleStates: StateSample[] = [];
-        const keepState = async () => {
-          const sample = await gameState();
-          if (sample) idleStates.push(sample);
-        };
-        for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
-          await keepState();
-        const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
-        const { before, idle, area } = baseline;
-        writeFileSync(join(out, 'ingame.png'), before);
-        observation.frameStddev = await frameStddev(before);
-        [observation.idleChange, observation.idlePeak, observation.unsettled] = [
-          baseline.idleChange,
-          baseline.idlePeak,
-          !baseline.settled,
-        ];
-        const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
-        const dpad = stick ? await visibleControlBox(right) : null;
-        const key = moveKey(manifest);
-        const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
-        const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
-        const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
-        observation.mouseSwipe = input === 'swipe';
-        observation.syntheticTouch = input === 'stick';
-        const touchTarget = dpad ? right : stick ? moveStick : null;
-        await keepState();
-        if (input === 'key') await page.keyboard.down(key!);
-        else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });
-        else {
-          const from = dpad
-            ? { x: dpad.x + dpad.width / 2, y: dpad.y + dpad.height / 2 }
-            : stick
-              ? { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 }
-              : { x: frame.x + frame.width / 2 - 40, y: frame.y + frame.height / 2 };
-          if (touchTarget)
-            await touchTarget.dispatchEvent('pointerdown', {
-              pointerId: 1,
-              pointerType: 'touch',
-              clientX: from.x,
-              clientY: from.y,
-            });
-          else {
-            await page.mouse.move(from.x, from.y);
-            await page.mouse.down();
-          }
-          for (let step = 1; !dpad && step <= 8; step += 1) {
-            if (touchTarget)
-              await touchTarget.dispatchEvent('pointermove', {
-                pointerId: 1,
-                pointerType: 'touch',
-                clientX: from.x + step * 10,
-                clientY: from.y,
-              });
-            else await page.mouse.move(from.x + step * 10, from.y);
-            await page.waitForTimeout(16);
-          }
+        const input = { page, frame, out, observation, manifest, releaseCheck, moveStick };
+        const tryInput = (stick: typeof firstStick) =>
+          tryPlayInput({ ...input, shot, left, progress, visibleControlBox }, stick);
+        const from = Date.now();
+        await tryInput(firstStick);
+        if (firstStick) {
+          const took = Date.now() - from;
+          const seen = {
+            ...{ page, shot, progress, exclude: () => ownControls(page, frame), moveStick },
+            stills: ['ingame.png', 'input.png'].map((name) => join(out, name)),
+            /* One more try, and what the check still does after it. */
+            hasTime: (spareMs = 0) => deadline - walkMs - Date.now() > 2 * took + 30_000 + spareMs,
+          };
+          const again = async () => {
+            const stick = await visibleControlBox(moveStick);
+            if (stick) await tryInput(stick);
+          };
+          await pressOnBeforeVerdict(seen, observation, releaseCheck, again);
         }
-        // Hold the input as long as the idle wait lasted, so both comparisons span the same time.
-        await page.waitForTimeout(input === 'key' ? 800 : 670);
-        const moved = await shot();
-        const afterState = await gameState();
-        if (input === 'key') await page.keyboard.up(key!);
-        else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
-        else if (input === 'swipe') await page.mouse.up();
-        writeFileSync(join(out, 'input.png'), moved);
-        observation.input = input;
-        observation.steps!.push(
-          input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
-        );
-        observation.inputChange = await changedShare(idle, moved, exclude, area);
-        observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
-        progress(
-          `${input}: idle ${observation.idleChange.toFixed(3)} (peak ${baseline.idlePeak.toFixed(3)}), input ${observation.inputChange.toFixed(3)}, state ${JSON.stringify(observation.stateChange ?? null)}`,
-        );
       }
     }
+    if (viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest, observation);
     const final = await state();
     if (!updatePlayState(observation, final))
       observation.stopped ??= 'check/host problem: could not read final browser bridge state';

@@ -50,7 +50,7 @@ export function errorText(error: unknown): string {
 }
 
 export function redactJoinTokens(value: string): string {
-  return value.replace(/\/join\/[^/?#\s"']+/gi, '/join/[redacted]');
+  return value.replace(/\/(join|s|short-links)\/[^/?#\s"']+/gi, '/$1/[redacted]');
 }
 
 export function hasConsoleError(entries: readonly ConsoleEntry[]): boolean {

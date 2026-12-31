@@ -1,7 +1,7 @@
 import { chromium, webkit } from 'playwright';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { launch, launchWebkit } from '../src/browser.js';
+import { launch, launchWebkit, launchWebkitProfile } from '../src/browser.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -26,4 +26,14 @@ it('mutes every check browser it launches', async () => {
   const env = startWebkit.mock.calls[0]?.[0]?.env;
   expect(env).toMatchObject({ PULSE_SERVER: 'unix:/nonexistent', PIPEWIRE_REMOTE: 'none' });
   expect(env?.PATH).toBe(process.env.PATH);
+});
+
+// Linux WebKit's GPU page painter can change a game's WebGL textures, so stills showed faults no iPhone has (#3663).
+it('paints pages on the CPU in every WebKit it launches', async () => {
+  const start = vi.spyOn(webkit, 'launch').mockResolvedValue({} as never);
+  const startProfile = vi.spyOn(webkit, 'launchPersistentContext').mockResolvedValue({} as never);
+  await launchWebkit();
+  await launchWebkitProfile('/tmp/profile');
+  const envs = [start.mock.calls[0]?.[0]?.env, startProfile.mock.calls[0]?.[1]?.env];
+  for (const env of envs) expect(env).toMatchObject({ WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' });
 });

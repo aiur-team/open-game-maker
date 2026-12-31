@@ -108,11 +108,25 @@ Mocks go through gm-image-mock's broker with real pack refs attached. These rule
   anti-aliasing, no blur, no gradients, no airbrushed glows"; an actor about 1/N of the frame height. "No gradients"
   alone was not enough.
 - Keep the style paragraph identical across requests; change only the scene paragraph.
-- Check the grid on every take before judging taste (`pixel_qa.py --detect-grid`). Snap the keeper to its native
-  grid and the game's palette (`pixel_reduce.py`, `palette_tool.py`; pixel-standards.md, Generated art).
+- Check the grid on every take before judging taste (`pixel_qa.py --detect-grid`). Then follow the
+  next section with the keeper.
 - Refine by numbered corrections ("keep X exactly, change only: 1. … 2. …"). When a take ignores them, reroll from
   the other candidate instead of pushing.
 - **Ignore list** (generated images drift on these, so never copy them): actors and props 1.4–2× too big, a second
   eye or changing limb counts, off-grid pixels (copy proportions, not pixels), crushed near-pure-black darks,
   blended edge colours (take ramps from flat interiors), mixed perspective, duplicated props, text, and light drawn
   as airbrushed glows (take only where light falls and how many steps it has).
+
+## From a generated image to the game grid
+
+The tools are in `vendor/sprite-forge/generate2dsprite/scripts/`. Let the image decide the route:
+
+1. **It has a clean grid** (`pixel_reduce.py` accepts it): that script takes one colour per block. This is the exact
+   route, and the usual one for a picture drawn as a 4x nearest enlargement.
+2. **It has none** (`pixel_reduce.py` stops with "no clean grid", as it does for most model images): never `--force` it.
+   Scale the raw image down to its cell once with Lanczos (`generate2dsprite.py process --resampler lanczos`).
+3. **A pose card gave it the grid:** the extractor of the [pose-card method](../../gm-sprite/references/new-character.md#the-other-method-a-pose-card) reads the
+   blocks.
+
+After any of the three, lock the palette with binary alpha (`palette_tool.py`). From then on the frame is finished: scale
+it only by whole numbers with nearest filtering.

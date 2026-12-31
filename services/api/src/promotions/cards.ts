@@ -9,13 +9,34 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
+import { ensureSocialImage } from '../builds/display-images.js';
+import { isStopped } from '../costs/stops.js';
 import { buildControls } from '../game-controls/controls.js';
-import { gameMedia, gameMediaBuilds } from '../games/media.js';
+import { gameMedia, gameMediaBuilds, type GameMedia } from '../games/media.js';
 import { storeCard, storedCards, type PublishedCard } from '../games/published-card.js';
 
 /** Stands for the games host in a card that is being made, so that the addresses of its files can be found again. */
 const FOLDER = 'https://build.invalid';
 const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
+
+/** Keep only card pictures, their smaller sizes, the trailer and card text when the game's build stays off the CDN. */
+function cardOnlyMedia(media: GameMedia): GameMedia {
+  const { logoUrl, logoInArt, logoImage, coverUrl, coverImage, trailerUrl, tagline, tags, choices, slotImages } = media;
+  const { socialImageUrl } = media;
+  return {
+    ...(logoUrl ? { logoUrl } : {}),
+    ...(logoInArt !== undefined ? { logoInArt } : {}),
+    ...(logoImage ? { logoImage } : {}),
+    ...(coverUrl ? { coverUrl } : {}),
+    ...(coverImage ? { coverImage } : {}),
+    ...(socialImageUrl ? { socialImageUrl } : {}),
+    ...(slotImages?.tile ? { slotImages: { tile: slotImages.tile } } : {}),
+    ...(trailerUrl ? { trailerUrl } : {}),
+    ...(tagline ? { tagline } : {}),
+    ...(tags ? { tags } : {}),
+    ...(choices ? { choices } : {}),
+  };
+}
 
 /**
  * Studio: the card of one build for prod (#3723), read with the code that the studio's own list uses. Its pictures and
@@ -32,7 +53,13 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
     const folder = buildDir(gamesRoot, gameId, buildId);
     const asFolder = { ...deps, config: { ...deps.config, gamesOrigin: FOLDER } };
     const build = { gameId, buildId, draftBuildId: buildId };
-    const text = JSON.stringify((await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {});
+    const raw = (await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {};
+    if (raw.coverUrl && !raw.socialImageUrl) {
+      const social = await ensureSocialImage(folder, gamesRoot);
+      if (social) raw.socialImageUrl = `${FOLDER}/g/${gameId}/${buildId}/${social}`;
+    }
+    const selected = mayUseCdn(deps.db, gameId, 'build') ? raw : cardOnlyMedia(raw);
+    const text = JSON.stringify(selected);
     const source = createHash('sha256').update(text).digest('hex');
     const stored = storedCards(deps.db, [gameId]).get(gameId);
     if (stored?.buildId === buildId && stored.source === source) return stored;
@@ -42,6 +69,8 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
       const path = decodeURIComponent(new URL(url).pathname).slice(1);
       return path.startsWith('a/') ? blobPath(gamesRoot, path.slice(2)) : join(folder, ...path.split('/').slice(3));
     });
+    // Uploads are stopped: prod keeps the card it has.
+    if (isStopped(deps.db, 'cloudflare')) return undefined;
     const keys = await publishCardFiles(target, folder, files);
     const media = text.replace(LOCAL, (url) => `card/${keys[urls.indexOf(url)]!}`);
     return { buildId, source, media, controls: await buildControls(folder) };

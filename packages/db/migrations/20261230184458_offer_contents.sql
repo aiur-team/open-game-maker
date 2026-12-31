@@ -1,0 +1,1 @@
+ALTER TABLE `fork_offers` ADD `contents` text;

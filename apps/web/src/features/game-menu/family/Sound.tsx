@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 
 import { GlassButton, GlassRow, GlassSlider } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import './menu-settings.css';
 
 export type SoundSlider = { label: string; icon: string; value: number; onChange(value: number): void };
 
-/** Sound opens downward inside the same panel: full-width sliders, then Mute (and Haptics where the game has them). */
+/** Sound opens downward inside the same panel: full-width sliders, then Mute (and Haptics where the game has them and the device can vibrate). */
 export function SoundBlock({
   open,
   sliders,
@@ -60,7 +61,8 @@ export function SoundBlock({
               <Icon name="volumeOff" />
               Mute
             </GlassButton>
-            {onHaptics ? (
+            {/* A device without navigator.vibrate (iPhone Safari) can't buzz, so the toggle would do nothing. */}
+            {onHaptics && typeof navigator.vibrate === 'function' ? (
               <GlassButton
                 tone={haptics ? 'glass' : 'ghost'}
                 aria-pressed={haptics}

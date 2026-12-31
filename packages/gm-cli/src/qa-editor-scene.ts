@@ -1,5 +1,6 @@
-import { gameScene } from './qa-editor-game.js';
-import { placeCard } from './qa-editor-place.js';
+import { dragCard, dragPlaced, type Point } from './qa-editor-drag.js';
+import { gameScene, type Locator } from './qa-editor-game.js';
+import { placeCard, stageSpots } from './qa-editor-place.js';
 import { editorPlaces, type EditorPlace } from './qa-editor-plan.js';
 import { NotCovered, openEditor, press, until, SAVE_MS, type EditorRun } from './qa-editor-run.js';
 import { backToEdit, button, openPlace, playShows } from './qa-editor-walk.js';
@@ -86,6 +87,43 @@ export const takesScenes = ({ category }: EditorPlace) =>
   category.canvas === 'scene' ||
   (category.canvas === 'level' && category.subcategories.some(({ kind }) => kind === 'scenes'));
 
+/** What a drag needs to know of the open scene: the card that was placed and where the piece stands. */
+type OnScene = { place: EditorPlace; label: string; id: string; card: Locator; spot: Point; undo(): Promise<void> };
+
+/** Moves the placed piece like a person does and drags one more card in. One Undo takes each of them back. */
+async function dragOnScene(run: EditorRun, { place, label, id, card, spot, undo }: OnScene) {
+  const save = run.page.locator('.map-save');
+  /** Saves the map and reads what it holds now: its Save has nothing to do while nothing changed. */
+  const drawn = async () => {
+    if (await save.isEnabled()) await press(save);
+    await until('the scene was not saved', SAVE_MS, async () => !(await save.isEnabled()));
+    const { layers, objects } = (await readScene(run, id)).doc;
+    return JSON.stringify([layers, objects]);
+  };
+  const back = (was: string) => async () => {
+    await undo();
+    await until('one Undo did not take it back', SAVE_MS, async () => (await drawn()) === was);
+  };
+  const stood = await drawn();
+  const dragged = await run.step(label, 'drag the placed piece', () =>
+    dragPlaced(run, spot, drawn).then(() => true as const),
+  );
+  if (dragged) await run.step(label, 'Undo puts the dragged piece back', back(stood), false);
+  const carried = await run.step(label, 'drag a card in', async () => {
+    if (!(await card.isVisible())) await openPlace(run, place);
+    await dragCard(
+      run,
+      card,
+      () => stageSpots(run),
+      async () => save.isEnabled(),
+      spot,
+    );
+    await until('the scene was not saved with it', SAVE_MS, async () => (await drawn()) !== stood);
+    return true;
+  });
+  if (carried) await run.step(label, 'Undo takes the dragged card back', back(stood), false);
+}
+
 /** Puts the first card on an open map scene and saves it with the map's own Save, then takes it back, deletes it and plays it. */
 export async function placeOnScene(run: EditorRun, place: EditorPlace) {
   const { page, panel } = run;
@@ -147,6 +185,7 @@ export async function placeOnScene(run: EditorRun, place: EditorPlace) {
     await step('Redo');
     await saved(had + 1);
   });
+  await dragOnScene(run, { ...{ place, label, id, card, spot }, undo: () => step('Undo') });
   await run.step(label, 'Trash deletes the piece', async () => {
     await press(page.locator('.tools').getByRole('button', { name: 'Trash', exact: true }));
     await page.mouse.click(spot.x, spot.y);

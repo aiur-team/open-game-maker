@@ -45,7 +45,8 @@ export function reduceVoiceTranscript(state: VoiceTranscript, frame: ServerFrame
   }
 
   if (frame.type !== 'agent_text' && frame.type !== 'interrupted') return state;
-  let id = `builder-${frame.turn_id}`;
+  // The API saves the turn's chat row under this id.
+  let id = `m_${frame.turn_id}`;
   let previous: VoiceTurn | undefined;
   if (frame.turn_id) {
     previous = state.find((turn) => turn.id === id);
@@ -76,20 +77,26 @@ export function reduceVoiceTranscript(state: VoiceTranscript, frame: ServerFrame
   });
 }
 
-/** The API writes completed voice turns as ordinary chat rows. Keep the local copy until its row is visible. */
+/**
+ * The API writes completed voice turns as ordinary chat rows. Keep the local copy until its row is visible.
+ * An agent turn has its row's id. The creator's turns arrive without one, so they match by text.
+ */
 export function unpublishedVoiceTurns(
   turns: VoiceTurn[],
   published: readonly StreamedChatMessage[],
   previousIds: ReadonlySet<string>,
 ): VoiceTurn[] {
   const key = (actor: string, text: string) => `${actor}:${text.trim().replace(/\s+/g, ' ')}`;
+  const rowIds = new Set(published.map(({ id }) => id));
+  const turnIds = new Set(turns.map(({ id }) => id));
   const occurrences = new Map<string, number>();
   for (const row of published) {
-    if (!row.text || row.kind !== 'text' || row.optimistic || previousIds.has(row.id)) continue;
+    if (!row.text || row.kind !== 'text' || row.optimistic || previousIds.has(row.id) || turnIds.has(row.id)) continue;
     const identity = key(row.actor, row.text);
     occurrences.set(identity, (occurrences.get(identity) ?? 0) + 1);
   }
   return turns.filter((turn) => {
+    if (rowIds.has(turn.id)) return false;
     if (turn.interim) return true;
     const identity = key(turn.speaker === 'user' ? 'creator' : 'agent', turn.text);
     const count = occurrences.get(identity) ?? 0;

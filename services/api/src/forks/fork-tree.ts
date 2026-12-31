@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
-import { listReleases, releaseResponse } from '../releases/release-response.js';
+import { listReleases, storedRelease } from '../releases/release-response.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import type { ForkOffer } from './offers.js';
 import { forkReleaseHistory, latestForkChanges } from './fork-history.js';
@@ -37,7 +37,7 @@ export function publishedFork(deps: AppDeps, game: GameRow) {
     .where(eq(schema.releaseChangelogBackfills.releaseId, row.id))
     .get();
   try {
-    return releaseResponse(row, backfill?.changelogJson, game);
+    return storedRelease(deps, row, backfill?.changelogJson, game);
   } catch {
     return undefined;
   }

@@ -1,6 +1,7 @@
 import type { NetTimingPayload } from '@ogm/contracts';
 
 import { STEP_MS } from '../../core/clock.js';
+import { PieceGap } from './piece-gap.js';
 
 /**
  * How far ahead each seat stamps its own input, and how fast it runs (#3379).
@@ -36,6 +37,8 @@ export class InputTiming {
   private tickZeroMs: number | undefined;
   private lag: number | undefined;
   private sentMs = -Infinity;
+  /** A new match names its gaps again. */
+  private readonly gap = new PieceGap();
 
   constructor(private readonly minimum: number) {
     this.delay = minimum;
@@ -86,7 +89,7 @@ export class InputTiming {
     if (sinceSent < (target > this.delay ? RAISE_EVERY_MS : SEND_EVERY_MS)) return undefined;
     // One tick at a time, and never without telling: the others work out what this seat needs from its delay.
     if (target > this.delay) this.delay = target;
-    else if (target < this.delay && canShorten()) this.delay -= 1;
+    else if (target < this.delay && this.gap.free(nowMs, this.behindTicks) && canShorten()) this.delay -= 1;
     this.sentMs = nowMs;
     const oldest = Math.floor(nowMs / 1_000) - WINDOW_SECONDS;
     const needs = [...this.peers].map(([seat, peer]) => {
@@ -98,8 +101,42 @@ export class InputTiming {
 
   /** How fast to run: a little faster while another seat is clearly ahead of this one. */
   get pace(): number {
-    const lags = [...this.peers.values()].flatMap(({ lag }) => lag ?? []);
-    return this.lag !== undefined && this.lag > Math.min(...lags) + LEVEL_TICKS ? CATCH_UP_PACE : 1;
+    return this.behindTicks > LEVEL_TICKS ? CATCH_UP_PACE : 1;
+  }
+
+  /** The game: nothing the local player steers is moving, as between two pieces (#3881). */
+  between(on: boolean, nowMs: number): void {
+    this.gap.set(on, nowMs);
+  }
+
+  /** `pace`, unless catching up waits for a gap. */
+  gated(pace: number, nowMs: number): number {
+    return pace > 1 && !this.gap.free(nowMs, this.behindTicks) ? 1 : pace;
+  }
+
+  /**
+   * Whether this seat, which has reached `tick`, holds the next one with every input here: a gap stretched for a seat
+   * clearly behind holds the match like a wait, without telling anyone, since nobody is missing.
+   */
+  holds(tick: number, nowMs: number): boolean {
+    return this.gap.holds(nowMs, this.aheadTicks(tick, nowMs));
+  }
+
+  /** How many ticks this seat is behind the seat furthest ahead. */
+  get behindTicks(): number {
+    const lags = this.lags();
+    return this.lag === undefined || lags.length === 0 ? 0 : Math.max(0, this.lag - Math.min(...lags));
+  }
+
+  /** How many ticks the slowest other seat is behind this one, which has reached `tick` at `nowMs`. */
+  aheadTicks(tick: number, nowMs: number): number {
+    const lags = this.lags();
+    if (this.tickZeroMs === undefined || lags.length === 0) return 0;
+    return Math.max(0, Math.max(...lags) - (Math.round((nowMs - this.tickZeroMs) / STEP_MS) - tick));
+  }
+
+  private lags(): number[] {
+    return [...this.peers.values()].flatMap(({ lag }) => lag ?? []);
   }
 
   /** An interruption is no reason for a longer delay, so a wait past the longest one does not count. */

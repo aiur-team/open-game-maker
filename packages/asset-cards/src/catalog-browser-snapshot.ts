@@ -1,7 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { browserPackAliases, catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
+import { NEW_GAME_KINDS } from '@ogm/contracts';
+
+import { browserPackAliases, catalogBrowserPath, setPackIds, type BrowserCategory } from './catalog-browser.js';
 import { catalogBrowserAggregate, type BrowserAggregateState } from './catalog-browser-aggregate.js';
+import type { CatalogKind } from './catalog-kind.js';
 import { generatedSets } from './catalog-state.js';
 import {
   catalogBrowseStats,
@@ -20,11 +23,20 @@ type SavedCategory = Omit<BrowserCategory, 'samples'> & {
 };
 type SavedBrowser = Omit<BrowserAggregateState, 'categories'> & { categories: SavedCategory[] };
 type SavedPath = { stats: CatalogBrowseStats; browser: SavedBrowser };
-export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<string, SavedPath> };
+type SavedPaths = Record<string, SavedPath>;
+/**
+ * Every asset, those a game may use, and under each `kindsKey` those of only these kinds that a game may use. Naming the
+ * kinds keeps a snapshot from answering for a list that changed after it was written.
+ */
+export type SavedBrowserPaths = { all: SavedPaths; game: SavedPaths; [kinds: string]: SavedPaths | undefined };
+const kindsKey = (kinds: readonly CatalogKind[]) => [...new Set(kinds)].sort().join(',');
+const KIND_LISTS = new Map<string, readonly CatalogKind[]>(
+  Object.values(NEW_GAME_KINDS).map((kinds) => [kindsKey(kinds), kinds]),
+);
 
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
-const BROWSER_SAMPLE_VERSION = '1';
+const BROWSER_SAMPLE_VERSION = '2';
 export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
@@ -47,20 +59,18 @@ export function buildBrowserPaths(
   const packTitles = new Map(packs.map(({ id, title }) => [id, title]));
   let position = 0;
   const remember = (asset: CatalogAsset) => positions.set(asset, position);
-  const scopes = ['all', 'game'] as const;
+  const scopes = ['all', 'game', ...KIND_LISTS.keys()];
   type Accumulator = {
     stats: ReturnType<typeof catalogBrowseStats>;
     browser: ReturnType<typeof catalogBrowserAggregate>;
   };
-  const accumulators = Object.fromEntries(scopes.map((scope) => [scope, new Map<string, Accumulator>()])) as Record<
-    (typeof scopes)[number],
-    Map<string, Accumulator>
-  >;
-  const accumulator = (scope: (typeof scopes)[number], path: string[]) => {
+  const accumulators = new Map(scopes.map((scope) => [scope, new Map<string, Accumulator>()]));
+  const accumulator = (scope: string, path: string[]) => {
     const key = path.join('/');
-    let found = accumulators[scope].get(key);
+    const saved = accumulators.get(scope)!;
+    let found = saved.get(key);
     if (!found)
-      accumulators[scope].set(
+      saved.set(
         key,
         (found = {
           stats: catalogBrowseStats(),
@@ -70,7 +80,7 @@ export function buildBrowserPaths(
     return found;
   };
   for (const scope of scopes)
-    for (const group of ['', 'visual', 'audio', 'animation', 'tools']) accumulator(scope, group ? [group] : []);
+    for (const group of ['', 'visual', 'audio', 'animation', 'vfx', 'tools']) accumulator(scope, group ? [group] : []);
   const rows = db.prepare('SELECT position FROM rows WHERE browse > 0 ORDER BY collection, status DESC, position');
   for (const row of rows.iterate() as Iterable<{ position: number }>) {
     position = row.position;
@@ -79,11 +89,14 @@ export function buildBrowserPaths(
     const path = catalogBrowserPath(asset, generatedSets.get(asset), false);
     const branch = path[0]?.id;
     if (branch === 'tools' && path[1]) path[1] = { ...path[1], label: packTitles.get(asset.pack.id) ?? asset.pack.id };
-    const prefixes = [[], ...(branch && accumulators.all.has(branch) ? [[branch]] : [])];
+    const prefixes = [[], ...(branch && accumulators.get('all')!.has(branch) ? [[branch]] : [])];
     if (prefixes.length > 1 && path[1]) prefixes.push([branch!, path[1].id]);
     if (path.length > 3) prefixes.push(path.slice(0, 3).map(({ id }) => id));
     const aliases = browserPackAliases(asset, path);
-    for (const scope of asset.rights.uses.includes('in-game') ? scopes : (['all'] as const)) {
+    const inGame = asset.rights.uses.includes('in-game');
+    const holds = (scope: string) =>
+      scope === 'all' || (inGame && (scope === 'game' || KIND_LISTS.get(scope)!.some((kind) => kind === asset.kind)));
+    for (const scope of scopes.filter(holds)) {
       for (const prefix of prefixes) {
         const { stats, browser } = accumulator(scope, prefix);
         stats.add(asset);
@@ -108,7 +121,7 @@ export function buildBrowserPaths(
     scopes.map((scope) => [
       scope,
       Object.fromEntries(
-        [...accumulators[scope]].flatMap(([key, { stats, browser }]) => {
+        [...accumulators.get(scope)!].flatMap(([key, { stats, browser }]) => {
           const state = browser.state();
           // A leaf page lists its assets, which a summary cannot answer; it keeps the row scan.
           if (key.includes('/') && !state.categories.length) return [];
@@ -162,7 +175,10 @@ function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQu
   if (!saved || !kinds?.length) return saved;
   // A kinds filter that hides nothing on this path still matches its summary.
   const hides = ([kind, count]: [string, number]) => count > 0 && !kinds.some((value) => value === kind);
-  return Object.entries(saved.stats.facets.kind ?? {}).some(hides) ? undefined : saved;
+  if (!Object.entries(saved.stats.facets.kind ?? {}).some(hides)) return saved;
+  // New Game leaves out voices, fonts and maps. Its own summaries spare it a read of every asset (#3794).
+  const listed = use === 'in-game' ? paths[kindsKey(kinds)] : undefined;
+  return listed && Object.prototype.hasOwnProperty.call(listed, path) ? listed[path] : undefined;
 }
 
 /** Answer a represented browse page from its saved summary; Atlas is still merged live. */
@@ -194,7 +210,8 @@ function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQue
   const id = path[depth]!;
   const category = saved.browser.categories.find((item) => item.id === id);
   // A pack that curation moved into a set keeps its old path (`browserPathForQuery`), which no summary lists.
-  return [...new Set([...(category?.packIds ?? []), id])];
+  // A set's own packs can have left it for VFX, and its old pages still list them.
+  return [...new Set([...(category?.packIds ?? []), ...setPackIds(id), id])];
 }
 
 /** Narrow an opened pack and game allowlists in SQLite before hydrating rows; the shared filter still checks them. */

@@ -3,6 +3,12 @@ import type { EnvName } from './names.js';
 // Internal tokens, job tokens and sign-in settings (names.ts spreads them in place, keeping .env.example order).
 export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
   {
+    name: 'OGM_REPOSITORY_CREATE_TOKEN',
+    unit: 'commit',
+    kind: 'secret',
+    doc: "a personal account's token that creates new games' repositories; unset for an organization",
+  },
+  {
     name: 'OGM_INTERNAL_TOKEN',
     unit: 'shared',
     kind: 'secret',
@@ -15,6 +21,13 @@ export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     prod: true,
     doc: 'shared API and games-host key for authenticated asset requests',
+  },
+  {
+    name: 'OGM_AGENT_TOKEN',
+    unit: 'gm',
+    // Not a `secret`: ogm-env-init makes up a value for those, and any value here stands in for the computer's sign-in.
+    kind: 'string',
+    doc: 'the sign-in of a cloud agent, from gm login --for-cloud; goes with OGM_APP_ORIGIN (optional)',
   },
   { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
   { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', prod: true, doc: 'HMAC key for gmj1 job tokens' },

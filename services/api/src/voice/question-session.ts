@@ -8,7 +8,7 @@ import { findCommand } from '../build-chat/store.js';
 import { answerCommand } from '../job-commands/answer.js';
 import { answerVoiceRoundChoice } from './round-choice.js';
 import { listProductQuestions } from '../commands/list.js';
-import { listDesignDecisions } from '../design-decisions/store.js';
+import { chosenLabel, listDesignDecisions } from '../design-decisions/store.js';
 import { selectedOption } from './select-option.js';
 
 type QuestionsTarget = Extract<VoiceTarget, { kind: 'questions' }>;
@@ -32,8 +32,7 @@ export async function questionSession(deps: AppDeps, gameId: string): Promise<Qu
   });
   const decisions = listDesignDecisions(deps.db, gameId);
   const settled = decisions.map((decision) => {
-    const chosen = decision.options.find(({ id }) => id === decision.chosen)?.label ?? decision.chosen;
-    return `- ${decision.id} ${decision.question}: ${chosen}${decision.origin === 'default' ? ' (default)' : ''}`;
+    return `- ${decision.id} ${decision.question}: ${chosenLabel(decision)}${decision.origin === 'default' ? ' (default)' : ''}`;
   });
   return {
     commands: questions.map((question) => ({

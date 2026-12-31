@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import { GlassOrb } from './Glass';
+import { GlassSpinner } from './GlassSpinner';
 import { GlassTrailerFullscreen } from './GlassTrailerFullscreen';
 import {
   clearFullscreenHistoryMarker,
@@ -34,6 +35,8 @@ export type GlassTrailerProps = {
   className?: string;
   /** Hide the inline full-screen button (for example during an exit transition). */
   hideFullscreenButton?: boolean;
+  /** The video is still loading: a spinner stands beside the full-screen button. */
+  loading?: boolean;
   /** Runs inside the user click gesture before opening full screen. */
   onBeforeFullscreen?: (video: HTMLVideoElement) => void;
 };
@@ -52,6 +55,7 @@ export function GlassTrailer({
   hostClassName,
   className,
   hideFullscreenButton = false,
+  loading = false,
   onBeforeFullscreen,
 }: GlassTrailerProps) {
   const [ownedVideo] = useState<HTMLVideoElement | null>(() =>
@@ -207,6 +211,7 @@ export function GlassTrailer({
           <Icon name="fullscreen" size={18} />
         </GlassOrb>
       )}
+      {loading && !open && <GlassSpinner className="ogm-trailer-loading" label="Loading trailer" />}
       {open && video && (
         <GlassTrailerFullscreen video={video} label={label} rotated={rotated} onClose={closeFullscreen} />
       )}

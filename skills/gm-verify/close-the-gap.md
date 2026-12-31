@@ -29,6 +29,19 @@ the fixes cap, the round cap and the deliverable gate; the rubric and the reason
 
 ## Match a visual reference
 
-Before building, open every reference separately and write an itemised feature inventory in the workpad. Measure the details that carry the look (such as per-edge highlights, fill and background colours, glow width, shadow, icon size and selected-state inset); use pixel samples where subtle contrast is hard to judge. If a brief misdescribes a visible detail, record the conflict and use the measured image for that detail. Preserve explicitly requested changes and functional requirements.
+Before building, open every reference separately at native size and inspect a 3–4× crop of every control's edge; a
+comparison sheet does not replace this. Write a feature inventory in the workpad for each reference: top, shoulders,
+sides and bottom of the rim; fill against the background; gradient stops; inner glow width; outer hairline; shadow; blur;
+selected state; and icon size and weight. Sample pixel colours and luminance for each amplitude and record the values
+beside the observations. Where the ticket text misdescribes a visual detail, the measured image wins; record the
+conflict. Preserve explicitly requested changes and functional requirements.
 
-Render at the reference's scale and crop. Inspect each feature against the inventory, including enlarged edge crops, and record pass or fail. Fix every failed item and repeat before posting. A comparison sheet or a generic computed-style assertion alone is not a visual check; never ship a known fixable mismatch as a mock limitation. When a feature has a measured profile, report its metric alongside the visual comparison.
+Build and render at the reference's scale, inspect the same crops, and mark every inventory item pass or fail. Fix each
+failure and repeat. Post the measured inventory and the item-by-item results with the review round. Never ship a noticed
+gap as a limitation without a card asking Kevin. A comparison sheet or a computed-style assertion alone is not a visual
+check.
+
+Run `gm look profile` on measured circle and capsule control boxes, and declare each such control in
+`design/look-profiles.json` so `gm look check` gates the current sheet. A missing declaration is unchecked, never a
+profile pass; report other shapes unchecked by the profile. Scores and tiers:
+[dream-loop.md](dream-loop.md). When a round counts as stalled and what to do then: [dream-loop.md](dream-loop.md), step 4.

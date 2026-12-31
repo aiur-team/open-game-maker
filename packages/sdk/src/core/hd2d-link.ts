@@ -1,6 +1,13 @@
+import type { HostToGame } from '@ogm/contracts/bridge';
+
+import type { SendEnvelope } from './host-api.js';
+
 /** What the running HD-2D renders: its scene document and the biome and weather it renders in. */
 export interface Hd2dState {
   doc: unknown;
+  /** The id its light is saved under, and the game's own document. Only of a scene with an id. */
+  id?: string;
+  base?: unknown;
   biome?: string;
   weather?: string;
 }
@@ -45,4 +52,38 @@ export function linkedHd2d(): Hd2dLink | undefined {
 export function watchHd2d(watcher: () => void): () => void {
   watchers.add(watcher);
   return () => watchers.delete(watcher);
+}
+
+/**
+ * Tells the editor's HD-2D tool what the scene renders, now and after each change. A slider drag changes it many times
+ * a frame: one report each.
+ */
+export function reportHd2d(send: SendEnvelope, isCurrent: () => boolean): () => void {
+  let waits = false;
+  const report = () => {
+    if (waits) return;
+    waits = true;
+    queueMicrotask(() => {
+      waits = false;
+      if (isCurrent()) send('hd2d.scene', linkedHd2d()?.state() ?? { doc: null });
+    });
+  };
+  const stop = watchHd2d(report);
+  if (linkedHd2d()) report();
+  return stop;
+}
+
+/** Answers `hd2d.apply`. */
+export function applyHd2d({ id, payload }: Extract<HostToGame, { t: 'hd2d.apply' }>, send: SendEnvelope): void {
+  const link = linkedHd2d();
+  if (!link) {
+    send('error', { code: 'unsupported', message: 'this scene has no HD-2D' }, id);
+    return;
+  }
+  try {
+    link.apply(payload.doc, payload.weather);
+  } catch (error) {
+    /* The scene keeps the document it had: an editor slip, not a broken game. */
+    send('error', { code: 'hd2d_rejected', message: String(error) }, id);
+  }
 }

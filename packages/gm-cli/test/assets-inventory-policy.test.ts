@@ -11,6 +11,7 @@ import {
   verifyLibraryInventory,
 } from '@ogm/asset-cards';
 
+import { KIT_ASSET, addKitPack } from '../../../scripts/test/kit-pack.js';
 import { renderStandaloneTemplate } from '../../game-repo-template/src/repo.js';
 import { fakePin } from '../../game-repo-template/test/standalone-pin.js';
 import { legacyBlobGrants, stagePublishAssets } from '../src/publish-assets.js';
@@ -56,14 +57,16 @@ function game(): string {
 async function snapshot(cwd: string, root: string): Promise<void> {
   const result = await gm(['assets', 'inventory'], { cwd, env: { OGM_ASSETS_ROOT: root } });
   expect(result, result.err.join('\n')).toMatchObject({ code: 0 });
-  if (!existsSync(join(cwd, '.git'))) {
-    const run = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
-    run('init', '-q');
-    run('add', inventoryFile);
-    const message = join(tempDir('gm-inventory-commit-'), 'message');
-    writeFileSync(message, 'Add inventory\n');
-    run('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-q', '-F', message);
-  }
+  if (!existsSync(join(cwd, '.git'))) commitSnapshot(cwd);
+}
+
+function commitSnapshot(cwd: string): void {
+  const run = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
+  run('init', '-q');
+  run('add', inventoryFile);
+  const message = join(tempDir('gm-inventory-commit-'), 'message');
+  writeFileSync(message, 'Add inventory\n');
+  run('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-q', '-F', message);
 }
 
 function build(cwd: string, root?: string, env: Record<string, string> = {}) {
@@ -157,13 +160,36 @@ describe('committed asset inventory', () => {
   });
 });
 
+describe('packs outside a committed inventory', () => {
+  it('refuses a copy from a pack the game does not use, on the host and at publish', async () => {
+    const cwd = game();
+    const root = emptyLibrary();
+    addKitPack(root, 'fixture');
+    await snapshot(cwd, root);
+    const result = await build(cwd, root);
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('matches a library asset');
+    await expect(stagePublishAssets(cwd, tempDir('gm-staged-'), root, null)).rejects.toThrow('matches a library asset');
+  });
+
+  it('refuses a snapshot made before the game used a pack', async () => {
+    const cwd = game();
+    await snapshot(cwd, emptyLibrary());
+    const path = join(cwd, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(path, 'utf8'));
+    lock.assets[0].derived_from = [KIT_ASSET];
+    writeFileSync(path, JSON.stringify(lock));
+    expect((await build(cwd)).err.join('\n')).toContain('assets.inventory.json does not cover kit');
+  });
+});
+
 describe('committed inventory drift and staging', () => {
   it('refuses a valid snapshot that differs from the committed version', async () => {
     const cwd = game();
     const root = emptyLibrary();
     await snapshot(cwd, root);
-    writeFileSync(join(root, 'catalog.json'), '{ "packs": [], "inspiration": [] }\n');
-    await snapshot(cwd, root);
+    addKitPack(root);
+    writeFileSync(join(cwd, inventoryFile), await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] }));
     const result = await build(cwd);
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('committed');
@@ -173,8 +199,8 @@ describe('committed inventory drift and staging', () => {
     const cwd = game();
     const root = emptyLibrary();
     await snapshot(cwd, root);
-    writeFileSync(join(root, 'catalog.json'), '{ "packs": [], "inspiration": [] }\n');
-    await snapshot(cwd, root);
+    addKitPack(root);
+    writeFileSync(join(cwd, inventoryFile), await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] }));
     const stage = tempDir('gm-forged-stage-');
     mkdirSync(join(stage, 'packs'));
     const digest = createHash('sha256')
@@ -189,9 +215,10 @@ describe('committed inventory drift and staging', () => {
   it('refuses a snapshot that disagrees with the reachable host library', async () => {
     const cwd = game();
     const root = emptyLibrary();
-    await snapshot(cwd, root);
-    mkdirSync(join(root, 'packs/missing/1/extracted'), { recursive: true });
-    writeFileSync(join(root, 'packs/missing/1/extracted/new.txt'), 'new host asset');
+    const used = addKitPack(root);
+    writeFileSync(join(cwd, inventoryFile), await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] }));
+    commitSnapshot(cwd);
+    writeFileSync(used, 'changed!');
     const result = await build(cwd, root);
     expect(result.code).toBe(1);
     expect(result.err.join('\n').toLowerCase()).toContain('inventory');

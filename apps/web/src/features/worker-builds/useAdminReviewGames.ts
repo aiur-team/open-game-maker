@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { useCheckStands } from '../../routes/admin/last-answer';
+import { readList } from '../../lib/api/read-list';
 
 export function useAdminReviewGames(creatorId: string | undefined, admin: boolean) {
   const { data: session } = useSession();
@@ -11,7 +12,7 @@ export function useAdminReviewGames(creatorId: string | undefined, admin: boolea
     enabled: Boolean(creatorId && session?.user.id === creatorId) && admin,
     queryFn: async () => {
       try {
-        return await api<{ games: { id: string; title: string; ownerId: string; slug: string | null }[] }>(
+        return await readList<{ games: { id: string; title: string; ownerId: string; slug: string | null }[] }>(
           '/me/review-games',
         );
       } catch (error) {

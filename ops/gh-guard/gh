@@ -1,0 +1,50 @@
+#!/bin/sh
+# Stands before the real gh. A call that writes text goes through check.mjs, which refuses private words of this machine
+# (~/.config/ogm/private-words.txt, the list of .githooks/pre-push) on a public repository. The rest goes straight on.
+#   Put in:    mkdir -p ~/.local/lib/ogm-gh && cp ops/gh-guard/check.mjs ~/.local/lib/ogm-gh/
+#              install -m 755 ops/gh-guard/gh ~/.local/bin/gh      (a folder before the real gh's in PATH)
+#   Take out:  rm ~/.local/bin/gh; rm -r ~/.local/lib/ogm-gh
+
+# The real gh: the first one in PATH after this file.
+gg_real= gg_ifs=$IFS
+IFS=:
+set -f
+for gg_dir in $PATH; do
+  if [ "$gg_dir/gh" -ef "$0" ]; then gg_real=
+  elif [ -z "$gg_real" ] && [ -x "$gg_dir/gh" ]; then gg_real=$gg_dir/gh; fi
+done
+set +f
+IFS=$gg_ifs
+gg_real=${gg_real:-/usr/bin/gh}
+
+# Can this call write text? Decided here, so that reads work even without node.
+gg_cmd= gg_sub= gg_last= gg_method= gg_fields= gg_maybe=
+for gg_arg; do
+  case $gg_last in
+    -R | --repo) gg_last=; continue ;;
+    -X | --method) gg_method=$gg_arg ;;
+  esac
+  case $gg_arg in
+    -X?*) gg_method=${gg_arg#-X} gg_method=${gg_method#=} ;;
+    --method=*) gg_method=${gg_arg#--method=} ;;
+    -[fF]* | -i[fF]* | --field* | --raw-field* | --input*) gg_fields=1 ;;
+    -*) ;;
+    *) if [ -z "$gg_cmd" ]; then gg_cmd=$gg_arg; elif [ -z "$gg_sub" ]; then gg_sub=$gg_arg; fi ;;
+  esac
+  case $gg_arg in *mutation* | *=@* | --input*) gg_maybe=1 ;; esac
+  gg_last=$gg_arg
+done
+gg_write=
+case $gg_cmd in
+  pr | issue)
+    case $gg_sub in create | new | edit | comment | review | close | reopen | merge) gg_write=1 ;; esac ;;
+  api)
+    case ${gg_method:-${gg_fields:+POST}} in '' | [Gg][Ee][Tt]) ;; *) gg_write=1 ;; esac
+    # Every GraphQL call is a POST; without a mutation it only reads.
+    case " $* " in *" graphql "* | *" /graphql "*) [ -n "$gg_maybe" ] || gg_write= ;; esac ;;
+esac
+[ -n "$gg_write" ] || exec "$gg_real" "$@"
+
+# A shell without nvm has no node in PATH.
+gg_node=$(command -v node || ls "$HOME"/.nvm/versions/node/*/bin/node 2> /dev/null | tail -n 1)
+exec "${gg_node:-node}" "$(dirname "$(readlink -f "$0")")/../lib/ogm-gh/check.mjs" "$gg_real" "$gg_cmd" "$@"

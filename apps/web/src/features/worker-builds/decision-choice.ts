@@ -4,8 +4,13 @@ import type { SessionAnsweredCommand } from './useAnsweredReviews';
 import { commandSource } from './review-command';
 
 export function choiceLabel(choice: string): string {
-  return choice.replace(/^Picked /u, '');
+  const label = choice.replace(/^Picked /u, '');
+  // A change request has one name, its button's.
+  return label === 'Needs work' ? 'Needs changes' : label;
 }
+
+/** A change request is not a finished thing, so its badge is not green. */
+export const choiceTone = (choice: string) => (choiceLabel(choice) === 'Needs changes' ? 'wait' : 'done');
 
 // The ledger has no decision version. Pair repeated answers in order, at most once per row.
 export function pairLedgerAnswers(entries: readonly CommandReviewEntry[], answers: readonly SessionAnsweredCommand[]) {
@@ -62,7 +67,8 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
     )
       return true;
   }
-  if (entry.option_id !== (review.optionId ?? review.likes[0])) return false;
+  // Without a like the two sides may name different options, or none: no option was picked.
+  if (review.likes.length > 0 && entry.option_id !== (review.optionId ?? review.likes[0])) return false;
   const same = (left: string[], right: string[]) =>
     left.length === right.length && left.every((id) => right.includes(id));
   return (
@@ -92,9 +98,9 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
 export function commandChoice(
   command: Pick<GameCommand, 'pick' | 'options'>,
   likes: readonly string[],
-  optionId: string,
+  optionId: string | undefined,
 ): string | undefined {
-  if (!likes.includes(optionId)) return undefined;
+  if (optionId === undefined || !likes.includes(optionId)) return undefined;
   const ids = command.pick === 'many' ? likes : [optionId];
   return `Picked ${ids.map((id) => withoutLinks(command.options.find((option) => option.id === id)?.label ?? id)).join(', ')}`;
 }

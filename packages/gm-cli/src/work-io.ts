@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { CommandError, type GmContext } from './command.js';
@@ -19,6 +21,14 @@ export function matchesWorkTicket(body: string, branch: string, members: Set<num
     references.some((id) => members.has(id)) ||
     [...members].some((id) => new RegExp(`(?:^|/)${id}(?:-|$)`).test(branch))
   );
+}
+
+export async function readPrBody(ctx: GmContext, path: string): Promise<string> {
+  try {
+    return await readFile(resolve(ctx.cwd, path), 'utf8');
+  } catch {
+    throw new CommandError(`cannot read PR body ${path}`);
+  }
 }
 
 /** Run a bounded, argument-vector-only context read without hiding the underlying diagnostic. */

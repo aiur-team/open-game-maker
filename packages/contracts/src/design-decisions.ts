@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 
 // A design decision is one answered aiur Command from a game's New Game design conversation. The player's answer and
 // the provisional default both land here; `origin` says which one it was and `skipped` records a player who took the
@@ -16,7 +16,7 @@ export const DesignDecisionOption = z.object({
 
 export const DesignDecision = z.object({
   id: DecisionIdentifier,
-  game_id: Id,
+  game_id: GameId,
   job_id: Id,
   // The aiur ticket the Command belongs to, as the Commands inbox models it; null until the job is linked.
   ticket: z.string().trim().min(1).max(40).nullable(),
@@ -25,7 +25,8 @@ export const DesignDecision = z.object({
   question: z.string().trim().min(1).max(8000),
   options: z.array(DesignDecisionOption).min(2).max(12),
   recommended: OptionId.nullable(),
-  chosen: OptionId,
+  // Null when the player reviewed the options and liked none of them.
+  chosen: OptionId.nullable(),
   origin: z.enum(['player', 'default']),
   skipped: z.boolean(),
   affects: z.array(z.string().trim().min(1).max(200)).max(20),
@@ -37,7 +38,7 @@ export const DesignDecision = z.object({
 export const DesignDecisionSummary = z.object({
   id: DecisionIdentifier,
   question: z.string().trim().min(1).max(8000),
-  chosen: OptionId,
+  chosen: OptionId.nullable(),
   chosen_label: z.string().trim().min(1).max(200),
   origin: z.enum(['player', 'default']),
   skipped: z.boolean(),

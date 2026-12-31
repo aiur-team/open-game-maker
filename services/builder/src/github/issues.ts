@@ -1,5 +1,9 @@
 import { request as octokitRequest } from '@octokit/request';
 
+import { blocker, blockerNumbers, containsBlocker, record, splitRepo } from './blockers.js';
+import { closeAsNotPlanned } from './close-issue.js';
+import { findByMarkers, labelNames } from './find-ticket.js';
+
 export type GitHubResponse = {
   status: number;
   data: unknown;
@@ -22,9 +26,13 @@ export interface IssuesClient {
   addLabel(repo: string, issueNumber: number, name: string): Promise<void>;
   addLabels(repo: string, issueNumber: number, names: string[]): Promise<void>;
   removeLabel(repo: string, issueNumber: number, name: string): Promise<void>;
-  blockBy?(repo: string, issueNumber: number, blockerNumber: number): Promise<void>;
+  /** `skipClosed`: a closed blocker is satisfied; without it one is an error. */
+  blockBy?(repo: string, issueNumber: number, blockerNumber: number, options?: { skipClosed?: boolean }): Promise<void>;
   unblockBy?(repo: string, issueNumber: number, blockerNumber: number): Promise<void>;
+  /** The issues of the same repository that block this one. */
+  blockers?(repo: string, issueNumber: number): Promise<number[]>;
   close?(repo: string, issueNumber: number): Promise<void>;
+  update?(repo: string, issueNumber: number, issue: { title: string; body: string; state?: 'open' }): Promise<void>;
   // `prefix` is the daemon's lifecycle-label prefix: a game daemon writes `<game-slug>:<state>`, never `agent:<state>`.
   setStateLabel(
     repo: string,
@@ -82,34 +90,6 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
         await sleep(retryDelay(normalized, attempt));
       }
     }
-  }
-
-  async function blocker(repo: string, number: number) {
-    const parts = splitRepo(repo);
-    const value = record(
-      (
-        await call('GET /repos/{owner}/{repo}/issues/{issue_number}', {
-          owner: parts.owner,
-          repo: parts.name,
-          issue_number: number,
-        })
-      ).data,
-    );
-    if (typeof value.id !== 'number' || !Number.isSafeInteger(value.id)) throw new Error('invalid blocker issue');
-    return { id: value.id, state: value.state };
-  }
-
-  async function containsBlocker(repo: string, issueNumber: number, id: number): Promise<boolean> {
-    const parts = splitRepo(repo);
-    const result = await call('GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by', {
-      owner: parts.owner,
-      repo: parts.name,
-      issue_number: issueNumber,
-      per_page: 100,
-      headers: { 'X-GitHub-Api-Version': '2026-03-10' },
-    });
-    if (!Array.isArray(result.data)) throw new Error('invalid blocker response');
-    return result.data.some((item) => record(item).id === id);
   }
 
   return {
@@ -173,29 +153,7 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       return { number: data.number, url: typeof data.html_url === 'string' ? data.html_url : '' };
     },
 
-    async findByMarkers(repo, jobId, key) {
-      const { owner, name } = splitRepo(repo);
-      const result = await call('GET /repos/{owner}/{repo}/issues', {
-        owner,
-        repo: name,
-        labels: `feature:gm-${jobId}`,
-        state: 'all',
-        per_page: 100,
-      });
-      if (!Array.isArray(result.data)) return null;
-      const marker = `gm-job:${jobId} gm-ticket:${key} `;
-      for (const value of result.data) {
-        const issue = record(value);
-        if (typeof issue.number !== 'number' || typeof issue.body !== 'string' || !issue.body.includes(marker))
-          continue;
-        return {
-          number: issue.number,
-          url: typeof issue.html_url === 'string' ? issue.html_url : '',
-          labels: labelNames(issue.labels),
-        };
-      }
-      return null;
-    },
+    findByMarkers: (repo, jobId, key) => findByMarkers(call, repo, jobId, key),
 
     async ensureLabel(repo, name, color = '0e8a16', description = '') {
       const parts = splitRepo(repo);
@@ -252,11 +210,12 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       }
     },
 
-    async blockBy(repo, issueNumber, blockerNumber) {
+    async blockBy(repo, issueNumber, blockerNumber, options) {
       const parts = splitRepo(repo);
-      const target = await blocker(repo, blockerNumber);
+      const target = await blocker(call, repo, blockerNumber);
+      if (target.state !== 'open' && options?.skipClosed) return;
       if (target.state !== 'open') throw new Error('planner parent is not open');
-      if (await containsBlocker(repo, issueNumber, target.id)) return;
+      if (await containsBlocker(call, repo, issueNumber, target.id)) return;
       try {
         await call('POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by', {
           owner: parts.owner,
@@ -266,15 +225,15 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
           headers: { 'X-GitHub-Api-Version': '2026-03-10' },
         });
       } catch (error) {
-        if (!(await containsBlocker(repo, issueNumber, target.id))) throw error;
+        if (!(await containsBlocker(call, repo, issueNumber, target.id))) throw error;
       }
-      if (!(await containsBlocker(repo, issueNumber, target.id))) throw new Error('planner gate not recorded');
+      if (!(await containsBlocker(call, repo, issueNumber, target.id))) throw new Error('planner gate not recorded');
     },
 
     async unblockBy(repo, issueNumber, blockerNumber) {
       const parts = splitRepo(repo);
-      const target = await blocker(repo, blockerNumber);
-      if (!(await containsBlocker(repo, issueNumber, target.id))) return;
+      const target = await blocker(call, repo, blockerNumber);
+      if (!(await containsBlocker(call, repo, issueNumber, target.id))) return;
       try {
         await call('DELETE /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by/{issue_id}', {
           owner: parts.owner,
@@ -284,18 +243,25 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
           headers: { 'X-GitHub-Api-Version': '2026-03-10' },
         });
       } catch (error) {
-        if (await containsBlocker(repo, issueNumber, target.id)) throw error;
+        if (await containsBlocker(call, repo, issueNumber, target.id)) throw error;
       }
-      if (await containsBlocker(repo, issueNumber, target.id)) throw new Error('planner gate still present');
+      if (await containsBlocker(call, repo, issueNumber, target.id)) throw new Error('planner gate still present');
     },
 
+    blockers: (repo, issueNumber) => blockerNumbers(call, repo, issueNumber),
+
     async close(repo, issueNumber) {
+      splitRepo(repo);
+      await closeAsNotPlanned(call, repo, issueNumber);
+    },
+
+    async update(repo, issueNumber, issue) {
       const parts = splitRepo(repo);
       await call('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
         owner: parts.owner,
         repo: parts.name,
         issue_number: issueNumber,
-        state: 'closed',
+        ...issue,
       });
     },
 
@@ -309,25 +275,6 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       if (!current.includes(target)) await this.addLabel(repo, issueNumber, target);
     },
   };
-}
-
-function splitRepo(repo: string): { owner: string; name: string } {
-  const match = /^([^/]+)\/([^/]+)$/.exec(repo);
-  if (!match) throw new TypeError(`Invalid GitHub repository: ${repo}`);
-  return { owner: match[1]!, name: match[2]! };
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
-function labelNames(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((label) => {
-    if (typeof label === 'string') return [label];
-    const name = record(label).name;
-    return typeof name === 'string' ? [name] : [];
-  });
 }
 
 function markers(body: string): { jobId: string; key: string } {

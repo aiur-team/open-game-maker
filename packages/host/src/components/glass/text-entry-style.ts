@@ -12,8 +12,7 @@ export const TEXT_ENTRY_CSS = `
   --te-focus: var(--ogm-role-focus, #6fd6b4);
   --te-focus-width: var(--ogm-component-focus-width, 3px);
   --te-display: var(--ogm-font-display, Fredoka, Nunito, system-ui, sans-serif);
-  --te-gloss: var(--ogm-glass-gloss, linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06) 45%, transparent 80%, rgba(255, 255, 255, .05)));
-  --te-card-gloss: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 45%, transparent 80%);
+  --te-rim: var(--ogm-component-rim, inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.72), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.27), inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.31), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.27), inset 2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24), inset -2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24), inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.12), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.06));
   --te-card-fill: rgba(14, 13, 20, .3);
   --te-card-fill-hi: rgba(14, 13, 20, .42);
   --te-header: 60px;
@@ -35,10 +34,11 @@ export const TEXT_ENTRY_CSS = `
   box-sizing: border-box;
   container: ogm-text-entry / size;
   position: fixed;
-  /* A phone's keyboard covers part of the page. The host names the part that is left. */
+  /* A phone's keyboard covers part of the page. The host names the part that is left. The app's home-screen page can
+     end above the screen's edge: --screen-h is the whole screen then. */
   inset: var(--te-screen-top, 0px) 0 auto;
   width: 100%;
-  height: var(--te-screen-height, 100%);
+  height: var(--te-screen-height, var(--screen-h, 100%));
   max-width: none;
   max-height: none;
   overflow: hidden;
@@ -121,7 +121,7 @@ export const TEXT_ENTRY_CSS = `
   height: var(--te-slot-height);
   margin-block: auto;
   border-radius: 14px;
-  background: var(--te-card-gloss), var(--te-card-fill);
+  background: var(--te-card-fill);
   font: 700 var(--te-letter)/1 var(--te-display);
 }
 .ogm-handheld-text-entry .ogm-text-entry-input {
@@ -193,7 +193,7 @@ export const TEXT_ENTRY_CSS = `
   cursor: pointer;
   color: var(--te-ink);
   font: 600 var(--te-type)/1 var(--te-display);
-  background: var(--te-card-gloss), var(--te-card-fill);
+  background: var(--te-card-fill);
   -webkit-tap-highlight-color: transparent;
 }
 .ogm-handheld-text-entry .ogm-text-entry-key[hidden] { display: none; }
@@ -207,7 +207,7 @@ export const TEXT_ENTRY_CSS = `
   background: var(--te-card-fill-hi);
 }
 .ogm-handheld-text-entry .ogm-text-entry-key.ogm-text-entry-done {
-  background: var(--te-gloss), var(--te-go);
+  background: var(--te-go);
   color: var(--te-dark);
 }
 .ogm-text-entry-footer {
@@ -242,10 +242,10 @@ export const TEXT_ENTRY_CSS = `
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--ogm-component-button-edge, rgba(255, 255, 255, .3));
+  border: 1px solid transparent;
   border-radius: 50%;
   cursor: pointer;
-  background: var(--te-gloss), var(--ogm-component-button-fill, rgba(57, 54, 67, .6));
+  background: var(--ogm-component-button-fill, rgba(57, 54, 67, .5));
   color: var(--te-ink);
   -webkit-tap-highlight-color: transparent;
 }
@@ -281,11 +281,18 @@ export const TEXT_ENTRY_CSS = `
   content: '';
   position: absolute;
   inset: 0;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-glass-edge, linear-gradient(to bottom, rgba(255, 255, 255, .38), rgba(242, 234, 214, .16) 45%, rgba(0, 0, 0, .28)));
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  box-shadow: var(--te-rim);
+}
+.ogm-text-entry-cancel::after,
+.ogm-text-entry-typing .ogm-text-entry-key.ogm-text-entry-done::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--te-rim);
 }
 .ogm-text-entry-typing .ogm-text-entry-title {
   position: static;
@@ -293,7 +300,7 @@ export const TEXT_ENTRY_CSS = `
   min-height: 40px;
   font: 700 clamp(32px, 8vw, 48px)/1.05 var(--te-display);
 }
-.ogm-text-entry-typing .ogm-text-entry-cancel { position: static; grid-area: 1 / 2; }
+.ogm-text-entry-typing .ogm-text-entry-cancel { position: relative; inset: auto; grid-area: 1 / 2; }
 .ogm-text-entry-typing .ogm-text-entry-body {
   position: static;
   grid-column: 1 / -1;
@@ -319,9 +326,10 @@ export const TEXT_ENTRY_CSS = `
   width: 100%;
   height: 68px;
   padding: 0 32px;
-  border: 1px solid var(--ogm-component-action-edge, rgba(255, 255, 255, .55));
+  position: relative;
+  border: 1px solid transparent;
   border-radius: var(--ogm-radius-pill, 999px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 12px 30px -10px var(--te-go);
+  box-shadow: 0 12px 30px -10px var(--te-go);
   font: 600 24px/1 var(--te-display);
 }
 .ogm-text-entry-typing .ogm-text-entry-done svg { display: none; }

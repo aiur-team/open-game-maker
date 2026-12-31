@@ -1,32 +1,27 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isScalar, parse, parseDocument } from 'yaml';
+import { boundedBody } from './registry-body.js';
 
 const EMAIL = /(?<![A-Z0-9._%+@-])[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}\b/giu;
 const PACKAGE = /^((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*)@(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)$/u;
+
+/* 2,000 new packages took 9 s against the registry with 32 lookups at a time, and 33 s with 8 (#3714). */
+export const MAX_LOCKFILE_PACKAGES = 2_000;
+const LOOKUPS_AT_ONCE = 32;
 
 type ObjectMap = Record<string, unknown>;
 function object(value: unknown): ObjectMap | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as ObjectMap) : undefined;
 }
 
-async function boundedBody(response: Response): Promise<string> {
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) break;
-      bytes += part.value.byteLength;
-      if (bytes > 1_000_000) throw new Error('registry response too large');
-      chunks.push(part.value);
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
+type LockfileVerification = {
+  integrities: Set<string>;
+  emailMatches: Set<string>;
+  complete: boolean;
+  unavailable: boolean;
+  /** The number of packages to look up, only when it is over the limit. */
+  packagesOverLimit?: number;
+};
 
 /** Verify new package digests and public contacts against the fixed npm registry; preserve unchanged base digests. */
 export async function verifiedLockfileMetadata(
@@ -34,13 +29,8 @@ export async function verifiedLockfileMetadata(
   headText: string,
   fetcher: typeof fetch = fetch,
   proven: (key: string, entry: unknown) => boolean = () => false,
-): Promise<{
-  integrities: Set<string>;
-  emailMatches: Set<string>;
-  complete: boolean;
-  unavailable: boolean;
-}> {
-  const result = {
+): Promise<LockfileVerification> {
+  const result: LockfileVerification = {
     integrities: new Set<string>(),
     emailMatches: new Set<string>(),
     complete: false,
@@ -104,11 +94,12 @@ export async function verifiedLockfileMetadata(
           ...(tarball === undefined ? {} : { tarball }),
         });
     }
+    if (pending.length > MAX_LOCKFILE_PACKAGES) result.packagesOverLimit = pending.length;
     // Bound both concurrency and total work for an untrusted PR; unverified values remain subject to scanning.
     let cursor = 0;
     const deadline = AbortSignal.timeout(15_000);
     const verify = async () => {
-      while (!deadline.aborted && cursor < Math.min(pending.length, 512)) {
+      while (!deadline.aborted && cursor < Math.min(pending.length, MAX_LOCKFILE_PACKAGES)) {
         const item = pending[cursor++]!;
         try {
           const response = await fetcher(
@@ -142,7 +133,7 @@ export async function verifiedLockfileMetadata(
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(8, pending.length) }, verify));
+    await Promise.all(Array.from({ length: Math.min(LOOKUPS_AT_ONCE, pending.length) }, verify));
     if (deadline.aborted && cursor < pending.length) result.unavailable = true;
     const document = parseDocument(headText);
     if (document.errors.length) return result;

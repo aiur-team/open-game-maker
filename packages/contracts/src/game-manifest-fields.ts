@@ -135,6 +135,33 @@ export const gameModesSchema = z
   .max(12)
   .refine((modes) => new Set(modes.map((mode) => mode.id)).size === modes.length, 'Mode IDs must be unique');
 
+/* An on-screen control is not the game's own button; `host:done` only takes a text. */
+const START_STEP = /^(?!host:(?!done$)).+$/u;
+const stepsOf = (path: string) => path.split('>').map((step) => step.trim());
+
+/**
+ * How a player starts the game from its title, which the input check of every release plays (#4531). `tap` is what a
+ * finger or a mouse presses on the game's own picture: the text on a button, on a canvas `hit:<name>` (the rectangle that
+ * the game's `__gmHitAreas[name]()` gives, null while it is not shown) or `@x,y` (fractions of the canvas),
+ * `type:<name>` where the game asks for text, `host:done` to take it. `then` goes on into play and may use the
+ * on-screen controls (`host:<action>`). `keys` (key codes) and `pad` (button names) are the same start without a
+ * pointer; left out, each step is Enter, or the button at the bottom of the controller.
+ */
+export const gameStartSchema = z.looseObject({
+  tap: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine(
+      (path) => stepsOf(path).every((step) => START_STEP.test(step)),
+      'A start step is on the game itself, not on an on-screen control',
+    ),
+  then: z.string().min(1).max(300).optional(),
+  keys: z.string().min(1).max(200).optional(),
+  pad: z.string().min(1).max(200).optional(),
+});
+export type GameStart = z.infer<typeof gameStartSchema>;
+
 export const gameScreensSchema = z
   .array(
     z.looseObject({
@@ -153,6 +180,17 @@ export const gameScreensSchema = z
     (screens) => new Set(screens.map((screen) => screen.id)).size === screens.length,
     'Screen IDs must be unique',
   );
+
+/** How a player gets into the game, and to its other screens. */
+export const gameWaysManifestFields = {
+  /** How a player starts the game; without it the first mode's or the play area's tap path counts. */
+  start: gameStartSchema.optional(),
+  /**
+   * Screens other than the title and live play that no mode path passes through (an online lobby, settings, results),
+   * each with the game text tapped from the title to reach it. The Back check walks them.
+   */
+  screens: gameScreensSchema.optional(),
+};
 
 /**
  * The screens that must show Back: every step a mode's tap path passes through before play, and each declared screen.
@@ -186,6 +224,8 @@ export const assetBudgetsSchema = z.looseObject({
         .looseObject({
           mobile: z.number().nonnegative().nullish(),
           desktop: z.number().nonnegative().nullish(),
+          /** Longest texture side in px, for a picture that needs it, such as a board map. */
+          maxTexture: z.number().positive().nullish(),
         })
         .nullable(),
     )

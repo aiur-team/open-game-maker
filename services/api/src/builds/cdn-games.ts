@@ -11,8 +11,9 @@ export function privateCdnGames(): string[] {
 }
 
 /**
- * Whether files of this game may leave this host for the asset CDN: a listed game, or a private one that is named above.
- * Everything there opens only with a pass for the game. A build needs a released game; a card may show a coming one.
+ * Whether files of this game may leave this host for the asset CDN. A build goes up only for a listed, released game
+ * or a private released one named above. A card's own pictures may go up for any non-test, non-delisted game so the
+ * list on prod can show them behind their pass.
  */
 export function mayUseCdn(db: Db, gameId: string, files: 'build' | 'card'): boolean {
   const { games } = schema;
@@ -22,7 +23,7 @@ export function mayUseCdn(db: Db, gameId: string, files: 'build' | 'card'): bool
     .where(
       and(
         eq(games.id, gameId),
-        or(eq(games.visibility, 'listed'), inArray(games.id, privateCdnGames())),
+        files === 'build' ? or(eq(games.visibility, 'listed'), inArray(games.id, privateCdnGames())) : undefined,
         files === 'build' ? eq(games.releaseState, 'released') : undefined,
         eq(games.test, false),
         isNull(games.delistedAt),

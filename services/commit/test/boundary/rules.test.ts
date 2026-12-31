@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import type { AssetsLock, LockEntry } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, type AssetsLock, type LockEntry } from '@ogm/contracts';
 
 import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from './rule-evaluator.js';
 
@@ -231,8 +231,8 @@ describe('secret rule', () => {
 
 describe('pii rule', () => {
   it('only exempts verified public registry email in the scoped lockfile', () => {
-    const content = 'deprecated: contact maintainer@example.org\n';
-    const emailMatches = new Set([`1:${content.indexOf('maintainer@example.org')}:maintainer@example.org`]);
+    const content = 'deprecated: contact maintainer@example.co.uk\n';
+    const emailMatches = new Set([`1:${content.indexOf('maintainer@example.co.uk')}:maintainer@example.co.uk`]);
     const scoped = input({
       files: [file('pnpm-lock.yaml', { content })],
       scopedRootLockfile: true,
@@ -242,11 +242,11 @@ describe('pii rule', () => {
     expect(codes(evaluateDiff({ ...scoped, publicLockfileEmailMatches: new Set() }))).toContain('pii');
     expect(codes(evaluateDiff({ ...scoped, files: [file('games/a/readme.md', { content })] }))).toContain('pii');
     expect(
-      codes(evaluateDiff({ ...scoped, files: [file('pnpm-lock.yaml', { content: `${content}private@example.net` })] })),
+      codes(evaluateDiff({ ...scoped, files: [file('pnpm-lock.yaml', { content: `${content}private@example.uk` })] })),
     ).toContain('pii');
     expect(
       codes(
-        evaluateDiff({ ...scoped, files: [file('pnpm-lock.yaml', { content: `${content}maintainer@example.org` })] }),
+        evaluateDiff({ ...scoped, files: [file('pnpm-lock.yaml', { content: `${content}maintainer@example.co.uk` })] }),
       ),
     ).toContain('pii');
   });
@@ -257,8 +257,8 @@ describe('pii rule', () => {
           file('sprites.js', {
             content: [
               '"x@@@@@@@x@x@j...abc"',
-              '"@x@j.example"',
-              'Contact alice@example.com',
+              '"@x@j.examples"',
+              'Contact alice@example.co.uk',
               // RestoreBound sprites.js line 3811, refused by the release gate (core #1763).
               '  "...............j@j.jjjj@@@@@@@jjjj..j@j.............",',
               'Write to first.last+tag@mail.example.co.uk.',
@@ -278,7 +278,7 @@ describe('pii rule', () => {
       input({
         profileNames: ['Alice Example'],
         files: [
-          file('credits.md', { content: 'Alice Example\nalice@example.com\n+1 (415) 555-1212\n123 Main Street\n' }),
+          file('credits.md', { content: 'Alice Example\nalice@example.co.uk\n+1 (415) 555-1212\n123 Main Street\n' }),
         ],
       }),
     );
@@ -538,29 +538,13 @@ describe('game folder rule', () => {
     expect(evaluateDiff(input({ files, gamePath }))).toEqual({ allowed: true, reasons: [] });
   });
 
-  it('allows only the matching game allowlist outside the game folder', () => {
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.allow.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.pack-rules.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    expect(evaluateDiff(input({ files: [file('docs/castle-game/assets.scope.json')], gamePath }))).toEqual({
-      allowed: true,
-      reasons: [],
-    });
-    for (const path of [
-      'docs/castle-game/other.json',
-      'docs/other/assets.allow.json',
-      'docs/other/assets.pack-rules.json',
-      'docs/other/assets.scope.json',
-    ]) {
-      expect(evaluateDiff(input({ files: [file(path)], gamePath })).reasons).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: 'path', path })]),
-      );
-    }
+  it('takes asset choices only in the game folder', () => {
+    const choices = (folder: string) => ASSET_CHOICE_FILES.map((name) => file(`${folder}/${name}`));
+    expect(evaluateDiff(input({ files: choices(gamePath), gamePath }))).toEqual({ allowed: true, reasons: [] });
+    for (const { path } of [...choices('docs/castle-game'), ...choices('games/other')])
+      expect(evaluateDiff(input({ files: [file(path)], gamePath })).reasons).toEqual([
+        expect.objectContaining({ code: 'path', path }),
+      ]);
   });
 
   it("refuses a file in another game's folder", () => {

@@ -37,9 +37,9 @@ export function renderScopeTicket(input: ScopeTicketInput): {
   const file = `.gm/scope/${input.sessionId}.json`;
   const unsigned = [
     `Talk through a small game scope using these creation choices:\n\n${choices}`,
-    '## Scope\n\nUse the build chat to ask at most five questions, propose 2-3 right-sized scopes from the pack catalog, and agree one with the creator.',
+    '## Scope\n\nUse the build chat as `gm-new-game` describes. There is no question cap; a vague brief gets about ten clearly different takes from the pack catalog. Agree one scope with the creator.',
     `## Acceptance\n\n- \`${file}\` written with \`gm scope done\` and committed in this pull request\n- Run \`gm scope done --file ${file}\` after writing it\n- The agreed scope contains build tickets and does not implement game code`,
-    '## Load skills\n- gm-scope-options',
+    '## Load skills\n- gm-new-game',
   ].join('\n\n');
   const sig = createHash('sha256').update(unsigned).digest('hex');
   return {

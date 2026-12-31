@@ -8,6 +8,7 @@ description: Load for any ticket that builds or tunes how play moves forward ove
 Progression is the shape of play over seconds, minutes and sessions: what the player learns, feels, earns and keeps.
 Name the target feeling of each beat, build it from seeded, tunable systems, and prove the curve by measuring it. The
 scope still owns which mechanics exist; this skill decides when they arrive and how hard they push.
+Ideas to suggest: `gm skills search --kind mechanic role:progression <words>`.
 
 | Need | Skill |
 |---|---|
@@ -15,7 +16,7 @@ scope still owns which mechanics exist; this skill decides when they arrive and 
 | Attacks, enemy tells, attack tokens, hurtboxes, encounter rhythm inside a fight | `gm-combat` |
 | Critical path, gating and landmarks in space | `gm-level-design` |
 | Meters, banners, edge indicators | `gm-ui-hud`; music layers and ducking: `gm-audio` |
-| Tunables and editor panels | `gm-editor-tuning` |
+| Tunables and editor categories | `gm-tunables` |
 | The playtest pass and feel checklist | `gm-playtest`; hosted build and journeys: `gm-qa` |
 | Rooms, seats and shared randomness | `gm-multiplayer-ready` |
 
@@ -28,6 +29,7 @@ scope still owns which mechanics exist; this skill decides when they arrive and 
 | too grindy, slow | reward interval too long, drains outpace sources, upgrades that are only +numbers | [rewards and economy](references/rewards-and-economy.md) |
 | nothing to work toward | no meta loop, unlocks invisible, progress lost on reload | [saves and unlocks](references/saves-and-unlocks.md) |
 | did not know what to do | text tutorial, several ideas at once, no safe first room | [pacing](references/pacing.md#onboarding) |
+| stuck, frozen after a scene, got the reward twice | a wait without an end, a reward without an id | [recovery](references/recovery.md) |
 | keeps interrupting me | modal pop-ups, close-ups or pauses for routine events | "Never steal control" below |
 
 ## 1. Write the ladder before the systems
@@ -52,7 +54,7 @@ the numbers: [pacing](references/pacing.md).
 
 Fetch only the card a beat needs with `gm docs pattern <topic>` (`--list` shows all). Pick values from each card's
 ranges by the scope's feel words, export them from `src/tunables.ts`, and expose the ones worth tuning as editor
-controls (`gm-editor-tuning`).
+controls (`gm-tunables`).
 
 | Beat need | Card |
 |---|---|
@@ -129,8 +131,8 @@ variants"; option count: `gm-design-review`, preference `review-option-count`).
 - [Rewards and economy](references/rewards-and-economy.md): drafts, rarity, pseudo-random procs, sources and
   drains, resource loops, heat meters.
 - [Saves and unlocks](references/saves-and-unlocks.md): the SDK save contract, checkpoints, migration, meta unlocks.
-- Vendored background, open only when needed: `vendor/gamedev/level-design` (pacing in space),
-  `vendor/gamedev/save-systems`, `vendor/gamedev/procedural-gen`, `vendor/gamedev/prototype-fast`.
+- [Recovery](references/recovery.md): every exit of a scripted moment, rewards paid once, failure to the next decision.
+- Pacing in space and generated levels: `gm-level-design`.
 
 ## Other skills and tools
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm decisions raise`, `gm docs pattern`, `gm qa playtest`, `gm run`, `gm test`.

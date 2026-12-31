@@ -15,6 +15,8 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 import { cardTemplate, writeGeneratedAsset } from '../../generated-library.js';
 import { readLock } from '../../lock.js';
+import { assetFolders } from '../../asset-game-paths.js';
+import { inventoryGameSlug } from '../../decision-inventory.js';
 import { resolveEntry } from '../../resolve.js';
 
 const HELP = 'gm help assets promote';
@@ -94,9 +96,10 @@ export const command: GmCommand = {
     if (args.length !== 1 || !args[0]!.startsWith('t3:')) throw new UsageError('provide one t3: lock id', HELP);
     const { cards, verdict, ticket } = requiredFlags(flags);
     const root = requireAssetsRoot(ctx);
-    const entry = (await readLock(ctx.cwd))?.assets.find((candidate) => candidate.id === args[0]);
+    const { metadata, files, prefix } = assetFolders(ctx.cwd);
+    const entry = (await readLock(metadata))?.assets.find((candidate) => candidate.id === args[0]);
     if (!entry) throw new UsageError(`${args[0]} is not in this game's assets.lock.json`, 'gm assets register');
-    const game = basename(resolve(ctx.cwd));
+    const game = prefix ? inventoryGameSlug(files, files) : basename(resolve(ctx.cwd));
     const findings = /^[a-z0-9][a-z0-9-]*$/.test(game)
       ? await catalogueFindings(root, game, entry)
       : ['the game folder name cannot carry a rights grant'];
@@ -105,7 +108,7 @@ export const command: GmCommand = {
       return EXIT.usage;
     }
     const record = entry.provenance!;
-    const located = await resolveEntry(entry, { cwd: ctx.cwd, assetsRoot: root, blobRoot: ctx.blobRoot });
+    const located = await resolveEntry(entry, { cwd: files, assetsRoot: root, blobRoot: ctx.blobRoot });
     if (!located.ok) throw new UsageError(located.detail, located.fix);
     const { collection, template, set, version, slug } = await templates(resolve(ctx.cwd, cards), entry);
     const name = basename(entry.path);

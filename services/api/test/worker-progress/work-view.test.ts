@@ -1,11 +1,13 @@
 import type { AiurClient } from '@ogm/aiur-client';
-import { workFacts } from '@ogm/builder';
+import { createWorkEventLog, workFacts } from '@ogm/builder';
 import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
+import { listJobs, findJob } from '../../src/jobs/repo.js';
+import { listMissing, recordReport } from '../../src/worker-progress/reports.js';
 import { boardState } from '../../src/worker-progress/work-view.js';
-import type { TrackerTicket } from '../../src/worker-progress/tracker.js';
+import { TrackerError, type TrackerTicket } from '../../src/worker-progress/tracker.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
 // #3434: with aiur off, the game menu's Tasks, Completed and ticket detail read the work runner (#3428), scoped to
@@ -217,12 +219,16 @@ describe('with aiur off, the menu reads the work runner', () => {
   });
 
   it('a read that fails drops that row and reports the list incomplete instead of failing', async () => {
-    const { get, runner } = await setup(OPEN);
+    const { get, runner, deps } = await setup(OPEN);
+    const log = vi.fn();
+    deps.log = log;
     runner.read.mockImplementation(async (ref: WorkRef) => {
-      throw new Error(`GitHub 502 on ${ref.issue}`);
+      throw Object.assign(new Error(`GitHub 502 on ${ref.issue}`), { name: 'HttpError', status: 502 });
     });
     const { status, body } = await get('/workers');
     expect([status, body.workers, body.daemonUnavailable]).toEqual([200, [], true]);
+    const work = { 1: 'HttpError:502', 2: 'HttpError:502', 3: 'HttpError:502', 7: 'HttpError:502' };
+    expect(log).toHaveBeenCalledWith({ event: 'game_workers_incomplete', gameId: ids.game, work });
   });
 
   it("a stale tracker snapshot lists only the game's own job tickets", async () => {
@@ -230,6 +236,70 @@ describe('with aiur off, the menu reads the work runner', () => {
     deps.registry.trackerTickets = async (_repo, state) => ({ stale: true, tickets: snapshot(OPEN, state) });
     const { body } = await get('/workers');
     expect([body.workers.map((row: { ticket: string }) => row.ticket), body.trackerStale]).toEqual([['3'], true]);
+  });
+});
+
+describe('with aiur off, the menu says how far each task is', () => {
+  // Kevin on #2598: "always show progress bars and percent. N/A if an error occurred, but i also want you to identify if
+  // that ever happens and find the root".
+  const progress = (body: { workers: { ticket: string; percent: number | null; source: string }[] }) =>
+    Object.fromEntries(body.workers.map(({ ticket, percent, source }) => [ticket, [percent, source]]));
+
+  it("a started task's percent is the ticked share of its agent's checklist (#1326)", async () => {
+    const parked = { title: 'Parked', labels: ['game:blobs', 'agent:parked'] };
+    const { get, deps } = await setup({ ...OPEN, 41: parked });
+    const checklists: Record<string, string> = {
+      2: '## Agent Workpad\n- [x] Road\n- [x] Trees\n- [ ] Stills\n- [ ] Crop',
+      3: '## Agent Workpad\n\nNo plan yet.',
+      7: '## Agent Workpad\n- [x] Road\n- [x] Stills',
+      41: '## Agent Workpad\n- [x] Road\n- [ ] Trees\n- [ ] Stills',
+    };
+    const workpad = vi.fn<NonNullable<typeof deps.registry.workerWorkpad>>(async (ticket) => checklists[ticket] ?? '');
+    deps.registry.workerWorkpad = workpad;
+    expect(progress((await get('/workers?activity=1')).body)).toEqual({
+      1: [null, 'unknown'],
+      2: [50, 'workpad'],
+      3: [null, 'unknown'],
+      // Every box is ticked, but the task waits for its review: 100% is only for what is done.
+      7: [99, 'workpad'],
+      41: [33, 'workpad'],
+    });
+    // A queued task has done nothing yet, so nobody asks. The ticket's last change says whether to read it again.
+    expect(workpad.mock.calls.map(([ticket, , updatedAt]) => [ticket, updatedAt]).sort()).toEqual(
+      ['2', '3', '41', '7'].map((ticket) => [ticket, AT]),
+    );
+  });
+
+  it('a percent that cannot be read says so on its row, and is logged once with its ticket and the kind of error', async () => {
+    const { get, deps } = await setup(OPEN);
+    const log = vi.fn();
+    deps.log = log;
+    const incomplete = () => log.mock.calls.flat().filter(({ event }) => event === 'game_workers_incomplete');
+    deps.registry.workerWorkpad = async (ticket) => {
+      if (ticket === '2') throw new TrackerError(403, new Headers());
+      if (ticket === '7') return new Promise<never>(() => undefined);
+      return '';
+    };
+    vi.useFakeTimers();
+    try {
+      for (let poll = 0; poll < 2; poll += 1) {
+        const answer = get('/workers');
+        await vi.advanceTimersByTimeAsync(10_000);
+        const { body } = await answer;
+        expect(body.daemonUnavailable).toBe(false);
+        expect(progress(body)).toEqual({
+          1: [null, 'unknown'],
+          2: [null, 'failed'],
+          3: [null, 'unknown'],
+          7: [null, 'failed'],
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(incomplete()).toEqual([
+      { event: 'game_workers_incomplete', gameId: ids.game, percent: { 2: 'TrackerError:403', 7: 'TimeoutError' } },
+    ]);
   });
 });
 
@@ -314,6 +384,24 @@ describe('with aiur off, completed, detail and ticket chat read the work runner'
 });
 
 describe('with aiur off, ticket chat writes through the work runner', () => {
+  // #3761: the repository's whole closed list outlasts the app's wait, so opening a finished task must not read it.
+  it("a finished ticket no job filed opens from its own read, and another game's is still refused", async () => {
+    const closed = { state: 'closed', reason: 'completed', closedAt: AT } as const;
+    const issues: Record<number, Issue> = {
+      40: { title: 'Filed by hand', labels: ['game:blobs'], ...closed },
+      41: { title: 'Other game', labels: ['game:dusk'], ...closed },
+    };
+    const { deps, get } = await setup(issues);
+    const list = vi.fn(deps.registry.trackerTickets!);
+    deps.registry.trackerTickets = list;
+    deps.registry.trackerTicket = async (_repo, ticket, options) =>
+      (options?.includeClosed && snapshot(issues, 'closed').find((item) => item.ticket === ticket)) || null;
+
+    expect((await get('/tickets/40/detail')).body).toMatchObject({ ticket: '40', title: 'Filed by hand' });
+    expect((await get('/tickets/41/detail')).status).toBe(404);
+    expect(list.mock.calls.map(([, state]) => state)).not.toContain('closed');
+  });
+
   it("a creator's ticket message goes through the runner, only to this game's tickets", async () => {
     const { app, runner, deps } = await setup(OPEN);
     const send = (ticket: string, id: string) =>
@@ -349,5 +437,62 @@ describe('with aiur off, ticket chat writes through the work runner', () => {
     const { get, runner } = await setup(OPEN, true);
     await get('/workers');
     expect(runner.read).not.toHaveBeenCalled();
+  });
+});
+
+// #3934: the agent's own number stands ahead of its checklist, on the task and on its job.
+describe('a reported percent', () => {
+  const issues: Record<number, Issue> = {
+    3: { title: 'Building', labels: ['game:blobs', 'agent:in-progress'] },
+  };
+  const ref = { repo: 'fixture/shared', issue: 3 };
+  const report = (percent: number) => ({ percent, reason: 'left: review', agent: 'worker' });
+  type Row = { percent: number | null; source: string; old?: boolean };
+  const rows = async (get: Awaited<ReturnType<typeof setup>>['get']) =>
+    (await get('/workers?activity=1')).body.workers as Row[];
+
+  it('shows the last one, marked old after 30 minutes, and never 100 while open', async () => {
+    const { get, deps } = await setup(issues);
+    const tickets = [{ key: 'k', skills: [], dependsOn: [], acceptanceCriteria: [] }];
+    const plan = { title: 'Child', summary: '', scope: { included: [], excluded: [] }, tickets };
+    deps.db
+      .update(schema.jobs)
+      .set({
+        plan: JSON.stringify(plan),
+        reservation: JSON.stringify({ amountMicroUsd: 0, sizeClass: 'small', confidence: 'low' }),
+      })
+      .run();
+    deps.registry.workerWorkpad = async () => '- [x] one\n- [ ] two';
+    expect((await rows(get))[0]).toMatchObject({ percent: 50, source: 'workpad' });
+
+    recordReport(deps.db, ref, report(100));
+    expect((await rows(get))[0]).toMatchObject({ percent: 99, source: 'report' });
+    expect((await rows(get))[0]!.old).toBeUndefined();
+    expect(findJob(deps.db, 'j_3434')).toMatchObject({ progressPercent: 99 });
+
+    recordReport(deps.db, ref, report(30), new Date(Date.now() - 31 * 60_000));
+    expect((await rows(get))[0]).toMatchObject({ percent: 30, old: true });
+    expect(listJobs(deps.db, ids.game)[0]).toMatchObject({ progressPercent: 30, progressOld: true });
+  });
+
+  it('forgets the number of a run before the ticket was queued again', async () => {
+    const { get, deps } = await setup(issues);
+    recordReport(deps.db, ref, report(80), new Date('2026-12-01T00:00:00Z'));
+    createWorkEventLog(deps.db).record(ref, 'ticket.queued');
+    expect((await rows(get))[0]).toMatchObject({ percent: null, source: 'unknown' });
+  });
+
+  it('records a checklist that cannot be read, and a quiet worker with no number', async () => {
+    const { get, deps } = await setup(issues);
+    deps.registry.workerWorkpad = async () => {
+      throw new TrackerError(502, new Headers());
+    };
+    await rows(get);
+    expect(listMissing(deps.db)).toMatchObject([{ issue: 3, agent: 'worker', step: 'read_checklist' }]);
+
+    deps.registry.workerWorkpad = async () => '';
+    createWorkEventLog(deps.db, () => new Date(Date.now() - 11 * 60_000)).record(ref, 'ticket.started');
+    await rows(get);
+    expect(listMissing(deps.db)).toMatchObject([{ issue: 3, step: 'in-progress', error: 'no_report' }]);
   });
 });

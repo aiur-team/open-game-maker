@@ -6,8 +6,9 @@ import { join, resolve } from 'node:path';
 import { gameMenusSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
-import { printJson } from '../../context.js';
+import { printJson, servedPublicDir } from '../../context.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
+import { lockedSongs, songFinder } from '../../trailer-songs.js';
 
 function decimalFlag(value: unknown): number | undefined {
   if (typeof value !== 'string') return undefined;
@@ -19,10 +20,11 @@ function check(
   dir: string,
   menus: import('@ogm/gm-verify').TrailerMenus,
   verify: typeof import('@ogm/gm-verify'),
+  findSong: import('@ogm/gm-verify').FindSong,
 ) {
   let failures: string[];
   try {
-    failures = verify.checkTrailer(dir, menus);
+    failures = verify.checkTrailer(dir, menus, findSong);
   } catch (error) {
     if (error instanceof verify.FfmpegMissingError)
       throw new UsageError('ffprobe is not installed', 'install ffmpeg, for example: sudo apt-get install ffmpeg');
@@ -38,7 +40,7 @@ export const command: GmCommand = {
   name: 'trailer',
   summary: 'capture the 16:9 gameplay trailer (or a 9:16 phone cut) with game audio, or check the trailer',
   usage:
-    '<game> --script scenarios.json --out directory [--portrait] [--bpm <tempo>] | <game> --check [--dir directory]',
+    '<game> --script scenarios.json --out directory [--portrait] [--bpm <tempo>] | <game> --check [--dir directory] [--song file]',
   example: 'trailer blobs --script trailer.json --out public/media/',
   flags: {
     script: { type: 'string', help: 'JSON array of named scenarios, durations and timed inputs' },
@@ -49,7 +51,8 @@ export const command: GmCommand = {
       help: '9:16 phone review cut (trailer-portrait.mp4); keep it out of public/media',
     },
     check: { type: 'boolean', default: false, help: 'check the published trailer instead of capturing one' },
-    dir: { type: 'string', help: "media directory to check (default: the game's public/media)" },
+    dir: { type: 'string', help: "media directory to check (default: media in the game's served public folder)" },
+    song: { type: 'string', help: 'with --check: the song file, when it is neither locked nor in the game' },
     fps: { type: 'number', default: 30, help: 'output frame rate from 1 to 60' },
     bpm: { type: 'string', help: 'soundtrack tempo used to snap picture cuts to beats' },
     'music-id': { type: 'string', help: 'select a captured soundtrack track by game audio id' },
@@ -73,8 +76,8 @@ export const command: GmCommand = {
         musicStart !== undefined)
     )
       throw new UsageError('--check does not capture', 'gm trailer <game> --check --dir public/media/');
-    if (flags.check !== true && flags.dir !== undefined)
-      throw new UsageError('--dir only applies to --check', 'gm trailer <game> --check --dir public/media/');
+    if (flags.check !== true && (flags.dir !== undefined || flags.song !== undefined))
+      throw new UsageError('--dir and --song only apply to --check', 'gm trailer <game> --check --dir public/media/');
     const root = workspaceRoot(ctx.cwd);
     const candidate = join(root, 'games', name);
     const game = existsSync(join(candidate, 'gm.manifest.json')) ? candidate : gameDir(ctx.cwd, root);
@@ -94,8 +97,12 @@ export const command: GmCommand = {
     const menus = { selectors: parsedMenus.data.selectors ?? [], routes: parsedMenus.data.routes ?? [] };
     const verify = await import('@ogm/gm-verify');
     if (flags.check === true) {
-      const dir = typeof flags.dir === 'string' ? resolve(ctx.cwd, flags.dir) : join(game, 'public', 'media');
-      return check(ctx, dir, menus, verify);
+      const dir = typeof flags.dir === 'string' ? resolve(ctx.cwd, flags.dir) : join(servedPublicDir(game), 'media');
+      const song = typeof flags.song === 'string' ? resolve(ctx.cwd, flags.song) : undefined;
+      if (song !== undefined && !existsSync(song))
+        throw new UsageError(`song ${song} was not found`, 'name the complete song file');
+      const record = join(dir, 'trailer-landscape.music.json');
+      return check(ctx, dir, menus, verify, await songFinder(ctx, game, record, song, verify.sha256Of));
     }
     if (typeof flags.script !== 'string' || typeof flags.out !== 'string')
       throw new UsageError('--script and --out are required', 'gm trailer <game> --script scenarios.json --out media/');
@@ -142,6 +149,7 @@ export const command: GmCommand = {
         bpm,
         musicId,
         musicStart,
+        lockedSong: await lockedSongs(game),
         slots: { runtimeDir: ctx.config.runtimeDir },
       });
       if (ctx.json) printJson(ctx, { paths });

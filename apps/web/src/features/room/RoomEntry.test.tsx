@@ -34,6 +34,8 @@ it('tells the pause menu why the player is not in the room, and who paused once 
   expect(note({ status: 'reconnecting', matchPause })).toBe('Reconnecting…');
   expect(note({ status: 'rejected', matchPause, rejection: { code: 'ROOM_ENDED' } })).toBe('Room ended');
   expect(note({ matchPause })).toBe('Paused by Sam');
+  const decided = { ...matchPause, resumeAt: 3000, without: ['Sam', 'Ada'] };
+  expect(note({ matchPause: decided })).toBe('Going on without Sam and Ada');
   expect(note({})).toBeUndefined();
   expect(roomNote(undefined, 'Goblin Cellar')).toBeUndefined();
 });

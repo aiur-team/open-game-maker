@@ -75,10 +75,10 @@
 }
 
 /* The game screen covers the studio glows while a game is open. Left drifting, they kept a software compositor
-   drawing every frame and starved the page under CPU load (issue 3351). */
-.app-chrome.is-game-playing > .studio-backdrop .glow-backdrop span {
-  animation-play-state: paused;
-  will-change: auto;
+   drawing every frame and starved the page under CPU load (issue 3351). Paused, Chromium still kept them as five
+   screen-sized layers under every game frame (issue 4312), so the covered backdrop leaves the page instead. */
+.app-chrome.is-game-playing > .studio-backdrop {
+  display: none;
 }
 
 @keyframes glow-drift {
@@ -104,27 +104,22 @@
 .review-screen .review-deck-undo,
 .review-row-link {
   --k: var(--glass-edge);
-  border: 1.5px solid color-mix(in srgb, var(--k) 70%, transparent);
+  position: relative;
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
   color: var(--ink);
-  box-shadow:
-    inset 0 1px 0 var(--glass-shine),
-    0 16px 40px -18px var(--shadow-color-strong);
+  box-shadow: 0 16px 40px -18px var(--shadow-color-strong);
 }
 
 /* Like and dislike carry the deck's two colours. */
 .review-screen .review-deck-thumb[aria-label='Like'] {
   --k: var(--aqua-b);
-  box-shadow:
-    inset 0 1px 0 var(--glass-shine),
-    0 10px 30px -10px var(--k);
+  box-shadow: 0 10px 30px -10px var(--k);
 }
 
 .review-screen .review-deck-thumb[aria-label='Dislike'] {
   --k: var(--red-b);
-  box-shadow:
-    inset 0 1px 0 var(--glass-shine),
-    0 10px 30px -10px var(--k);
+  box-shadow: 0 10px 30px -10px var(--k);
 }
 
 /* The inbox rows: one glass pane per question with its first sample, a few words and its state. */

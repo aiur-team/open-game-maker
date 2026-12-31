@@ -54,6 +54,12 @@
   gap: 6px;
 }
 
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .play-bug-tags
+  > .ogm-glass-tag {
+  background: var(--ogm-glass-card-fill-hi);
+}
+
 .play-bug-thread {
   display: flex;
   flex: 1 0 auto;
@@ -115,7 +121,24 @@
     top: max(10px, var(--safe-t));
   }
 
+  /* No board for a phone on its side: the same parts, small enough that Send and Stop stay on the screen. */
   .play-bug-stills > * {
-    max-width: 66px;
+    max-width: 54px;
+  }
+
+  .play-bug-thread {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-height: 72px;
+    padding-block: 8px;
+    overflow-y: auto;
+  }
+
+  .play-bug-thread > :first-child {
+    margin-top: auto;
+  }
+
+  .play-bug-entry {
+    padding-bottom: 10px;
   }
 }

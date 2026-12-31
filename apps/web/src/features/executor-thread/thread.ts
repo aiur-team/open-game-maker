@@ -5,8 +5,12 @@ import { create } from 'zustand';
 import { api, ApiError } from '../../lib/api/client';
 import { awakeTimeout } from '../../lib/awake';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { isTransientAdminError } from '../../routes/admin/AdminError';
+import { untilAnswered } from '../../routes/admin/last-answer';
 import { codedError } from '../build-chat/composer-errors';
+import { keepMessage, readMessage } from '../build-chat/message-draft';
 import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
+import { readList } from '../../lib/api/read-list';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -26,7 +30,7 @@ export type ThreadMessage = {
   local?: 'sending' | 'sent';
   confirmedAppSend?: boolean;
 };
-type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[] };
+type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[]; waiting?: number[] };
 export type ThreadContext = { game_id?: string; screen?: string; element?: PointedContext };
 // An element the owner pointed at from the chat bar (#2490). The crop goes with the next send as a screenshot.
 export type PointedContext = { component: string; label?: string; viewport: string; build: string };
@@ -48,6 +52,8 @@ type ThreadStore = {
   journal: ThreadMessage[];
   queued: ThreadMessage[];
   local: ThreadMessage[];
+  // Positions of the owner's messages the Executor still has to answer.
+  waiting: number[];
   after: number;
   loaded: boolean;
   open: boolean;
@@ -62,6 +68,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   journal: [],
   queued: [],
   local: [],
+  waiting: [],
   after: 0,
   loaded: false,
   open: false,
@@ -88,29 +95,37 @@ export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
 }
 
+/** The tab keeps the draft through a reload, such as the one that opens a screen in a new version (#4977). */
+const keptDraft = (creatorId: string) => JSON.stringify(['executor', creatorId]);
+
 export function setThreadDraft(creatorId: string, draft: string): void {
   const current = useThreadStore.getState();
   if (!draft && current.owner !== creatorId) return;
   own(creatorId);
+  keepMessage(keptDraft(creatorId), draft);
   if (useThreadStore.getState().draft !== draft) useThreadStore.setState({ draft });
 }
 
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
 // the instance has no core daemon, and `source: "off"` while aiur is switched off. A 502 is the owner with the daemon
-// briefly unreachable, so the thread stays offered.
+// briefly unreachable, so the thread stays offered. Both name the daemon. Any other 5xx, or a lost connection, says
+// nothing about access, so it is asked again until the API answers (#3890).
 // Asked once per creator per page load, and again once a missing sign-in is confirmed.
 export function useThreadAccess(creatorId: string | undefined, sessionId?: string): boolean {
   const { data } = useQuery({
     queryKey: ['executor-access', creatorId, sessionId],
     enabled: Boolean(creatorId),
     queryFn: () =>
-      pollWithAccess(sessionId, '/me/executor/thread', () => api<{ source?: 'off' }>('/me/executor/thread')).then(
+      pollWithAccess(sessionId, '/me/executor/thread', () => readList<{ source?: 'off' }>('/me/executor/thread')).then(
         (thread) => thread?.source !== 'off',
         (error: unknown) => {
-          if (needsChatConfirmation(error)) throw error;
-          return error instanceof ApiError && error.status === 502;
+          const said = error instanceof ApiError ? (error.body as { error?: unknown } | null)?.error : undefined;
+          if (said === 'core_daemon_unavailable') return (error as ApiError).status === 502;
+          if (needsChatConfirmation(error) || isTransientAdminError(error)) throw error;
+          return false;
         },
       ),
+    refetchInterval: untilAnswered,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
@@ -126,10 +141,11 @@ function own(creatorId: string): void {
       journal: [],
       queued: [],
       local: [],
+      waiting: [],
       after: 0,
       loaded: false,
       pointed: undefined,
-      draft: '',
+      draft: readMessage(keptDraft(creatorId)) ?? '',
     });
 }
 
@@ -152,6 +168,7 @@ export async function pull(creatorId: string, sessionId?: string): Promise<void>
         })),
       ),
       queued: page.queued,
+      waiting: page.waiting ?? [],
       local: state.local.filter((message) => !listed(message, page)),
       after: Math.max(state.after, page.next_after),
       loaded: state.loaded || page.messages.length < PAGE_LIMIT || page.next_after <= after,

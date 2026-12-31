@@ -4,7 +4,7 @@ import { readPackument } from './publish.js';
 import { isCorePackageName, releasedSpecifier, type CoreReleaseSet } from './release-set.js';
 import { shortCoreSha } from './version.js';
 
-const CORE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:-|\.)core\.([0-9a-f]{12})$/;
+const CORE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:-|\.)core\.(?:g(?=0\d{11}$))?([0-9a-f]{12})$/;
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
 type PackageVersion = { version: string; integrity: string; publishedAt: number };

@@ -12,14 +12,10 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  padding: 1px;
   border-radius: inherit;
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
   content: '';
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
 }
 .task-rows.attention {
   box-shadow: 0 14px 34px -14px var(--ogm-role-needs-you);
@@ -27,6 +23,8 @@
 .task-rows.attention::after {
   padding: 2px;
   background: var(--ogm-role-needs-you);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 /* The names of the games in it (`.line-game`). */
 .task-screen .task-rows > .cap {

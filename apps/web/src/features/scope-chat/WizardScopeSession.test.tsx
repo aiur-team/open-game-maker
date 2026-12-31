@@ -73,6 +73,7 @@ function stubTransport() {
         id: `opening-${jobId}`,
         job_id: jobId,
         at: '2026-12-20T12:00:00Z',
+        sequence: 1,
         text: `Let's talk through your game (${jobId}).`,
       },
       true,
@@ -87,7 +88,9 @@ function stubTransport() {
     stop,
     respond: () => {
       resolvePost(creatorMessage);
-      publish(reply, true);
+      /* The stream brings the stored message, with its number, before the reply to it. */
+      publish({ ...creatorMessage, sequence: 2 }, true);
+      publish({ ...reply, sequence: 3 }, true);
     },
   };
 }

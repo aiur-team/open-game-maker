@@ -1,5 +1,5 @@
 import type { ReleaseGit } from './publish-history.js';
-import { ReleaseNoteFileSchema } from './release-note-file.js';
+import { isTicketNoteName, readReleaseNoteFile } from './release-note-file.js';
 import {
   changedImporters,
   changedReleaseFiles,
@@ -9,7 +9,6 @@ import {
 } from './release-note-paths.js';
 
 const gamePath = /^games\/([a-z0-9][a-z0-9-]*)\/(.+)$/su;
-const ticketNote = /^release-notes\/[1-9][0-9]*\.json$/u;
 
 const isUnder = (path: string, directory: string) => path === directory || path.startsWith(`${directory}/`);
 
@@ -67,13 +66,13 @@ export function releaseNoteProblems({
     if ((status === 'A' || status === 'M') && relative.startsWith('release-notes/') && relative.endsWith('.json')) {
       const note = git(['show', `${head}:${path}`]);
       if (!note.ok) throw new Error(`Could not read release note: ${path}`);
-      try {
-        ReleaseNoteFileSchema.parse(JSON.parse(note.out));
-        if (ticket ? relative === `release-notes/${ticket}.json` : ticketNote.test(relative)) classified.add(root);
-      } catch {
+      const result = readReleaseNoteFile(note.out);
+      if ('problem' in result) {
         invalid.add(root);
-        problems.push(`Invalid release note: ${path}. Follow gm-release-version to fix it in this PR.`);
-      }
+        problems.push(
+          `Invalid release note: ${path}: ${result.problem}. Follow gm-release-version to fix it in this PR.`,
+        );
+      } else if (isTicketNoteName(relative.slice('release-notes/'.length), ticket)) classified.add(root);
     } else if (!isInternalReleasePath(path, root)) {
       required.add(root);
     }
@@ -81,7 +80,7 @@ export function releaseNoteProblems({
   for (const game of required) {
     if (!classified.has(game) && !invalid.has(game)) {
       problems.push(
-        `Add or update ${game}/release-notes/${ticket ?? '<ticket>'}.json in this PR. See gm-release-version.`,
+        `Add or update ${game}/release-notes/${ticket ?? '<ticket>'}.json (or ${ticket ?? '<ticket>'}-<n>.json) in this PR. See gm-release-version.`,
       );
     }
   }

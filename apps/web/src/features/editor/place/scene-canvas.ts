@@ -44,10 +44,10 @@ export function useSceneCanvas(): CardCanvas {
     return open.map.pack.cellAt(open.doc, mapPoint(open.map.canvas, open.map.view, point));
   };
   /** The scene with a card on a cell. */
-  const withCard = ({ art }: PlaceCard, cell: Cell) => {
+  const withCard = ({ art, asset, item }: PlaceCard, cell: Cell) => {
     const open = now();
     if (!open || art === undefined || !canDraw(open.map.pack, open.drawing.sprites[art])) return undefined;
-    const next = put(open.doc, open.map.pack, cell, art);
+    const next = put(open.doc, open.map.pack, cell, art, asset === undefined ? item.id : undefined);
     return next && { ...open, next, changes: next.doc !== open.doc };
   };
 

@@ -17,3 +17,25 @@ export async function installationForUser(
     if (list.length < 100) return null;
   }
 }
+
+/*
+ * A user access token minted from the code GitHub appended to the App's setup URL. The code is single use and
+ * short lived, so a second exchange for the same code answers an `error` field rather than a token.
+ */
+export async function userTokenFor(
+  boundedFetch: typeof fetch,
+  oauth: { clientId: string; clientSecret: string },
+  code: string,
+): Promise<string | null> {
+  const response = await boundedFetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ client_id: oauth.clientId, client_secret: oauth.clientSecret, code }),
+  });
+  if (!response.ok) throw new Error(`GitHub OAuth code exchange failed (${response.status})`);
+  const body = (await response.json().catch(() => null)) as { access_token?: unknown; error?: unknown } | null;
+  if (typeof body?.access_token === 'string' && body.access_token.length > 0) return body.access_token;
+  // A spent or forged code is a refusal, not an outage: GitHub answers with an `error` field, never a 5xx.
+  if (typeof body?.error === 'string') return null;
+  throw new Error('GitHub OAuth code exchange returned no token');
+}

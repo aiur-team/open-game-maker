@@ -17,7 +17,7 @@ Open Game Maker runs on [Aiur](https://aiur.team/docs), an orchestrator for flee
 
 ## Every ticket
 
-1. Load `gm-core`. Your `role:*` labels inline the rest of your skills ([Skills](/docs/agent/skills/)).
+1. Load `gm-core`. The skills of your `role:*` labels are inlined with it; take, add or drop roles as the problem needs ([Skills](/docs/agent/skills/)).
 2. Read your rung from the `phase:*` label ([Fidelity ladder and labels](/docs/agent/ladder/)).
 3. Find assets before building anything ([Assets and rights](/docs/agent/assets/)).
 4. Pass `gm check`, `gm test` and `gm run`, then look at the result before showing it.

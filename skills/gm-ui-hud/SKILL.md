@@ -14,14 +14,14 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
 
 The host owns the platform HUD: pause, saves, settings (sound and music volume, controls, text size, reduced motion), achievement toasts, bug report, and leaving the game; a game can never remove any of them (spec v0.4). Never draw, restyle, cover, or duplicate it. The game owns only what the game knows:
 score, health, timer, objective, inventory, prompts, and its title, won, and lost screens. Pause is the host's: the SDK
-stops the clock and calls `GameInstance.pause`, then `GameInstance.resume`; the game draws no pause menu of its own. Functional controls stay put (preference `preserve-functional-controls`).
+stops the clock and calls `GameInstance.pause`, then `GameInstance.resume`; the game draws no pause menu of its own. Call `host.setInPlay?.(false)` on the title and the menus before a game and `true` when a game begins: the host opens its pause menu for a player who comes back only from play, and always if the game says nothing. Functional controls stay put (preference `preserve-functional-controls`).
 On-screen controller buttons are the host's too (preference `controller-layer`): declare them through gm-input, never draw them. A game's own UI uses its game UI kit; the host layer drawn over games (`packages/host`: menu orb, pause, controls) uses the OGM UI library (`docs/design/ui-library.md`), and CI's UI library gate covers it.
 
 ## One model per player
 
 Derive the HUD from game state as a `HudModel` per player: a flat record of strings, numbers, and booleans. Every game implements `MultiplayerHooks.hud`; a single-player game returns player 0's model, and in multiplayer each model
 leaves out every other player's private fields. Render the HUD from that model each frame, not from scattered
-gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings.
+gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. The editor takes the HUD away: mark its DOM root `data-gm-hud`; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
 
 ## Layout
 
@@ -32,7 +32,7 @@ Read the `Viewport` from `HostApi.viewport.current()` on the `host` that `mount`
 `HostApi.viewport.onChange`; it carries size, `dpr`, orientation, and `safe` insets. Keep every HUD element inside the
 safe insets. Lay out against the manifest's `presentation.minLogical` reference size and scale uniformly from it;
 anchor elements to corners and edges, never to absolute pixels of one device; set each element's origin to its anchor
-so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation.
+so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation. A game that does all this says so: [`safe-area`](references/menus-and-motion.md#under-the-editors-message-bar).
 
 Budget the HUD to at most 25% of the screen and keep the centre clear for play. Play view has no host bar (core #688):
 the host draws a glass Menu orb (50 px, 12 px inside the top safe inset) that opens pause, and Back top left on every
@@ -106,14 +106,14 @@ is unchecked. Never claim every device.
 
 ## Reference
 
-Open `.claude/skills/vendor/gamedev/game-ui-ux/SKILL.md` for anchors, focus order, and the screen stack, and
-`.claude/skills/vendor/phaser/scale-and-responsive/SKILL.md` or
-`.claude/skills/vendor/phaser/text-and-bitmaptext/SKILL.md` only for engine details. The host contract wins when a
+Anchors, other languages, the screen stack and loading are in [menus and motion](references/menus-and-motion.md). Open
+`.claude/skills/gm-phaser/references/scale-and-responsive.md` or
+`.claude/skills/gm-phaser/references/text-and-bitmaptext.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
-For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.
-For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (gm-core sets it up).
-For both tools, the game's approved targets, the one-accent rule and the app's prototype palette tokens win over their suggestions. Leave the host's HUD alone.
+A new style that no approved design decides: [new-look.md](references/new-look.md).
+For a DOM HUD or menu, use impeccable (`gm-core` ([build-offline.md](../gm-core/references/build-offline.md)) sets its environment): its [craft floor](../vendor/impeccable/impeccable/reference/craft-floor.md) before building, `detect` for its rule check, then `critique` and `polish`.
+The game's approved targets, the one-accent rule and the app's prototype palette tokens win over its suggestions. Leave the host's HUD alone.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).

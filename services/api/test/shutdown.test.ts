@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { describe, expect, it } from 'vitest';
 
-import { shutdown } from '../src/app/shutdown.js';
+import { shutdown, type ShutdownPlan } from '../src/app/shutdown.js';
 import type { LogLine } from '../src/app/types.js';
 
 async function listening(handler: Parameters<typeof createServer>[1]): Promise<Server> {
@@ -30,7 +30,7 @@ function plan(servers: Server[], drains: Record<string, Promise<unknown> | null>
     lines,
     calls,
     exit,
-    run: (overrides: { requestGraceMs?: number; deadlineMs?: number } = {}) =>
+    run: (overrides: Partial<ShutdownPlan> = {}) =>
       shutdown({
         stop: () => calls.push('stop'),
         drains: () => {
@@ -98,5 +98,29 @@ describe('API shutdown on SIGTERM (#2377)', () => {
     expect(code).toBe(0);
     expect(closed).toBe(true);
     expect(lines).toContainEqual({ event: 'shutdown_stop_error', error: 'TypeError' });
+  });
+
+  it('keeps serving while a publish finishes, then stops (#3694)', async () => {
+    const server = await listening((_request, response) => response.end('ok'));
+    const { port } = server.address() as AddressInfo;
+    const publish = Promise.withResolvers<void>();
+    const shutdownPlan = plan([server], {});
+    const stopped = shutdownPlan.run({ publishes: () => publish.promise, requestGraceMs: 100, deadlineMs: 200 });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await (await fetch(`http://127.0.0.1:${port}/`, { headers: { connection: 'close' } })).text()).toBe('ok');
+    expect(shutdownPlan.calls).toEqual([]);
+
+    publish.resolve();
+    await stopped;
+    expect(shutdownPlan.calls).toEqual(['stop', 'drains', 'close', 'exit 0']);
+  });
+
+  it('stops anyway when a publish outlasts its limit', async () => {
+    const server = await listening((_request, response) => response.end('ok'));
+    const shutdownPlan = plan([server], {});
+    await shutdownPlan.run({ publishes: () => new Promise(() => {}), publishGraceMs: 50 });
+    expect(await shutdownPlan.exit).toBe(0);
+    expect(shutdownPlan.lines).toContainEqual({ event: 'shutdown_publish_cut' });
   });
 });

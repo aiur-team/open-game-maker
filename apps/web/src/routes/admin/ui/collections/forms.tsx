@@ -49,6 +49,7 @@ function SwitchDemo() {
     <Row>
       <GlassSwitch aria-label="On" checked={on} onCheckedChange={setOn} />
       <GlassSwitch aria-label="Off" checked={off} onCheckedChange={setOff} />
+      <GlassSwitch aria-label="Canvas" material="canvas" checked={off} onCheckedChange={setOff} />
       <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
     </Row>
   );
@@ -97,7 +98,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'One-line text, with its label.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <GlassField id="ui-demo-name" label="Name">
           <GlassInput id="ui-demo-name" placeholder="Your name" />
@@ -124,7 +125,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-input-flat',
       name: 'GlassInput (flat)',
       status: 'use',
-      rule: 'A borderless field with a dark fill for use inside a glass card.',
+      rule: 'A borderless field for use inside a glass card.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
       material: 'flat',
@@ -143,7 +144,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'Several lines of text that are not a chat message (chat uses the aiur composer).',
       importLine: lib('GlassTextarea'),
       exports: ['GlassTextarea'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
     },
     {
@@ -163,7 +164,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'A review note with its Re-review checkbox or dictate button in one rounded box.',
       importLine: lib('GlassNoteField'),
       exports: ['GlassNoteField'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <NoteFieldDemo />,
     },
     {
@@ -173,7 +174,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
       importLine: lib('GlassSelect'),
       exports: ['GlassSelect'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <div className="ui-demo-stack">
           <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
@@ -200,7 +201,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets.',
+      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns. Use touch-icons for 44px icon targets. material="canvas" is the plain edge of a board without the glass rim (Settings).',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
@@ -210,6 +211,7 @@ export const FORMS_COLLECTION: Collection = {
           <SegmentedDemo label="Glass-rim sections" rim="glass" />
           <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
           <SegmentedDemo label="Catalogue selection" variant="catalogue" />
+          <SegmentedDemo label="Plain edge" material="canvas" />
           <ActivityViewsDemo />
           <ActivityViewsDemo touch />
           <BoardPageDemo />
@@ -220,7 +222,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-switch',
       name: 'GlassSwitch',
       status: 'preferred',
-      rule: 'A setting that applies at once.',
+      rule: 'A setting that applies at once. material="canvas" is the darker switch of a board without the glass rim (Settings).',
       importLine: lib('GlassSwitch'),
       exports: ['GlassSwitch'],
       material: 'glass',

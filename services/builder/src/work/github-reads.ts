@@ -42,13 +42,24 @@ export async function hasComment(request: GitHubRequest, ref: WorkRef, marker: s
   return false;
 }
 
-export async function linkedPr(
+/**
+ * The PR that names a ticket and which opening of the ticket this is, from one read of its timeline. `isLate` when the
+ * ticket was closed or reopened between its own read, which said `state`, and this one: its opening is not known then.
+ */
+export async function ticketTimeline(
   request: GitHubRequest,
   ref: WorkRef,
-): Promise<{ number: number; merged: boolean; mergedAt?: string } | undefined> {
-  let found: { number: number; merged: boolean; mergedAt?: string } | undefined;
+  state: 'open' | 'closed',
+): Promise<Pick<WorkFacts, 'pr' | 'generation'> & { isLate: boolean }> {
+  let found: WorkFacts['pr'];
+  let events = 0;
+  let reopened = 0;
+  let last: 'open' | 'closed' = 'open';
   const route = 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline';
   for await (const event of pages(request, route, { ...split(ref), issue_number: ref.issue })) {
+    events += 1;
+    if (event.event === 'reopened') reopened += 1;
+    if (event.event === 'reopened' || event.event === 'closed') last = event.event === 'closed' ? 'closed' : 'open';
     const source = record(record(event.source).issue);
     const pull = record(source.pull_request);
     const home = record(source.repository).full_name;
@@ -58,19 +69,24 @@ export async function linkedPr(
     if (!found?.merged || merged)
       found = { number: source.number, merged, ...(merged ? { mergedAt: pull.merged_at as string } : {}) };
   }
-  return found;
+  /* A cut-off timeline may lack the newest reopening, and reading it again would not help. */
+  const isWhole = events < MAX_PAGES * 100;
+  const isLate = isWhole && last !== state;
+  const isKnown = isWhole && !isLate;
+  return { isLate, ...(found && { pr: found }), ...(isKnown && { generation: reopened + 1 }) };
 }
 
 /**
- * Record a started or closed ticket once per transition; a reopened ticket records again. The event's own time is when
- * the poller saw the change, so a start also keeps `launchedAt`, the launcher's time for the run that followed the
- * latest queueing.
+ * Record a started or closed ticket once per transition; a reopened ticket records again. A close is stored at GitHub's
+ * `closedAt`, because nothing may read the ticket until long after it (#3763). A start is stored when it is seen, so it
+ * also keeps `launchedAt`, the launcher's time for the run that followed the latest queueing.
  */
 export async function track(
   events: WorkEventLog | undefined,
   ref: WorkRef,
   facts: WorkFacts,
   workerStartedAt?: (ref: WorkRef, since?: string) => Promise<string | undefined>,
+  closedAt?: string,
 ): Promise<void> {
   const kind = facts.state === 'in_progress' ? 'ticket.started' : facts.state === 'closed' ? 'ticket.closed' : null;
   if (!events || !kind) return;
@@ -80,11 +96,23 @@ export async function track(
     kind === 'ticket.started' ? await workerStartedAt?.(ref, events.list(ref, 'ticket.queued').at(-1)?.at) : undefined;
   // Another read may have recorded the start while this one looked up its time.
   if (recorded()) return;
-  events.record(ref, kind, {
-    ...(facts.outcome ? { outcome: facts.outcome } : {}),
-    ...(facts.pr ?? {}),
-    ...(launchedAt ? { launchedAt } : {}),
-  });
+  events.record(
+    ref,
+    kind,
+    {
+      ...(facts.outcome ? { outcome: facts.outcome } : {}),
+      ...(facts.pr ?? {}),
+      ...(facts.landed ? { landed: facts.landed } : {}),
+      ...(launchedAt ? { launchedAt } : {}),
+    },
+    kind === 'ticket.closed' && closedAt ? notBeforeCancel(events, ref, closedAt) : undefined,
+  );
+}
+
+/* A cancel is noted just after its own close, and the timeline must not list the close ahead of the request. */
+function notBeforeCancel(events: WorkEventLog, ref: WorkRef, closedAt: string): string {
+  const asked = events.list(ref, 'ticket.cancel_requested').at(-1)?.at;
+  return asked && Date.parse(asked) > Date.parse(closedAt) ? asked : closedAt;
 }
 
 /** GitHub's reopen count plus one: a ticket that was never reopened is generation 1. */

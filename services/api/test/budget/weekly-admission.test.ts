@@ -5,52 +5,49 @@ import { admit, AdmissionRefused } from '../../src/jobs/admission.js';
 import { ids, NOW, plan, worked, ZONE } from './fixture.js';
 
 describe('weekly admission', () => {
-  it.each(['new_game', 'feature', 'repair', 'scope'] as const)(
-    'refuses %s when its weekly budget is empty',
-    async (kind) => {
-      const deps = worked();
-      const date = new Date();
-      deps.db
-        .insert(schema.user)
-        .values({
-          id: ids.creator,
-          name: 'Tester',
-          email: 'tester@example.test',
-          emailVerified: true,
-          createdAt: date,
-          updatedAt: date,
-        })
-        .run();
-      deps.db
-        .insert(schema.allowedUsers)
-        .values({ email: 'tester@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
-        .run();
-      deps.db.insert(schema.weeklyJobBudgets).values({ email: 'tester@example.test', newGames: 0, edits: 0 }).run();
-      const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
-      const request = { gameId: ids.game, branchId: 'main', kind, complexity: 1, plan, start: 'now' } as const;
-      try {
-        await admit(
-          {
-            db: deps.db,
-            sqlite: deps.sqlite,
-            events: deps.events,
-            defaults: { dailyAllowanceMicroUsd: 20_000_000, resetZone: ZONE },
-            now: () => NOW,
-          },
-          request,
-          actor,
-        );
-        throw new Error('expected refusal');
-      } catch (error) {
-        expect(error).toBeInstanceOf(AdmissionRefused);
-        expect((error as AdmissionRefused).body).toMatchObject({
-          error: 'energy_limit_reached',
-          window: 'week',
-          resetsAt: '2026-11-02T08:00:00.000Z',
-        });
-      }
-    },
-  );
+  it.each(['new_game', 'scope'] as const)('refuses %s when the weekly new games are used up', async (kind) => {
+    const deps = worked();
+    const date = new Date();
+    deps.db
+      .insert(schema.user)
+      .values({
+        id: ids.creator,
+        name: 'Tester',
+        email: 'tester@example.test',
+        emailVerified: true,
+        createdAt: date,
+        updatedAt: date,
+      })
+      .run();
+    deps.db
+      .insert(schema.allowedUsers)
+      .values({ email: 'tester@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
+      .run();
+    deps.db.insert(schema.weeklyJobBudgets).values({ email: 'tester@example.test', newGames: 0, edits: 0 }).run();
+    const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
+    const request = { gameId: ids.game, branchId: 'main', kind, complexity: 1, plan, start: 'now' } as const;
+    try {
+      await admit(
+        {
+          db: deps.db,
+          sqlite: deps.sqlite,
+          events: deps.events,
+          defaults: { dailyAllowanceMicroUsd: 20_000_000, resetZone: ZONE },
+          now: () => NOW,
+        },
+        request,
+        actor,
+      );
+      throw new Error('expected refusal');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AdmissionRefused);
+      expect((error as AdmissionRefused).body).toMatchObject({
+        error: 'energy_limit_reached',
+        window: 'week',
+        resetsAt: '2026-11-02T08:00:00.000Z',
+      });
+    }
+  });
   it.each(['new_game', 'feature'] as const)('admits a fresh %s without an implicit daily cost cap', async (kind) => {
     const deps = worked();
     const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;

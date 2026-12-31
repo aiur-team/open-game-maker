@@ -10,7 +10,7 @@ type Observed = {
 
 /** Run the journey's page script over a fake bridge port. */
 async function observe() {
-  const path = new URL('../../../skills/gm-qa-multiplayer/journeys/blobs.mjs', import.meta.url).href;
+  const path = new URL('../../../skills/gm-qa/journeys/two-accounts/blobs.mjs', import.meta.url).href;
   const journey = (await import(path)) as {
     install(context: { addInitScript(fn: () => void): Promise<void> }): Promise<void>;
   };
@@ -95,7 +95,7 @@ it('notices a board that goes back to an older copy, but not a new round', async
 
 /** The journey's match loop over players whose pages are only what it reads from them. */
 async function playWith(...frames: object[]) {
-  const path = new URL('../../../skills/gm-qa-multiplayer/journeys/blobs.mjs', import.meta.url).href;
+  const path = new URL('../../../skills/gm-qa/journeys/two-accounts/blobs.mjs', import.meta.url).href;
   const { play } = (await import(path)) as { play(pages: unknown[]): Promise<{ problems: string[] }> };
   const turns = { count: 0 };
   const pages = frames.map((frame) => ({

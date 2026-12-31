@@ -1,11 +1,13 @@
 /*
  * Host-owned game audio (#1636, #1668). On iPhone and iPad a game frame's own AudioContext cannot start without a tap
- * inside the frame, so the games host's injected script (`__ogm_audio_output_v3.js`) mirrors the game's Web Audio graph
+ * inside the frame, so the games host's injected script (`__ogm_audio_output_v4.js`) mirrors the game's Web Audio graph
  * over a MessagePort and this rebuilds it on the app's AudioContext, which the title-screen tap already unlocked. The
  * frame is untrusted: only create*() factories, scheduled-source start/stop, AudioParam automation and plain attribute
  * sets are replayed, never arbitrary calls.
  */
 
+import { createEndedReport } from './audio-ended.js';
+import { createSessions } from './audio-sessions.js';
 import { createSourceScheduling } from './audio-source-scheduling.js';
 
 export interface HostAudioOutputOptions {
@@ -48,28 +50,26 @@ const PARAM_METHODS = new Set([
 const NODE_METHODS = new Set(['start', 'stop', 'setPeriodicWave']);
 const CLOCK_MS = 250;
 
-/* Each load of the game document gets a fresh port and graph; the previous game's sound stops with it. */
 export function hostAudioOutput(iframe: HTMLIFrameElement, output: HostAudioOutputOptions): HostAudioOutput {
-  let session: (() => void) | null = null;
+  const sessions = createSessions(iframe, (port, onFrame) => mirror(port, output, onFrame));
   let held = !!output.held;
   let loaded = false;
   let stopped = false;
-  const connect = () => {
+  const open = () => {
     loaded = true;
-    if (held || stopped) return;
-    session?.();
-    const channel = new MessageChannel();
-    session = mirror(channel.port1, output);
-    iframe.contentWindow?.postMessage({ ogmAudioOutput: 'host' }, '*', [channel.port2]);
+    if (!held && !stopped) sessions.add();
+  };
+  const connect = () => {
+    sessions.closeAll();
+    open();
   };
   iframe.addEventListener('load', connect);
   return {
-    reconnect: connect,
+    reconnect: open,
     stop: () => {
       stopped = true;
       iframe.removeEventListener('load', connect);
-      session?.();
-      session = null;
+      sessions.closeAll();
     },
     release: () => {
       if (!held) return;
@@ -79,19 +79,18 @@ export function hostAudioOutput(iframe: HTMLIFrameElement, output: HostAudioOutp
   };
 }
 
-function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
+function mirror(port: MessagePort, output: HostAudioOutputOptions, onFrame: () => void): () => void {
   const { context } = output;
   const nodes = new Map<number, AudioNode | PeriodicWave>();
   const outs = new Map<number, GainNode>();
   const buffers = new Map<number, Promise<AudioBuffer | null>>();
   const sources = new Set<AudioScheduledSourceNode>();
-  const ended: number[] = [];
   let closed = false;
-  const scheduling = createSourceScheduling(context, sources, () => closed, output.onStart);
-
   const post = (message: unknown) => {
     if (!closed) port.postMessage(message);
   };
+  const report = createEndedReport(post, nodes, sources);
+  const scheduling = createSourceScheduling(context, sources, () => closed, report.finish, output.onStart);
   const tick = () => post({ clock: { time: context.currentTime, state: context.state } });
   const timer = setInterval(tick, CLOCK_MS);
   context.addEventListener('statechange', tick);
@@ -140,13 +139,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       if (kind === 'node' && !(made instanceof AudioNode)) made = context.createGain();
       if (!made) return;
       nodes.set(id, made as AudioNode);
-      if (made instanceof AudioScheduledSourceNode)
-        made.onended = () => {
-          sources.delete(made);
-          nodes.delete(id);
-          if (!ended.length) queueMicrotask(() => post({ ended: ended.splice(0) }));
-          ended.push(id);
-        };
+      if (made instanceof AudioNode) report.track(id, made);
     } else if (kind === 'set') {
       const owner = node(id);
       const [, , name, value] = op;
@@ -158,7 +151,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       )
         return;
       if (value && typeof value === 'object' && typeof (value as { buffer?: unknown }).buffer === 'number') {
-        scheduling.assign(owner, buffers.get((value as { buffer: number }).buffer));
+        scheduling.assign(owner, value as { buffer: number; once?: unknown }, buffers);
         return;
       }
       try {
@@ -231,6 +224,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
   };
 
   port.onmessage = ({ data }: MessageEvent<{ ops?: unknown; gesture?: unknown } | null>) => {
+    onFrame();
     if (data?.gesture === true) output.onGesture?.();
     if (Array.isArray(data?.ops)) for (const op of data.ops) if (Array.isArray(op)) apply(op);
   };

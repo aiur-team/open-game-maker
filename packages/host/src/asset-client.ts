@@ -1,3 +1,5 @@
+import type { ReportBytes } from './asset-opening.js';
+
 type Pending = {
   id: string;
   path: string;
@@ -10,7 +12,7 @@ type Pending = {
   detach?: () => void;
   method: 'GET' | 'HEAD';
   range?: string;
-  onProgress?: () => void;
+  onProgress?: ReportBytes;
   onQueueProgress?: () => void;
   started?: boolean;
 };
@@ -20,7 +22,7 @@ export type AssetRequestOptions = {
   range?: string;
   signal?: AbortSignal;
   maximumBytes?: number;
-  onProgress?: () => void;
+  onProgress?: ReportBytes;
   onQueueProgress?: () => void;
 };
 const MAX_IN_FLIGHT = 200;
@@ -29,6 +31,8 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const CHANNEL_TIMEOUT_MS = 300_000;
 const SMALL_ASSET_LIMIT = 32 * 1024 * 1024;
 const LARGE_ASSET_LIMIT = 128 * 1024 * 1024;
+/** A host from before the counts sends none. */
+const byteCount = (value: unknown): number => (typeof value === 'number' ? value : 0);
 const abortReason = (signal: AbortSignal): unknown => signal.reason ?? new DOMException('Aborted', 'AbortError');
 const safeRange = (range: string): boolean => {
   if (range.length > 128) return false;
@@ -171,15 +175,7 @@ export function createAssetClient(port: MessagePort): {
   };
   port.onmessage = (event: MessageEvent<unknown>) => {
     if (closed) return;
-    const data = readEventData(event) as {
-      type?: unknown;
-      id?: unknown;
-      status?: unknown;
-      body?: unknown;
-      nonce?: unknown;
-      retryAfter?: unknown;
-      headers?: unknown;
-    } | null;
+    const data = readEventData(event) as Record<string, unknown> | null;
     if (data?.type === 'closed') return close();
     if (!data || typeof data.id !== 'string') return;
     const request = mapGet(pending, data.id);
@@ -191,7 +187,7 @@ export function createAssetClient(port: MessagePort): {
       watch();
       try {
         const onProgress = request.onProgress;
-        onProgress?.();
+        onProgress?.(byteCount(data.received), byteCount(data.size));
       } catch {
         // A consumer's progress callback cannot disrupt the private channel.
       }

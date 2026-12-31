@@ -1,0 +1,15 @@
+# On the API's computer: the one way to the browsers of ogm-webkit-server.service, over the SSH access that is there
+# already. Put OGM_WEBKIT_HOST=<user>@<the other computer> into ~/.config/ogm/webkit-tunnel.env.
+[Unit]
+Description=SSH tunnel to the browsers for the input check
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=%h/.config/ogm/webkit-tunnel.env
+ExecStart=/usr/bin/ssh -N -T -o BatchMode=yes -o ConnectTimeout=10 -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -L 127.0.0.1:9323:127.0.0.1:9323 ${OGM_WEBKIT_HOST}
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

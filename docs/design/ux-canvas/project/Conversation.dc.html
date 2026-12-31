@@ -21,6 +21,7 @@ body{margin:0}
 .conversation-board .conversation-options{display:flex;gap:6px;flex-wrap:wrap}
 .conversation-board .conversation-options button{font:inherit;cursor:pointer}
 .conversation-board .conversation-options [aria-pressed=true]{outline:2px solid var(--blue);outline-offset:1px}
+.conversation-board .to-latest{position:absolute;left:50%;top:-52px;transform:translateX(-50%);z-index:3}
 </style>
 </helmet>
 <div class="g phone rim chat conversation-board">
@@ -43,7 +44,8 @@ body{margin:0}
 </div></sc-if>
 </div>
 
-<div class="thread chat-thread" role="log" aria-label="Conversation history">
+<div class="thread chat-thread" role="log" aria-label="Conversation history" ref="{{watchLog}}">
+<sc-for list="{{history}}" as="item"><div class="{{item.cls}}">{{item.text}}</div></sc-for>
 <sc-if value="{{reconnecting}}">
 <p class="msg sys" role="status">Reconnecting. Your conversation is saved.</p>
 </sc-if>
@@ -66,6 +68,7 @@ body{margin:0}
 </sc-if>
 </div>
 <div class="chat-foot">
+<sc-if value="{{showLatest}}"><button class="orb sm to-latest" type="button" aria-label="Scroll to latest" onClick="{{toLatest}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></button></sc-if>
 <sc-if value="{{player}}"><p class="sub">Ask about the game. <a href="BugReport.dc.html">Report a bug</a></p></sc-if>
 <dc-import name="ChatComposer" placeholder="Message the agent" silent="{{silent}}" on-send="{{send}}" hint-size="100%,52px"></dc-import>
 </div>
@@ -92,12 +95,21 @@ const scenarios = [
     { id: 'reconnecting', label: 'Reconnecting' },
     { id: 'failed', label: 'Send failed' }
   ] },
-  { label: 'Voice silence', states: [{ id: 'silent', label: 'Voice silence' }] }
+  { label: 'Voice silence', states: [{ id: 'silent', label: 'Voice silence' }] },
+  { label: 'Scrolled up', states: [{ id: 'scrolled', label: 'Scrolled up' }] }
+];
+const history = [
+  ['me', 'Where does the forest road start?'], ['a', 'It starts at the village gate and bends north past the camp.'],
+  ['me', 'Can the camp have more tents?'], ['a', 'I added three tents from the forest set around the fire.'],
+  ['me', 'Make the fire brighter at night'], ['a', 'Done. The fire now lights the tents and the path.'],
+  ['me', 'Add a lookout tower by the gate'], ['a', 'I placed a wooden tower on the hill left of the gate.'],
+  ['me', 'Can the guards walk a patrol?'], ['a', 'Two guards now walk between the gate and the tower.']
 ];
 
 class Component extends DCLogic {
   selectSurface(id) {
-    this.setState({ surface: id, status: 'answer', message: '' });
+    this.keepScroll = undefined;
+    this.setState({ surface: id, status: 'answer', message: '', above: false });
   }
 
   submit(text) {
@@ -111,7 +123,8 @@ class Component extends DCLogic {
     const status = view.status || 'answer';
     const visibleScenarios = scenarios.filter((item) => !player || !item.editorOnly);
     const activeScenario = visibleScenarios.find((item) => item.states.some((state) => state.id === status)) || visibleScenarios[0];
-    const selectState = (id) => this.setState({ status: id, message: '' });
+    const selectState = (id) => { this.jumpTop = id === 'scrolled'; this.keepScroll = undefined; this.setState({ status: id, message: '', above: id === 'scrolled' }); };
+    const scrolled = status === 'scrolled';
     const queued = status === 'queued' && !player;
     const proposed = status === 'proposed' && !player;
     const refused = status === 'refused' && !player;
@@ -126,7 +139,23 @@ class Component extends DCLogic {
     }
     return {
       player, queued, proposed, refused,
-      answered: status === 'answer' || status === 'reconnecting',
+      answered: status === 'answer' || status === 'reconnecting' || scrolled,
+      history: scrolled ? history.map(([who, text]) => ({ cls: 'msg ' + who, text })) : [],
+      showLatest: !!view.above,
+      watchLog: (element) => {
+        this.logElement = element;
+        if (this.jumpTop) { this.jumpTop = false; element.scrollTop = 0; }
+        else if (this.keepScroll !== undefined) element.scrollTop = this.keepScroll;
+        if (!element.dataset.watch) {
+          element.dataset.watch = '1';
+          element.addEventListener('scroll', () => {
+            const above = element.scrollTop < element.scrollHeight - element.clientHeight - 24;
+            this.keepScroll = element.scrollTop;
+            if (above !== !!(this.state || {}).above) this.setState({ above });
+          });
+        }
+      },
+      toLatest: () => { if (this.logElement) this.logElement.scrollTop = this.logElement.scrollHeight; },
       reconnecting: status === 'reconnecting', failed: status === 'failed', sending: status === 'sending', silent: status === 'silent',
       loading: status === 'loading', showMessage: status !== 'loading' && status !== 'silent',
       message: view.message || message,

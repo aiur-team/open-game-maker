@@ -16,7 +16,7 @@ describe('game flow diagram step', () => {
     expect(plan).toContain('`flow-diagram.md`');
     expect(plan).toContain('`flow-template.md`');
     expect(plan).toContain('Screen and gameplay tickets cite their node');
-    expect(plan).toContain('its flow node or loop');
+    expect(read('../gm-build-order/references/filing.md')).toContain('its flow node or loop');
   });
 
   it('keeps the rules on the levels, per-screen images, deck review, commit path and ticket and QA use', () => {
@@ -37,7 +37,7 @@ describe('game flow diagram step', () => {
 
   it('points the design conversation and QA journeys at the diagram', () => {
     expect(read('./SKILL.md')).toContain('`references/flow-diagram.md`');
-    expect(read('../gm-qa/SKILL.md')).toContain("follows a path of edges in the game's flow diagram");
+    expect(read('../gm-qa/references/journeys.md')).toContain("follows a path of edges in the game's flow diagram");
   });
 });
 
@@ -100,17 +100,18 @@ describe('five-stage prototype ladder', () => {
 /* #656, Kevin 2026-11-08: roles assign the mandatory skills aiur inlines per ticket, so the planner stamps a game and a
    role on every ticket and the plan check refuses one without. */
 describe('ticket roles', () => {
-  it('makes the planner stamp game and role labels from roles.md and run the plan check before queueing', () => {
-    const plan = read('./references/planning.md');
-    expect(plan).toContain('**Roles on every ticket.**');
-    expect(plan).toContain('`../../gm-core/references/roles.md`');
+  it('makes the planner stamp game, area and role labels from roles.md and run the plan check before queueing', () => {
+    expect(read('./references/planning.md')).toContain('](../../gm-build-order/references/filing.md)');
+    const plan = read('../gm-build-order/references/filing.md');
+    expect(plan).toContain('**An area on every ticket.**');
+    expect(plan).toContain('](../../gm-core/references/roles.md)');
     expect(plan).toContain('`gm plan check --tickets <file> --game <slug>`');
-    expect(plan).toContain('`game:<slug>` and `role:*` labels');
+    expect(read('./references/planning.md')).toContain('`game:<slug>`, `area:*` and `role:*` labels');
     expect(read('../gm-core/references/roles.md')).toContain('`game:<slug>` maps to `gm-core`, `gm-design-review`');
   });
 
   it('routes placement through Aiur intake and records the NUC asset-library need', () => {
-    const plan = read('./references/planning.md');
+    const plan = read('../gm-build-order/references/filing.md');
     expect(plan).toContain('Aiur Run/intake workflow');
     expect(plan).toContain('compact view of current priorities');
     expect(plan).toContain('queue position and effort share');
@@ -160,7 +161,9 @@ describe('decision inventory and prototype review', () => {
     expect(plan).toContain('Before queueing any ticket, merge into');
     expect(plan).toContain('gm decisions answer <id> <label>');
     expect(plan).toContain('Run `gm plan premises` with the current issue list and decision history');
-    expect(plan).toContain('a `## Creator decisions` section listing the inventory ids');
+    expect(read('../gm-build-order/references/filing.md')).toContain(
+      'a `## Creator decisions` section listing the inventory ids',
+    );
     expect(plan).toContain(`\`../${REF}\``);
     expect(read('../gm-editor/SKILL.md')).toContain("## List the feature's decisions");
     expect(read('./SKILL.md')).toContain(REF);
@@ -195,4 +198,20 @@ describe('decision inventory and prototype review', () => {
     expect(read('../gm-qa/SKILL.md')).toContain("the build's prototype review must be raised");
     expect(read('./references/planning.md')).toContain('reaches them as a prototype review');
   });
+});
+
+/* #4684: gm-scope-options was split on 2026-12-08 and is gone; its rules must exist where they went. */
+it('keeps the split scope rules in their owners', () => {
+  const newGame = read('./SKILL.md');
+  expect(newGame).toContain('about ten clearly different takes');
+  expect(newGame).toContain('fewer than three concrete game nouns');
+  expect(newGame).toContain('gm scope done --file .gm/scope/<session-id>.json');
+  expect(newGame).not.toContain('--blocking');
+  const editor = read('../gm-editor/SKILL.md');
+  for (const rule of ['`gm.lock.json`', 'at most three Commands', '## Acceptance', 'observable keep and kill criteria'])
+    expect(editor).toContain(rule);
+  const plan = read('./references/planning.md');
+  expect(plan).toContain('`lane:creative phase:mock`');
+  expect(plan).toContain('`lane:clone`');
+  expect(read('../gm-core/SKILL.md')).toContain("defaults I'd reach for");
 });

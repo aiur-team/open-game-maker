@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -44,4 +44,19 @@ it('waits for the rest of an answer the broker is still writing, then takes it a
   expect(Buffer.concat(out).toString().trim()).toBe(`looks/${id}.look.md`);
   // It used to look for an answer every 3 s, which was most of the look tests' time (#3637).
   expect(performance.now() - answeredAt).toBeLessThan(2_000);
+});
+
+it.each([
+  ['image', 4],
+  ['look', 6],
+])('refuses more %s references than the broker sends (%i) and queues nothing', (kind, most) => {
+  const root = tempDir('gm-refs-');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  writeFileSync(join(root, 'prompt.md'), 'a scene');
+  const refs = Array.from({ length: most + 1 }, () => ['--ref', 'a.png']).flat();
+  const args = ['-I', REQUEST_MOCK, '--kind', kind, '--out', 'out', '--prompt-file', 'prompt.md', ...refs];
+  const result = spawnSync('python3', args, { cwd: root, encoding: 'utf8' });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(`the broker sends at most ${most} references`);
+  expect(existsSync(join(root, '.gm-mock'))).toBe(false);
 });

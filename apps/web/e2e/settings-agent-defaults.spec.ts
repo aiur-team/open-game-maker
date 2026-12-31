@@ -57,8 +57,7 @@ test('a maker picks the account-wide model, class and effort in Settings', async
   await page.goto('/settings');
   const section = page.getByRole('region', { name: 'New tasks' });
   await expect(section.getByText('Codex gpt-6.1-terra · medium')).toBeVisible();
-  await expect(page.getByRole('progressbar', { name: 'Minerals left' })).toHaveAttribute('aria-valuenow', '62');
-  await expect(page.getByRole('progressbar', { name: 'Gas left' })).toHaveAttribute('aria-valuenow', '40');
+  await expect(page.getByRole('progressbar', { name: 'Minerals and Gas left' })).toHaveAttribute('aria-valuenow', '51');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await artifactShot(page, { path: testInfo.outputPath('settings-390x844.png') });
   await section.screenshot({ path: testInfo.outputPath('section-new-tickets.png') });
@@ -66,6 +65,8 @@ test('a maker picks the account-wide model, class and effort in Settings', async
 
   await section.getByRole('button', { name: 'Claude' }).click();
   await expect(section.getByText('Claude opus-5-5 · medium')).toBeVisible();
+  // The board's `select.input` is a field like any other: 52px with its edge.
+  expect((await section.locator('.ogm-glass-select').boundingBox())!.height).toBe(52);
   await section.getByRole('combobox', { name: 'Effort' }).selectOption('max');
   await expect(section.getByText('Claude opus-5-5 · max')).toBeVisible();
   expect(saved).toEqual([

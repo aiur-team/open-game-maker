@@ -113,35 +113,21 @@ describe('game-owned vendored build policy', () => {
     expect(malformed.err.join('\n')).toContain('inventory mismatch');
   });
 
-  it('refuses partial extractions and collections omitted from the catalogue', async () => {
-    const entry = owned('art/item.woff2', hash('fixture'));
-    const root = tempDir('gm-policy-library-');
-    const pack = join(root, 'packs/partial');
-    mkdirSync(join(pack, '1/extracted'), { recursive: true });
-    writeFileSync(
-      join(root, 'catalog.json'),
-      JSON.stringify({ packs: [{ id: 'partial', version: '1', files: 2 }], inspiration: [] }),
-    );
-    writeFileSync(
-      join(pack, 'pack.json'),
-      JSON.stringify({ id: 'partial', current: '1', versions: { '1': { extracted_files: 2 } } }),
-    );
-    writeFileSync(join(pack, '1/extracted/a.txt'), 'a');
-    writeFileSync(join(pack, '1/hash-manifest.txt'), `${hash('a')}  1  a.txt\n${hash('b')}  1  missing.txt\n`);
-    const partial = await build(writeGame(entry), root);
+  it('refuses a used pack that lost a file or its place in the catalogue', async () => {
+    const root = emptyLibrary();
+    addPack(root, 'partial', '1', 'a.txt', 'a');
+    const cwd = writeGame({ ...owned('art/item.woff2', hash('fixture')), derived_from: ['t1:partial/a@1'] });
+    await commitInventory(cwd, root);
+    const check = () => gm(['build', 'assets', '--strict', '--no-cache'], { cwd, env: { OGM_ASSETS_ROOT: root } });
+    writeFileSync(join(root, 'packs/partial/1/hash-manifest.txt'), `${hash('a')}  1  a.txt\n${hash('b')}  1  b.txt\n`);
+    const partial = await check();
     expect(partial.code).toBe(1);
     expect(partial.err.join('\n')).toContain('inventory mismatch');
 
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-    const omitted = await build(writeGame(entry), root);
+    const omitted = await check();
     expect(omitted.code).toBe(1);
     expect(omitted.err.join('\n')).toContain('inventory mismatch');
-
-    const lost = tempDir('gm-policy-library-');
-    writeFileSync(join(lost, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [{ id: 'missing' }] }));
-    const inspiration = await build(writeGame(entry), lost);
-    expect(inspiration.code).toBe(1);
-    expect(inspiration.err.join('\n')).toContain('inventory mismatch');
   });
 
   it('checks a complete legacy extraction without an import hash manifest', async () => {

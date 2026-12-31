@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { gameDir, hasRootGame, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
+import { refuseSharedLinks } from './shared-links.js';
 
 export function checkGameLocation(cwd: string): { checkDir: string; game: string; standalone: boolean } {
   try {
@@ -31,4 +32,11 @@ export function checkGameLocation(cwd: string): { checkDir: string; game: string
     }
   }
   return { checkDir: cwd, game: cwd, standalone: false };
+}
+
+/** The same, for a check that vouches for what the game pins. */
+export function pinnedGameLocation(cwd: string): ReturnType<typeof checkGameLocation> {
+  const location = checkGameLocation(cwd);
+  refuseSharedLinks(cwd);
+  return location;
 }

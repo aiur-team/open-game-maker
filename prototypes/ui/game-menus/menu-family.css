@@ -1,4 +1,4 @@
-/* One menu family (core #2155) with refined glass edges (#2156) and card tilt (#2161).
+/* One menu family (core #2155) with the one glass edge (#5022) and card tilt (#2161).
    Built from prototypes/ogm-glass/glass.css (tokens, orbs, pills, rows, panes, switches, seg), the shipped Blobs pause
    panel (apps/web/src/routes/game/pause-menu.css, export of executor/pause-glass-1700) and the shipped .glass-controls
    rim tokens (apps/web/src/tokens.css, #1578). Every colour lives in the token blocks below. */
@@ -11,7 +11,6 @@
   --white:#fff;--black:#000;
   --green:#94d742;--yellow:#ffbf32;--orange:#ff9133;--red:#f76d67;--blue:#74c8ed;--aqua:#6fd6b4;--purple:#d795e4;
   --action-primary:var(--green);--action-primary-text:var(--dark);
-  --gloss:linear-gradient(180deg,rgb(255 255 255/.24),rgb(255 255 255/.04) 50%,transparent 51%);
   --glows-1:rgb(214 93 14/.34);--glows-2:rgb(177 98 134/.32);--glows-3:rgb(69 133 136/.36);--glows-4:rgb(215 153 33/.22);
   --card-shadow:0 10px 24px -6px rgb(0 0 0/.5);--unit-shadow:0 18px 44px rgb(0 0 0/.4);
   --fill-strong:rgb(30 27 40/.88);
@@ -32,7 +31,6 @@
   --m-fill-2:color-mix(in srgb,var(--white) 10%,transparent);
   --m-fill-on:color-mix(in srgb,var(--white) 26%,transparent);
   --m-edge:color-mix(in srgb,var(--white) 34%,transparent);
-  --m-hi:color-mix(in srgb,var(--white) 35%,transparent);
   --m-ink:var(--white);--m-ink-2:color-mix(in srgb,var(--white) 78%,transparent);
   --m-text-shadow:0 1px 3px color-mix(in srgb,var(--black) 35%,transparent);
   --m-shadow:0 10px 30px color-mix(in srgb,var(--black) 25%,transparent);
@@ -40,11 +38,6 @@
   --m-shade:color-mix(in srgb,var(--black) 30%,transparent);
   --m-track:color-mix(in srgb,var(--white) 26%,transparent);
   --m-dash:color-mix(in srgb,var(--white) 40%,transparent);
-  /* refined rim: brighter top and bottom, darker sides */
-  --rim-hi:color-mix(in srgb,var(--white) 85%,transparent);
-  --rim-mid:color-mix(in srgb,var(--white) 30%,transparent);
-  --rim-lo:color-mix(in srgb,var(--black) 28%,transparent);
-  --rim-outline:color-mix(in srgb,var(--black) 18%,transparent);
 }
 /* Dark: the same family on the dark .glass-controls fill (#1578), cream ink. */
 [data-theme=dark]{
@@ -52,7 +45,6 @@
   --m-fill-2:rgb(57 54 67/.5);
   --m-fill-on:rgb(242 234 214/.16);
   --m-edge:rgb(242 234 214/.22);
-  --m-hi:rgb(255 255 255/.14);
   --m-ink:var(--ink);--m-ink-2:var(--ink-2);
   --m-text-shadow:none;
   --m-shadow:0 18px 44px rgb(0 0 0/.42);
@@ -60,10 +52,6 @@
   --m-shade:rgb(15 14 22/.45);
   --m-track:rgb(15 14 22/.6);
   --m-dash:rgb(242 234 214/.3);
-  --rim-hi:rgb(255 255 255/.55);
-  --rim-mid:rgb(255 255 255/.12);
-  --rim-lo:rgb(0 0 0/.6);
-  --rim-outline:rgb(0 0 0/.7);
 }
 
 /* ---------- base ---------- */
@@ -94,18 +82,9 @@ svg{display:block;flex:none}
 /* ---------- glass material + edge (one rule for every component kind) ---------- */
 .glass{position:relative;background:var(--m-fill);color:var(--m-ink);border:1px solid var(--m-edge);
   -webkit-backdrop-filter:var(--m-blur);backdrop-filter:var(--m-blur);
-  box-shadow:inset 0 1px 0 var(--m-hi),var(--m-shadow);text-shadow:var(--m-text-shadow)}
-.glass::before{content:none}
-/* Refined edge (#2156): the rim's bright-to-dark stops are tied to each shape's corner radius (--r), so the light
-   turns the corner the same way on a 48 px orb, a pill and a 400 px panel. */
-[data-edge=refined] .glass,.edge-refined .glass{border-color:transparent;box-shadow:0 0 0 .5px var(--rim-outline),var(--m-shadow)}
-[data-edge=refined] .glass::before,.edge-refined .glass::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
-  background:linear-gradient(to bottom,var(--rim-hi) 0,var(--rim-mid) calc(var(--r,16px)*.55),var(--rim-lo) var(--r,16px),
-    var(--rim-lo) calc(100% - var(--r,16px)),var(--rim-mid) calc(100% - var(--r,16px)*.55),var(--rim-hi) 100%);
-  -webkit-mask:linear-gradient(var(--black) 0 0) content-box,linear-gradient(var(--black) 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(var(--black) 0 0) content-box exclude,linear-gradient(var(--black) 0 0)}
-.edge-current .glass{border:1px solid var(--m-edge);box-shadow:inset 0 1px 0 var(--m-hi),var(--m-shadow)}
-.edge-current .glass::before{content:none}
+  border-color:transparent;box-shadow:var(--m-shadow);text-shadow:var(--m-text-shadow)}
+/* The one glass edge (creator 2026-12-30, #5022): light at the top and bottom that fades round the corners, dark thin sides. */
+.glass::before,.gbtn.go::before,.orb.new::before{content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;box-shadow:inset 0 8.4px .9px -7.75px rgb(255 255 255/.72),inset 0 4px 2px -2.6px rgb(255 255 255/.27),inset 0 -7.5px .7px -6.7px rgb(255 255 255/.31),inset 0 -4.1px 2.8px -2.65px rgb(255 255 255/.27),inset 2.85px 0 .7px -2px rgb(0 0 0/.24),inset -2.85px 0 .7px -2px rgb(0 0 0/.24),inset 0 6px 4px -4.5px rgb(255 255 255/.12),inset 0 -5px 3px -4px rgb(255 255 255/.06)}
 
 /* orbs (icon only, words in aria-label) */
 .orb{--r:24px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;padding:0;flex:none}
@@ -119,10 +98,10 @@ svg{display:block;flex:none}
 /* pill buttons */
 .gbtn{--r:29px;display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:0 16px;border-radius:var(--r-pill);
   font:600 20px/1 var(--display);width:100%;white-space:nowrap}
-.gbtn.go{--r:34px;min-height:68px;font-size:22px;border:0;background:var(--action-primary);color:var(--action-primary-text);text-shadow:none;
+.gbtn.go{position:relative;--r:34px;min-height:68px;font-size:22px;border:0;background:var(--action-primary);color:var(--action-primary-text);text-shadow:none;
   box-shadow:0 10px 24px color-mix(in srgb,var(--black) 22%,transparent)}
 .gbtn.go::before{content:none!important}
-.gbtn.new{border:0;background:var(--gloss),var(--yellow);color:var(--dark);text-shadow:none}
+.gbtn.new{border:0;background:var(--yellow);color:var(--dark);text-shadow:none}
 .gbtn.new::before{content:none!important}
 .gbtn.sm{--r:22px;min-height:44px;font-size:17px}
 
@@ -159,7 +138,7 @@ svg{display:block;flex:none}
 /* range: glass.css .slider track + white knob */
 input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;margin:0;min-width:0}
 input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--action-primary) var(--v,50%),var(--m-track) var(--v,50%))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--gloss),var(--white);box-shadow:0 2px 8px color-mix(in srgb,var(--black) 40%,transparent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--white);box-shadow:0 2px 8px color-mix(in srgb,var(--black) 40%,transparent)}
 input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--m-track)}
 input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--action-primary)}
 input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--white)}
@@ -181,8 +160,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 
 /* switch (glass.css) */
 .switch{position:relative;width:52px;height:32px;border-radius:16px;border:1px solid var(--m-edge);background:var(--m-track);flex:none;padding:0;margin-left:auto}
-.switch::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--gloss),var(--white);box-shadow:0 2px 6px color-mix(in srgb,var(--black) 35%,transparent);transition:left .18s var(--ease)}
-.switch[aria-checked=true]{background:var(--gloss),var(--action-primary)}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--white);box-shadow:0 2px 6px color-mix(in srgb,var(--black) 35%,transparent);transition:left .18s var(--ease)}
+.switch[aria-checked=true]{background:var(--action-primary)}
 .switch[aria-checked=true]::after{left:23px}
 .ctl{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 14px;border-radius:16px;background:var(--m-fill-2);font:600 17px/1.2 var(--display)}
 .ctl>span:first-of-type{flex:none;min-width:0}
@@ -234,7 +213,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 .seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--m-track);flex:none}
 .seg button{width:40px;height:34px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--m-ink-2);display:grid;place-items:center;padding:0}
 .seg button .i{width:19px;height:19px}
-.seg button[aria-pressed=true]{background:var(--gloss),var(--m-ink);color:var(--night)}
+.seg button[aria-pressed=true]{background:var(--m-ink);color:var(--night)}
 .who{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 15px/1 var(--display);color:var(--dark);background:var(--k);text-shadow:none}
 
 /* ---------- games list (prototypes/ogm-glass/GamesList.html) ---------- */
@@ -248,7 +227,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 .unit.sel{background:color-mix(in srgb,var(--k) 12%,var(--fill-strong));box-shadow:0 0 0 2px var(--k),var(--unit-shadow)}
 [data-theme=light] .unit.sel{background:color-mix(in srgb,var(--k) 10%,color-mix(in srgb,var(--white) 12%,transparent));-webkit-backdrop-filter:var(--m-blur);backdrop-filter:var(--m-blur)}
 .art{--r:20px;position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:var(--black);padding:0;border:0;
-  box-shadow:0 0 0 .5px var(--rim-outline),var(--card-shadow);touch-action:pan-y;
+  box-shadow:var(--card-shadow);touch-action:pan-y;
   transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--sc,1));transition:transform .45s var(--ease)}
 .art.tilting{transition:transform .08s linear}
 .art>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -340,5 +319,47 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 .rv .line{display:flex;flex-wrap:wrap;gap:6px}
 .toast{position:absolute;left:50%;top:18px;translate:-50% 0;padding:10px 16px;border-radius:999px;font:700 15px/1 var(--display);opacity:0;transition:opacity .2s;pointer-events:none;z-index:40}
 .toast.on{opacity:1}
+
+/* ---------- the play menu after the newest approvals ----------
+   The panel, its edge and its buttons are PauseMenu.dc.html's (docs/design/ux-canvas), which the creator approved on
+   2026-12-22: "this is the menu i expect on esc or menu button click" (#3774). Text size and the switch are
+   SettingsHierarchy.dc.html's (approved 2026-12-18, #3359). Everything else is as approved on
+   2026-12-09. PauseMenu is drawn in the dark theme only, so the light theme takes its order and keeps its own glass. */
+.menu.board{
+  --band:#6f6f6f;--r:28px;border-radius:28px}
+[data-theme=dark] .menu.board{--band:var(--night);border:0;background:rgb(30 27 40/.88);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+  box-shadow:0 18px 44px rgb(0 0 0/.32);text-shadow:none}
+[data-theme=dark] .menu.board::before{inset:0;z-index:2}
+[data-theme=dark] .menu.board :is(.gbtn,.orb,.chip[aria-pressed=true]){position:relative;border:1px solid transparent;background:rgb(57 54 67/.5);box-shadow:0 2px 8px rgb(0 0 0/.16);text-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.menu.board .gbtn{min-height:52px;font-size:18px}
+.menu.board .gbtn.gbtn.go{--c:var(--green);min-height:68px;background:var(--c);color:var(--dark);box-shadow:0 12px 30px -10px var(--c)}
+.menu.board .gbtn.gbtn.leave{--c:var(--red)}
+.menu.board .gbtn.go svg{width:28px;height:28px}
+[data-theme=dark] .menu.board .orb{background:rgb(55 51 64/.41);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
+[data-theme=dark] .menu.board .orb[aria-expanded=true]{background:var(--m-fill-on)}
+.menu.board .orb.orb.new{--c:var(--yellow);background:var(--c);color:var(--dark);box-shadow:0 12px 30px -10px var(--c)}
+.menu.board .orb .i{width:22px;height:22px}.menu.board .orb .i svg{filter:none}
+.menu.board .chip{border-radius:999px;text-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.menu.board .ph{position:relative;z-index:1}
+.menu.board .ph:not(.sub) h2{grid-column:1/-1}
+.menu.board .pb{margin-top:-80px;padding-top:84px;-webkit-mask-image:none;mask-image:none}
+.menu.board .pb>*{flex:none}
+.menu.board .ph::before{content:none;position:absolute;z-index:-1;inset:0 0 -30px;background:color-mix(in srgb,var(--band) 28%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  --fade:linear-gradient(to bottom,rgb(0 0 0) 20%,rgb(0 0 0/.957) 30%,rgb(0 0 0/.844) 40%,rgb(0 0 0/.684) 50%,rgb(0 0 0/.5) 60%,rgb(0 0 0/.316) 70%,rgb(0 0 0/.156) 80%,rgb(0 0 0/.043) 90%,transparent);-webkit-mask-image:var(--fade);mask-image:var(--fade)}
+.menu.board.scrolled .ph::before{content:''}
+.menu.board.scrolled .ph h2{text-shadow:0 1px 3px var(--band),0 0 12px var(--band)}
+.menu.board .ts{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 14px;border-radius:16px;background:var(--m-fill-2);color:var(--muted);font:700 14px/1 var(--display)}
+.menu.board .ts .big{font-size:24px}
+.menu.board .ts .trk{flex:1;height:6px;border-radius:3px;background:rgb(15 14 22/.6);position:relative}
+.menu.board .ts .trk b{position:absolute;left:0;top:0;bottom:0;width:var(--v);border-radius:3px;background:var(--green)}
+.menu.board .ts .trk i{position:absolute;left:var(--v);top:50%;width:24px;height:24px;border-radius:50%;translate:-50% -50%;background:var(--white)}
+.menu.board .ts input{position:absolute;inset:-11px -12px;width:calc(100% + 24px);opacity:0}
+[data-theme=dark] .menu.board .switch{border-color:rgb(255 255 255/.3);background:rgb(57 54 67/.8)}
+[data-theme=dark] .menu.board .switch::after{background:#d9d2c2;box-shadow:0 2px 6px rgb(0 0 0/.35)}
+[data-theme=dark] .menu.board .switch[aria-checked=true]{background:var(--green)}
+[data-theme=dark] .menu.board .switch[aria-checked=true]::after{background:var(--white)}
+@media (orientation:landscape) and (max-height:500px){
+  .menu.board .pb{margin-top:-66px;padding-top:68px}
+}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

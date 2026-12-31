@@ -53,15 +53,13 @@ async function setup() {
   return { deps, answer, send };
 }
 
-// Kevin's 12-18 MVP decision: chat replies cost model tokens, so only the game's owner gets one. Turning the chats on
-// for the New Game talk step must not also answer every editor, admin and player on the same API.
-it('answers editor and play chat for the owner only', async () => {
+// Chat replies cost model tokens, so only the game's owner and administrators get one. Turning the chats on for the
+// New Game talk step must not also answer every editor and player on the same API.
+it('answers editor and play chat for the owner and administrators only', async () => {
   const { deps, answer, send } = await setup();
   for (const [url, userId] of [
     [editPath, member],
-    [editPath, admin],
     [playPath, member],
-    [playPath, admin],
     [playPath, player],
   ] as const) {
     const refused = await send(url, userId);
@@ -73,7 +71,9 @@ it('answers editor and play chat for the owner only', async () => {
 
   expect(await (await send(editPath, owner)).json()).toMatchObject({ reply: 'Hello!' });
   expect(await (await send(playPath, owner)).json()).toMatchObject({ reply: 'Hello!' });
-  expect(answer).toHaveBeenCalledTimes(2);
+  expect(await (await send(editPath, admin)).json()).toMatchObject({ reply: 'Hello!' });
+  expect(await (await send(playPath, admin)).json()).toMatchObject({ reply: 'Hello!' });
+  expect(answer).toHaveBeenCalledTimes(4);
 });
 
 // Ownership can change while the model answers; the reply must not reach someone who is no longer the owner.

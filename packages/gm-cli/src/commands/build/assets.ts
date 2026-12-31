@@ -1,16 +1,14 @@
 import { join } from 'node:path';
 
-import { buildPackIndex, packOf } from '@ogm/asset-cards';
-import type { AssetsLock, Tier } from '@ogm/contracts';
+import type { Tier } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { assetGamePaths } from '../../asset-game-paths.js';
-import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
-import { entrySource } from '../../resolve.js';
 import { command as checkAssetsCommand } from '../check/assets.js';
+import { legacyViolations, printReports } from './assets/print-reports.js';
 import { buildAudio } from './assets/audio.js';
-import { profileBudgetReports, type ProfileBudgetReport } from './assets/budget.js';
+import { profileBudgetReports } from './assets/budget.js';
 import {
   assetCacheDir,
   assetCacheMaxBytes,
@@ -25,11 +23,12 @@ import { buildFont } from './assets/font.js';
 import { buildImage } from './assets/image.js';
 import { buildKit } from './assets/kit.js';
 import { assembleManifest, writeManifest } from './assets/manifest.js';
+import { buildLocations, warnOfStandIns } from './assets/locations.js';
 import { buildModel } from './assets/model.js';
 import { parseBudget, parseTiers } from './assets/options.js';
 import { assetBudgetReports } from './assets/budget-reports.js';
 import { planBuild } from './assets/plan.js';
-import type { AssetBudgetReport, BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
+import type { BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
 import { vendoredFailures } from './assets/vendored.js';
 
 async function buildFresh(job: BuildJob, log: (line: string) => void): Promise<FreshJobResult> {
@@ -38,43 +37,6 @@ async function buildFresh(job: BuildJob, log: (line: string) => void): Promise<F
   if (job.kind === 'image') return buildImage(job);
   if (job.kind === 'audio') return buildAudio(job, log);
   return buildFont(job);
-}
-
-function legacyViolations(report: AssetBudgetReport) {
-  return report.exceeded.filter((item) => report.phase !== 'boot' || item.metric !== 'bytes');
-}
-
-function printReports(
-  ctx: Parameters<GmCommand['run']>[0],
-  reports: AssetBudgetReport[],
-  profiles: ProfileBudgetReport[],
-  budgetTier: Tier,
-): void {
-  if (reports.length > 0) ctx.out('tier  bytes  files  tris  gpuTexMB  maxTexture');
-  for (const report of reports) {
-    ctx.out(
-      `${report.tier} ${report.phase ?? 'boot'}  ${report.bytes}  ${report.files}  ${report.tris}  ${report.gpuTexMB.toFixed(2)}  ${report.maxTexture}`,
-    );
-    for (const item of report.tier === budgetTier ? legacyViolations(report) : []) {
-      const setting = report.setting ? ` (set ${report.setting})` : '';
-      ctx.err(
-        `${report.tier} budget exceeded: ${report.phase ?? 'boot'} ${item.id ? `${item.id} ` : ''}${item.metric} ${item.value} > ${item.limit}${setting}`,
-      );
-    }
-  }
-  ctx.out('profile  tier  bundleBytes  bootBytes');
-  for (const report of profiles) {
-    ctx.out(`${report.profile}  ${report.tier}  ${report.bundleBytes}  ${report.bootBytes}`);
-    if (report.tier !== budgetTier) continue;
-    for (const item of report.exceeded) {
-      const largest = item.largestFiles
-        .map((file) => `${file.path}${file.ids?.length ? ` [${file.ids.join(', ')}]` : ''} (${file.bytes} bytes)`)
-        .join(', ');
-      ctx.err(
-        `${report.tier} budget exceeded: ${report.profile} ${item.metric} ${item.value} bytes (budget ${item.limit}, ${item.status}). Largest files: ${largest}`,
-      );
-    }
-  }
 }
 
 async function runAssetCheck(ctx: Parameters<GmCommand['run']>[0]): Promise<number> {
@@ -90,11 +52,6 @@ async function runAssetCheck(ctx: Parameters<GmCommand['run']>[0]): Promise<numb
     errors.forEach(ctx.err);
   }
   return code;
-}
-
-async function libraryCollections(ctx: Parameters<GmCommand['run']>[0], lock: AssetsLock) {
-  const packs = lock.assets.filter((entry) => entrySource(entry) === 'library').map((entry) => packOf(entry.id) ?? '');
-  return packs.length ? (await buildPackIndex(requireAssetsRoot(ctx), packs)).collections : {};
 }
 
 function reportBuildFailures(
@@ -170,16 +127,11 @@ export const command: GmCommand = {
     const checkCode = await runAssetCheck(ctx);
     if (checkCode !== EXIT.ok) return checkCode;
 
-    const collections = await libraryCollections(ctx, lock);
+    const locations = await buildLocations(ctx, files, lock);
     const env = ctx.env ?? {};
     const cacheDir = useCache ? await assetCacheDir(ctx.cwd, env, ctx.home) : null;
-    const planned = await planBuild(
-      lock,
-      tiers,
-      cacheDir,
-      { cwd: files, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot, collections },
-      { lod: flags.lod === true },
-    );
+    const planned = await planBuild(lock, tiers, cacheDir, locations, { lod: flags.lod === true });
+    warnOfStandIns(ctx, planned.jobs);
     const failures: BuildFailure[] = [...planned.failures];
     if (strict && failures.length > 0) {
       reportBuildFailures(ctx, { tiers, failures: failures.slice(0, 1), strict });

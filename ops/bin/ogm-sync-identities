@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Pulls prod's accounts, allow list and game grants into the studio DB (#3322), then the bug reports filed there (#3723).
+# Pulls prod's accounts, allow list and game grants into the studio DB (#3322), then the bug reports filed there (#3723),
+# play statistics and app errors (#3738).
 # The studio API does the pull (it alone opens the DB), dialling out to OGM_PROD_API_URL with OGM_PROMOTION_TOKEN;
 # nothing calls into the NUC.
 # Runs from ogm-sync-identities.timer every 5 minutes, or by hand. Needs OGM_API_PORT and OGM_INTERNAL_TOKEN (api.env).
 set -euo pipefail
 : "${OGM_API_PORT:?set OGM_API_PORT (api.env)}" "${OGM_INTERNAL_TOKEN:?set OGM_INTERNAL_TOKEN (api.env)}"
 failed=0
-for what in identities reports; do
+for what in identities reports intake; do
   # The token goes in through a header file on stdin, so it never shows in the process list.
   printf 'x-ogm-internal: %s\n' "$OGM_INTERNAL_TOKEN" |
     curl -fsS --max-time 55 -X POST -H @- "http://127.0.0.1:${OGM_API_PORT}/internal/sync/$what/pull" || failed=1

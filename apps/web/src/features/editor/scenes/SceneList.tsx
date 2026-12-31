@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
 import {
@@ -11,6 +10,7 @@ import {
   GlassInput,
 } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
+import { SearchAssets } from '../SearchAssets';
 import { EditorIcon, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import {
   decideScene,
@@ -21,10 +21,13 @@ import {
   type ListedScene,
   type SceneDecision,
 } from './scene-api';
-import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { useGoTo } from './go-to';
+import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
+import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
 import { TryScene } from './TryScene';
+import { useBlank } from './use-blank';
 
 const newestFirst = (left: ListedScene, right: ListedScene) =>
   right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id);
@@ -64,7 +67,6 @@ export function SceneList({
   const { gameId, editor, scene: openId } = useEditorShell();
   const { frame, manifest } = editor;
   const shown = new URLSearchParams(editor.editorSearch);
-  const [, setParams] = useSearchParams();
   const list = useQuery({
     ...sceneList(gameId),
     /* It may only be out of reach for a moment, and a new scene waits for it. */
@@ -74,26 +76,20 @@ export function SceneList({
   const { decision, start } = useSceneActions(gameId);
   const [created, setCreated] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
+  const go = useGoTo();
 
   const scenes = [...(list.data ?? [])].sort(newestFirst);
   const opened = scenes.find(({ id }) => id === openId);
   const inPool = scenes.filter((scene) => scene.inPool && scene.refused === undefined);
   const drafts = [...scenes.filter((scene) => !inPool.includes(scene)), ...deleted].sort(newestFirst);
-  const scenarios = (manifest.scenarios ?? []).filter((name) => scenes.every(({ id }) => id !== name));
+  /* Which of them no scene shows is known once the scenes are. */
+  const scenarios = list.isPending
+    ? []
+    : (manifest.scenarios ?? []).filter((name) => scenes.every(({ id }) => id !== name));
   const canCreate =
     canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
 
-  const go = (to: { scene?: string; scenario?: string }) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const name of ['scene', 'scenario', 'rev']) next.delete(name);
-        for (const [name, value] of Object.entries(to)) next.set(name, value);
-        return next;
-      },
-      { replace: true },
-    );
   const open = ({ id }: ListedScene) => {
     if (id !== opened?.id) return go({ scene: id });
     /* Once more for the open one: it may not have opened, or an agent may have changed it since. */
@@ -133,7 +129,8 @@ export function SceneList({
       key={scene.id}
       scene={scene}
       note={note}
-      current={scene === opened}
+      /* V2SceneNew marks the open draft, V2ScenePool no scene of the pool. */
+      current={scene === opened && (inPool.includes(scene) ? 'plain' : true)}
       picture={picture}
       action={action}
       onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
@@ -147,6 +144,7 @@ export function SceneList({
 
   return (
     <div ref={root}>
+      <SearchAssets path={[]} />
       {opened?.name === '' ? (
         <NewSceneName
           key={opened.id}
@@ -203,19 +201,6 @@ export function SceneList({
             )}
           </GlassEditorAlbum>
         ) : null}
-        {scenarios.length > 0 ? (
-          <GlassEditorAlbum label="Scenarios">
-            {scenarios.map((name) => (
-              <GlassEditorTrack
-                key={name}
-                name={sceneTitle(name.replace('/', ' '))}
-                current={name === shown.get('scenario')}
-                art={<span className="ab-art">{picture}</span>}
-                onOpen={() => go({ scenario: name })}
-              />
-            ))}
-          </GlassEditorAlbum>
-        ) : null}
       </div>
       {opened && opened.name !== '' ? (
         <>
@@ -241,6 +226,22 @@ export function SceneList({
           ) : null}
         </>
       ) : null}
+      {/* The build's own test scenes, which the boards don't have: after History and Try it. */}
+      {scenarios.length > 0 ? (
+        <div className="ab-albums scene-scenarios">
+          <GlassEditorAlbum label="Scenarios">
+            {scenarios.map((name) => (
+              <GlassEditorTrack
+                key={name}
+                name={sceneTitle(name.replace('/', ' '))}
+                current={name === shown.get('scenario')}
+                art={<span className="ab-art">{picture}</span>}
+                onOpen={() => go({ scenario: name })}
+              />
+            ))}
+          </GlassEditorAlbum>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -255,24 +256,33 @@ function SceneRow({
 }: {
   scene: ListedScene;
   note?: string;
-  current: boolean;
+  current: boolean | 'plain';
   picture: ReactNode;
   action: ReactNode;
   onOpen?(): void;
 }) {
-  const work = useSceneWork(useEditorShell().gameId, scene.id);
-  const why = refusedNow(scene.refused, scene, work);
+  const { gameId } = useEditorShell();
+  const work = useSceneWork(gameId, scene.id);
+  const blank = useBlank(gameId, scene, work, onOpen !== undefined);
+  /* One only just started is a plain draft (V2SceneNew.dc.html). It needs a reason once it should be in the pool. */
+  const why = blank && !scene.inPool ? undefined : refusedNow(scene.refused, scene, work);
   const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
+  const art = blank ? null : <ScenePicture gameId={gameId} scene={scene} fallback={refused ? null : picture} />;
   return (
     <GlassEditorTrack
       {...track}
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
-      art={<span className="ab-art">{refused ? <Refused /> : picture}</span>}
+      art={
+        <span className="ab-art">
+          {art}
+          {refused ? <Refused /> : null}
+        </span>
+      }
       onOpen={onOpen}
     >
       <span className="ab-tsub">
-        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why)}</span>
+        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why ?? agentsOwn(scene))}</span>
       </span>
     </GlassEditorTrack>
   );

@@ -467,7 +467,9 @@ Scene thumbnails were accepted as part of the editor bundle. The parent-only hel
 
 The earlier design included an agent that could do everything exposed in the manual editor, using requests like "Make all enemies blue" to operate existing controls. Kevin explicitly removed that feature. It is not an approved V1 capability and has not been automatically moved into V2.
 
-Keep the manual command infrastructure, voice scoping for new code/features, and appropriate one-way snippets. Do not interpret those as permission to recreate a full natural-language editor-control agent. Any narrower future voice-command idea should be identified as new scope.
+**Decision of 2026-12-27, which replaces the removal above.** The chat in the editor may do what the editor can do, for immediate feedback: "make all of the enemies blue" turns them blue on screen. When it cannot, it creates a ticket, as before. Until a part of this ships, requests for that part go through a ticket.
+
+Every request takes one of three paths, chosen in code and named to the person: changed (a declared setting, a placed thing or a saved look; one Undo step), shown (a preview for editors, with a linked ticket that makes it real), or ticket. The agent uses the same validated commands as the person's controls, in the person's own editing session. It never runs code, never writes what no declaration allows, never writes when asked a question, and never guesses which thing is meant.
 
 #### Proposed internal editor contract
 

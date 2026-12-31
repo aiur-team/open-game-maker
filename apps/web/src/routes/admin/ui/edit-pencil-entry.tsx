@@ -1,4 +1,4 @@
-import { GlassEditButton, GlassRequestButton } from '../../../components/glass';
+import { GlassEditButton, GlassRequestButton, GlassWaitingDot } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const EDIT_PENCIL_ENTRY: Entry = {
@@ -30,6 +30,21 @@ export const REQUEST_BUTTON_ENTRY: Entry = {
   demo: () => (
     <div className="ui-demo-row">
       <GlassRequestButton label="3 reviews waiting" />
+    </div>
+  ),
+};
+
+export const WAITING_DOT_ENTRY: Entry = {
+  id: 'waiting-dot',
+  name: 'GlassWaitingDot',
+  status: 'use',
+  rule: 'Something inside was not looked at yet: the Menu button’s orange mark at its smallest, without a number. label says what waits, for screen readers; it goes away once the thing was opened.',
+  importLine: "import { GlassWaitingDot } from '../components/glass';",
+  exports: ['GlassWaitingDot'],
+  material: 'glass',
+  demo: () => (
+    <div className="ui-demo-row">
+      <GlassWaitingDot label="A new scene" />
     </div>
   ),
 };

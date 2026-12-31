@@ -3,6 +3,7 @@ import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { chosenLabel } from './store.js';
 
 // The New Game request whose parent issue the Executor owns: the game's newest filed request. A design decision
 // notifies that parent, because the Executor plans and re-plans the Build Order from there rather than from the
@@ -24,26 +25,28 @@ export function parentTicketFor(db: Db, gameId: string): ParentTicket | null {
 
 export type ExecutorNotice =
   | { kind: 'default'; decision: DesignDecision; afterMs: number }
-  | { kind: 'superseded'; decision: DesignDecision; previous: DesignDecision | null };
+  | { kind: 'superseded'; decision: DesignDecision; previous: DesignDecision | null; said?: string };
 
-function labelOf(decision: DesignDecision, optionId: string): string {
-  return decision.options.find(({ id }) => id === optionId)?.label ?? optionId;
+function choiceOf(decision: DesignDecision): string {
+  return decision.chosen === null ? 'none of the options' : `"${chosenLabel(decision)}"`;
 }
 
 // The Executor reads the parent issue's conversation, so one aiur message there is its notification. The text stays a
 // privacy-safe summary: the decision id, the option labels the design agent wrote and the tickets to re-plan.
+// When the player liked none of the options it also carries what they said about each: aiur keeps the earlier answer, so
+// the Executor has no other place to read it.
 export function executorMessage(notice: ExecutorNotice): string {
   const affects =
     notice.decision.affects.length === 0 ? 'no ticket named' : `ticket ${notice.decision.affects.join(', ')}`;
-  const chosen = `"${labelOf(notice.decision, notice.decision.chosen)}"`;
+  const chosen = choiceOf(notice.decision);
   if (notice.kind === 'default') {
     const minutes = Math.max(1, Math.round(notice.afterMs / 60_000));
     const waited = `about ${minutes} minute${minutes === 1 ? '' : 's'}`;
     return `Design decision ${notice.decision.id} took its provisional default after ${waited} without a reply: ${chosen}. Affects ${affects}. Re-plan with gm-new-game if that changes the Build Order.`;
   }
-  const replaces = notice.previous === null ? '' : ` instead of "${labelOf(notice.previous, notice.previous.chosen)}"`;
+  const replaces = notice.previous === null ? '' : ` instead of ${choiceOf(notice.previous)}`;
   const previous = notice.previous === null ? 'the earlier answer' : notice.previous.id;
-  return `Design decision ${notice.decision.id} supersedes ${previous}: ${chosen} now stands${replaces}. Affects ${affects}. Re-plan with gm-new-game.`;
+  return `Design decision ${notice.decision.id} supersedes ${previous}: ${chosen} now stands${replaces}. Affects ${affects}. Re-plan with gm-new-game.${notice.said ? `\n${notice.said}` : ''}`;
 }
 
 // Best effort: the decision is already recorded and the Command answered, so a failed message must never undo either.

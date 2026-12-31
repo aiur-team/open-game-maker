@@ -101,5 +101,5 @@ it('requires host inventory for a vendored file and refuses unindexed library by
   writeFileSync(join(payload, 'pack.json'), contents);
   const copied = evaluateBoundary(await withVerifiedSources(game, root));
   expect(copied.allowed).toBe(false);
-  expect(copied.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+  expect(copied.reasons.some(({ detail }) => detail.includes('library asset bytes must be referenced'))).toBe(true);
 });

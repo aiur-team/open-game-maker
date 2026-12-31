@@ -1,0 +1,376 @@
+{
+  "v": 1,
+  "aliases": {
+    "actions-and-utilities": {
+      "skill": "gm-phaser",
+      "page": "references/actions-and-utilities.md"
+    },
+    "animations": {
+      "skill": "gm-phaser",
+      "page": "references/animations.md"
+    },
+    "audio-and-sound": {
+      "skill": "gm-phaser",
+      "page": "references/audio-and-sound.md"
+    },
+    "audio-design": {
+      "skill": "gm-audio"
+    },
+    "build-order": {
+      "skill": "gm-build-order",
+      "page": "references/method.md"
+    },
+    "camera-systems": {
+      "skill": "gm-game-feel",
+      "page": "references/camera-3d.md"
+    },
+    "cameras": {
+      "skill": "gm-phaser",
+      "page": "references/cameras.md"
+    },
+    "ce-design-iterator": {
+      "skill": "gm-core",
+      "page": "references/design-port.md"
+    },
+    "curves-and-paths": {
+      "skill": "gm-phaser",
+      "page": "references/curves-and-paths.md"
+    },
+    "data-manager": {
+      "skill": "gm-phaser",
+      "page": "references/data-manager.md"
+    },
+    "events-system": {
+      "skill": "gm-phaser",
+      "page": "references/events-system.md"
+    },
+    "filters-and-postfx": {
+      "skill": "gm-phaser",
+      "page": "references/filters-and-postfx.md"
+    },
+    "frontend-design": {
+      "skill": "gm-ui-hud",
+      "page": "references/new-look.md"
+    },
+    "game-feel": {
+      "skill": "gm-game-feel"
+    },
+    "game-jam": {
+      "skill": "gm-new-game"
+    },
+    "game-object-components": {
+      "skill": "gm-phaser",
+      "page": "references/game-object-components.md"
+    },
+    "game-setup-and-config": {
+      "skill": "gm-phaser",
+      "page": "references/game-setup-and-config.md"
+    },
+    "game-ui-ux": {
+      "skill": "gm-ui-hud"
+    },
+    "gamedev-craft-audio": {
+      "skill": "gm-audio"
+    },
+    "gamedev-craft-audit": {
+      "skill": "gm-playtest",
+      "page": "references/whole-game-audit.md"
+    },
+    "gamedev-craft-character-animation": {
+      "skill": "gm-sprite",
+      "page": "references/timing.md"
+    },
+    "gamedev-craft-controls": {
+      "skill": "gm-input"
+    },
+    "gamedev-craft-coop": {
+      "skill": "gm-multiplayer-ready"
+    },
+    "gamedev-craft-director": {
+      "skill": "gm-core"
+    },
+    "gamedev-craft-encounters": {
+      "skill": "gm-combat",
+      "page": "references/encounters.md"
+    },
+    "gamedev-craft-feedback": {
+      "skill": "gm-game-feel",
+      "page": "references/feedback-tiers.md"
+    },
+    "gamedev-craft-frame-pacing": {
+      "skill": "gm-performance"
+    },
+    "gamedev-craft-level-design": {
+      "skill": "gm-level-design"
+    },
+    "gamedev-craft-loading": {
+      "skill": "gm-ui-hud",
+      "page": "references/menus-and-motion.md"
+    },
+    "gamedev-craft-loot": {
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md"
+    },
+    "gamedev-craft-movement": {
+      "skill": "gm-game-feel",
+      "page": "references/controls-feel.md"
+    },
+    "gamedev-craft-onboarding": {
+      "skill": "gm-progression",
+      "page": "references/pacing.md"
+    },
+    "gamedev-craft-playtesting": {
+      "skill": "gm-playtest"
+    },
+    "gamedev-craft-recovery": {
+      "skill": "gm-progression",
+      "page": "references/recovery.md"
+    },
+    "gamedev-craft-shipping": {
+      "skill": "gm-qa",
+      "page": "references/every-mode.md"
+    },
+    "gamedev-craft-vertical-slice": {
+      "skill": "gm-new-game",
+      "page": "references/prototype-ladder.md"
+    },
+    "gamedev-craft-visual-readability": {
+      "skill": "gm-verify"
+    },
+    "geometry-and-math": {
+      "skill": "gm-phaser",
+      "page": "references/geometry-and-math.md"
+    },
+    "gm-build": {
+      "skill": "gm-core",
+      "page": "references/build-offline.md"
+    },
+    "gm-controls": {
+      "skill": "gm-input",
+      "page": "references/choose-layout.md"
+    },
+    "gm-design-pixel-sprite": {
+      "skill": "gm-sprite",
+      "page": "references/new-character.md"
+    },
+    "gm-design-pixelart": {
+      "skill": "gm-sprite",
+      "page": "references/new-character.md"
+    },
+    "gm-dream-loop": {
+      "skill": "gm-verify",
+      "page": "dream-loop.md"
+    },
+    "gm-editor-tuning": {
+      "skill": "gm-tunables"
+    },
+    "gm-genre-platformer": {
+      "skill": "gm-game-feel",
+      "page": "references/platformer.md"
+    },
+    "gm-pack-adapter": {
+      "skill": "gm-assets",
+      "page": "references/pack-adapter.md"
+    },
+    "gm-qa-control": {
+      "skill": "gm-qa",
+      "page": "references/control-run.md"
+    },
+    "gm-qa-mobile": {
+      "skill": "gm-qa",
+      "page": "references/android.md"
+    },
+    "gm-qa-multiplayer": {
+      "skill": "gm-qa",
+      "page": "references/two-accounts.md"
+    },
+    "gm-qa-reach": {
+      "skill": "gm-qa",
+      "page": "references/one-input.md"
+    },
+    "gm-qa-slow-phone": {
+      "skill": "gm-qa",
+      "page": "references/first-download.md"
+    },
+    "gm-reference-qa": {
+      "skill": "gm-3d",
+      "page": "references/reference-qa.md"
+    },
+    "gm-scope-options": {
+      "skill": "gm-new-game"
+    },
+    "gm-sprite-animation": {
+      "skill": "gm-sprite"
+    },
+    "gm-video": {
+      "skill": "gm-trailer",
+      "page": "references/title-cards.md"
+    },
+    "graphics-and-shapes": {
+      "skill": "gm-phaser",
+      "page": "references/graphics-and-shapes.md"
+    },
+    "groups-and-containers": {
+      "skill": "gm-phaser",
+      "page": "references/groups-and-containers.md"
+    },
+    "input-keyboard-mouse-touch": {
+      "skill": "gm-phaser",
+      "page": "references/input-keyboard-mouse-touch.md"
+    },
+    "input-systems": {
+      "skill": "gm-input"
+    },
+    "level-design": {
+      "skill": "gm-level-design"
+    },
+    "loading-assets": {
+      "skill": "gm-phaser",
+      "page": "references/loading-assets.md"
+    },
+    "particles": {
+      "skill": "gm-phaser",
+      "page": "references/particles.md"
+    },
+    "phaser-arcade-physics": {
+      "skill": "gm-phaser",
+      "page": "references/arcade-physics.md"
+    },
+    "phaser-core": {
+      "skill": "gm-phaser",
+      "page": "references/core.md"
+    },
+    "physics-arcade": {
+      "skill": "gm-phaser",
+      "page": "references/physics-arcade.md"
+    },
+    "physics-matter": {
+      "skill": "gm-phaser",
+      "page": "references/physics-matter.md"
+    },
+    "physics-tuning": {
+      "skill": "gm-performance",
+      "page": "references/physics.md"
+    },
+    "platformer": {
+      "skill": "gm-game-feel",
+      "page": "references/platformer.md"
+    },
+    "procedural-gen": {
+      "skill": "gm-level-design",
+      "page": "references/procedural-layouts.md"
+    },
+    "prototype-fast": {
+      "skill": "gm-new-game",
+      "page": "references/prototype-ladder.md"
+    },
+    "render-textures": {
+      "skill": "gm-phaser",
+      "page": "references/render-textures.md"
+    },
+    "research-spike": {
+      "skill": "gm-research",
+      "page": "references/spike.md"
+    },
+    "save-systems": {
+      "skill": "gm-progression",
+      "page": "references/saves-and-unlocks.md"
+    },
+    "scale-and-responsive": {
+      "skill": "gm-phaser",
+      "page": "references/scale-and-responsive.md"
+    },
+    "scenes": {
+      "skill": "gm-phaser",
+      "page": "references/scenes.md"
+    },
+    "sprites-and-images": {
+      "skill": "gm-phaser",
+      "page": "references/sprites-and-images.md"
+    },
+    "text-and-bitmaptext": {
+      "skill": "gm-phaser",
+      "page": "references/text-and-bitmaptext.md"
+    },
+    "threejs-animation": {
+      "skill": "gm-three",
+      "page": "references/animation.md"
+    },
+    "threejs-fundamentals": {
+      "skill": "gm-three",
+      "page": "references/fundamentals.md"
+    },
+    "threejs-geometry": {
+      "skill": "gm-three",
+      "page": "references/geometry.md"
+    },
+    "threejs-gltf-loading": {
+      "skill": "gm-three",
+      "page": "references/gltf-loading.md"
+    },
+    "threejs-interaction": {
+      "skill": "gm-three",
+      "page": "references/interaction.md"
+    },
+    "threejs-lighting": {
+      "skill": "gm-three",
+      "page": "references/lighting.md"
+    },
+    "threejs-loaders": {
+      "skill": "gm-three",
+      "page": "references/loaders.md"
+    },
+    "threejs-materials": {
+      "skill": "gm-three",
+      "page": "references/materials.md"
+    },
+    "threejs-materials-lighting": {
+      "skill": "gm-three",
+      "page": "references/materials-lighting.md"
+    },
+    "threejs-performance": {
+      "skill": "gm-three",
+      "page": "references/performance.md"
+    },
+    "threejs-postprocessing": {
+      "skill": "gm-three",
+      "page": "references/postprocessing.md"
+    },
+    "threejs-scene-setup": {
+      "skill": "gm-three",
+      "page": "references/scene-setup.md"
+    },
+    "threejs-shaders": {
+      "skill": "gm-three",
+      "page": "references/shaders.md"
+    },
+    "threejs-textures": {
+      "skill": "gm-three",
+      "page": "references/textures.md"
+    },
+    "tilemaps": {
+      "skill": "gm-phaser",
+      "page": "references/tilemaps.md"
+    },
+    "time-and-timers": {
+      "skill": "gm-phaser",
+      "page": "references/time-and-timers.md"
+    },
+    "tweens": {
+      "skill": "gm-phaser",
+      "page": "references/tweens.md"
+    },
+    "v3-to-v4-migration": {
+      "skill": "gm-phaser",
+      "page": "references/v3-to-v4-migration.md"
+    },
+    "v4-new-features": {
+      "skill": "gm-phaser",
+      "page": "references/v4-new-features.md"
+    }
+  },
+  "labels": {
+    "role:design": "role:ui",
+    "role:visual": "area:look"
+  }
+}

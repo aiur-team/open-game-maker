@@ -1,9 +1,9 @@
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import { summarizeBoundaryVerdict } from '../result.js';
-import { corePinRule } from './core-pin.js';
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
+import { lockfileLimitRule } from './rules/lockfile-limit.js';
 import { derivativeRightsRule, lockTransitionRule } from './rules/lock-transition.js';
 import { pathRule } from './rules/path.js';
 import { piiRule } from './rules/pii.js';
@@ -13,8 +13,10 @@ import { secretRule } from './rules/secret.js';
 import { sizeRule } from './rules/size.js';
 import { vendoredRule } from './rules/vendored.js';
 import type { BoundaryInput, BoundaryRule } from './types.js';
+import { pinRule } from './vendored-pins.js';
 
 export const boundaryRules: readonly BoundaryRule[] = [
+  lockfileLimitRule,
   pathRule,
   gameFolderRule,
   sizeRule,
@@ -22,7 +24,7 @@ export const boundaryRules: readonly BoundaryRule[] = [
   secretRule,
   piiRule,
   vendoredRule,
-  corePinRule,
+  pinRule,
   rightsRule,
   derivativeRightsRule,
   lockTransitionRule,

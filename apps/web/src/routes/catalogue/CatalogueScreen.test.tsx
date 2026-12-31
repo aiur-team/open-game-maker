@@ -141,6 +141,20 @@ it('loads sound effects directly when an older link names an album without a cat
   ).toHaveAttribute('aria-current', 'page');
 });
 
+it('opens every effect from an older effects link, whatever kind their cards have', async () => {
+  const requests: object[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      requests.push(JSON.parse(String(init?.body)) as object);
+      return page();
+    }),
+  );
+  renderAt('/all/catalogue?kind=effect');
+  await waitFor(() => expect(requests).toContainEqual({ path: ['vfx'] }));
+});
+
 it('uses the type filter without treating it as a genre on an older music link', async () => {
   const requests: object[] = [];
   const track = { ...asset('loop', 'Music Loop'), kind: 'music', pack: { id: 'loops', title: 'Loops' } };
@@ -304,7 +318,8 @@ function browseFromEditorVersion(branch: { id: string; name: string }, ownerId?:
 
 it('attaches assets to the main draft when the editor uses the main branch ID', async () => {
   browseFromEditorVersion({ id: 'b_main', name: 'main' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Attach to chat' }));
   expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
   expect(readChatAssets(editorAssetDraftKey('game', 'main'))).toEqual([expect.objectContaining({ id: 'orc' })]);
@@ -315,7 +330,8 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
   onTestFinished(() => void vi.unstubAllEnvs());
   browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' }));
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   // The game keeps a rating and its note, so the asset opens as it does everywhere else.
@@ -325,7 +341,8 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
   const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
-  const tile = await screen.findByRole('button', { name: 'Select Orc' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  const tile = await screen.findByRole('checkbox', { name: 'Select Orc, thumbs up' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();

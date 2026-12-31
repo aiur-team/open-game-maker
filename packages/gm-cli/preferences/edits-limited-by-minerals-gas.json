@@ -1,0 +1,15 @@
+{
+  "id": "edits-limited-by-minerals-gas",
+  "date": "2026-12-23",
+  "quote": "remove the limited edits feature, minerals and gas are the only thing that should limit editing. keep new games two per week",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3638#issuecomment-7977324944",
+  "scope": "role:ui",
+  "topic": "weekly-limits",
+  "value": "new-games-only",
+  "owner_ticket": 4034,
+  "check": {
+    "kind": "review-only",
+    "reason": "A new weekly count could be added anywhere; services/api/test/budget/weekly-admission.test.ts covers admission, and a reviewer checks that no screen counts edits."
+  },
+  "status": "active"
+}

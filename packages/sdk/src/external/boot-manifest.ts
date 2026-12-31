@@ -9,7 +9,9 @@ export function externalManifest<D>(options: ExternalGameOptions<D>, build: Buil
   if (options.manifest.saves && !adapter.storage && !adapter.save)
     throw new Error('External saves require a game-specific save integration');
   if (options.manifest.deterministic) throw new Error('External replay requires a game-specific restore integration');
-  if (options.manifest.net) throw new Error('External multiplayer requires a game-specific network integration');
+  const { net } = options.manifest;
+  if (net && !(adapter.carriesMatch && net.authority === 'host' && net.whenPlayerAway === 'play-on'))
+    throw new Error('External multiplayer requires a game-specific network integration');
   if (options.manifest.scenarios?.length) throw new Error('External scenarios require a game-specific integration');
   const storageConfig = adapter.storage?.config;
   const compatibility = storageConfig && ImportedSaveCompatibilitySchema.parse(storageConfig.compatibility);

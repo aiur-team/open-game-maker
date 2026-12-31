@@ -1,0 +1,13 @@
+{
+  "id": "NewGameChatLandscape.dc.html",
+  "order": 239617,
+  "board": {
+    "x": 470,
+    "y": 1000,
+    "w": 844,
+    "h": 390,
+    "title": "11 Talk it through, landscape",
+    "page": "newgame",
+    "is_interactive": true
+  }
+}

@@ -25,6 +25,7 @@ export const designDecisions = sqliteTable(
     question: text('question').notNull(),
     options: text('options').notNull(),
     recommended: text('recommended'),
+    // Empty when the player liked none of the options; the API reads it as null.
     chosen: text('chosen').notNull(),
     origin: text('origin', { enum: ['player', 'default'] }).notNull(),
     skipped: integer('skipped', { mode: 'boolean' }).notNull().default(false),

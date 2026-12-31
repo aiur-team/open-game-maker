@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · What goes along with a message</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* A picture of the game keeps its shape; a chip without a picture has room before its words. */
+.ev .chip img.view{width:auto;height:24px;aspect-ratio:3/2;object-fit:cover}
+.ev .chip.words{padding-left:12px}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=one|things|changes|defeats|three|asset|picture. At most three say what is open; attached assets come after. */
+const one = { name: 'Goblin Brute', img: 'goblin-brute.png' };
+const things = { name: LONG ? '3 ausgewählte Gegenstände' : '3 things' };
+const changes = { name: '2 changes' };
+const defeats = { name: '3 defeats' };
+const chips = {
+  one: [one],
+  things: [things],
+  changes: [changes],
+  defeats: [defeats],
+  three: [things, changes, defeats],
+  asset: [one, { name: 'Goblin Chief', img: 'goblin-chief.png' }],
+  picture: [one, { name: 'Picture', img: upright ? 'scene-390x844.jpg' : wide ? 'gc-desktop.jpg' : 'scene-844x390.jpg', picture: true }],
+}[state] ?? [one];
+
+/* The selected things on the game, as V2PlaceDrop and V2CellarArenaDesktop draw them. */
+const SPOTS = wide ? [[300, 330, 130], [610, 330, 110], [440, 250, 100]] : upright ? [[212, 186, 90], [120, 300, 78], [262, 330, 74]] : [[330, 170, 84], [200, 210, 74], [410, 90, 70]];
+const PEOPLE = ['goblin-brute.png', 'goblin-scout.png', 'goblin-chief.png'];
+function standing(count) {
+  return SPOTS.slice(0, count)
+    .map(([left, top, size], i) => {
+      const middle = size / 2 - 10;
+      const handles = count > 1 ? '' : `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-14px" aria-label="Attach to the chat">${icon('message', 18)}</button>`;
+      return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px"><span class="selring"></span><img src="assets/${PEOPLE[i]}" alt="">${handles}</div>`;
+    })
+    .join('');
+}
+const selected = { one: 1, asset: 1, picture: 1, things: 3, three: 3 }[state] ?? (state ? 0 : 1);
+
+const tile = (name, img) =>
+  `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im"><img src="assets/${img}" class="mdl" alt=""></span><span class="nm">${name}</span></button></div>`;
+const tiles = `<div class="scr"><div class="tiles ${wide ? 'grid3' : 'tray'}">${tile('Goblin Scout', 'goblin-scout.png')}${tile('Goblin Brute', 'goblin-brute.png')}${tile('Goblin Chief', 'goblin-chief.png')}<div class="ab-cell"><button class="tile ab-asset" aria-label="More from the catalogue"><span class="im"><span class="more">${icon('more', 28)}</span></span></button></div></div></div>`;
+const settings = list(...hero({ hearts: 7, taken: 75 }), layoutButtons(), saveButtons());
+const inside = state === 'changes' ? panelHead({ open: 'Settings' }) + settings : panelHead({ open: 'Monsters' }) + tiles;
+screen({
+  chips,
+  /* On a phone on its side the taller box would cover the open tools, so they fold. */
+  tools: wide,
+  over: standing(selected),
+  section: panel(inside, { chips: chips.length, width: state === 'changes' ? 340 : 300 }),
+});
+</script>
+</body>
+</html>

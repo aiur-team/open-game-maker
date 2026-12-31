@@ -3,7 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { publishedPlayLink as contractLink } from '../../../packages/contracts/src/published-play-link.ts';
 import type { Card } from './cards.ts';
+import { publishedPlayLink } from './published-play-link.ts';
 
 function executable(path: string, code: string): string {
   writeFileSync(path, `#!${process.execPath}\n${code}\n`, { mode: 0o755 });
@@ -14,6 +16,21 @@ function json(path: string, data: unknown): string {
   writeFileSync(path, JSON.stringify(data));
   return path;
 }
+
+it('takes the links that the app takes', () => {
+  for (const path of [
+    'play/demo',
+    'live/demo/12',
+    'g/g_1?build=b1',
+    'demo/build/12bc34',
+    'demo/build',
+    'demo/join/12bc34',
+  ])
+    expect(publishedPlayLink(`https://app.example.test/${path}`)).toBe(
+      contractLink(`https://app.example.test/${path}`),
+    );
+  expect(publishedPlayLink('https://app.example.test/demo/build/12bc34')).toBeDefined();
+});
 
 it('keeps the draft Play link before merge and uses only the published slice after merge', () => {
   const root = mkdtempSync(join(tmpdir(), 'review-published-play-'));
@@ -36,7 +53,7 @@ it('keeps the draft Play link before merge and uses only the published slice aft
     const rounds = join(root, 'rounds.jsonl');
     writeFileSync(
       rounds,
-      [42, 43, 44, 45, 46, 47, 48]
+      [42, 43, 44, 45, 46, 47, 48, 49]
         .map((pr) =>
           JSON.stringify(
             pr === 48
@@ -45,7 +62,7 @@ it('keeps the draft Play link before merge and uses only the published slice aft
                   key: String(pr),
                   pr,
                   preview_url: preview(pr),
-                  play: pr < 44 ? live : pinned,
+                  play: pr < 44 ? live : pr === 49 ? `${origin}/game/build/12bc34` : pinned,
                   link: `${origin}/rounds/${pr}`,
                 },
           ),
@@ -90,7 +107,7 @@ it('keeps the draft Play link before merge and uses only the published slice aft
     expect(byKey.get('pack-rounds-44')).toMatchObject({ playUnchecked: true });
     expect(byKey.get('pack-rounds-44')?.play).toBeUndefined();
     expect(byKey.get('pack-rounds-45')?.play).toBe(live);
-    for (const key of ['pack-rounds-46', 'pack-rounds-47']) {
+    for (const key of ['pack-rounds-46', 'pack-rounds-47', 'pack-rounds-49']) {
       expect(byKey.get(key)).toMatchObject({ playUnchecked: true });
       expect(byKey.get(key)?.play).toBeUndefined();
     }

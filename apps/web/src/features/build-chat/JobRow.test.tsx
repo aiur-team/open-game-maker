@@ -33,6 +33,7 @@ describe('JobRow', () => {
 
   it.each([
     ['budget_exhausted', 'Paused: budget used up'],
+    ['admin', 'Paused by an admin'],
     ['over_reservation', 'Paused: over reservation'],
   ] as const)('shows %s instead of the previous stage', (pausedReason, label) => {
     render(

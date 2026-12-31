@@ -62,6 +62,7 @@ describe('error envelope', () => {
       { method: 'POST', path: '//api/v1/invites/double-slash-secret/accept' },
       { method: 'GET', path: '/api/v1/join/join-secret' },
       { method: 'GET', path: '/api/v1/web-shell/join/shell-secret' },
+      { method: 'GET', path: '/api/v1/web-shell/castle-game/join/12bc34' },
     ];
 
     for (const request of requests) {
@@ -77,6 +78,7 @@ describe('error envelope', () => {
       '//api/v1/invites/:token/accept',
       '/api/v1/join/:token',
       '/api/v1/web-shell/join/:token',
+      '/api/v1/web-shell/castle-game/join/:token',
     ]);
     for (const { path } of requests) {
       const token = path.split(/\/(?:invites|join)\//)[1]?.split('/')[0];

@@ -9,6 +9,8 @@ import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { PlatformHud } from '../game/PlatformHud';
+import { DeadEnd } from '../play/DeadEnd';
+import { StudioBackdrop } from '../../app/StudioChrome';
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { MenuRing } from '../../components/MenuCircle';
@@ -151,6 +153,17 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
   usePlayKeyboard(frame, state === 'ready' && !paused);
+  /* A refused or failed lookup leaves no game and no menu, so it needs its own way back (#3968). */
+  if (((game.isError && !game.data) || access.isError) && !signInAgain && !comingSoon) {
+    return (
+      <div className="app-chrome">
+        <StudioBackdrop />
+        <main>
+          <DeadEnd>The game did not load.</DeadEnd>
+        </main>
+      </div>
+    );
+  }
   return (
     <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />

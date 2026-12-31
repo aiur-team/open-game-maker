@@ -41,15 +41,20 @@ const between = (first: PagePoint, second: PagePoint) => ({
 });
 
 const see = (view: View) => useCanvasView.setState(view);
+/** Moves the picture by this many page pixels. */
+export const panBy = ({ x, y }: PagePoint, stage: Size) => {
+  const view = useCanvasView.getState();
+  see(bounded({ zoom: view.zoom, x: view.x + x, y: view.y + y }, stage));
+};
 /** All the way out, the picture is back where it was. */
 const seeZoomed = (view: View) => see(view.zoom === 1 ? HOME : view);
 
 /**
- * Hand moves the game's picture and not the game: one finger pans, two pinch, and the wheel zooms about the mouse. The
- * picture is back where it was once the canvas closes or the game plays.
+ * Moves the game's picture and not the game: a press pans, two fingers pinch, and the wheel zooms about the mouse, with
+ * whichever tool. The picture is back where it was once the canvas closes or the game plays.
  */
 export function useHand(surface: RefObject<HTMLElement | null>) {
-  const { editor, tool } = useEditorShell();
+  const { editor } = useEditorShell();
   const x = useCanvasView((view) => view.x);
   const y = useCanvasView((view) => view.y);
   const zoom = useCanvasView((view) => view.zoom);
@@ -78,10 +83,9 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     if (now.zoom === 1 && Math.hypot(now.x, now.y) < NEAR_HOME_PX) see(HOME);
   };
 
-  const active = tool === 'hand';
   useEffect(() => {
     const element = surface.current;
-    if (!active || !element || !stage) return;
+    if (!element || !stage) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const box = stage.getBoundingClientRect();
@@ -91,7 +95,7 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [active, stage, surface]);
+  }, [stage, surface]);
 
   return {
     press(from: PagePoint): Press {
@@ -139,7 +143,7 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
 }
 
 /** Buttons use Space themselves, for a creator who came to them by keyboard. */
-const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
+export const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
 
 /** Space held is Hand for as long as it is held. */
 export function useSpaceHand(): void {

@@ -34,6 +34,29 @@
 .ogm-slider-field[data-changed='true'] > output {
   color: var(--ogm-role-create);
 }
+/* The changed value is the way back. It looks like any value, and takes a finger on the whole height of its row. */
+.ogm-slider-field > output > button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.ogm-slider-field > output > button::after {
+  position: absolute;
+  inset: -15px -10px -15px -8px;
+  content: '';
+}
+.ogm-slider-field > output > button:focus-visible {
+  border-radius: 4px;
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: 4px;
+}
+.ogm-slider-field > output > button:disabled {
+  cursor: default;
+}
 .ogm-glass-slider[data-changed='true'] {
   --ogm-slider-accent: var(--ogm-role-create);
 }
@@ -107,4 +130,34 @@
 }
 .ogm-glass-range + output {
   white-space: nowrap;
+}
+
+/* The editor's settings (glass.css 126-129 of the boards): the middle of a knob stands at its value, half of it past the
+   track at both ends. The browser keeps a knob inside its input, so the input is a knob wider than the track, which the
+   field draws. */
+.ev .set .ogm-slider-field > .ogm-glass-slider {
+  --ogm-component-slider-track: none;
+  position: relative;
+  margin-inline: calc(var(--ogm-component-slider-height) / -2);
+}
+.ev .set .ogm-slider-field:has(> .ogm-glass-slider)::before {
+  position: absolute;
+  inset: calc(50% - var(--ogm-component-slider-track-height) / 2) 0 auto;
+  width: auto;
+  height: var(--ogm-component-slider-track-height);
+  border-radius: var(--ogm-component-bar-radius);
+  background: var(--ogm-component-slider-track);
+  content: '';
+  translate: none;
+}
+/* Beside its value. */
+.ev .set .ogm-slider-field:has(> .ogm-glass-slider + output)::before {
+  inset-inline-end: 50px;
+}
+.ev .set .ogm-slider-field:has(> :disabled)::before {
+  opacity: var(--ogm-component-disabled-opacity);
+}
+.ev .set .ogm-glass-range > .ogm-glass-slider {
+  width: calc(100% + var(--ogm-component-slider-height));
+  margin-inline: calc(var(--ogm-component-slider-height) / -2);
 }

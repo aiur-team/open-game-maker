@@ -32,9 +32,9 @@ export function RoomJoinForm({ refusal }: { refusal?: JoinRefusal }) {
   const linkOnly = refusal?.codesLocked !== undefined && !waited;
   const reference = roomInviteReference(input);
   const works = reference !== undefined && !(linkOnly && isRoomCode(reference));
-  const message = invalid ? 'Enter a four-digit room code or invite link' : waited ? undefined : refusal?.message;
+  const message = invalid ? 'Enter a room code or invite link' : waited ? undefined : refusal?.message;
   return (
-    <main className="g rim ji">
+    <main className="g ji">
       <picture className="ji-town" aria-hidden="true">
         <source media="(orientation: portrait)" srcSet={`${TOWN_POSTER}-portrait.webp`} />
         <img src={`${TOWN_POSTER}-landscape.webp`} alt="" />
@@ -67,6 +67,7 @@ export function RoomJoinForm({ refusal }: { refusal?: JoinRefusal }) {
               id={inputId}
               autoComplete="off"
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               maxLength={2048}
               value={input}

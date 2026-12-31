@@ -189,7 +189,7 @@ describe('RealBoundaryGate', () => {
       gameId: 'game-1',
       repository,
       sha: 'base-sha',
-      files: [{ path: 'docs/sample/assets.allow.json', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }],
+      files: [{ path: 'games/sample/assets.allow.json', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }],
     });
     expect(verdict).toMatchObject({ allowed: false, reasons: [expect.objectContaining({ code: 'secret' })] });
   });
@@ -281,7 +281,7 @@ it('allows recorded media paths in release notes and still refuses an adjacent e
     });
 
   await expect(check(notes)).resolves.toEqual({ allowed: true, reasons: [] });
-  await expect(check(`${notes} or contact owner@example.org.`)).resolves.toEqual({
+  await expect(check(`${notes} or contact owner@example.co.uk.`)).resolves.toEqual({
     allowed: false,
     reasons: [{ code: 'pii', path, detail: 'personal information (email address) at line 1' }],
   });

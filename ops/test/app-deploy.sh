@@ -28,7 +28,7 @@ git init --quiet --bare -b main "$scratch/origin.git"
 git init --quiet -b main "$seed"
 mkdir -p "$seed/apps/web/tools" "$seed/services/app-worker/src"
 cp "$root/services/app-worker/wrangler.toml" "$seed/services/app-worker/"
-cp "$root/services/app-worker/src/index.ts" "$seed/services/app-worker/src/"
+cp "$root/services/app-worker/src/"*.ts "$seed/services/app-worker/src/"
 cat > "$seed/apps/web/tools/deploy.sh" << 'STUB'
 #!/usr/bin/env bash
 [[ $1 == --worker && $(cat "$T/fault") != build-fails ]] || exit 1
@@ -42,7 +42,12 @@ const { T, OGM_QA_SESSION_COOKIE_NAME: name, OGM_QA_SESSION_COOKIE: value } = pr
 appendFileSync(`${T}/calls`, `check ${process.argv.slice(2).join(' ')} ${name}=${value}\n`);
 process.exit(readFileSync(`${T}/fault`, 'utf8') === 'check-red' ? 1 : 0);
 STUB
-chmod +x "$seed/apps/web/tools/deploy.sh"
+cat > "$seed/apps/web/tools/load-check.sh" << 'STUB'
+#!/usr/bin/env bash
+printf 'start page of %s\n' "$(jq -r .sha "$1/ogm-build.json")" >> "$T/calls"
+[[ $(cat "$T/fault") != start-page-red ]]
+STUB
+chmod +x "$seed/apps/web/tools/deploy.sh" "$seed/apps/web/tools/load-check.sh"
 printf 'node_modules\n' > "$seed/.gitignore"
 shas=()
 for n in 1 2 3 4; do
@@ -158,7 +163,8 @@ printf '%s\n' "$sha4" > "$OGM_RAILWAY_STATE/deployed"
 # The dry run needs no token: it bundles the Worker and checks the build in the local runtime.
 OGM_WORKERS_TOKEN_FILE=$scratch/none run "$sha2" --dry-run
 expect 0 'the dry run'
-assert_eq "wrangler versions upload --assets PATH --var API_ORIGIN:https://api.prod.example --dry-run --outdir PATH
+assert_eq "start page of $sha2
+wrangler versions upload --assets PATH --var API_ORIGIN:https://api.prod.example --dry-run --outdir PATH
 wrangler dev --assets PATH --var API_ORIGIN:https://api.prod.example --ip 127.0.0.1 --port 0 --inspector-port 0 --local-protocol https --upstream-protocol https --persist-to PATH --show-interactive-dev-session=false
 check https://127.0.0.1:4321 $sha2 ogm.session=cookie-value-xyz" "$(calls)" 'the dry run sends nothing'
 [[ ! -e $scratch/cf/live ]] || fail 'the dry run changed Cloudflare'
@@ -167,11 +173,32 @@ fault check-red
 run "$sha2" --dry-run
 expect 1 'a dry run of a build that does not work'
 
+# An admin paused Cloudflare on Admin > Resources: nothing is built or sent.
+fault ''
+stops=$HOME/.local/share/ogm/cost-stops.json
+mkdir -p "$(dirname "$stops")"
+for written in '{"stopped":["cloudflare"]}' 'half a fi'; do
+  printf '%s\n' "$written" > "$stops"
+  run "$sha2"
+  expect 3 'a paused Cloudflare'
+  assert_grep 'paused by an admin' "$scratch/out"
+  assert_eq 'wrangler deployments status --json' "$(calls)" 'a paused deploy only reads'
+done
+printf '{"stopped":["netlify"]}\n' > "$stops"
+
+# A start page that never reports ready stops the first deploy before it creates anything.
+fault start-page-red
+run "$sha2"
+expect 1 'a first deploy whose start page is not ready'
+assert_eq "wrangler deployments status --json
+start page of $sha2" "$(calls)" 'nothing is uploaded'
+
 # The first deploy creates the Worker, then uploads, checks and switches like any other. Netlify still has the domain.
 fault ''
 run "$sha2"
 expect 0 'the first deploy'
 assert_eq "wrangler deployments status --json
+start page of $sha2
 wrangler deploy --assets PATH --var API_ORIGIN:https://api.prod.example --message create, from $sha2
 wrangler versions upload --assets PATH --var API_ORIGIN:https://api.prod.example --tag ${sha2:0:12} --message main $sha2
 check https://version-2.workers.example $sha2 ogm.session=cookie-value-xyz
@@ -194,15 +221,16 @@ expect 0 'the same SHA again'
 assert_grep 'is already live' "$scratch/out"
 assert_not_grep 'upload' "$scratch/calls"
 
-# A failed build, a failed upload, a version without an address and a red check leave the old version live.
+# A failed build, a start page that is not ready, a failed upload, a version without an address and a red check leave the old version live.
 echo cloudflare > "$scratch/public-server"
 staged "$sha3"
-for broken in build-fails upload-fails no-address check-red; do
+for broken in build-fails start-page-red upload-fails no-address check-red; do
   fault "$broken"
   run "$sha3"
   expect 1 "$broken"
   assert_not_grep 'versions deploy' "$scratch/calls"
   assert_eq "${sha2:0:12}" "$(live)" "$broken keeps the old version"
+  [[ $broken != start-page-red ]] || assert_not_grep 'versions upload' "$scratch/calls"
 done
 # Cloudflare does not answer: stop. Never take that for a Worker that does not exist.
 fault cloudflare-down

@@ -16,10 +16,12 @@ import {
   type ChatRow,
   type StoredCommand,
 } from '../build-chat/store.js';
+import { isStopped } from '../costs/stops.js';
 import { APOLOGY } from '../game-conversation/headless.js';
 import {
   DRAFT_ALLOWANCE_TEXT,
   DRAFT_LIMIT_TEXT,
+  DRAFT_PAUSED_TEXT,
   DRAFT_TURN_MAX_MICRO_USD,
   releaseUnstartedDraftTurn,
   reserveNextDraftTurn,
@@ -73,6 +75,7 @@ const sentByCreator = (row: ChatRow) => row.actor === 'creator' && row.mirrorSta
 
 /** Whether the latest creator turn (or the opening greeting) still needs an answer. */
 export function draftTurnPending(deps: AppDeps, draft: GameDraft): boolean {
+  if (draft.worker === 'external') return false;
   if (!deps.draftConversation || draft.ticketRepo !== null || draft.gameId !== null || !ANSWERED.includes(draft.status))
     return false;
   const jobId = `draft:${draft.id}`;
@@ -118,6 +121,10 @@ async function answerDraft(deps: AppDeps, draftId: string, openingChargeId?: str
   const lastCreator = rows.filter(sentByCreator).at(-1);
   const id = replyId(lastCreator?.id ?? draftId);
   if (getChatRow(deps.sqlite, id)) return releaseOpening();
+  if (isStopped(deps.db, 'agents')) {
+    releaseOpening();
+    return publishDraftReply(deps, draftId, lastCreator, { reply: DRAFT_PAUSED_TEXT });
+  }
   const admission = openingChargeId
     ? { kind: 'reserved' as const, id: openingChargeId }
     : reserveNextDraftTurn(deps, draftId);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
+import { isInvitePath } from '../../features/room/invite-reference';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
@@ -18,7 +19,7 @@ export function SignInScreen() {
   // Google callbacks belong to the production origin. Preview magic links, codes and passkeys use this page's origin.
   const preview = import.meta.env.VITE_WEB_PREVIEW === '1';
   const next = safeNext(params.get('next'), '/all');
-  const fromInvite = next.startsWith('/join/') || next.startsWith('/welcome');
+  const fromInvite = isInvitePath(next) || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
   const reauth = params.get('reauth') === '1';
   // An expired invite link also returns here with `error`, but with `magic=1`.

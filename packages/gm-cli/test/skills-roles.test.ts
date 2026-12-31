@@ -22,7 +22,7 @@ describe('gm plan check', () => {
       { number: 3, title: 'Blobs', labels: [{ name: 'request:new-game' }] },
     ]);
     expect(result.code).toBe(0);
-    expect(result.out).toEqual(['plan ok: 2 tickets carry a game and a role']);
+    expect(result.out).toEqual(['plan ok: 2 tickets carry a game and an area or role']);
   });
 
   it('fails a ticket filed without a role, without its game, with two games or with a role not in roles.md', async () => {
@@ -42,9 +42,9 @@ describe('gm plan check', () => {
     const result = await gm(['plan', 'check', '--tickets', 'issues.json', '--game', 'blobs'], { cwd: root });
     expect(result.code).toBe(1);
     expect(result.out).toEqual([
-      '#4: no role:* label from gm-core/references/roles.md',
+      '#4: no area:* or role:* label from gm-core/references/roles.md',
       '#5: no game:<slug> label',
-      '#6: role:painter is not a role in gm-core/references/roles.md; no role:* label from gm-core/references/roles.md',
+      '#6: role:painter is not in gm-core/references/roles.md; no area:* or role:* label from gm-core/references/roles.md',
       '#7: more than one game label (game:blobs, game:castle)',
     ]);
   });
@@ -283,32 +283,29 @@ describe('gm skills config', () => {
       '    by_label:',
       '      "game:blobs": [gm-core, gm-design-review, gm-set-kaykit]',
       '      "game:sketch": [gm-core, gm-design-review]',
-      '      "role:visual": [gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop]',
+      '      "area:play": [gm-core]',
     ]);
-    expect(result.out).toContain(
-      '      "role:assets": [gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop]',
-    );
-    expect(result.out).toContain(
-      '      "role:gameplay": [gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest]',
-    );
-    expect(result.out).toContain(
-      '      "role:setting": [gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock]',
-    );
-    expect(result.out).toContain(
-      '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa]',
+    expect(result.out).toEqual(
+      expect.arrayContaining([
+        '      "role:visual": [gm-core]',
+        '      "role:assets": [gm-core, gm-verify, gm-assets, gm-asset-variants]',
+        '      "role:gameplay": [gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest]',
+        '      "role:setting": [gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock]',
+        '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-tunables, gm-verify, gm-qa]',
+      ]),
     );
   });
 });
 
 describe('gm skills search and show', () => {
   it('finds on-demand skills by words, name hits first', async () => {
-    const result = await gm(['skills', 'search', 'audio', '--limit', '100'], {});
+    const result = await gm(['skills', 'search', 'combat', '--limit', '100'], {});
     expect(result.code).toBe(0);
-    const names = result.out.map((line) => line.split('  ')[0]!);
-    expect(names).toContain('gm-audio');
-    const firstDescriptionOnly = names.findIndex((name) => !name.includes('audio'));
-    expect(firstDescriptionOnly).toBeGreaterThan(names.indexOf('gm-audio'));
-    expect(names.slice(firstDescriptionOnly).every((name) => !name.includes('audio'))).toBe(true);
+    const names = result.out.map((line) => line.split('  ')[0]!).filter((name) => !name.includes(' '));
+    expect(names).toContain('gm-combat');
+    const firstDescriptionOnly = names.findIndex((name) => !name.includes('combat'));
+    expect(firstDescriptionOnly).toBeGreaterThan(names.indexOf('gm-combat'));
+    expect(names.slice(firstDescriptionOnly).every((name) => !name.includes('combat'))).toBe(true);
   });
 
   it('discovers the AnyMachine Blender skill', async () => {
@@ -322,24 +319,20 @@ describe('gm skills search and show', () => {
   it('fails loud when nothing matches', async () => {
     const result = await gm(['skills', 'search', 'zzzqqq'], {});
     expect(result.code).toBe(1);
-    expect(result.err).toEqual(['no skill matches zzzqqq']);
+    expect(result.err).toEqual(['nothing matches zzzqqq']);
   });
 
   it('prints a skill with the role labels that inline it', async () => {
     const result = await gm(['skills', 'show', 'gm-qa'], {});
     expect(result.code).toBe(0);
     expect(result.out[0]).toBe(
-      'mandatory for: role:gameplay, role:combat, role:progression, role:qa, role:multiplayer',
+      'mandatory for: role:gameplay, role:combat, role:progression, role:multiplayer, role:qa, role:service',
     );
     expect(result.out[1]).toMatch(/^---\nname: gm-qa\n/);
     const json = JSON.parse((await gm(['skills', 'show', 'gm-qa', '--json'], {})).out[0]!);
-    expect(json.mandatoryFor).toEqual([
-      'role:gameplay',
-      'role:combat',
-      'role:progression',
-      'role:qa',
-      'role:multiplayer',
-    ]);
+    expect(json.mandatoryFor.map((label: string) => label.slice('role:'.length))).toEqual(
+      'gameplay combat progression multiplayer qa service'.split(' '),
+    );
   });
 
   it('searches a game repo’s installed skills instead of the platform pack', async () => {
@@ -350,7 +343,7 @@ describe('gm skills search and show', () => {
       '---\nname: gm-only-here\ndescription: >\n  Use when the lighthouse\n  needs a beam.\n---\n# Here\n',
     );
     const result = await gm(['skills', 'search', 'lighthouse'], { cwd: root });
-    expect(result.out).toEqual(['gm-only-here  Use when the lighthouse needs a beam.']);
-    expect((await gm(['skills', 'search', 'audio'], { cwd: root })).code).toBe(1);
+    expect(result.out).toEqual(['gm-only-here  skill  Use when the lighthouse needs a beam.']);
+    expect((await gm(['skills', 'search', 'blender'], { cwd: root })).code).toBe(1);
   });
 });

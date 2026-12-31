@@ -7,6 +7,7 @@ import { createLibraryInventory, provenanceRecordDigest } from '@ogm/asset-cards
 import { BoundaryVerdict } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
+import { KIT_ASSET, addKitPack } from '../../../scripts/test/kit-pack.js';
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
@@ -116,13 +117,11 @@ it.each(['blobs', 'restorebound'])(
 it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an inventory mismatch', async (slug) => {
   const subject = fixture(slug);
   const library = join(subject.root, 'library');
-  mkdirSync(library);
-  writeFileSync(join(library, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  writeFileSync(join(subject.game, 'assets.inventory.json'), await createLibraryInventory(library, []));
+  const used = addKitPack(library);
+  const inventory = await createLibraryInventory(library, [], { assetIds: [KIT_ASSET] });
+  writeFileSync(join(subject.game, 'assets.inventory.json'), inventory);
   subject.commit();
-  const added = join(library, 'packs', 'uncarded', '1', 'extracted');
-  mkdirSync(added, { recursive: true });
-  writeFileSync(join(added, 'pack.json'), 'changed library');
+  writeFileSync(used, 'changed!');
   writeFileSync(join(subject.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${subject.data}\nOGM_ASSETS_ROOT=${library}\n`);
 
   const result = await subject.check(['--json'], { OGM_ASSETS_ROOT: library });

@@ -115,7 +115,7 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
   await activate(page, /^Characters,/);
-  await activate(page, 'Select Knight');
+  await page.getByRole('checkbox', { name: 'Select Knight', exact: true }).click();
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await activate(page, 'Skip');

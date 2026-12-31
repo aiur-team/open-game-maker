@@ -78,3 +78,25 @@ export function startPayload(state: GameRoomState, mode: string, seat?: number, 
     ...(seat === undefined ? {} : { privateSeed: privateSeedFor(state.seed, seat) }),
   };
 }
+
+/**
+ * Where a running match stands, for a page that comes in. `stopTick` is the common tick a match with a barrier stops at;
+ * a seated page of such a match that has not agreed on one yet is asked for its tick instead.
+ */
+export function matchNews(
+  state: { epoch: string; startAt: number; pausedAt: number; matchResumeAt: number },
+  stopTick: number | undefined,
+  seated: boolean,
+): [type: string, payload: object][] {
+  const { epoch, startAt, pausedAt, matchResumeAt: at } = state;
+  const now = Date.now();
+  const news: [string, object][] = [];
+  if (pausedAt === 0) {
+    if (stopTick !== undefined && !seated) news.push(['net.pause.probe', { epoch }]);
+  } else if (stopTick !== undefined) news.push(['net.pause.prepare', { epoch, tick: stopTick }]);
+  else news.push(['net.pause', { epoch, tick: tickAt(state, now), startAt }]);
+  if (stopTick !== undefined && at > 0 && !seated)
+    news.push(['net.resume', { epoch, tick: stopTick, startAt: resumeAt(state, at).startAt, at }]);
+  news.push(['net.tick', { epoch, serverTime: now, tick: tickAt(state, now) }]);
+  return news;
+}

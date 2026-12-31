@@ -3,12 +3,15 @@ import { and, asc, desc, eq, gt, gte, isNotNull, isNull, like, lt, sql } from 'd
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
+import { isStopped } from '../costs/stops.js';
 import { PASSED_ON, type ExecutorAnswer } from './answer.js';
 import { addInboxLine } from './inbox.js';
+import { workNote } from './work-note.js';
 
 // The Executor thread while aiur is off (#3431): the owner's messages live in `executor_messages`, each is answered
 // at once through the app's tool-free model call, and what needs the Executor itself lands in its inbox file as
-// `<UTC> chat <pos> <text>`. The Executor's own replies come back through the internal route into the same thread.
+// `<UTC> chat <pos> <text>` and waits in the thread, inbox or not, until the Executor answers it (#3955).
+// The Executor's own replies come back through the internal route into the same thread.
 // The wire shape is aiur's thread API, so the web reads either source unchanged.
 
 type Row = typeof schema.executorMessages.$inferSelect;
@@ -30,7 +33,7 @@ export const THREAD_INFO = {
   can_send: true,
   source: 'ogm',
 } as const;
-export const NOT_DELIVERED = "I couldn't reach the Executor just now. Your message is saved here.";
+export const SAVED = 'Your message is saved here for the Executor. The answer comes later in this chat.';
 const ANSWER_DEADLINE_MS = 60_000;
 const RECENT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,7 +74,36 @@ export function listMessages(deps: AppDeps, userId: string, after: number, limit
     .limit(limit)
     .all()
     .filter((row) => !held.some((pos) => row.pos >= pos));
-  return { messages: rows.map(present), next_after: rows.at(-1)?.pos ?? after, queued: [] };
+  return {
+    messages: rows.map(present),
+    next_after: rows.at(-1)?.pos ?? after,
+    queued: [],
+    // Every message still waiting, not only this page's: the reader's cursor has usually passed it when its answer comes.
+    waiting: waitingRows(deps, userId).map((row) => row.pos),
+  };
+}
+
+function waitingRows(deps: AppDeps, userId: string): Row[] {
+  return deps.db
+    .select()
+    .from(schema.executorMessages)
+    .where(and(eq(schema.executorMessages.userId, userId), isNotNull(schema.executorMessages.waitingSince)))
+    .orderBy(asc(schema.executorMessages.pos))
+    .all();
+}
+
+const sentFrom = (row: Row) => (JSON.parse(row.contextJson ?? '{}') as { line?: string | null }).line ?? null;
+const mediaHashes = (row: Row) => (JSON.parse(row.attachmentsJson) as StoredMedia[]).map((item) => item.hash);
+
+/** The owner's messages the Executor still has to answer, oldest first, as `gm executor waiting` prints them. */
+export function listWaiting(deps: AppDeps, userId: string) {
+  return waitingRows(deps, userId).map((row) => ({
+    pos: row.pos,
+    created_at: row.createdAt,
+    text: row.text,
+    context: sentFrom(row),
+    attachments: mediaHashes(row),
+  }));
 }
 
 /** Whether the owner's thread holds this blob, so only media sent in the thread are served from it. */
@@ -91,8 +123,18 @@ function oneLine(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-function deliver(deps: AppDeps, row: Row, contextLine: string | null): boolean {
-  const media = (JSON.parse(row.attachmentsJson) as StoredMedia[]).map((item) => item.hash);
+function wait(deps: AppDeps, row: Row): void {
+  deps.db
+    .update(schema.executorMessages)
+    .set({ waitingSince: now() })
+    .where(eq(schema.executorMessages.pos, row.pos))
+    .run();
+}
+
+/** Leaves the message waiting for the Executor and tells its inbox. False when no inbox took it; it waits all the same. */
+function handOver(deps: AppDeps, row: Row, contextLine: string | null): boolean {
+  wait(deps, row);
+  const media = mediaHashes(row);
   const line = [
     `chat ${row.pos} ${oneLine(row.text)}`,
     ...(contextLine ? [oneLine(contextLine)] : []),
@@ -126,7 +168,8 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
   const conversation = deps.executorConversation;
   const cap = deps.config.gameConversationDailyTurns;
   let usage: number | null = null;
-  if (!conversation || (cap !== undefined && answeredToday(deps, row.userId) >= cap))
+  const stopped = isStopped(deps.db, 'agents');
+  if (!conversation || stopped || (cap !== undefined && answeredToday(deps, row.userId) >= cap))
     return { answer: { reply: PASSED_ON, handoff: true }, usage };
   const recent = deps.db
     .select({ role: schema.executorMessages.role, text: schema.executorMessages.text })
@@ -146,7 +189,14 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
     .map((game) => game.title);
   try {
     const answer: ExecutorAnswer = await conversation.answer(
-      { message: row.text, context: contextLine, games, recent, signal: AbortSignal.timeout(ANSWER_DEADLINE_MS) },
+      {
+        message: row.text,
+        context: contextLine,
+        games,
+        work: workNote(deps),
+        recent,
+        signal: AbortSignal.timeout(ANSWER_DEADLINE_MS),
+      },
       (microUsd) => {
         usage = (usage ?? 0) + Math.round(microUsd);
       },
@@ -160,13 +210,13 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
 
 async function answerMessage(deps: AppDeps, row: Row, input: SendInput): Promise<void> {
   // A pointed element is always a comment for the Executor: it goes to the inbox before any model runs.
-  let delivered = input.pointed ? deliver(deps, row, input.contextLine) : false;
+  let delivered = input.pointed ? handOver(deps, row, input.contextLine) : false;
   const { answer, usage } = await modelAnswer(deps, row, input.contextLine);
-  if (answer.handoff && !input.pointed) delivered = deliver(deps, row, input.contextLine);
-  const handedOff = input.pointed || answer.handoff;
+  if (answer.handoff && !input.pointed) delivered = handOver(deps, row, input.contextLine);
   let reply = answer.reply;
-  if (handedOff && !delivered) reply = NOT_DELIVERED;
-  else if (input.pointed && !answer.handoff) reply = `${reply} ${PASSED_ON}`;
+  // Only the app knows what became of a handed-over message, so it says so after the model's own words, if any.
+  if (input.pointed || answer.handoff)
+    reply = `${reply.replaceAll(PASSED_ON, '').trim()} ${delivered ? PASSED_ON : SAVED}`.trim();
   addExecutorMessage(deps, row.userId, reply, row.pos, usage);
 }
 
@@ -182,6 +232,24 @@ export function addExecutorMessage(
     .values({ userId, role: 'executor', text, replyTo, usageMicroUsd: usage, createdAt: now() })
     .returning()
     .get();
+}
+
+/** The Executor's own answer: it joins the thread and its message no longer waits. Null when there is no such message. */
+export function answerWaiting(deps: AppDeps, userId: string, text: string, replyTo: number): Row | null {
+  return deps.db.transaction(() => {
+    const answered = deps.db
+      .update(schema.executorMessages)
+      .set({ waitingSince: null })
+      .where(
+        and(
+          eq(schema.executorMessages.userId, userId),
+          eq(schema.executorMessages.role, 'operator'),
+          eq(schema.executorMessages.pos, replyTo),
+        ),
+      )
+      .run();
+    return answered.changes ? addExecutorMessage(deps, userId, text, replyTo) : null;
+  });
 }
 
 /**
@@ -226,7 +294,8 @@ export async function sendMessage(deps: AppDeps, userId: string, input: SendInpu
       .catch((error: unknown) => {
         deps.log({ event: 'executor_answer_failed', error: (error as Error).name });
         try {
-          addExecutorMessage(deps, row.userId, NOT_DELIVERED, row.pos);
+          wait(deps, row);
+          addExecutorMessage(deps, row.userId, SAVED, row.pos);
         } catch {
           // The next startup's recoverUnanswered answers it.
         }
@@ -262,8 +331,7 @@ export async function recoverUnanswered(deps: AppDeps): Promise<void> {
   const answering = inflight.get(deps);
   for (const row of rows) {
     if (answering?.has(row.pos)) continue;
-    const { line } = JSON.parse(row.contextJson ?? '{}') as { line?: string | null };
-    const delivered = row.deliveredAt !== null || deliver(deps, row, line ?? null);
-    addExecutorMessage(deps, row.userId, delivered ? PASSED_ON : NOT_DELIVERED, row.pos);
+    const delivered = row.deliveredAt !== null || handOver(deps, row, sentFrom(row));
+    addExecutorMessage(deps, row.userId, delivered ? PASSED_ON : SAVED, row.pos);
   }
 }

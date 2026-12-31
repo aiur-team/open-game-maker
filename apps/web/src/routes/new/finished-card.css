@@ -1,0 +1,266 @@
+/* NewGameChat.dc.html: once the plan is ready, the game's card stands above the talk (phone) or beside it (wide). */
+.talk-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.finished-card {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  --ogm-component-pane-shadow: var(--games-card-shadow);
+}
+
+/* The glass edge lies over the picture. */
+.finished-card.ogm-glass-pane::before {
+  z-index: 2;
+}
+
+.finished-card-art {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+}
+
+.finished-card-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.finished-card-art > .finished-card-logo {
+  top: 6%;
+  left: 10%;
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, black 50%, transparent));
+}
+
+.finished-card-text {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.finished-card h2 {
+  margin: 0;
+  font-size: calc(26px * var(--ogm-text-scale, 1));
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.finished-card p {
+  margin: 0;
+  color: var(--ogm-ink-ink-2);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+
+.finished-card-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media not all and (min-width: 960px) and (min-height: 541px) {
+  .finished-card-picks {
+    gap: 5px;
+  }
+
+  .finished-card-picks > .ogm-glass-tag {
+    height: 24px;
+    padding: 0 9px;
+    font-size: calc(12px * var(--ogm-text-scale, 1));
+  }
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk']:has(.finished) .new-game-body {
+  padding-top: 12px;
+}
+
+.talk-step.finished {
+  gap: 12px;
+}
+
+.talk-step.finished .talk-chat {
+  gap: 12px;
+}
+
+.talk-step.finished .talk-log {
+  padding-bottom: 0;
+}
+
+.talk-step.finished :is(.build-chat-composer-stack, .scope-controls) {
+  margin-inline: 0;
+}
+
+/* On a low phone the picture gives way before the talk does. */
+.talk-step.finished > .talk-host {
+  min-height: min(220px, 50%);
+}
+
+/* The talk keeps its reading width beside the card. */
+@media (orientation: landscape) and (max-height: 540px), (min-width: 960px) and (min-height: 541px) {
+  .talk-step.finished {
+    flex-direction: row;
+  }
+
+  .talk-step.finished > .talk-host {
+    min-height: 0;
+  }
+
+  .finished-card {
+    flex: none;
+  }
+
+  .finished-card:not(:has(.finished-card-art)) {
+    align-self: flex-start;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  section.new-game-screen[data-frame='canvas'][data-step='talk']:has(.finished) {
+    padding-bottom: 14px;
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk']:has(.finished) .new-game-body {
+    padding-top: 8px;
+  }
+
+  .talk-step.finished {
+    gap: 16px;
+  }
+
+  .finished-card {
+    width: min(372px, 45.6%);
+  }
+
+  .finished-card-art {
+    height: 186px;
+    aspect-ratio: auto;
+  }
+
+  .finished-card-art > .finished-card-logo {
+    top: 3%;
+    height: 90%;
+  }
+
+  .finished-card-text {
+    gap: 7px;
+    padding: 12px 14px;
+  }
+
+  .finished-card h2 {
+    font-size: calc(22px * var(--ogm-text-scale, 1));
+  }
+
+  .finished-card-picks {
+    gap: 6px;
+  }
+
+  .finished-card-picks > .ogm-glass-tag {
+    height: 22px;
+  }
+
+  /* The message box and the button share one row. */
+  .talk-step.finished .talk-chat:has(> .scope-controls) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .talk-step.finished .talk-chat:has(> .scope-controls) > * {
+    grid-column: 1 / -1;
+  }
+
+  .talk-step.finished .talk-chat:has(> .scope-controls) .build-chat-composer-stack {
+    grid-area: 2 / 1;
+  }
+
+  .talk-step.finished .talk-chat:has(> .scope-controls) > .scope-controls {
+    grid-area: 2 / 2;
+    align-self: end;
+  }
+
+  .talk-step.finished .scope-controls > .btn {
+    padding-inline: 22px;
+    font-size: calc(17px * var(--ogm-text-scale, 1));
+  }
+
+  .talk-step.finished .talk-log {
+    --talk-scroll-fade: 12px;
+
+    gap: 7px;
+  }
+
+  .talk-step.finished .msg {
+    padding: 8px 12px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
+  }
+}
+
+@media (min-width: 960px) and (min-height: 541px) {
+  section.new-game-screen[data-frame='canvas'][data-step='talk'] {
+    grid-template-rows: 96px minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {
+    height: 96px;
+    padding: 24px max(0px, 40px - max(14px, var(--safe-r))) 0 max(0px, 40px - max(14px, var(--safe-l)));
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk']:has(.finished) .new-game-body {
+    padding-top: 32px;
+  }
+
+  /* As tall as the card: the talk scrolls beside it. */
+  .talk-step.finished {
+    flex: 0 1 auto;
+    gap: 32px;
+    width: min(100%, 1120px);
+    margin-inline: auto;
+  }
+
+  .talk-step.finished:not(:has(.finished-card-art)) {
+    min-height: min(520px, 100%);
+  }
+
+  .talk-step.finished > .talk-host {
+    contain: size;
+  }
+
+  .talk-step.finished .talk-chat {
+    gap: 14px;
+  }
+
+  .finished-card {
+    width: 57.143%;
+  }
+
+  .finished-card-text {
+    gap: 12px;
+    padding: 20px 24px 24px;
+  }
+
+  .finished-card h2 {
+    font-size: calc(42px * var(--ogm-text-scale, 1));
+  }
+
+  .finished-card p {
+    font-size: calc(19px * var(--ogm-text-scale, 1));
+  }
+}

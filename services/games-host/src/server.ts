@@ -162,11 +162,11 @@ export function createApp(options: GamesHostOptions): Hono {
           crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
         );
     }
-    /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
-    if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
-    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668).
-    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
+    // Shared blobs, whose URLs a draft frame builds, and loading tracks (#1668), which the app reads in parts (#4416).
+    if (/^\/a\/|^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
+      context.res.headers.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
+    }
     if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       const policy = context.res.headers.get('Content-Security-Policy');
@@ -631,7 +631,7 @@ async function serveFile(
     'Content-Type': mimeForPath(file),
     ...extraHeaders,
   });
-  if (mimeForPath(file) === 'video/mp4') {
+  if (/^(?:video|audio)\//u.test(mimeForPath(file))) {
     headers.set('Accept-Ranges', 'bytes');
     const range = context.req.method === 'GET' ? context.req.header('Range') : undefined;
     const ifRange = context.req.header('If-Range');

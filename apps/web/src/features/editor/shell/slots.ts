@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import {
   editorSubcategories,
@@ -35,8 +35,11 @@ export type EditorSlots = {
   controls: ComponentType<EditorPanelProps<'controls'>>;
   /** A `controls` chip made of music or effects slots. */
   sound: ComponentType<EditorPanelProps<'controls'>>;
+  /** The light, camera and filters of the game. */
+  look: ComponentType<EditorPanelProps<'look'>>;
   /** The gear: the category's settings. */
-  settings: ComponentType<{ category: EditorCategory }>;
+  /** `grid` is Snap and Grid of a category with a canvas. */
+  settings: ComponentType<{ category: EditorCategory; grid?: ReactNode }>;
   /** The gear while a map scene is open. Without it the gear always shows the category's settings. */
   sceneSettings: ComponentType<{ category: EditorCategory; scene: string }>;
   /** The picked thing: in the panel's place on phones, under the cards on desktop. */
@@ -70,7 +73,7 @@ export const editorSlots = collectSlots(
 export function panelSlot(
   subcategory: Exclude<EditorSubcategory, { kind: 'group' }>,
   controls: readonly ControlDecl[],
-): 'assets' | 'scenes' | 'test' | 'controls' | 'sound' {
+): 'assets' | 'scenes' | 'test' | 'controls' | 'sound' | 'look' {
   if (subcategory.kind !== 'controls') return subcategory.kind;
   const picksSound = ({ widget }: ControlDecl) =>
     widget.kind === 'asset' && (widget.assetKind === 'music' || widget.assetKind === 'sfx');

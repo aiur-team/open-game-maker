@@ -1,8 +1,14 @@
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+
+import { cliPath } from './claude-copy.js';
+import { BackendRefused, runCli, startCli } from './cli-process.js';
+
+import { createWarmPool } from './warm-pool.js';
+
+export { BackendRefused };
 
 /** An image shown to the model with the prompt. */
 export type PromptImage = { mime: string; bytes: Uint8Array };
@@ -10,13 +16,15 @@ export type PromptImage = { mime: string; bytes: Uint8Array };
 /** One tool-free model call: the prompt in, the model's final text out, with its cost when the CLI reports one. */
 export type Transport = {
   name: string;
-  run(prompt: string, signal: AbortSignal, images?: PromptImage[]): Promise<{ text: string; costUsd?: number }>;
+  run(
+    prompt: string,
+    signal: AbortSignal,
+    images?: PromptImage[],
+    /** `modelMs`: how much of the call the model itself took, when the CLI says so. The rest is the CLI's own start. */
+  ): Promise<{ text: string; costUsd?: number; modelMs?: number }>;
+  /** Somebody may write soon: this backend keeps a program ready for them, for as long as this is said again. */
+  expect?(who: string): void;
 };
-
-/** The backend certainly produced no answer (it could not start or reported its own refusal, such as a usage floor). */
-export class BackendRefused extends Error {
-  override name = 'BackendRefused';
-}
 
 /** The call failed after the model may have run; `costUsd` is what the CLI reported spending, when it did. */
 export class BackendFailed extends Error {
@@ -45,73 +53,14 @@ export function parseBackends(raw: string): Backend[] {
     });
 }
 
-// Only what the CLI needs to find its login: never the API's environment, its secrets or a provider key. The CLIs
-// sit beside the node binary (nvm) or in the system paths.
+// Only what the CLI needs to find its login: never the API's environment, its secrets or a provider key.
 function cliEnv(login: Record<string, string | undefined>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    PATH: [dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
+    PATH: cliPath(),
     HOME: homedir(),
   };
   for (const [name, value] of Object.entries(login)) if (value !== undefined) env[name] = value;
   return env;
-}
-
-/**
- * Runs a CLI in an empty scratch directory and resolves with its stdout once `done` accepts it or the process exits.
- * The whole process group is stopped afterwards: a login's session hooks can keep the CLI alive after it answers.
- */
-export function runCli(
-  bin: string,
-  args: string[],
-  input: { stdin: string; env: NodeJS.ProcessEnv; cwd: string; signal: AbortSignal; done?: (out: string) => boolean },
-): Promise<{ stdout: string; code: number | null }> {
-  return new Promise((resolve, reject) => {
-    if (input.signal.aborted) return reject(input.signal.reason);
-    const child = spawn(bin, args, {
-      cwd: input.cwd,
-      env: input.env,
-      detached: true,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-    let stdout = '';
-    let settled = false;
-    const stop = () => {
-      try {
-        if (!child.pid) return;
-        process.kill(-child.pid, 'SIGTERM');
-        // A hook that ignores SIGTERM must not outlive the turn.
-        const pid = child.pid;
-        setTimeout(() => {
-          try {
-            process.kill(-pid, 'SIGKILL');
-          } catch {
-            /* already gone */
-          }
-        }, 3_000).unref();
-      } catch {
-        /* already gone */
-      }
-    };
-    const finish = (error: unknown, code: number | null = null) => {
-      if (settled) return;
-      settled = true;
-      input.signal.removeEventListener('abort', onAbort);
-      stop();
-      if (error) reject(error);
-      else resolve({ stdout, code });
-    };
-    const onAbort = () => finish(input.signal.reason ?? new Error('aborted'));
-    input.signal.addEventListener('abort', onAbort, { once: true });
-    child.on('error', (error) => finish(new BackendRefused(error.message)));
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-      if (input.done?.(stdout)) finish(null);
-    });
-    child.on('close', (code) => finish(null, code));
-    child.stdin.on('error', () => undefined);
-    child.stdin.end(input.stdin);
-  });
 }
 
 async function inScratch<T>(work: (dir: string) => Promise<T>): Promise<T> {
@@ -164,56 +113,81 @@ function streamedResult(out: string): unknown {
   return undefined;
 }
 
-export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku'): Transport {
-  const args = ['-p', '--safe-mode', '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence'];
+export function claudeTransport(
+  backend: Backend,
+  bin: string | (() => Promise<string>) = 'claude',
+  model = 'haiku',
+): Transport {
+  const args = [
+    ...['-p', '--safe-mode', '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence'],
+    ...['--tools', '', '--system-prompt', SYSTEM, '--max-budget-usd', MAX_TURN_USD, '--model', model],
+  ];
+  const streamArgs = [...args, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
+  // No self-update mid-turn: an npm reinstall of the CLI can make the binary vanish under a running chat (#3500).
+  const env = () => cliEnv({ CLAUDE_CONFIG_DIR: backend.home, DISABLE_AUTOUPDATER: '1' });
+  const program = async () => (typeof bin === 'string' ? bin : bin());
+  const hasResult = (out: string) => streamedResult(out) !== undefined;
+  // Each answers one message, as a fresh one does, so no chat ever sees another's words.
+  const ready = createWarmPool(async () => {
+    const file = await program();
+    const cwd = await mkdtemp(join(tmpdir(), 'ogm-conversation-'));
+    return {
+      process: startCli(file, streamArgs, { env: env(), cwd }),
+      clean: () => rm(cwd, { recursive: true, force: true }),
+    };
+  });
+  async function output(prompt: string, signal: AbortSignal, images: PromptImage[]): Promise<unknown> {
+    signal.throwIfAborted();
+    const warm = ready.take();
+    if (warm)
+      try {
+        const { stdout } = await warm.process.answer({
+          stdin: streamedPrompt(prompt, images),
+          signal,
+          done: hasResult,
+        });
+        return streamedResult(stdout);
+      } finally {
+        await warm.clean();
+        ready.refill();
+      }
+    return inScratch(async (cwd) => {
+      const at = { env: env(), cwd, signal };
+      if (images.length) {
+        const stdin = streamedPrompt(prompt, images);
+        return streamedResult((await runCli(await program(), streamArgs, { ...at, stdin, done: hasResult })).stdout);
+      }
+      const plain = [...args, '--output-format', 'json'];
+      const { stdout } = await runCli(await program(), plain, { ...at, stdin: prompt, done: parsesAsJson });
+      return parsesAsJson(stdout) ? JSON.parse(stdout.trim()) : undefined;
+    });
+  }
   return {
     name: 'claude',
-    run: (prompt, signal, images = []) =>
-      inScratch(async (cwd) => {
-        const streamed = images.length > 0;
-        const { stdout } = await runCli(
-          bin,
-          [
-            ...args,
-            '--tools',
-            '',
-            '--system-prompt',
-            SYSTEM,
-            '--max-budget-usd',
-            MAX_TURN_USD,
-            '--model',
-            model,
-            ...(streamed
-              ? ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']
-              : ['--output-format', 'json']),
-          ],
-          {
-            stdin: streamed ? streamedPrompt(prompt, images) : prompt,
-            // No self-update mid-turn: an npm reinstall of the CLI can make the binary vanish under a running chat (#3500).
-            env: cliEnv({ CLAUDE_CONFIG_DIR: backend.home, DISABLE_AUTOUPDATER: '1' }),
-            cwd,
-            signal,
-            done: streamed ? (out) => streamedResult(out) !== undefined : parsesAsJson,
-          },
-        );
-        let out: { is_error?: boolean; subtype?: unknown; result?: unknown; total_cost_usd?: unknown };
-        try {
-          out = (streamed ? streamedResult(stdout) : JSON.parse(stdout.trim())) as typeof out;
-          if (!out) throw new Error('no result');
-        } catch {
-          throw new Error('claude_turn_failed');
-        }
-        // A refusal such as a usage floor costs nothing; an error that spent (the budget fence) is no refusal.
-        const cost = typeof out.total_cost_usd === 'number' ? out.total_cost_usd : 0;
-        if (out.is_error && cost > 0) throw new BackendFailed('claude_turn_failed', cost);
-        if (out.is_error)
-          throw new BackendRefused(`claude_turn_refused${typeof out.subtype === 'string' ? ` ${out.subtype}` : ''}`);
-        if (typeof out.result !== 'string') throw new Error('claude_turn_failed');
-        return {
-          text: out.result,
-          ...(typeof out.total_cost_usd === 'number' ? { costUsd: out.total_cost_usd } : {}),
-        };
-      }),
+    expect: ready.expect,
+    async run(prompt, signal, images = []) {
+      const out = (await output(prompt, signal, images)) as
+        | {
+            is_error?: boolean;
+            subtype?: unknown;
+            result?: unknown;
+            total_cost_usd?: unknown;
+            duration_api_ms?: unknown;
+          }
+        | undefined;
+      if (!out) throw new Error('claude_turn_failed');
+      // A refusal such as a usage floor costs nothing; an error that spent (the budget fence) is no refusal.
+      const cost = typeof out.total_cost_usd === 'number' ? out.total_cost_usd : 0;
+      if (out.is_error && cost > 0) throw new BackendFailed('claude_turn_failed', cost);
+      if (out.is_error)
+        throw new BackendRefused(`claude_turn_refused${typeof out.subtype === 'string' ? ` ${out.subtype}` : ''}`);
+      if (typeof out.result !== 'string') throw new Error('claude_turn_failed');
+      return {
+        text: out.result,
+        ...(typeof out.total_cost_usd === 'number' ? { costUsd: out.total_cost_usd } : {}),
+        ...(typeof out.duration_api_ms === 'number' ? { modelMs: out.duration_api_ms } : {}),
+      };
+    },
   };
 }
 
@@ -314,6 +288,6 @@ export function loginIdentity(backend: Backend): string[] {
   }
 }
 
-export function transportFor(backend: Backend): Transport {
-  return backend.kind === 'claude' ? claudeTransport(backend) : codexTransport(backend);
+export function transportFor(backend: Backend, claude: () => Promise<string>): Transport {
+  return backend.kind === 'claude' ? claudeTransport(backend, claude) : codexTransport(backend);
 }

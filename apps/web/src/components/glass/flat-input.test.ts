@@ -21,7 +21,7 @@ const rules = readdirSync(root, { recursive: true, encoding: 'utf8' })
 
 /* The box itself or its drawn edge, not a button, a label or a chip inside it. */
 const box =
-  /(\.ogm-glass-input|\.g \.input|\.ogm-glass-note-field|\.ogm-note-review|\.catalogue-search|\.gf\.search|\.ogm-asset-flag-composer|\.executor-chat-bar\.ogm-glass-pane|\.ogm-glass-composer|\.ogm-glass-composer aiur-composer::part\(card\)|\.ogm-glass-field \.ogm-glass-select)(::before|::after|:[\w-]+(\([^)]*\))?)*$/;
+  /(\.ogm-glass-input|\.g \.input|\.ogm-glass-note-field|\.ogm-note-review|\.catalogue-search|\.gf\.search|\.ogm-asset-flag-composer|\.executor-chat-bar\.ogm-glass-pane|\.ogm-glass-composer|\.ogm-glass-composer aiur-composer::part\(card\)|\.ogm-glass-select)(::before|::after|:[\w-]+(\([^)]*\))?)*$/;
 const boxes = rules.filter(({ selector }) => box.test(selector));
 
 it('finds each kind of input box', () => {
@@ -31,6 +31,7 @@ it('finds each kind of input box', () => {
     '.catalogue-search',
     '.ogm-glass-note-field',
     '.ogm-glass-composer',
+    '.ogm-glass-select',
   ])
     expect(boxes.map(({ selector }) => selector)).toContain(part);
 });
@@ -38,11 +39,19 @@ it('finds each kind of input box', () => {
 it('gives no input box a glass rim, a shine or a drop shadow of its own', () => {
   /* The composer's variables for its buttons are not the box. */
   const own = boxes.filter(({ body }) =>
-    /component-(rim\b|border-light-tb|border-dark-lr|shadow-soft|pane-shadow)|glass-edge|board-rim|glass-gloss\), var\(--ogm-(glass|component)-(fill|field)/.test(
+    /component-(rim\b|border-light-tb|border-dark-lr|shadow-soft|pane-shadow)|glass-edge|board-rim|bright-rim|glass-gloss\), var\(--ogm-(glass|component)-(fill|field)/.test(
       body.replace(/--(aiur-composer-(button-bg|glow-rim)|ogm-component-rim):[^;]*;/g, ''),
     ),
   );
   expect(own.map(({ file, selector }) => `${file}: ${selector}`)).toEqual([]);
+});
+
+/* The glass rim is painted by a shared list of `::after` selectors, not by the box's own rule. */
+it('paints no glass rim over a picker', () => {
+  const rimmed = rules.filter(
+    ({ selector, body }) => selector === '.ogm-glass-select::after' && body.includes('component-rim'),
+  );
+  expect(rimmed.map(({ file }) => file)).toEqual([]);
 });
 
 it.each([
@@ -54,6 +63,7 @@ it.each([
     'box-shadow: inset 0 0 0 1px var(--ogm-ink-rule)',
     'background: var(--ogm-component-field-fill)',
   ],
+  ['.ogm-glass-select', 'border: 1px solid var(--ogm-ink-rule)', 'background: var(--ogm-component-field-fill)'],
   [
     '.ogm-glass-composer',
     '--aiur-composer-shadow: inset 0 0 0 1px var(--ogm-ink-rule)',
@@ -63,4 +73,10 @@ it.each([
   const body = boxes.filter((rule) => rule.selector === selector).map((rule) => rule.body);
   expect(body.join('')).toContain(line);
   expect(body.join('')).toContain(fill);
+});
+
+/* The flat field takes the theme's ink, so it takes the field fill that each theme sets to suit that ink. */
+it('fills the borderless field with the fill every theme sets', () => {
+  const body = rules.filter(({ selector }) => selector === '.ogm-glass-input.ogm-input-flat').map((rule) => rule.body);
+  expect(body.join('')).toContain('background: var(--ogm-component-field-fill)');
 });

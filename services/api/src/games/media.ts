@@ -5,7 +5,7 @@ import { ImageSlots, uiLibraryPathSchema, type Principal, type SlotId, type View
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
-import type { DisplayImage } from '../builds/display-images.js';
+import { mapImagePaths, socialImageEntry, type DisplayImage } from '../builds/display-images.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
@@ -37,6 +37,7 @@ export type GameMedia = {
   trailerUrl?: string;
   coverImage?: DisplayImage;
   logoImage?: DisplayImage;
+  socialImageUrl?: string;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
 
@@ -257,18 +258,7 @@ export async function gameMedia(
               )
                 return undefined;
             }
-            return {
-              ...value,
-              sources: Object.fromEntries(
-                (['avif', 'webp', 'png'] as const).map((format) => [
-                  format,
-                  sources[format].map((entry) => ({
-                    ...entry,
-                    path: assetUrl(entry.path),
-                  })),
-                ]),
-              ) as DisplayImage['sources'],
-            };
+            return mapImagePaths(value, assetUrl);
           };
           const coverImage = image('media/thumbnail.png');
           const logoImage = image(manifest.logo);
@@ -311,6 +301,7 @@ export async function gameMedia(
                   }
                 : {}),
               ...(coverImage ? { coverImage } : {}),
+              ...socialImageEntry(manifest.images, manifest.pending, assetUrl),
               ...(logoImage ? { logoImage } : {}),
               ...(slotImages ? { slotImages } : {}),
               ...(manifest.loading

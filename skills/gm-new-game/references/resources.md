@@ -17,8 +17,8 @@ an empty result is not proof that no suitable source exists. Lines marked **Plan
 - **Pack adapters (L2):** `smallscaleint` (isometric 8-direction sprites, maps, sprite actor), `kaykit` (rigged 3D
   characters with shared animations, modular kit placer), `limezu-modern` (top-down maps with autotiling, layered
   character sprites). Other packs are used directly through asset cards.
-- **Game skills** agents load: gm-core, gm-genre-platformer, gm-input, gm-ui-hud, gm-audio, gm-multiplayer-ready,
-  gm-editor-tuning, gm-3d (Blender offline authoring), gm-video, gm-voiceover, gm-verify, gm-repair, gm-set-<set>.
+- **Game skills** agents load: gm-core, gm-game-feel, gm-input, gm-ui-hud, gm-audio, gm-multiplayer-ready,
+  gm-tunables, gm-3d (Blender offline authoring), gm-trailer, gm-voiceover, gm-verify, gm-repair, gm-set-<set>.
 - **Hosting:** each build is served by the instance's games host inside the app, playable on phones and desktops;
   multiplayer through the rooms service; builds, releases, publish and rollback per game.
 - **Verification:** `gm check`, `gm test`, `gm run`, `gm shot`, `gm perf` (frame and size budgets for phones).

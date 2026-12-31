@@ -7,13 +7,15 @@ import { postRound } from '../../src/review-rounds/store.js';
 import { recordReview } from '../../src/reviews/store.js';
 import { markReviewAnswered, observeReviewState } from '../../src/review-rounds/answer-guard.js';
 import { describe, expect, it, vi } from 'vitest';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 import { plain } from './plain-conversation.js';
 
 const user = 'u_60000000-0000-4000-8000-000000000001';
 const outsider = 'u_60000000-0000-4000-8000-000000000002';
 const game = 'g_60000000-0000-4000-8000-000000000001';
 const at = '2026-11-01T00:00:00.000Z';
+/* The revision is a hash of the rows and the two flags beside them (#4809). */
+const HISTORY = { cursor: 4, completed: [{ ticket: '11', seq: 4, at }], revision: expect.any(String) };
 describe('worker progress route', () => {
   it('returns empty progress and commands for a game without a repository', async () => {
     const deps = makeDeps();
@@ -214,7 +216,7 @@ describe('worker progress route', () => {
             ],
           },
     );
-    deps.registry.trackerTickets = tracker;
+    Object.assign(deps.registry, { trackerTickets: tracker, trackerTicket: lookupIn(tracker) });
     const deniedHistory = await app.request(`/api/v1/games/${game}/tickets/completed`, { headers: asUser(outsider) });
     expect(deniedHistory.status).toBeGreaterThanOrEqual(400);
     expect(tracker).not.toHaveBeenCalled();
@@ -370,8 +372,7 @@ describe('worker progress route', () => {
       ],
       daemonUnavailable: false,
       trackerStale: false,
-      cursor: 4,
-      completed: [{ ticket: '11', seq: 4, at }],
+      ...HISTORY,
     });
     state.mockResolvedValue({ running: [{ issue_identifier: '12', title: 'Forest backdrop' }] });
     const resumed = await app.request(`/api/v1/games/${game}/workers`, { headers: asUser(user) });
@@ -562,8 +563,7 @@ describe('worker progress route', () => {
       ],
       daemonUnavailable: true,
       trackerStale: false,
-      cursor: 4,
-      completed: [{ ticket: '11', seq: 4, at }],
+      ...HISTORY,
     });
   });
 });

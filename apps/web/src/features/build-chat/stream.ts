@@ -6,6 +6,8 @@ export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
   id: string;
   kind: string;
   optimistic?: boolean;
+  /** The stream's number for this row. A row without one is not confirmed yet. */
+  sequence?: number;
   awaitingAdmission?: boolean;
   /** The API is answering this message: the id its reply will have in the same chat. */
   answering?: string;
@@ -13,7 +15,10 @@ export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
 
 type EventSourceFactory = (url: string) => EventSource;
 
-/** Rows stay in the order the server sent them: their ids are random. A resent row is replaced where it stands. */
+/**
+ * Rows stand in the order they were sent: by the stream's number, then those still waiting for one. A row sent again is
+ * one row and keeps its first number. Every place that shows this chat takes its order from here.
+ */
 export function reduceMessages(messages: StreamedChatMessage[], incoming: StreamedChatMessage): StreamedChatMessage[] {
   if (
     incoming.optimistic &&
@@ -27,8 +32,24 @@ export function reduceMessages(messages: StreamedChatMessage[], incoming: Stream
   });
   const index = next.findIndex((message) => message.id === incoming.id);
   if (index === -1) next.push(incoming);
-  else next[index] = incoming;
-  return next;
+  else {
+    const sequence = next[index]!.sequence ?? incoming.sequence;
+    next[index] = sequence === undefined ? incoming : { ...incoming, sequence };
+  }
+  return inSendOrder(next);
+}
+
+/**
+ * A command is numbered anew each time it changes, so a chat read after that brings it late. Its time places it instead.
+ */
+function inSendOrder(rows: StreamedChatMessage[]): StreamedChatMessage[] {
+  const numbered = rows.filter((row) => row.sequence !== undefined).sort((a, b) => a.sequence! - b.sequence!);
+  const ordered = numbered.filter((row) => !row.command);
+  for (const card of numbered.filter((row) => row.command)) {
+    const next = ordered.findIndex((row) => Date.parse(row.at) > Date.parse(card.at));
+    ordered.splice(next === -1 ? ordered.length : next, 0, card);
+  }
+  return [...ordered, ...rows.filter((row) => row.sequence === undefined)];
 }
 
 export function chatStreamUrl(jobId: string, since: number): string {
@@ -65,10 +86,11 @@ export function subscribeChat(
       try {
         const parsed = JSON.parse(message.data) as StreamedChatMessage;
         const sequence = Number(message.lastEventId);
-        if (Number.isSafeInteger(sequence) && sequence >= 0) since = Math.max(since, sequence);
+        const numbered = message.lastEventId !== '' && Number.isSafeInteger(sequence) && sequence >= 0;
+        if (numbered) since = Math.max(since, sequence);
         const live = replayBoundary !== undefined && sequence > replayBoundary;
         if (live) poke();
-        onMessage(parsed, since, live);
+        onMessage(numbered ? { ...parsed, sequence } : parsed, since, live);
       } catch {
         // A malformed row is isolated to this event; the next valid row can still advance the chat.
       }

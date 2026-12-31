@@ -109,17 +109,13 @@ const game = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=0' });
     return response.end('fixture-asset');
   }
-  const templateMatch = /^\/g\/(game-[23]d)\/b1\/index\.html$/u.exec(path);
+  /* Each template keeps its own address, as on the games host: both name their scripts alike (#4124). */
+  const templateMatch = /^\/g\/(game-[23]d)\/b1\/(.+)$/u.exec(path);
   if (templateMatch) {
-    return file(response, `${templateRoots.get(templateMatch[1]!)}/index.html`);
-  }
-  if (path.startsWith('/assets/')) {
-    for (const templateRoot of templateRoots.values()) {
-      try {
-        return await file(response, `${templateRoot}${path}`);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
+    try {
+      return await file(response, `${templateRoots.get(templateMatch[1]!)}${templateMatch[2]}`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     response.writeHead(404);
     return response.end('not found');

@@ -1,6 +1,8 @@
+import type { GameEventKind } from '@ogm/contracts/browser';
+
 import type { AchievementUpdate } from './achievements-api';
 
-export type GameEventKind = 'achievement' | 'analytics' | 'checkpoint';
+export type { GameEventKind };
 
 export function handleGameEvent(
   kind: GameEventKind,

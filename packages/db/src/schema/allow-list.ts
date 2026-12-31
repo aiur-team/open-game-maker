@@ -35,6 +35,7 @@ export const weeklyJobBudgets = sqliteTable(
       .primaryKey()
       .references(() => allowedUsers.email, { onDelete: 'cascade' }),
     newGames: integer('new_games'),
+    // Unused since edits lost their weekly count (#4034); dropping it means rebuilding the table for its check.
     edits: integer('edits'),
   },
   (table) => [

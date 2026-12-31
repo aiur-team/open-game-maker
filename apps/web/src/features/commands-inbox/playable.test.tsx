@@ -1,16 +1,6 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  advance,
-  designUrls,
-  fallSpeedCommand,
-  gate,
-  mounts,
-  openSlowOption,
-  playOption,
-  ready,
-  renderDeck,
-} from './playable-test-fixture';
+import { advance, designUrls, gate, mounts, playOption, ready, renderDeck } from './playable-test-fixture';
 
 describe('playable review cards', () => {
   it('does not mount a playable option before its iPhone check passes', async () => {
@@ -56,21 +46,6 @@ describe('playable review cards', () => {
     // The new card plays: the last card's pause and "play again" do not carry over to it.
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Compare every option' })).toBeNull();
-  });
-
-  it('shows the still of a playable option until Play replaces it with the game', async () => {
-    const command = fallSpeedCommand();
-    command.options[0] = {
-      ...command.options[0]!,
-      media: { url: 'https://media.example.test/s.png', width: 4, height: 3 },
-    };
-    await openSlowOption(command);
-    expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Slow' })).toBeVisible();
-    expect(mounts).toHaveLength(0);
-    await playOption();
-
-    expect(mounts).toHaveLength(1);
-    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('says the game did not load and never pauses a game that never started', async () => {

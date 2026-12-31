@@ -59,7 +59,8 @@ body:has(.ticket-chat aiur-composer) .executor-chat-bar:not(:has(.executor-point
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.has-executor-chat-bar .app-chrome > main {
+.has-executor-chat-bar .app-chrome > main,
+.app-chrome .has-executor-chat-bar {
   padding-bottom: var(--executor-chat-clearance);
 }
 .executor-point-overlay {

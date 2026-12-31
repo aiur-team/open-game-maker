@@ -16,13 +16,17 @@ import { inventoryDigest, serializeLibraryInventory } from './inventory-snapshot
 import { inventoryHasPrivateData } from './inventory-snapshot-privacy.js';
 import { assertUniqueJsonKeys } from './inventory-snapshot-json.js';
 import { MAX_LIBRARY_INVENTORY_BYTES } from './inventory-snapshot-limits.js';
-import { scanInventory } from './inventory-snapshot-scan.js';
+import { packsOf, scanInventory, type PackProgress } from './inventory-snapshot-scan.js';
 import { issueAssetSources, type Source } from './verified-sources.js';
 
 export const LIBRARY_INVENTORY_FILE = 'assets.inventory.json';
 export { MAX_LIBRARY_INVENTORY_BYTES } from './inventory-snapshot-limits.js';
 
-class InventorySizeError extends Error {}
+class InventorySizeError extends Error {
+  constructor() {
+    super(`inventory exceeds the ${MAX_LIBRARY_INVENTORY_BYTES / (1024 * 1024)} MiB metadata boundary`);
+  }
+}
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
 const rights = lockEntrySchema.shape.rights;
@@ -38,7 +42,8 @@ const sourceSchema = z.strictObject({
   derived_from: lockEntrySchema.shape.derived_from,
 });
 const inventorySchema = z.strictObject({
-  version: z.literal(3),
+  version: z.literal(4),
+  packs: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/u)),
   sourceIds: z.array(lockEntrySchema.shape.id),
   recordsSha256: digest,
   hashes: z.string(),
@@ -85,8 +90,7 @@ function freeze(value: unknown): void {
 
 /** Parse and freeze a portable snapshot, detecting any alteration to its content. */
 export function parseLibraryInventory(text: string): LibraryInventory {
-  if (Buffer.byteLength(text) > MAX_LIBRARY_INVENTORY_BYTES)
-    throw new InventorySizeError('inventory exceeds the 80 MiB metadata boundary');
+  if (Buffer.byteLength(text) > MAX_LIBRARY_INVENTORY_BYTES) throw new InventorySizeError();
   try {
     const value: unknown = JSON.parse(text);
     assertUniqueJsonKeys(text);
@@ -141,12 +145,14 @@ export function inventoryHasHash(inventory: LibraryInventory, hash: string): boo
 async function snapshot(
   root: string,
   sourceIds: readonly string[],
+  packs: readonly string[],
   prior: readonly InventoryStamp[] = [],
+  onPack?: (progress: PackProgress) => void,
 ): Promise<{ inventory: LibraryInventory; stamps: InventoryStamp[] }> {
   await readdir(root); // Preserve errors for a host library that is actually unreachable.
   try {
-    const scanned = await scanInventory(root, [...new Set(sourceIds)].sort(), prior);
-    const text = serializeLibraryInventory(scanned.records, sourceIds, scanned.sources);
+    const scanned = await scanInventory(root, [...new Set(sourceIds)].sort(), packs, prior, onPack);
+    const text = serializeLibraryInventory(scanned.records, sourceIds, scanned.sources, scanned.packs);
     return { inventory: parseLibraryInventory(text), stamps: scanned.stamps };
   } catch (error) {
     if (
@@ -155,16 +161,26 @@ async function snapshot(
     )
       throw error;
     if (['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-    throw new Error('inventory mismatch: host library is incomplete or changed', { cause: error });
+    const pack = (error as { pack?: string }).pack;
+    const message = `inventory mismatch: host library is incomplete or changed${pack ? `: ${pack}` : ''}`;
+    throw new Error(message, { cause: error });
   }
+}
+
+/** The packs of these assets that the inventory says nothing about: it was made before the game used them. */
+export function uncoveredPacks(inventory: LibraryInventory, ids: Iterable<string>): string[] {
+  assertParsedInventory(inventory);
+  return packsOf(ids).filter((pack) => !inventory.packs.includes(pack));
 }
 
 /** Generate the manifest on the host before committing it to the game repository. */
 export async function createLibraryInventory(
   root: string,
   sourceIds: readonly string[],
-  options: { cacheDir?: string } = {},
+  /** Only the packs of the game's own `assetIds` and those of `sourceIds` are read, each reported to `onPack` first. */
+  options: { cacheDir?: string; assetIds?: readonly string[]; onPack?: (progress: PackProgress) => void } = {},
 ): Promise<string> {
+  const packs = packsOf([...sourceIds, ...(options.assetIds ?? [])]);
   root = await realpath(resolve(root));
   const cached = await inventoryCacheLatest(root, options.cacheDir);
   let prior: InventoryStamp[] = [];
@@ -175,10 +191,11 @@ export async function createLibraryInventory(
         prior = cached.stamps;
         if (
           JSON.stringify(inventory.sourceIds) === JSON.stringify([...new Set(sourceIds)].sort()) &&
+          JSON.stringify(inventory.packs) ===
+            JSON.stringify([...new Set([...packs, ...packsOf(inventory.sources.map(({ id }) => id))])].sort()) &&
           (await inventoryStampsCurrent(root, prior))
         ) {
-          if (Buffer.byteLength(cached.text) + 1 > MAX_LIBRARY_INVENTORY_BYTES)
-            throw new InventorySizeError('inventory exceeds the 80 MiB metadata boundary');
+          if (Buffer.byteLength(cached.text) + 1 > MAX_LIBRARY_INVENTORY_BYTES) throw new InventorySizeError();
           return `${cached.text}\n`;
         }
       }
@@ -187,15 +204,14 @@ export async function createLibraryInventory(
       // An unusable cache can never authorize an inventory; scan the host instead.
     }
   }
-  const result = await snapshot(root, sourceIds, prior);
+  const result = await snapshot(root, sourceIds, packs, prior, options.onPack);
   const text = JSON.stringify(result.inventory);
-  if (Buffer.byteLength(text) + 1 > MAX_LIBRARY_INVENTORY_BYTES)
-    throw new InventorySizeError('inventory exceeds the 80 MiB metadata boundary');
+  if (Buffer.byteLength(text) + 1 > MAX_LIBRARY_INVENTORY_BYTES) throw new InventorySizeError();
   await inventoryCacheSet(root, result.inventory.sha256, result.stamps, text, options.cacheDir);
   return `${text}\n`;
 }
 
-/** Compare the committed manifest to the full host inventory, not just the queried asset hashes. */
+/** Compare the committed manifest to every file of its packs on the host, not just the queried asset hashes. */
 export async function verifyLibraryInventory(
   root: string,
   inventory: LibraryInventory,
@@ -218,7 +234,7 @@ export async function verifyLibraryInventory(
       // A cache check cannot replace the real scan or hide a host error.
     }
   }
-  const actual = await snapshot(root, inventory.sourceIds, stamps);
+  const actual = await snapshot(root, inventory.sourceIds, inventory.packs, stamps);
   if (actual.inventory.sha256 !== inventory.sha256) {
     throw new Error(`inventory mismatch: expected ${inventory.sha256}, actual ${actual.inventory.sha256}`);
   }

@@ -1,7 +1,7 @@
 import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
-import { canonicalStyleFamily } from '@ogm/contracts/browser';
+import { NEW_GAME_KINDS, canonicalStyleFamily } from '@ogm/contracts/browser';
 import { blobUrl } from '../../lib/blob-url';
 
 export type CatalogPack = {
@@ -70,7 +70,7 @@ export function initialVisualPath(familyId?: string): string[] {
 }
 
 /** Visual setup uses the selected set's branch, without the editor's animation, map or font catalogue. */
-export const NEW_GAME_VISUAL_KINDS = ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit'] as const;
+export const NEW_GAME_VISUAL_KINDS = NEW_GAME_KINDS.visual;
 
 export function newGameVisualRoot(look?: StyleChoice): string[] {
   if (!look) return ['visual'];

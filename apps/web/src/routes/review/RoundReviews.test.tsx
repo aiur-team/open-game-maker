@@ -240,14 +240,14 @@ it('shows published prototype details and lets the creator submit a verdict', as
   const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/g/game?mode=edit&build=build_1&scenario=wave-3');
   expect(play).not.toHaveAttribute('target');
-  /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */
+  /* One tap plays the reviewed slice in place, on the app's origin, past the title and its own Play button. */
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   expect(screen.getByTitle('Play the build for task publish')).toHaveAttribute(
     'src',
-    '/g/game/play?build=build_1&scenario=wave-3',
+    '/g/game/play?build=build_1&scenario=wave-3&start=1',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText(/Walk around/)).toBeVisible();
   expect(screen.getByText(/No attack yet/)).toBeVisible();
   expect(screen.getByText(/enemy-lineup/)).toBeVisible();
@@ -309,4 +309,18 @@ it('builds the note, Re-review and verdicts from the UI library', () => {
   expect(screen.getByRole('button', { name: 'Ask for another round' })).toHaveClass('orb');
   expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveClass('k');
   expect(rawControls(document.body, ['.rv .choice', '.rv .k', '.rv .orb', '.rv .input', '.rv .btn'])).toEqual([]);
+});
+
+it('tells someone who may not answer the card so, instead of asking them to try again', async () => {
+  send.mockRejectedValue(Object.assign(new Error('forbidden'), { status: 403 }));
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('You don’t have permission to answer this review.');
 });

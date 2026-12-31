@@ -42,7 +42,10 @@ const Shim = z
     const prereleaseStart = shim.version.indexOf('-');
     if (prereleaseStart < 0 || shim.version.includes('+')) return false;
     const identifiers = shim.version.slice(prereleaseStart + 1).split('.');
-    return identifiers.at(-2) === 'core' && identifiers.at(-1) === shim.coreRevision.slice(0, 12);
+    const short = shim.coreRevision.slice(0, 12);
+    /* core-release puts a `g` before an all-digit commit id that starts with 0. */
+    const id = /^0\d{11}$/u.test(short) ? `g${short}` : short;
+    return identifiers.at(-2) === 'core' && identifiers.at(-1) === id;
   }, 'shim version does not match core revision');
 
 const SupportedRelease = z

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-import { latestRegistryRelease } from '../src/registry-release.js';
+import { latestRegistryRelease, standaloneRegistryPackages } from '../src/registry-release.js';
 import type { CoreReleaseSet } from '../src/release-set.js';
 
 const repo = 'its-everdred/open-game-maker';
@@ -70,6 +70,19 @@ it('rejects a recorded full commit that disagrees with the published version suf
   await expect(
     latestRegistryRelease({ set: drift, coreRepo: repo, fetchImpl: registry(), resolveCommit: async () => old }),
   ).rejects.toThrow('does not resolve to the recorded core commit');
+});
+
+it('reads the commit behind the letter of an all-digit core version', () => {
+  const version = '0.0.0-core.g004297766747';
+  const packages = standaloneRegistryPackages({
+    ...set,
+    sha: '004297766747'.padEnd(40, 'a'),
+    packages: {
+      '@gm/sdk': `npm:@open-game-maker/sdk@${version}`,
+      '@ogm/contracts': `npm:@open-game-maker/contracts@${version}`,
+    },
+  });
+  expect(packages.get('@gm/sdk')?.version).toBe(version);
 });
 
 it('rejects drifted aliases before fetching a package', async () => {

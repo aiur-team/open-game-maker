@@ -37,16 +37,6 @@ describe('gameForChangedFiles', () => {
     // A root game beside a folder game (registration refuses this) owns no change rather than every change.
     expect(gameForChangedFiles(files('games/castle/a'), [FORK, CASTLE])).toBeNull();
   });
-  it('attributes only the exact matching allowlist alongside game files', () => {
-    expect(
-      gameForChangedFiles(files('games/castle/a.png', 'docs/castle/assets.allow.json'), [CASTLE, DUNGEON]),
-    ).toEqual(CASTLE);
-    expect(gameForChangedFiles(files('docs/castle/assets.allow.json'), [CASTLE, DUNGEON])).toEqual(CASTLE);
-    expect(
-      gameForChangedFiles(files('games/castle/a.png', 'docs/dungeon/assets.allow.json'), [CASTLE, DUNGEON]),
-    ).toBeNull();
-    expect(gameForChangedFiles(files('docs/castle/other.json'), [CASTLE, DUNGEON])).toBeNull();
-  });
   it('attributes a pull request to the single game whose folder it touches', () => {
     expect(
       gameForChangedFiles(files('games/castle/index.html', 'games/castle/assets/a.png'), [CASTLE, DUNGEON]),

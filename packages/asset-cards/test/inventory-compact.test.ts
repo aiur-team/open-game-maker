@@ -23,6 +23,7 @@ it('refuses private source metadata but preserves public attribution URLs', () =
     'download https://example.test/download/file.zip',
     'https://example.test/file?X-Amz-Signature=secret',
     `ghp_${'x'.repeat(30)}`,
+    `oga1.agt_01JF0000000000000000000000.${'x'.repeat(43)}`,
     'a'.repeat(64),
   ]) {
     expect(() =>
@@ -82,18 +83,4 @@ it('keeps 314,190 distinct hashes under 25 MiB and matches them exactly', () => 
   const last = sha(count - 1);
   const absent = sha(count + 10);
   expect(inventoryMatches(inventory, new Set([first, middle, last, absent]))).toEqual(new Set([first, middle, last]));
-}, 30_000);
-
-it('fits 648,820 distinct hashes within the 80 MiB metadata limit', () => {
-  const count = 648_820;
-  const sha = (value: number) => value.toString(16).padStart(64, '0');
-  const records = Array.from({ length: count }, (_, index) => {
-    const value = sha(index);
-    return { path: value, sha256: value, kind: 'asset' as const };
-  });
-  const text = serializeLibraryInventory(records, [], []);
-  expect(Buffer.byteLength(text)).toBeLessThan(80 * 1024 * 1024);
-  const inventory = parseLibraryInventory(text);
-  const wanted = new Set([sha(0), sha(count - 1), sha(count)]);
-  expect(inventoryMatches(inventory, wanted)).toEqual(new Set([sha(0), sha(count - 1)]));
 }, 30_000);

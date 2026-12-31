@@ -1,3 +1,5 @@
+@import './soft-shadow.css';
+
 /* The shell menu orb as the boards draw it. */
 
 /* Board .ring (glass.css:68, BannerB.dc.html:21): a 3.5px band 5px outside a 44px orb, 18% track, from 12 o'clock. */
@@ -31,4 +33,20 @@
   .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) {
     top: calc(var(--safe-t) + 10px);
   }
+}
+
+/*
+ * Over a game, the Menu button also takes a miss up to 12px outside its drawn box, as the game's own on-screen buttons
+ * do (host `OWN_TOUCH_MARGIN`): the host's rim stops at the game frame, so it can't cover this button. Nothing is drawn.
+ * The inset also crosses the button's 1px border.
+ */
+.studio-menu-control[data-play-view] > .studio-menu-button::before {
+  position: absolute;
+  inset: -13px;
+  content: '';
+}
+
+/* A press shrinks the button, never its rim, so a press at the rim's edge still ends on the button. */
+.studio-menu-control[data-play-view] > .studio-menu-button:active::before {
+  scale: calc(1 / 0.96);
 }

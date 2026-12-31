@@ -93,6 +93,8 @@ it('continues to scan the public source and only permits restricted assets kept 
   const input = { ...release, repository };
   const { operations } = fixture();
   await expect(operations.gate.evaluate(input)).resolves.toEqual({ allowed: true, reasons: [] });
+  // A version that could be released can be gone back to.
+  await expect(operations.gate.evaluate({ ...input, kind: 'restore_game' })).resolves.toMatchObject({ allowed: true });
   await expect(operations.gate.evaluate({ ...input, privateInstance: undefined })).resolves.toMatchObject({
     allowed: false,
   });

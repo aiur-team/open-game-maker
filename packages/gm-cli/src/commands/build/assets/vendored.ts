@@ -2,11 +2,17 @@ import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
 import { noFileGrant } from '@ogm/asset-cards/host-grants';
 import { derivativeFailures } from '@ogm/game-repo-template';
 
-import { checkedGameInventory, hasGameInventory, hostGameAssets, isStagedRoot } from '../../../asset-inventory.js';
+import {
+  checkedGameInventory,
+  hasGameInventory,
+  hostGameAssets,
+  isStagedRoot,
+  snapshotGameCheck,
+  vendoredSizes,
+} from '../../../asset-inventory.js';
 import type { GmContext } from '../../../command.js';
 import { stagedFileGrants, ungrantedFile } from '../../../file-grants.js';
 import { entrySource, isLibraryVendor } from '../../../resolve.js';
@@ -90,13 +96,17 @@ export async function vendoredFailures(
   }
   if (failures.length) return failures;
   try {
-    let checked: { sources: ReturnType<typeof inventorySources>; matches: Iterable<string> } | null;
+    let checked: Awaited<ReturnType<typeof hostGameAssets>>;
     if (await hasGameInventory(metadata)) {
-      const { inventory } = await checkedGameInventory(metadata, assetsRoot, {
+      const snapshot = await checkedGameInventory(metadata, assetsRoot, {
         stagedRoot: options.stagedAssetsRoot,
         committedRoot: options.inventorySourceRoot,
       });
-      checked = { sources: inventorySources(inventory), matches: inventoryMatches(inventory, hashes, vendored) };
+      checked = await snapshotGameCheck(snapshot, lock.assets, {
+        hashes,
+        sizes: () => vendoredSizes(vendored, cwd),
+        entries: vendored,
+      });
     } else {
       checked = await hostGameAssets(cwd, assetsRoot, lock.assets, options.stagedAssetsRoot);
     }

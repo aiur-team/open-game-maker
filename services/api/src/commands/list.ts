@@ -13,11 +13,12 @@ import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
 import { reviewMediaUrl } from '../blobs/review-url.js';
 import { isCreatorCommand } from './audience.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
-import { reportApprovalCommands } from '../reports/approval.js';
+import { keptCommands } from './kept.js';
 import { localCommandJobs } from './local.js';
 import { reviewableCommands, missingMediaReviewCommands } from './reviewable.js';
+import { voiceConfigured, waitsForVoice } from './voice-wait.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -38,7 +39,7 @@ async function optionMedia(deps: AppDeps, jobId: string, mediaId: string, sign: 
 async function resolveGameCommands(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
   decisionIds?: Set<string>,
   origin?: string,
 ): Promise<GameCommand[]> {
@@ -59,11 +60,8 @@ async function resolveGameCommands(
       if (!isCreatorCommand(stored)) continue;
       if (stored.choice_kind && ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind))
         locallyRequiresPlay.add(stored.decision_id);
-      if (
-        !stored.play_url &&
-        (!stored.choice_kind || ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind))
-      )
-        unverifiable.add(stored.decision_id);
+      const playable = !stored.choice_kind || ['gameplay', 'rules', 'feel', 'controls'].includes(stored.choice_kind);
+      if (!stored.play_url && !stored.text_only && playable) unverifiable.add(stored.decision_id);
       const options = await Promise.all(
         stored.options.map(async (option) => {
           const media =
@@ -214,7 +212,7 @@ function numberedReviewableCommands(
 export async function listGameCommands(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
   origin?: string,
 ): Promise<GameCommand[]> {
   return numberedReviewableCommands(
@@ -227,7 +225,7 @@ export async function listGameCommands(
 export async function listGameCommandRefs(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
 ): Promise<Pick<GameCommand, 'decision_id' | 'version' | 'ticket'>[]> {
   return (await resolveGameCommands(deps, game, onUnavailable)).map(({ decision_id, version, ticket }) => ({
     decision_id,
@@ -244,10 +242,10 @@ export async function listGameCommandPage(
   const resolved = await resolveGameCommands(deps, game, undefined, undefined, origin);
   const commands = [
     ...shownOneByOne(deps, numberedReviewableCommands(deps, game.id, resolved)),
-    ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId, origin) : []),
+    ...(await keptCommands(deps, game, principal.kind === 'user' ? principal.userId : undefined, origin)),
   ];
-  const missingMediaCommands =
-    principal.kind === 'user' && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
+  const actsAsOwner = principal.kind === 'user' && hasOwnerRights(deps, game, principal);
+  const missingMediaCommands = actsAsOwner ? missingMediaReviewCommands(game, resolved) : [];
   return { commands, missing_media_commands: missingMediaCommands };
 }
 
@@ -259,18 +257,12 @@ export async function findGameCommand(
   return (await resolveGameCommands(deps, game)).find((command) => command.decision_id === decisionId);
 }
 
-export const DEFAULT_VOICE_QUESTIONS_AT = 5;
+// One: a question waiting for a voice talk is always counted somewhere visible (#4919).
+export const DEFAULT_VOICE_QUESTIONS_AT = 1;
 
-// Product questions are asked in a voice session only when voice is configured; without it they are listed one by one
-// like any decision, so they always have a way to be answered.
-function voiceConfigured(deps: AppDeps): boolean {
-  return Boolean(deps.config.voiceTokenSecret && deps.config.voiceWsUrl);
-}
-
-// The decisions shown one by one: a product question (#612) waits in its game's queue for a voice session instead.
+// The decisions shown one by one: everything but the product questions that wait for a voice talk.
 export function shownOneByOne<T extends GameCommand>(deps: AppDeps, commands: T[]): T[] {
-  if (!voiceConfigured(deps)) return commands;
-  return commands.filter((command) => command.text_only !== true);
+  return commands.filter((command) => !waitsForVoice(deps, command));
 }
 export async function listProductQuestions(deps: AppDeps, game: GameRow, origin?: string): Promise<GameCommand[]> {
   return (await listGameCommands(deps, game, undefined, origin))
@@ -329,10 +321,10 @@ export async function listCreatorCommands(
           game_title: game.title.slice(0, 200),
         });
         const commands = numberedReviewableCommands(deps, game.id, resolved, includeIncomplete).map(titled);
-        // Report approvals are always listed one by one, even text-only ones: they are not voice-session questions.
-        const reports = reportApprovalCommands(deps, game, principal.userId, origin).map(titled);
+        // Always listed one by one, even text-only ones: they are not voice-session questions.
+        const reports = (await keptCommands(deps, game, principal.userId, origin)).map(titled);
         const missingMediaCommands =
-          includeQuestions && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
+          includeQuestions && hasOwnerRights(deps, game, principal) ? missingMediaReviewCommands(game, resolved) : [];
         for (const command of resolved) decisionIds.add(command.decision_id);
         return { commands, reports, missingMediaCommands, decisionIds: [...decisionIds] };
       } catch (error) {
@@ -346,7 +338,7 @@ export async function listCreatorCommands(
   const questionSessions = !voiceConfigured(deps)
     ? []
     : games.flatMap((game, index) => {
-        const questions = perGame[index]!.commands.filter((command) => command.text_only === true);
+        const questions = perGame[index]!.commands.filter((command) => waitsForVoice(deps, command));
         const count = questions.length;
         const opened_at = questions.map((command) => command.opened_at).sort()[0];
         return count >= threshold

@@ -16,14 +16,6 @@ function message(id: string, text: string): StreamedChatMessage {
 describe('chat stream state', () => {
   afterEach(() => vi.useRealTimers());
 
-  // Ids are random, so sorting by them would put a reply above its question.
-  it('keeps the order rows arrived in and replaces a resent message where it stands', () => {
-    const question = message('m_b', 'question');
-    const reply = message('m_a', 'reply');
-    const resent = { ...question, text: 'question, as stored' };
-    expect([question, reply, resent].reduce(reduceMessages, [] as StreamedChatMessage[])).toEqual([resent, reply]);
-  });
-
   it('reconciles an opening message even after slow admission', () => {
     const opening = {
       ...message('optimistic-1', 'Hello'),
@@ -79,6 +71,16 @@ describe('chat stream state', () => {
     expect(makeEventSource).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(1);
     expect(makeEventSource).toHaveBeenNthCalledWith(3, chatStreamUrl('j_1', 3));
+    stop();
+  });
+
+  it('gives each row its own stream number', () => {
+    const received = vi.fn();
+    let source!: FakeEventSource;
+    const stop = subscribeChat('j_1', 0, received, (url) => (source = new FakeEventSource(url)) as never);
+    source.message(message('m_a', 'later'), '7');
+    source.message(message('m_b', 'earlier'), '5');
+    expect(received.mock.calls.map((call) => call[0].sequence)).toEqual([7, 5]);
     stop();
   });
 

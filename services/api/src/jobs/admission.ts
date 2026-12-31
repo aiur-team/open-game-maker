@@ -33,7 +33,10 @@ import type { AppEvents } from '../app/events.js';
 import { acceptedFor } from './repo.js';
 import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
+import { gameDrafts } from '../new-game/drafts.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
+import { plannerContent } from './planner-content.js';
+import { requireBuildable } from './studio-plan.js';
 
 export class AdmissionRefused extends Error {
   constructor(readonly body: AllowanceExceeded) {
@@ -62,12 +65,6 @@ export function sizeFor(kind: JobKind, complexity: number): SizeClass {
   const size = SIZE_BY_COMPLEXITY[complexity] ?? 'huge';
   if (kind === 'new_game' && (size === 'small' || size === 'medium')) return 'large';
   return size;
-}
-
-function plannerContent(plan: unknown): string {
-  const copy = { ...(plan as Record<string, unknown>) };
-  delete copy._plannerBase;
-  return JSON.stringify(copy);
 }
 
 function reservationFor(db: Db, kind: JobKind, complexity: number): Reservation {
@@ -124,7 +121,7 @@ export function requireJobAdmissionGame(db: Db, request: Pick<CreateJobRequest, 
 export async function admit(deps: AdmissionDeps, request: CreateJobRequest, actor: Actor): Promise<CreateJobAccepted> {
   const now = (deps.now ?? (() => new Date()))();
   const game = requireJobAdmissionGame(deps.db, request, actor);
-  if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
+  requireBuildable(request);
   const outcome = deps.sqlite
     .transaction(() => {
       if (request.idempotencyKey?.startsWith('planner:')) {
@@ -222,14 +219,10 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
         if (!game.test && !daily.gameIds.includes(request.gameId) && daily.count >= deps.newGameDailyLimit)
           refusal('energy_limit_reached', 0, daily.resetsAt, ['ask_admin'], 'day');
       }
-      if (!deps.plannerChild) {
+      if (!deps.plannerChild && (request.kind === 'new_game' || request.kind === 'scope')) {
         for (const at of [now, targetAt]) {
           const weekly = weeklyJobs(deps.db, actor.userId, at, deps.defaults.resetZone);
-          const remaining =
-            request.kind === 'new_game' || request.kind === 'scope'
-              ? weekly.remaining.newGames
-              : weekly.remaining.edits;
-          if (remaining === 0)
+          if (weekly.remaining.newGames === 0)
             refusal('energy_limit_reached', 0, weekly.resetsAt, ['ask_admin'], 'week', 'weekly_user');
         }
       }
@@ -276,6 +269,8 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
 
       if (deps.qaEnergyProbe) throw new HttpError(409, 'qa_energy_probe_fenced');
 
+      // An outside agent builds it, so it takes no slot and reserves nothing; every limit above still counts.
+      const external = request.kind === 'new_game' && gameDrafts.isExternal(deps.db, game.id);
       const slot = request.kind === 'new_game' ? 'new_game' : 'edit';
       const held = deps.db
         .select({ id: schema.jobs.id })
@@ -298,9 +293,10 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
       const state =
         deps.plannerChild ||
         request.start === 'at_reset' ||
-        held >= settings.slots[slot] ||
-        Boolean(earlierReady) ||
-        creatorHoldsSlot(deps.db, actor.userId, deps.defaults.creatorJobLimit ?? 1)
+        (!external &&
+          (held >= settings.slots[slot] ||
+            Boolean(earlierReady) ||
+            creatorHoldsSlot(deps.db, actor.userId, deps.defaults.creatorJobLimit ?? 1)))
           ? 'queued'
           : 'admitted';
       const at = now.toISOString();
@@ -318,6 +314,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           start: request.start,
           startAt: request.start === 'at_reset' ? resetsAt : null,
           slot,
+          ...(external ? { worker: 'external', releasedAt: at } : {}),
           plan: JSON.stringify(request.plan),
           reservation: JSON.stringify(reservation),
           hardCapMicroUsd: Math.round(reservation.amountMicroUsd * settings.hardCapMultiplier),
@@ -347,13 +344,8 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           mirrorState: 'sent',
         });
       }
-      reserve({
-        db: deps.db,
-        jobId: id,
-        at: now,
-        zone: settings.resetZone,
-        forDay: dayKey(targetAt, settings.resetZone),
-      });
+      const zone = settings.resetZone;
+      if (!external) reserve({ db: deps.db, jobId: id, at: now, zone, forDay: dayKey(targetAt, zone) });
       deps.bindReportCaptures?.(id, true, true);
       return {
         created: true,

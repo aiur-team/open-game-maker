@@ -11,23 +11,20 @@ import { DECISIONS, reviewScreens } from './screens.js';
  */
 
 const DESIGN_LINE = /^Design:[ \t]*\S/m;
-const SOURCE_PATH = /(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design)\/[^\s`'"()<>[\]]+/g;
+const SOURCE_PATH = /(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design|prototypes\/ui)\/[^\s`'"()<>[\]#]+/g;
 const STANDALONE_SOURCE_PATH = /(?<![\w/.-])(?:\.\/)?design\/[^\s`'"()<>[\]]+/g;
 
 export type GateResult =
   { applies: false } | { applies: true; ok: true; sources: string[] } | { applies: true; ok: false; reason: string };
 
 /**
- * A ticket claims an approved design when it carries `design:approved`, or when it is a UI or design ticket at the
- * build or polish rung (which implements an approved prototype by definition). Nothing else is gated.
+ * A ticket claims an approved design when it carries `design:approved`, or when it is a UI ticket at the build or
+ * polish rung (which implements an approved prototype by definition). Nothing else is gated.
  */
 export function claimsDesign(labels: string[]): boolean {
   const names = labels.map((label) => label.toLowerCase());
   if (names.includes('design:approved')) return true;
-  return (
-    names.some((name) => name === 'role:ui' || name === 'role:design') &&
-    names.some((name) => name === 'phase:build' || name === 'phase:polish')
-  );
+  return names.includes('role:ui') && names.some((name) => name === 'phase:build' || name === 'phase:polish');
 }
 
 /** Dispatch gate: a ticket claiming a design needs a `Design:` line and an exported source that exists under `root`. */

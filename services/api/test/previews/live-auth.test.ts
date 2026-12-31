@@ -169,7 +169,7 @@ it('allows only an administrator to resolve and open another game’s active liv
   const open = () => app.request(`/api/v1/games/${ids.game}/live/12`);
   const resolution = await resolve();
   expect(resolution.status).toBe(200);
-  expect(await resolution.json()).toMatchObject({ game: { id: ids.game, owner: false } });
+  expect(await resolution.json()).toMatchObject({ game: { id: ids.game, owner: true } });
   const response = await open();
   expect(response.status).toBe(200);
   expect(await response.json()).not.toHaveProperty('accessId');

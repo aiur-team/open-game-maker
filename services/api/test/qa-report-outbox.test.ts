@@ -48,6 +48,14 @@ it('does not deliver a legacy report without a fresh-owner authorization receipt
   expect(deps.db.select().from(schema.platformIssueQueue).get()?.status).toBe('dismissed');
 });
 
+it('leaves the report queued when no commit service is configured', async () => {
+  const { deps } = queuedReport();
+  const queued = deps.db.select().from(schema.platformIssueQueue).all();
+  Object.assign(deps.config, { commitInternalUrl: undefined, commitServiceToken: undefined });
+  expect(await deliverQaReport(deps)).toBe(false);
+  expect(deps.db.select().from(schema.platformIssueQueue).all()).toEqual(queued);
+});
+
 it('does not publish an unverified client-supplied build value', () => {
   const { deps } = queuedReport();
   const report = deps.db.select().from(schema.reports).get()!;

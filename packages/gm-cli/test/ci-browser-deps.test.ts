@@ -3,7 +3,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+
+import { workspacePackages } from '../../../.github/scripts/browser-suites.mjs';
 
 const script = fileURLToPath(new URL('../../../.github/scripts/browser-deps.sh', import.meta.url));
 // eslint-disable-next-line no-restricted-properties -- the script finds the system's own tools here
@@ -26,9 +29,9 @@ function command(path: string, body: string) {
   chmodSync(join(root, path), 0o755);
 }
 
-function run(playwright: string) {
+function run(playwright: string, args = [join(root, 'package'), 'webkit']) {
   command('package/node_modules/.bin/playwright', `echo "$*" >> "${root}/log"\n${playwright}`);
-  const { status } = spawnSync('bash', [script, join(root, 'package'), 'webkit'], {
+  const { status } = spawnSync('bash', [script, ...args], {
     env: { PATH: `${join(root, 'bin')}:${systemPath}`, OGM_APT_DIR: join(root, 'apt'), OGM_DEPS_SECONDS: '1' },
   });
   return { status, log: readFileSync(join(root, 'log'), 'utf8').trim().split('\n') };
@@ -53,4 +56,34 @@ it('fails when the packages do not install from either mirror', () => {
   const { status, log } = run('exit 1');
   expect(status).not.toBe(0);
   expect(log).not.toContain('install webkit');
+});
+
+it('moves other system packages to the main mirror too', () => {
+  command(
+    'bin/apt-get',
+    `echo "apt-get $*" >> "${root}/log"\ngrep -q azure "${root}/apt/apt-mirrors.txt" && sleep 20; exit 0`,
+  );
+  expect(run('', ['--apt', 'ffmpeg'])).toEqual({
+    status: 0,
+    log: [
+      'apt-get install -y --no-install-recommends ffmpeg',
+      'dpkg --configure -a',
+      'apt-get install -y --no-install-recommends ffmpeg',
+    ],
+  });
+});
+
+it('leaves no CI step or browser pre-script downloading system packages without the time limit', () => {
+  const repo = new URL('../../../', import.meta.url);
+  const read = (path: string) => readFileSync(new URL(path, repo), 'utf8');
+  const { jobs } = parse(read('.github/workflows/ci.yml'));
+  const steps = Object.entries(jobs as Record<string, { steps: { run?: string }[] }>)
+    // The handheld job's qemu and Valgrind are not browser packages.
+    .filter(([name]) => name !== 'handheld_runtime')
+    .flatMap(([, job]) => job.steps.map((step) => step.run ?? ''));
+  const preScripts = [...workspacePackages(fileURLToPath(repo))].map(
+    ([, { manifest }]) => manifest.scripts?.['pretest:browser'] ?? '',
+  );
+  for (const command of [...steps, ...preScripts])
+    expect(command).not.toMatch(/--with-deps|install-deps|apt-get install/);
 });

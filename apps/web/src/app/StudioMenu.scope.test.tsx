@@ -12,8 +12,8 @@ import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { setUpdateOwner } from '../lib/notify/slice';
 
 const games = [
-  { id: 'g_00000000-0000-4000-8000-000000000001', title: 'Dusk Helm', ownerId: 'u_kevin' },
-  { id: 'g_00000000-0000-4000-8000-000000000002', title: 'Blobs', ownerId: 'u_kevin' },
+  { id: 'g_00000000-0000-4000-8000-000000000001', title: 'Dusk Helm', ownerId: 'u_kit' },
+  { id: 'g_00000000-0000-4000-8000-000000000002', title: 'Blobs', ownerId: 'u_kit' },
 ];
 const workerState = vi.hoisted(() => ({
   error: false,
@@ -60,7 +60,7 @@ vi.mock('../features/worker-builds/useWorkers', () => ({
       state: workerState.waiting ? 'human-review' : 'in-progress',
     })),
     feeds: [],
-    error: workerState.error,
+    unread: workerState.error,
     loading: false,
   }),
 }));
@@ -115,7 +115,7 @@ vi.mock('../features/game-menu/useTasks', () => ({
     denied: !creatorId,
   }),
 }));
-vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u_kevin' } } }) }));
+vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u_kit' } } }) }));
 vi.mock('../routes/admin/api', () => ({
   useAdminMe: () => ({ data: { capability: 'creator', platformRole: 'none' }, attested: true }),
 }));

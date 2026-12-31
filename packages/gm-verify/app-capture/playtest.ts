@@ -9,7 +9,6 @@ import { serveStatic } from '../src/server';
 import { launch } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
 import { hasFfmpeg } from '../src/capture';
-import { hostControl, labelled } from '../src/qa/host-control';
 import { encodeReviewClip } from '../src/qa/media';
 import { feelSummary, pacingSummary, type FeelSample } from '../src/probe-trace';
 import {
@@ -25,6 +24,7 @@ import {
   type PlaytestRun,
 } from '../src/qa/playtest';
 
+import { tapTarget, waitForGameShown } from './game-shown';
 import { gameFrame, openShell, type ShellOptions } from './open-shell';
 import { inspectPlayArea } from './play-area-dom';
 import { botHand } from './playtest-controls';
@@ -165,19 +165,9 @@ async function playOne(
     const recording = page.video();
     try {
       await page.waitForTimeout(plan.fast ? 500 : 3_000);
-      const game = page.frameLocator('.game-frame iframe');
-      // The shell's loading layer covers the game, and takes taps, until the game reports its first frame.
-      await page
-        .waitForFunction(() => document.querySelector('.game-loading-layer:not(.is-done)') === null, null, {
-          timeout: LOAD_MS,
-        })
-        .catch(() => {
-          throw new Error(`the game was still loading after ${LOAD_MS / 1000} s`);
-        });
-      if (await page.getByRole('button', { name: 'Try again', exact: true }).isVisible())
-        throw new Error('the shell gave up loading the game (its load stalled)');
+      await waitForGameShown(page, LOAD_MS);
       for (const text of mode.taps) {
-        await (hostControl(page, text) ?? labelled(game, text).first()).tap({ timeout: 45_000 });
+        await tapTarget(page, text).tap({ timeout: 45_000 });
         await page.waitForTimeout(plan.fast ? 300 : 1_200);
       }
       await page.waitForTimeout(plan.fast ? 300 : 2_000);

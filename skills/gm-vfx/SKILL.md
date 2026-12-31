@@ -99,9 +99,9 @@ particles under 80. Measure before raising it (gm-performance).
 
 - [references/effekseer.md](references/effekseer.md): play, budget and script authoring of Effekseer effects.
 - [references/effect-craft.md](references/effect-craft.md): timing, readability, screen effects, sources.
-- On demand: `vendor/phaser/particles`, `vendor/phaser/filters-and-postfx`, `vendor/threejs/threejs-postprocessing`,
-  `vendor/threejs/threejs-materials` (additive and transparent materials), `vendor/threejs/threejs-textures`.
+- On demand: `gm-phaser/references/particles.md`, `gm-phaser/references/filters-and-postfx.md`, `gm-three/references/postprocessing.md`,
+  `gm-three/references/materials.md` (additive and transparent materials), `gm-three/references/textures.md`.
 
 ## Other skills and tools
-This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
+This skill's tools, preferred first: [external-resources.md § VFX](../gm-core/references/external-resources.md#vfx).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm look shell`, `gm run`; scripts: `scripts/effects.py`, `scripts/effekseer.sh`, `scripts/efkgen.py`, `scripts/fx-sheet.mjs`.

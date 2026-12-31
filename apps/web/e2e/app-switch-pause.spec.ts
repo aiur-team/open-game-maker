@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeState, gameFrame, setHidden } from './support/visibility';
+import { GAMES_PAGE } from './support/games-page';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
 // Away saves are kept per signed-in player (installAuthRoutes signs in u1).
@@ -92,6 +93,20 @@ test('a pause made before switching apps is still there, with the game untouched
   expect((await sdkState(page))?.paused).toBe(true);
 });
 
+test('the studio glows stay out of the page through the pause menu and until the game is left', async ({ page }) => {
+  await openPlaying(page);
+  await page.getByRole('button', { name: 'Menu' }).click({ force: true });
+  const menu = page.getByRole('dialog', { name: 'Paused' });
+  await expect(menu).toBeVisible();
+  await expect(page.locator('.studio-backdrop')).toBeHidden();
+  await menu.getByRole('button', { name: 'Leave game' }).click({ force: true });
+  await expect(page).toHaveURL(GAMES_PAGE);
+  // Out of play the hiding rule no longer applies; the games list then draws its own backdrop in the studio one's place.
+  await expect(page.locator('.app-chrome')).not.toHaveClass(/is-game-playing/u);
+  await expect(page.locator('.games-backdrop')).toBeVisible();
+  await expect(page.locator('.studio-backdrop')).toHaveCount(1);
+});
+
 test('switching apps mid-game pauses it, and only Resume starts it again', async ({ page }) => {
   await openPlaying(page);
   const frame = gameFrame(page)!;
@@ -114,6 +129,23 @@ test('switching apps mid-game pauses it, and only Resume starts it again', async
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click({ force: true });
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
   expect(await frame.evaluate(() => (window as Window & { __menuResumes: number }).__menuResumes)).toBe(1);
+});
+
+test("switching apps on the game's own title brings that title back, without the pause menu (#3985)", async ({
+  page,
+}) => {
+  await openPlaying(page);
+  await gameFrame(page)!.evaluate(() =>
+    (
+      window as Window & { __pauseFixture: { host: { setInPlay(inPlay: boolean): void } } }
+    ).__pauseFixture.host.setInPlay(false),
+  );
+  await setHidden(page, true);
+  await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
+  const left = (await sdkState(page))!;
+  await setHidden(page, false);
+  await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeHidden();
 });
 
 test('a game requests the host pause menu and resumes from it', async ({ page }) => {
@@ -215,18 +247,10 @@ async function openPlaying(page: Page): Promise<void> {
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0, { timeout: 15_000 }).toBeGreaterThan(10);
   // The shell saw the game's first frame: no stall reload can replace the frame mid-test.
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
-  // The covered studio glows hold still: drifting, they starved background reloads on loaded runners (#3351).
-  expect(await studioGlowsRunning(page)).toBe(0);
-}
-
-async function studioGlowsRunning(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      document
-        .querySelector('.studio-backdrop')
-        ?.getAnimations({ subtree: true })
-        .filter((animation) => animation.playState === 'running').length ?? -1,
-  );
+  // The covered studio glows leave the page: drifting, they starved background reloads on loaded runners (#3351), and
+  // paused they still stayed five screen-sized layers under every game frame (#4312).
+  await expect(page.locator('.studio-backdrop')).toHaveCount(1);
+  await expect(page.locator('.studio-backdrop')).toBeHidden();
 }
 
 async function sdkState(page: Page): Promise<SdkState | undefined> {

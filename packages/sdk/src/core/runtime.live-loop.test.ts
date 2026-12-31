@@ -91,6 +91,41 @@ it('keeps the exact order of steps and drawing', () => {
   expect(order).toEqual(['render', 'step:1', 'render', 'step:2', 'render']);
 });
 
+/* A test in slow motion shows the rules and the figures at one speed: a figure that ran on would hide the wind-up. */
+it('slows and stops the drawing with the rules', () => {
+  const driver = createFrameDriver();
+  const { runtime } = createRuntime();
+  let steps = 0;
+  const drawn: number[] = [];
+  runtime.onStep(() => (steps += 1));
+  runtime.onFrame((dt) => drawn.push(dt));
+  const total = () => drawn.reduce((sum, dt) => sum + dt, 0);
+  runtime.startLiveLoop();
+  driver.run(0);
+  drawn.length = 0;
+
+  let now = 0;
+  const frames = (count: number) => {
+    for (let i = 0; i < count; i += 1) driver.run((now += 1000 / 60));
+  };
+  runtime.clock.setRate(0.25);
+  frames(60);
+  expect(steps).toBe(15);
+  expect(total()).toBeCloseTo(0.25);
+
+  runtime.clock.setRate(0);
+  drawn.length = 0;
+  frames(10);
+  expect(steps).toBe(15);
+  expect(drawn).toEqual(Array(10).fill(0));
+
+  drawn.length = 0;
+  runtime.stepHeld(3);
+  expect(steps).toBe(18);
+  expect(drawn).toEqual([3 / 60]);
+  runtime.dispose();
+});
+
 it('keeps going after one error in a step', () => {
   const driver = createFrameDriver();
   const { runtime, sent } = createRuntime();
@@ -340,4 +375,20 @@ it('does not render or ask again when disposed inside a step or drawing', () => 
   third.runtime.startLiveLoop();
   expect(beforeDriver.requests()).toBe(0);
   expect(beforeDriver.pending.size).toBe(0);
+});
+
+it('runs a quarter of the steps at a quarter of the speed, and draws every frame', () => {
+  const frames = createFrameDriver();
+  const { runtime } = createRuntime();
+  const drawn = vi.fn();
+  runtime.onFrame(drawn);
+  runtime.clock.setRate(0.25);
+  runtime.startLiveLoop();
+  for (let now = 0; now <= 1_000; now += 50) frames.run(now);
+  expect(runtime.clock.tick).toBe(15);
+  runtime.clock.setRate(0);
+  for (let now = 1_050; now <= 2_000; now += 50) frames.run(now);
+  expect(runtime.clock.tick).toBe(15);
+  expect(drawn).toHaveBeenCalledTimes(41);
+  runtime.dispose();
 });

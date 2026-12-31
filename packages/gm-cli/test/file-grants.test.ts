@@ -210,16 +210,24 @@ describe('gm build assets inside gm publish', () => {
   });
 
   it('refuses a second copy at a path that the host did not grant', async () => {
-    const game = writeGame(tempDir('grant-copy-'), '');
+    const lock = gameLock();
+    // The game uses the pack of the copied file, so its inventory knows that file without the library.
+    lock.assets[0]!.derived_from = ['t1:kenney-mini-dungeon/wall@2.0'];
+    const game = writeGame(tempDir('grant-copy-'), '', lock);
     const library = libraryWith();
     await commitInventory(game, library);
     const staged = await stage(game, allGrants, library);
     writeFileSync(join(game, 'game/spare.txt'), button);
-    const lock = gameLock();
     lock.assets.push({ ...lock.assets[0]!, id: 't3:castle/spare', path: 'game/spare.txt' });
-    expect(await build(game, staged, lock)).toBe(
-      'game/spare.txt matches a library asset; reference it instead; no library-copy host grant for a file the library offers for free',
-    );
+    const refusal =
+      'game/spare.txt matches a library asset; reference it instead; no library-copy host grant for a file the library offers for free';
+    expect(await build(game, staged, lock)).toBe(refusal);
+
+    // Staging has the whole library, so it refuses the copy for a game that does not use the pack too.
+    for (const asset of lock.assets) delete asset.derived_from;
+    writeGame(game, '', lock);
+    await commitInventory(game, library);
+    await expect(stage(game, allGrants, library)).rejects.toThrow('vendored file matches a library asset');
   });
 
   it('refuses a copy of a file that the library does not give away', async () => {

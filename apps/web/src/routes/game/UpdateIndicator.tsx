@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { GlassButton } from '../../components/glass';
+import { ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import type { PublishedCapability, PublishedRelease } from '../../features/editor/api';
 import { getOptionalPublished } from '../../features/editor/api';
@@ -22,7 +23,8 @@ export function UpdateIndicator({
   initialResult?: PublishedCapability;
   onError?(error: unknown): void;
   onPublishedRelease?(release: PublishedRelease | undefined): void;
-  onUpdate(): void;
+  /** Left out in a room: it keeps its own build until it ends (#4206), so the page offers no update there (#4303). */
+  onUpdate?(): void;
 }) {
   const etagRef = useRef<string | undefined>(undefined);
   const baselineBuildRef = useRef<string | undefined>(undefined);
@@ -57,7 +59,11 @@ export function UpdateIndicator({
   }, [api, gameId, apply]);
 
   useEffect(() => {
-    const run = () => void poll().catch((error: unknown) => onError?.(error));
+    const run = () =>
+      void poll().catch((error: unknown) => {
+        // The sign-in ended: the game says that itself, and asks for a new one.
+        if (!(error instanceof ApiError && error.status === 401)) onError?.(error);
+      });
     if (!startedRef.current) {
       startedRef.current = true;
       if (initialRef.current) apply(initialRef.current);
@@ -74,7 +80,7 @@ export function UpdateIndicator({
     };
   }, [onError, poll, apply]);
 
-  return updateBuildId !== undefined && updateBuildId !== currentBuildId ? (
+  return onUpdate && updateBuildId !== undefined && updateBuildId !== currentBuildId ? (
     <GlassButton tone="go" className="update-indicator" onClick={onUpdate}>
       Update available
     </GlassButton>

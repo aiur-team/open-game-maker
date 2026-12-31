@@ -223,6 +223,39 @@ describe('GitHub work runner read', () => {
     expect(history()).toEqual(['1 ticket.filed', '1 ticket.queued', '1 ticket.started', '1 ticket.closed']);
   });
 
+  // #3763: a ticket nobody read until the next day said it closed when the app was opened.
+  it('dates a ticket first read after it closed by when GitHub closed it', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    github.edit(ref.issue, (issue) => {
+      issue.state = 'closed';
+      issue.state_reason = 'completed';
+      issue.closed_at = '2026-12-17T14:40:00Z';
+    });
+    await runner.read(ref);
+
+    expect((await runner.timeline!(ref)).map(({ label, at }) => [label, at])).toEqual([
+      ['Closed', '2026-12-17T14:40:00.000Z'],
+      ['Request filed', '2026-12-18T12:00:00.000Z'],
+    ]);
+  });
+
+  it('lists a cancel before the close it caused, though GitHub closed the ticket first', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    await runner.cancel(ref, 'The creator stopped this change.', 'cancel-1');
+    github.edit(ref.issue, (issue) => {
+      issue.closed_at = '2026-12-18T11:59:59Z';
+    });
+    await runner.read(ref);
+
+    expect((await runner.timeline!(ref)).map(({ label }) => label)).toEqual([
+      'Request filed',
+      'Cancellation requested',
+      'Closed',
+    ]);
+  });
+
   it('answers an unchanged issue from its ETag without a timeline read', async () => {
     const { github, runner } = setup();
     const ref = await runner.file({ ...filing, key: 'job-1' });
@@ -253,6 +286,89 @@ describe('GitHub work runner read', () => {
 
     expect(await runner.read(stopped)).toMatchObject({ outcome: 'cancelled', pr: { number: 50, merged: false } });
     expect(await runner.read(broken)).toMatchObject({ outcome: 'failed' });
+  });
+});
+
+// A closed and reopened ticket is a new round of work; an answer from the round before must not pass for the new one.
+describe('which opening of a ticket a read is about', () => {
+  const close = (issue: { state: 'open' | 'closed' }) => {
+    issue.state = 'closed';
+  };
+  const timelineReads = (calls: string[]) => calls.filter((call) => call.endsWith('/timeline')).length;
+
+  it('is another after each reopening, and the same through every other change', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    const generation = async () => (await runner.read(ref)).generation;
+    expect(await generation()).toBe(1);
+    // GitHub names a reopened ticket, so one that waits in the queue costs no second request.
+    expect(timelineReads(github.calls)).toBe(0);
+
+    github.edit(ref.issue, (issue) => {
+      issue.title = 'A better title';
+      issue.labels.push('agent:in-progress');
+      issue.comments.push('A comment');
+    });
+    expect(await generation()).toBe(1);
+    github.edit(ref.issue, close);
+    expect(await generation()).toBe(1);
+
+    github.reopen(ref.issue);
+    github.edit(ref.issue, (issue) => {
+      issue.labels = ['agent:todo', 'agent:queued'];
+    });
+    expect(await generation()).toBe(2);
+    github.edit(ref.issue, close);
+    github.reopen(ref.issue);
+    expect(await generation()).toBe(3);
+  });
+
+  it('is not said when the ticket was reopened between the two reads, and is asked again', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    github.edit(ref.issue, close);
+    const { timeline } = github.issues.get(ref.issue)!;
+    timeline.push({ event: 'reopened' });
+    const late = await runner.read(ref);
+    expect(late.state).toBe('closed');
+    expect(late).not.toHaveProperty('generation');
+    timeline.pop();
+    expect(await runner.read(ref)).toMatchObject({ state: 'closed', generation: 1 });
+  });
+
+  it('is not said, and not asked again, for a timeline too long to read to its end', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    github.edit(ref.issue, close);
+    const full = Array.from({ length: 100 }, () => ({ event: 'labeled' }));
+    const long = createGitHubWorkRunner({
+      issues: github.client,
+      request: async (route, parameters) => {
+        const answer = await github.request(route, parameters);
+        return route.endsWith('/timeline') ? { ...answer, data: full } : answer;
+      },
+    });
+    expect(await long.read(ref)).not.toHaveProperty('generation');
+    const before = timelineReads(github.calls);
+    await long.read(ref);
+    expect(timelineReads(github.calls)).toBe(before);
+  });
+
+  it('still reads a reopened ticket that waits when its timeline does not answer', async () => {
+    const { github, runner } = setup();
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    github.edit(ref.issue, close);
+    github.reopen(ref.issue);
+    const failing = createGitHubWorkRunner({
+      issues: github.client,
+      request: async (route, parameters) => {
+        if (route.endsWith('/timeline')) throw new Error('no answer');
+        return github.request(route, parameters);
+      },
+    });
+    const facts = await failing.read(ref);
+    expect(facts.state).toBe('open');
+    expect(facts).not.toHaveProperty('generation');
   });
 });
 

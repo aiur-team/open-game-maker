@@ -8,22 +8,13 @@ import { inventoryStamp, inventoryStampsCurrent, sameStamp, type InventoryStamp 
 import { inventoryCard } from './inventory-snapshot-card.js';
 import { inventoryPathHash } from './inventory-snapshot-path.js';
 import type { InventoryRecord } from './inventory-snapshot-records.js';
-import { validateCatalogue } from './vendored-inventory.js';
+import { packOf } from './families.js';
+import { inPack, validateCatalogue } from './vendored-inventory.js';
 import { verifiedAssetSources, type Source } from './verified-sources.js';
 
-const tops = [
-  'packs',
-  'sets',
-  'inspiration',
-  'bundles',
-  'derived',
-  'previews',
-  'audio-styles',
-  'tools',
-  'private/previews',
-  'private/catalogue-thumbnails',
-  'private/hash-manifests',
-];
+/** The folders that hold a collection's own files under its id. The first three hold its cards. */
+const collectionTops = ['packs', 'sets', 'inspiration'];
+const tops = [...collectionTops, 'derived'];
 const linePattern = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/u;
 
 type Scan = {
@@ -87,7 +78,7 @@ function manifestPath(path: string, name: string): string {
     throw new Error('invalid library manifest path');
   }
   const parts = path.split('/');
-  if (parts.length === 4 && ['packs', 'sets', 'inspiration'].includes(parts[0]!) && parts[3] === 'hash-manifest.txt') {
+  if (parts.length === 4 && collectionTops.includes(parts[0]!) && parts[3] === 'hash-manifest.txt') {
     return `${parts[0]}/${parts[1]}/${parts[2]}/extracted/${name}`;
   }
   return `@manifest/${encodeURIComponent(path)}/${encodeURIComponent(name)}`;
@@ -105,11 +96,16 @@ async function manifest(scan: Scan, path: string): Promise<void> {
   }
 }
 
+/** Read the file only when the last scan did not see it as it is now. */
+async function fileDigest(scan: Scan, path: string, stamp: InventoryStamp): Promise<string> {
+  const prior = scan.prior.get(path);
+  stamp.sha256 = prior?.sha256 && sameStamp(stamp, prior) ? prior.sha256 : await sha256(join(scan.root, path));
+  return stamp.sha256;
+}
+
 async function file(scan: Scan, path: string, forceManifest = false): Promise<void> {
   const before = await remember(scan, path);
-  const prior = scan.prior.get(path);
-  const digest = prior?.sha256 && sameStamp(before, prior) ? prior.sha256 : await sha256(join(scan.root, path));
-  before.sha256 = digest;
+  const digest = await fileDigest(scan, path, before);
   add(scan, { path, sha256: digest, kind: isPayload(path) && !forceManifest ? 'asset' : 'metadata' });
   if (forceManifest || path.endsWith('/hash-manifest.txt') || path.startsWith('private/hash-manifests/')) {
     await manifest(scan, path);
@@ -144,7 +140,8 @@ async function directory(scan: Scan, path: string, optional = false): Promise<vo
       throw new Error('library changed during inventory scan');
   } catch (error) {
     if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
+    const [top, pack] = path.split('/');
+    throw inPack(error, collectionTops.includes(top!) ? pack : undefined);
   }
 }
 
@@ -165,26 +162,28 @@ async function customManifest(scan: Scan, path: string): Promise<void> {
   else await manifest(scan, path);
 }
 
-async function blocklistFeed(scan: Scan): Promise<void> {
-  try {
-    await remember(scan, 'private/blocklist');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
-  }
-  try {
-    await file(scan, 'private/blocklist/redistribution-none.txt', true);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
+/** The library packs that hold these assets, sorted. A t3 id names the game's own work, which is in no pack. */
+export const packsOf = (ids: Iterable<string>): string[] =>
+  [...new Set([...ids].flatMap((id) => (/^t[12]:/u.test(id) ? (packOf(id) ?? []) : [])))].sort();
+
+export type PackProgress = { pack: string; index: number; total: number };
+
+async function scanPack(scan: Scan, pack: string): Promise<void> {
+  await validateCatalogue(scan.root, new Set([pack]));
+  for (const top of tops) await directory(scan, `${top}/${pack}`, true);
+  if (!collectionTops.some((top) => scan.stamps.has(`${top}/${pack}`)))
+    throw inPack(new Error('library does not hold this pack'), pack);
 }
 
-/** Capture hashes only; no asset bytes or host metadata are serialized. */
+/** Capture hashes only, of `packs` and those of the sources; no asset bytes or host metadata are serialized. */
 export async function scanInventory(
   root: string,
   sourceIds: readonly string[],
+  packs: readonly string[],
   prior: readonly InventoryStamp[] = [],
+  onPack?: (progress: PackProgress) => void,
 ): Promise<{
+  packs: string[];
   records: InventoryRecord[];
   sources: Source[];
   stamps: InventoryStamp[];
@@ -197,18 +196,23 @@ export async function scanInventory(
     prior: new Map(prior.map((stamp) => [stamp.path, stamp])),
   };
   await remember(scan, '');
-  await validateCatalogue(root);
-  await file(scan, 'catalog.json');
-  try {
-    await remember(scan, 'private');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  // A cached result is stale once these change, but they name every pack, so none of them goes into the records.
+  await fileDigest(scan, 'catalog.json', await remember(scan, 'catalog.json'));
+  for (const top of tops) {
+    await remember(scan, top).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
   }
-  for (const top of tops) await directory(scan, top, true);
-  await blocklistFeed(scan);
+  await validateCatalogue(root, new Set());
   const sources = [...(await verifiedAssetSources(root, sourceIds)).values()].sort((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
+  // Recorded ancestors are part of the game too, and only the cards say which packs they are in.
+  const used = [...new Set([...packs, ...packsOf([...sourceIds, ...sources.map(({ id }) => id)])])].sort();
+  for (const [at, pack] of used.entries()) {
+    onPack?.({ pack, index: at + 1, total: used.length });
+    await scanPack(scan, pack);
+  }
   const stamps = [...scan.stamps.values()];
   if (!(await inventoryStampsCurrent(root, stamps))) throw new Error('library changed during inventory scan');
   const records = [...scan.records.values()].sort((a, b) => {
@@ -216,5 +220,5 @@ export async function scanInventory(
     const right = `${b.path}\0${b.kind}\0${b.sha256}\0${b.cardId ?? ''}`;
     return left < right ? -1 : left > right ? 1 : 0;
   });
-  return { records, sources, stamps };
+  return { packs: used, records, sources, stamps };
 }

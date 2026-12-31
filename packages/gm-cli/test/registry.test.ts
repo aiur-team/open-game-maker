@@ -22,7 +22,7 @@ describe('command registry', () => {
     mkdirSync(join(dir, 'zzz'));
     writeFileSync(join(dir, 'zzz', 'ping.js'), ping('zzz ping'));
     expect(await gm(['zzz', 'ping', 'a'], { commandsDir: dir })).toEqual({ code: 0, out: ['pong a'], err: [] });
-    expect((await gm(['help'], { commandsDir: dir })).out.join('\n')).toContain('zzz ping  reply pong');
+    expect((await gm(['help', 'studio'], { commandsDir: dir })).out.join('\n')).toContain('zzz ping  reply pong');
   });
 
   it('refuses to start when two files register the same name, naming both', async () => {

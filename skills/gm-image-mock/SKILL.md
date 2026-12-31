@@ -61,12 +61,12 @@ The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprit
   (creator, 2026-11-20: "mocks do a MUCH better job with creativity, creating beautiful and aspirational directions").
   No lineup, in-engine render or empty field stands in for a mock.
 - **`lane:clone`** (rebuilding or varying a pack's sprites): no imagination. Load `gm-sprite-forge` (timing and pixel
-  standards: `gm-sprite-animation`), attach the originals, match pixel density, outline, shading and camera exactly. A clone "better" than the original is off-style.
+  standards: `gm-sprite`), attach the originals, match pixel density, outline, shading and camera exactly. A clone "better" than the original is off-style.
 
 ## Make one image
 
 1. **Read what is settled.** `gm context <ticket>` (approved work to extend), `gm design current --json` (the
-   creator's latest design), `docs/<slug>/decisions.json`, the feedback ledger `design/feedback.json` (never break or
+   creator's latest design), the [decision inventory](../gm-core/references/decision-inventory.md), the feedback ledger `design/feedback.json` (never break or
    repeat a rejected rule; `gm options check` the set), the concept art and the last approved round. An approved design
    exists? Mock with it attached, never off-design (`gm-design-mock`).
 2. **Write the art brief once per round** (`references/art-brief.md`): the ten axes (shape, silhouette, value, colour
@@ -74,7 +74,7 @@ The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprit
    (`references/moments.md`). Never "beautiful", "epic", "satisfying", "AAA" or a living artist's name.
 3. **Pick the references.** `gm assets search <words> --game <slug> --allowed --use style-reference --pov <camera>` for the scene's
    tiles, buildings, props and characters; look at `gm assets sheet <id...> --out lineup.png` before choosing. Attach
-   3-6 refs that together cover ground, structure, character and palette (the broker sends at most 8).
+   2-4 refs that together cover ground, structure, character and palette (the broker sends at most 4 and refuses more).
 4. **Write the prompt card** (`references/art-brief.md`, "Prompt card"): a fixed baseline block shared by every option
    in the round, then one delta block per option; name each reference by number and role ("Image 1: ground tiles,
    match their pixel density and palette").

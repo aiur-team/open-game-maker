@@ -1,23 +1,27 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type FocusEvent,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
-import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
-import { FocusZone } from '../../../lib/input';
+import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
+import { FindThings } from '../find/FindThings';
+import { useFinds } from '../find/use-finds';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
-import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
+import { PlayPanel } from '../play/PlayPanel';
+import { usePlayMark } from '../play/PlayAnswer';
+import { showsTests } from '../test-values';
+import { showsScenes } from '../scenes/use-waiting-scenes';
+import {
+  EditorShellContext,
+  SEVERAL,
+  type EditorCrumb,
+  type EditorLeaf,
+  type EditorShell,
+  type EditorThing,
+} from './context';
 import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
@@ -28,6 +32,7 @@ import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
 import '../../../components/glass/glass-editor-board.css';
+import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
 
@@ -37,10 +42,6 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   if (entry.kind !== 'group') return { chip: entry };
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
-
-/** Whether a category shows the game's map scenes: on its canvas, or in a Scenes chip beside the running level. */
-const showsScenes = (category?: EditorCategory) =>
-  category?.canvas === 'scene' || (!!category && editorSubcategories(category).some(({ kind }) => kind === 'scenes'));
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
@@ -80,12 +81,6 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
   };
 }
 
-/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
-function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
-  if (target.matches('[data-focus-zone]'))
-    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
-}
-
 /**
  * Editor v2's frame (#3013), from the V2CellarArena, V2DuskArena, V2RestoreBound and V2NavCollapsed boards: the top bar
  * with the category tiles, the tool nav on the left, and the bottom drawer on an upright phone or the right panel
@@ -99,13 +94,15 @@ export function EditorShell({
   const { gameId, manifest, session, sessionStore, bar, arena } = editor;
   const size = useEditorSize();
   const nav = useNavState(gameId, size);
+  usePlayMark(sessionStore, bar.playing);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
   const { group, chip, ...place } = useEditorPlace(categories, scene);
   const { category, settings, thing, openProperties } = place;
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
-  const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
+  const hasSettings = category?.settings || category?.canvas || showsTests(category, arena?.tests);
+  const gear = sceneOpen ? 'scene' : hasSettings ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
@@ -136,6 +133,7 @@ export function EditorShell({
     subcategory: chip,
     scene,
     ...place,
+    folded: nav.collapsed.panel ?? false,
     tool: session.tool,
     setTool,
     snap,
@@ -157,15 +155,22 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const properties = category && thing ? <Properties key={thing.id} category={category} thing={thing} /> : null;
+  const finds = useFinds(shell);
+  const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
+  const properties = finds ? <FindThings /> : picked;
+  const bare = properties !== null && size !== 'desktop';
   const places = categories.some(({ canvas }) => canvas);
-  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins. */
+  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
+     Select stays in reach while it adds one thing after the other. */
   const toolsFolded =
     size === 'portrait' &&
-    (dragging || (nav.collapsed.tools ?? (chip?.kind !== 'assets' || settings !== undefined || thing !== undefined)));
+    (dragging ||
+      (nav.collapsed.tools ??
+        (finds || chip?.kind !== 'assets' || settings !== undefined || (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
-  const shows = settings ? 'settings' : thing && size !== 'desktop' ? 'properties' : chip && panelSlot(chip, controls);
-  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
+  const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
+  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
+     the tools it has their room as well (V2LokiArena). */
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
@@ -182,15 +187,18 @@ export function EditorShell({
           className="ogm-board cat ev"
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
+          data-dragging={dragging || undefined}
           data-shows={shows}
-          data-framed={framed || undefined}
+          data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
+          data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
             <TopBar
               bar={bar}
               collapsed={nav.collapsed.categories ?? false}
+              folded={nav.collapsed.panel ?? false}
               onCollapse={(collapsed) => nav.setCollapsed('categories', collapsed)}
             />
           </FocusZone>
@@ -211,14 +219,22 @@ export function EditorShell({
                 }}
                 group={group?.id}
                 gear={gear}
-                trail={slotTrail ?? defaultTrail(shell, group)}
+                trail={bare && finds ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
                 toolsRef={setToolsHost}
                 chipsRef={setChipsHost}
-                section={size === 'desktop' ? properties : undefined}
+                section={bare ? undefined : properties}
+                bare={bare}
+                finds={finds}
               >
-                {properties && size !== 'desktop' ? properties : <PanelContent slots={slots} category={category} />}
+                {bare ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>
             </FocusZone>
+          ) : null}
+          {bar.playing ? (
+            <PlayPanel
+              collapsed={nav.collapsed.play ?? true}
+              onCollapse={(collapsed) => nav.setCollapsed('play', collapsed)}
+            />
           ) : null}
           <div className="overlay" ref={setOverlay} />
         </div>

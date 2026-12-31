@@ -92,7 +92,8 @@ async function openWithApp(body: string | null, change: Record<string, unknown> 
   runInContext(/<script>([\s\S]*)<\/script>$/u.exec(html)![1]!, context);
   const { path, integrity } = frameRuntimeFile(source);
   expect(parent.postMessage).toHaveBeenCalledWith(
-    { type: 'ogm.frame.runtime', path, proof: 'c'.repeat(32) },
+    // The app counts the arriving bytes against this size: an answer's own length is the compressed one.
+    { type: 'ogm.frame.runtime', path, proof: 'c'.repeat(32), bytes: Buffer.byteLength(source) },
     appOrigin,
   );
   const send = (event: Record<string, unknown>) => {

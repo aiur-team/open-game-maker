@@ -35,6 +35,13 @@ export const users = {
     platformRole: 'maintainer',
     capability: 'creator',
   },
+  // An administrator who owns none of the fixture's games.
+  admin: {
+    kind: 'user',
+    userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e07',
+    platformRole: 'admin',
+    capability: 'creator',
+  },
 } as const satisfies Record<string, Principal>;
 
 export function chatJob(overrides: Partial<ChatJob> = {}): ChatJob {

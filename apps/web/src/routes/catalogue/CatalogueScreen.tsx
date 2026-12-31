@@ -12,6 +12,7 @@ import {
 } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { mayChat } from '../../features/build-chat/game-conversation-flag';
+import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { getGame } from '../../features/editor/api';
 import { openThread, useThreadAccess } from '../../features/executor-thread/thread';
 import { useSession } from '../../lib/api/session';
@@ -59,6 +60,7 @@ function browsePath(params: URLSearchParams): string[] {
   }
   if (kind === 'audio') return ['audio'];
   if (kind === 'animation') return ['animation'];
+  if (kind === 'effect') return ['vfx'];
   if (kind === 'tool') return ['tools'];
   if (style) return ['visual', legacyLooks[style] ?? style];
   return kind ? ['visual'] : [];
@@ -142,9 +144,10 @@ export function CatalogueScreen() {
 
   return (
     <section className="catalogue-screen" ref={scrollRef}>
+      <GlowBackdrop presentation="canvas" />
       <GlassPinnedNav className="catalogue-header">
         <GlassOrb aria-label="Back" className="catalogue-back" onClick={back}>
-          <CatalogueIcon name="back" size={20} />
+          <CatalogueIcon name="back" size={20} asDrawn />
         </GlassOrb>
         <h1>Catalogue</h1>
         <CatalogueSearch value={search} onChange={setSearch} />
@@ -160,7 +163,8 @@ export function CatalogueScreen() {
           initialPacks={initialPacks}
           assetTypes={params.has('sub') && params.get('sub') !== 'all' ? [params.get('sub')!] : params.getAll('ftype')}
           initialTag={params.get('ftag') ?? undefined}
-          kinds={kind && legacyKinds.has(kind) ? [kind] : undefined}
+          // VFX holds effects of every kind of card.
+          kinds={kind && kind !== 'effect' && legacyKinds.has(kind) ? [kind] : undefined}
           // What New Game's chat waits for stays out of the creator's own chat.
           reviewDraftKey={!context && from?.startsWith('/new') ? newGameAssetDraftKey : undefined}
           onPathChange={changePath}

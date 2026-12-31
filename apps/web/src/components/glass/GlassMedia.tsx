@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, React
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-review.css';
+import './glass-option-picture.css';
 import './look-tile.css';
 
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
@@ -12,7 +13,10 @@ type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pres
   icon: ReactNode;
   selected?: boolean;
   accent: Accent;
-  material?: 'catalogue' | 'device';
+  /** `picture`: the icon is a 4:3 picture that fills the tile's top, over a large label and its detail. */
+  material?: 'catalogue' | 'device' | 'picture';
+  /** A short line under the label. */
+  detail?: string;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
 };
@@ -24,6 +28,7 @@ export function GlassOption({
   accent,
   material,
   badge,
+  detail,
   className,
   type = 'button',
   onClick,
@@ -42,6 +47,7 @@ export function GlassOption({
       </span>
       {badge}
       <span className="ogm-option-label">{label}</span>
+      {detail ? <span className="ogm-option-detail">{detail}</span> : null}
     </button>
   );
 }
@@ -155,6 +161,8 @@ export function GlassChoice({
 
 type PictureChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label' | 'aria-pressed'> & {
   label: string;
+  /** Drawn on the picture. */
+  letter?: string;
   /** The option's picture or looping clip, drawn above the label. */
   media?: ReactNode;
   /** A short line under the label, such as the builder's pick. */
@@ -166,6 +174,7 @@ type PictureChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'childre
 };
 
 export function GlassPictureChoice({
+  letter,
   label,
   media,
   detail,
@@ -182,9 +191,10 @@ export function GlassPictureChoice({
       {media && (
         <span className="ogm-choice-media" aria-hidden="true">
           {media}
+          {letter && <span className="ogm-choice-letter">{letter}</span>}
         </span>
       )}
-      <span className="ogm-choice-label">{label}</span>
+      {(!media || label !== letter) && <span className="ogm-choice-label">{label}</span>}
       {detail && <span className="ogm-choice-detail">{detail}</span>}
     </>
   );

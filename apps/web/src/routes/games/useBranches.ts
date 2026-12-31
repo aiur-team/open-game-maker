@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { api, ApiError } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/client';
+import { untilAnswered } from '../admin/last-answer';
 import type { Branch } from './types';
+import { readList } from '../../lib/api/read-list';
 
 type BranchesResponse = Branch[] | { branches: Branch[] };
 
@@ -16,13 +18,14 @@ export function useBranches(gameId: string | null) {
     queryFn: async () => {
       if (gameId === null) return [];
       try {
-        const response = await api<BranchesResponse>(`/games/${encodeURIComponent(gameId)}/branches`);
+        const response = await readList<BranchesResponse>(`/games/${encodeURIComponent(gameId)}/branches`);
         return Array.isArray(response) ? response : response.branches;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return [mainBranch(gameId)];
         throw error;
       }
     },
+    refetchInterval: untilAnswered,
   });
 }
 

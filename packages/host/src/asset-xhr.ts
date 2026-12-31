@@ -1,4 +1,5 @@
 /** Experimental async, read-only XHR adapter over a frame's authenticated fetch. */
+import type { ProgressCallbacks } from './asset-fetch.js';
 const MAX_RESPONSE_BYTES = 128 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 768 * 1024 * 1024;
 const MAX_QUEUE = 256;
@@ -64,7 +65,7 @@ export function installAssetXhr(
   rootUrl: string,
   assetFetch: typeof fetch,
   limits: { maxResponseBytes?: number; maxTotalBytes?: number } = {},
-  progressCallbacks?: WeakMap<AbortSignal, () => void>,
+  progressCallbacks?: ProgressCallbacks,
 ): { dispose(): void } {
   const root = new URL(rootUrl);
   if (
@@ -246,7 +247,8 @@ export function installAssetXhr(
         throw new DOMException('Response is not a document', 'InvalidStateError');
       return this.xml;
     }
-    private fire(type: string, bytes = 0, total = 0) {
+    private fire(type: string, bytes = 0, size = 0) {
+      const total = size >= bytes ? size : 0;
       const event =
         type === 'readystatechange'
           ? new NativeEvent(type)
@@ -342,7 +344,10 @@ export function installAssetXhr(
           const admission = acquire(controller.signal);
           release = typeof admission === 'function' ? admission : await admission;
           if (!this.active || sequence !== this.sequence) return;
-          progressCallbacks?.set(controller.signal, noteProgress);
+          progressCallbacks?.set(controller.signal, (received, size) => {
+            noteProgress();
+            if (received && this.active && sequence === this.sequence) this.fire('progress', Number(received), size);
+          });
           const response = await runFetch(this.url, {
             method: this.method,
             headers: this.outgoing,
@@ -364,12 +369,7 @@ export function installAssetXhr(
           }
           this.state(this.LOADING);
           if (!this.active || sequence !== this.sequence) return;
-          const declared = Number(this.headers.get('content-length'));
-          this.fire(
-            'progress',
-            buffer.byteLength,
-            Number.isFinite(declared) && declared >= buffer.byteLength ? declared : 0,
-          );
+          this.fire('progress', buffer.byteLength, buffer.byteLength);
           if (!this.active || sequence !== this.sequence) return;
           if (this.kind === 'arraybuffer') this.result = buffer;
           else if (this.kind === 'blob') this.result = new NativeBlob([buffer], { type: mime.split(';', 1)[0] });

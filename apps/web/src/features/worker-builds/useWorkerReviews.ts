@@ -1,9 +1,10 @@
 import { useQueries } from '@tanstack/react-query';
-import { api } from '../../lib/api/client';
+import { unread } from '../../routes/admin/last-answer';
 import type { Preview } from '../../routes/review/PreviewReviews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { CreatorCommand, TaskItem } from '@ogm/contracts/browser';
 import { useTaskReviewHistory } from './useTaskReviewHistory';
+import { readList } from '../../lib/api/read-list';
 
 export type WorkerReview = (
   | { kind: 'round'; gameId: string; gameTitle?: string; round: Round }
@@ -29,14 +30,14 @@ export function useWorkerReviews(games: readonly Game[], creatorId?: string, tas
         queryKey: ['game-review-rounds', game.id, creatorId],
         enabled: Boolean(creatorId),
         queryFn: () =>
-          api<{ rounds: Round[] }>(`/games/${encodeURIComponent(game.id)}/review-rounds?includeGameplay=1`),
+          readList<{ rounds: Round[] }>(`/games/${encodeURIComponent(game.id)}/review-rounds?includeGameplay=1`),
         refetchInterval: 30_000,
         retry: false,
       },
       {
         queryKey: ['game-previews', game.id, creatorId],
         enabled: Boolean(creatorId),
-        queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(game.id)}/previews`),
+        queryFn: () => readList<{ previews: Preview[] }>(`/games/${encodeURIComponent(game.id)}/previews`),
         refetchInterval: 30_000,
         retry: false,
       },
@@ -87,7 +88,7 @@ export function useWorkerReviews(games: readonly Game[], creatorId?: string, tas
   );
   return {
     reviews: [...history.reviews, ...reviews],
-    error: queries.some((query) => query.isError) || history.error,
+    error: queries.some(unread) || history.error,
     loading: loading || history.loading,
   };
 }

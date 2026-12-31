@@ -1,6 +1,6 @@
 ---
 name: gm-design-loop
-description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three-step wrapper: mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
+description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three steps are mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
 ---
 
 # gm-design-loop
@@ -25,8 +25,9 @@ verdict does live in `gm-design-review`, which every game ticket and every step 
 
 Each step uses the best tool for its job (Kevin, 2026-12-02: "mocking should always use the codex image generation
 tool, prototyping should always use claude + claude design"), except that a game screen's mock is a code artboard
-(#2060, above). No step is skipped: a prototype needs the creator's
-approved mock, an implementation needs the approved prototype. Every `lane:creative` ticket (towns, settings, UI
+(#2060, above). Only the mock may be skipped, and only when an approved
+design already covers the screen (`gm-design-mock`, step 1). Otherwise a prototype needs the creator's approved mock;
+an implementation always needs the approved prototype. Every `lane:creative` ticket (towns, settings, UI
 screens, HUD, menus, title, loading and end screens, logos, thumbnails) starts at `phase:mock`. Lessons and evidence:
 `references/lessons.md`. How the five ladder stages sit inside these steps:
 `../gm-new-game/references/prototype-ladder.md` ("Steps and activities"). Every skill, with when to load it, is in
@@ -93,7 +94,7 @@ Kevin 2026-12-05: "prototype is still often far uglier than mocks" (Blobs versus
 - A game screen (HUD, menu, select, results) is built from its code source: `source` in `games/<slug>/review/decisions.json`
   or the `Design:` line's `games/<slug>/design/<screen>/`. Copy it component by component (`data-part` boxes, borders, radii,
   glows, colours, type); sizes and positions come from the artboard, never from the game's own layout maths.
-- No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass (`role:design`).
+- No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass.
 - Every round's first media is one sheet at 390x844: approved mock (if any) | design render | live WebKit capture of the
   published build, scored live vs design by `gm design parity --game <slug> --screen <id> --build <id>`. Fix every visible
   difference before the round; a round without the sheet is incomplete. Every board port also passes the full-screen

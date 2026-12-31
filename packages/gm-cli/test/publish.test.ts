@@ -24,7 +24,7 @@ import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
 import { git, operatorGame, restrictedAsset, writeGame, writePublishRightsFixtures } from './publish-game-fixture.js';
-import type { ListedGame } from './publish-game-fixture.js';
+import { leftForPlayCheck, listingPlayCheck, type ListedGame } from './publish-game-fixture.js';
 
 const TOKEN = 'internal-token-for-publish-tests';
 
@@ -894,11 +894,10 @@ describe('gm publish', () => {
     uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_cache","buildId":"build_cache"}' };
 
     const first = await publish(['blobs', '--sha', staleSha, '--api', api], { home });
-    const second = await publish(['blobs', '--sha', staleSha, '--api', api], { home });
+    const second = await publish(['blobs', '--sha', staleSha, '--api', api], { home, env: listingPlayCheck(home) });
 
-    expect(first.code).toBe(0);
-    expect(second.code).toBe(0);
-    expect(first.cache).toBe('');
+    expect([first.code, second.code]).toEqual([0, 0]);
+    expect([first.cache, leftForPlayCheck(home)]).toEqual(['', '']);
     expect(second.cache.split('\n').filter(Boolean)).toEqual(['entry']);
     expect(existsSync(join(home, '.cache', 'ogm', 'publish-assets', 'blobs', 'link'))).toBe(false);
   });

@@ -2,6 +2,7 @@ import { expect, test, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { artifactShot } from './support/artifact-shot';
+import { GAMES_PAGE } from './support/games-page';
 
 const admin = {
   user: { id: 'u1', email: 'kim@example.com' },
@@ -51,9 +52,9 @@ test('an admin views the app as a Player and back from Account', async ({ page }
   await expect(viewAs.getByRole('button', { name: 'Player' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
   await page.goto('/new');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
 
   await page.goto('/settings/account');
   await page.getByRole('group', { name: 'View as' }).getByRole('button', { name: 'Admin' }).click();

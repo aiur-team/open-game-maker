@@ -26,6 +26,7 @@ export function observedInput(
 ): boolean {
   if (typeof event.data !== 'object' || event.data === null) return false;
   if (event.data.type === 'ogm.frame.touch.v1') overlay.noteTouchInput();
+  else if (event.data.type === 'ogm.frame.other.v1' && event.data.mouse === true) overlay.noteMouseInput();
   else if (event.data.type === 'ogm.frame.other.v1') overlay.noteKeyboardInput();
   else if (event.data.type === 'ogm.frame.escape.v1') onRawKey?.('Escape', event.data.down === true);
   else return false;

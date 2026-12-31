@@ -11,10 +11,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 import { gm, tempDir } from './helpers.js';
+import { privateCoreCheckout } from '../../game-repo-template/test/private-core.js';
 import { git } from './publish-game-fixture.js';
 
-const CORE = join(import.meta.dirname, '../../..');
-const TEMPLATE = join(CORE, 'packages/game-repo-template/templates/standalone/package.json');
+const TEMPLATE = join(import.meta.dirname, '../../game-repo-template/templates/standalone/package.json');
 
 type Layout = 'root' | 'overlay';
 let pin: CorePinBundle;
@@ -133,14 +133,8 @@ const attacks: [string, (game: ReturnType<typeof renderedGame>) => void, RegExp]
 
 describe('a genuinely rendered standalone game', () => {
   beforeAll(async () => {
-    // Packing rebuilds core, so it gets its own checkout of this commit. Other tests are running from this one.
-    const coreRoot = join(tempDir('rendered-core-'), 'core');
-    mkdirSync(coreRoot);
-    git(coreRoot, 'init', '-q');
-    git(coreRoot, 'fetch', '-q', '--depth=1', `file://${CORE}`, 'HEAD');
-    git(coreRoot, 'checkout', '-q', '--detach', 'FETCH_HEAD');
-    const env = { ...process.env, CI: 'true' };
-    execFileSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], { cwd: coreRoot, env, stdio: 'pipe' });
+    // Packing rebuilds core, so it gets its own checkout of this commit.
+    const coreRoot = privateCoreCheckout(tempDir('rendered-core-'));
     pin = await assembleCorePin({ coreRoot, manifest: JSON.parse(readFileSync(TEMPLATE, 'utf8')) });
   }, 900_000);
   afterAll(() => vi.unstubAllGlobals());

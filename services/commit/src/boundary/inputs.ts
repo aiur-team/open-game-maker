@@ -9,7 +9,6 @@ import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository, Visibility } from '../types.js';
 import { baseInput, fileStatus } from './base-input.js';
 import { binaryFile, type BlobFactCache, decodeBase64, fetchBlob } from './blob-input.js';
-import { changedCoreFiles } from './core-pin.js';
 import { BoundaryInputError } from './input-error.js';
 import { gameRelative } from './game-relative.js';
 import { inventoryPath, selectedInventory } from './inventory-input.js';
@@ -23,6 +22,7 @@ import {
   type TreeEntry,
 } from './overlay.js';
 import type { BoundaryActor, BoundaryFile, BoundaryInput } from './types.js';
+import { changedPinFiles } from './vendored-pins.js';
 
 export { BlobFactCache } from './blob-input.js';
 export { BoundaryInputError } from './input-error.js';
@@ -142,6 +142,8 @@ export async function buildDiffInput(options: {
   repository: Repository;
   prNumber: number;
   pull?: PullSnapshot;
+  /** The parent of a commit that has no pull request yet. With `pull` and `changed`, no pull request is read. */
+  parentSha?: string;
   actor?: BoundaryActor;
   blocklist: ReadonlySet<string> | null;
   profileNames: string[];
@@ -151,7 +153,7 @@ export async function buildDiffInput(options: {
   fileGrants?: HostFileGrant[] | undefined;
 }): Promise<{ headSha: string; input: BoundaryInput }> {
   let pull = options.pull;
-  let baseSha: string | undefined;
+  let baseSha = options.parentSha;
   if (pull === undefined) {
     const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
       ...options.repository,
@@ -169,7 +171,7 @@ export async function buildDiffInput(options: {
   const tree =
     options.gamePath === '' ? await readCommitTree(options.request, options.repository, pull.headSha) : undefined;
   const ogmDir = tree && detectOverlay(tree, options.gamePath);
-  if (tree) {
+  if (tree && options.parentSha === undefined) {
     const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
       ...options.repository,
       repo: options.repository.name,
@@ -200,7 +202,7 @@ export async function buildDiffInput(options: {
       baseSha = response.data.base?.sha;
     }
     if (baseSha === undefined) throw new BoundaryInputError('pull request base is missing');
-    const fork = await mergeBase(options.request, options.repository, baseSha, pull.headSha);
+    const fork = options.parentSha ?? (await mergeBase(options.request, options.repository, baseSha, pull.headSha));
     const baseTree = tree && (await readCommitTree(options.request, options.repository, fork));
     baseLockfile = await readLockfile(options.request, options.repository, fork, options.gamePath, baseTree);
   }
@@ -224,7 +226,7 @@ export async function buildDiffInput(options: {
       ...(inventoryText === undefined ? {} : { inventoryText }),
       ...(baseLockfile === undefined ? {} : { baseLockfile }),
       ...pinnedSnapshot,
-      ...(await changedCoreFiles({ ...options, ogmDir, tree, changed })),
+      ...(await changedPinFiles({ ...options, ogmDir, tree, changed, headSha: pull.headSha })),
       profileNames: options.profileNames,
       visibility: options.repository.visibility,
       mode: 'diff',

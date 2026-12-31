@@ -1,4 +1,4 @@
-import type { ActionFrame, ActionValue } from '@ogm/contracts/input';
+import type { ActionFrame } from '@ogm/contracts/input';
 
 import type { MiniCanvas } from '../mini/index.js';
 import { createCanvasRenderer } from './canvas.js';
@@ -13,6 +13,23 @@ import {
   type MenuBindings,
 } from './host-frames.js';
 import { nearest, step, type MenuDirection } from './navigate.js';
+import {
+  directionOf,
+  holdsPress,
+  LEGACY_PAD_BUTTONS,
+  menuPadEdge,
+  menuPadHeld,
+  menuPadReleased,
+  releaseMenuPad,
+  PAD_BUTTONS,
+  PAD_DIRECTIONS,
+  pressed,
+  unmappedMenuPress,
+  type Edge,
+  type HeldPad,
+  type MenuPress,
+  type PhysicalPress,
+} from './pad.js';
 import type { MenuRenderer } from './renderer.js';
 
 export type { MenuDirection } from './navigate.js';
@@ -60,43 +77,9 @@ export interface Menu<Item = HTMLElement> {
   dispose(): void;
 }
 
-const STICK_THRESHOLD = 0.5;
 // The host's default pad layout gives declared buttons a, x, b, ... in order; the overlay draws them in that order too.
 const CONFIRM_BUTTON = 0;
 const BACK_BUTTON = 2;
-const PAD_DIRECTIONS = { up: 12, down: 13, left: 14, right: 15 } as const;
-const PAD_BUTTONS = {
-  south: 0,
-  east: 1,
-  west: 2,
-  north: 3,
-  l1: 4,
-  r1: 5,
-  l2: 6,
-  r2: 7,
-  select: 8,
-  start: 9,
-  l3: 10,
-  r3: 11,
-  ...PAD_DIRECTIONS,
-  menu: 16,
-} as const;
-// Older host frames name the same physical buttons by their Xbox labels.
-const LEGACY_PAD_BUTTONS = new Map([
-  ['a', 'south'],
-  ['b', 'east'],
-  ['x', 'west'],
-  ['y', 'north'],
-  ['lb', 'l1'],
-  ['rb', 'r1'],
-  ['lt', 'l2'],
-  ['rt', 'r2'],
-]);
-
-type Edge = { confirm: boolean; back: boolean; direction: MenuDirection | null };
-type MenuPress = 'confirm' | 'back' | MenuDirection;
-type PhysicalPress = true | MenuDirection;
-
 type ScreenOptions = MenuScreenOptions & Pick<MenuOptions, 'getGamepads'>;
 
 interface MenuLayer {
@@ -214,13 +197,6 @@ function arrowOf(frame: ActionFrame, { left, right }: MenuBindings, held?: MenuD
   return l && r ? (held === 'left' || held === 'right' ? held : null) : l ? 'left' : r ? 'right' : null;
 }
 
-function directionOf(x: number, y: number): MenuDirection | null {
-  if (Math.max(Math.abs(x), Math.abs(y)) < STICK_THRESHOLD) return null;
-  // Host sticks and pads report y growing downward.
-  if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left';
-  return y > 0 ? 'down' : 'up';
-}
-
 const stack: MenuLayer[] = [];
 
 function reportBackScreen(): void {
@@ -229,21 +205,7 @@ function reportBackScreen(): void {
 }
 const edges = new Map<string, Edge>();
 let cleanup: (() => void) | undefined;
-const heldDomPads = new Map<
-  number,
-  { pressedAt: number; presses: Map<string, { press: PhysicalPress; releasedAt?: number }> }
->();
-
-function unmappedMenuPress(binding: string, press: PhysicalPress): MenuPress | undefined {
-  if (binding === 'south') return 'confirm';
-  if (binding === 'east') return 'back';
-  if (press !== true && (binding === 'dpad' || binding === 'leftStick')) return press;
-  return undefined;
-}
-
-function holdsPress(edge: Edge, press: MenuPress): boolean {
-  return press === 'confirm' || press === 'back' ? edge[press] : edge.direction === press;
-}
+const heldDomPads = new Map<number, HeldPad>();
 
 /**
  * Record one sampled state from a controller and act on what changed since its last sample. Held state is recorded
@@ -267,41 +229,57 @@ function apply(key: string, next: Edge, act: boolean, ignore?: (press: MenuPress
   return press;
 }
 
-function pressed(value: ActionValue | undefined): boolean {
-  return value === true || (typeof value === 'number' && value > STICK_THRESHOLD);
-}
-
-function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindings?: MenuBindings): void {
-  if (frame.source !== 'touch' && frame.source !== 'gamepad') return;
-  const browserGamepad = frame.source === 'gamepad' && cleanup && document.hasFocus();
-  // A focused frame reads its pads directly; the host's copy of the same press would land twice.
-  if (browserGamepad && (stack.at(-1)?.dom || (!hasMenuControlInputs() && browserPadConnected))) {
-    act = false;
-  }
+/** What the frame's named actions press on a menu, by the set of the current layout. */
+function readActions(
+  frame: ActionFrame,
+  kinds: ActionKinds,
+  bindings: MenuBindings | undefined,
+  heldDirection: MenuDirection | null | undefined,
+) {
   const buttons = Object.keys(kinds).filter((action) => kinds[action] === 'button');
   const stick = bindings ? bindings.stick : Object.keys(kinds).find((action) => kinds[action] === 'stick');
   const confirm = bindings ? bindings.confirm : buttons[CONFIRM_BUTTON];
   const back = bindings ? bindings.back : buttons[BACK_BUTTON];
   const vector = stick ? frame.actions[stick] : undefined;
-  const key = `${frame.source}:${frame.playerIndex}`;
-  const edge = {
+  const edge: Edge = {
     confirm: pressed(frame.actions[confirm ?? '']),
     back: pressed(frame.actions[back ?? '']),
     direction:
-      (frame.source === 'touch' && bindings && arrowOf(frame, bindings, edges.get(key)?.direction)) ||
+      (frame.source === 'touch' && bindings && arrowOf(frame, bindings, heldDirection)) ||
       (typeof vector === 'object' ? directionOf(vector.x, vector.y) : null),
   };
+  return { stick, confirm, back, edge };
+}
+
+function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindings?: MenuBindings): void {
+  if (frame.source !== 'touch' && frame.source !== 'gamepad') return;
+  const browserGamepad = frame.source === 'gamepad' && cleanup && document.hasFocus();
+  // A focused frame that sees a pad reads it directly; the host's copy of the same press would land twice.
+  if (browserGamepad && browserPadConnected && (stack.at(-1)?.dom || !hasMenuControlInputs())) act = false;
+  const key = `${frame.source}:${frame.playerIndex}`;
+  const { stick, confirm, back, edge } = readActions(frame, kinds, bindings, edges.get(key)?.direction);
   const gamepad = frame.browserGamepad;
   const deviceIndex = frame.source === 'gamepad' ? (gamepad?.deviceIndex ?? [...heldDomPads.keys()].at(-1)) : undefined;
   const held = deviceIndex === undefined ? undefined : heldDomPads.get(deviceIndex);
+  const pad = frame.source === 'gamepad' ? frame.menuPad : undefined;
+  const padKey = `${key}:menu`;
+  // A DOM menu takes the pad itself, as when it reads one; a canvas menu does where the layout names no action.
+  const byPad = !!pad && (!!stack.at(-1)?.dom || (!!bindings && !Object.keys(bindings).length));
+  /* Both are recorded each time, so that a button held while the menu or the layout changes is no new press. */
+  const applyBoth = (act: boolean, ignore?: (press: MenuPress) => boolean) => {
+    apply(key, edge, act && !byPad, ignore);
+    // An older host never sends its own reading of the pad.
+    if (pad || edges.has(padKey))
+      apply(padKey, menuPadEdge(pad), act && byPad, (press) => !!pad && !!held && menuPadHeld(pad, held, press));
+  };
   if (!held || deviceIndex === undefined) {
-    apply(key, edge, act);
+    applyBoth(act);
     return;
   }
 
   const sampledAt = gamepad?.sampledAt;
   if (sampledAt !== undefined && sampledAt < held.pressedAt) {
-    apply(key, edge, false);
+    applyBoth(false);
     return;
   }
 
@@ -317,6 +295,7 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
     bindingForAction(action) === binding || (binding === 'dpad' && isCompositeStick(action));
   if (!frame.cancelPending) {
     const previous = edges.get(key);
+    const previousPad = edges.get(padKey);
     const actions = Object.entries(frame.actions);
     for (const [binding, { press, releasedAt }] of held.presses) {
       // A matching host sample can arrive after the raw reader saw the release.
@@ -327,22 +306,20 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
           if (back && usesBinding(back, binding)) previous.back = false;
           if (stick && usesBinding(stick, binding)) previous.direction = null;
         }
+        if (previousPad && pad) releaseMenuPad(previousPad, pad, binding);
         continue;
       }
       if (sampledAt === undefined && browserGamepad) continue;
       if (gamepad) {
         const matches = actions.filter(([action]) => usesBinding(action, binding));
         // A frame from another layout can omit this binding while it is still held.
-        if (
-          matches.length &&
-          !matches.some(([action, value]) => {
-            if (typeof value !== 'object') return pressed(value);
-            const direction = directionOf(value.x, value.y);
-            // An active composite sample can still hide another held direction.
-            return isCompositeStick(action) ? direction !== null : direction === press;
-          })
-        )
-          held.presses.delete(binding);
+        const active = matches.some(([action, value]) => {
+          if (typeof value !== 'object') return pressed(value);
+          const direction = directionOf(value.x, value.y);
+          // An active composite sample can still hide another held direction.
+          return isCompositeStick(action) ? direction !== null : direction === press;
+        });
+        if (matches.length ? !active : previousPad && menuPadReleased(pad, binding)) held.presses.delete(binding);
       } else {
         const fallback = unmappedMenuPress(binding, press);
         if (fallback && !holdsPress(edge, fallback)) held.presses.delete(binding);
@@ -351,7 +328,7 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
     if (!held.presses.size) heldDomPads.delete(deviceIndex);
   }
 
-  apply(key, edge, act, (press) => {
+  applyBoth(act, (press) => {
     if (!gamepad)
       return [...held.presses].some(([binding, state]) => unmappedMenuPress(binding, state.press) === press);
     const action = press === 'confirm' ? confirm : press === 'back' ? back : stick;
@@ -370,6 +347,8 @@ let padsFocused = false;
 let browserPadConnected = false;
 const readBrowserGamepads = (): readonly (Gamepad | null)[] => navigator.getGamepads?.() ?? [];
 let getGamepads = readBrowserGamepads;
+const hostPadHeld = () =>
+  [...edges].some(([key, edge]) => key.startsWith('gamepad:') && (edge.confirm || edge.back || edge.direction));
 
 function pollPads(act: boolean): void {
   let index = stack.length - 1;
@@ -381,8 +360,8 @@ function pollPads(act: boolean): void {
   if (!padsFocused) act = false;
   padsFocused = focused;
   const pads = focused ? getGamepads() : [];
-  // A Canvas layer may have already received the host copy before the pad became directly readable.
-  if (!browserPadConnected && !stack.at(-1)?.dom) act = false;
+  // The menu may have already received the host copy before the pad became directly readable.
+  if (!browserPadConnected && (!stack.at(-1)?.dom || hostPadHeld())) act = false;
   browserPadConnected = pads.some((pad) => pad?.connected);
   const sampledAt = performance.timeOrigin + performance.now();
   if (focused) {

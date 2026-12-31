@@ -1,10 +1,26 @@
 """Measure the WAV originals and pair the matching OGG files for UI sound cards."""
 from pathlib import Path
+import json
 import re
 import wave
 import math
 
-from smallscaleint import NOW, source
+from smallscaleint import NOW, card_path, source
+
+
+def keep_clip(pack_dir: Path, card: dict) -> dict:
+    """Keep the clip music_clips.py cut for the same sound: without it the catalogue has nothing to play."""
+    path = card_path(pack_dir, card)
+    if not path.is_file():
+        return card
+    old = json.loads(path.read_text())
+    clip = old.get('previews', {}).get('clip')
+    if clip and old.get('source', {}).get('content_hash') == card['source']['content_hash']:
+        card['previews']['clip'] = clip
+        made_by = old.get('provenance', {}).get('previews.clip')
+        if made_by:
+            card['provenance']['previews.clip'] = made_by
+    return card
 
 
 def build_cards(root: Path, collection: dict) -> list[dict]:
@@ -43,4 +59,4 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
                                            'input': 'WAV header and matching OGG filename'},
                                      'describe': {'by': 'filename', 'tool': 'caseportman-sfx@0.1', 'at': NOW,
                                                   'input': 'pack and filename'}}})
-    return cards
+    return [keep_clip(root.parents[1], card) for card in cards]

@@ -19,9 +19,9 @@ type Turn = Thread['turns'][number];
 type DictationTarget = Parameters<typeof AiurComposer>[0]['dictationTarget'];
 
 /**
- * Kevin, 2026-12-20: one image area and a chat. Each message makes or edits the image on screen, the agent answers
- * with a working animation and then a thumbnail, and tapping an older thumbnail shows that version. The Logo and
- * Background tabs both use this.
+ * The NgLogo board as approved on 2026-12-23: one image area, every image made so far side by side above one message
+ * box, and no message bubbles. Each message makes or edits the image on screen; tapping an older one shows it again.
+ * The Logo and Background tabs both use this.
  */
 export function ImageChat({
   kind,
@@ -66,13 +66,9 @@ export function ImageChat({
   useEffect(() => {
     if (history.current) history.current.scrollTop = history.current.scrollHeight;
   }, [version]);
-  // Every image is numbered in order down the chat.
-  let shown = 0;
-  const numbered = turns.map((turn) => {
-    const first = shown + 1;
-    shown += turn.batch?.options.length ?? 0;
-    return { turn, first };
-  });
+  // Every image so far, in order. The board has no message bubbles: only these, and what is still being made.
+  const made = turns.flatMap(({ batch }) => batch?.options.map((option) => ({ ...option, batch: batch.id })) ?? []);
+  const open = turns.filter(({ batch }) => !batch?.options.length);
 
   return (
     <div className="new-logo-layout" hidden={hidden} data-part={`${kind}-chat`}>
@@ -80,8 +76,24 @@ export function ImageChat({
       <div className="new-logo-controls">
         <div className="new-logo-history lg-history" role="log" aria-label={`${noun[kind]} chat`} ref={history}>
           <div className="new-logo-thread thread lg-thread">
-            {numbered.map(({ turn, first }) => (
-              <ImageTurn key={turn.id} kind={kind} turn={turn} model={model} first={first} />
+            {made.length > 0 && (
+              <div className="new-logo-response lg-a" data-part={`${kind}-options`}>
+                <div className={`new-logo-options ${kind === 'logo' ? 'lg-gen' : 'lg-bgs'}`}>
+                  {made.map(({ index, url, batch }, position) => (
+                    <GlassLogoOption
+                      key={`${batch}:${index}`}
+                      kind={kind}
+                      logo={url}
+                      label={`${noun[kind]} ${position + 1}`}
+                      selected={model.selected?.index === index && model.selected.requestId === batch}
+                      onSelect={() => model.select(batch, index)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {open.map((turn) => (
+              <OpenTurn key={turn.id} kind={kind} turn={turn} model={model} />
             ))}
           </div>
         </div>
@@ -110,20 +122,15 @@ export function ImageChat({
 
 const noun = { logo: 'Logo', background: 'Background' } as const;
 
-function ImageTurn({
-  kind,
-  turn,
-  model,
-  first,
-}: {
-  kind: 'logo' | 'background';
-  turn: Turn;
-  model: Thread;
-  first: number;
-}) {
-  const batch = turn.batch;
-  const options = batch?.options ?? [];
-  const working = (turn.status === 'sending' || turn.status === 'pending') && options.length === 0;
+/** A message without an image yet: the working line, or why it failed with what was asked and Retry. */
+function OpenTurn({ kind, turn, model }: { kind: 'logo' | 'background'; turn: Turn; model: Thread }) {
+  if (turn.status === 'sending' || turn.status === 'pending')
+    return (
+      <GlassChatMessage tone="agent" className="new-logo-message">
+        <GlassWorkingLine label={`Making the ${kind}`} />
+      </GlassChatMessage>
+    );
+  if (turn.status !== 'failed') return null;
   return (
     <>
       {(turn.text || turn.image) && (
@@ -138,40 +145,21 @@ function ImageTurn({
           )}
         </GlassChatMessage>
       )}
-      {working && (
-        <GlassChatMessage tone="agent" className="new-logo-response lg-a">
-          <GlassWorkingLine label={`Making the ${kind}`} />
-        </GlassChatMessage>
-      )}
-      {batch &&
-        options.map(({ index, url }, position) => (
-          <GlassChatMessage key={index} tone="agent" className="new-logo-response lg-a" data-part="logo-options">
-            <GlassLogoOption
-              kind={kind}
-              logo={url}
-              label={`${noun[kind]} ${first + position}`}
-              selected={model.selected?.index === index && model.selected.requestId === batch.id}
-              onSelect={() => model.select(batch.id, index)}
-            />
-          </GlassChatMessage>
-        ))}
-      {turn.status === 'failed' && (
-        <GlassChatMessage tone="agent" className="new-logo-message">
-          {turn.signInRequired ? (
-            <span role="status">
-              <a href="/signin?reauth=1" target="_blank" rel="noopener">
-                Sign in again in a new tab
-              </a>
-              . Return here when you’re done.
-            </span>
-          ) : (
-            <span role="status">{failureLine(turn.reason, kind)}</span>
-          )}
-          <GlassButton size="sm" disabled={turn.fetching} onClick={() => model.retry(turn.id)}>
-            Retry
-          </GlassButton>
-        </GlassChatMessage>
-      )}
+      <GlassChatMessage tone="agent" className="new-logo-message">
+        {turn.signInRequired ? (
+          <span role="status">
+            <a href="/signin?reauth=1" target="_blank" rel="noopener">
+              Sign in again in a new tab
+            </a>
+            . Return here when you’re done.
+          </span>
+        ) : (
+          <span role="status">{failureLine(turn.reason, kind)}</span>
+        )}
+        <GlassButton size="sm" disabled={turn.fetching} onClick={() => model.retry(turn.id)}>
+          Retry
+        </GlassButton>
+      </GlassChatMessage>
     </>
   );
 }
@@ -179,6 +167,7 @@ function ImageTurn({
 function failureLine(reason: string | undefined, kind: 'logo' | 'background') {
   const lines: Record<string, string> = {
     not_configured: `${noun[kind]} images are not set up on this server.`,
+    paused_by_admin: 'New images are paused by an admin. Try again later.',
     service_unavailable: 'The image service is unavailable right now.',
     hourly_limit: 'You reached the hourly image limit. Try again later.',
     daily_limit: 'The daily image limit has been reached. Try again later.',

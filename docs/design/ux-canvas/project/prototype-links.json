@@ -112,6 +112,51 @@
    }
   },
   {
+   "board": "VersionsRelease",
+   "name": "Versions, released",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsReleaseDesktop"
+   }
+  },
+  {
+   "board": "VersionsOld",
+   "name": "Versions, earlier version",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsOldDesktop"
+   }
+  },
+  {
+   "board": "VersionsPublish",
+   "name": "Versions, publish",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsPublishDesktop"
+   }
+  },
+  {
+   "board": "VersionsRollback",
+   "name": "Versions, roll back",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsRollbackDesktop"
+   }
+  },
+  {
+   "board": "VersionsMerge",
+   "name": "Versions, merge",
+   "group": "Games",
+   "route": "/g/:gameId/versions",
+   "variants": {
+    "desktop": "VersionsMergeDesktop"
+   }
+  },
+  {
    "board": "ProdReleasesGc",
    "name": "Releases (prod still)",
    "group": "Games",
@@ -151,6 +196,15 @@
    "name": "Game assets (allowlist)",
    "group": "Games",
    "route": "/g/:gameId/assets"
+  },
+  {
+   "board": "AssetScopeSheet",
+   "name": "Game assets, scope",
+   "group": "Games",
+   "route": "/g/:gameId/assets",
+   "variants": {
+    "desktop": "AssetScopeSheetDesktop"
+   }
   },
   {
    "board": "AssetScope",
@@ -201,8 +255,14 @@
    "route": "/new (players)"
   },
   {
-   "board": "ProdNgAdjust",
-   "name": "New Game 6: assets (prod asset browser)",
+   "board": "ABNewGame",
+   "name": "New Game 6: packs",
+   "group": "New Game",
+   "route": "/new (adjust)"
+  },
+  {
+   "board": "AssetBrowser",
+   "name": "New Game 6: assets",
    "group": "New Game",
    "route": "/new (adjust)"
   },
@@ -272,7 +332,11 @@
    "board": "NewGameChat",
    "name": "New Game 11: interview",
    "group": "New Game",
-   "route": "/new (talk)"
+   "route": "/new (talk)",
+   "variants": {
+    "landscape": "NewGameChatLandscape",
+    "desktop": "NewGameChatDesktop"
+   }
   },
   {
    "board": "PlayView",
@@ -619,7 +683,7 @@
   },
   {
    "board": "TicketChat",
-   "name": "Ticket chat",
+   "name": "Task chat",
    "group": "Review & activity",
    "route": "/all/activity (ticket)"
   },
@@ -669,7 +733,7 @@
    "route": "/all/catalogue/asset/:assetId"
   },
   {
-   "board": "ProdSettings",
+   "board": "SettingsHierarchy",
    "name": "Settings",
    "group": "Settings & admin",
    "route": "/settings"
@@ -785,23 +849,84 @@
    "route": "/admin/mail/:messageId"
   },
   {
-   "board": "ProdAdminInvites",
-   "name": "Admin: invites (prod still)",
+   "board": "AdminCosts",
+   "name": "Admin: costs",
    "group": "Settings & admin",
-   "route": "/admin/invites",
-   "gap": true,
+   "route": "/admin/budgets",
    "variants": {
-    "desktop": "ProdAdminInvitesDesktop"
+    "desktop": "AdminCostsDesktop"
    }
   },
   {
-   "board": "ProdAdminBudgets",
-   "name": "Admin: budgets (prod still)",
+   "board": "AdminCostsNear",
+   "name": "Admin: costs, near a limit",
    "group": "Settings & admin",
    "route": "/admin/budgets",
-   "gap": true,
    "variants": {
-    "desktop": "ProdAdminBudgetsDesktop"
+    "desktop": "AdminCostsNearDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsOver",
+   "name": "Admin: costs, over a limit",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsOverDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsAllStopped",
+   "name": "Admin: costs, all stopped",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsAllStoppedDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsReadings",
+   "name": "Admin: costs, missing readings",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsReadingsDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsProvider",
+   "name": "Admin: costs, change a limit",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsProviderDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsStop",
+   "name": "Admin: costs, stop a provider",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsStopDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsStopAll",
+   "name": "Admin: costs, stop all",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsStopAllDesktop"
+   }
+  },
+  {
+   "board": "AdminCostsTurnOn",
+   "name": "Admin: costs, turn back on",
+   "group": "Settings & admin",
+   "route": "/admin/budgets",
+   "variants": {
+    "desktop": "AdminCostsTurnOnDesktop"
    }
   },
   {
@@ -1013,30 +1138,32 @@
   "NewGameChat.html": "NewGameChat",
   "ExportMore": "AccessEntry",
   "ChatB": "ChatA",
-  "NgAdjust": "ProdNgAdjust",
+  "NgAdjust": "AssetBrowser",
   "NgAdjustPacks": "ProdNgAdjustPacks",
   "NgAdjustAssets": "ProdNgAdjustPacks",
-  "NgAdjustLandscape": "ProdNgAdjust",
-  "NgAdjustDesktop": "ProdNgAdjust",
-  "Settings": "ProdSettings",
-  "SettingsGithubOff": "ProdSettings",
+  "NgAdjustLandscape": "AssetBrowser",
+  "NgAdjustDesktop": "AssetBrowser",
+  "Settings": "SettingsHierarchy",
+  "SettingsGithubOff": "SettingsHierarchy",
   "ReportReview": "ReportReviewCard",
   "ReportReviewText": "ReportReviewCard",
   "ReportReviewLong": "ReportReviewCard",
-  "ReportReviewNext": "ReportReviewCard"
+  "ReportReviewNext": "ReportReviewCard",
+  "ProdSettings": "SettingsHierarchy",
+  "ProdAdminInvites": "UsersInvite",
+  "ProdAdminBudgets": "AdminCosts",
+  "ProdNgAdjust": "AssetBrowser"
  },
  "links": {
   "Main": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    }
   ],
   "TitleSound": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    },
    {
@@ -1046,8 +1173,7 @@
   ],
   "TitleSoundLandscape": [
    {
-    "sel": "a",
-    "text": "Start",
+    "sel": ".btn.go",
     "to": "SignIn"
    },
    {
@@ -1746,7 +1872,7 @@
    {
     "sel": "button",
     "text": "Resend",
-    "to": "ProdAdminInvites"
+    "to": "UsersInvite"
    }
   ],
   "AdminImport": [
@@ -1765,18 +1891,6 @@
   ],
   "AdminImportDone": [],
   "AdminMail": [],
-  "ProdAdminInvites": [
-   {
-    "area": "back",
-    "to": "Admin"
-   }
-  ],
-  "ProdAdminBudgets": [
-   {
-    "area": "back",
-    "to": "Admin"
-   }
-  ],
   "ProdAdminBuilds": [
    {
     "area": "back",
@@ -1845,6 +1959,28 @@
    {
     "sel": "button[aria-label=Play]",
     "to": "PlayView"
+   }
+  ],
+  "UsersInvite": [
+   {
+    "area": "back",
+    "to": "Admin"
+   }
+  ],
+  "AdminCosts": [
+   {
+    "area": "back",
+    "to": "Admin"
+   }
+  ],
+  "AssetBrowser": [
+   {
+    "area": "all",
+    "to": "NgSummary"
+   },
+   {
+    "area": "back",
+    "to": "NgPlayers"
    }
   ]
  },

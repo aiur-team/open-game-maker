@@ -5,9 +5,13 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import sharp from 'sharp';
-import { blobType, designPath, ignoredDesignResponse } from './parity-design-blobs.js';
+import { blobType, designPath } from './parity-design-blobs.js';
+import { inlineCssImages } from './parity-inline-images.js';
 export { designPath };
 import type { Rect } from './score.js';
+import { showPage, type DesignOptions } from './parity-page.js';
+import { ignoredResponse, reachPage } from './parity-design-page.js';
+import { unsupportedGoogleFonts } from './parity-fonts.js';
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -107,11 +111,11 @@ export function freezeAnimations(ms: number): void {
 }
 
 /** Artboard annotations are unique, visible CSS-pixel boxes. Parts inside the host layer are the host's, not the game's. */
-export function designParts(): Record<string, Rect> {
+export function designParts(names?: string[]): Record<string, Rect> {
   const parts: Record<string, Rect> = Object.create(null) as Record<string, Rect>;
   for (const element of document.querySelectorAll('[data-part]')) {
-    if (element.closest('[data-host]')) continue;
     const name = element.getAttribute('data-part')?.trim();
+    if (element.closest('[data-host]') || (names && !names.includes(name ?? ''))) continue;
     if (!name || Object.hasOwn(parts, name)) throw new Error(`empty or duplicate data-part: ${name ?? ''}`);
     const box = element.getBoundingClientRect();
     parts[name] = { x: box.x, y: box.y, w: box.width, h: box.height };
@@ -129,29 +133,6 @@ export function annotateParts(selectors: Record<string, string>): void {
     used.add(matches[0]!);
     matches[0]!.setAttribute('data-part', name);
   }
-}
-
-/** Inline CSS images have no response to verify, so reject them until a decoder is available. */
-export function inlineCssImages(): string[] {
-  const properties = [
-    'background-image',
-    'mask-image',
-    '-webkit-mask-image',
-    'border-image-source',
-    'list-style-image',
-    'content',
-    'cursor',
-  ];
-  for (const element of document.querySelectorAll('*')) {
-    for (const pseudo of [null, '::before', '::after']) {
-      const style = getComputedStyle(element, pseudo);
-      if (style.display === 'none' || style.visibility === 'hidden') continue;
-      if (pseudo && (style.content === 'none' || style.content === 'normal')) continue;
-      if (properties.some((property) => /data:image\//i.test(style.getPropertyValue(property))))
-        return ['inline CSS image cannot be verified'];
-    }
-  }
-  return [];
 }
 
 /** Font loading can fail even when every request returned HTTP 200. */
@@ -217,13 +198,6 @@ export function unsupportedFonts(families: string[]): string[] {
   return [...errors];
 }
 
-export function unsupportedGoogleFonts(url: URL): string[] {
-  return url.searchParams
-    .getAll('family')
-    .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
-    .filter((family) => !['fredoka', 'nunito'].includes(family.toLowerCase()));
-}
-
 /**
  * Render the artboard at a fixed CSS-pixel viewport with the supplied browser. `game` is the same still with the artboard's drawing of
  * the OGM host layer (`data-host` elements and everything inside them) hidden. The page runs on a paused clock at `clock.time`, advanced by `clock.ms` as the live game's
@@ -235,12 +209,7 @@ export async function captureDesign(
   width: number,
   height: number,
   clock = { time: Date.now(), ms: 0 },
-  options: {
-    fontStylesheet?: string;
-    parts?: Record<string, string>;
-    strictResources?: boolean;
-    requiredFonts?: string[];
-  } = {},
+  options: DesignOptions = {},
 ): Promise<{
   image: Buffer;
   game: Buffer;
@@ -294,7 +263,7 @@ export async function captureDesign(
     let assetsVerified = true;
     page.on('response', (response) => {
       const resource = new URL(response.url());
-      if (ignoredDesignResponse(resource, response.status(), url, options.fontStylesheet)) return;
+      if (ignoredResponse(response, resource, url, options)) return;
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);
@@ -334,11 +303,10 @@ export async function captureDesign(
           : 'external design resource blocked',
       );
     });
-    const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 30_000 });
+    const response = await page.goto(url + (options.state?.at ?? ''), { waitUntil: 'networkidle', timeout: 30_000 });
     if (!response?.ok()) throw new Error(`design navigation failed (${response?.status() ?? 'no response'})`);
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-    });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const error of await reachPage(page, options.state)) errors.add(error);
     if (options.strictResources)
       for (const error of await page.evaluate(failedFonts, options.requiredFonts ?? [])) errors.add(error);
     if (options.strictResources)
@@ -348,8 +316,9 @@ export async function captureDesign(
       for (const error of await page.evaluate(inlineCssImages)) errors.add(`design ${error}`);
     if (clock.ms > 0) await page.clock.runFor(clock.ms);
     await page.evaluate(freezeAnimations, clock.ms);
+    await page.evaluate(showPage, options.page);
     if (options.parts) await page.evaluate(annotateParts, options.parts);
-    const parts = await page.evaluate(designParts);
+    const parts = await page.evaluate(designParts, undefined);
     const image = await page.screenshot();
     let game = image;
     if (await page.locator('[data-host]').count()) {

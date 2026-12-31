@@ -54,6 +54,7 @@ const ART = [
   'trailerUrl',
   'coverImage',
   'logoImage',
+  'socialImageUrl',
   'slotImages',
   'loadingUrls',
   'loadingImages',

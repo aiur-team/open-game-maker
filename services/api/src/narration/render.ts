@@ -9,6 +9,7 @@ import type { Sqlite } from '@ogm/db';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
+import { isStopped, PAUSED_BY_ADMIN } from '../costs/stops.js';
 import { NarrationCache, type NarrationCacheEntry } from './cache.js';
 import { narrationKey, type NarrationEngine } from './key.js';
 
@@ -65,6 +66,8 @@ type RendererOptions = {
   concurrency: number;
   fetch?: typeof globalThis.fetch;
   transcode?: (wavPath: string, opusPath: string) => Promise<void>;
+  /** Voice is stopped (#3721): lines made before still play, no new one is made. */
+  stopped?: () => boolean;
 };
 
 export class NarrationRenderer {
@@ -134,6 +137,7 @@ export class NarrationRenderer {
     line: NarrationLineInput,
     spec: { key: string; voice: string; lang: string; engine: NarrationEngine },
   ): Promise<NarrationResult> {
+    if (this.options.stopped?.()) return { id: line.id, status: 'failed', reason: PAUSED_BY_ADMIN };
     let response: Response;
     try {
       response = await this.#fetch(`${this.#hostUrl}/internal/narration`, {
@@ -249,6 +253,7 @@ export function getNarrationRenderer(deps: AppDeps): NarrationRenderer | null {
     hostUrl: deps.config.voiceHostInternalUrl,
     secret: deps.config.voiceInternalSecret,
     concurrency: deps.config.narrationConcurrency,
+    stopped: () => isStopped(deps.db, 'elevenlabs'),
   });
   renderers.set(deps, renderer);
   return renderer;

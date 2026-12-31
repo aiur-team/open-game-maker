@@ -6,6 +6,13 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
   error: { tone: 'fail', label: 'Stopped' },
   'ci-wait': { tone: 'wait', label: 'Waiting for checks' },
   queued: { tone: 'wait', label: 'Queued' },
+  open: { tone: 'wait', label: 'Not started' },
+  draft: { tone: 'wait', label: 'Draft' },
+  testing: { tone: 'work', label: 'Testing' },
+  red: { tone: 'fail', label: 'Checks failed' },
+  conflicting: { tone: 'fail', label: 'Conflicts' },
+  green: { tone: 'work', label: 'Checks passed' },
+  merged: { tone: 'work', label: 'Merged' },
   todo: { tone: 'wait', label: 'Queued' },
 };
 

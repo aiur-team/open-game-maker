@@ -2,30 +2,23 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { AiurClient, Decision } from '@ogm/aiur-client';
 import { decisionKeyFromMarker } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { captureRoundTrack } from './capture-track.js';
 import { answerRound, getRound } from './store.js';
 import { latestTaskRound } from './task-links.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { mayResolveRound, releaseFinishedRoundOwner } from './command-ownership.js';
-import { verdictOptionNotes } from './verdict-notes.js';
+import { operatorId, verdictOptionNotes } from './verdict-notes.js';
 import { discoverTaskCommands } from './discover-task-commands.js';
 import { recordRoundCommandVerdict } from './round-delivery-state.js';
 export function verdictOf(
   decision: Decision,
-  ownerId: string,
+  mayDecide: (userId: string) => boolean,
 ): { verdict: 'approved' | 'needs_work' | 'kill'; notes: string | null; reReview?: boolean } | null {
   const answer = decision.active_answer ?? decision.answer;
   if (!answer) return null;
-  const actor = answer.actor;
-  if (
-    !actor ||
-    typeof actor !== 'object' ||
-    !('kind' in actor) ||
-    actor.kind !== 'operator' ||
-    !('id' in actor) ||
-    actor.id !== ownerId
-  )
-    return null;
+  const actor = operatorId(answer.actor);
+  if (actor === undefined || !mayDecide(actor)) return null;
   let option = answer.selected_option_id ?? answer.option_id ?? answer.option;
   let response: unknown = answer.custom_response;
   if (typeof response === 'string') {
@@ -105,7 +98,8 @@ export function verdictOf(
   return { verdict: option, notes, reReview };
 }
 
-// A Command opts in with `--key <round-id>` and explicit verdict option IDs. Only the game owner's answer counts.
+// A Command opts in with `--key <round-id>` and explicit verdict option IDs. Only an answer from the game's
+// owner or an administrator counts.
 export async function syncCommandVerdicts(
   db: Db,
   clientForGame: (gameId: string) => Promise<Pick<AiurClient, 'decisions'>>,
@@ -127,21 +121,22 @@ export async function syncCommandVerdicts(
     try {
       const game = db.select().from(schema.games).where(eq(schema.games.id, round.gameId)).get();
       if (!game?.ownerId) continue;
+      const mayDecide = (userId: string) => userHasOwnerRights(db, game, userId);
       const client = await clientForGame(round.gameId);
       const decisions = await client.decisions({ ticket: round.ticket, limit: 100 }, AbortSignal.timeout(15000));
       discoverTaskCommands(db, game, round, decisions);
-      releaseFinishedRoundOwner(db, round, decisions, (decision) => Boolean(verdictOf(decision, game.ownerId)));
+      releaseFinishedRoundOwner(db, round, decisions, (decision) => Boolean(verdictOf(decision, mayDecide)));
       const matching = decisions
         .filter(
           (decision) =>
             decision.ticket.identifier === round.ticket &&
             decisionKeyFromMarker(decision.context?.long_context_markdown) === round.id &&
             mayResolveRound(db, round.gameId, round.id, decision.decision_id) &&
-            verdictOf(decision, game.ownerId) !== null,
+            verdictOf(decision, mayDecide) !== null,
         )
         .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       if (!matching) continue;
-      const verdict = verdictOf(matching, game.ownerId);
+      const verdict = verdictOf(matching, mayDecide);
       if (verdict) {
         if (
           round.track !== 'prototype-publish' &&

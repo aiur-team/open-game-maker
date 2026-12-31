@@ -1,12 +1,10 @@
-import { randomUUID } from 'node:crypto';
-
 import {
   ActivityEvent as ActivityEventSchema,
   type ActivityEvent,
   type IngestResponse,
   type Principal,
 } from '@ogm/contracts';
-import { schema, type Db } from '@ogm/db';
+import type { Db } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import type { ZodError } from 'zod';
 
@@ -15,6 +13,7 @@ import { HttpError } from '../app/errors.js';
 import { resolveGame, type Registry } from '../app/registry.js';
 import type { LogLine } from '../app/types.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { storeActivity } from './store.js';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FUTURE_MS = 5 * 60 * 1000;
@@ -73,6 +72,8 @@ export async function ingestAnalytics(input: {
   events: unknown[];
   log: (line: LogLine) => void;
   now?: Date;
+  /** Prod keeps the accepted events for the studio instead of storing them (#3738). */
+  keep?: (events: ActivityEvent[]) => void;
 }): Promise<IngestResponse> {
   const now = input.now ?? new Date();
   const nowMs = now.getTime();
@@ -141,28 +142,8 @@ export async function ingestAnalytics(input: {
   }
 
   if (accepted.length > 0) {
-    input.db.transaction((tx) => {
-      tx.insert(schema.activityEvents)
-        .values(
-          accepted.map((event) => ({
-            id: `i_${randomUUID()}`,
-            ts: event.ts,
-            receivedAt: now.toISOString(),
-            gameId: event.gameId,
-            jobId: event.jobId,
-            aiurRunId: event.aiurRunId,
-            attemptId: event.attemptId,
-            actor: event.actor,
-            activity: event.activity,
-            boundary: event.boundary,
-            source: event.source,
-            metaJson: JSON.stringify(event.meta),
-            principalKind: input.principal.kind,
-            principalId: input.principal.kind === 'job' ? input.principal.jobId : input.principal.userId,
-          })),
-        )
-        .run();
-    });
+    if (input.keep) input.keep(accepted);
+    else storeActivity(input.db, accepted, input.principal, now);
   }
 
   const response = { accepted: accepted.length, rejected };

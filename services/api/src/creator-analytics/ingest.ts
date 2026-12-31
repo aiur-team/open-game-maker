@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { AnalyticsEventSchema } from '@ogm/contracts';
+import { AnalyticsEventSchema, FrameStatsSchema } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -23,6 +23,7 @@ const eventNames = new Set([
   'attempt_end',
   'marker',
   'complete',
+  'frame_stats',
 ]);
 const eventKeys = new Set([
   'ts',
@@ -65,13 +66,18 @@ function hasSafeProps(props: Record<string, unknown>, releaseId: unknown): boole
   return true;
 }
 
-function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: false; reason: string } {
+function validateEvent(raw: unknown, maxText: number): { ok: true; event: PlayEvent } | { ok: false; reason: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'event_shape' };
   const record = raw as Record<string, unknown>;
   if (Object.keys(record).some((key) => !eventKeys.has(key))) return { ok: false, reason: 'event_key' };
 
   const props = record.props;
-  if (props !== undefined) {
+  if (record.name === 'frame_stats') {
+    // Its exact numbers-only shape, and nothing the game wrote beside it.
+    if (!FrameStatsSchema.safeParse(props).success) return { ok: false, reason: 'frame_stats' };
+    if (record.scope !== undefined || record.marker !== undefined || record.outcome !== undefined)
+      return { ok: false, reason: 'frame_stats' };
+  } else if (props !== undefined) {
     if (!props || typeof props !== 'object' || Array.isArray(props)) return { ok: false, reason: 'props_shape' };
     if (Object.keys(props).some((key) => !propKeys.has(key))) return { ok: false, reason: 'props_key' };
     if (Buffer.byteLength(JSON.stringify(props), 'utf8') > 1_024) return { ok: false, reason: 'props_too_large' };
@@ -83,6 +89,8 @@ function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: fal
   const parsed = eventSchema.safeParse(record);
   if (!parsed.success) return { ok: false, reason: 'invalid_event' };
   const event = parsed.data;
+  if ([event.sessionId, event.scope, event.marker].some((value) => value && value.length > maxText))
+    return { ok: false, reason: 'text_too_long' };
   if (!eventNames.has(event.name)) return { ok: false, reason: 'name' };
   if (event.name === 'attempt_start' && event.scope === undefined) return { ok: false, reason: 'scope' };
   if (event.name === 'attempt_end' && (event.scope === undefined || event.outcome === undefined)) {
@@ -92,39 +100,60 @@ function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: fal
   return { ok: true, event };
 }
 
-export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+export function checkPlayEvents(rawEvents: readonly unknown[], maxText = Infinity) {
   const reasons: IngestResult['reasons'] = [];
   const accepted: PlayEvent[] = [];
+  const sent: unknown[] = [];
   for (const [index, raw] of rawEvents.entries()) {
-    const result = validateEvent(raw);
-    if (result.ok) accepted.push(result.event);
-    else reasons.push({ index, reason: result.reason });
+    const result = validateEvent(raw, maxText);
+    if (result.ok) {
+      accepted.push(result.event);
+      sent.push(raw);
+    } else reasons.push({ index, reason: result.reason });
   }
+  const result: IngestResult = { accepted: accepted.length, rejected: reasons.length, reasons };
+  return { accepted, sent, result };
+}
+
+export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+  const { accepted, result } = checkPlayEvents(rawEvents);
 
   if (accepted.length > 0) {
     const pseudonym = pseudonymForUser(db, gameId, userId);
-    db.insert(schema.creatorAnalyticsEvents)
-      .values(
-        accepted.map((event) => ({
-          id: `cae_${randomUUID()}`,
-          ts: new Date(event.ts).toISOString(),
-          gameId,
-          branchId: event.branchId,
-          releaseId: event.releaseId,
-          env: event.env,
-          pseudoUserId: pseudonym,
-          sessionId: event.sessionId,
-          name: event.name as typeof schema.creatorAnalyticsEvents.$inferInsert.name,
-          scope: event.scope,
-          marker: event.marker,
-          outcome: event.outcome,
-          propsJson: JSON.stringify(event.props ?? {}),
-        })),
-      )
-      .run();
+    const row = (event: PlayEvent) => ({
+      ts: new Date(event.ts).toISOString(),
+      gameId,
+      branchId: event.branchId,
+      releaseId: event.releaseId,
+      env: event.env,
+      pseudoUserId: pseudonym,
+      sessionId: event.sessionId,
+      propsJson: JSON.stringify(event.props ?? {}),
+    });
+    const frames = accepted.filter(({ name }) => name === 'frame_stats');
+    const events = accepted.filter(({ name }) => name !== 'frame_stats');
+    db.transaction((tx) => {
+      if (frames.length > 0)
+        tx.insert(schema.creatorFrameStats)
+          .values(frames.map((event) => ({ id: `cfs_${randomUUID()}`, ...row(event) })))
+          .run();
+      if (events.length > 0)
+        tx.insert(schema.creatorAnalyticsEvents)
+          .values(
+            events.map((event) => ({
+              id: `cae_${randomUUID()}`,
+              ...row(event),
+              name: event.name as typeof schema.creatorAnalyticsEvents.$inferInsert.name,
+              scope: event.scope,
+              marker: event.marker,
+              outcome: event.outcome,
+            })),
+          )
+          .run();
+    });
   }
 
-  return { accepted: accepted.length, rejected: reasons.length, reasons };
+  return result;
 }
 
 export function deleteUserEvents(db: Db, userId: string): number {
@@ -139,15 +168,12 @@ export function deleteUserEvents(db: Db, userId: string): number {
   let deleted = 0;
   db.transaction((tx) => {
     for (const [gameId, ids] of pseudonyms) {
-      deleted += tx
-        .delete(schema.creatorAnalyticsEvents)
-        .where(
-          and(
-            eq(schema.creatorAnalyticsEvents.gameId, gameId),
-            inArray(schema.creatorAnalyticsEvents.pseudoUserId, ids),
-          ),
-        )
-        .run().changes;
+      for (const table of [schema.creatorAnalyticsEvents, schema.creatorFrameStats]) {
+        deleted += tx
+          .delete(table)
+          .where(and(eq(table.gameId, gameId), inArray(table.pseudoUserId, ids)))
+          .run().changes;
+      }
     }
   });
   return deleted;

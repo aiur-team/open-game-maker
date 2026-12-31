@@ -44,12 +44,12 @@ async function creatorView(c: Context<ApiBindings>, userId: string, preference: 
   const deps = c.get('deps');
   const weekly = weeklyJobs(deps.db, userId, new Date(), deps.config.resetZoneDefault);
   const view = playerView(await snapshot(c), preference);
-  const remaining = weekly.remaining;
   return {
     ...view,
     weeklyJobs: {
-      newGames: { limit: weekly.limits.newGames, remaining: remaining.newGames },
-      edits: { limit: weekly.limits.edits, remaining: weekly.remaining.edits },
+      newGames: { limit: weekly.limits.newGames, remaining: weekly.remaining.newGames },
+      // Web apps from before #4034 read an edit limit and fail without one; null is unlimited.
+      edits: { limit: null, remaining: null },
       resetsAt: weekly.resetsAt,
     },
   };

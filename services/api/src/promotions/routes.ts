@@ -1,5 +1,6 @@
 import { loadEnv } from '@ogm/config';
-import type { Db } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -8,8 +9,9 @@ import { bearerToken, sameSecret } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
+import { mayOwnGames } from '../games/owner.js';
 import { playTokenSecret } from '../play-tokens/token.js';
-import { applyBundle, bundleFits, PromotionBundle } from './bundle.js';
+import { applyBundle, bundleCleared, bundleFits, PromotionBundle } from './bundle.js';
 import { applyListing, ListingBody } from './listing.js';
 import {
   earlierPromotion,
@@ -18,6 +20,7 @@ import {
   promotionHistory,
   promotionResponse,
   recordPromotion,
+  servedBuild,
 } from './store.js';
 import { checkedManifest, NotVerified, verifyOnWorker } from './verify.js';
 
@@ -26,8 +29,12 @@ export const prefix = '/';
 
 // Read here rather than in apiEnvSpec: set on prod (and the NUC until cutover); tests set deps.config directly.
 export function setup(deps: AppDeps): void {
-  const env = loadEnv('api', { OGM_PROMOTION_TOKEN: { kind: 'secret', required: false } });
+  const env = loadEnv('api', {
+    OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
+    OGM_INPUT_CHECK_PUBLIC_KEY: { kind: 'string', required: false },
+  });
   deps.config.promotionToken ??= env.OGM_PROMOTION_TOKEN;
+  deps.config.inputCheckPublicKey ??= env.OGM_INPUT_CHECK_PUBLIC_KEY;
 }
 
 const PromotionBody = z
@@ -41,6 +48,7 @@ const PromotionBody = z
     bundle: PromotionBundle.optional(),
   })
   .strict();
+const OwnerBody = z.object({ gameId: z.string().min(1).max(128), ownerId: z.string().min(1).max(128) }).strict();
 const HistoryQuery = z.object({ gameId: z.string().min(1).max(128) }).strict();
 
 // A dedicated bearer, never OGM_INTERNAL_TOKEN, so a leaked studio secret cannot change what prod serves.
@@ -76,6 +84,14 @@ export default new Hono<ApiBindings>()
       deps.log({ event: 'promotion_refused', gameId: body.gameId, version: body.version, reason: error.reason });
       throw new HttpError(409, 'build_not_verified', error.reason);
     }
+    // A build that players had before goes in again, as an earlier version or with a new design. Any other brings the
+    // studio's proof that people can play it.
+    if (sent) {
+      const { inputCheckPublicKey } = deps.config;
+      const had = servedBuild(deps.db, sent);
+      if (!had && !inputCheckPublicKey) throw new HttpError(503, 'input_check_not_configured');
+      if (!had && !bundleCleared(inputCheckPublicKey!, sent)) throw new HttpError(409, 'input_check_required');
+    }
     const now = new Date();
     const recorded = recordPromotion(deps.db, { ...body, bundle }, live?.seq ?? 0, now, (tx) =>
       applyBundle(tx, bundle, now),
@@ -85,6 +101,16 @@ export default new Hono<ApiBindings>()
     const { row, created } = recorded;
     deps.log({ event: 'promoted', gameId: body.gameId, version: row.version, created });
     return c.json({ liveVersion: promotionResponse(row), changed: created }, created ? 201 : 200);
+  })
+  // Its owner and nothing else (#4676). Null: this server does not have the game.
+  .put('/internal/promotions/owner', async (c) => {
+    requirePromotionToken(c);
+    const { gameId, ownerId } = await parseBody(c, OwnerBody);
+    const { db, log } = c.get('deps');
+    if (!mayOwnGames(db, ownerId)) throw new HttpError(409, 'owner_not_maker');
+    const { changes } = db.update(schema.games).set({ ownerId }).where(eq(schema.games.id, gameId)).run();
+    log({ event: 'game_owner', gameId, ownerId, found: changes > 0 });
+    return c.json({ ownerId: changes > 0 ? ownerId : null });
   })
   .put('/internal/sync/games', async (c) => {
     requirePromotionToken(c);

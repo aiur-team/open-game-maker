@@ -51,7 +51,7 @@ export const CARDS_COLLECTION: Collection = {
       id: 'glass-pane',
       name: 'GlassPane',
       status: 'preferred',
-      rule: 'Cards, groups and floating panels. Use the card surface for content, strong for floating panels, tint for a state, and material="canvas" for the UX canvas’s flat card on a screen ported from a canvas board.',
+      rule: 'Cards, groups and floating panels. Use the card surface for content, strong for floating panels, tint for a state, and material="canvas" for the UX canvas’s flat card on a screen ported from a canvas board. edge="cut" is the canvas’s .gb edge, light above and below and dark at the sides.',
       importLine: lib('GlassPane'),
       exports: ['GlassPane'],
       material: 'glass',
@@ -75,6 +75,9 @@ export const CARDS_COLLECTION: Collection = {
           </GlassPane>
           <GlassPane material="canvas" className="ui-demo-card">
             Canvas
+          </GlassPane>
+          <GlassPane edge="cut" className="ui-demo-card">
+            Cut edge
           </GlassPane>
         </Row>
       ),

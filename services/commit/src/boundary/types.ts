@@ -19,6 +19,8 @@ export type BoundaryFile = {
   mode?: string;
 };
 
+export type UnrecordedPin = { name: 'core' | 'instance'; sha256: string };
+
 export type BoundaryInput = {
   mode: BoundaryMode;
   actor: BoundaryActor;
@@ -43,13 +45,17 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
-  /** The whole vendored core at the head of a diff that touches it. A tree already lists it in `files`. */
-  coreFiles?: BoundaryFile[];
-  /** Paths whose bytes equal this host's own build of a core main commit. */
-  verifiedCoreFiles?: ReadonlySet<string>;
-  /** The verified files' SHA-512 integrity by path, for the lockfile entries that name them. */
-  coreArchives?: ReadonlyMap<string, string>;
-  corePinFailure?: string | undefined;
+  /** The lockfile's package count, when it is more than the check looks up. */
+  lockfilePackagesOverLimit?: number | undefined;
+  /** All vendored core and instance packages at the head of a diff that touches one. A tree lists them in `files`. */
+  pinFiles?: BoundaryFile[];
+  /** SHA-256 by path of the vendored files that equal this host's own build of a main commit. */
+  verifiedPinFiles?: ReadonlyMap<string, string>;
+  /** The verified archives by the path a lockfile entry names them with, and the package the pin file says each one is. */
+  pinnedArchives?: ReadonlyMap<string, { integrity: string; name: string | undefined }>;
+  pinProblems?: BoundaryReason[];
+  /** Pins this host has no record of yet: `gm games core-pin` can still prove them for the same head. */
+  unrecordedPins?: UnrecordedPin[];
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;

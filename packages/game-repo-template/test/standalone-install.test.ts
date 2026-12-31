@@ -21,6 +21,7 @@ import { afterAll, expect, it } from 'vitest';
 import { assembleCorePin, type CorePinBundle } from '../src/core-pin.js';
 import { readTemplate, WORKSPACE_ROOT } from '../src/files.js';
 import { renderStandaloneTemplate } from '../src/index.js';
+import { privateCoreCheckout } from './private-core.js';
 
 const work = mkdtempSync(join(tmpdir(), 'ogm-standalone-'));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -78,12 +79,15 @@ async function checkOverlay(pin: CorePinBundle) {
 it.skipIf(uncommitted)(
   'fresh root and overlay games install, pass conformance and root bumps (needs a committed tree)',
   async () => {
+    const coreRoot = privateCoreCheckout(work);
+    // `bump-core.sh` below needs a built checkout, which includes this package.
+    execFileSync('pnpm', ['--filter', '@ogm/game-repo-template...', 'run', 'build'], { cwd: coreRoot, stdio: 'pipe' });
     // What an earlier core commit leaves in a reused checkout: a hashed chunk that no build writes any more.
-    const stray = join(WORKSPACE_ROOT, 'packages/sdk/dist/chunks/stray-core-pin-test.js');
+    const stray = join(coreRoot, 'packages/sdk/dist/chunks/stray-core-pin-test.js');
     mkdirSync(dirname(stray), { recursive: true });
     writeFileSync(stray, 'export {};\n');
     const pin = await assembleCorePin({
-      coreRoot: WORKSPACE_ROOT,
+      coreRoot,
       manifest: JSON.parse(readTemplate('standalone/package.json')),
     });
     const { files } = renderStandaloneTemplate({
@@ -97,12 +101,12 @@ it.skipIf(uncommitted)(
     expect(existsSync(stray)).toBe(false);
     for (const file of pin.files.filter((entry) => entry.path.endsWith('.tgz'))) {
       expect(gunzipSync(file.content).includes('stray-core-pin-test'), file.path).toBe(false);
-      expect(gunzipSync(file.content).includes(WORKSPACE_ROOT), file.path).toBe(false);
+      expect(gunzipSync(file.content).includes(coreRoot), file.path).toBe(false);
     }
     const game = join(work, 'lantern');
     for (const file of files) {
       if (typeof file.content !== 'string') continue;
-      expect(file.content, file.path).not.toContain(WORKSPACE_ROOT);
+      expect(file.content, file.path).not.toContain(coreRoot);
       expect(file.content, file.path).not.toMatch(/\/home\/|\/Users\/|ghp_|github_pat_|BEGIN [A-Z ]*PRIVATE KEY/);
     }
     for (const file of files) {
@@ -115,7 +119,7 @@ it.skipIf(uncommitted)(
     const run = (command: string, args: string[]) =>
       execFileSync(command, args, {
         cwd: game,
-        env: { ...process.env, STACK: WORKSPACE_ROOT, CI: 'true' },
+        env: { ...process.env, STACK: coreRoot, CI: 'true' },
         stdio: 'pipe',
         encoding: 'utf8',
       });
@@ -142,6 +146,22 @@ it.skipIf(uncommitted)(
     expect(tracked.map(read)).toEqual(before);
     expect(existsSync(join(game, stale))).toBe(false);
     expect(pin.files.filter((file) => !existsSync(join(game, file.path)))).toEqual([]);
+    await verifyStandaloneVendoredLock(game, pin.sha);
+
+    // The instance's own packages share core's scope, and a core bump leaves them where they are.
+    const example = 'vendor/instance/0123456789ab/gm-pack-example.tgz';
+    const source = join(work, 'example/package');
+    mkdirSync(source, { recursive: true });
+    mkdirSync(dirname(join(game, example)), { recursive: true });
+    writeFileSync(join(source, 'package.json'), '{"name":"@gm/pack-example","version":"0.0.0-instance.0123456789ab"}');
+    run('tar', ['-czf', join(game, example), '-C', dirname(source), 'package']);
+    const manifest = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
+    manifest.dependencies['@gm/pack-example'] = `file:${example}`;
+    writeFileSync(join(game, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    run('pnpm', ['install', '--lockfile-only', '--ignore-workspace']);
+    const pinned = tracked.map(read);
+    run('bash', ['scripts/bump-core.sh', pin.sha]);
+    expect(tracked.map(read)).toEqual(pinned);
     await verifyStandaloneVendoredLock(game, pin.sha);
     await checkOverlay(pin);
   },

@@ -1,80 +1,64 @@
-.admin-shell {
-  display: grid;
-  width: min(calc(100% - var(--studio-orb-left) - var(--studio-orb-right)), 80rem);
-  min-width: 0;
-  gap: 24px;
-  margin-inline: auto;
-  padding-block: var(--ogm-space-5) 96px;
+/* A section's page (AdminCosts.dc.html): the four tabs, then one column of cards as wide as the board. */
+.settings-admin-tool .admin-section {
+  max-width: none;
+  padding-bottom: 24px;
 }
-
-.admin-shell-desktop {
-  width: 100%;
-  padding-top: 32px;
+.app-chrome:has(.admin-section) {
+  --admin-tool-body-gap: 12px;
 }
-
-.admin-head h1 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: calc(clamp(2.75rem, 9vw, 6rem) * var(--ogm-text-scale, 1));
-  line-height: 0.9;
+@media (width >= 900px) {
+  .app-chrome:has(.admin-section) {
+    --admin-tool-body-gap: 22px;
+    --admin-tool-title-offset: 0px;
+  }
+  .settings-admin-tool .admin-section {
+    gap: 20px;
+  }
+}
+/* The section boards' Back is as large as Menu (`.top.hd .orb`). */
+.settings-glass-header:has(+ .admin-section) > .ogm-glass-orb {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
+.admin-sections {
+  flex: none;
+}
+.admin-section > .admin-sections .ogm-glass-segmented > button {
+  height: 44px;
+}
+.admin-section > .admin-sections {
+  width: min(100%, 560px);
+  align-self: center;
 }
 
 .admin-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: 20px;
+  gap: 14px;
 }
 
-.admin-content h2,
-.admin-content h3,
-.admin-content h4 {
-  margin: 0;
-  font-family: var(--display);
-}
-
-.admin-content h2 {
-  margin-bottom: 24px;
-  font-size: calc(clamp(2rem, 5vw, 3.5rem) * var(--ogm-text-scale, 1));
-}
-
-.admin-content h3 {
-  font-size: calc(1.5rem * var(--ogm-text-scale, 1));
-}
-
-.admin-kicker {
-  margin: 0 0 6px;
-  color: var(--yellow-b);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.admin-nav {
+.admin-content section:not([class]) {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 8px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  backdrop-filter: var(--glass);
-  scrollbar-width: thin;
+  flex-direction: column;
+  gap: 14px;
 }
-
-.admin-nav a {
-  min-height: var(--tap-secondary);
-  padding: 11px 16px;
-  border-radius: 14px;
-  color: var(--ink-2);
-  font-weight: 800;
-  text-decoration: none;
-  white-space: nowrap;
+.admin-content :is(h2, h3, h4) {
+  margin: 0;
+  padding: 0 6px;
 }
-
-.admin-nav a.active {
-  background: var(--cream);
-  color: var(--dark);
+.admin-content h2 {
+  font: var(--ogm-component-sheet-title-font);
+}
+.admin-content :is(h3, h4) {
+  font: var(--ogm-component-row-title-font);
+}
+.admin-content section > p {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
 }
 
 .admin-tool-links {
@@ -102,7 +86,7 @@
 }
 
 .admin-content,
-.admin-content > section {
+.admin-content section {
   min-width: 0;
 }
 
@@ -115,25 +99,13 @@
   font-size: calc(1.4rem * var(--ogm-text-scale, 1));
 }
 
-/* .admin-card is a GlassPane (forms carry its class); the stat and roll-up cards below are not migrated yet. */
-.admin-stat,
-.admin-rollups,
-.admin-timeline-section {
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  box-shadow: var(--pop-sm);
-  backdrop-filter: var(--glass);
-}
-
 .admin-form,
 .admin-settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
-  gap: 18px;
-  margin-bottom: 20px;
-  padding: 22px;
+  gap: 12px;
+  padding: 16px;
 }
 
 .admin-form label,
@@ -142,31 +114,38 @@
 .admin-title-row label,
 .admin-dialog label {
   display: grid;
-  gap: 7px;
-  color: var(--ink-2);
-  font-weight: 800;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-label-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+form.admin-card > .ogm-glass-button {
+  margin: 0 16px 16px;
 }
 
 .admin-switch {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
-  padding: 22px;
-  color: var(--ink-2);
-  font-weight: 800;
+  padding: 16px;
+  font: var(--ogm-component-button-body-font);
 }
 
-.admin-table-wrap {
-  overflow-x: auto;
-  margin-top: 20px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  box-shadow: var(--pop-sm);
-  backdrop-filter: var(--glass);
+.admin-switch > p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
 }
 
+.admin-table-wrap:has(tbody:empty) {
+  display: none;
+}
 .admin-table {
   width: 100%;
   border-collapse: collapse;
@@ -174,30 +153,35 @@
 
 .admin-table th,
 .admin-table td {
-  padding: 16px;
-  border-bottom: 1px solid var(--rule);
+  padding: 10px 14px;
   text-align: left;
   vertical-align: middle;
 }
 
 .admin-table th {
-  color: var(--muted);
-  font-size: calc(0.76rem * var(--ogm-text-scale, 1));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-tag-font);
 }
 
-.admin-table tbody tr:last-child td {
-  border-bottom: 0;
+.admin-table tbody tr {
+  border-top: 1px solid var(--ogm-component-row-edge);
+}
+.admin-table tbody :is(td, th) {
+  font: var(--ogm-component-row-detail-font);
 }
 
 .admin-table a {
-  color: var(--aqua-b);
-  font-weight: 900;
+  color: inherit;
+  font: var(--ogm-component-row-title-font);
+  text-decoration: none;
 }
 
 .admin-table .ogm-glass-input {
-  min-width: 8rem;
+  max-width: 12rem;
+}
+.admin-section .ogm-glass-select > select {
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .admin-row-actions {
@@ -206,84 +190,129 @@
   gap: 8px;
 }
 
-.admin-filters {
+/* One row a user in one list: the name, then the figure and its Save. */
+.admin-budget-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 20px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.admin-budget-row + .admin-budget-row {
+  border-top: 1px solid var(--ogm-component-row-edge);
+}
+.admin-budget-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--ogm-component-row-title-font);
+}
+.admin-budget-form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+.admin-budget-form .ogm-glass-input {
+  width: 7rem;
 }
 
-.admin-filters label {
-  min-width: min(100%, 15rem);
+.admin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
 }
 
 .admin-stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 14px;
-  margin-block: 20px;
 }
 
 .admin-stat {
   display: grid;
-  gap: 8px;
-  min-height: 118px;
-  padding: 20px;
+  gap: 10px;
+  padding: 16px;
 }
 
 .admin-stat span {
-  color: var(--muted);
-  font-weight: 800;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-tag-font);
 }
 
 .admin-stat strong {
-  font-family: var(--display);
-  font-size: calc(2rem * var(--ogm-text-scale, 1));
+  font: var(--ogm-type-h1);
 }
 
-/* ConfirmDialog is a GlassDialog; this centres it as a card instead of a full sheet. */
-.admin-dialog-backdrop {
-  display: grid;
-  place-items: center;
-  padding: 20px;
+/* The dialogs (AdminCosts.dc.html `.ac-dlg`): a question in the middle, a sheet at the bottom, both in the middle of a
+   computer. All of it stays above the chat bar, which no board draws. */
+.admin-dialog-scrim.ogm-glass-scrim {
+  background: color-mix(in srgb, var(--ogm-ground-night) 66%, transparent);
 }
-
 .ogm-glass-sheet.admin-dialog {
-  position: relative;
-  inset: auto;
-  width: min(100%, 32rem);
-  padding: 26px;
+  --admin-dialog-bar: var(--executor-chat-clearance, 0px);
+  inset: calc(50% - var(--admin-dialog-bar) / 2) 14px auto;
+  gap: 16px;
+  max-height: calc(100% - 28px - var(--admin-dialog-bar));
+  padding: 20px;
+  translate: 0 -50%;
 }
-
 .ogm-dialog.admin-dialog > h2 {
   margin: 0;
   padding: 0;
-  font-family: var(--display);
-  font-size: calc(2rem * var(--ogm-text-scale, 1));
+  font: var(--ogm-component-sheet-title-font);
+  text-align: start;
+  text-wrap: balance;
+}
+.admin-dialog > p {
+  margin: 0;
+}
+.admin-dialog-buttons {
+  display: flex;
+  gap: 10px;
+}
+.admin-dialog-buttons > .ogm-glass-button {
+  flex: 1;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.ogm-glass-sheet.admin-dialog.admin-sheet {
+  inset: auto 10px max(10px, var(--safe-b), var(--admin-dialog-bar));
+  translate: none;
+}
+/* Sideways its content scrolls, and the rim would scroll with it. */
+@media (height <= 500px) {
+  .ogm-glass-sheet.admin-dialog {
+    border: 1px solid var(--ogm-ink-rule);
+  }
+  .ogm-glass-sheet.admin-dialog::before {
+    content: none;
+  }
+}
+@media (width >= 1280px) and (height > 600px) {
+  .ogm-glass-sheet.admin-dialog:is(*, .admin-sheet) {
+    inset: calc(50% - var(--admin-dialog-bar) / 2) auto auto 50%;
+    width: 500px;
+    padding: 26px;
+    translate: -50% -50%;
+  }
 }
 
 .admin-dialog-error {
-  margin: 16px 0 0;
+  margin: 0;
   color: var(--text-danger);
   font-weight: 800;
 }
 
-.admin-dialog-actions {
-  display: flex;
-  justify-content: end;
-  gap: 10px;
-  margin-top: 24px;
-}
-
 .admin-timeline-section,
 .admin-rollups {
-  margin-top: 22px;
-  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
 }
 
 .admin-timeline-scroll {
   overflow-x: auto;
-  margin-top: 18px;
 }
 
 .admin-timeline {
@@ -367,9 +396,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 9px 16px;
-  margin-block: 16px 24px;
-  color: var(--muted);
-  font-size: calc(0.82rem * var(--ogm-text-scale, 1));
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
 }
 
 .admin-rollup-legend span {
@@ -382,10 +410,6 @@
   width: 10px;
   height: 10px;
   border-radius: 3px;
-}
-
-.admin-rollup-group + .admin-rollup-group {
-  margin-top: 26px;
 }
 
 .admin-rollup-row {

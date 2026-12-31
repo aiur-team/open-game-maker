@@ -184,6 +184,7 @@
     body:has(.app-chrome .game-screen):has(.build-chat-dock[data-state='chat']) {
       position: fixed;
       inset: 0;
+      height: var(--screen-h);
       overflow: hidden;
     }
   }
@@ -203,13 +204,14 @@
 
   .build-chat-dock[data-state='chat'] {
     inset: 0;
+    height: var(--screen-h);
     align-items: stretch;
   }
 
   .build-chat-dock[data-state='chat'] .build-chat-panel {
     width: 100%;
     max-width: none;
-    height: 100svh;
+    height: var(--screen-h, 100svh);
     max-height: none;
     padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
     border: 0;

@@ -3,6 +3,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -77,8 +78,6 @@ describe('gm skills sync', () => {
     expect(result.out).toContain('installed gm-core');
     expect(readlinkSync(join(repo, '.codex/skills/gm-core'))).toBe('../../.claude/skills/gm-core');
     expect(readlinkSync(join(repo, '.agents/skills/gm-core'))).toBe('../../.claude/skills/gm-core');
-    expect(readlinkSync(join(repo, '.codex/skills/cameras'))).toBe('../../.claude/skills/vendor/phaser/cameras');
-    expect(statSync(join(repo, '.codex/skills/cameras/SKILL.md')).isFile()).toBe(true);
     expect(existsSync(join(repo, '.claude/skills/gm-core/package.json'))).toBe(false);
     expect(existsSync(join(repo, '.claude/skills/gm-core/references/example.test.ts'))).toBe(false);
     expect(existsSync(join(repo, '.claude/skills/gm-core/dist/example.js'))).toBe(false);
@@ -101,47 +100,38 @@ describe('gm skills sync', () => {
     );
   });
 
-  it('links vendored skills flat in .claude/skills and keeps the link across a pack update', async () => {
+  it('keeps vendored skills under vendor/, never beside the gm skills', async () => {
     const pack = makePack();
     const repo = tempDir('gm-game-');
     await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
 
-    expect(readlinkSync(join(repo, '.claude/skills/cameras'))).toBe('vendor/phaser/cameras');
-    expect(readFileSync(join(repo, '.claude/skills/cameras/SKILL.md'), 'utf8')).toContain('cameras v1');
-    expect(lstatSync(join(repo, '.claude/skills/gm-core')).isSymbolicLink()).toBe(false);
-
-    writeFileSync(join(pack, 'vendor/phaser/cameras/SKILL.md'), '---\nname: cameras\n---\ncameras v2\n');
-    const updated = await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
-
-    expect(updated.code).toBe(0);
-    expect(readlinkSync(join(repo, '.claude/skills/cameras'))).toBe('vendor/phaser/cameras');
-    expect(readFileSync(join(repo, '.claude/skills/cameras/SKILL.md'), 'utf8')).toContain('cameras v2');
-    expect(await gm(['skills', 'sync', '--check'], { cwd: repo, env: { GM_SKILLS_DIR: pack } })).toEqual({
+    expect(statSync(join(repo, '.claude/skills/vendor/phaser/cameras/SKILL.md')).isFile()).toBe(true);
+    for (const parent of ['.claude', '.codex', '.agents'])
+      expect(readdirSync(join(repo, parent, 'skills')).filter((name) => !name.startsWith('gm-'))).toEqual(
+        parent === '.claude' ? ['vendor'] : [],
+      );
+    expect(await gm(['skills', 'sync', '--check'], { cwd: repo, env: { GM_SKILLS_DIR: pack } })).toMatchObject({
       code: 0,
-      out: ['skills up to date'],
-      err: [],
     });
   });
 
-  it('retargets the links of a vendored skill that moved sets and removes them when it leaves the pack', async () => {
+  it('removes the flat links that earlier syncs made for vendored skills, and only those', async () => {
     const pack = makePack();
     const repo = tempDir('gm-game-');
     await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
+    symlinkSync('vendor/phaser/cameras', join(repo, '.claude/skills/cameras'));
+    for (const parent of ['.codex', '.agents']) {
+      symlinkSync('../../.claude/skills/vendor/phaser/cameras', join(repo, parent, 'skills/cameras'));
+      symlinkSync('../../elsewhere/mine', join(repo, parent, 'skills/mine'));
+    }
 
-    write(pack, 'vendor/gamedev/cameras/SKILL.md', '---\nname: cameras\n---\ncameras moved\n');
-    rmSync(join(pack, 'vendor/phaser'), { recursive: true });
-    const moved = await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
+    write(pack, 'gm-build/SKILL.md', '---\nname: gm-build\n---\nbuild v2\n');
+    const updated = await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
 
-    expect(moved.out.filter((line) => line.startsWith('kept local edit'))).toEqual([]);
-    expect(readlinkSync(join(repo, '.claude/skills/cameras'))).toBe('vendor/gamedev/cameras');
-    expect(readlinkSync(join(repo, '.codex/skills/cameras'))).toBe('../../.claude/skills/vendor/gamedev/cameras');
-    expect(readFileSync(join(repo, '.agents/skills/cameras/SKILL.md'), 'utf8')).toContain('cameras moved');
-
-    rmSync(join(pack, 'vendor/gamedev'), { recursive: true });
-    await gm(['skills', 'sync'], { cwd: repo, env: { GM_SKILLS_DIR: pack } });
-
-    expect(lstatExists(join(repo, '.claude/skills/cameras'))).toBe(false);
-    expect(statSync(join(repo, '.claude/skills/gm-core/SKILL.md')).isFile()).toBe(true);
+    expect(updated.out.filter((line) => line.startsWith('kept local edit'))).toEqual([]);
+    for (const parent of ['.claude', '.codex', '.agents'])
+      expect(lstatExists(join(repo, parent, 'skills/cameras')), parent).toBe(false);
+    for (const parent of ['.codex', '.agents']) expect(lstatExists(join(repo, parent, 'skills/mine'))).toBe(true);
     expect(await gm(['skills', 'sync', '--check'], { cwd: repo, env: { GM_SKILLS_DIR: pack } })).toMatchObject({
       code: 0,
     });

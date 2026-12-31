@@ -65,6 +65,15 @@ const isMedia = (b) =>
   (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) ||
   b.readUInt32BE(0) === 0x1a45dfa3;
 
+/** Smaller than any phone screenshot: such a picture is a sprite, an icon, a cover or a portrait, not a screen of ours. */
+const SCREEN = 780;
+
+/** Whether a picture may be a single image out of a bought pack: small, not listed as ours and not a grey box. */
+export function maybePackPicture(bytes, own) {
+  const size = pictureSize(bytes);
+  return Boolean(size) && Math.max(...size) < SCREEN && !own.has(sha256(bytes)) && !bytes.includes(GREY_NOTE);
+}
+
 /** The bytes to publish for one file: itself when it is ours, a font or text; otherwise its grey stand-in. */
 export function publicBytes(bytes, own) {
   if (bytes.length < 30 || own.has(sha256(bytes)) || bytes.includes(GREY_NOTE)) return { bytes, grey: false };
