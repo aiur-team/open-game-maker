@@ -29,3 +29,13 @@ it('leaves the arena and the play page to hand them over themselves', () => {
   expect(start('edit', true, true).focusGame).not.toHaveBeenCalled();
   expect(start('play', true).focusGame).not.toHaveBeenCalled();
 });
+
+it('leaves the keys with somebody who types a message', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const message = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'));
+  message.focus();
+  const { focusGame, rerender } = start('edit', false);
+  rerender({ mode: 'edit', playing: true, arenaActive: false });
+  expect(focusGame).not.toHaveBeenCalled();
+  host.remove();
+});
