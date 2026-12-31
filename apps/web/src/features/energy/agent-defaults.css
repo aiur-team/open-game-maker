@@ -13,6 +13,14 @@
 .agent-defaults .ogm-glass-segmented {
   flex-wrap: wrap;
 }
+/* glass.css .seg (124-125): bold, and what isn't picked is muted. */
+.agent-defaults .ogm-glass-segmented > button {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.agent-defaults .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+}
 .agent-defaults > p {
   margin: 0;
 }

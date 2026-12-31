@@ -1,5 +1,5 @@
 import { PARENT_TICKET_KEY } from '@ogm/builder';
-import { JobPlan, type WorkFacts } from '@ogm/contracts';
+import { JobPlan, ticketReference, type WorkFacts } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 
@@ -49,7 +49,7 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
 
 /** Whether a plan names a ticket of another repository than the game's, as `owner/name#12`. It needs no record here. */
 const isElsewhere = (need: string, repository: string) => {
-  const home = /^([\w.-]+\/[\w.-]+)#[1-9]\d*$/u.exec(need)?.[1];
+  const home = ticketReference(need)?.repo;
   return home !== undefined && home.toLowerCase() !== repository.toLowerCase();
 };
 
@@ -137,13 +137,14 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const needs = stepNeeds(deps.db, repository, issues);
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
   const [rows, reads] = await Promise.all([
-    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => trackerRow(deps, repo, String(issue))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);
   const landed = reads.flatMap((read) => (read.status === 'fulfilled' && read.value.landed) || []);
   const live = await liveCommits(deps, runner, repository, game.id, landed);
   const tickets = issues.map((issue, index) => {
-    const row = rows[index] ?? null;
+    const found = rows[index]!;
+    const row = found.status === 'fulfilled' ? found.value : null;
     const read = reads[index]!;
     const facts = read.status === 'fulfilled' ? read.value : undefined;
     return {

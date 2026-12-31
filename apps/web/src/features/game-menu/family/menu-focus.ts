@@ -7,15 +7,19 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
   const active = document.activeElement;
   const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-  // Left and right belong to a slider (the controller's handler on the document moves it); up and down leave it.
+  const picker = active instanceof HTMLSelectElement;
+  // Left and right belong to a slider or a picker (the controller's handler on the document moves it); up and down
+  // leave it. On a real keyboard every arrow is the picker's own.
+  if (sideways && !event.isTrusted && picker) return;
   if (sideways && active instanceof HTMLInputElement && active.type === 'range') return;
   // The global spatial navigator would cancel native activation and scrolling in these menus.
   if (event.key === 'Enter' || forward || backward) event.stopPropagation();
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
+  if (picker && !tab && event.isTrusted) return;
 
-  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href], ${tab ? 'input:not(:disabled), select:not(:disabled), textarea' : 'input[type="range"]'}:not(:disabled)`;
+  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href], ${tab ? 'input:not(:disabled), select:not(:disabled), textarea' : 'select:not(:disabled), input[type="range"]'}:not(:disabled)`;
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
   // Up and down go from row to row. A control beside another one is part of its row.
   const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';

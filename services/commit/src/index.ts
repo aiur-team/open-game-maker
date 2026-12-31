@@ -7,6 +7,7 @@ import {
   readNewGameStarter,
   renderNewGameRepository,
 } from '@ogm/game-repo-template';
+import { reviewedHistory } from '@ogm/asset-cards/host-grants';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
 import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
 import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
@@ -21,11 +22,13 @@ import { BoundaryChecker } from './boundary/checker.js';
 import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
 import { historyCopier } from './copy-history.js';
+import { offerCarrier } from './offer-carrier.js';
 import { GameRepositoryRecords } from './game-repository-record.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
 import { verifiedBoundaryCheck, verifiedRepositoryResolver } from './repo-visibility.js';
 import { createCommitApp } from './server.js';
+import { studioCheckouts } from './studio-checkout.js';
 import { QaCreateFence } from './qa-create-fence.js';
 import { DefaultTemplateSource, withGameTemplates } from './template-source.js';
 
@@ -82,10 +85,20 @@ async function main(): Promise<void> {
         records: new GameRepositoryRecords(config.dataDirectory),
         render: async (templateRef, game) =>
           renderNewGameRepository(await readNewGameStarter(newGameStarterDirectory(homedir(), templateRef)), game),
-        copyHistory: historyCopier({ token: (owner) => github.gitToken(owner) }),
+        copyHistory: historyCopier({
+          token: (owner) => github.gitToken(owner),
+          blocklist: () => blocklist.load(),
+          names: (gameId) => api.piiTerms(gameId),
+          reviewed: (gameId) => reviewedHistory(homedir(), gameId),
+        }),
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },
+      checkouts: studioCheckouts({
+        dataDirectory: config.dataDirectory,
+        token: (owner) => github.gitToken(owner),
+      }),
+      offers: offerCarrier({ token: (owner) => github.gitToken(owner) }),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,
     },

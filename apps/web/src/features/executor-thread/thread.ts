@@ -8,6 +8,7 @@ import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { untilAnswered } from '../../routes/admin/last-answer';
 import { codedError } from '../build-chat/composer-errors';
+import { keepMessage, readMessage } from '../build-chat/message-draft';
 import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 import { readList } from '../../lib/api/read-list';
 
@@ -94,10 +95,14 @@ export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
 }
 
+/** The tab keeps the draft through a reload, such as the one that opens a screen in a new version (#4977). */
+const keptDraft = (creatorId: string) => JSON.stringify(['executor', creatorId]);
+
 export function setThreadDraft(creatorId: string, draft: string): void {
   const current = useThreadStore.getState();
   if (!draft && current.owner !== creatorId) return;
   own(creatorId);
+  keepMessage(keptDraft(creatorId), draft);
   if (useThreadStore.getState().draft !== draft) useThreadStore.setState({ draft });
 }
 
@@ -140,7 +145,7 @@ function own(creatorId: string): void {
       after: 0,
       loaded: false,
       pointed: undefined,
-      draft: '',
+      draft: readMessage(keptDraft(creatorId)) ?? '',
     });
 }
 

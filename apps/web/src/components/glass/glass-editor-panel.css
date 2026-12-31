@@ -194,14 +194,8 @@
   max-height: var(--panel-height);
   width: 400px;
 }
-/* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
-.ev[data-size='landscape']:is(
-    [data-shows='settings'],
-    [data-shows='controls'],
-    [data-shows='properties'],
-    [data-shows='sound']
-  )
-  .rp {
+/* The *Landscape boards: 340px for settings and tracks, 300px for a game's own controls, 360px for what a test tries. */
+.ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
   width: 340px;
 }
 .ev[data-size='landscape'][data-shows='test'] .rp {
@@ -357,12 +351,21 @@
   padding-top: 10px;
 }
 /* What no board draws ends a list. It is a scroll away, and the drawer is as high as its board without it. */
-.ev .drawer .set.beyond {
+.ev .drawer .set.beyond,
+.ev .rp .set.beyond[data-tucked] {
   height: 0;
   margin-top: 0;
 }
 .ev .drawer .set.beyond > :first-child {
   margin-top: 8px;
+}
+/* Then the list ends in the game's own buttons, whose glow reaches the panel's edge (V2LokiTuning). */
+.ev .drawer .scr:has(> [data-tucked]) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
+}
+.ev .set.beyond[data-tucked] > :first-child {
+  margin-top: 20px;
 }
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);

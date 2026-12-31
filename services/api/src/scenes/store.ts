@@ -13,7 +13,9 @@ import {
 import { schema, type Db } from '@ogm/db';
 import { commitScene, isAgent, sha256Canonical, type CommitSceneResult } from '@ogm/design-log';
 
-import { sceneSummary, type SceneSummary } from '../scenery/source.js';
+import { awaitCommit } from '../editor-commits/waiting.js';
+import { sceneSummary, type SceneFiles, type SceneSummary } from '../scenery/source.js';
+import { inheritSettings, startAsDraft } from './settings.js';
 
 /**
  * The shared scene store (#1209): #1207's head and revision log in the API's database, so the creator's map maker and
@@ -121,7 +123,7 @@ export function seedRefusal(
 export function seedScene(
   db: Db,
   gameId: string,
-  files: SceneStore,
+  { settings, ...files }: SceneFiles,
   now: Date,
   options: { replaceUnsaved?: boolean } = {},
 ): SceneStore {
@@ -135,6 +137,8 @@ export function seedScene(
         .run();
     }
     insertStore(tx, gameId, files, now);
+    if (settings) inheritSettings(tx, gameId, scene, settings);
+    if (!options.replaceUnsaved && files.head.rev > 0) startAsDraft(tx, gameId, scene);
     return files;
   });
 }
@@ -159,6 +163,8 @@ export type SceneWrite = {
   label: string;
   now: Date;
   createOnly?: boolean;
+  /** As in `commitScene`. */
+  replaces?: number;
 };
 
 export class SceneAlreadyExistsError extends Error {}
@@ -194,8 +200,19 @@ export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSce
         set: { rev: result.head.rev, doc, updatedAt },
       })
       .run();
+    /* A game may build from its scenes on `main`, and an agent's work gets there with its pull request. */
+    if (!isAgent(write.author)) awaitCommit(tx, gameId, 'scene', write.doc.scene);
+    else if (!store?.log.length) startAsDraft(tx, gameId, write.doc.scene);
     return result;
   });
+}
+
+/**
+ * The history as a game's repository holds it: any copy or a later public repository shows that, so it says that a creator
+ * made a revision and never who. Agents get it this way too, because they commit what they pull.
+ */
+export function nameless(store: SceneStore): SceneStore {
+  return { ...store, log: store.log.map((entry) => (isAgent(entry.author) ? entry : { ...entry, author: 'creator' })) };
 }
 
 /** A creator's display name as a scene author slug (`Kevin` → `kevin`); `creator` when it has no usable letters. */

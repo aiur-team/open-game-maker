@@ -78,3 +78,16 @@ export async function createCommit(
   });
   return response.data.sha;
 }
+
+export async function readText(
+  request: GitHubRequest,
+  repository: { owner: string; name: string },
+  sha: string,
+): Promise<string> {
+  const blob = await request<{ content: string }>('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', {
+    owner: repository.owner,
+    repo: repository.name,
+    file_sha: sha,
+  });
+  return Buffer.from(blob.data.content, 'base64').toString('utf8');
+}

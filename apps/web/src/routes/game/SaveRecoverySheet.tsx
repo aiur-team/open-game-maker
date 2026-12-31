@@ -149,6 +149,7 @@ function CopyReview({
       </p>
       <div className="ogm-save-history-list">
         <GlassSaveEntry
+          thumbnail={copy.thumbnail}
           title={<RecoveryDate createdAt={copy.createdAt} />}
           detail={<CopyDetails copy={copy} label="This device" />}
         />

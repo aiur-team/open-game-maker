@@ -13,9 +13,13 @@ import { readGameFolder } from './game-folder.js';
  */
 export type StoredCommit = { sha: string; keeps?: (path: string) => boolean };
 
-type CommitData = { parents: { sha: string }[] };
+type CommitData = { message: string; author: { name: string }; parents: { sha: string }[] };
 
-async function findCommit(request: GitHubRequest, repository: GameRepository, sha: string): Promise<CommitData | null> {
+export async function findCommit(
+  request: GitHubRequest,
+  repository: GameRepository,
+  sha: string,
+): Promise<CommitData | null> {
   try {
     const { data } = await request<CommitData>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {
       ...repository,
@@ -25,6 +29,22 @@ async function findCommit(request: GitHubRequest, repository: GameRepository, sh
     return data;
   } catch (error) {
     if (error instanceof GitHubRequestError && (error.status === 404 || error.status === 422)) return null;
+    throw error;
+  }
+}
+
+/** The commit that `ref`, as `heads/main`, points to; undefined when the repository has no such ref. */
+export async function refAt(
+  request: GitHubRequest,
+  { owner, name }: GameRepository,
+  ref: string,
+): Promise<string | undefined> {
+  try {
+    const at = { owner, repo: name, ref };
+    const { data } = await request<{ object: { sha: string } }>('GET /repos/{owner}/{repo}/git/ref/{ref}', at);
+    return data.object.sha;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return undefined;
     throw error;
   }
 }

@@ -8,12 +8,17 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
+import { EditorSaveFile, EditorSavePath } from './editor-saves.js';
+import { OfferContents, OfferedSave, OfferTake, SavedClash } from './offer-contents.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
 const Sha = z.string().min(1);
+const OffersTaken = z.array(Sha).max(20);
+const VersionRef = z.string().regex(/^branch\/[A-Za-z0-9_-]{1,64}$/u);
+const OfferRef = z.string().regex(/^offer\/[A-Za-z0-9_-]{1,64}$/u);
 // A game's folder name under `games/`: the shareable URL slug, so it stays a plain path segment (#513).
 const Slug = z
   .string()
@@ -91,6 +96,98 @@ export const CommitOp = z.discriminatedUnion('kind', [
       at: Sha.optional(),
     })
     .strict(),
+  // Writes and deletes scenes, their settings, presets and fights as the editor holds them now.
+  z
+    .object({
+      kind: z.literal('save_editor_files'),
+      gameId: Identifier,
+      files: z.array(EditorSaveFile),
+      removed: z.array(EditorSavePath),
+      // Nobody but the game's makers has this yet: refused while everyone can read the repository.
+      unreleased: z.literal(true).optional(),
+    })
+    .strict(),
+  // Makes a version's branch hold this design. The branch is made with the first design that differs from `from`.
+  z
+    .object({
+      kind: z.literal('save_version'),
+      gameId: Identifier,
+      branch: VersionRef,
+      // The commit the version's build is from. One that the branch lacks is merged into it.
+      from: Sha,
+      // The commit this service last put there. Anything else on the branch came from outside and stays.
+      head: Sha.optional(),
+      design: z.string(),
+      // Like in `save_editor_files`.
+      unreleased: z.literal(true).optional(),
+      // Where the versions stand whose changes went into this one.
+      merged: z.array(Sha).max(50).optional(),
+      // The offer that was taken into it. The repository has had its commit since `compare_offer`.
+      taken: OfferTake.optional(),
+    })
+    .strict(),
+  /*
+   * Keeps what a copy offers as one commit on a branch of the copy, and brings only that commit into the original's
+   * repository. Both need a repository of their own with a shared history. The original's `main` is never touched.
+   */
+  z
+    .object({
+      kind: z.literal('bring_offer'),
+      // The original.
+      gameId: Identifier,
+      copyId: Identifier,
+      offer: OfferRef,
+      // Where the offered version stands; without one it is what is in Main.
+      from: Sha.optional(),
+      // The design as it is offered.
+      design: z.string(),
+      // An offer of the same version that still waits: its commit is answered when it holds the same.
+      waiting: Sha.optional(),
+      // Offers of this copy that the original took, the newest first: this one goes on from there.
+      taken: OffersTaken.optional(),
+    })
+    .strict(),
+  // Says what a `bring_offer` would bring, and writes nothing.
+  z
+    .object({
+      kind: z.literal('read_offer'),
+      gameId: Identifier,
+      copyId: Identifier,
+      from: Sha.optional(),
+      design: z.string(),
+      taken: OffersTaken.optional(),
+    })
+    .strict(),
+  // Says what taking the offer into the commit `from` meets, and refuses what the original may not hold. Changes no branch.
+  z
+    .object({
+      kind: z.literal('compare_offer'),
+      gameId: Identifier,
+      copyId: Identifier,
+      offer: OfferRef,
+      sha: Sha,
+      from: Sha,
+    })
+    .strict(),
+  /*
+   * Merges a taken offer into `main`, with its assets and code: `sha` is the version that took it, or the offer itself.
+   * The design stays as it is there, because a release writes it. Scenes, presets and fights that both changed stay too:
+   * the studio commits what its owner chose. With `check` it only tells what it would meet.
+   */
+  z
+    .object({
+      kind: z.literal('land_offer'),
+      gameId: Identifier,
+      sha: Sha,
+      // The commit is the offer itself, not a version that took it: a public original may have no commit of the version.
+      offer: z.literal(true).optional(),
+      check: z.literal(true).optional(),
+      // The assets that both changed and that its owner took from the offer. Any other stays as it is in Main.
+      take: z.array(z.strictObject({ id: z.string(), seen: z.string() })).optional(),
+    })
+    .strict(),
+  // Takes an offer out of both repositories again.
+  z.object({ kind: z.literal('drop_offer'), gameId: Identifier, copyId: Identifier, offer: OfferRef }).strict(),
   /*
    * Adds library lock entries, and their CREDITS.md lines, for catalogue assets the editor picker set (#2341). The
    * service refuses any id the game's allowlist does not hold and any entry whose rights are not clean.
@@ -135,6 +232,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
           })
           .strict(),
       ),
+      // Where the versions stand whose changes are in it, so that git knows them as merged.
+      merged: z.array(Sha).max(50).optional(),
       // The executor-approved promotion path: only a promotion may also write `packages/`.
       promotion: z.boolean().optional(),
     })
@@ -206,6 +305,23 @@ export const CommitOp = z.discriminatedUnion('kind', [
 
 export type CommitOp = z.infer<typeof CommitOp>;
 
+/** Something in an old commit of a game that a copy may not get. `path` and `sha256` are empty for the commit itself. */
+export const PastFinding = z
+  .object({
+    path: z.string(),
+    commit: Sha,
+    sha256: z.string(),
+    what: z.enum(['key', 'random', 'asset', 'personal', 'excluded', 'author']),
+  })
+  .strict();
+export type PastFinding = z.infer<typeof PastFinding>;
+
+/** Why a copy starts from one commit instead of the original's history. It never says what a file holds. */
+export const PastLeft = z
+  .object({ why: z.enum(['found', 'readers', 'unchecked']), found: z.array(PastFinding).max(100) })
+  .strict();
+export type PastLeft = z.infer<typeof PastLeft>;
+
 export const CommitResult = z.discriminatedUnion('ok', [
   z
     .object({
@@ -224,10 +340,41 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ owner: z.string().min(1), name: z.string().min(1) })
         .strict()
         .optional(),
+      // Set for a copy that starts without the original's history.
+      pastLeft: PastLeft.optional(),
+      // What the original of a copy had saved in its editor at the copied commit, named like in `save_editor_files`.
+      saves: z.array(EditorSaveFile).optional(),
+      // Set for a `bring_offer` that stays with the copy until it is taken: everyone can read the original's repository.
+      stays: z.literal(true).optional(),
+      // What is in the offer of a `bring_offer` or a `read_offer`.
+      contents: OfferContents.optional(),
+      // What a `compare_offer` met: the design of the last commit that both have, and what its owner has to choose.
+      comparison: z
+        .object({ design: z.string(), saved: z.array(SavedClash) })
+        .strict()
+        .optional(),
+      // What a `land_offer` with `check` would bring into Main, which of it changed there too, and whether it takes a build.
+      // Without `check`: the assets that both changed and that stayed as they are in Main.
+      landing: z
+        .object({ saved: z.array(SavedClash), saves: z.array(OfferedSave), rebuild: z.boolean() })
+        .strict()
+        .optional(),
     })
     .strict(),
+  // `outside` says that a `save_version` was refused because somebody else pushed to the version's branch.
+  // `unrelated` says that a `bring_offer` was refused because the repositories share no history.
+  // `clashes` names the files of code that a `compare_offer` or `land_offer` could not join.
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
-  z.object({ ok: z.literal(false), verdict: BoundaryVerdict, moved: MainMovedSchema.optional() }).strict(),
+  z
+    .object({
+      ok: z.literal(false),
+      verdict: BoundaryVerdict,
+      moved: MainMovedSchema.optional(),
+      outside: z.literal(true).optional(),
+      unrelated: z.literal(true).optional(),
+      clashes: z.array(z.string()).optional(),
+    })
+    .strict(),
 ]);
 
 export type CommitResult = z.infer<typeof CommitResult>;

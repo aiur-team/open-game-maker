@@ -1,3 +1,4 @@
+import { MAX_PLAN_STEPS } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { expect, it } from 'vitest';
 
@@ -100,6 +101,37 @@ it("does not take the request that blocks a planner's step for a step", async ()
   expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ id: '62', needs: [], closed: false }]);
 });
 
+// #4851: a plan could not hold more than 12 steps.
+it('shows every wait of a plan at the limit', async () => {
+  const waits = Array.from({ length: MAX_PLAN_STEPS }, (_, index) =>
+    [index - 1, index - 7].filter((need) => need >= 0),
+  );
+  const issue = (index: number) => 1001 + index;
+  const handedIn: Filed = {
+    ...STEP,
+    id: 'j_outside',
+    kind: 'new_game',
+    key: null,
+    worker: 'external',
+    plan: {
+      ...STEP.plan,
+      tickets: waits.map((needs, index) => ({
+        ...ticket(`S${index}`, ['It works']),
+        dependsOn: needs.map((need) => `S${need}`),
+      })),
+    },
+    issues: waits.map((_, index) => [`S${index}`, issue(index)]),
+  };
+  const issues = Object.fromEntries(
+    waits.map((_, index) => [issue(index), { title: `Step ${index}`, labels: ['game:firefly'] }]),
+  );
+  const { get } = await setup([handedIn], issues);
+  const { tickets } = (await get('/build-order/plan')).body;
+  expect(tickets.map(({ id, needs }: Record<string, unknown>) => [id, needs])).toEqual(
+    waits.map((needs, index) => [String(issue(index)), needs.map((need) => String(issue(need)))]),
+  );
+});
+
 // An outside agent can name a ticket of another repository that no job of ours filed (#4797).
 it('says only outside of a ticket in another repository that has no record here', async () => {
   const step = (key: string, dependsOn: string[]) => ({ ...ticket(key, ['It works']), dependsOn });
@@ -116,6 +148,7 @@ it('says only outside of a ticket in another repository that has no record here'
         step('level', ['art', 'Kim/hidden-game#48151', 'kim/hidden-game#48152']),
         step('boss', ['art', 'kim/hidden-game#']),
         step('music', ['Fixture/shared#48153']),
+        step('song', ['art', 'kim/hidden-game#62']),
       ],
     },
     issues: [
@@ -123,6 +156,7 @@ it('says only outside of a ticket in another repository that has no record here'
       ['art', 63],
       ['boss', 64],
       ['music', 70],
+      ['song', 71],
     ],
   };
   const { get } = await setup([handedIn]);
@@ -134,6 +168,8 @@ it('says only outside of a ticket in another repository that has no record here'
     // Mistyped, and a ticket of this repository that is not a step: neither is known to be outside.
     ['64', undefined, undefined],
     ['70', undefined, undefined],
+    // The other repository's 62 is not the 62 here.
+    ['71', ['63'], true],
   ]);
   expect(JSON.stringify(body)).not.toMatch(/kim|hidden|4815/iu);
 });

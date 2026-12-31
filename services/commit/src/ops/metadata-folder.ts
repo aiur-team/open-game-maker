@@ -1,4 +1,4 @@
-import { ASSET_CHOICE_FILES, gameSourcePath, ROOT_GAME_PATH } from '@ogm/contracts';
+import { ASSET_CHOICE_FILES, gameSourcePath, isEditorSave, ROOT_GAME_PATH } from '@ogm/contracts';
 
 import { GitHubRequestError } from '../github-request.js';
 import type { GameRepository, GitHubRequest } from '../types.js';
@@ -27,9 +27,12 @@ export function assetChoicePaths(folder: string) {
   return [at(allow), at(rules), at(dislikes), at(scope), at(decisions)] as const;
 }
 
-/**
- * Whether a file of a game, named from its folder, holds asset choices. They say what to use next and are no part of
- * the game that was built, so a new one never stands in the way of a save, a change or an earlier version.
- */
-export const isAssetChoice = (path: string): boolean =>
+const isAssetChoice = (path: string): boolean =>
   ASSET_CHOICE_FILES.some((file) => path === file || path === `ogm/${file}`);
+
+/**
+ * Whether a file of a game, named from its folder, holds what its makers keep saving beside the design: asset choices,
+ * scenes, presets and fights. The studio reads them from its own store or from `main`, whichever build is open, so a new
+ * one never stands in the way of a save, a change or an earlier version.
+ */
+export const isSavedBesideDesign = (path: string): boolean => isAssetChoice(path) || isEditorSave(path);

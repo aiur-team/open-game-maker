@@ -11,8 +11,7 @@ import {
 
 import { canonical } from './canonical.js';
 import { sha256Canonical } from './hash.js';
-
-type Units = Map<string, unknown>;
+import { isAgent, isLocked, locked, same, undoesCreatorIn, unlocked, type Units } from './scene-writers.js';
 
 export class InvalidSceneError extends Error {
   constructor(message: string) {
@@ -27,10 +26,6 @@ export class SceneBaseUnavailableError extends Error {
     super(message);
     this.name = 'SceneBaseUnavailableError';
   }
-}
-
-export function isAgent(author: string): boolean {
-  return author.startsWith('agent:');
 }
 
 export function emptyScene(game: string, scene: string, packAdapter: string): SceneDoc {
@@ -79,26 +74,6 @@ export function fromUnits(head: SceneDoc, units: Units): SceneDoc {
   return parsed.data;
 }
 
-function unlocked(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || !('lockedBy' in value)) return value;
-  const rest = { ...(value as Record<string, unknown>) };
-  delete rest.lockedBy;
-  return rest;
-}
-
-function locked(value: unknown, lock: boolean): unknown {
-  if (value === undefined || typeof value !== 'object' || value === null) return value;
-  return lock ? { ...(value as object), lockedBy: 'creator' } : unlocked(value);
-}
-
-function same(left: unknown, right: unknown): boolean {
-  return canonical(left ?? null) === canonical(right ?? null);
-}
-
-function isLocked(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && (value as { lockedBy?: unknown }).lockedBy === 'creator';
-}
-
 /** Rebuild the document as it was at `rev` by undoing later revisions from the head. */
 export function sceneAt(head: SceneHead, log: readonly SceneRevision[], rev: number): SceneDoc {
   if (rev === head.rev) return head.doc;
@@ -128,6 +103,15 @@ function containers(unit: string, ...values: unknown[]): string[] {
   });
 }
 
+function changesBetween(current: Units, next: Units): SceneChange[] {
+  return [...new Set([...current.keys(), ...next.keys()])].flatMap((unit) => {
+    const before = current.get(unit);
+    const after = next.get(unit);
+    if (same(before, after) && (before === undefined) === (after === undefined)) return [];
+    return [{ unit, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) }];
+  });
+}
+
 export type CommitSceneInput = {
   head: SceneHead;
   log: readonly SceneRevision[];
@@ -138,6 +122,11 @@ export type CommitSceneInput = {
   source: SceneSource;
   label: string;
   now: Date;
+  /**
+   * The newest revision whose edits a creator knows they replace. What another creator changed later is refused as a
+   * conflict; without it a creator's edits always apply.
+   */
+  replaces?: number;
 };
 
 export type CommitSceneResult =
@@ -145,7 +134,8 @@ export type CommitSceneResult =
   | { ok: false; conflicts: SceneConflict[] };
 
 /**
- * Apply a writer's edits on the current head. A creator's edits always apply and lock what they touch; an agent's
+ * Apply a writer's edits on the current head. A creator's edits lock what they touch, and apply unless they would undo
+ * those of another creator unseen (`replaces`); an agent's
  * edit to anything the creator locked, or to a unit another writer changed after the agent's base, refuses the whole
  * push with the conflicts.
  */
@@ -169,11 +159,13 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
 
   const next: Units = new Map(current);
   const conflicts: SceneConflict[] = [];
+  const undoesCreator = undoesCreatorIn({ ...input, base, current, conflicts });
   for (const unit of new Set([...base.keys(), ...mine.keys()])) {
     const value = mine.get(unit);
     const edited = !same(unlocked(base.get(unit)), unlocked(value));
     if (!agent) {
       if (edited) {
+        if (undoesCreator(unit, value)) continue;
         if (value === undefined) next.delete(unit);
         // `meta` is document fields, not a unit that can carry a lock.
         else next.set(unit, unit === 'meta' ? value : locked(value, true));
@@ -220,7 +212,7 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
     if (layer === undefined || next.has(layer)) continue;
     if (!agent) {
       if (mine.has(layer)) next.set(layer, locked(mine.get(layer), true));
-      else next.delete(unit);
+      else if (!undoesCreator(unit, undefined)) next.delete(unit);
       continue;
     }
     // Either the agent added `unit` to a layer someone else deleted, or deleted a layer someone else added `unit` to.
@@ -238,13 +230,7 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
   if (conflicts.length > 0) return { ok: false, conflicts };
 
   const doc = fromUnits(head.doc, next);
-  const changes: SceneChange[] = [];
-  for (const unit of new Set([...current.keys(), ...next.keys()])) {
-    const before = current.get(unit);
-    const after = next.get(unit);
-    if (same(before, after) && (before === undefined) === (after === undefined)) continue;
-    changes.push({ unit, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
-  }
+  const changes = changesBetween(current, next);
   const rebased = input.baseRev < head.rev;
   if (changes.length === 0) return { ok: true, head, revision: null, rebased };
   const revision: SceneRevision = {

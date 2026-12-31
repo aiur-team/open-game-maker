@@ -67,6 +67,7 @@ describe('ViewportTracker', () => {
     });
     const probe = container.firstElementChild as HTMLElement;
     expect(probe.style.paddingTop).toContain('var(--game-cover-top, 0px)');
+    expect(probe.style.paddingBottom).toContain('var(--game-cover-bottom, 0px)');
     expect(observed.get(probe)).toEqual({ box: 'border-box' });
     frame(0);
     paddingTop = '72px';

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { Id } from './api.js';
 import { IsoTimeSchema, RevisionSchema, StableIdSchema, patchSchema } from './design-log.js';
+import { OfferTake, SavedClash } from './offer-contents.js';
 
 export const BranchSchema = z.looseObject({
   id: StableIdSchema,
@@ -23,6 +24,8 @@ export const BranchSchema = z.looseObject({
   status: z.enum(['active', 'archived', 'merged']),
   createdBy: StableIdSchema,
   createdAt: IsoTimeSchema,
+  /** Somebody pushed to the version's branch, so its changes are saved in the studio only. */
+  changedOutside: z.literal(true).optional(),
 });
 export type Branch = z.infer<typeof BranchSchema>;
 
@@ -48,6 +51,8 @@ export const MergeConflictSchema = z.looseObject({
   kind: z.enum(['both_changed', 'delete_vs_edit', 'control_removed']),
   ours: conflictSideSchema,
   theirs: conflictSideSchema,
+  /** Set when a scene, preset, fight or asset of an offer clashes, instead of a value of the design. */
+  saved: SavedClash.optional(),
   resolution: resolutionSchema.optional(),
 });
 export type MergeConflict = z.infer<typeof MergeConflictSchema>;
@@ -65,6 +70,23 @@ export const MergePlanSchema = z.looseObject({
   sourceBuildId: StableIdSchema.optional(),
   /** Set when the source version belongs to another game: a fork's change offered back to its original. */
   sourceGameId: GameIdSchema.optional(),
+  /** The commit of an offer that is merged in git, with the scenes, presets, fights, assets and code in it (#4912). */
+  offeredCommit: OfferTake.shape.sha.optional(),
+  /** The commit that brings an offer's files into Main with the version that took it. */
+  carries: z
+    .strictObject({
+      sha: OfferTake.shape.sha,
+      /** It is the offer itself, because its version has no commit. */
+      offer: z.literal(true).optional(),
+      /** The commit of Main that has it. */
+      onMain: OfferTake.shape.sha.optional(),
+      /** It has code or assets, which reach players only with a build of them; `built` once there was one. */
+      rebuild: z.literal(true).optional(),
+      built: z.literal(true).optional(),
+      /** It put scenes, presets or fights into the editor. */
+      saves: z.literal(true).optional(),
+    })
+    .optional(),
   targetBranchId: StableIdSchema,
   baseRev: RevisionSchema,
   auto: z.array(patchSchema),
