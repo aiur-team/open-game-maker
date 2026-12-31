@@ -38,6 +38,12 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     doc: 'gm publish: wait for that result before testing here, in ms (default 600000)',
   },
   {
+    name: 'OGM_INPUT_CHECK_WEBKIT',
+    unit: 'api',
+    kind: 'secret',
+    doc: "ws address with its secret path of Safari's engine on another computer, for the input check (ops/webkit-server)",
+  },
+  {
     name: 'OGM_UPLOAD_MIN_FREE_GB',
     unit: 'api',
     kind: 'int',
