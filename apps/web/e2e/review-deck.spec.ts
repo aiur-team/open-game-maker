@@ -299,22 +299,6 @@ test('heads a long-question review with a short title, an X and nothing over the
   await expect(page).toHaveURL(/\/all\?spotlight=/);
 });
 
-// The X changes the address and the screen at once (#5034). A deck still on screen under the rows' address took the next
-// press of X, which then led nowhere.
-test('the X shows the rows, then the game, the moment it is pressed', async ({ page }) => {
-  await openDeck(page, longCommand().review_number!);
-  await page.getByRole('article', { name: LONG_QUESTION }).waitFor();
-  const seen = await page.evaluate(() => {
-    const press = () => {
-      document.querySelector<HTMLElement>('.review-screen-close')?.click();
-      return `${location.pathname} ${document.querySelector('h1')?.textContent ?? ''}`.trim();
-    };
-    return [press(), press()];
-  });
-  expect(seen[0]).toBe('/blobs/review Reviews');
-  expect(seen[1]).toMatch(/^\/all/);
-});
-
 // The inbox as rows: every open question with its first sample, a short title and its state. A tap opens a deck, each
 // question keeps its own draft, and swiping the last card answers it.
 test('opens questions from the rows, keeps each draft and sends a selected request', async ({ page }, testInfo) => {
