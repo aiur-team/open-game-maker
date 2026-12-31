@@ -14640,6 +14640,10 @@
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1280x800"],
       "parts": {
+        "values-panel": {
+          "design": ".rp",
+          "live": ".ogm-board.ev .rp"
+        },
         "games": {
           "design": ".ctop [aria-label='Games']",
           "live": ".ogm-board.ev .ctop [aria-label='Games']"
