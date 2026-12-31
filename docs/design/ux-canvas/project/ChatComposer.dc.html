@@ -34,7 +34,7 @@
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"placeholder":{"editor":"text","default":"Message"},"mode":{"editor":"enum","options":["idle","text","dictate","muted","live"],"default":"idle"},"compact":{"editor":"boolean","default":false},"open":{"editor":null},"text":{"editor":null},"said":{"editor":null},"chips":{"editor":null},"onAttach":{"editor":null},"onRemoveChip":{"editor":null},"onSend":{"editor":null},"silent":{"editor":null},"cost":{"editor":"text","default":""},"left":{"editor":"text","default":""},"$preview":{"width":390,"height":240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"placeholder":{"editor":"text","default":"Message"},"mode":{"editor":"enum","options":["idle","text","dictate","muted","live"],"default":"idle"},"compact":{"editor":"boolean","default":false},"open":{"editor":null},"text":{"editor":null},"said":{"editor":null},"interim":{"editor":null},"quiet":{"editor":null},"chips":{"editor":null},"onAttach":{"editor":null},"onRemoveChip":{"editor":null},"onSend":{"editor":null},"silent":{"editor":null},"cost":{"editor":"text","default":""},"left":{"editor":"text","default":""},"$preview":{"width":390,"height":240}}'>
 class Component extends DCLogic {
   renderVals() {
     var s = this.state || {};
@@ -47,8 +47,8 @@ class Component extends DCLogic {
     var voice = mode === 'dictate' || mode === 'live';
     var text = s.text != null ? s.text : (p.text || (mode === 'text' ? 'Make the bend wider' : ''));
     var hasText = text.length > 0;
-    var said = p.silent ? '' : p.said || (mode === 'live' ? 'Can the torches flicker a bit more,' : 'Make the forest road bend wider near the camp and put two more torches by the');
-    var interim = p.silent ? '' : mode === 'live' ? ' like a real flame' : ' gate';
+    var said = p.silent || p.interim ? '' : p.said || (mode === 'live' ? 'Can the torches flicker a bit more,' : 'Make the forest road bend wider near the camp and put two more torches by the');
+    var interim = p.interim ? p.interim : p.silent ? '' : mode === 'live' ? ' like a real flame' : ' gate';
     var chips = (p.chips || []).map(function (c) {
       return { name: c.name, img: c.img, label: 'Remove ' + c.name, remove: function () { if (p.onRemoveChip) p.onRemoveChip(c.id); } };
     });
@@ -58,7 +58,7 @@ class Component extends DCLogic {
     var hasCost = !voice && hasText && !!p.cost;
     var isOver = hasCost && !!p.left;
     return {
-      wrapCls: 'cwrap rim' + (p.compact ? ' compact' : '') + (mode === 'live' ? ' live' : '') + (voice && muted ? ' muted' : ''),
+      wrapCls: 'cwrap rim' + (p.compact ? ' compact' : '') + (mode === 'live' ? ' live' : '') + (voice && muted ? ' muted' : '') + (p.quiet ? ' quiet' : ''),
       wrapStyle: alone ? 'box-sizing:border-box;width:390px;height:240px;padding:0 10px 14px;display:flex;flex-direction:column;justify-content:flex-end;background:#0f0e16' : '',
       placeholder: p.placeholder ?? 'Message', open: p.open, isLink: !!p.open, isField: !p.open,
       chips: chips, hasChips: chips.length > 0,

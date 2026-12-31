@@ -10779,62 +10779,6 @@
         }
       }
     },
-    "limit-reached": {
-      "source": "docs/design/ux-canvas/project/LimitReached.dc.html",
-      "route": "/g/g_cellar?mode=edit",
-      "fixture": "limit-reached",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
-      "own": ["apps/web/src/features/energy/LimitReached.tsx", "apps/web/src/features/energy/limit-reached.css"],
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/energy/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/games/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "sheet": {
-          "design": ".pane",
-          "live": ".limit-reached"
-        },
-        "art": {
-          "design": ".pane > img",
-          "live": ".limit-reached-art"
-        },
-        "title": {
-          "design": ".pane h1",
-          "live": ".limit-reached > h2"
-        },
-        "when": {
-          "design": ".pane > p",
-          "live": ".limit-reached-when"
-        },
-        "saved": {
-          "design": ".pane .well",
-          "live": ".limit-reached-saved"
-        },
-        "remind": {
-          "design": ".pane button.btn",
-          "live": ".limit-reached-actions > button:first-child"
-        },
-        "edit": {
-          "design": ".pane a.btn",
-          "live": ".limit-reached-actions > button:last-child"
-        }
-      }
-    },
     "bug-report": {
       "source": "docs/design/ux-canvas/project/BugReport.dc.html",
       "route": "/g/g_cellar",
@@ -11202,14 +11146,7 @@
           "live": ".voice-live-controls button:nth-child(3)"
         }
       },
-      "known": [
-        "390x844 frame",
-        "390x844 transcript",
-        "390x844 reply",
-        "390x844 speaking",
-        "390x844 mute",
-        "390x844 chat"
-      ]
+      "known": ["390x844 speaking"]
     },
     "voice-live-full-landscape": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullLandscape.dc.html",
@@ -11280,15 +11217,7 @@
           "live": ".voice-live-controls button:nth-child(3)"
         }
       },
-      "known": [
-        "844x390 frame",
-        "844x390 timer",
-        "844x390 transcript",
-        "844x390 reply",
-        "844x390 speaking",
-        "844x390 mute",
-        "844x390 chat"
-      ]
+      "known": ["844x390 speaking"]
     },
     "voice-live-full-desktop": {
       "source": "docs/design/ux-canvas/project/VoiceLiveFullDesktop.dc.html",
@@ -11359,14 +11288,7 @@
           "live": ".voice-live-controls button:nth-child(3)"
         }
       },
-      "known": [
-        "1440x900 frame",
-        "1440x900 transcript",
-        "1440x900 reply",
-        "1440x900 speaking",
-        "1440x900 mute",
-        "1440x900 chat"
-      ]
+      "known": ["1440x900 speaking"]
     },
     "agent-chat": {
       "source": "docs/design/ux-canvas/project/AgentChat.dc.html",
@@ -11397,6 +11319,7 @@
         "docs/design/ux-canvas/project/proto.js",
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
         "docs/design/ux-canvas/project/ChatComposer.dc.html",
         "apps/web/design-parity/fonts/"
       ],
@@ -11417,39 +11340,19 @@
           "design": ".msg.me",
           "live": ".edit-workspace-chat .ogm-message-self"
         },
-        "step": {
-          "design": ".msg.me + .step",
-          "live": ".edit-workspace-chat .ogm-message-self + .ogm-glass-chat-step"
-        },
-        "question": {
-          "design": ".msg.a",
-          "live": ".edit-workspace-chat .command"
-        },
-        "first": {
-          "design": ".pick[aria-label=A]",
-          "live": ".edit-workspace-chat [aria-label=A]"
-        },
-        "second": {
-          "design": ".pick[aria-label=B]",
-          "live": ".edit-workspace-chat [aria-label=B]"
-        },
         "composer": {
           "design": ".cbox",
           "live": ".edit-workspace-chat aiur-composer"
+        },
+        "reply": {
+          "design": ".msg.a",
+          "live": ".edit-workspace-chat .ogm-message-agent"
+        },
+        "step": {
+          "design": ".step",
+          "live": ".edit-workspace-chat .ogm-glass-chat-step"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 title",
-        "390x844 minimise",
-        "390x844 said",
-        "390x844 step",
-        "390x844 question",
-        "390x844 first",
-        "390x844 second",
-        "390x844 composer"
-      ]
+      }
     },
     "chat-live": {
       "source": "docs/design/ux-canvas/project/VoiceLive.dc.html",
@@ -11478,6 +11381,7 @@
         "docs/design/ux-canvas/project/proto.js",
         "docs/design/ux-canvas/project/glass.css",
         "docs/design/ux-canvas/project/chat.css",
+        "docs/design/ux-canvas/project/editor-v2.css",
         "docs/design/ux-canvas/project/ChatComposer.dc.html",
         "apps/web/design-parity/fonts/"
       ],
@@ -11493,156 +11397,28 @@
         "minimise": {
           "design": ".chat-head [aria-label=Minimise]",
           "live": ".edit-workspace-chat [aria-label=Minimise]"
-        },
-        "heard": {
-          "design": ".msg.me:has(.wave)",
-          "live": ".edit-workspace-chat .build-chat-voice .ogm-message-self:nth-child(1)"
-        },
-        "reply": {
-          "design": ".msg.a",
-          "live": ".edit-workspace-chat .build-chat-voice .ogm-message-agent"
         },
         "said": {
-          "design": ".msg.me:has(+ .step)",
-          "live": ".edit-workspace-chat .ogm-message-self:has(+ .ogm-glass-chat-step)"
+          "design": ".msg.me:nth-child(3)",
+          "live": ".edit-workspace-chat .ogm-message-self:nth-child(3)"
+        },
+        "reply": {
+          "design": ".msg.a:nth-child(4)",
+          "live": ".edit-workspace-chat .ogm-message-agent:nth-child(4)"
         },
         "step": {
-          "design": ".msg.me + .step",
+          "design": ".step",
           "live": ".edit-workspace-chat .ogm-glass-chat-step"
-        }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 title",
-        "390x844 minimise",
-        "390x844 said",
-        "390x844 step",
-        "390x844 heard",
-        "390x844 reply"
-      ]
-    },
-    "chat-cost": {
-      "source": "docs/design/ux-canvas/project/ComposerCost.dc.html",
-      "route": "/g/g_cellar?mode=edit",
-      "fixture": "chat-cost",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
-      "own": [
-        "apps/web/src/components/glass/GlassComposerCost.tsx",
-        "apps/web/src/components/glass/glass-composer-cost.css"
-      ],
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/build-chat/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "docs/design/ux-canvas/project/chat.css",
-        "docs/design/ux-canvas/project/ChatComposer.dc.html",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "sheet": {
-          "design": ".chat-sheet",
-          "live": ".edit-workspace-chat"
         },
-        "title": {
-          "design": ".chat-head .h3",
-          "live": ".edit-workspace-chat .chat-head .h3"
-        },
-        "minimise": {
-          "design": ".chat-head [aria-label=Minimise]",
-          "live": ".edit-workspace-chat [aria-label=Minimise]"
+        "voice": {
+          "design": "[aria-label=\"Show live voice\"]",
+          "live": ".edit-workspace-chat [aria-label=\"Show live voice\"]"
         },
         "composer": {
           "design": ".cbox",
           "live": ".edit-workspace-chat aiur-composer"
-        },
-        "cost": {
-          "design": ".cost-pills",
-          "live": ".edit-workspace-chat .glass-composer-cost-pills"
         }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 title",
-        "390x844 minimise",
-        "390x844 cost",
-        "390x844 composer"
-      ]
-    },
-    "chat-cost-over": {
-      "source": "docs/design/ux-canvas/project/ComposerCostOver.dc.html",
-      "route": "/g/g_cellar?mode=edit",
-      "fixture": "chat-cost-over",
-      "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
-      "own": [
-        "apps/web/src/components/glass/GlassComposerCost.tsx",
-        "apps/web/src/components/glass/glass-composer-cost.css"
-      ],
-      "implementation": [
-        "apps/web/index.html",
-        "apps/web/src/app/",
-        "apps/web/src/components/Icon.tsx",
-        "apps/web/src/components/glass/",
-        "apps/web/src/features/build-chat/",
-        "apps/web/src/glass-tokens.css",
-        "apps/web/src/icons.ts",
-        "apps/web/src/main.tsx",
-        "apps/web/src/routes/game/",
-        "apps/web/src/tokens.css"
-      ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/proto.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "docs/design/ux-canvas/project/chat.css",
-        "docs/design/ux-canvas/project/ChatComposer.dc.html",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "sheet": {
-          "design": ".chat-sheet",
-          "live": ".edit-workspace-chat"
-        },
-        "title": {
-          "design": ".chat-head .h3",
-          "live": ".edit-workspace-chat .chat-head .h3"
-        },
-        "minimise": {
-          "design": ".chat-head [aria-label=Minimise]",
-          "live": ".edit-workspace-chat [aria-label=Minimise]"
-        },
-        "composer": {
-          "design": ".cbox",
-          "live": ".edit-workspace-chat aiur-composer"
-        },
-        "cost": {
-          "design": ".cost-pills",
-          "live": ".edit-workspace-chat .glass-composer-cost-pills"
-        }
-      },
-      "known": [
-        "390x844 frame",
-        "390x844 sheet",
-        "390x844 title",
-        "390x844 minimise",
-        "390x844 cost",
-        "390x844 composer"
-      ]
+      }
     },
     "saves": {
       "source": "docs/design/ux-canvas/project/Saves.dc.html",
@@ -12441,8 +12217,7 @@
           "design": ".ft-footer .btn",
           "live": ".ft-footer .btn"
         }
-      },
-      "known": ["390x844 frame", "390x844 offered", "390x844 merged"]
+      }
     },
     "forks-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12501,8 +12276,7 @@
           "live": ".ft-footer .btn"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(2)",
-      "known": ["844x390 offered"]
+      "page": "body [style*='6628px'] > div:nth-child(2)"
     },
     "forks-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12573,8 +12347,7 @@
           "live": ".ft-footer .btn"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(3)",
-      "known": ["1280x800 offered", "1280x800 merged"]
+      "page": "body [style*='6628px'] > div:nth-child(3)"
     },
     "forks-detail": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12642,7 +12415,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(4)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-detail-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12706,7 +12479,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(5)",
-      "known": ["844x390 frame", "844x390 summary"]
+      "known": ["844x390 frame"]
     },
     "forks-detail-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12774,7 +12547,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(6)",
-      "known": ["1280x800 frame", "1280x800 summary", "1280x800 merge"]
+      "known": ["1280x800 frame", "1280x800 merge"]
     },
     "forks-over": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12842,7 +12615,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(7)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-unavailable": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12910,7 +12683,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(10)",
-      "known": ["390x844 frame", "390x844 summary", "390x844 cost", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-player": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -12969,8 +12742,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(13)",
-      "known": ["390x844 frame", "390x844 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(13)"
     },
     "forks-player-landscape": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -13029,8 +12801,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(14)",
-      "known": ["844x390 frame", "844x390 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(14)"
     },
     "forks-player-desktop": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -13089,8 +12860,7 @@
           "live": ".fd-actions .btn:first-child"
         }
       },
-      "page": "body [style*='6628px'] > div:nth-child(15)",
-      "known": ["1280x800 frame", "1280x800 summary"]
+      "page": "body [style*='6628px'] > div:nth-child(15)"
     },
     "forks-empty": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
@@ -16101,6 +15871,150 @@
         "apps/web/src/features/editor/place/MoreAssets.tsx"
       ],
       "known": ["390x844 frame", "390x844 back", "390x844 sheet"]
+    },
+    "catalogue-rate": {
+      "source": "docs/design/ux-canvas/project/ABCatalogueStates.dc.html",
+      "route": "/all/catalogue?game=dusk",
+      "fixture": "catalogue-rate",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "dialog": {
+          "design": "[data-state='rate'] .ab-pop",
+          "live": ".asset-browser-review-dialog"
+        },
+        "picture": {
+          "design": "[data-state='rate'] .ab-ppic",
+          "live": ".asset-browser-review-previews > span"
+        },
+        "thumbs-up": {
+          "design": "[data-state='rate'] .ab-pop [aria-label='Thumbs up']",
+          "live": ".asset-browser-review-dialog [aria-label^='Thumbs up']"
+        },
+        "note": {
+          "design": "[data-state='rate'] .ab-note",
+          "live": ".asset-browser-review-note"
+        },
+        "done": {
+          "design": "[data-state='rate'] .ab-pdone",
+          "live": ".asset-browser-review-done"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "page": "[data-state='rate'] .phone"
+    },
+    "catalogue-several": {
+      "source": "docs/design/ux-canvas/project/ABCatalogueStates.dc.html",
+      "route": "/all/catalogue?game=dusk",
+      "fixture": "catalogue-several",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": "[data-state='several'] .top [aria-label='Back']",
+          "live": ".catalogue-back"
+        },
+        "title": {
+          "design": "[data-state='several'] .top .h1",
+          "live": ".catalogue-header h1"
+        },
+        "menu": {
+          "design": "[data-state='several'] .top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "search": {
+          "design": "[data-state='several'] .gf.search",
+          "live": ".catalogue-header .catalogue-search"
+        },
+        "path": {
+          "design": "[data-state='several'] .ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "tools": {
+          "design": "[data-state='several'] .ab-tools",
+          "live": ".asset-browser-tools"
+        },
+        "selection": {
+          "design": "[data-state='several'] .ab-bar",
+          "live": ".asset-browser-selection"
+        },
+        "warrior": {
+          "design": "[data-state='several'] .ab-cell:nth-child(1) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .catalogue-tile"
+        },
+        "circle-warrior": {
+          "design": "[data-state='several'] .ab-cell:nth-child(1) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .asset-browser-review-circle"
+        },
+        "berserker": {
+          "design": "[data-state='several'] .ab-cell:nth-child(3) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(3) .catalogue-tile"
+        },
+        "circle-berserker": {
+          "design": "[data-state='several'] .ab-cell:nth-child(3) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(3) .asset-browser-review-circle"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "page": "[data-state='several'] .phone"
     }
   },
   "waiting": {},

@@ -12,6 +12,7 @@ import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
 import './glass-edge.css';
+import './glass-progress.css';
 import './glass-catalogue-button.css';
 import './glass-canvas-button.css';
 import './glass-quiet-orb.css';

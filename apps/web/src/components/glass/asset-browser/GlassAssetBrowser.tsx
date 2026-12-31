@@ -14,7 +14,7 @@ import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
-import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { hasOwnPage, type AssetBrowserItem, type AssetBrowserReview, type GlassAssetBrowserProps } from './types';
 import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
 const scopeOptions = [
@@ -94,7 +94,7 @@ export function GlassAssetBrowser({
       bulk={bulk}
       selected={selectedIds.has(item.id)}
       onToggle={() => onToggle(item)}
-      onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+      onOpen={onOpenAsset && hasOwnPage(item, surface, !!game) ? () => onOpenAsset(item) : undefined}
       review={itemReview(item)}
       onReview={openReview}
     />
