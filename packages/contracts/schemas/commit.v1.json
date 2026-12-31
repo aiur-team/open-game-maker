@@ -548,6 +548,10 @@
           "type": "string",
           "minLength": 1
         },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "from": {
           "type": "string",
           "minLength": 1
@@ -559,6 +563,7 @@
         "copyId",
         "offer",
         "sha",
+        "digest",
         "from"
       ],
       "additionalProperties": false

@@ -171,6 +171,7 @@ async function forkedCommit(run: Run, context: OperationContext, source: ForkSou
     await github.request('PUT /repos/{owner}/{repo}/actions/permissions', { owner, repo: name, enabled: false });
   const left = source.entries.filter(({ path }) => excludedFromCopy(path));
   const original = `${op.from!.gameId}@${op.from!.sha}`;
+  /* Offers from a copy without the history start from the commit named here (offer-carrier.ts). */
   const subject = `fork: ${original}\n\nForked-From: ${original}`;
   const { sha, pastLeft } = await own.copyHistory(
     { ...repository, gameId: op.from!.gameId, sha: source.sha },

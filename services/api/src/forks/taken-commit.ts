@@ -1,4 +1,10 @@
-import { DesignDocSchema, type BoundaryVerdict, type CommitResult, type MergePlan } from '@ogm/contracts';
+import {
+  DesignDocSchema,
+  OfferContents,
+  type BoundaryVerdict,
+  type CommitResult,
+  type MergePlan,
+} from '@ogm/contracts';
 import type { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
@@ -12,7 +18,7 @@ import { ForkError } from './fork-source.js';
 
 type Offer = Pick<
   typeof schema.forkOffers.$inferSelect,
-  'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId'
+  'id' | 'targetGameId' | 'sourceGameId' | 'sourceBranchId' | 'toRev' | 'offeredCommit' | 'sourceBuildId' | 'contents'
 >;
 
 /** Why a commit can't be merged into the original, for the one who asked: whose code clashes, or what it may not hold. */
@@ -36,7 +42,9 @@ export async function planCommittedOffer(
   const { id, targetGameId: gameId, sourceGameId, sourceBranchId, toRev } = offer;
   const [offeredCommit, sourceBuildId] = [offer.offeredCommit!, offer.sourceBuildId!];
   if (!from) throw new ForkError('offer_not_committed', 409);
-  const names = { gameId, copyId: sourceGameId, offer: offerBranch(id) };
+  const digest = offer.contents && OfferContents.parse(JSON.parse(offer.contents)).digest;
+  if (!digest) throw new ForkError('offer_not_committed', 409);
+  const names = { gameId, copyId: sourceGameId, offer: offerBranch(id), digest };
   const result = await runtime.commit.execute({ kind: 'compare_offer', ...names, sha: offeredCommit, from });
   if (!result.ok) {
     const refusal = mergeRefusal(result);

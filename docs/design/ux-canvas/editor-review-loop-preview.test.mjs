@@ -46,6 +46,27 @@ function type(input, words) {
   input.dispatchEvent(new Event('input'));
 }
 
+it('gives an open review the place of the message bar, which comes back when it folds (Kevin 2026-12-20)', () => {
+  const root = preview(FILE);
+  const bar = () => root.querySelector('[placeholder="Ask for a change"]').closest('.ask');
+  for (const layout of ['Phone', 'Landscape', 'Desktop']) {
+    pick(root, 'Preview size', layout);
+    pick(root, 'Review state', 'Preview ready');
+    expect(bar().classList.contains('away'), layout).toBe(true);
+    expect(card(root).classList.contains('at-bar'), layout).toBe(true);
+    button(root, 'Collapse review').click();
+    expect(bar().classList.contains('away'), layout).toBe(false);
+    expect(card(root).classList.contains('at-bar'), layout).toBe(false);
+    button(root, 'Open review').click();
+    button(root, 'A, thumbs up').click();
+    expect(bar().classList.contains('away'), layout).toBe(true);
+    for (const state of ['Working', 'Promoting', 'Live', 'Failed']) {
+      pick(root, 'Review state', state);
+      expect(bar().classList.contains('away'), state).toBe(false);
+    }
+  }
+});
+
 it('shows each loop state on its own', () => {
   const root = preview(FILE);
   pick(root, 'Review state', 'Working');

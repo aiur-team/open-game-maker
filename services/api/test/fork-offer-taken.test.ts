@@ -9,7 +9,7 @@ import { getDesignRuntime } from '../src/design/routes.js';
 import { snapshotAt } from '../src/design/snapshot.js';
 import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { versionCommitter } from '../src/editor-commits/versions.js';
-import { MAIN, OFFERED, ownRepositories } from './own-repositories.js';
+import { DIGEST, MAIN, OFFERED, ownRepositories } from './own-repositories.js';
 import { ids, now, setGravity } from './release-fixtures.js';
 
 type SaveVersion = Extract<CommitOp, { kind: 'save_version' }>;
@@ -57,7 +57,15 @@ it('asks nothing when the original did not change what is offered, and commits t
   const { id, deps, take, land, operations, rows, forkId } = await waiting();
   const { body } = await take();
   expect(operations.at(-1)).toEqual({
-    ...{ kind: 'compare_offer', gameId: ids.game, copyId: forkId, offer: `offer/${id}`, sha: OFFERED, from: MAIN },
+    ...{
+      kind: 'compare_offer',
+      gameId: ids.game,
+      copyId: forkId,
+      offer: `offer/${id}`,
+      sha: OFFERED,
+      digest: DIGEST,
+      from: MAIN,
+    },
   });
   expect(body.plan).toMatchObject({ conflicts: [], status: 'planned', offeredCommit: OFFERED });
   expect(rows()).toMatchObject([{ status: 'taken', broughtAt: now }]);
