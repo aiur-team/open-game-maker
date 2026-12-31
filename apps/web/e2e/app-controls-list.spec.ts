@@ -56,7 +56,7 @@ async function openControls(page: Page) {
 test('lists the app controller buttons only while a controller is in use', async ({ page }) => {
   const dialog = await openControls(page);
   const list = dialog.getByRole('list', { name: 'Open Game Maker controls' });
-  await expect(dialog.getByRole('list', { name: 'Game controls' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Controls' })).toBeVisible();
   await expect(list).toHaveCount(0);
   for (const held of [DOWN, undefined]) {
     await page.evaluate((index) => (window as unknown as { holdPad(i?: number): void }).holdPad(index), held);
