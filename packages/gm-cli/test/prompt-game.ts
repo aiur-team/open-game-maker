@@ -10,14 +10,20 @@ export type World = {
   /** The highlighted line of the game's own menu; undefined while it is closed. */
   menu?: number | undefined;
   hero: number;
+  /** The clock of something that moves by itself. */
+  turn?: number;
   /** Marks a blow leaves, in another place each time. */
   blows: number;
 };
 export type PromptGame = {
   start?: Partial<World>;
   buttons: Record<string, (world: World) => void>;
-  /** What the held stick does in 100 ms. */
-  stick(world: World): void;
+  /** What the held stick does in 100 ms; `way` is 1 to the right and -1 to the left. */
+  stick(world: World, way: number): void;
+  /** What the game says about itself in a replay keyframe; most games say nothing. */
+  state?(world: World): unknown;
+  /** What goes on by itself in 100 ms. */
+  time?(world: World): void;
 };
 
 const FRAME = { x: 0, y: 0, width: 160, height: 320 };
@@ -45,9 +51,14 @@ export function promptBrowser(game: PromptGame) {
   const newContext = async () => {
     const world: World = { hero: 10, blows: 0, ...game.start };
     let held = false;
+    let way = 1;
+    let centre = 0;
     const wait = async (ms: number) => {
       vi.setSystemTime(Date.now() + ms);
-      if (held) for (let spent = 0; spent < ms; spent += 100) game.stick(world);
+      for (let spent = 0; spent < ms; spent += 100) {
+        game.time?.(world);
+        if (held) game.stick(world, way);
+      }
     };
     const absent = {
       isVisible: async () => false,
@@ -61,8 +72,10 @@ export function promptBrowser(game: PromptGame) {
       isVisible: async () => true,
       waitFor: async () => undefined,
       boundingBox: async () => ({ x: 10, y: 280, width: 30, height: 30 }),
-      dispatchEvent: async (type: string) => {
+      dispatchEvent: async (type: string, { clientX }: { clientX: number }) => {
         if (type !== 'pointermove') held = type === 'pointerdown';
+        if (type === 'pointerdown') centre = clientX;
+        if (type === 'pointermove') way = Math.sign(clientX - centre);
       },
     };
     const button = (action: string) => {
@@ -102,6 +115,7 @@ export function promptBrowser(game: PromptGame) {
       evaluate: async (run: () => unknown) => {
         if (run.name === 'waitForFrameBudget') return { met: true, gaps: [16] };
         if (run.name === 'samplePlayFrames') return 30;
+        if (String(run).includes('keyframes')) return game.state && { tick: Date.now(), state: game.state(world) };
         if (String(run).includes('captureReplay')) return undefined;
         const seen = ['load.frame', 'load.done'].map((t, index) => ({ dir: 'in', t, ms: index, n: 1 }));
         return { bridge: 'ready', trace: seen };

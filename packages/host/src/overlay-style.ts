@@ -9,16 +9,20 @@ export const MID_SIZE = 56;
 export const MID_STICK_CLEARANCE = STICK_TRAVEL + STICK_NUB_SIZE / 2 + 12;
 /* The shell puts its 50px Back and Menu orbs 12px below the safe top. Keep a 12px gap below those. */
 const MID_TOP_CLEARANCE = 74;
+/* A page with a bar over the game (`--game-cover-top`) has one more row under it: the game's hearts and counters,
+   and the editor's Pause and Play settings, which reach 52px down. Keep a small gap below that. */
+const MID_COVER_CLEARANCE = 56;
 
 /**
  * Lays the controls over the whole frame. A shell with a bar over the frame's bottom sets `--ogm-controls-bottom` to the
  * bar's reach above the safe area, and play's controls end above the bar. A menu's own buttons may stand right above the
- * bar (Blobs' Ready, #4261), so a menu's controls stay where play has them.
+ * bar (Blobs' Ready, #4261), so a menu's controls stay where play has them. A game that is told of the bar
+ * (`--game-cover-bottom`) lifts its buttons over it, and a menu's controls with them.
  */
 export function placeLayer(layer: HTMLElement, layout: string): void {
   Object.assign(layer.style, {
     position: 'absolute',
-    inset: layout === 'menu' ? '0' : '0 0 var(--ogm-controls-bottom, 0px)',
+    inset: `0 0 var(${layout === 'menu' ? '--game-cover-bottom' : '--ogm-controls-bottom'}, 0px)`,
     pointerEvents: 'none',
   });
 }
@@ -124,7 +128,7 @@ export const LANDSCAPE_CSS = `
   max-height: calc(var(--ogm-mid-ceiling) - ${MID_STICK_CLEARANCE}px);
 }
 [data-ogm-mid] {
-  bottom: min(max(calc(50% - ${MID_SIZE / 2}px), calc(var(--ogm-mid-floor) + ${MID_STICK_CLEARANCE}px)), var(--ogm-mid-ceiling));
+  bottom: min(max(calc(50% - ${MID_SIZE / 2}px), calc(var(--ogm-mid-floor) + ${MID_STICK_CLEARANCE}px)), calc(var(--ogm-mid-ceiling) - max(0px, var(--game-cover-top, 0px) - ${MID_TOP_CLEARANCE - MID_COVER_CLEARANCE}px)));
 }
 [data-ogm-mid="left"] { transform: translateX(env(safe-area-inset-left, 0px)); }
 [data-ogm-mid="right"] { transform: translateX(calc(-1 * env(safe-area-inset-right, 0px))); }

@@ -24,9 +24,10 @@ function torch(isLit: boolean) {
 }
 
 const BRUTE = 'ev2/goblin-brute.png';
-/** V2PlaceDrag.dc.html and the three boards after it. */
+/** V2PlaceDrag.dc.html and the three boards after it. The game runs under the message bar, as on V2PlacePlay. */
 const place: BoardGame = {
   ...cellar,
+  manifest: { ...cellar.manifest, capabilities: ['safe-area'] } as never,
   placed: { 390: { at: [257, 260.7], file: BRUTE, css: 'left:221px;top:175.4px;width:72px' } },
   played: { 390: { file: BRUTE, css: 'left:228px;top:200px;width:72px' } },
 };

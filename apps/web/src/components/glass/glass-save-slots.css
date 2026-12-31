@@ -245,7 +245,7 @@
 
 .ogm-save-actions .ogm-glass-orb {
   border-color: var(--ogm-component-resource-edge);
-  background: var(--ogm-glass-gloss), var(--ogm-component-button-fill);
+  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -257,6 +257,10 @@
   border-color: var(--ogm-component-resource-edge);
   box-shadow: none;
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+
+.ogm-save-action.ogm-glass-button.ogm-tone-glass {
+  background: var(--ogm-glass-gloss), var(--ogm-glass-card-fill-hi);
 }
 
 .ogm-save-action.ogm-glass-button.ogm-tone-go {
@@ -399,8 +403,27 @@
   margin: 0;
 }
 
+.ogm-save-content .ogm-save-notice {
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+
+.ogm-save-content .ogm-save-history h3 {
+  margin-block: 0.83em;
+  padding: 0 5px;
+}
+
 .ogm-save-entry.ogm-glass-row {
+  --ogm-save-shot-padding: 25%;
   min-height: 86px;
+}
+
+.ogm-save-content .ogm-save-action.ogm-glass-button {
+  min-height: 44px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-body);
+}
+
+.ogm-save-entry .ogm-save-title {
+  font-size: calc(17px * var(--ogm-text-scale, 1));
 }
 
 .ogm-save-entry .ogm-save-copy {
@@ -417,7 +440,7 @@
   gap: 8px;
 }
 
-.ogm-save-content-actions .ogm-save-action {
+.ogm-save-content .ogm-save-content-actions .ogm-save-action.ogm-glass-button {
   flex: 1;
   min-height: 48px;
   white-space: nowrap;

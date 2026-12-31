@@ -562,7 +562,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     forgetSteps();
     const isLost = queued > 0 || (pending !== undefined && pending.logged === undefined);
     pending = undefined;
-    unsent.drop(isLost, true);
+    unsent.drop(isLost, holder ?? true);
     const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
     const readOnly = {
       saved: 'read-only',

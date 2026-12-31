@@ -14,6 +14,7 @@ import type { LeaseController } from '../src/features/editor/lease';
 import { createEditorSession } from '../src/features/editor/session';
 import { createEntityIntent, createIntent } from '../src/features/editor/transactions';
 import { dismissToast, notifyState } from '../src/lib/notify/slice';
+import { LAST_LOST, MOVED_AWAY } from '../src/features/editor/unsent-edits';
 
 /* The editor's own saving against the real design API, on a connection that takes longer than the editor waits. */
 
@@ -140,7 +141,8 @@ it('does not take the same change of another tab for its own', async () => {
   connection.isSlow = false;
   mine!.arrive();
   await vi.waitFor(() => expect(store.getState().readOnly).toBe(true), 10_000);
-  expect(toasts()).toEqual(['Not saved']);
+  // Taken by the other tab: said once, and kept until Reload (#4983).
+  expect(toasts()).toEqual([`${MOVED_AWAY} ${LAST_LOST}`]);
   expect(await log()).toHaveLength(1);
   await vi.waitFor(async () => expect(await reload()).toEqual({ rev: 1, doc: store.getState().doc }), 10_000);
 }, 30_000);

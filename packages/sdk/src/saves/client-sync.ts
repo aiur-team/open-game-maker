@@ -1,6 +1,6 @@
 import { savesPath } from '@ogm/contracts/browser';
 
-import type { OutboxEntry, SaveSlotId } from './outbox.js';
+import type { LocalSaveCopy, OutboxEntry, SaveSlotId } from './outbox.js';
 import type { PutResult } from './client-types.js';
 import { SaveClientBase } from './client-base.js';
 import { withSaveDeadline } from './deadline.js';
@@ -179,6 +179,20 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     this.transition(entry.slotId, 'queued');
     this.scheduleRetry(delay);
     return { state: 'queued' };
+  }
+
+  protected async recoveryCopy(key: string): Promise<LocalSaveCopy> {
+    const copy = await this.cloud.options.outbox.localCopy(key);
+    if (
+      !copy ||
+      copy.kind === 'cache' ||
+      copy.userId !== this.cloud.options.userId ||
+      copy.gameId !== this.cloud.options.gameId ||
+      copy.headers?.['x-save-user'] !== this.cloud.options.userId ||
+      copy.headers?.['x-save-branch'] !== this.cloud.options.branchId
+    )
+      throw new Error('local copy not found');
+    return copy;
   }
 
   /** Move a save that cannot be sent out of the queue, to the copies on this device. */

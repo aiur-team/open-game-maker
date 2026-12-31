@@ -9,6 +9,7 @@ import { PlatformHud } from './PlatformHud';
 import { frameHarness, saveContext } from './PlatformHud.test-harness';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanup();
   document.body.replaceChildren();
 });
@@ -211,6 +212,30 @@ it('lets controller Start cancel Run Options after the Play button loses focus',
   act(() => expect(dispatchGamepadEscape()).toBe(true));
 
   expect(close).toHaveBeenCalledExactlyOnceWith(false);
+});
+it('keeps Tab inside the run-start sheet', () => {
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  render(
+    <PlatformHud
+      build="draft"
+      frame={frameHarness().frame}
+      gameId="game"
+      paused={false}
+      saveContext={saveContext}
+      saves={false}
+      gameOptions={[{ id: 'hints', label: 'Hints', kind: 'toggle', default: true }]}
+      runOptions={{ title: 'Endless', options: ['hints'] }}
+      onRunOptionsClose={vi.fn()}
+      onResume={vi.fn()}
+    />,
+  );
+  const play = screen.getByRole('button', { name: 'Play' });
+  const hints = screen.getByRole('switch', { name: 'Hints' });
+  expect(play).toHaveFocus();
+  fireEvent.keyDown(play, { key: 'Tab' });
+  expect(hints).toHaveFocus();
+  fireEvent.keyDown(hints, { key: 'Tab', shiftKey: true });
+  expect(play).toHaveFocus();
 });
 it('shows settings during live room play and persists game switches', async () => {
   localStorage.clear();
