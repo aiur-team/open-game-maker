@@ -123,7 +123,10 @@ function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: {
   return !own || own === rev;
 }
 
-/** For a scene that no creator had saved: any later revision of a creator would go to Main. */
+/**
+ * For a scene that no creator had saved: any later revision of a creator would go to Main. The next revisions take the
+ * numbers again, so an agent that pulled one of these has to pull again before it pushes.
+ */
 function cutAfter(db: Db, gameId: string, { head, log }: SceneStore, rev: number): void {
   const { scene } = head.doc;
   const key = and(eq(sceneHeads.gameId, gameId), eq(sceneHeads.scene, scene));
