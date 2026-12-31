@@ -14,6 +14,7 @@ export * from './net.js';
 export * from './net-events.js';
 export * from './net-waiting.js';
 export { BoundaryVerdict, CommitOp, CommitResult } from './commit.js';
+export type { OfferContents, SavedClash } from './offer-contents.js';
 export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';

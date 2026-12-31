@@ -68,7 +68,8 @@ export function parseScalar(value: string, example: string | number | boolean | 
 }
 
 /** `/entities/door/props/firstArena` reads "First arena". */
-export function conflictName({ controlId, path }: Pick<MergeConflict, 'controlId' | 'path'>): string {
+export function conflictName({ controlId, path, saved }: Pick<MergeConflict, 'controlId' | 'path' | 'saved'>): string {
+  if (saved) return `${saved.kind[0]!.toUpperCase()}${saved.kind.slice(1)} ${saved.name}`;
   const words = (controlId ?? pointerPath(path).at(-1) ?? path)
     .toString()
     .replace(/[-_.]+/gu, ' ')
@@ -101,6 +102,7 @@ export function withOffer(doc: DesignDoc, plan: Pick<MergePlan, 'auto' | 'confli
   const patches: Patch[] = [
     ...plan.auto,
     ...plan.conflicts.flatMap((conflict): Patch[] => {
+      if (conflict.saved) return [];
       const path = pointerPath(conflict.path);
       if (conflict.ours === 'deleted' || conflict.ours === 'removed_by_build') return [{ op: 'remove', path }];
       return conflict.ours.after === undefined

@@ -11,6 +11,7 @@ import { useAdminMe } from '../../../routes/admin/api';
 import { forkErrorText, forkRefusalText } from './fork-refusal';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
+import { offerRefusal } from '../../../routes/game/merge/offer-refusal';
 import { OfferBack } from './OfferBack';
 import {
   authorizedPlayerForks,
@@ -47,6 +48,14 @@ const GLOWS = (
     <i />
   </div>
 );
+/** Why an offer can't be taken. It stays open, so its owner can try again once that is settled. */
+function takeErrorText(error: Error): string {
+  const named = offerRefusal(error, 'Your game');
+  if (named) return named;
+  return error instanceof ApiError && error.status === 422
+    ? 'This change uses assets your game’s players can’t have'
+    : 'Couldn’t open this change';
+}
 /** A row that is a link takes the list row's look. */
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
 
@@ -120,7 +129,10 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     : undefined;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
-    queryFn: () => api<{ versions: OfferableVersion[] }>(`/games/${encodeURIComponent(gameId)}/offerable`),
+    queryFn: () =>
+      api<{ versions: OfferableVersion[]; becomesPublic?: boolean; listed?: boolean }>(
+        `/games/${encodeURIComponent(gameId)}/offerable`,
+      ),
     enabled: Boolean(userId && accessScope) && !player && data?.canOffer === true && viewAs !== 'player',
     staleTime: 0,
     refetchOnMount: 'always',
@@ -225,16 +237,17 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
             </Link>
           </div>
         ) : null}
-        {review.isError ? (
-          <p role="alert">
-            {review.error instanceof ApiError && review.error.status === 422
-              ? 'This change uses assets your game’s players can’t have'
-              : 'Couldn’t open this change'}
-          </p>
-        ) : null}
+        {review.isError ? <p role="alert">{takeErrorText(review.error)}</p> : null}
         {decline.isError ? <p role="alert">Couldn’t decline this change.</p> : null}
-        <OfferBack gameId={gameId} original={selectedFork ? undefined : data?.forkedFrom?.title} versions={offerable} />
-        {data?.forkRefusal && !selectedFork ? (
+        <OfferBack
+          gameId={gameId}
+          original={selectedFork ? undefined : data?.forkedFrom?.title}
+          versions={offerable}
+          becomesPublic={versions.data?.becomesPublic === true}
+          listed={versions.data?.listed === true}
+        />
+        {/* About copying this game, which nobody asks who came to offer its changes. */}
+        {data?.forkRefusal && !selectedFork && offerable.length === 0 ? (
           <p className="mf-note">{forkRefusalText(data.forkRefusal, data.forkTerms)}</p>
         ) : null}
         {fork.isError ? <p role="alert">{forkErrorText(fork.error)}</p> : null}
