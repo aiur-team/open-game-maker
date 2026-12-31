@@ -39,7 +39,7 @@ for (const { step, title } of [
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',
-          'rgba(40, 36, 52, 0.62)',
+          'rgba(57, 54, 67, 0.5)',
         );
       }
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -208,7 +208,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
   await installNewRoutes(page);
   await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
   const skip = page.getByRole('button', { name: 'Skip', exact: true });
-  await expect(skip).toHaveCSS('background-color', 'rgba(40, 36, 52, 0.62)');
+  await expect(skip).toHaveCSS('background-color', 'rgba(57, 54, 67, 0.5)');
   for (const theme of ['light', 'prism']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.ogmTheme = value;
