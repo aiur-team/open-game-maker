@@ -7,7 +7,7 @@ The copy of t1:vtt-maps/<layout>/<variation>@v1 is t1:battle-maps/<layout>/<vari
 build ships it as it is. `sprite.grid` has its columns, rows, pixels per square and the pixel where the first square starts,
 and `gm assets use` copies it into the lock. A map without a known grid has no `sprite.grid`.
 A map from a VTT export brings `<variation>.board.json` along: walls, doors and lights in squares, for sight and movement.
-If they do not lie on the picture (some exports have them shifted), the file has only `left_out`, the reason,
+If they cannot be confirmed to lie on the picture (some exports have them shifted), the file has only `left_out`, the reason,
 and the card's description begins with it.
 The pack takes its rights from the map collection's own card and is not made unless that card allows in-game use.
 """
@@ -73,14 +73,14 @@ def checked_board(data: dict, picture, squares: dict | None) -> dict:
     found = board(data)
     if squares and walls_fit(picture, found["walls"] + found["object_walls"], squares["cell_px"]):
         return found
-    return {"left_out": "in the source, the walls do not match the picture"}
+    return {"left_out": "the walls could not be confirmed to match the picture"}
 
 
 def with_wall_note(description: str, walls: Path) -> str:
     """The description says first what is missing: nobody should take a map without wall data for a map without walls."""
     found = json.loads(walls.read_text()) if walls.exists() else {}
     if found.get("left_out"):
-        note = "Walls, doors and lights left out: in the source they do not match the picture. "
+        note = "Walls, doors and lights left out: they could not be confirmed to match the picture. "
     elif not found.get("walls") and not found.get("object_walls"):
         note = "The source has no wall data. "
     else:

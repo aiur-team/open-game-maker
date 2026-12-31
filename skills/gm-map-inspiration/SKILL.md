@@ -46,7 +46,7 @@ of at most 2048 px. Find it with `gm assets search`, take it with `gm assets use
 carry `meta.sprite.grid`: `cols`, `rows`, `cell_px` and `origin_px`, so a piece on square (x, y) is drawn at
 `origin_px + (x, y) * cell_px`. With `cut_off` the picture goes on past the last whole square, to the right or below.
 Most copies bring `<version>.board.json` (`files` in the lock entry): `walls`, `doors` and `lights` in squares. The build does
-not ship it: read it when you make the level. `left_out` means that the source's walls do not lie on the picture.
+not ship it: read it when you make the level. `left_out` means that the source's walls could not be confirmed to match the picture.
 The phone build allows textures of 1024 px, so load a map after boot: give the lock entry `"phase": "lazy:map"` and set
 `"assetBudgets": { "lazy": { "map": { "maxTexture": 2048 } } }` in `gm.manifest.json`.
 

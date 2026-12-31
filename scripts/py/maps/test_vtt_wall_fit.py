@@ -2,6 +2,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vtt_wall_fit import walls_fit
@@ -34,6 +35,15 @@ class WallFit(unittest.TestCase):
 
     def test_walls_far_outside_do_not_fit(self):
         self.assertFalse(walls_fit(self.picture(), [[(x + 9, y) for x, y in line] for line in ROOMS], 40))
+
+    def test_a_cut_out_needs_its_walls_at_the_best_place(self):
+        """Shifted walls can still catch the outline of a ship: a good score alone is not enough there."""
+        cut_out = self.picture().convert("RGBA")
+        cut_out.paste((0, 0, 0, 0), (0, 0, 60, 600))
+        self.assertTrue(walls_fit(cut_out, ROOMS, 40))
+        with mock.patch("vtt_wall_fit.wall_score", return_value=(8.0, 3.0)):
+            self.assertFalse(walls_fit(cut_out, ROOMS, 40))
+            self.assertTrue(walls_fit(self.picture(), ROOMS, 40))
 
     def test_a_map_without_walls_is_fine(self):
         self.assertTrue(walls_fit(self.picture(), [], 40))
