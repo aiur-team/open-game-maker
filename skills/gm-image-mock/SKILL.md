@@ -21,10 +21,10 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 - **The game's style and camera** (creator, 2026-11-21: "mocks should match the graphics style and isometric angle so
   they can be useful for copying in prototype phase with real engine assets"): exactly the camera the player sees in
   the game (never off-camera or wide shots); characters are the pack's high-res sprites, never small or invented ones.
-  Logo-derived screens (title, loading, end, thumbnail) continue the logo's own style, viewpoint and motifs with the
-  logo attached, with no dark vignette behind the logo; show the composite early. A thumbnail background follows the
-  Thumbnail rule in `../gm-new-game/references/game-media.md` (calm middle, checked in code; logo as its own layer). A game's own camera and logo facts
-  live in its `docs/<slug>/` decisions, not here.
+  Logo-derived screens (title, loading, end) continue the logo's own style, viewpoint and motifs with the logo
+  attached, with no dark vignette behind the logo; show the composite early. For a game's card logo and thumbnail,
+  load [gm-game-card](../gm-game-card/SKILL.md). A game's own camera and logo facts live in its `docs/<slug>/`
+  decisions, not here.
 - **Every image is an aspect set** (creator, 2026-11-20: "make all images work for all device sizes and aspect ratios
   include phones"): phone portrait first, then phone landscape, tablet and desktop. Never desktop alone, never crop
   through the subject, stretch or letterbox. Sizes, safe areas and the two fill methods: `references/aspect-sets.md`.

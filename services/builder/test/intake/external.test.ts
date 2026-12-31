@@ -111,7 +111,7 @@ it('files the request and its tickets in order, and nobody from the studio can c
   expect(t.github.issues.get(3)!.body).toContain('Blocked by #2');
   expect(t.github.issues.get(3)!.body).toContain('Refs #1');
   expect(t.blockBy.mock.calls).toEqual([[REPO, 3, 2, { skipClosed: true }]]);
-  expect(t.job()).toMatchObject({ state: 'filed', aiurRepo: REPO, aiurIssueNumber: 1 });
+  expect(t.job()).toMatchObject({ state: 'filed', backend: 'github', aiurRepo: REPO, aiurIssueNumber: 1 });
   for (const issue of t.github.issues.values()) expect(queueLabels(issue.labels)).toEqual([]);
 
   // The one door into the studio's queue stays shut for these tickets, whoever knocks.

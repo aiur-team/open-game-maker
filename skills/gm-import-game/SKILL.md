@@ -89,6 +89,7 @@ Put the pull request under `playable`, set the stage to `verticals`, and ship.
 [verticals.md](references/verticals.md) has the yes/no table and a section for each vertical. Fill in all eleven in
 `port.json` before you send anybody out. Then hand out the lanes. All lanes run at the same time, one agent each; inside a
 lane the verticals follow one another, and each ships by itself. `screen` is the first thing after "playable".
+The `art` vertical also makes the game's logo and thumbnail with [gm-game-card](../gm-game-card/SKILL.md).
 
 | Lane | Verticals | Why |
 |---|---|---|

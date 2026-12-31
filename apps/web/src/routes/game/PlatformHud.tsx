@@ -300,7 +300,7 @@ export function PlatformHud({
   else if (page === 'credits')
     body = (
       <>
-        <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
+        <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} loaded={!!credits} />
         {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
       </>
     );
