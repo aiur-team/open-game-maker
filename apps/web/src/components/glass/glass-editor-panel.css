@@ -183,8 +183,9 @@
 .ev[data-size='landscape'] .rp:has(.tiles + .set) {
   width: 360px;
 }
-/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. */
-.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set) {
+/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. A list that goes on
+   under it ends above the edge (prototypes/ui/editor-presets). */
+.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set):not(:has(> .beyond:not([data-tucked]))) {
   margin-bottom: -12px;
   padding-bottom: 12px;
 }
