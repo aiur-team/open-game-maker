@@ -44,6 +44,8 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
   fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   const row = screen.getByRole('button', { name: /Which palette\?.*task 42/i });
   expect(row).toHaveTextContent('2 options');
+  // It waits for a voice talk: the board's Voice tile, and it still needs the player (#4919).
+  expect(row).toHaveTextContent(/Needs you.*Quick voice chat|Quick voice chat.*Needs you/);
   expect(row).not.toHaveTextContent(command.decision_id);
   expect(row).not.toHaveAccessibleName(new RegExp(command.decision_id));
   fireEvent.click(row);

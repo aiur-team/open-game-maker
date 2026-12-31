@@ -192,7 +192,8 @@ export function EditorShell({
           (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
-  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
+  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
+     the tools it has their room as well (V2LokiArena). */
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
@@ -210,8 +211,9 @@ export function EditorShell({
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
           data-shows={shows}
-          data-framed={framed || undefined}
+          data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
+          data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">

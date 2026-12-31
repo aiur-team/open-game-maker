@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { PastLeft } from '@ogm/contracts';
+
 /**
  * How far the service got with one game's repository. `creating` is written before GitHub is asked, so after a stop the
  * service knows that a repository of this name may be its own.
@@ -14,6 +16,8 @@ export type GameRepositoryRecord = {
   id?: number;
   /** The commit that added the template to `main`. */
   sha?: string;
+  /** Set for a copy that starts without the original's history. */
+  pastLeft?: PastLeft;
 };
 
 /** One small file per game, replaced whole, so a stopped service leaves the old step or the new one. */

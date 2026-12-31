@@ -11,7 +11,8 @@ if (location.pathname !== '/' || location.hash === '#new' || location.hash === '
 }
 // The games list first asks who is signed in, then for the account and the games. No script is needed to ask, so the
 // questions go out while the scripts load. src/lib/api/head-start.ts hands the answers to the app.
-if (/^\/all\/?$/.test(location.pathname)) {
+// An API at another address (vite.config.ts) is not asked ahead.
+if (/^\/all\/?$/.test(location.pathname) && !('ogmApiElsewhere' in document.documentElement.dataset)) {
   const session = fetch('/auth/get-session', { credentials: 'include' });
   const signedIn = session.then((response) => response.clone().json());
   const ask = (path) =>

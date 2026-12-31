@@ -591,7 +591,7 @@ Call `host.haptics.pulse('light' | 'medium' | 'heavy')` for a short response, or
 
 ## HUD in the editor
 
-Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play.
+Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play. `viewport.safe.bottom` includes the editor's message bar the same way, but only for a game whose manifest `capabilities` hold `safe-area`; any other game's frame ends above the bar at Play.
 
 ## Play-area measurement
 

@@ -13,7 +13,7 @@ import { ListProblems, SettingRows } from '../settings/SettingsList';
 import { TestRow, testRows } from '../settings/TestRows';
 import { useEditorShell } from '../shell/context';
 import { EditorIcon } from '../shell/icons';
-import { useSwipe } from '../shell/PanelNav';
+import { usePanelHeight } from '../shell/panel-height';
 import { useEditorControls } from '../shell/use-controls';
 import { useAgain } from './again';
 import { GoTo, Moments, useMoments } from './Moments';
@@ -76,7 +76,7 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
   const hasParts = rows.length > 0 || buttons.length > 0 || goesTo || (again !== undefined && !arena?.playing);
   const time = usePlayTime(editor.frame, alone && hasParts);
   isPaused.current = time?.paused === true;
-  const swipe = useSwipe((down) => down && onCollapse(true));
+  const height = usePanelHeight({ folded: collapsed, onFold: () => onCollapse(true) });
   if (!hasParts) return null;
   if (collapsed)
     return (
@@ -102,7 +102,7 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
         className={`pane strong play ${portrait ? 'drawer' : 'rp'}`}
         data-editor-nav={portrait ? 'bottom' : 'right'}
         aria-label="Play settings"
-        {...(portrait ? swipe : {})}
+        {...(portrait ? height : {})}
         onPointerDownCapture={(event) => backToGame(event, () => isPaused.current || focusGame())}
       >
         {portrait ? <div className="grab" aria-hidden="true" /> : null}
