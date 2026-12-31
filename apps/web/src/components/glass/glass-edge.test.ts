@@ -81,7 +81,7 @@ it('puts the edge on the listed glass parts and on nothing else', () => {
    too coarse for them, so there the blur stays. */
 it('draws the edge without blur only in the engine of Chrome on sharp screens, in every theme', () => {
   const everywhere = readFileSync(resolve(root, 'apps/web/src/glass-tokens.css'), 'utf8');
-  const chrome = readFileSync(resolve(root, 'apps/web/src/components/glass/glass-edge-steps.css'), 'utf8');
+  const chrome = readFileSync(resolve(root, 'apps/web/src/glass-edge-tokens.css'), 'utf8');
   expect(chrome).toMatch(
     /^\/\*.*\*\/\s*@supports \(-webkit-app-region: none\) \{\s*@media \(min-resolution: 1\.5dppx\) \{/,
   );

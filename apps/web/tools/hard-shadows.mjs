@@ -1,20 +1,17 @@
 /* The hard shadows that stand for each blurred one of `component.rim`, in its order and from the inside out: how far
-   each reaches past the edge of the blurred one, in px, and its share of that one's strength. The numbers were fitted
-   in Chrome against the blur, on circles of 40 to 60px and on a card, at pixel densities 2 and 3. */
-const SIDE = [
-  [0.34, 0.39],
-  [-0.14, 0.492],
-];
+   each reaches past the edge of the blurred one, in px, and its share of that one's strength. The bright lines (rows 1,
+   3, 5 and 6) were fitted in Chrome at pixel densities 2 and 3. In the wide blurs the inner steps are the faintest, or
+   they show as a second line on dark ground. e2e/glass-edge.spec.ts measures the sum. */
 // prettier-ignore
 const STEPS = [
-  [[0.49, 0.331], [0, 0.367], [-0.44, 0.264]],
-  [[1.3, 0.223], [0.51, 0.156], [0.08, 0.22], [-0.47, 0.2], [-2.51, 0.082]],
-  [[0.28, 0.486], [-0.16, 0.463]],
-  [[2.06, 0.162], [0.82, 0.216], [-0.05, 0.33], [-0.39, 0.047], [-2.74, 0.337]],
-  SIDE,
-  SIDE,
-  [[2.89, 0.169], [1.18, 0.266], [0.19, 0.185]],
-  [[1.93, 0.341], [-0.69, 0.771]],
+  [[0.41, 0.405], [-0.08, 0.351], [-0.48, 0.204]],
+  [[1.71, 0.087], [1.03, 0.13], [0.51, 0.174], [0.05, 0.174], [-0.45, 0.217], [-1.23, 0.217]],
+  [[0.18, 0.468], [-0.21, 0.506]],
+  [[2.4, 0.087], [1.44, 0.13], [0.72, 0.174], [0.08, 0.174], [-0.63, 0.217], [-1.73, 0.217]],
+  [[0.09, 0.82]],
+  [[0.09, 0.82]],
+  [[2.77, 0.167], [1.18, 0.222], [-0.14, 0.278], [-1.93, 0.333]],
+  [[1.86, 0.214], [0.41, 0.357], [-1.19, 0.429]],
 ];
 const SHADOW = /^inset (-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? [\d.]+px (-?[\d.]+)px rgba\((\d+, \d+, \d+), ([\d.]+)\)$/;
 const px = (value) => (Number(value) ? `${value}px` : '0');

@@ -50,7 +50,9 @@ describe('shared design tokens', () => {
         return [file, extname(file) === '.css' ? source : stripTypeScriptComments(file, source)] as const;
       }),
     );
-    const tokenFiles = ['tokens', 'glass-tokens', 'glass-board-tokens'].map((n) => resolve(sourceRoot, `${n}.css`));
+    const tokenFiles = ['tokens', 'glass-tokens', 'glass-board-tokens', 'glass-edge-tokens'].map((n) =>
+      resolve(sourceRoot, `${n}.css`),
+    );
     const chromeFiles = sourceFiles.filter((file) => !tokenFiles.includes(file));
     expect(chromeFiles.filter((file) => sourceByFile.get(file)!.includes('--gruvbox-'))).toEqual([]);
     const offenders = chromeFiles.flatMap((file) => {

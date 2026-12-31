@@ -1,0 +1,51 @@
+/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */
+@supports (-webkit-app-region: none) {
+  @media (min-resolution: 1.5dppx) {
+    :root:root,
+    [data-ogm-theme='dark'][data-ogm-theme] {
+      --ogm-component-rim:
+        inset 0 8.4px 0 -7.34px rgba(255, 255, 255, 0.292), inset 0 8.4px 0 -7.83px rgba(255, 255, 255, 0.357),
+        inset 0 8.4px 0 -8.23px rgba(255, 255, 255, 0.322), inset 0 4px 0 -0.89px rgba(255, 255, 255, 0.023),
+        inset 0 4px 0 -1.57px rgba(255, 255, 255, 0.036), inset 0 4px 0 -2.09px rgba(255, 255, 255, 0.05),
+        inset 0 4px 0 -2.55px rgba(255, 255, 255, 0.053), inset 0 4px 0 -3.05px rgba(255, 255, 255, 0.069),
+        inset 0 4px 0 -3.83px rgba(255, 255, 255, 0.074), inset 0 -7.5px 0 -6.52px rgba(255, 255, 255, 0.145),
+        inset 0 -7.5px 0 -6.91px rgba(255, 255, 255, 0.183), inset 0 -4.1px 0 -0.25px rgba(255, 255, 255, 0.023),
+        inset 0 -4.1px 0 -1.21px rgba(255, 255, 255, 0.036), inset 0 -4.1px 0 -1.93px rgba(255, 255, 255, 0.05),
+        inset 0 -4.1px 0 -2.57px rgba(255, 255, 255, 0.053), inset 0 -4.1px 0 -3.28px rgba(255, 255, 255, 0.069),
+        inset 2.85px 0 0 -1.91px rgba(0, 0, 0, 0.197), inset -2.85px 0 0 -1.91px rgba(0, 0, 0, 0.197),
+        inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.02), inset 0 6px 0 -3.32px rgba(255, 255, 255, 0.027),
+        inset 0 6px 0 -4.64px rgba(255, 255, 255, 0.035), inset 0 -5px 0 -2.14px rgba(255, 255, 255, 0.013),
+        inset 0 -5px 0 -3.59px rgba(255, 255, 255, 0.022);
+    }
+    [data-ogm-theme='light'][data-ogm-theme] {
+      --ogm-component-rim:
+        inset 0 8.4px 0 -7.34px rgba(255, 255, 255, 0.385), inset 0 8.4px 0 -7.83px rgba(255, 255, 255, 0.542),
+        inset 0 8.4px 0 -8.23px rgba(255, 255, 255, 0.688), inset 0 4px 0 -0.89px rgba(255, 255, 255, 0.052),
+        inset 0 4px 0 -1.57px rgba(255, 255, 255, 0.082), inset 0 4px 0 -2.09px rgba(255, 255, 255, 0.12),
+        inset 0 4px 0 -2.55px rgba(255, 255, 255, 0.136), inset 0 4px 0 -3.05px rgba(255, 255, 255, 0.197),
+        inset 0 4px 0 -3.83px rgba(255, 255, 255, 0.245), inset 0 -7.5px 0 -6.52px rgba(255, 255, 255, 0.328),
+        inset 0 -7.5px 0 -6.91px rgba(255, 255, 255, 0.527), inset 0 -4.1px 0 -0.25px rgba(255, 255, 255, 0.043),
+        inset 0 -4.1px 0 -1.21px rgba(255, 255, 255, 0.068), inset 0 -4.1px 0 -1.93px rgba(255, 255, 255, 0.098),
+        inset 0 -4.1px 0 -2.57px rgba(255, 255, 255, 0.108), inset 0 -4.1px 0 -3.28px rgba(255, 255, 255, 0.151),
+        inset 2.85px 0 0 -1.91px rgba(120, 52, 40, 0.246), inset -2.85px 0 0 -1.91px rgba(120, 52, 40, 0.246),
+        inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.058), inset 0 6px 0 -3.32px rgba(255, 255, 255, 0.083),
+        inset 0 6px 0 -4.64px rgba(255, 255, 255, 0.113), inset 0 -5px 0 -2.14px rgba(255, 255, 255, 0.043),
+        inset 0 -5px 0 -3.59px rgba(255, 255, 255, 0.075);
+    }
+    [data-ogm-theme='prism'][data-ogm-theme] {
+      --ogm-component-rim:
+        inset 0 8.4px 0 -7.34px rgba(255, 255, 255, 0.385), inset 0 8.4px 0 -7.83px rgba(255, 255, 255, 0.542),
+        inset 0 8.4px 0 -8.23px rgba(255, 255, 255, 0.688), inset 0 4px 0 -0.89px rgba(255, 255, 255, 0.052),
+        inset 0 4px 0 -1.57px rgba(255, 255, 255, 0.082), inset 0 4px 0 -2.09px rgba(255, 255, 255, 0.12),
+        inset 0 4px 0 -2.55px rgba(255, 255, 255, 0.136), inset 0 4px 0 -3.05px rgba(255, 255, 255, 0.197),
+        inset 0 4px 0 -3.83px rgba(255, 255, 255, 0.245), inset 0 -7.5px 0 -6.52px rgba(255, 255, 255, 0.328),
+        inset 0 -7.5px 0 -6.91px rgba(255, 255, 255, 0.527), inset 0 -4.1px 0 -0.25px rgba(255, 255, 255, 0.043),
+        inset 0 -4.1px 0 -1.21px rgba(255, 255, 255, 0.068), inset 0 -4.1px 0 -1.93px rgba(255, 255, 255, 0.098),
+        inset 0 -4.1px 0 -2.57px rgba(255, 255, 255, 0.108), inset 0 -4.1px 0 -3.28px rgba(255, 255, 255, 0.151),
+        inset 2.85px 0 0 -1.91px rgba(70, 44, 98, 0.246), inset -2.85px 0 0 -1.91px rgba(70, 44, 98, 0.246),
+        inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.058), inset 0 6px 0 -3.32px rgba(255, 255, 255, 0.083),
+        inset 0 6px 0 -4.64px rgba(255, 255, 255, 0.113), inset 0 -5px 0 -2.14px rgba(255, 255, 255, 0.043),
+        inset 0 -5px 0 -3.59px rgba(255, 255, 255, 0.075);
+    }
+  }
+}
