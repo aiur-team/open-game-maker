@@ -52,6 +52,21 @@ export function townBakePoster(hash: string): Plugin {
   };
 }
 
+// public/theme-init.js asks the API on the page's own address before any script runs (#4977). A build whose API is at
+// another address (VITE_API_ORIGIN) says so on the page, and then nothing is asked ahead.
+export function apiElsewhere(): Plugin {
+  let elsewhere = false;
+  return {
+    name: 'ogm-api-elsewhere',
+    configResolved({ define, env }) {
+      const defined: unknown = define?.['import.meta.env.VITE_API_ORIGIN'];
+      const origin: unknown = typeof defined === 'string' ? JSON.parse(defined) : env.VITE_API_ORIGIN;
+      elsewhere = typeof origin === 'string' && origin.trim() !== '';
+    },
+    transformIndexHtml: (html) => (elsewhere ? html.replace('<html ', '<html data-ogm-api-elsewhere ') : html),
+  };
+}
+
 // The title town decompresses its own .gz files (models.bin.gz); Vite's static server would add Content-Encoding: gzip
 // and the browser would decompress them first. Serve them as plain bytes, as Netlify does.
 function rawTownGzip(): Plugin {
@@ -116,6 +131,7 @@ export default defineConfig({
   plugins: [
     react(),
     townBakePoster(TOWN_BAKE),
+    apiElsewhere(),
     rawTownGzip(),
     showcaseScenes(),
     screensBundle(resolve(import.meta.dirname, 'src/app/router.tsx')),

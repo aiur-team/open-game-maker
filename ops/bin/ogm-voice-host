@@ -90,10 +90,13 @@ check_env() {
   case ${provider:-fake} in
     fake) ;;
     elevenlabs_agents | openai_realtime)
-      # Dictation always transcribes through ElevenLabs Scribe; the OpenAI provider adds its own key.
-      names=(OGM_VOICE_LLM OGM_VOICE_CLEANUP_ROOT ELEVENLABS_API_KEY)
-      [[ $provider == elevenlabs_agents ]] && names+=(ELEVENLABS_AGENT_ID)
-      [[ $provider == openai_realtime ]] && names+=(OPENAI_API_KEY)
+      # The provider runs dictation and live talk on its own key; narration always renders through ElevenLabs.
+      names=(OGM_VOICE_LLM OGM_VOICE_CLEANUP_ROOT)
+      [[ $provider == elevenlabs_agents ]] && names+=(ELEVENLABS_API_KEY ELEVENLABS_AGENT_ID)
+      if [[ $provider == openai_realtime ]]; then
+        names+=(OPENAI_API_KEY)
+        [[ $(env_value voice-host OGM_VOICE_NARRATION_ENABLED) =~ ^(true|1)$ ]] && names+=(ELEVENLABS_API_KEY)
+      fi
       for name in "${names[@]}"; do
         [[ -n $(env_value voice-host "$name") ]] || problems+=("voice-host.env: $name is empty (provider $provider)")
       done

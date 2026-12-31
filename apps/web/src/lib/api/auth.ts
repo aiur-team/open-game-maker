@@ -5,6 +5,7 @@ import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 import { resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { forgetUnsavedEdits } from '../unsaved-edits';
 import { api, ApiError } from './client';
+import { endHeadStart, headStart } from './head-start';
 import { apiOrigin, apiUrl } from './origin';
 import { clearViewAs } from './view-as';
 
@@ -44,6 +45,7 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   const method = input instanceof Request ? input.method : (init.method ?? 'GET');
   // Who is signed in is asked once more after a second, as the app's other questions are: one lost request is not a gap.
   const sessionCheck = own && url.pathname === '/auth/get-session' && method === 'GET';
+  if (method !== 'GET') endHeadStart();
   const retryable =
     own &&
     [
@@ -62,6 +64,9 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
     if (init.signal?.aborted) abort();
     else init.signal?.addEventListener('abort', abort, { once: true });
     try {
+      const early = sessionCheck && !attempt ? headStart(url.pathname, controller.signal) : undefined;
+      const answer = early && (await early);
+      if (answer) return answer;
       const response = await fetch(input instanceof Request ? input.clone() : input, {
         ...init,
         credentials: 'include',

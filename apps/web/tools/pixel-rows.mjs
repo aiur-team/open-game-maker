@@ -1,6 +1,6 @@
 const SHADOW = /^inset (-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? ([\d.]+)px (-?[\d.]+)px rgba\((\d+, \d+, \d+), ([\d.]+)\)$/;
 const split = (rim) => rim.split(/,\s*(?![^(]*\))/);
-const px = (value) => (Number(value) ? `${value}px` : '0');
+const px = (value) => (Math.abs(value) < 0.001 ? '0' : `${Number(value.toFixed(3))}px`);
 
 /** How much of a blurred edge is left `z` standard deviations inside it (Abramowitz and Stegun 26.2.17). */
 function covered(z) {
@@ -14,13 +14,15 @@ function covered(z) {
 }
 
 /**
- * The glass edge for Safari's engine at pixel density 2. It rounds every shadow to whole pixels, so a thin line is only
- * a few rows of pixels, and blurring it is the costliest part of the edge: here each row is a hard shadow of the
- * strength the blur gives it. The wide soft shadows stay. At density 3 the engine leaves out some hard shadows,
- * depending on where the part lies, so there the blur must stay.
+ * The glass edge for Safari's engine at pixel density 2 or 3. It rounds every shadow to whole pixels, so a thin line is
+ * only a few rows of pixels, and blurring it is the costliest part of the edge: here each row is a hard shadow of the
+ * strength the blur gives it. The wide soft shadows stay. At density 3 the engine leaves out a shadow without any blur,
+ * depending on where the part lies; a hundredth of a pixel draws the same row everywhere at the same cost.
  */
-export function pixelRows(rim) {
-  const density = 2;
+export function pixelRows(rim, density) {
+  const hard = density === 3 ? '0.01px' : '0';
+  /* A row fainter than this is not seen; at density 3 the rows are thinner, so more of them are that faint. */
+  const faint = density === 3 ? 0.03 : 0.012;
   const snap = (value) => Math.round(value * density) / density;
   return split(rim)
     .flatMap((shadow) => {
@@ -32,14 +34,14 @@ export function pixelRows(rim) {
       const rows = [];
       for (let row = 0; ; row++) {
         const light = alpha * covered((offset + snap(spread) - (row + 0.5) / density) / (blur / 2));
-        if (light < 0.012) break;
+        if (light < faint) break;
         rows.unshift([(row + 1) / density, light]);
       }
       let sum = 0;
       return rows.map(([width, light]) => {
         const added = 1 - (1 - light) / (1 - sum);
         sum = light;
-        return `inset ${px(snap(x))} ${px(snap(y))} 0 ${px(width - offset)} rgba(${parts[5]}, ${Number(added.toFixed(3))})`;
+        return `inset ${px(snap(x))} ${px(snap(y))} ${hard} ${px(width - offset)} rgba(${parts[5]}, ${Number(added.toFixed(3))})`;
       });
     })
     .join(', ');
