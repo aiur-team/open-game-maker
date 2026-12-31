@@ -6442,6 +6442,15 @@
                           ],
                           "additionalProperties": false
                         },
+                        "oncePerWait": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
                         "mouse": {
                           "type": "string",
                           "const": "game"

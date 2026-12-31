@@ -834,6 +834,13 @@
       "when": 1798658338013,
       "tag": "20261230191858_offer_without_design",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "6",
+      "when": 1798681855239,
+      "tag": "20261231015055_cost_readings",
+      "breakpoints": true
     }
   ]
 }

@@ -333,7 +333,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.attachSender(send);
     if (replayEnabled && !replayMode)
       runtime.addCleanup(
-        runtime.onHostInputConsumed((frames, tick, applied) => {
+        runtime.recordHostInput((frames, tick, applied) => {
           for (const frame of frames) send('replay.input', { tick, frame: { ...frame, tick }, applied });
         }),
       );

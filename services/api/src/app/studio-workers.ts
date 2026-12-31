@@ -8,6 +8,8 @@ import { createFirstPlayableNotifier } from '../builds/first-playable-notificati
 import { finishRun, startBuildSweep } from '../builds/publish.js';
 import { warmStyleFamilies } from '../catalog/routes.js';
 import { reconcileAdvances } from '../commands/advance.js';
+import { hostCostReaders } from '../costs/readers.js';
+import { startCostReadings } from '../costs/schedule.js';
 import { createDecisionWaitPoller } from '../decision-waits/poller.js';
 import { createWaitTickets } from '../decision-waits/tickets.js';
 import { startEditorCommits } from '../editor-commits/worker.js';
@@ -297,6 +299,7 @@ async function startAfterRoutes(
   const { decisionWaits } = early;
   const qaReportDelivery = startQaReportDelivery(deps);
   const resourceMail = startResourceMail(deps, maintainers);
+  const costReadings = startCostReadings(deps, hostCostReaders(env));
   const reviewNotifications = startReadyReviewNotifier(
     createReadyReviewNotifier(deps, {
       deliver: (notification) => getNotifyRuntime(deps).deliverStored(notification, { retryFailures: true }),
@@ -332,6 +335,7 @@ async function startAfterRoutes(
   return {
     stop: () => {
       resourceMail.stop();
+      costReadings.stop();
       early.prodFeed.stop();
       early.inputChecks.stop();
       stopTracker();
@@ -362,6 +366,7 @@ async function startAfterRoutes(
       firstPlayableNotifications: firstPlayableNotifications.idle(),
       appCheckQueue: early.stopAppCheckQueue(),
       resourceMail: resourceMail.idle(),
+      costReadings: costReadings.idle(),
       qaReviewDaemon: endQaReviewDaemon(deps),
     }),
   };

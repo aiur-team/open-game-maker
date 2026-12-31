@@ -1,7 +1,9 @@
 import type { MergePlan } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
+import { createBranch } from '../src/branches/service.js';
 import { acquireLease } from '../src/design/lease.js';
+import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { offerLander } from '../src/editor-commits/offers.js';
 import { offersAsCommits, turnedOn } from '../src/forks/offer-switch.js';
 import { asUser } from './helpers.js';
@@ -75,4 +77,38 @@ it('answers as before while it is off, and asks nothing of a repository for an o
   expect(await post('main', `/${merge.id}/rollback`, lease(ids.main))).toEqual({ rev: 2 });
   /* It asked which assets the copy chose before too, for what an offer leaves out. */
   expect(operations.slice(before).map(({ kind }) => kind)).toEqual(['update_asset_allowlist']);
+});
+
+it('refuses a merge whose version changed since it was planned, and lands it when it is started again', async () => {
+  const world = await ownRepositories();
+  offersAsCommits.on = false;
+  const { deps, app } = world;
+  const version = createBranch(deps.sqlite, { gameId: ids.game, name: 'forest', userId: ids.user });
+  deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, version.id);
+  const change = (value: number, baseRev: number) =>
+    appendTransaction(deps.sqlite, {
+      ...{ gameId: ids.game, branchId: version.id, baseRev, leaseToken: 0, actor: ids.user, kind: 'system' as const },
+      ...{ label: 'x', baseBuildId: ids.build, commands: [], inverse: [] },
+      patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value }],
+    });
+  const post = async (path: string, body: object = {}) => {
+    const response = await app.request(`/api/v1/games/${ids.game}/branches/main/merges${path}`, {
+      ...{ method: 'POST', body: JSON.stringify(body) },
+      headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+    });
+    return { status: response.status, body: (await response.json()) as MergePlan };
+  };
+  const land = async (id: string) => {
+    await post(`/${id}/preview`);
+    const lease = { gameId: ids.game, branchId: ids.main, userId: ids.user, sessionId: 's' };
+    return post(`/${id}/land`, { sessionId: 's', token: acquireLease(deps.sqlite, lease).token });
+  };
+  change(4, 0);
+  const { body: early } = await post('', { sourceBranchId: version.id });
+  change(5, 1);
+  expect(await land(early.id)).toEqual({ status: 409, body: { error: 'source_moved' } });
+  expect(resolveBranch(deps.sqlite, ids.game, 'main').headRev).toBe(0);
+  const { body: again } = await post('', { sourceBranchId: version.id });
+  expect(again.auto).toEqual([{ op: 'replace', path: ['globals', 'world.gravity'], value: 5 }]);
+  expect(await land(again.id)).toEqual({ status: 200, body: { rev: 1 } });
 });

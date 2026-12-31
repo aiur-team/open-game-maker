@@ -17,6 +17,27 @@ export function initialResolutions(conflicts: readonly MergeConflict[]): Resolut
   );
 }
 
+/**
+ * The choices of a merge for the same merge started again. A side counts only while both still have what was chosen
+ * from; a value that somebody typed stays theirs.
+ */
+export function keptResolutions(
+  before: readonly MergeConflict[],
+  chosen: ResolutionMap,
+  now: readonly MergeConflict[],
+): ResolutionMap {
+  const sides = ({ ours, theirs, saved }: MergeConflict) =>
+    JSON.stringify([sideValue(ours), sideValue(theirs), saved?.seen]);
+  return Object.fromEntries(
+    now.flatMap((conflict) => {
+      const was = before.find(({ path }) => path === conflict.path);
+      const resolution = was && chosen[was.id];
+      const stays = resolution && (typeof resolution === 'object' || sides(was) === sides(conflict));
+      return stays ? [[conflict.id, resolution]] : [];
+    }),
+  );
+}
+
 export function allMine(conflicts: readonly MergeConflict[]): ResolutionMap {
   return Object.fromEntries(conflicts.map(({ id }) => [id, 'theirs' as const]));
 }

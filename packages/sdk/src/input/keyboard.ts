@@ -1,5 +1,12 @@
 import type { ActionValue, RigInputMapping } from '@ogm/contracts';
 
+/**
+ * How long a press made while nothing samples still counts. It covers the waits of a weak link (measured up to 0.85 s
+ * at 200 ms and 3 % stalls, 2.1 s at 300 ms and 5 %); of a longer freeze only the last 2.5 s play, not presses made
+ * long before the picture froze.
+ */
+export const MAX_PRESS_AGE_MS = 2_500;
+
 const preventDefaultCodes = new Set([
   'ArrowUp',
   'ArrowDown',
@@ -20,7 +27,13 @@ export interface RawKey {
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
   private readonly sinceSample = new Set<string>();
-  private readonly taps = new Set<string>();
+  /** Taps (a key down and up between two samples), oldest first: a sample takes one, the rest wait in order. */
+  private taps: { code: string; at: number }[] = [];
+  /** Actions whose taps count once while they wait (`oncePerWait`). */
+  oncePerWait: ReadonlySet<string> = new Set();
+  /** Directional actions the last sample showed, and keys let go since: a press again needs a released sample first. */
+  private lastActive = new Set<string>();
+  private releasedSince = new Set<string>();
   private readonly hotkeys: Set<string>;
 
   constructor(
@@ -85,24 +98,30 @@ export class KeyboardInput {
       return;
     }
     if (!action) return;
-    if (this.sinceSample.has(event.code) && /\.(up|down|left|right)$/.test(action)) this.taps.add(event.code);
+    const waits = this.oncePerWait.has(action) && this.taps.some((tap) => this.actionFor(tap.code) === action);
+    if (this.sinceSample.has(event.code) && !waits && this.taps.length < 32)
+      this.taps.push({ code: event.code, at: performance.now() });
+    this.releasedSince.add(event.code);
     this.pressed.delete(event.code);
     this.emit();
   };
 
   private readonly onBlur = () => {
     this.pressed.clear();
+    this.lastActive.clear();
     this.clearPending();
     this.emit();
   };
 
   clearPending(): void {
     this.sinceSample.clear();
-    this.taps.clear();
+    this.releasedSince.clear();
+    this.taps = [];
   }
 
   reset(): void {
     this.pressed.clear();
+    this.lastActive.clear();
     this.clearPending();
     this.emit();
   }
@@ -110,15 +129,42 @@ export class KeyboardInput {
   sample(): Record<string, ActionValue> | undefined {
     const codes = new Set(this.pressed);
     const opposite: Record<string, string> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-    for (const code of this.taps) {
-      const action = this.actionFor(code);
-      const match = action && /^(.*)\.(up|down|left|right)$/.exec(action);
-      if (!match) continue;
-      const inverse = `${match[1]}.${opposite[match[2]!]}`;
-      if (![...this.pressed].some((held) => this.actionFor(held) === inverse)) codes.add(code);
+    const left: { code: string; at: number }[] = [];
+    const since = performance.now() - MAX_PRESS_AGE_MS;
+    this.taps = this.taps.filter((tap) => tap.at >= since);
+    const shown = new Set<string>();
+    // Pressed (again) since the last sample, which showed its action: this sample shows it let go.
+    let changed = false;
+    for (const code of this.pressed) {
+      const fresh = this.releasedSince.has(code) || this.sinceSample.has(code);
+      if (fresh && this.lastActive.has(this.actionFor(code) ?? '')) changed = codes.delete(code);
     }
-    const hasTaps = codes.size !== this.pressed.size;
+    // A key held again while its taps play out waits behind them: a tap shown now is the tap, not the held key.
+    const behind = new Set([...this.pressed].filter((code) => this.taps.some((tap) => tap.code === code)));
+    for (const code of behind) changed = codes.delete(code) || changed;
+    // One tap per sample, oldest first, so Left, Rotate, Left, Drop play in that order. A repeat of what the last sample
+    // showed waits one more, so that a released sample lies between and the game sees two presses, not one long one.
+    const [first, ...rest] = this.taps.filter((tap) => this.actionFor(tap.code) !== undefined);
+    if (first) {
+      const action = this.actionFor(first.code)!;
+      if (this.lastActive.has(action)) left.push(first);
+      else {
+        shown.add(first.code);
+        const match = /^(.*)\.(up|down|left|right)$/.exec(action);
+        const inverse = match && `${match[1]}.${opposite[match[2]!]}`;
+        if (![...this.pressed].some((held) => this.actionFor(held) === inverse)) codes.add(first.code);
+      }
+      left.push(...rest);
+    }
+    const hasTaps = changed || codes.size !== this.pressed.size;
     this.clearPending();
+    this.taps = left;
+    // A key this sample showed let go is still to come: let go before the next sample, it counts as a tap.
+    for (const code of this.pressed) if (!codes.has(code) || behind.has(code)) this.sinceSample.add(code);
+    // A key held again behind its own taps comes after them, with a released sample before it.
+    for (const code of this.pressed)
+      if (shown.has(code) || left.some((tap) => tap.code === code)) this.releasedSince.add(code);
+    this.lastActive = new Set([...codes].map((code) => this.actionFor(code) ?? ''));
     return hasTaps ? this.actionsFor(codes) : undefined;
   }
 

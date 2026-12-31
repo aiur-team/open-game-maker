@@ -63,6 +63,9 @@ importers:
       '@aiur/conversation':
         specifier: file:vendor/aiur-conversation
         version: file:apps/web/vendor/aiur-conversation
+      '@aiur/group-build-order':
+        specifier: file:vendor/aiur-group-build-order
+        version: file:apps/web/vendor/aiur-group-build-order
       '@aiur/ticket-details':
         specifier: file:vendor/aiur-ticket-details
         version: file:apps/web/vendor/aiur-ticket-details
@@ -1570,6 +1573,9 @@ packages:
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation':
     resolution: {directory: apps/web/vendor/aiur-conversation, type: directory}
     engines: {node: '>=20'}
+
+  '@aiur/group-build-order@file:apps/web/vendor/aiur-group-build-order':
+    resolution: {directory: apps/web/vendor/aiur-group-build-order, type: directory}
 
   '@aiur/ticket-details@file:apps/web/vendor/aiur-ticket-details':
     resolution: {directory: apps/web/vendor/aiur-ticket-details, type: directory}
@@ -5391,6 +5397,8 @@ snapshots:
   '@aiur/build-activity-board@file:apps/web/vendor/aiur-build-activity-board': {}
 
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation': {}
+
+  '@aiur/group-build-order@file:apps/web/vendor/aiur-group-build-order': {}
 
   '@aiur/ticket-details@file:apps/web/vendor/aiur-ticket-details': {}
 
