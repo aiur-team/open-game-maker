@@ -1,40 +1,20 @@
 import { expect, it } from 'vitest';
 
-import { OFFER, WELL, design, offerWorld, text } from './offer-fixture.js';
+import { OFFER, WELL, offerWorld, text } from './offer-fixture.js';
 
 const KEY = `ghp_${'a1B2'.repeat(9)}`;
 const PERSON = 'Robin Outside';
-const TAKEN = 'branch/b_01KDTAKEN';
 
 /** A copy whose maker pushed with git of their own, and took out again what should never have been in it. */
 function world() {
   const fixture = offerWorld();
-  const { original, copy, run } = fixture;
+  const { original, copy } = fixture;
   const push = (message: string, files: Record<string, string | null>) => {
     const sha = copy.commit(files);
     copy.git(['config', 'user.name', PERSON]);
     copy.git(['config', 'user.email', 'robin@outside.example']);
     copy.git(['commit', '-q', '--amend', '--reset-author', '-m', message]);
     return { before: sha, blob: (path: string) => copy.git(['rev-parse', `HEAD:${path}`]) };
-  };
-  const compare = (sha: string) =>
-    run({
-      ...{ kind: 'compare_offer', gameId: 'g_harbour', copyId: 'g_copy', offer: OFFER },
-      ...{ sha, from: original.branch('main') },
-    });
-  const take = async (sha: string, branch = TAKEN) => {
-    const result = await run({
-      ...{ kind: 'save_version', gameId: 'g_harbour', branch, from: original.branch('main') },
-      ...{ design: JSON.stringify(design(4)), taken: { sha, keep: [] } },
-    });
-    if (!result.ok) throw new Error(JSON.stringify(result));
-    return result.sha;
-  };
-  const land = async (sha: string) => {
-    const result = await run({ kind: 'land_offer', gameId: 'g_harbour', sha });
-    if (!result.ok) throw new Error(JSON.stringify(result));
-    original.git(['reset', '-q', '--hard']);
-    return result.sha;
   };
   const has = (object: string) => {
     try {
@@ -45,7 +25,7 @@ function world() {
     }
   };
   const people = () => original.git(['log', '--all', '--format=%an %ae %cn %ce %B']);
-  return { ...fixture, push, compare, take, land, has, people };
+  return { ...fixture, push, has, people };
 }
 
 it.each(['private', 'public'] as const)('brings nothing of the copy’s past into a %s original', async (visibility) => {

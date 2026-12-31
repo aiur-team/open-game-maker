@@ -11,10 +11,6 @@ const lines = (...changed: [number, string][]) =>
 function world(files: Record<string, string> = {}) {
   const fixture = offerWorld({ files });
   const { run, original } = fixture;
-  const compare = (sha: string) => {
-    const names = { gameId: 'g_harbour', copyId: 'g_copy', offer: OFFER };
-    return run({ kind: 'compare_offer', ...names, sha, from: original.branch('main') });
-  };
   const take = (sha: string, keep: string[] = [], more: Partial<SaveVersion> = {}) =>
     run({
       ...{ kind: 'save_version', gameId: 'g_harbour', branch: TAKEN, from: original.branch('main') },
@@ -26,7 +22,7 @@ function world(files: Record<string, string> = {}) {
     return result.sha;
   };
   const filesAt = (sha: string) => original.git(['ls-tree', '-r', '--name-only', sha]).split('\n');
-  return { ...fixture, compare, take, taken, filesAt };
+  return { ...fixture, take, taken, filesAt };
 }
 
 it('merges an offer into a version of an untouched original without a question', async () => {

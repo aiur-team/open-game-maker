@@ -166,6 +166,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       copyId: Identifier,
       offer: OfferRef,
       sha: Sha,
+      // The files that its owner was shown, as `contents` names them.
+      digest: z.string().regex(/^[0-9a-f]{64}$/u),
       from: Sha,
     })
     .strict(),

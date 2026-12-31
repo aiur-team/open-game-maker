@@ -131,14 +131,14 @@ const isEmpty = ({ values, saved, assets, code }: OfferContents) =>
   values === 0 && saved.length === 0 && !assets && code.count === 0;
 
 /** Refuses an offer that its owner couldn't take: its maker hears it before sending, and can put it right. */
-async function requireTakeable(deps: AppDeps, runtime: ReleaseRuntime, offer: Offered, offeredCommit: string) {
+async function requireTakeable(deps: AppDeps, runtime: ReleaseRuntime, offer: Offered, sent: OfferCommit) {
   const { offerId: id, copy, original, branch, sourceBuildId } = offer;
   const main = getBranch(deps.sqlite, original.id, 'main');
   const names = { id, targetGameId: original.id, sourceGameId: copy.id, sourceBranchId: branch.id };
   await planCommittedOffer(
     deps,
     runtime,
-    { ...names, toRev: branch.headRev, offeredCommit, sourceBuildId },
+    { ...names, ...sent, toRev: branch.headRev, sourceBuildId },
     { targetBranchId: main.id, from: await forkGitShaFor(deps, original, main) },
   );
 }
@@ -166,19 +166,20 @@ export async function commitOffer(deps: AppDeps, runtime: ReleaseRuntime, offer:
     ...(waiting ? { waiting: waiting.offeredCommit! } : {}),
   });
   if (result.ok) {
-    try {
-      if (result.contents && isEmpty(result.contents)) throw new ForkError('no_change', 422);
-      /* One that waits in the copy is compared when it is taken: until then nobody else may read it. */
-      if (!result.stays) await requireTakeable(deps, runtime, offer, result.sha);
-    } catch (error) {
-      if (result.sha !== waiting?.offeredCommit) await dropUnsent(deps, runtime, offer);
-      throw error;
-    }
-    return {
+    const sent = {
       offeredCommit: result.sha,
       broughtAt: result.stays ? null : runtime.now().toISOString(),
       contents: result.contents ? JSON.stringify(result.contents) : null,
     };
+    try {
+      if (result.contents && isEmpty(result.contents)) throw new ForkError('no_change', 422);
+      /* One that waits in the copy is compared when it is taken: until then nobody else may read it. */
+      if (!result.stays) await requireTakeable(deps, runtime, offer, sent);
+    } catch (error) {
+      if (result.sha !== waiting?.offeredCommit) await dropUnsent(deps, runtime, offer);
+      throw error;
+    }
+    return sent;
   }
   if (result.unrelated) return notInGit;
   const refusal = mergeRefusal(result);
