@@ -57,7 +57,7 @@ it('gives all of a kind one value, keeps where each is and its other values, and
   await select(editor, 'one');
   choose('All 3');
   expect(screen.queryByRole('group', { name: 'Position' })).toBeNull();
-  for (const name of ['Facing']) expect(screen.queryByRole('slider', { name })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Facing' })).toBeNull();
   for (const name of ['Copy', 'Lock', 'Delete']) expect(screen.queryByRole('button', { name })).toBeNull();
   slide('Size', 1.5);
   expect(layout().map(({ thing }) => thing?.size)).toEqual([1.5, 1.5, 1.5, undefined]);

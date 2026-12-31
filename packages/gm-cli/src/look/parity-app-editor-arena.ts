@@ -27,7 +27,7 @@ const manifest = {
   capabilities: [],
   palette: { categories: [], items: [] },
   tools: ['select', 'place'],
-  gizmos: {},
+  gizmos: { 'goblin-brute': ['rotateYaw'] },
   grid: { size: 1, units: 'tile' },
   saves: false,
   overrides: { aliases: {}, retired: [] },
@@ -174,7 +174,7 @@ export const cellar: BoardGame = {
   placed: {
     1440: {
       ...{ at: [405, 485], file: 'ev2/goblin-brute.png' },
-      css: 'left:330px;top:360px;width:150px;height:150px;object-fit:contain',
+      css: 'left:345px;bottom:400px;width:120px',
     },
   },
   design: { doc, released, overrides: ['combat.damage@global', 'combat.hitstop@global'] },

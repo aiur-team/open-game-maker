@@ -17,7 +17,7 @@ export function SettingRow(props: SettingRowProps) {
   return counts ? <InstanceCountRow {...props} /> : <ValueRow {...props} />;
 }
 
-function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
+function ValueRow({ context, disabled, hasButton, ...frame }: SettingRowProps) {
   const { editor } = useEditorShell();
   const { doc } = editor.session;
   const { control, targets } = context;
@@ -43,7 +43,9 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
   const { changed } = frame;
   return (
     <SettingFrame context={context} {...frame} {...row}>
-      {kind === 'slider' || kind === 'count' ? (reset) => input(sliderState(changed, reset)) : input({ changed })}
+      {kind === 'slider' || kind === 'count'
+        ? (reset) => input(sliderState(changed, reset, hasButton))
+        : input({ changed })}
     </SettingFrame>
   );
 }

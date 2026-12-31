@@ -71,7 +71,7 @@ export function CanvasTools() {
   const selected = things.selection.flatMap((id) => things.thing(id) ?? []);
   /* A card in hand has the canvas. A test's has no surface of its own. */
   const card = usePlaceTarget()?.card !== undefined;
-  const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
+  const only = selected.length === 1 && (tool === 'select' || tool === 'edit') && !card ? selected[0] : undefined;
   const carry = useCarry(things);
   const inGame = useGameRings(things.map ? NO_RINGS : selected);
   useAddingEnds(card);

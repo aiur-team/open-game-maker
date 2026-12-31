@@ -141,15 +141,9 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
 
 /** Where a thing's properties have the panel, its name does too. */
 function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
-  const { category, open, thing } = useEditorShell();
+  const { thing } = useEditorShell();
   return bare && thing ? (
-    <ThingHead
-      key={thing.id}
-      thing={thing}
-      from={category && { label: category.label, open: () => open(category.id) }}
-      close="Collapse the panel"
-      onClose={header.onCollapse}
-    />
+    <ThingHead key={thing.id} thing={thing} close="Collapse the panel" onClose={header.onCollapse} />
   ) : (
     <Header {...header} />
   );
