@@ -56,7 +56,7 @@ function mergedValue(patches: readonly Patch[], path: Patch['path']): unknown {
 
 /**
  * The patches that undo a merge wherever the `current` design still has what was merged, and the names of the other
- * places: what changed since stays as it is.
+ * places: what changed since stays as it is, with everything inside it.
  */
 export function stillMerged(
   current: DesignDoc,
@@ -65,10 +65,15 @@ export function stillMerged(
   const patches: Patch[] = [];
   const kept: string[] = [];
   let undone = current;
+  const untouched = ({ path }: Patch) => same(previousValue(current, path), mergedValue(landed.patches, path));
+  const changed = landed.inverse.filter((patch) => !untouched(patch)).map(({ path }) => path);
+  const insideChanged = ({ path }: Patch) =>
+    changed.some((at) => at.length < path.length && at.every((part, index) => String(part) === String(path[index])));
   for (const patch of landed.inverse) {
+    if (insideChanged(patch)) continue;
     const parent = previousValue(undone, patch.path.slice(0, -1));
     const fits = typeof parent === 'object' && parent !== null;
-    if (fits && same(previousValue(current, patch.path), mergedValue(landed.patches, patch.path))) {
+    if (fits && untouched(patch)) {
       patches.push(patch);
       undone = apply(undone, [patch]);
     } else kept.push(nameOf(current, patch.path));
