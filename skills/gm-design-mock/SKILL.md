@@ -13,7 +13,8 @@ are for scenes, art direction and moods. The Executor makes the artboards on its
 (`gm look score`) before the design pass.
 
 Follow `gm-design-loop` for every turn; this skill adds only what the mock step does. How each image is made (broker,
-references, art brief, aspect sets, critique): `gm-image-mock`. How the round is posted and answered:
+references, art brief, aspect sets, critique): `gm-image-mock`. For a game's logo and thumbnail card, load
+[gm-game-card](../gm-game-card/SKILL.md). How the round is posted and answered:
 `gm-design-review`.
 
 ## The step
