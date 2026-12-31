@@ -18,9 +18,6 @@ type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 export const FONT_STYLESHEET = '/apps/web/design-parity/fonts/fonts.css';
 
-/** Asks with a body and changes nothing. The app drops the questions of a folder that was left, or of a pack without a row. */
-const READING_POST = '/api/catalog/browser';
-
 /** A cancelled GET is harmless only when that exact request later completes successfully. */
 export function trackAppRequests(page: Page, errors: Set<string>, frame?: string): () => void {
   const cancelled = new Map<string, { path: string; order: number }>();
@@ -37,7 +34,8 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
     // The app may drop the stand-in game's frame and make a new one.
     if (frame && path.startsWith('/frame-bootstrap/')) return;
     const dropped = request.failure()?.errorText.includes('ERR_ABORTED');
-    if (dropped && path === READING_POST) return;
+    // Changes nothing, though it is a POST: the app drops the questions of a folder that was left.
+    if (dropped && path === '/api/catalog/browser') return;
     if (path.startsWith('/api/') && request.method() === 'GET' && dropped) {
       const identity = key(request.method(), request.url());
       const started = order.get(request) ?? 0;
