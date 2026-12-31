@@ -425,7 +425,7 @@ function AnsweredRound({
     round.verdict === 'approved'
       ? 'Looks right'
       : round.verdict === 'needs_work'
-        ? 'Needs work'
+        ? 'Needs changes'
         : round.verdict === 'kill'
           ? 'Stopped'
           : undefined;

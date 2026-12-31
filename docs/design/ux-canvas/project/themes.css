@@ -63,38 +63,19 @@
   --ogm-glass-fill: rgba(24, 22, 32, 0.55);
   --ogm-glass-fill-strong: rgba(30, 27, 40, 0.88);
   --ogm-glass-blur: blur(22px) saturate(1.4);
-  --ogm-glass-edge: linear-gradient(
-    to bottom,
-    rgba(242, 234, 214, 0.05),
-    rgba(242, 234, 214, 0.16) 45%,
-    rgba(242, 234, 214, 0.42)
-  );
-  --ogm-glass-gloss: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.2),
-    rgba(255, 255, 255, 0.06) 45%,
-    rgba(255, 255, 255, 0) 80%,
-    rgba(255, 255, 255, 0.05)
-  );
+  --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.38);
   --ogm-component-border-dark-lr: rgba(0, 0, 0, 0.28);
   --ogm-component-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.16);
-  --ogm-component-rim: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0.14) 22%,
-    rgba(0, 0, 0, 0.22) 50%,
-    rgba(255, 255, 255, 0.14) 78%,
-    rgba(255, 255, 255, 0.45)
-  );
+  --ogm-component-rim: inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.72), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.27), inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.31), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.27), inset 2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24), inset -2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24), inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.12), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.06);
   --ogm-component-rim-width: 1px;
-  --ogm-component-orb-fill: rgba(55, 51, 64, 0.5);
+  --ogm-component-orb-fill: rgba(55, 51, 64, 0.41);
   --ogm-component-orb-edge: rgba(255, 255, 255, 0.38);
   --ogm-component-orb-blur: blur(14px) saturate(1.35);
-  --ogm-component-orb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px rgba(0, 0, 0, 0.3);
-  --ogm-component-button-fill: rgba(57, 54, 67, 0.6);
+  --ogm-component-orb-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  --ogm-component-button-fill: rgba(57, 54, 67, 0.5);
   --ogm-component-button-edge: rgba(255, 255, 255, 0.3);
-  --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
+  --ogm-component-button-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.55);
   --ogm-component-pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
   --ogm-component-row-fill: rgba(57, 54, 67, 0.5);
@@ -273,28 +254,17 @@
   --ogm-glow-4: rgb(255 122 48 / 0.6);
   --ogm-glass-fill: rgba(255, 255, 255, 0.5);
   --ogm-glass-fill-strong: rgba(255, 249, 244, 0.9);
-  --ogm-glass-edge: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.9),
-    rgba(255, 255, 255, 0.5) 45%,
-    rgba(255, 255, 255, 0.85)
-  );
+  --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.85);
   --ogm-component-border-dark-lr: rgba(120, 52, 40, 0.18);
   --ogm-component-shadow-soft: 0 2px 8px rgba(120, 52, 40, 0.14);
-  --ogm-component-rim: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.95),
-    rgba(120, 52, 40, 0.26) 35%,
-    rgba(120, 52, 40, 0.38) 70%,
-    rgba(120, 52, 40, 0.23)
-  );
+  --ogm-component-rim: inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.95), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.6), inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.7), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.5), inset 2.85px 0 0.7px -2px rgba(120, 52, 40, 0.3), inset -2.85px 0 0.7px -2px rgba(120, 52, 40, 0.3), inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.35), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.2);
   --ogm-component-orb-fill: rgba(255, 255, 255, 0.55);
   --ogm-component-orb-edge: rgba(255, 255, 255, 0.9);
-  --ogm-component-orb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 22px rgba(120, 52, 40, 0.2);
+  --ogm-component-orb-shadow: 0 8px 22px rgba(120, 52, 40, 0.2);
   --ogm-component-button-fill: rgba(255, 255, 255, 0.6);
   --ogm-component-button-edge: rgba(255, 255, 255, 0.9);
-  --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(120, 52, 40, 0.18);
+  --ogm-component-button-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.75);
   --ogm-component-pane-shadow: 0 18px 44px rgba(120, 52, 40, 0.2);
   --ogm-component-row-fill: rgba(255, 255, 255, 0.55);
@@ -423,28 +393,17 @@
   --ogm-glow-4: rgb(221 137 239 / 0.58);
   --ogm-glass-fill: rgba(255, 255, 255, 0.4);
   --ogm-glass-fill-strong: rgba(249, 241, 255, 0.9);
-  --ogm-glass-edge: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.9),
-    rgba(255, 255, 255, 0.5) 45%,
-    rgba(255, 255, 255, 0.85)
-  );
+  --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.85);
   --ogm-component-border-dark-lr: rgba(120, 52, 40, 0.18);
   --ogm-component-shadow-soft: 0 2px 8px rgba(70, 44, 98, 0.2);
-  --ogm-component-rim: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.95),
-    rgba(70, 44, 98, 0.25) 35%,
-    rgba(70, 44, 98, 0.38) 70%,
-    rgba(70, 44, 98, 0.24)
-  );
+  --ogm-component-rim: inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.95), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.6), inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.7), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.5), inset 2.85px 0 0.7px -2px rgba(70, 44, 98, 0.3), inset -2.85px 0 0.7px -2px rgba(70, 44, 98, 0.3), inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.35), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.2);
   --ogm-component-orb-fill: rgba(255, 255, 255, 0.55);
   --ogm-component-orb-edge: rgba(255, 255, 255, 0.9);
-  --ogm-component-orb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 22px rgba(120, 52, 40, 0.2);
+  --ogm-component-orb-shadow: 0 8px 22px rgba(120, 52, 40, 0.2);
   --ogm-component-button-fill: rgba(255, 255, 255, 0.6);
   --ogm-component-button-edge: rgba(255, 255, 255, 0.9);
-  --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(120, 52, 40, 0.18);
+  --ogm-component-button-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.75);
   --ogm-component-pane-shadow: 0 18px 44px rgba(70, 44, 98, 0.24);
   --ogm-component-row-fill: rgba(255, 255, 255, 0.42);
@@ -571,7 +530,7 @@
   .ogm-accent-danger,
   .ogm-accent-live
 ) {
-  --ogm-component-action-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 12px 30px -10px var(--ogm-action-color);
+  --ogm-component-action-shadow: 0 12px 30px -10px var(--ogm-action-color);
   --ogm-component-tint-edge: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--ogm-action-color) 18%, transparent),
@@ -689,7 +648,7 @@
 [data-ogm-theme='light'] :is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live),
 [data-ogm-theme='prism'] :is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
   /* On a bright ground a same-hue glow disappears; deepen it a quarter toward the ink so it still reads as a glow. */
-  --ogm-component-action-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 12px 28px -8px color-mix(in oklab, var(--ogm-action-color) 75%, var(--ogm-ink-ink));
+  --ogm-component-action-shadow: 0 12px 28px -8px color-mix(in oklab, var(--ogm-action-color) 75%, var(--ogm-ink-ink));
 }
 [data-progress-edge='cap'] {
   --ogm-component-progress-fill-edge: inset -2px 0 0 var(--ogm-component-state-edge), inset 0 1px 0 rgba(255, 255, 255, 0.45);
@@ -699,7 +658,7 @@
 [data-ogm-theme] { --aqua-b: #6fd6b4; --body: 'Nunito', system-ui, sans-serif; }
 
 :is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live,.ogm-tone-glassy,.ogm-accent-go,.ogm-accent-create,.ogm-accent-warn,.ogm-accent-info,.ogm-accent-danger,.ogm-accent-live) {
-  --ogm-component-action-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 12px 30px -10px var(--ogm-action-color);
+  --ogm-component-action-shadow: 0 12px 30px -10px var(--ogm-action-color);
   --ogm-component-tint-edge: linear-gradient( to bottom, color-mix(in srgb, var(--ogm-action-color) 18%, transparent), var(--ogm-action-color) );
   --ogm-component-glassy-fill: color-mix(in srgb, var(--ogm-action-color) 30%, var(--ogm-component-glassy-base));
   --ogm-component-glassy-edge: linear-gradient( to bottom, color-mix(in srgb, var(--ogm-action-color) 20%, transparent), var(--ogm-action-color) );
@@ -762,7 +721,7 @@
   align-items: center;
   justify-content: center;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss),var(--ogm-component-button-fill);
+  background: var(--ogm-component-button-fill);
   border: 1px solid var(--ogm-component-button-edge);
   border-radius: var(--ogm-radius-pill);
   box-shadow: var(--ogm-component-button-shadow);
@@ -805,19 +764,19 @@
 }
 .ogm-glass-button:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger) {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss),var(--ogm-action-color);
+  background: var(--ogm-action-color);
   border-color: var(--ogm-component-action-edge);
   box-shadow: var(--ogm-component-action-shadow);
 }
 .ogm-glass-orb:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live) {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss),var(--ogm-action-color);
+  background: var(--ogm-action-color);
 }
 .ogm-glass-orb:is(.ogm-tone-go,.ogm-tone-create) {
   border-color: var(--ogm-component-action-edge);
 }
 .ogm-glass-orb.ogm-tone-live {
-  background: var(--ogm-glass-gloss),var(--ogm-component-live-fill);
+  background: var(--ogm-component-live-fill);
 }
 .ogm-glass-button.ogm-tone-glassy {
   color: var(--ogm-ink-ink);
@@ -857,7 +816,7 @@
   width: var(--ogm-orb-md);
   height: var(--ogm-orb-md);
   padding: 0;
-  background: var(--ogm-glass-gloss),var(--ogm-component-orb-fill);
+  background: var(--ogm-component-orb-fill);
   border-color: var(--ogm-component-orb-edge);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: var(--ogm-component-orb-blur);
@@ -878,7 +837,7 @@
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed=true],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed=true] {
   color: var(--ogm-component-active-ink);
-  background: var(--ogm-glass-gloss),var(--ogm-component-active-fill);
+  background: var(--ogm-component-active-fill);
 }
 .ogm-glass-badge {
   position: absolute;
@@ -906,13 +865,9 @@
   position: absolute;
   inset: 0;
   content: "";
-  padding: 1px;
   border-radius: inherit;
-  background: var(--ogm-glass-edge);
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
-  -webkit-mask: var(--ogm-component-mask-gradient) content-box,var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
 }
 .ogm-glass-pane.ogm-strong {
   background: var(--ogm-glass-fill-strong);
@@ -1012,16 +967,16 @@ textarea.ogm-glass-input {
   width: 24px;
   height: 24px;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss),var(--ogm-component-switch-knob);
+  background: var(--ogm-component-switch-knob);
   box-shadow: var(--ogm-component-switch-shadow);
   content: "";
 }
 .ogm-glass-switch[aria-checked=true] {
-  background: var(--ogm-glass-gloss),var(--ogm-role-go);
+  background: var(--ogm-role-go);
 }
 .ogm-glass-switch[aria-checked=true]:after {
   left: 23px;
-  background: var(--ogm-glass-gloss),var(--ogm-component-white);
+  background: var(--ogm-component-white);
 }
 .ogm-glass-progress {
   height: 8px;
@@ -1079,7 +1034,7 @@ textarea.ogm-glass-input {
   border: 1px solid var(--ogm-component-resource-edge);
   border-radius: var(--ogm-component-resource-radius);
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss),var(--ogm-component-resource-fill);
+  background: var(--ogm-component-resource-fill);
   box-shadow: var(--ogm-component-resource-shadow);
   -webkit-backdrop-filter: var(--ogm-component-resource-blur);
   backdrop-filter: var(--ogm-component-resource-blur);
@@ -1194,7 +1149,7 @@ textarea.ogm-glass-input {
   border-bottom-right-radius: var(--ogm-component-message-tail-radius);
   color: var(--ogm-ink-dark);
   box-shadow: inset 0 0 0 1px var(--ogm-component-message-edge), var(--ogm-component-message-shadow);
-  background: var(--ogm-glass-gloss),var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 .ogm-glass-message.ogm-message-failed {
   color: var(--ogm-ink-ink);
@@ -1212,7 +1167,7 @@ textarea.ogm-glass-input {
 .ogm-glass-button:not(.ogm-embedded):not(:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live)),
 .ogm-glass-orb:not(:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live)) {
   border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  border-color: transparent;
   box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded):before {
@@ -1243,7 +1198,7 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-segmented>button[aria-pressed=true] {
   color: var(--ogm-component-active-ink);
-  background: var(--ogm-glass-gloss),var(--ogm-component-active-fill);
+  background: var(--ogm-component-active-fill);
   box-shadow: inset 0 0 0 1px var(--ogm-component-state-edge);
 }
 .ogm-glass-segmented>button:focus-visible,
@@ -1271,7 +1226,7 @@ textarea.ogm-glass-input {
   margin-top: var(--ogm-component-slider-knob-offset);
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss),var(--ogm-component-white);
+  background: var(--ogm-component-white);
   box-shadow: var(--ogm-component-slider-shadow);
 }
 .ogm-glass-slider::-moz-range-track {
@@ -1284,7 +1239,7 @@ textarea.ogm-glass-input {
   height: var(--ogm-component-slider-height);
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss),var(--ogm-component-white);
+  background: var(--ogm-component-white);
   box-shadow: var(--ogm-component-slider-shadow);
 }
 .ogm-glass-field {
@@ -1361,14 +1316,9 @@ textarea.ogm-glass-input {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-glass-edge);
-  -webkit-mask: var(--ogm-component-mask-gradient) content-box,var(--ogm-component-mask-gradient);
-  mask: var(--ogm-component-mask-gradient) content-box,var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-glass-option[aria-pressed=true] {
   background: color-mix(in srgb,var(--ogm-action-color) var(--ogm-component-tint-mix),var(--ogm-component-option-selected-base));
@@ -1376,6 +1326,9 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-option[aria-pressed=true]:before {
   background: var(--ogm-component-option-edge);
+  padding: 1px;
+  box-shadow: none;
+  mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
 }
 .ogm-glass-option:focus-visible {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
@@ -1504,16 +1457,12 @@ textarea.ogm-glass-input {
   position: absolute;
   inset: 0;
   content: "";
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-glass-edge);
-  -webkit-mask: var(--ogm-component-mask-gradient) content-box,var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-glass-note-field:before {
-  background: var(--ogm-component-field-ring, var(--ogm-glass-edge));
+  box-shadow: none;
 }
 .ogm-choice-picture[aria-pressed=true] {
   opacity: 1;
@@ -1521,6 +1470,9 @@ textarea.ogm-glass-input {
 }
 .ogm-choice-picture[aria-pressed=true]:before {
   background: var(--ogm-role-needs-you);
+  padding: 1px;
+  box-shadow: none;
+  mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
 }
 .ogm-choice-media {
   display: block;
@@ -1600,19 +1552,15 @@ textarea.ogm-glass-input {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
   content: "";
-  padding: var(--ogm-component-rim-width);
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-component-rim);
-  -webkit-mask: var(--ogm-component-mask-gradient) content-box,var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-glass-select:after {
-  background: var(--ogm-component-field-ring, var(--ogm-component-rim));
+  box-shadow: none;
 }
 .ogm-glass-pane:before {
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-message-self {
   background: var(--ogm-role-chat);
@@ -1762,7 +1710,7 @@ textarea.ogm-glass-input {
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  border-color: transparent;
   background: var(--ogm-component-button-fill);
   color: var(--ogm-ink-ink);
   box-shadow: var(--ogm-component-shadow-soft);

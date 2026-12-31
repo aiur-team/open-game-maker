@@ -19,6 +19,7 @@ import { qaUserIds, withoutQaInvitations } from '../auth/qa-accounts.js';
 import { allowanceRemaining } from '../budget/allowance.js';
 import { BUDGET_SETTINGS_ID, getBudgetSettings } from '../budget/settings.js';
 import { findGame, findVisibleGame, gameResponse, listsGame } from '../games/games.js';
+import { archiveGameRepository } from '../games/repository-archive.js';
 import { registerExistingGame } from '../games/register.js';
 import { invitationResponse } from '../invites/invites.js';
 import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '../budget/accounts.js';
@@ -286,7 +287,7 @@ const routes = new Hono<ApiBindings>()
       201,
     );
   })
-  .post('/games/:id/delist', (c) => {
+  .post('/games/:id/delist', async (c) => {
     const { db } = c.get('deps');
     const actor = admin(c, 'game.delist');
     const game = oversightGame(db, actor, c.req.param('id'));
@@ -297,9 +298,10 @@ const routes = new Hono<ApiBindings>()
         .run();
       if (!game.delistedAt) invalidateArtifactGrants(tx, 'game', game.id);
     });
+    await archiveGameRepository(c.get('deps'), game, true);
     return c.json(gameResponse(findGame(db, game.id), db));
   })
-  .post('/games/:id/relist', (c) => {
+  .post('/games/:id/relist', async (c) => {
     const { db } = c.get('deps');
     const actor = admin(c, 'game.delist');
     const game = oversightGame(db, actor, c.req.param('id'));
@@ -310,6 +312,7 @@ const routes = new Hono<ApiBindings>()
           .values({ gameId: game.id, gameSlug: game.slug, createdAt: new Date().toISOString() })
           .run();
     });
+    await archiveGameRepository(c.get('deps'), game, false);
     return c.json(gameResponse(findGame(db, game.id), db));
   })
   .post('/games/:id/flag-abuse', async (c) => {

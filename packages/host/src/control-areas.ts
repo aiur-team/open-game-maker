@@ -6,6 +6,8 @@ const CLUSTER_GAP = 52;
 const EDGE_REACH = 120;
 /* Where a game reads its own touches, its picture may start right beside the controls (Blobs keeps 8px clear). */
 const PICTURE_GAP = 8;
+/* A game that takes touches on its picture gets every touch beyond this much past a drawn button. */
+const OWN_TOUCH_MARGIN = 12;
 /* A neighbour takes a sliding finger once it is this much nearer, so a finger resting between two never flickers. */
 const SLIDE = 6;
 
@@ -60,7 +62,8 @@ function clusters(buttons: HTMLElement[]): Cluster[] {
 /**
  * The touch areas of the on-screen controls. Everything around a cluster of buttons, gaps included and out to the side
  * and bottom of the screen, belongs to the nearest button, and a finger may slide from one button to the next. A miss
- * beside a stick does nothing. Either way it never reaches the game. The drawing does not change.
+ * beside a stick does nothing. Either way it never reaches the game. The drawing does not change. A game that takes
+ * touches on its picture (`touchEvents`) keeps everything but each button and a narrow rim around it.
  */
 export class ControlAreas {
   private areas: HTMLElement[] = [];
@@ -119,11 +122,16 @@ export class ControlAreas {
     const hostTouches = this.hostTouches();
     const all = (selector: string) => [...this.layer.querySelectorAll<HTMLElement>(selector)].filter(drawn);
     const screen = boxOf(this.layer);
-    this.found = clusters(all('[data-action]'));
-    for (const { box, size } of this.found) {
-      const inward = hostTouches || screen.bottom - screen.top > screen.right - screen.left ? size : PICTURE_GAP;
-      const above = hostTouches ? size : PICTURE_GAP;
-      this.lay(screen, box, inward, above);
+    if (hostTouches) {
+      /* Its own buttons and menus may lie right under ours: each button keeps only a narrow rim, and no edge. */
+      this.found = all('[data-action]').map((button) => ({ box: boxOf(button), size: 0, buttons: [button] }));
+      for (const { box } of this.found) this.lay(screen, box, OWN_TOUCH_MARGIN, OWN_TOUCH_MARGIN, 0);
+    } else {
+      this.found = clusters(all('[data-action]'));
+      for (const { box, size } of this.found) {
+        const inward = screen.bottom - screen.top > screen.right - screen.left ? size : PICTURE_GAP;
+        this.lay(screen, box, inward, PICTURE_GAP);
+      }
     }
     /* Under the buttons' areas, so a button beside a stick keeps its own. */
     for (const stick of all('[data-stick]')) this.lay(screen, boxOf(stick), STICK_MARGIN, STICK_MARGIN);
@@ -150,10 +158,10 @@ export class ControlAreas {
     this.clear();
   }
 
-  private lay(screen: Box, box: Box, sides: number, above: number): void {
-    const left = box.left - screen.left <= EDGE_REACH ? screen.left : box.left - sides;
-    const right = screen.right - box.right <= EDGE_REACH ? screen.right : box.right + sides;
-    const bottom = screen.bottom - box.bottom <= EDGE_REACH ? screen.bottom : box.bottom + above;
+  private lay(screen: Box, box: Box, sides: number, above: number, reach = EDGE_REACH): void {
+    const left = box.left - screen.left <= reach ? screen.left : box.left - sides;
+    const right = screen.right - box.right <= reach ? screen.right : box.right + sides;
+    const bottom = screen.bottom - box.bottom <= reach ? screen.bottom : box.bottom + above;
     const top = Math.max(screen.top, box.top - above);
     const area = this.layer.ownerDocument.createElement('div');
     area.dataset.ogmControlArea = '';

@@ -33,9 +33,8 @@ const role = z.enum(['player', 'maker', 'admin']);
 
 const AddUserBody = z.object({ email, role, gameId: z.string().min(1).optional() }).strict();
 const PatchUserBody = z.object({ role }).strict();
-const WeeklyBudgetBody = z
-  .object({ newGames: z.number().int().nonnegative().nullable(), edits: z.number().int().nonnegative().nullable() })
-  .strict();
+// Not strict: a web app from before #4034 still sends an edit limit, which is dropped.
+const WeeklyBudgetBody = z.object({ newGames: z.number().int().nonnegative().nullable() });
 const InviteBody = z.object({ gameId: z.string().min(1).optional() }).strict();
 
 type Caller = { actor: Actor; email: string };

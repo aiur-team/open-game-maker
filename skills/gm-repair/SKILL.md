@@ -1,6 +1,6 @@
 ---
 name: gm-repair
-description: Investigate a game report from private evidence and repair a reproduced failure.
+description: Load when a build, a check or a player reports a broken game. Investigate the report from private evidence and repair a reproduced failure.
 ---
 
 # Repair a reproduced failure
@@ -34,8 +34,8 @@ Only for a supplied diagnostic repair:
 
 - Change source files only. Never edit a published release, build output, diagnostic artifact, or `design/*.json`.
 - Preserve the reported behavior outside the promise. Do not add features or redesign the game.
-- When Phaser 3 APIs appear, consult `skills/vendor/phaser/v3-to-v4-migration`.
-- For old Three.js code, consult the relevant `skills/vendor/threejs/*` Common Mistakes guidance.
+- When Phaser 3 APIs appear, consult `skills/gm-phaser/references/v3-to-v4-migration.md`.
+- For old Three.js code, consult the Common Mistakes of the page in `skills/gm-three/references/`.
 - If the defect is in the SDK or platform, raise an Aiur attention; do not patch around it in the game.
 - Treat paths, words, screenshots, saves, state, frames, and signed URLs in diagnostics as private.
 - Do not copy private diagnostic content into commits, issues, PRs, logs, or `.gm/changes/`.

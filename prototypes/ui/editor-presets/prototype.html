@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Presets, filter and compare</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* Presets lie flat in one rail, so they never read as a second row of the panel's chips. They scroll; + and the pencil stay. */
+.ev .presets{display:flex;align-items:center;gap:2px;padding:3px;border-radius:26px;background:rgba(15,14,22,.5);box-shadow:inset 0 0 0 1px var(--rule)}
+.ev .presets .rail{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-radius:22px}
+.ev .presets .fb{height:44px;padding:0 14px;flex:none;background:transparent}
+.ev .presets .fb.ic{width:44px;padding:0}
+.ev .presets .fb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .presets .fb.gone{gap:6px;padding-left:10px;color:var(--muted)}
+.ev .presets .fb.go-away{padding-left:10px;color:var(--red-ink)}
+.ev .set>.seg{flex:none;padding:3px}
+.ev .set>.seg button{height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
+.ev .grp-hd:not(:first-child){margin-top:6px}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=lit|none-lit|many|name|minus|basic|all|changed|held|when */
+const OWN = ['Boss rush', 'Big brawl', 'Three hearts', 'Slow evening'];
+
+/** `gone`: just deleted, its chip brings it back. `lit`: the preset every value equals, or none. `off`: the pencil is on, and an own preset can go. */
+function presetRow({ lit, own = [], off = false, gone }) {
+  const chip = (name) => `<button class="fb" aria-pressed="${name === lit}">${name}</button>`;
+  const mine = (name) => (name === gone ? `<button class="fb gone" aria-label="Bring ${name} back">${icon('undo', 16, 2.4)}${name}</button>` : off ? `<button class="fb go-away" aria-label="Delete ${name}">${icon('minus', 18, 2.4)}${name}</button>` : chip(name));
+  const flat = (name, label, more = '') => `<button class="fb ic" aria-label="${label}" ${more}>${icon(name, 18)}</button>`;
+  const pencil = own.length ? flat('edit', 'Change your presets', `aria-pressed="${off}"`) : '';
+  return `<div class="presets" role="group" aria-label="Presets"><div class="rail">${['Gentle', 'Normal', 'Fierce'].map(chip).join('')}${own.map(mine).join('')}</div>${flat('plus', 'Keep these values as a preset')}${pencil}</div>`;
+}
+const filter = (on, changed) =>
+  `<div class="seg" role="group" aria-label="Show">${['Basic', 'All', 'Changed'].map((name) => `<button aria-pressed="${name === on}"${name === 'Changed' && !changed ? ' disabled' : ''}>${name}${name === 'Changed' && changed ? `<span class="chg-n">${changed}</span>` : ''}</button>`).join('')}</div>`;
+/* The Goblins chip: nine settings in three groups. Health counts from the next floor; speed is not a basic one. */
+const next = LONG ? 'Nächstes Stockwerk' : 'Next floor';
+const goblin = (name, now, changed = {}) => ({ name, now, changed });
+const NORMAL = { Scout: [2, 0.5, 1.55], Brute: [3, 1, 1.35], Chief: [5, 2, 1.7] };
+const goblins = [
+  goblin('Scout', NORMAL.Scout),
+  goblin('Brute', [6, 1, 1.8], { health: true, speed: true }),
+  goblin('Chief', [5, 1.5, 1.7], { damage: true }),
+];
+/** A goblin's rows; while Compare is held the changed ones that work at once stand at the saved values. */
+const rowsOf = ({ name, now, changed }, held) => {
+  const [, damage, speed] = held ? NORMAL[name] : now;
+  const [health] = now; /* It counts from the next floor, so there is nothing to compare now. */
+  return {
+    health: slider('Health', health, health * 5, { when: next, changed: changed.health }),
+    damage: slider('Damage', damage, damage * 38, { changed: changed.damage, held }),
+    speed: slider('Speed', speed, (speed - 0.5) * 40, { changed: changed.speed, held }),
+  };
+};
+const BASIC = ['health', 'damage'];
+const grouped = (shows, held) =>
+  goblins.flatMap((one) => {
+    const rows = Object.entries(rowsOf(one, held)).filter(([key]) => shows(key, one.changed));
+    return rows.length ? [heading(one.name), ...rows.map(([, row]) => row)] : [];
+  });
+
+const GOBLIN_CHIPS = ['Monsters', 'Goblins', 'Items', 'Environment', 'Mechanics'];
+const goblinList = (rows, holding = false) => panelHead({ open: 'Goblins', chips: GOBLIN_CHIPS }) + list(...rows, saveButtons({ holding }));
+const gear = (top, values = {}) =>
+  panelHead({ open: 'Settings' }) + list(top, ...hero(values), layoutButtons(), saveButtons({ changed: 'hearts' in values }));
+const mix = { hearts: 7, taken: 75 };
+
+const boards = {
+  lit: () => gear(presetRow({ lit: 'Normal' })),
+  'none-lit': () => gear(presetRow({}), mix),
+  many: () => gear(presetRow({ lit: 'Big brawl', own: OWN }), { hearts: 6, taken: 125 }),
+  name: () => gear(nameField('Preset name', 'Boss rush'), mix),
+  minus: () => gear(presetRow({ own: OWN.slice(0, 2), off: true, gone: OWN[1] }), mix),
+  basic: () => goblinList([filter('Basic', 3), ...grouped((key) => BASIC.includes(key))]),
+  all: () => goblinList([filter('All', 3), ...grouped(() => true)]),
+  changed: () => goblinList([filter('Changed', 3), ...grouped((key, changed) => changed[key])]),
+  held: () => goblinList([filter('Changed', 3), ...grouped((key, changed) => changed[key], true)], true),
+  when: () =>
+    panelHead({ open: 'Settings' }) +
+    list(slider(LONG ? 'Gegner je Stockwerk' : 'Enemies', 6, 45, { when: next, changed: true }), slider('Food', '35%', 35), slider('First floor', 3, 25, { when: LONG ? 'Neustart' : 'Restart', changed: true }), saveButtons()),
+};
+screen({ section: panel((boards[state] ?? boards.lit)()) });
+/* The row stands scrolled to what the still is about. */
+document.querySelector({ many: '.presets [aria-pressed="true"]', minus: '.go-away' }[state])?.scrollIntoView({ inline: 'center', block: 'nearest' });
+</script>
+</body>
+</html>

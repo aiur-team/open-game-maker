@@ -1,4 +1,4 @@
-import type { EditorField } from '@ogm/contracts/browser';
+import type { EditorField, SceneDoc } from '@ogm/contracts/browser';
 
 import { fieldDefaults } from '../fields/EditorFields';
 import type { ListedScene } from './scene-api';
@@ -39,6 +39,14 @@ export function settingsNote(fields: readonly EditorField[] = [], scene: Pick<Li
 
 /** What a draft's row says: that it is one, and why the game keeps it out of the pool. */
 export const draftNote = (refused?: string) => (refused === undefined ? 'Draft' : `Draft: ${refused}`);
+
+/** Marks a draft an agent made and no creator has changed since: it waits for the creator to put it in the pool. */
+export const agentsOwn = ({ ticket, author }: Pick<ListedScene, 'ticket' | 'author'>) =>
+  ticket !== undefined && author.startsWith('agent:') ? 'from an agent' : undefined;
+
+/** Whether nothing is on a scene: no object, and no tile on any layer. */
+export const isEmptyScene = ({ layers, objects }: Pick<SceneDoc, 'layers' | 'objects'>): boolean =>
+  Object.keys(objects).length === 0 && Object.values(layers).every(({ tiles = {} }) => Object.keys(tiles).length === 0);
 
 /**
  * Why the game refuses a scene, as far as that still goes for its canvas. The game checks a scene each time it is saved,

@@ -21,6 +21,28 @@
 .grp .row:first-child{border-radius:18px 18px 0 0}.grp .row:last-child{border-radius:0 0 18px 18px}
 .lbl{font:600 16px Fredoka;width:84px;flex:none}
 .ulist .u .t{font-size:16px}
+/* Flat cards: "remove all grey background gradients from all cards across the app" (creator, 2026-12-18, #3385). */
+.rim .grp .row,.ulist{background:var(--card-fill)}
+.gc-body{flex:1;margin-bottom:1px;min-height:0;padding:4px 14px 16px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;scrollbar-width:none}
+.gc-body>*{flex:none}
+/* The Edit row and the controller designer (#3402). Creator, 2026-12-21: "add new key value in the card above, label
+   "Edit:" with value a select drop down with the names of all games"; "append each individual button/stick to a list so
+   user can click to edit any time"; round 5, "all looks great, ship it!"; the built one approved the same day with
+   "once a controller layout is saved, name it the game name, like we see Goblin Cellar here". The + stands under the
+   canvas, as in the built one he approved. Sizes and colours are controller-designer.css's. */
+.src,.zone,.ct,.pl{box-sizing:border-box}
+.src{position:relative;flex:1 1 176px;min-width:0;display:flex;border:1px solid var(--rule);border-radius:16px;background:rgba(15,14,22,.45)}
+.src select{flex:1;min-width:0;height:50px;padding:0 40px 0 16px;border:0;border-radius:inherit;background:transparent;color:var(--ink);font:600 16px var(--body);appearance:none}
+.src::before{content:'';position:absolute;right:18px;top:50%;box-sizing:content-box;width:8px;height:8px;border-right:2px solid rgba(242,234,214,.82);border-bottom:2px solid rgba(242,234,214,.82);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.dsg{display:flex;flex-direction:column;gap:12px}
+.stage{align-self:center;display:flex;flex-direction:column;gap:8px;width:min(100%,calc(56svh*390/844))}
+.cv{position:relative;aspect-ratio:390/844;overflow:hidden;border-radius:20px;background:#0f0e16;container-type:size}
+.zone{position:absolute;left:0;top:50%;width:50%;height:50%;border:2px dashed var(--aqua);border-radius:16px}
+.ct{position:absolute;display:grid;place-items:center;width:calc(var(--d)/390*1cqw);height:calc(var(--d)/390*1cqw);border:2px solid var(--ink);border-radius:999px;background:rgba(24,22,32,.55);transform:translate(-50%,-50%);color:var(--ink)}
+.ct.stick{border:1px dashed var(--muted)}.ct.stick i{width:42%;height:42%;border-radius:999px;background:var(--muted)}.ct svg{width:46%;height:46%}
+.stage>.orb{align-self:flex-end}
+.pl{display:grid;place-items:center;flex:none;width:26px;height:26px;border:2px solid currentColor;border-radius:999px}.pl.stick{border:1px dashed}.pl svg{width:60%;height:60%}
+.dsg .u{gap:12px;padding:10px 14px;font:600 15px/1.35 var(--body)}.dsg .u .v{margin-left:auto;color:var(--muted)}
 </style>
 </helmet>
 <div class="g rim phone">
@@ -32,10 +54,27 @@
 <h1 class="h2">Controls</h1>
 <a class="orb sm" href="PlayView.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
 </div>
-<div style="padding:4px 14px 16px;display:flex;flex-direction:column;gap:16px">
+<div class="gc-body">
 <div class="grp">
 <div class="row"><span class="lbl" id="gosc">On-screen</span><div class="seg" role="group" aria-labelledby="gosc" style="flex:1"><button aria-pressed="true">Auto</button><button aria-pressed="false">Show</button><button aria-pressed="false">Hide</button></div></div>
 <div class="row"><span class="lbl">Buttons</span><div class="seg" role="group" aria-label="Touch button side" style="flex:1"><button aria-pressed="false" aria-label="Left"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="7.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button><button aria-pressed="true" aria-label="Right"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="16.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button></div></div>
+<div class="row"><label class="lbl" for="gsrc">Edit</label><span class="src"><select id="gsrc"><option>Goblin Cellar</option><option>Custom</option><option>Copy Blobs VS Blocks</option><option>Copy Dusk Helm</option><option>Copy Restorebound</option></select></span></div>
+</div>
+<div class="dsg">
+<div class="stage">
+<div class="cv" role="application" aria-label="Controller preview: tap a control to edit it, drag to move it">
+<span class="zone" role="img" aria-label="Floating area"></span>
+<span class="ct stick" role="img" aria-label="Joystick, Move" style="left:18.9744%;top:91.2322%;--d:10000"><i></i></span>
+<span class="ct" role="img" aria-label="Button, Attack" style="left:85.641%;top:93.3649%;--d:6440"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M216 40v40l-96 96-40-40 96-96Z"></path><path d="m64 128 64 64M92 164l-52 52"></path></svg></span>
+<span class="ct" role="img" aria-label="Button, Drink" style="left:66.1538%;top:93.3649%;--d:4480"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M128 204 56 132a44 44 0 0 1 72-62 44 44 0 0 1 72 62Z"></path></svg></span>
+</div>
+<button class="orb" aria-label="Add a control"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<div class="ulist" role="group" aria-label="Placed controls">
+<button class="u"><span class="pl stick"></span><span>Joystick 1</span><span class="v">Move</span></button>
+<button class="u"><span class="pl"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M216 40v40l-96 96-40-40 96-96Z"></path><path d="m64 128 64 64M92 164l-52 52"></path></svg></span><span>Button 1</span><span class="v">Attack</span></button>
+<button class="u"><span class="pl"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M128 204 56 132a44 44 0 0 1 72-62 44 44 0 0 1 72 62Z"></path></svg></span><span>Button 2</span><span class="v">Drink</span></button>
+</div>
 </div>
 <div class="ulist">
 <div class="u"><span class="grow t">Move</span><svg viewBox="0 0 24 24" width="26" height="26" aria-label="D-pad" role="img"><path d="M9 2.5h6v6.5h6.5v6H15v6.5H9V15H2.5V9H9z" fill="none" stroke="#f2ead6" stroke-width="1.6" stroke-linejoin="round"></path></svg></div>

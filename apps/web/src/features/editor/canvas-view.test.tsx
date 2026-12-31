@@ -100,7 +100,12 @@ describe('the box around a thing', () => {
   it('stands on its place, at the size the boards draw it', () => {
     useCanvasView.setState({ places: new Map([['brute', { x: 0.5, y: 0.25 }]]) });
     const phone = boxOf('brute', 'portrait')();
-    expect(phone).toEqual({ left: 'calc(50% + -45px)', top: `calc(25% + ${-90 * 0.83}px)`, width: 90, height: 90 });
+    expect(phone).toEqual({
+      left: 'calc(50% + -45px)',
+      top: `calc(0.25 * var(--edit-game-height, 100%) + ${-90 * 0.83}px)`,
+      width: 90,
+      height: 90,
+    });
     cleanup();
     expect(boxOf('brute', 'desktop')()).toMatchObject({ left: 'calc(50% + -75px)', width: 150 });
   });
@@ -110,7 +115,7 @@ describe('the box around a thing', () => {
     const box = boxOf('brute', 'portrait');
     expect(box()).toEqual({
       left: 'calc(100% + -80px)',
-      top: `calc(50% + ${20 - 180 * 0.83}px)`,
+      top: `calc(0.5 * var(--edit-game-height, 100%) + ${20 - 180 * 0.83}px)`,
       width: 180,
       height: 180,
     });
@@ -137,7 +142,15 @@ describe('things on the page', () => {
     expect(thingAt(stage, { x: 200, y: 400 }, 'portrait')).toBeUndefined();
     /* Moved 200 right and down, and twice the size. */
     useCanvasView.setState({ x: 200, y: 200, zoom: 2 });
-    expect(thingAt(stage, { x: 500, y: 540 }, 'portrait')).toBe('near');
+    expect(thingAt(stageWith(rect(300, 200, 800, 1600)), { x: 500, y: 540 }, 'portrait')).toBe('near');
+  });
+
+  it('are found in a picture that ends above the chat bar', () => {
+    useCanvasView.setState({ places });
+    /* A bar of 200 pixels: the low thing stands at 450 and not at 600. */
+    const stage = stageWith(rect(100, 0, 400, 600));
+    expect(thingAt(stage, { x: 200, y: 420 }, 'portrait')).toBe('low');
+    expect(thingAt(stage, { x: 200, y: 570 }, 'portrait')).toBeUndefined();
   });
 
   it('are found between two corners, in any order', () => {

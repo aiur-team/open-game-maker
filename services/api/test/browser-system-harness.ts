@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { serve } from '@hono/node-server';
+import type { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
@@ -15,7 +15,7 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
-import { browserSystemProduction, closeServer } from './browser-system-production.js';
+import { browserSystemProduction, closeServer, listening, openServer } from './browser-system-production.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
@@ -40,7 +40,13 @@ export async function startBrowserSystem(
   editorBuildDirectory?: string,
   gamesOrigin?: string,
   directApi?: DirectApiFixture,
-  options: { port?: number; onBootLog?: (line: LogLine) => void; checkReady?: (origin: string) => Promise<void> } = {},
+  options: {
+    port?: number;
+    gamesPort?: number;
+    onBootLog?: (line: LogLine) => void;
+    checkReady?: (origin: string) => Promise<void>;
+    workspaces?: string; // where build jobs' workspaces live, so the outbox relay reads what their agents write
+  } = {},
 ) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
   const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
@@ -67,30 +73,27 @@ export async function startBrowserSystem(
   try {
     deps = makeDeps();
     let booting = true;
-    if (options.onBootLog) {
-      const log = deps.log;
+    const log = deps.log;
+    if (options.onBootLog)
       deps.log = (line) => {
         log(line);
         if (booting) options.onBootLog?.(line);
       };
-    }
     deps.config.appOrigin = appOrigin;
+    if (options.workspaces) deps.config.builderWorkspacesRoot = options.workspaces;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
-    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: options.port ?? 0 });
-    await new Promise<void>((resolve, reject) => {
-      server!.once('listening', resolve);
-      server!.once('error', reject);
-    });
+    server = openServer(fetchRequest, options.port);
+    await listening(server);
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('API did not bind a TCP port');
     const apiOrigin = `http://127.0.0.1:${address.port}`;
     await options.checkReady?.(apiOrigin);
     booting = false;
-    const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      deps,
       ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
@@ -113,7 +116,7 @@ export async function startBrowserSystem(
         deps!.config.voiceWsUrl = url;
       },
       exhaustWeeklyJobs() {
-        deps!.db.insert(schema.weeklyJobBudgets).values({ email: 'player@example.test', newGames: 0, edits: 0 }).run();
+        deps!.db.insert(schema.weeklyJobBudgets).values({ email: 'player@example.test', newGames: 0 }).run();
       },
       async seedEditor(buildDirectory = editorBuildDirectory) {
         const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
@@ -196,11 +199,8 @@ export async function startBrowserSystem(
             return response.ok && ((await response.json()) as { allowed: boolean }).allowed;
           },
         });
-        gamesServer = serve({ fetch: gameHost.fetch, hostname: '127.0.0.1', port: 0 });
-        await new Promise<void>((resolve, reject) => {
-          gamesServer!.once('listening', resolve);
-          gamesServer!.once('error', reject);
-        });
+        gamesServer = openServer(gameHost.fetch, options.gamesPort);
+        await listening(gamesServer);
         const address = gamesServer.address();
         if (!address || typeof address === 'string') throw new Error('games host did not bind a TCP port');
         const origin = `http://127.0.0.1:${address.port}`;
@@ -220,7 +220,7 @@ export async function startBrowserSystem(
           .prepare("UPDATE games SET visibility = 'listed', repo_url = coalesce(repo_url, ?) RETURNING owner_id")
           .get(directApi ? 'https://example.test/example/game' : null) as { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        publishBuild(game.owner_id);
+        publishBrowserSystemBuild(deps!, game.owner_id);
       },
       makePlayer() {
         const owner = 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03';
@@ -232,7 +232,7 @@ export async function startBrowserSystem(
         // The signed-in account becomes a player on the allow list, the only account type there is (core#2272).
         deps!.sqlite.prepare("UPDATE allowed_users SET role = 'player' WHERE email = 'player@example.test'").run();
         deps!.sqlite.prepare("UPDATE games SET owner_id = ?, visibility = 'listed'").run(owner);
-        publishBuild(owner);
+        publishBrowserSystemBuild(deps!, owner);
       },
       reports: () =>
         deps!.sqlite.prepare('SELECT game_id, build_hash, text FROM reports ORDER BY created_at').all() as {

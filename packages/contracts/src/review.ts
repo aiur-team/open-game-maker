@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 import { FidelityPhase } from './review-rounds.js';
 
 // The review deck (A3): a Command whose options carry media is reviewed one card at a time. The creator swipes or
@@ -80,6 +80,17 @@ export const CommandAnswerBody = z
   })
   .strict();
 
+// The job route's answer body. A review without a like picks nothing, so it needs no option id; an older app still sends
+// one beside such a review, and the route reads that as nothing picked too (#4850).
+export const JobCommandAnswerBody = CommandAnswerBody.partial({ option_id: true }).superRefine((body, ctx) => {
+  if (body.option_id === undefined && body.review?.likes.length !== 0)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['option_id'],
+      message: 'an answer names an option unless its review likes none',
+    });
+});
+
 // One entry in the game's review ledger: a deck answer with the Command, every card's label and the creator's reasons.
 export const ReviewLedgerCard = z.object({
   option_id: z.string().min(1).max(32),
@@ -91,7 +102,7 @@ export const ReviewLedgerDislike = ReviewLedgerCard.extend({ reason: ReviewReaso
 
 export const CommandReviewEntry = z.object({
   id: Id,
-  game_id: Id,
+  game_id: GameId,
   // The job that owns the Command; null for a registered game's Command, which no job owns (#573).
   job_id: Id.nullable(),
   // The aiur ticket the Command belongs to; null until the job is linked.
@@ -100,8 +111,9 @@ export const CommandReviewEntry = z.object({
   command_id: z.string().min(1).max(200),
   decision_id: z.string().min(1).max(200),
   question: z.string().trim().min(1).max(8000),
-  // The option the Command was answered with: the tapped shortlist card, or the first like.
-  option_id: z.string().min(1).max(32),
+  // The option the Command was answered with: the tapped shortlist card, or the first like. Null when a review of a job's
+  // Command liked nothing.
+  option_id: z.string().min(1).max(32).nullable(),
   likes: z.array(ReviewLedgerCard).max(MAX_REVIEW_CARDS),
   dislikes: z.array(ReviewLedgerDislike).max(MAX_REVIEW_CARDS),
   // The creator's words about the whole set, beside the per-card reasons; null when they said nothing extra.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import type { ReviewVerdict } from '../../components/glass/GlassReviewCard';
 import {
   GlassReviewOrb,
@@ -10,12 +10,19 @@ import { closeFullscreenTrailer, GlassTrailer } from '../../components/glass';
 import { GlassBoardButton } from '../../components/glass/GlassBoard';
 import { apiMediaProps } from '../../lib/api/origin';
 import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-card-model';
+import { ReviewPlay, type ReviewPlayHandle } from './ReviewPlay';
 import { ReviewAudio } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { scrollToMessage } from './scroll-to-message';
 
+/** As far as the chat sheet's own swipe. */
+const SWIPE = 48;
+/** The height of a browser's video control bar, where a sideways drag scrubs. */
+const CONTROL_BAR = 56;
+
 export function ReviewCardViewer({
   index,
+  from,
   props,
   draft,
   locked,
@@ -28,6 +35,8 @@ export function ReviewCardViewer({
   onSend,
 }: {
   index: number;
+  /** The card's picture that was pressed. */
+  from?: HTMLElement | null;
   props: ReviewCardProps;
   draft: ReviewCardDraft;
   locked: boolean;
@@ -39,7 +48,11 @@ export function ReviewCardViewer({
   onAgain(): void;
   onSend(): void;
 }) {
-  const [playing, setPlaying] = useState(false);
+  // A build opens playing: one tap from its card into the game.
+  const [playing, setPlaying] = useState(Boolean(props.items[index]?.playable));
+  const [opened] = useState(index);
+  const play = useRef<ReviewPlayHandle>(null);
+  const close = () => (play.current ? void play.current.leave().then(onClose) : onClose());
   const [big, setBig] = useState(false);
   const { items, title, answer, onReply, dictationTarget, draftLocked } = props;
   const item = items[index]!;
@@ -51,7 +64,9 @@ export function ReviewCardViewer({
       : undefined;
   const media =
     playing && item.playable ? (
-      item.playable
+      <ReviewPlay key={item.id} handle={play} picture={item.image} from={index === opened ? from : undefined}>
+        {item.playable}
+      </ReviewPlay>
     ) : item.video ? (
       <GlassTrailer label={item.label} controls autoPlay loop {...apiMediaProps(item.video)} />
     ) : item.image ? (
@@ -71,9 +86,39 @@ export function ReviewCardViewer({
     setBig(false);
     onStep((index + offset + items.length) % items.length);
   };
+  // A finger swiped sideways changes the option, as Previous and Next do. Not a mouse, not on a zoomed picture (it
+  // pans), and not from a video's own control bar (its scrubber drags sideways).
+  const swipeFrom = useRef<{ x: number; y: number }>(undefined);
+  const swipe = {
+    onPointerDown: ({ pointerType, target, clientX, clientY }: PointerEvent) => {
+      const video = (target as Element).closest('video');
+      const onControls = video !== null && clientY > video.getBoundingClientRect().bottom - CONTROL_BAR;
+      swipeFrom.current =
+        pointerType !== 'mouse' && !big && items.length > 1 && !onControls ? { x: clientX, y: clientY } : undefined;
+    },
+    onPointerUp: ({ clientX, clientY }: PointerEvent) => {
+      const start = swipeFrom.current;
+      swipeFrom.current = undefined;
+      if (!start) return;
+      const across = clientX - start.x;
+      if (Math.abs(across) >= SWIPE && Math.abs(across) > 2 * Math.abs(clientY - start.y)) step(across < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => {
+      swipeFrom.current = undefined;
+    },
+  };
   return (
-    <GlassReviewViewer title={item.label || title} onClose={onClose}>
-      <div className={`vw-m ${big ? 'big' : ''}`}>
+    <GlassReviewViewer
+      title={item.label || title}
+      onClose={close}
+      backdropClassName={playing ? 'review-play-scrim' : undefined}
+    >
+      <div
+        className={`vw-m ${big ? 'big' : ''}`}
+        // sideways drags are a swipe to the next option; a zoomed picture pans both ways
+        style={{ touchAction: big ? 'auto' : 'pan-y' }}
+        {...swipe}
+      >
         {original?.image ? (
           <div className="rv-compare">
             <img {...apiMediaProps(original.image)} alt={original.label} />

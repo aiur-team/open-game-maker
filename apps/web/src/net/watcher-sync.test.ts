@@ -155,6 +155,47 @@ describe('WatcherSync in a room that starts without an edit', () => {
   });
 });
 
+describe('WatcherSync, told only which revision was saved', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('reads the revision that a transaction without patches names', async () => {
+    const fetchSnapshot = vi
+      .fn<(_roomPin: typeof pin, rev: number) => Promise<DesignSnapshot>>()
+      .mockResolvedValueOnce({ rev: 4, doc: doc(4) })
+      .mockResolvedValueOnce({ rev: 5, doc: doc(5) });
+    const bridge = { send: vi.fn() };
+    const sync = new WatcherSync({ bridge, fetchSnapshot, store: createRoomStore() });
+
+    await sync.onWelcome(state(4));
+    sync.onTransaction({ ...tx(5), patches: [] });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchSnapshot).toHaveBeenLastCalledWith(pin, 5);
+    expect(sync.doc).toEqual(doc(5));
+  });
+
+  it('asks once when the player may not read the design, without calling it out of sync', async () => {
+    const fetchSnapshot = vi.fn(async (): Promise<DesignSnapshot> => {
+      throw Object.assign(new Error('not_allowed'), { status: 403 });
+    });
+    const bridge = { send: vi.fn() };
+    const store = createRoomStore();
+    store.getState().connection('connected');
+    const sync = new WatcherSync({ bridge, fetchSnapshot, store });
+
+    await sync.onWelcome(state(4));
+    sync.onTransaction({ ...tx(5), patches: [] });
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(fetchSnapshot).toHaveBeenCalledTimes(1);
+    expect(bridge.send).not.toHaveBeenCalled();
+    expect(store.getState().status).toBe('connected');
+    await sync.onWelcome(state(5));
+    expect(fetchSnapshot).toHaveBeenCalledTimes(2);
+  });
+});
+
 function appliedRevisions(send: ReturnType<typeof vi.fn>): number[] {
   return send.mock.calls.map(([envelope]) => (envelope as { payload: { rev: number } }).payload.rev);
 }

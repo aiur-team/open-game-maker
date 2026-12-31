@@ -15,7 +15,7 @@ export const command: GmCommand = {
   name: 'games register',
   summary: 'register a game already in an instance repository',
   usage:
-    '<slug> --repo <owner/repo> --folder <games/slug|.> --title <title> [--owner <user-id>] [--visibility <listed|private>] [--repo-visibility <public|private>] [--checkout <path>] [--api <url>] [--create-only]',
+    '<slug> --repo <owner/repo> --folder <games/slug|.> --title <title> [--owner <user-id>] [--visibility <listed|private>] [--repo-visibility <public|private>] [--checkout <path>] [--api <url>] [--create-only] [--unreleased-named]',
   flags: {
     repo: { type: 'string', help: 'GitHub repository owner/name' },
     folder: { type: 'string', help: 'game folder in the repository; . for a standalone game at its root' },
@@ -25,6 +25,10 @@ export const command: GmCommand = {
     'repo-visibility': { type: 'string', help: 'public or private (default read from GitHub)' },
     checkout: { type: 'string', help: 'repository checkout (default ~/games/<repo>)' },
     api: { type: 'string', help: 'API base URL' },
+    'unreleased-named': {
+      type: 'boolean',
+      help: 'the owners know which versions and draft scenes everyone can read in the public repository',
+    },
     'create-only': { type: 'boolean', help: 'refuse to update an existing registration' },
   },
   run: runRegistration,
@@ -47,6 +51,10 @@ function registrationPort(checkout: string, repository: string): number {
     throw new UsageError('Aiur configuration has no valid server port', 'set server.port in the checkout');
   return port as number;
 }
+
+/** Told at the registration, before the first review round of the game waits for it (#4549). */
+export const repoUnreadable = (repository: string) =>
+  `warning: the API's GitHub identity (OGM_INTAKE_GITHUB_TOKEN) cannot read the issues of ${repository}; give it the repository with Issues: read and write, or review rounds of this game will wait`;
 
 export class RegistrationRejected extends CommandError {
   constructor(
@@ -122,6 +130,7 @@ export async function runRegistration(
       ...(typeof flags.visibility === 'string' ? { visibility: flags.visibility } : {}),
       repoVisibility,
       ...(flags['create-only'] === true ? { createOnly: true } : {}),
+      ...(flags['unreleased-named'] === true ? { unreleasedNamed: true } : {}),
     }),
     signal: AbortSignal.timeout(20_000),
   });
@@ -143,6 +152,7 @@ export async function runRegistration(
     throw new CommandError('registration returned invalid JSON');
   if ('descriptionCheck' in game && game.descriptionCheck === 'unchecked')
     ctx.err('warning: API could not inspect the game manifest; publish validates the description');
+  if ('repoAccess' in game && game.repoAccess === 'denied') ctx.err(repoUnreadable(`${repo[1]}/${repo[2]}`));
   if (ctx.json) printJson(ctx, game);
   else ctx.out(`registered ${args[0]} (owner: ${game.ownerId})`);
   return EXIT.ok;

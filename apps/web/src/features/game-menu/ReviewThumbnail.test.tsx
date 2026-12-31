@@ -120,3 +120,9 @@ it('marks portrait work images for the request-row crop and resets for a differe
   fireEvent.load(landscape);
   expect(landscape.hasAttribute('data-portrait')).toBe(false);
 });
+
+// A words-only question has no media of its own: no cover, no placeholder, its letters stand free (#4919).
+it('draws nothing for a question without media', () => {
+  const { container } = render(<TaskThumbnail cover="/cover.png" kind="Question" />);
+  expect(container).toBeEmptyDOMElement();
+});

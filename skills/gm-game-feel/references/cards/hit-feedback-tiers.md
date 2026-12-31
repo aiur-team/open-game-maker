@@ -16,8 +16,8 @@ source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae
 
 Use this when the scope calls for proportional impact feedback. Assign each scoped event a tier and derive hit-stop,
 trauma, flash and a finisher-only camera push from the heavy values. Square trauma for displacement and decay it
-linearly so motion reaches rest. Overlapping stops keep the longer remainder; no stop exceeds 20 frames. Reduce motion
-zeroes trauma and push but keeps hit-stop and flash, which carry timing.
+linearly to rest. Overlapping trauma adds up to 1; overlapping
+stops keep the longer, at most 20 frames. Reduce motion zeroes trauma and push but keeps hit-stop and flash, which carry timing.
 
 ## Pattern
 
@@ -51,7 +51,7 @@ export class HitFeedback {
     this.state.hitStopMs = Math.max(this.state.hitStopMs, stop);
     this.state.flashMs = Math.max(this.state.flashMs, this.feel.maxFlashMs * Math.min(scale, 1));
     if (this.reduceMotion) return;
-    this.state.trauma = Math.min(1, Math.max(this.state.trauma, this.feel.maxTrauma * scale));
+    this.state.trauma = Math.min(1, this.state.trauma + this.feel.maxTrauma * scale);
     if (tier === 'finisher') this.state.pushMs = 200;
   }
   get frozen(): boolean {

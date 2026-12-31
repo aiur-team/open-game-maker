@@ -20,6 +20,38 @@
     "./core-pin-record": {
       "types": "./dist/core-pin-record.d.ts",
       "default": "./dist/core-pin-record.js"
+    },
+    "./host-pin-record": {
+      "types": "./dist/host-pin-record.d.ts",
+      "default": "./dist/host-pin-record.js"
+    },
+    "./instance-pin": {
+      "types": "./dist/instance-pin.d.ts",
+      "default": "./dist/instance-pin.js"
+    },
+    "./instance-pin-build": {
+      "types": "./dist/instance-pin-build.d.ts",
+      "default": "./dist/instance-pin-build.js"
+    },
+    "./instance-pin-record": {
+      "types": "./dist/instance-pin-record.d.ts",
+      "default": "./dist/instance-pin-record.js"
+    },
+    "./instance-skills": {
+      "types": "./dist/instance-skills.d.ts",
+      "default": "./dist/instance-skills.js"
+    },
+    "./local-package": {
+      "types": "./dist/local-package.d.ts",
+      "default": "./dist/local-package.js"
+    },
+    "./new-game-build": {
+      "types": "./dist/new-game-build.d.ts",
+      "default": "./dist/new-game-build.js"
+    },
+    "./release-commit-map": {
+      "types": "./dist/release-commit-map.d.ts",
+      "default": "./dist/release-commit-map.js"
     }
   },
   "files": [
@@ -37,10 +69,11 @@
   "dependencies": {
     "@ogm/asset-cards": "workspace:*",
     "@ogm/contracts": "workspace:*",
-    "@ogm/core-release": "workspace:*"
+    "@ogm/core-release": "workspace:*",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "liquidjs": "10.30.1",
-    "yaml": "2.9.1"
+    "liquidjs": "10.30.1"
   }
 }

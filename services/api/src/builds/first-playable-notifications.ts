@@ -4,8 +4,10 @@ import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import { insertNotification } from '../notify/store.js';
+import { lateBuildPrefix } from './newer-build.js';
 
 // Scan completed planner children, rather than the planner or the starter build: only a tested, landed build counts.
+// A child whose own build arrived late counts through the newer build that holds its work.
 export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notification: Notification) => Promise<void>) {
   let running = false;
   return async () => {
@@ -18,8 +20,12 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
             .prepare(
               `
           SELECT g.id AS gameId, g.owner_id AS userId, g.title AS title, b.id AS buildId, j.id AS jobId
-          FROM builds b
-          JOIN jobs j ON j.id = b.job_id AND j.game_id = b.game_id
+          FROM (
+            SELECT id AS build_id, job_id FROM builds
+            UNION ALL SELECT value, substr(key, length(@late) + 1) FROM app_meta WHERE substr(key, 1, length(@late)) = @late
+          ) made
+          JOIN builds b ON b.id = made.build_id
+          JOIN jobs j ON j.id = made.job_id AND j.game_id = b.game_id
           JOIN jobs parent ON parent.game_id = j.game_id AND parent.kind = 'new_game'
             AND substr(j.idempotency_key, 1, length(parent.id) + 9) = 'planner:' || parent.id || ':'
           JOIN games g ON g.id = b.game_id
@@ -28,7 +34,13 @@ export function createFirstPlayableNotifier(deps: AppDeps, deliver: (notificatio
           ORDER BY b.created_at, b.rowid
         `,
             )
-            .all() as { gameId: string; userId: string; title: string; buildId: string; jobId: string }[];
+            .all({ late: lateBuildPrefix }) as {
+            gameId: string;
+            userId: string;
+            title: string;
+            buildId: string;
+            jobId: string;
+          }[];
           const exists = deps.sqlite.prepare(`
           SELECT 1 FROM notifications WHERE kind = 'build.done'
             AND json_valid(data_json) AND json_extract(data_json, '$.firstPlayableGameId') = ? LIMIT 1

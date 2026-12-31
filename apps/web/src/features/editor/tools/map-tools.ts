@@ -5,7 +5,7 @@ import type { MapPointer } from '../map/MapCanvas';
 import { pagePoint, useOpenMap, type MapPresses } from '../map/open-map';
 import type { Inset } from '../map/opening-view';
 import { useEditorShell, type EditorSize } from '../shell';
-import { DRAG_PX, followed, useStopped, type Drag, type Press } from './press';
+import { crowded, DRAG_PX, followed, useCrowded, useStopped, type By, type Drag, type Press } from './press';
 
 /** A cell is wide enough for a finger, and at most as wide as V2SceneCrypt draws it. */
 const cell = [44, 96] as const;
@@ -15,10 +15,13 @@ const INSET: Record<EditorSize, Inset> = {
   landscape: { top: 116, bottom: 62, left: 62, right: 316, cell },
   desktop: { top: 126, bottom: 72, left: 72, right: 416, cell },
 };
+/** Behind the phone's tall panel, with the cells where V2SceneFloors has them: high, and not drawn smaller. */
+const TALL: Inset = { top: 86, bottom: 518, left: 32, right: -2, cell };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
-export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): void {
-  const { category, settings, size } = useEditorShell();
+export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, adds?: boolean) => Press): void {
+  const { category, folded, gameId, settings, size, subcategory } = useEditorShell();
+  const scene = useOpenMap(({ map }) => map?.scene);
   const latest = useRef(begin);
   latest.current = begin;
   const going = useRef<Drag>(undefined);
@@ -28,6 +31,10 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
     press?.cancel();
   };
   useStopped(going, stop);
+  useCrowded(stop);
+  const isTall = size === 'portrait' && !folded && (settings !== undefined || subcategory?.kind === 'scenes');
+  const tall = useRef(isTall);
+  tall.current = isTall;
   /* A category's settings, and one without a canvas, change the game and not the scene. */
   const undoes = category?.canvas !== undefined && settings !== 'category';
   useLayoutEffect(() => {
@@ -35,7 +42,9 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
     const onPage = ({ point }: MapPointer) => pagePoint(useOpenMap.getState().map!, point);
     const presses: MapPresses = {
       onPress(at) {
-        const press = latest.current(onPage(at));
+        /* A second finger, also one that is on a handle: only the map moves. */
+        if (at.by === 'finger' && crowded()) return 'pan';
+        const press = latest.current(onPage(at), at.by, at.adds);
         if (!press.drag && !press.tap) return 'pan';
         going.current = followed(press, onPage(at), DRAG_PX.touch);
         return press.drag ? 'drag' : 'tap';
@@ -49,7 +58,13 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
       onCancel: stop,
       onHover: () => {},
     };
-    useOpenMap.setState({ tools: { presses, inset: INSET[size], undoes } });
-  }, [active, size, undoes]);
+    /* The panel that is open when the scene opens says where it opens. Another panel after that does not move it. An
+       empty scene has nothing to hide, and its first piece comes from the low panel of cards. */
+    const of = [gameId, scene, size].join();
+    const { map, opening: before } = useOpenMap.getState();
+    const isHigh = tall.current && map!.drawn().pieces.length > 0;
+    const opening = before?.of === of ? before : { of, inset: isHigh ? TALL : INSET[size] };
+    useOpenMap.setState({ opening, tools: { presses, inset: opening.inset, undoes } });
+  }, [active, gameId, scene, size, undoes]);
   useLayoutEffect(() => (active ? () => useOpenMap.setState({ tools: undefined }) : undefined), [active]);
 }

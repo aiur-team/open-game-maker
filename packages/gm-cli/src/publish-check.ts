@@ -9,11 +9,15 @@ import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } fro
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
+import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
+import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
 
 import { EXIT, UsageError, type GmContext } from './command.js';
+import { commitEnvFile, missingBlocklist, missingPolicy } from './commit-env.js';
 import { printJson } from './context.js';
 import { workspaceRoot } from './outbox.js';
 import { checkCommittedSource, PublishHostUnavailable } from './publish-committed-source.js';
+import { refuseSharedLinks } from './shared-links.js';
 
 class PolicyUnavailable extends Error {}
 
@@ -100,6 +104,7 @@ type LocalPolicy = {
   publishAssetsRoot: string | null;
   publishBlobRoot: string | null;
   blocklistFile: string;
+  commitFile: string;
   profileNames: string[];
 };
 
@@ -113,9 +118,9 @@ function localPolicy(
   const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
   const api = readPolicyEnv(join(envDir, 'api.env'));
   const serviceApi = { ...api, ...readPolicyEnv(join(envDir, 'asset-watch.env')) };
-  const commit = readPolicyEnv(join(envDir, 'ogm-commit.env'));
-  if (!commit.OGM_BLOCKLIST_FILE && !commit.OGM_DATA_DIR)
-    throw new PolicyUnavailable('commit policy configuration unavailable');
+  const commitFile = commitEnvFile(envDir);
+  const commit = readPolicyEnv(commitFile);
+  if (!commit.OGM_BLOCKLIST_FILE && !commit.OGM_DATA_DIR) throw new PolicyUnavailable(missingPolicy(commitFile));
   const data = loadEnv(
     'gm publish check',
     { OGM_DATA_DIR: { kind: 'path' } },
@@ -195,6 +200,7 @@ function localPolicy(
       publishAssetsRoot: ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (publishEnv.OGM_ASSETS_ROOT ?? ctx.assetsRoot),
       publishBlobRoot: ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (publishEnv.OGM_BLOB_ROOT ?? ctx.blobRoot),
       blocklistFile: commitEnv.OGM_BLOCKLIST_FILE ?? join(commitEnv.OGM_DATA_DIR, 'blocklist.txt'),
+      commitFile,
       profileNames: profileTerms(db),
     };
   } finally {
@@ -209,7 +215,13 @@ function policyFileGrants(home: string, { standaloneGame, listed, instanceAudien
     : undefined;
 }
 
+/** Refuses a checkout that holds a local build of a shared package before it looks at what is committed. */
 export async function checkPublish(ctx: GmContext, slug: string, flags: Record<string, unknown>): Promise<number> {
+  refuseSharedLinks(typeof flags.checkout === 'string' ? flags.checkout : ctx.cwd);
+  return checkCommitted(ctx, slug, flags);
+}
+
+async function checkCommitted(ctx: GmContext, slug: string, flags: Record<string, unknown>): Promise<number> {
   if (flags.api || flags.keep || flags['dry-run'])
     throw new UsageError('--check cannot be combined with --api, --keep or --dry-run', 'gm help publish');
   const visibility = flags['repo-visibility'];
@@ -242,12 +254,13 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       gitSettings,
       assetsRoot: policy.commitAssetsRoot,
       corePins: corePinDirectory(gitSettings.home),
+      instancePins: pinDirectory(INSTANCE_PIN, gitSettings.home),
       privateInstance: policy.listed && policy.instanceAudience === 'private',
       fileGrants,
       ref: commit,
     });
     if (blocklistUnavailable) {
-      ctx.err('blocklist unavailable');
+      ctx.err(missingBlocklist(policy.blocklistFile, policy.commitFile));
       return EXIT.host;
     }
     if (libraryUnavailable) {

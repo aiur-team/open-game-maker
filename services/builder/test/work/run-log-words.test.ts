@@ -33,6 +33,7 @@ describe('worker message words', () => {
       'Result [hidden]. Path notes.md',
     );
     expect(messageWords('Use ghp\\_ABCDEFGHIJKLMNOPQRST now')).toBe('Use [hidden] now');
+    expect(messageWords(`Use oga1.agt_01JF0000000000000000000000.${'Ab-_'.repeat(11)} now`)).toBe('Use [hidden] now');
     expect(messageWords('**All good.**\n\n- **Password:** hunter2 works')).toBe(
       '**All good.**\n\n- **Password:** [hidden] works',
     );

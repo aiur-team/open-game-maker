@@ -4,6 +4,7 @@ import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
+import { isStopped } from '../costs/stops.js';
 import { enqueueLogoRequest } from './logo-broker.js';
 import { findRequest, finishPendingRequest, generationDeadline, settleLogoOptions, type LogoRequest } from './logos.js';
 
@@ -24,7 +25,8 @@ export const backgroundPortraitFile = (id: string) => `${id}-background-portrait
 async function startPortraitVariant(deps: AppDeps, background: LogoRequest): Promise<void> {
   const workspace = deps.config.newGameLogoWorkspace;
   const hash = background.generated?.hashes[0];
-  if (!workspace || !hash || background.status !== 'ready') return;
+  // While images are stopped no row is written, so a later read starts it.
+  if (!workspace || !hash || background.status !== 'ready' || isStopped(deps.db, 'images')) return;
   const row: LogoRequest = {
     id: portraitVariantId(background.id),
     ownerId: background.ownerId,

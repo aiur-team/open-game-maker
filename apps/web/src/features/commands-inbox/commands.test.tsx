@@ -175,3 +175,20 @@ it('retries a transient missing-media request once', async () => {
 
   await waitFor(() => expect(posts).toBe(2), { timeout: 4000 });
 });
+
+it.each(['0', '1'])('keeps the question sessions beside the decisions with the switch at %s', async (on) => {
+  vi.stubEnv('VITE_AIUR_OPEN_DECISIONS', on);
+  const question_sessions = [{ game_id: 'g_1', game_title: 'Garden', count: 5 }];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ commands: [], question_sessions })),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useCreatorCommands('player', `sessions ${on}`), { wrapper });
+  await waitFor(() => expect(result.current.sessions).toEqual(question_sessions));
+  expect(result.current.commands).toEqual([]);
+  vi.unstubAllEnvs();
+});

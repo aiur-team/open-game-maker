@@ -14,6 +14,17 @@ export function activityWorkingCount(progress: BuildOrderDocument['progress'] | 
 const ticketKey = (gameId: string, number: number | null, id: string) => `${gameId}:${number ?? id}`;
 const isTask = (ticket: BuildOrderTicket) => ticket.kind !== 'umbrella' && ticket.kind !== 'capstone';
 
+/** The titles of what a planned task still waits for. */
+export const waitsOn = (order: BuildOrderDocument, id: string) =>
+  order.edges
+    .filter(
+      (edge) =>
+        edge.kind === 'depends_on' &&
+        edge.from === id &&
+        (edge.state === 'blocking' || edge.state === 'terminal_unsatisfied'),
+    )
+    .map((edge) => order.byId.get(edge.to)?.title ?? order.gatesByKey.get(edge.to)?.title ?? edge.to);
+
 export function ticketEntry(
   ticket: BuildOrderTicket,
   gameId: string,
@@ -96,6 +107,8 @@ export function activityWithPlan(
     const index = existing.get(number);
     const previous = index == null ? undefined : merged[index];
     const entry = ticketEntry(ticket, gameId, previous, openTicket);
+    const waits = entry.bucket === 'next' ? waitsOn(order, ticket.id) : [];
+    if (waits.length > 0) entry.note ??= `Waits on ${waits.join(', ')}`;
     const queued = entry.bucket === 'next' && scheduled;
     if (queued) queuePosition += 1;
     entry.queuePosition =

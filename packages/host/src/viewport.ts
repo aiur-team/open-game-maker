@@ -34,14 +34,15 @@ export class ViewportTracker {
     this.dpr = options.dpr ?? (() => devicePixelRatio);
     this.visualViewport = options.visualViewport === undefined ? window.visualViewport : options.visualViewport;
     this.probe = document.createElement('div');
-    /* The page can lay its own bar over the game: `--game-cover-top` on the container is how far down that reaches. */
+    /* The page can lay its own bars over the game: `--game-cover-top` and `--game-cover-bottom` on the container are how
+       far they reach in from the safe area. */
     Object.assign(this.probe.style, {
       position: 'fixed',
       visibility: 'hidden',
       pointerEvents: 'none',
       paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--game-cover-top, 0px))',
       paddingRight: 'env(safe-area-inset-right)',
-      paddingBottom: 'env(safe-area-inset-bottom)',
+      paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--game-cover-bottom, 0px))',
       paddingLeft: 'env(safe-area-inset-left)',
     });
     options.container.append(this.probe);
@@ -62,13 +63,7 @@ export class ViewportTracker {
 
   sendNow(): void {
     const bounds = this.options.container.getBoundingClientRect();
-    const style = this.readStyle(this.probe);
-    const safe: Insets = {
-      top: this.pixels(style.paddingTop),
-      right: this.pixels(style.paddingRight),
-      bottom: this.pixels(style.paddingBottom),
-      left: this.pixels(style.paddingLeft),
-    };
+    const safe = this.insets();
     const visual = this.uncovered === undefined ? this.visualViewport : undefined;
     // Installed phone apps can report visualViewport shorter by the safe-area inset; keep the full frame height.
     const width =
@@ -76,7 +71,7 @@ export class ViewportTracker {
         ? Math.min(bounds.width, visual.width)
         : bounds.width;
     const height =
-      visual?.height && bounds.height - visual.height > safe.top + safe.bottom
+      visual?.height && bounds.height - visual.height > this.shortfall(safe)
         ? Math.min(bounds.height, visual.height)
         : bounds.height;
     this.options.send({
@@ -113,7 +108,24 @@ export class ViewportTracker {
   /** After a turn of the phone, the container tells how much there is to see. */
   private covered(): boolean {
     const { height } = this.options.container.getBoundingClientRect();
-    return (this.visualViewport?.height ?? height) + 1 < Math.min(this.uncovered ?? 0, height);
+    const whole = Math.min(this.uncovered ?? 0, height - this.shortfall(this.insets()));
+    return (this.visualViewport?.height ?? height) + 1 < whole;
+  }
+
+  /** By how much an installed app's visualViewport can be short with no keyboard. A phone that lies sideways has the
+   * inset of its status bar at the sides. */
+  private shortfall({ top, right, bottom, left }: Insets): number {
+    return Math.max(top, left, right) + bottom;
+  }
+
+  private insets(): Insets {
+    const style = this.readStyle(this.probe);
+    return {
+      top: this.pixels(style.paddingTop),
+      right: this.pixels(style.paddingRight),
+      bottom: this.pixels(style.paddingBottom),
+      left: this.pixels(style.paddingLeft),
+    };
   }
 
   private readonly defaultObserver = (element: Element, callback: () => void): (() => void) => {

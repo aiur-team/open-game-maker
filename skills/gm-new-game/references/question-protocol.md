@@ -25,13 +25,14 @@ Recommended: a
   option: an image, a clip, audio or a playable slice. A text-only option set never reaches the creator; questions
   that can only be words (rules, scope, audience) go to the product-question queue for a voice session instead
   (`gm ask`). Never wait on one: it is answered only when enough have queued; keep working and read the answer from
-  the decision record later.
+  the decision record later. In a build job `gm ask` waits a few seconds for the app to store it (`--store-wait 0`
+  skips): it exits 1 with the reason when the app refuses it, and warns when no server read the job's outbox.
 - **Fewest words:** the title follows `gm-design-review` ("A title that stands alone", 2026-12-02, which replaced the
   older 2–5 word rule), a prompt of a few words or none ("Which is best?"), option labels as short as
   "A", "B", "C" when the media says the rest. The creator answers by swipe or thumbs, so the choice must be obvious
   from the media.
 - Options must differ in what the player experiences, not only in names or colours. Label anything made up or
-  approximated as "mock-up". Samples: an asset lineup (`gm assets sheet`), a still or clip (`gm shot`, `gm-video`), a
+  approximated as "mock-up". Samples: an asset lineup (`gm assets sheet`), a still or clip (`gm shot`, `gm-trailer`), a
   library music or sound clip, a tiny playable sketch.
 - Always name the recommended option; the reason goes in the Command record, not on screen.
 

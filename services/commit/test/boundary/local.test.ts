@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { KIT_ASSET, addKitPack } from '../../../../scripts/test/kit-pack.js';
 import { createLibraryInventory } from '@ogm/asset-cards';
 
 import { checkLocalBoundary } from '../../src/boundary/local.js';
@@ -26,11 +27,12 @@ it('matches the publish gate for the same committed game tree', async () => {
   mkdirSync(join(game, 'docs'), { recursive: true });
   writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
   const assetsRoot = join(root, 'library');
-  mkdirSync(join(assetsRoot, 'packs'), { recursive: true });
-  writeFileSync(join(assetsRoot, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  writeFileSync(join(game, 'assets.inventory.json'), await createLibraryInventory(assetsRoot, []));
-  mkdirSync(join(assetsRoot, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
-  writeFileSync(join(assetsRoot, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+  const used = addKitPack(assetsRoot);
+  writeFileSync(
+    join(game, 'assets.inventory.json'),
+    await createLibraryInventory(assetsRoot, [], { assetIds: [KIT_ASSET] }),
+  );
+  writeFileSync(used, 'changed!');
   writeFileSync(join(game, 'docs', 'token.md'), `ghp_${'x'.repeat(25)}\n`.repeat(55));
   writeFileSync(join(game, 'docs', 'mock.png'), Buffer.alloc(32 * 1024 + 1, 65));
   const blocklistFile = join(root, 'blocklist.txt');

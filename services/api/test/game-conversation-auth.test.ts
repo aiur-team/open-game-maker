@@ -41,6 +41,8 @@ it('lets the signed-in owner send editor chat after 24 hours and after session r
   const first = await send('older-than-a-day');
   expect(first.status).toBe(200);
   expect(await first.json()).toMatchObject({ reply: 'Hello!' });
+  // The app asks this at every start: it renews the session, and a request to the API doesn't (#4833).
+  await app.request('/auth/get-session', { headers: { cookie } });
   const renewed = deps.db.select().from(schema.session).where(eq(schema.session.id, session.id)).get()!;
   expect(renewed.expiresAt.getTime()).toBeGreaterThan(session.expiresAt.getTime());
   const proofKey = `ogm-agent-session:${session.id}`;

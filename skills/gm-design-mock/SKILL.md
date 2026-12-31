@@ -32,7 +32,7 @@ references, art brief, aspect sets, critique): `gm-image-mock`. For a game's log
    Read `games/<slug>/design/art-direction.md` when it exists; it is the game's style card.
 2. **List the screens and decisions** the ticket covers: one option set per screen
    ([review-one-pick-per-screen](https://github.com/its-everdred/open-game-maker/blob/main/preferences/review-one-pick-per-screen.json)),
-   each an inventory decision in `docs/<slug>/decisions.json` (`gm-editor`, "List the feature's decisions"). A
+   each a decision in the game's inventory (`gm-editor`, "List the feature's decisions"). A
    redesigned screen starts from research into how 8–12 other games solve that screen (Kevin, 2026-11-15). A mock of
    an existing app screen reproduces the real screen from its code (that screen only, at phone and desktop size) and
    shows the change as a delta on top (Kevin, 2026-11-13).

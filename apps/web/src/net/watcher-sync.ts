@@ -27,6 +27,8 @@ export class WatcherSync {
   private fetchInFlight?: { generation: number; promise: Promise<void> };
   private gapTimer?: ReturnType<typeof setTimeout>;
   private generation = 0;
+  /** This player may not read the branch's revisions, so nothing more is asked for until the next welcome. */
+  private refused = false;
 
   constructor(options: WatcherSyncOptions) {
     this.bridge = options.bridge;
@@ -44,6 +46,7 @@ export class WatcherSync {
 
   async onWelcome(state: RoomState): Promise<void> {
     const generation = ++this.generation;
+    this.refused = false;
     this.pin = state.pin;
     this.pending.clear();
     this.currentDoc = null;
@@ -55,6 +58,11 @@ export class WatcherSync {
 
   onTransaction(transaction: RoomDesignTx): void {
     if (transaction.rev <= this.currentRev) return;
+    // A host's editor names the saved revision and leaves the patches out (#3877).
+    if (transaction.patches.length === 0) {
+      void this.requestSnapshot(transaction.rev);
+      return;
+    }
     this.pending.set(transaction.rev, transaction);
     if (this.currentDoc === null) void this.requestSnapshot(transaction.rev);
     else this.drain();
@@ -85,7 +93,9 @@ export class WatcherSync {
    * design: revision 0 of the branch is the game's oldest one, which today's build refuses or plays with old values.
    */
   private requestSnapshot(targetRev: number, generation = this.generation): Promise<void> {
-    if (this.pin === undefined || generation !== this.generation || targetRev <= 0) return Promise.resolve();
+    if (this.pin === undefined || generation !== this.generation || targetRev <= 0 || this.refused) {
+      return Promise.resolve();
+    }
     this.requestedRev = Math.max(this.requestedRev, targetRev);
     if (this.fetchInFlight?.generation === generation) return this.fetchInFlight.promise;
     const pin = this.pin;
@@ -116,7 +126,12 @@ export class WatcherSync {
       try {
         const snapshot = await this.fetchSnapshot(pin, rev);
         return generation === this.generation ? snapshot : undefined;
-      } catch {
+      } catch (error) {
+        // Not a fault, and no "Catching up…": somebody without edit access stays where they are.
+        if ((error as { status?: number }).status === 403) {
+          this.refused = generation === this.generation;
+          return undefined;
+        }
         // Three immediate attempts keep failure bounded; the next room resync can try again.
       }
     }

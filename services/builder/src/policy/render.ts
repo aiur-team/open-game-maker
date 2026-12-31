@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-import { readRoles, skillsConfig } from '@ogm/game-repo-template';
+import { readLabelAliases, readRoles, readSkillAliases, skillsConfig } from '@ogm/game-repo-template';
 import { Scalar, stringify } from 'yaml';
 
 import { PolicyViolation, RenderInputSchema, type RenderInput, type ValidatedRenderInput } from './types.js';
@@ -76,7 +76,7 @@ export function renderAiurConfig(rawInput: RenderInput): string {
       ]),
       build_nice: 10,
       // Role labels inline their mandatory skills at ticket start (skills/gm-core/references/roles.md).
-      skills: skillsConfig(readRoles()),
+      skills: skillsConfig(readRoles(), [], readSkillAliases(), readLabelAliases()),
       codex: {
         approval_policy: policy.approvalPolicy,
         thread_sandbox: 'workspace-write',

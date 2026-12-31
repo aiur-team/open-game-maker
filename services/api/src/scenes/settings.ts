@@ -1,8 +1,9 @@
-import type { SceneFields } from '@ogm/contracts';
+import type { SceneFields, SceneSettingsFile } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { canonical } from '@ogm/design-log';
 import { and, eq } from 'drizzle-orm';
 
+import { awaitCommit } from '../editor-commits/waiting.js';
 import type { SceneSummary } from '../scenery/source.js';
 
 type Conn = Pick<Db, 'select' | 'insert'>;
@@ -21,6 +22,8 @@ export type SceneSettings = {
   /** Why that check refused it. It stays a draft until a later check accepts it. */
   refused?: string;
   deleted: boolean;
+  /** They came with the game's files, and nobody has decided anything here yet. */
+  inherited?: boolean;
 };
 
 /** A scene from before these settings plays in the creator's own runs, as it always did. */
@@ -34,6 +37,7 @@ function fromRow(row: Row): SceneSettings {
     ...(row.checkedRev === null ? {} : { checkedRev: row.checkedRev }),
     ...(row.refused === null ? {} : { refused: row.refused }),
     deleted: row.deletedAt !== null,
+    ...(row.inherited ? { inherited: true } : {}),
   };
 }
 
@@ -52,21 +56,43 @@ export function sentFields(fields: SceneFields): { fields?: SceneFields } {
   return Object.keys(fields).length > 0 ? { fields } : {};
 }
 
-/** Reads the settings of all the game's scenes at once, for looking up one after another. */
-export function allSceneSettings(db: Conn, gameId: string): (scene: string) => SceneSettings {
-  const rows = db.select().from(schema.sceneSettings).where(eq(schema.sceneSettings.gameId, gameId)).all();
-  const decided = new Map(rows.map((row) => [row.scene, fromRow(row)]));
-  return (scene) => decided.get(scene) ?? undecided();
+const inherited = (settings: SceneSettingsFile): SceneSettings => ({ ...settings, deleted: false, inherited: true });
+
+/** Starts a scene that only the repository had with the settings its files came with. */
+export function inheritSettings(db: Conn, gameId: string, scene: string, settings: SceneSettingsFile): void {
+  if (!savedSceneSettings(db, gameId, scene)) save(db, gameId, scene, inherited(settings));
 }
 
-export function sceneSettings(db: Conn, gameId: string, scene: string): SceneSettings {
+/** An agent's new scene waits, like a creator's own, until a creator puts it in the pool. */
+export function startAsDraft(db: Conn, gameId: string, scene: string): void {
+  if (!savedSceneSettings(db, gameId, scene)) save(db, gameId, scene, { fields: {}, inPool: false, deleted: false });
+}
+
+/**
+ * Reads the settings of all the game's scenes at once, for looking up one after another. A scene that only the
+ * repository has yet goes by the settings that `committed` found there.
+ */
+export function allSceneSettings(
+  db: Conn,
+  gameId: string,
+): (scene: string, committed?: SceneSettingsFile) => SceneSettings {
+  const rows = db.select().from(schema.sceneSettings).where(eq(schema.sceneSettings.gameId, gameId)).all();
+  const decided = new Map(rows.map((row) => [row.scene, fromRow(row)]));
+  return (scene, committed) => decided.get(scene) ?? (committed ? inherited(committed) : undecided());
+}
+
+/** Undefined for a scene nobody has decided about. */
+export function savedSceneSettings(db: Conn, gameId: string, scene: string): SceneSettings | undefined {
   const row = db
     .select()
     .from(schema.sceneSettings)
     .where(and(eq(schema.sceneSettings.gameId, gameId), eq(schema.sceneSettings.scene, scene)))
     .get();
-  return row ? fromRow(row) : undecided();
+  return row && fromRow(row);
 }
+
+export const sceneSettings = (db: Conn, gameId: string, scene: string): SceneSettings =>
+  savedSceneSettings(db, gameId, scene) ?? undecided();
 
 function save(db: Conn, gameId: string, scene: string, settings: SceneSettings): SceneSettings {
   const row = {
@@ -76,6 +102,7 @@ function save(db: Conn, gameId: string, scene: string, settings: SceneSettings):
     checkedRev: settings.checkedRev ?? null,
     refused: settings.refused ?? null,
     deletedAt: settings.deleted ? new Date().toISOString() : null,
+    inherited: settings.inherited ?? false,
   };
   db.insert(schema.sceneSettings)
     .values({ gameId, scene, ...row })
@@ -86,12 +113,48 @@ function save(db: Conn, gameId: string, scene: string, settings: SceneSettings):
 
 export type SceneDecision = Partial<Pick<SceneSettings, 'name' | 'fields' | 'inPool' | 'deleted'>>;
 
-export function decideScene(db: Conn, gameId: string, scene: string, decision: SceneDecision): SceneSettings {
-  const { checkedRev, ...before } = sceneSettings(db, gameId, scene);
-  /* The game checked the scene with its old values. A refusal stands until it has seen the new ones. */
-  const checked = !decision.fields || canonical(decision.fields) === canonical(before.fields);
-  const kept = checked && checkedRev !== undefined ? { checkedRev } : {};
-  return save(db, gameId, scene, { ...before, ...kept, ...decision });
+/** The settings a creator started from. */
+export type SeenSettings = Pick<SceneSettings, 'name' | 'fields' | 'inPool'>;
+
+export class SceneSettingsChangedError extends Error {}
+
+/** Another creator's value stays where this one changed nothing, and is never replaced unseen. */
+function merged(before: SceneSettings, decision: SceneDecision, seen: SeenSettings): SceneDecision {
+  const same = (left: unknown, right: unknown) => canonical(left ?? null) === canonical(right ?? null);
+  const pick = <Value>(mine: Value, was: Value, now: Value): Value => {
+    /* Nobody has saved a value: what the creator saw was the game's own. */
+    if (now === undefined) return mine;
+    if (same(mine, was) || same(mine, now)) return now;
+    if (!same(was, now)) throw new SceneSettingsChangedError();
+    return mine;
+  };
+  const { name, fields, inPool } = decision;
+  const ids = fields ? new Set([fields, seen.fields, before.fields].flatMap(Object.keys)) : [];
+  const picked = [...ids].map((id) => [id, pick(fields![id], seen.fields[id], before.fields[id])] as const);
+  return {
+    ...decision,
+    ...(name === undefined ? {} : { name: pick<string | undefined>(name, seen.name, before.name) }),
+    ...(inPool === undefined ? {} : { inPool: pick(inPool, seen.inPool, before.inPool) }),
+    ...(fields ? { fields: Object.fromEntries(picked.filter(([, value]) => value !== undefined)) as SceneFields } : {}),
+  };
+}
+
+export function decideScene(
+  db: Db,
+  gameId: string,
+  scene: string,
+  decided: SceneDecision,
+  seen?: SeenSettings,
+): SceneSettings {
+  return db.transaction((tx) => {
+    const { checkedRev, ...before } = sceneSettings(tx, gameId, scene);
+    const decision = seen ? merged(before, decided, seen) : decided;
+    /* The game checked the scene with its old values. A refusal stands until it has seen the new ones. */
+    const checked = !decision.fields || canonical(decision.fields) === canonical(before.fields);
+    const kept = checked && checkedRev !== undefined ? { checkedRev } : {};
+    awaitCommit(tx, gameId, 'scene', scene);
+    return save(tx, gameId, scene, { ...before, ...kept, ...decision, inherited: false });
+  });
 }
 
 /** What the game said about a revision; undefined when the scene's fields have changed since it was asked. */

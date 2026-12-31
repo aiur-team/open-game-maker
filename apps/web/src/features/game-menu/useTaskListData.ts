@@ -10,6 +10,7 @@ import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { gameRounds } from '../worker-builds/ticket-rounds';
 import { usePastTickets } from '../worker-builds/usePastTickets';
+import { useOpenWork, withOpenWork } from '../worker-builds/useOpenWork';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
 import { useTaskImages, type Ticket } from './useTaskImages';
@@ -32,6 +33,18 @@ type Input = {
   error: boolean;
   incomplete: boolean;
 };
+
+/** What Try again reads once more. */
+const RETRY_KEYS = [
+  'tasks',
+  'open-work',
+  'game-workers',
+  'completed-tickets',
+  'game-review-rounds',
+  'game-previews',
+  'task-review-history',
+  'task-review-preview',
+];
 
 export function useTaskListData(input: Input) {
   const [open, setOpen] = useState(false);
@@ -79,7 +92,8 @@ export function useTaskListData(input: Input) {
     listOpen,
     canReadLedger,
   );
-  const workers = needsOther && !otherWorkers.loading ? otherWorkers.workers : input.workers;
+  const openWork = useOpenWork(input.creatorId, session?.session?.id, listOpen);
+  const agents = needsOther && !otherWorkers.loading ? otherWorkers.workers : input.workers;
   const visibleReviews = needsOther && !otherReviews.loading ? otherReviews.reviews : input.reviews;
   const { reviews, commands, decisions } = taskFeedRows(input.taskFeed.tasks, visibleReviews);
   const taskImages = useTaskImages(
@@ -93,9 +107,9 @@ export function useTaskListData(input: Input) {
       if (!next) setChosen(undefined);
     },
     props: {
-      workers,
+      workers: withOpenWork(agents, openWork.work),
       pastTasks: past.tickets,
-      pastTasksError: past.error,
+      unreadTasks: openWork.error ? 'every open task' : past.error ? 'past tasks' : undefined,
       gameRounds: rounds.data?.rounds,
       reviews,
       commands,
@@ -118,16 +132,7 @@ export function useTaskListData(input: Input) {
       error: input.error || Boolean(needsOther && (otherWorkers.unread || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
-        for (const key of [
-          'tasks',
-          'game-workers',
-          'completed-tickets',
-          'game-review-rounds',
-          'game-previews',
-          'task-review-history',
-          'task-review-preview',
-        ])
-          void client.invalidateQueries({ queryKey: [key] });
+        for (const key of RETRY_KEYS) void client.invalidateQueries({ queryKey: [key] });
       },
     },
   };

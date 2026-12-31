@@ -107,7 +107,7 @@ test('thumbs, a note and picks survive the drawer and reach the agent in one mes
   await expect(drawer.getByRole('button', { name: 'Review City of Oldport, thumbs up' })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Review Globe example, thumbs down, has a note' })).toBeVisible();
   for (const name of ['Town of Elmire', 'CA Inn 01', 'CA Inn 02'])
-    await drawer.getByRole('button', { name: `Select ${name}`, exact: true }).click();
+    await drawer.getByRole('checkbox', { name: `Select ${name}`, exact: true }).click();
   await shot('picks selected');
   await drawer.getByRole('button', { name: 'Attach to chat' }).click();
   await expect(drawer).toBeHidden();

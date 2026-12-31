@@ -27,19 +27,19 @@ import {
 import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
 import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
 import { ReviewRows } from '../../features/commands-inbox/ReviewRows';
-import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassStatus } from '../../components/glass';
+import { GlassButton, GlassStatus } from '../../components/glass';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
-import { CloseButton, ReviewFrame, ReviewNotOpen, StepLink } from './ReviewFrame';
+import { CloseButton, ReviewFrame, ReviewHead, ReviewNotOpen, StepLink } from './ReviewFrame';
 import { TicketConversation } from '../../features/worker-builds/TicketConversation';
 import { commandReviewKey } from '../../features/worker-builds/review-row-key';
 import { readSessionCommands, scopedAnswerKey } from '../../features/worker-builds/useAnsweredReviews';
 import { sameDecision } from '../../features/worker-builds/useHistorySending';
-import { choiceLabel } from '../../features/worker-builds/decision-choice';
+import { roundAsks } from '../../features/worker-builds/ticket-rounds';
+import { choiceLabel, choiceTone } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
 // The short link the Executor pushes to the creator (#591): `/<slug>/review/<n>`, the game's slug and the Command's
@@ -108,11 +108,10 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
   return (
     <ReviewFrame
       headClass="review-screen-list-head"
-      glow="canvas"
       head={
         <>
           <h1>Reviews</h1>
-          <CloseButton onClose={() => navigate(`/all?spotlight=${encodeURIComponent(gameId)}`)} />
+          <CloseButton onClose={() => navigate(`/all?spotlight=${encodeURIComponent(gameId)}`, { flushSync: true })} />
         </>
       }
     >
@@ -218,11 +217,21 @@ function ReviewScreen({
   // A review sent earlier (moved away from, then back to) stays sent: no second deck to answer it again.
   const sentBefore = useIsSent(command);
   // A short link closes to the game's rows; a legacy link, with no slug to build them from, closes to the game.
-  const back = () => navigate(slug === undefined ? `/all?spotlight=${encodeURIComponent(gameId)}` : reviewsPath(slug));
+  // The screen changes with the address, in the press itself: left on screen, this X would take the next press too.
+  const back = () =>
+    navigate(slug === undefined ? `/all?spotlight=${encodeURIComponent(gameId)}` : reviewsPath(slug), {
+      flushSync: true,
+    });
   const here = command?.review_number ?? number;
   const order = slug === undefined || here === undefined ? [] : numbered(commands);
   const before = order.filter((other) => other.review_number! < here!).at(-1);
   const after = order.find((other) => other.review_number! > here!);
+  const place = order.findIndex((other) => other.review_number === here) + 1;
+  const rounds = useReviewRounds(gameId).data?.rounds ?? [];
+  const round =
+    command &&
+    (rounds.find(({ id }) => id === command.review_round_id) ??
+      rounds.find((other) => roundAsks(other, command.decision_id)));
   const stepTo = (target: GameCommand | undefined) =>
     target === undefined || slug === undefined ? undefined : reviewPath(slug, target.review_number!);
   const nav =
@@ -334,15 +343,15 @@ function ReviewScreen({
     return (
       <ReviewFrame
         head={
-          <>
-            <h1>Saved</h1>
+          <ReviewHead title="Saved" onClose={back}>
             {voice}
-            <CloseButton onClose={back} />
-          </>
+          </ReviewHead>
         }
       >
         <div className="review-screen-body review-screen-steps">
-          {displayedChoice && <GlassStatus tone="done">{choiceLabel(displayedChoice)}</GlassStatus>}
+          {displayedChoice && (
+            <GlassStatus tone={choiceTone(displayedChoice)}>{choiceLabel(displayedChoice)}</GlassStatus>
+          )}
           {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}
@@ -393,10 +402,12 @@ function ReviewScreen({
   return (
     <ReviewFrame
       head={
-        <>
-          <h1>{reviewTitle(withoutLinks(shown.title))}</h1>
-          <CloseButton onClose={back} />
-        </>
+        <ReviewHead
+          title={reviewTitle(withoutLinks(shown.title))}
+          place={order.length > 1 && place > 0 ? `${place} of ${order.length}` : undefined}
+          onClose={back}
+          onChat={shown.ticket ? () => setConversation(new Date().toISOString()) : undefined}
+        />
       }
     >
       <div className="review-screen-body review-screen-deck">
@@ -406,20 +417,8 @@ function ReviewScreen({
             gameId={gameId}
             command={shown}
             owner={session?.user.id ? { creatorId: session.user.id, sessionId: session.session?.id } : undefined}
-            voice={
-              <>
-                {voice}
-                {shown.ticket && (
-                  <GlassOrb
-                    size="sm"
-                    aria-label="Show in chat"
-                    onClick={() => setConversation(new Date().toISOString())}
-                  >
-                    <Icon name="chat" />
-                  </GlassOrb>
-                )}
-              </>
-            }
+            voice={voice}
+            round={round?.round}
             onAnswered={onAnswered}
             onSendingChange={setReviewSending}
             correcting={correcting > 0}

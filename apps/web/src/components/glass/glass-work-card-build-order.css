@@ -7,13 +7,18 @@
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave.ogm-work-card-blocked:not(.ogm-work-card-selected)::after {
-  background: var(--ogm-component-rim);
+  background: none;
+  box-shadow: var(--ogm-component-rim);
+  mask: none;
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave:is(.ogm-work-card-critical, .ogm-work-card-attention):not(
     .ogm-work-card-selected
   )::after {
+  padding: 1px;
   background: var(--ogm-component-work-card-attention-rim);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-card.ogm-work-card-build-order-wave {
@@ -88,7 +93,10 @@
 
   /* The phone's critical path is text: a title is still a button, without the card. */
   .ogm-work-card.ogm-work-card-build-order-path {
+    display: inline-flex;
     width: auto;
+    max-width: 100%;
+    vertical-align: top;
     min-height: 0;
     padding: 0;
     background: transparent;
@@ -109,7 +117,8 @@
 
 @media (min-width: 1000px) {
   .ogm-work-card.ogm-work-card-build-order-wave {
-    --ogm-work-card-image-width: min(240px, 63%);
+    /* 240 of the board's 380px. */
+    --ogm-work-card-image-width: min(240px, 63.16%);
     min-height: 92px;
     padding: 10px 14px 10px calc(var(--ogm-work-card-image-width) * 0.4);
   }
@@ -125,6 +134,7 @@
 
   .ogm-work-card-build-order-wave .ogm-work-card-status-line > small {
     font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+    text-shadow: none;
   }
 
   .ogm-work-card-build-order-wave .ogm-work-card-progress,

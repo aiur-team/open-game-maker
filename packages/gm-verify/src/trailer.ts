@@ -10,9 +10,10 @@ import { trailerMixArgs, trailerStemArgs } from './trailer-audio.js';
 import { trailerInputSchema } from './trailer-script.js';
 import { PORTRAIT_FILE, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from './trailer-check.js';
 import type { TrailerMenus } from './trailer-menus.js';
-import { writeTrailerMusic } from './trailer-music.js';
+import { renderedSongPath, writeTrailerMusic } from './trailer-music.js';
 import { captureScenes } from './trailer-scenes.js';
-import type { SoundtrackOptions } from './trailer-soundtrack.js';
+import { nameSong, type SoundtrackOptions } from './trailer-soundtrack.js';
+import { writeConcat } from './trailer-concat.js';
 import { acquireSlot, type SemaphoreOptions } from './semaphore.js';
 import { serveStatic } from './server.js';
 
@@ -46,6 +47,8 @@ export type TrailerOptions = SoundtrackOptions & {
   menus?: TrailerMenus;
   slots?: SemaphoreOptions;
   portrait?: boolean;
+  /** The sha256 of the original song file behind a game audio id, when the game locks one. */
+  lockedSong?: (id: string) => string | undefined;
 };
 
 /**
@@ -93,8 +96,9 @@ export async function captureTrailer(options: TrailerOptions): Promise<string[]>
     const assembled = join(tmp, name);
     ffmpeg('ffmpeg', trailerMixArgs(picture, music, sfx, assembled));
     const bpm = options.bpm ?? soundtrack.bpm;
+    const song = nameSong(soundtrack, music, renderedSongPath(assembled), duration, options.lockedSong);
     const musicRecord = writeTrailerMusic(assembled, duration, [
-      { source: soundtrack.source, start: 0, end: duration, sourceStart, ...(bpm === undefined ? {} : { bpm }) },
+      { ...song, start: 0, end: duration, sourceStart, ...(bpm === undefined ? {} : { bpm }) },
     ]);
     if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB');
     if (!portrait)
@@ -106,10 +110,12 @@ export async function captureTrailer(options: TrailerOptions): Promise<string[]>
     renameSync(assembled, video);
     const record = join(options.outDir, basename(musicRecord));
     renameSync(musicRecord, record);
-    if (portrait) return [video, record];
+    const songs = song.rendered ? [renderedSongPath(video)] : [];
+    if (songs[0]) renameSync(renderedSongPath(assembled), songs[0]);
+    if (portrait) return [video, record, ...songs];
     const frames = join(options.outDir, TRAILER_RECORD);
     renameSync(join(tmp, TRAILER_RECORD), frames);
-    return [video, frames, record];
+    return [video, frames, record, ...songs];
   } catch (error) {
     if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB', { cause: error });
     if (timedOut) throw new Error(`trailer timed out after ${timeoutMs} ms`, { cause: error });
@@ -121,13 +127,4 @@ export async function captureTrailer(options: TrailerOptions): Promise<string[]>
     slot?.release();
     rmSync(tmp, { recursive: true, force: true });
   }
-}
-
-function writeConcat(dir: string, name: string, extension: string, scenes: TrailerScript): string {
-  const list = join(dir, `${name}.txt`);
-  writeFileSync(
-    list,
-    scenes.map((scene, i) => `file '${i}.${extension}'\nduration ${scene.seconds.toFixed(6)}\n`).join(''),
-  );
-  return list;
 }

@@ -5,7 +5,21 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
 
-const STYLES = ['glow', 'silk', 'dawn', 'aurora', 'halo', 'beams', 'horizon', 'bokeh'];
+const STYLES = [
+  'glow',
+  'silk',
+  'dawn',
+  'aurora',
+  'halo',
+  'beams',
+  'horizon',
+  'bokeh',
+  'nebula',
+  'dunes',
+  'mesh',
+  'eclipse',
+];
+const MAX_STEP = 4.5;
 const CARD = { width: 200, height: 34, bar: 24 };
 type Bar = {
   name: string;
@@ -89,7 +103,16 @@ async function hueGaps(page: Page, bars: Bar[], style: string) {
           const gaps = hues(x, y + 1, CARD.width - 1, CARD.height - 2)
             .map((hue) => Math.min(...swatch.map((edge) => apart(hue, edge))))
             .sort((one, other) => one - other);
+          /* The largest step from one pixel to the next, as a share of full brightness. */
+          const { data } = context.getImageData(x, y + 1, CARD.width - 1, CARD.height - 2);
+          let step = 0;
+          for (let at = 0; at < data.length; at += 1) {
+            const across = (at / 4) % (CARD.width - 1) >= 1 ? at - 4 : at;
+            const up = at - 4 * (CARD.width - 1);
+            step = Math.max(step, Math.abs(data[at]! - data[across]!), up < 0 ? 0 : Math.abs(data[at]! - data[up]!));
+          }
           return {
+            step: Math.round((step / 255) * 1000) / 10,
             gradient: `${bar.name} ${style} #${row % 12}${row < 12 ? '' : ' turned'}`,
             pixels: gaps.length,
             bar: own.length,
@@ -114,7 +137,7 @@ for (const theme of ['dark', 'light', 'prism']) {
     await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
     await page.route('**/api/v1/energy/resources', (route) => route.fulfill({ json: gamesResources }));
 
-    async function expectApart(bars: Bar[]) {
+    async function expectApart(bars: Bar[], smooth = true) {
       const measured = [];
       for (const style of STYLES) measured.push(...(await hueGaps(page, bars, style)));
       expect(measured).toHaveLength(bars.length * 24 * STYLES.length);
@@ -125,6 +148,9 @@ for (const theme of ['dark', 'light', 'prism']) {
         description: `${Math.min(...measured.map(({ gap }) => gap))}°`,
       });
       expect(measured.filter(({ gap }) => gap < 30)).toEqual([]);
+      /* The creator on #3744: "too sharp, should be smooth transitions between colors, darks, and lights". */
+      testInfo.annotations.push({ type: 'largest step', description: `${Math.max(...measured.map((m) => m.step))}%` });
+      if (smooth) expect(measured.filter(({ step }) => step > MAX_STEP)).toEqual([]);
     }
 
     await page.goto('/all/activity');
@@ -134,14 +160,18 @@ for (const theme of ['dark', 'light', 'prism']) {
 
     await page.goto('/settings/energy?from=games');
     await expect(page.getByText('Blobs VS Blocks').first()).toBeVisible();
-    await expectApart([
-      {
-        ...progress('minerals'),
-        name: 'game share',
-        card: 'row wk pic',
-        still: 'wk-img wk-ph',
-        before: '<div class="rs-share" style="opacity:0"></div>',
-      },
-    ]);
+    await expectApart(
+      [
+        {
+          ...progress('minerals'),
+          name: 'game share',
+          card: 'row wk pic',
+          still: 'wk-img wk-ph',
+          before: '<div class="rs-share" style="opacity:0"></div>',
+        },
+        /* A row there has an edge over its light. */
+      ],
+      false,
+    );
   });
 }

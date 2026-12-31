@@ -11,8 +11,16 @@ const lifecycle = [
   'else Module["dynCall_vi"](loop.func,loop.arg)}}',
   'Module["ogmPause"]=function(){ogmControl("pause")};',
   'Module["ogmResetFrameTime"]=function(){ogmControl("resume")};',
+  // Before the game's first frame the file waits for it. A control left behind then could hide a pause.
+  'Module["ogmSetVolumes"]=function(music,effects){FS.writeFile("/ogm-volumes",music+" "+effects);',
+  'if(Browser.mainLoop.func!=null)ogmControl("volumes")};',
   'var ogmQuit=false;Module["ogmPrepareDispose"]=function(){if(!ogmQuit){ogmQuit=true;ogmControl("quit")}};',
   'Module["ogmDispose"]=function(){Module["ogmPrepareDispose"]();Browser.mainLoop.pause();JSEvents.removeAllEventListeners()};',
+  // A message the game has not read yet keeps its line. A control still waiting, such as a pause, is left alone.
+  'Module["ogmSend"]=function(name,text){var path="/ogm-"+name;',
+  'if(FS.analyzePath(path).exists)text=FS.readFile(path,{encoding:"utf8"})+"\\n"+text;',
+  'FS.writeFile(path,text);',
+  'if(Browser.mainLoop.func!=null&&!FS.analyzePath("/ogm-control").exists)ogmControl("bridge")};',
 ].join('');
 
 // Cache only GL_FRAMEBUFFER_COMPLETE (36053) per known attachment format combination; ask GLctx whenever anything is unknown.

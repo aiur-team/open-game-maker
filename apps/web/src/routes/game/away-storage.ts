@@ -2,18 +2,28 @@ import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
 export type AwayScope = { userId: string; branch: string };
 /** `at`: when the player left (ms); a coming-back rule judges the save's age by it (core 3985). */
-export type AwaySnapshot = { buildId: string; userId?: string; branch?: string; save?: SaveData<unknown>; at?: number };
+export type AwaySnapshot = {
+  buildId: string;
+  userId?: string;
+  branch?: string;
+  save?: SaveData<unknown>;
+  at?: number;
+  /** False when the player left from the game's title or menus: the next start is an ordinary one, without the pause menu. */
+  inPlay?: boolean;
+};
 
 export function scopedAway(
   buildId: string,
   save: SaveData<unknown> | undefined,
   userId?: string,
   branch?: string,
+  inPlay?: boolean,
 ): AwaySnapshot {
   return {
     buildId,
     ...(userId === undefined || branch === undefined ? {} : { userId, branch }),
     ...(save ? { save } : {}),
+    ...(inPlay === false ? { inPlay } : {}),
   };
 }
 
@@ -33,11 +43,14 @@ export function readAway(
     if (typeof value !== 'object' || value === null) return undefined;
     const snapshot = value as Partial<AwaySnapshot>;
     // A save from another build may not restore; the player then starts this build paused instead.
-    const at = typeof snapshot.at === 'number' ? { at: snapshot.at } : {};
-    if (snapshot.buildId !== buildId) return { buildId, ...at };
+    const left = {
+      ...(typeof snapshot.at === 'number' ? { at: snapshot.at } : {}),
+      ...(snapshot.inPlay === false ? { inPlay: false } : {}),
+    };
+    if (snapshot.buildId !== buildId) return { buildId, ...left };
     if (scope && (!scope.userId || snapshot.userId !== scope.userId || snapshot.branch !== scope.branch))
-      return { buildId, ...at };
-    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}), ...at };
+      return { buildId, ...left };
+    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}), ...left };
   } catch {
     return undefined;
   }

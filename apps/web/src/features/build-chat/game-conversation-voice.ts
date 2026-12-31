@@ -5,7 +5,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { cancelSpeech, enqueueSpeech } from '../voice-preferences/speech-queue';
 import { chatWorkQueryKey, settledConversationReply } from './chat-work';
 import { chatLimitLine } from './composer-errors';
-import { firstSendRefused, type GameConversationTurn } from './useGameConversation';
+import { firstSendRefused } from './game-conversation-refusals';
+import type { GameConversationTurn } from './useGameConversation';
 
 export type GameVoiceCallbacks = {
   onReply(id: string, text: string): void;
@@ -26,6 +27,8 @@ export type OpenGameVoice = (sessionId: string, callbacks: GameVoiceCallbacks) =
 type GameVoiceThread = {
   send(message: string, requestId: string): Promise<void>;
   observe(listener: (turns: readonly GameConversationTurn[], accessDenied: boolean) => void): () => void;
+  /** What became of the settings a reply changes. */
+  spoken?(turn: GameConversationTurn): string | undefined;
 };
 
 /** The microphone supplies text; the private conversation remains the authoritative agent and work history. */
@@ -49,7 +52,8 @@ export function startGameConversationVoice(
     for (const entry of requests.values()) {
       if (entry.replied) continue;
       const turn = turns.find((candidate) => candidate.requestId === entry.requestId);
-      if (!turn) continue;
+      // One utterance says the reply and what it did, so the line waits for the change.
+      if (!turn || turn.changing) continue;
       const job = turn.jobId ? queries.getQueryData<MemberJob | null>(chatWorkQueryKey(turn.jobId)) : undefined;
       const reply = turn.limit ?? settledConversationReply(turn, job);
       if (!reply) continue;
@@ -57,7 +61,7 @@ export function startGameConversationVoice(
       callbacks.onReply(entry.requestId, reply);
       if (document.hidden) continue;
       callbacks.onSpeaking();
-      enqueueSpeech(owner, reply, {
+      enqueueSpeech(owner, [reply, thread.spoken?.(turn)].filter(Boolean).join(' '), {
         onEnd: callbacks.onEnd,
         onError: (code) => callbacks.onError(`game_speech_playback_${code}`, 'Game reply playback failed.'),
       });

@@ -20,6 +20,8 @@ export function listenLoveRequests(
   textInput?: LoveTextInput,
   receiveTextInput?: (request: ExternalTextInputRequest) => void,
   showControls?: (name: string) => void,
+  online?: (request: string) => void,
+  setInPlay?: (inPlay: boolean) => void,
 ): () => void {
   const receive = (event: Event) => {
     const detail: unknown = (event as CustomEvent<unknown>).detail;
@@ -30,6 +32,8 @@ export function listenLoveRequests(
       return;
     }
     if (detail.startsWith('ogm-controls:')) return showControls?.(detail.slice('ogm-controls:'.length));
+    if (detail === 'ogm-in-play:true' || detail === 'ogm-in-play:false') return setInPlay?.(detail.endsWith('true'));
+    if (detail.startsWith('ogm-online:')) return online?.(detail.slice('ogm-online:'.length));
     if (!detail.startsWith('ogm-text:')) return;
     const parts = detail.slice('ogm-text:'.length).split(',');
     if (parts.length !== 5 || (parts[0] !== '0' && parts[0] !== '1')) return;

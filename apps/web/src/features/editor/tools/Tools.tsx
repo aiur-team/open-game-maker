@@ -1,7 +1,9 @@
 import { GlassBoardButton } from '../../../components/glass';
 import { useCanvasView } from '../canvas-view';
 import { emptyHand } from '../place/placing';
+import { usePlaceTarget } from '../place/target';
 import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
+import { setAdding, useAdding } from './adding';
 import { usePlacedThings } from './placed-things';
 
 /** The four tools. In a category without a canvas there is only something for Hand to do. */
@@ -9,7 +11,11 @@ export function Tools() {
   const { category, editor, openProperties, setTool, tool } = useEditorShell();
   const { selection, thing } = usePlacedThings();
   const overTrash = useCanvasView((view) => view.overTrash);
+  const adding = useAdding();
+  const hasCard = usePlaceTarget()?.card !== undefined;
   const choose = (id: string) => {
+    /* A second press on Select, which first puts a card down. */
+    setAdding(id === 'select' && tool === 'select' && !hasCard && !adding);
     emptyHand();
     editor.arena?.disarm();
     setTool(id);
@@ -21,12 +27,12 @@ export function Tools() {
       key={id}
       className="pick"
       data-editor-tool={id}
-      aria-label={label}
+      aria-label={id === 'select' && adding ? 'Select several' : label}
       aria-pressed={id === tool || (id === 'trash' && overTrash)}
       disabled={id !== 'hand' && !category?.canvas}
       onClick={() => choose(id)}
     >
-      <EditorIcon name={id} />
+      <EditorIcon name={id === 'select' && adding ? 'several' : id} />
     </GlassBoardButton>
   ));
 }

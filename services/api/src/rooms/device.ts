@@ -1,8 +1,10 @@
 import type { Principal } from '@ogm/contracts';
+import { AGENT_CREDENTIAL_INVALID } from '@ogm/contracts/agents';
 import { schema } from '@ogm/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 
+import { liveAgent } from '../agents/store.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
@@ -39,8 +41,9 @@ export function requireDeviceMatch(principal: RoomPrincipal, initialPhase: strin
   if (principal.deviceId && initialPhase !== 'playing') throw new HttpError(403, 'forbidden');
 }
 
-/** Rechecked just before signing: the device may have been removed while the request was waiting. */
+/** Rechecked just before signing: the device or agent may have been removed while the request was waiting. */
 export function requireDevicePaired(deps: AppDeps, principal: RoomPrincipal): void {
+  if (principal.agent && !liveAgent(deps.db, principal.agent.id)) throw new HttpError(401, AGENT_CREDENTIAL_INVALID);
   if (!principal.deviceId) return;
   const device = findDevice(deps.db, principal.deviceId);
   if (!device || device.userId !== principal.userId || device.revokedAt !== null) {
@@ -63,7 +66,10 @@ async function evictDevice(deps: AppDeps, deviceId: string, fetchImpl: typeof fe
   }
 }
 
-/** A device can only be in an open room its account hosts or joined, so without one rooms need not be reachable. */
+/**
+ * Ends the connections of a removed device, or of an ended agent by its id (#4691). Either can only be in an open room
+ * its account hosts or joined, so without one rooms need not be reachable.
+ */
 export async function invalidateDeviceRoomAccess(
   deps: AppDeps,
   userId: string,

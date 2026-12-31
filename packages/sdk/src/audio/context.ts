@@ -1,4 +1,6 @@
-export type BusName = 'music' | 'sfx' | 'amb' | 'voice';
+import { BUS_GAINS, type BusName } from './bus-gains.js';
+
+export { BUS_GAINS, type BusName };
 export type AudioBuses = Record<BusName, GainNode>;
 
 export interface MusicBusControls {
@@ -6,13 +8,6 @@ export interface MusicBusControls {
   duck(amount: number, timeConstant?: number): void;
   unduck(timeConstant?: number): void;
 }
-
-export const BUS_GAINS = {
-  music: 0.45,
-  sfx: 0.8,
-  amb: 0.6,
-  voice: 1,
-} as const satisfies Record<BusName, number>;
 
 type AudioWindow = Window & {
   AudioContext?: typeof AudioContext;

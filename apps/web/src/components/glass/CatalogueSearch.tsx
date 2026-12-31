@@ -7,16 +7,21 @@ export function CatalogueSearch({
   value,
   onChange,
   searchLabel = 'Search the catalogue',
+  placeholder = 'Search',
   dictateLabel = 'Dictate',
+  dictates = true,
   clearLabel,
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
-  icon = <CatalogueIcon name="search" size={20} />,
+  icon = <CatalogueIcon name="search" size={20} asDrawn />,
 }: {
   value: string;
   onChange(value: string): void;
   searchLabel?: string;
+  placeholder?: string;
   dictateLabel?: string;
+  /** Without words there is a microphone, unless the design has none. */
+  dictates?: boolean;
   clearLabel?: string;
   className?: string;
   buttonClassName?: string;
@@ -28,11 +33,25 @@ export function CatalogueSearch({
   const pending = useRef(false);
   onChangeRef.current = onChange;
   const [dictation] = useState(() => (BrowserDictation.isSupported() ? new BrowserDictation() : undefined));
+  const [listening, setListening] = useState(false);
+  const startListening = () => {
+    if (pending.current) return;
+    pending.current = true;
+    acceptFinal.current = true;
+    setListening(true);
+    dictation?.pressStart();
+  };
+  const stopListening = () => {
+    setListening(false);
+    dictation?.pressEnd();
+  };
   useEffect(() => {
     if (!dictation) return;
+    const offError = dictation.on('error', () => setListening(false));
     const off = dictation.on('transcript', (transcript: DictationTranscript) => {
       if (transcript.kind !== 'final') return;
       pending.current = false;
+      setListening(false);
       const text = transcript.text.trim();
       if (acceptFinal.current && text) onChangeRef.current(text.slice(0, 200));
       acceptFinal.current = false;
@@ -40,11 +59,12 @@ export function CatalogueSearch({
     return () => {
       dictation.pressEnd();
       off();
+      offError();
     };
   }, [dictation]);
   const changeValue = (next: string) => {
     acceptFinal.current = false;
-    dictation?.pressEnd();
+    stopListening();
     onChange(next);
   };
   return (
@@ -53,7 +73,7 @@ export function CatalogueSearch({
       <input
         ref={input}
         aria-label={searchLabel}
-        placeholder="Search"
+        placeholder={placeholder}
         value={value}
         maxLength={200}
         onChange={(event) => changeValue(event.target.value)}
@@ -71,41 +91,36 @@ export function CatalogueSearch({
         >
           <CatalogueIcon name="close" size={18} />
         </button>
-      ) : (
+      ) : !dictates ? null : (
         <button
           key="dictate"
           type="button"
           className={buttonClassName}
           aria-label={dictateLabel}
+          data-listening={listening || undefined}
           disabled={!dictation}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (pending.current) return;
-            pending.current = true;
-            acceptFinal.current = true;
-            dictation?.pressStart();
+            startListening();
           }}
           onKeyDown={(event) => {
             if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
               event.preventDefault();
-              if (pending.current) return;
-              pending.current = true;
-              acceptFinal.current = true;
-              dictation?.pressStart();
+              startListening();
             }
           }}
           onKeyUp={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              dictation?.pressEnd();
+              stopListening();
             }
           }}
-          onPointerUp={() => dictation?.pressEnd()}
+          onPointerUp={stopListening}
           onPointerCancel={() => {
             acceptFinal.current = false;
-            dictation?.pressEnd();
+            stopListening();
           }}
-          onBlur={() => dictation?.pressEnd()}
+          onBlur={stopListening}
         >
           <svg
             viewBox="0 0 24 24"

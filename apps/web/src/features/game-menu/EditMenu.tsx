@@ -1,27 +1,24 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
-import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
+import { GameTool, GameToolTiles, type ToolGame } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { MenuActions } from './family/MenuActions';
+import { AccountMenuRows, MENU_LOOKS, MenuRow } from './family/MenuRow';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
+import { menuTools, useMenuView } from './family/useMenuView';
 import type { ReviewCard } from './model';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
 import './game-menu.css';
-
-/** Links take the library's look: a full-width button, or a list row. */
-const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item';
 
 export type EditMenuAction = {
   id: string;
@@ -60,6 +57,7 @@ type EditMenuProps = {
   /** The game's list entry, for the tool tiles. */
   game?: ToolGame;
   sound?: { volume: number; muted: boolean; onVolume(volume: number): void; onMute(muted: boolean): void };
+  /** The game's own rows: Join, Invite, who is in the room. */
   utility?: ReactElement;
   sheet?: ReactElement | null;
   admin: boolean;
@@ -109,23 +107,21 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState<'more' | ToolName>();
+  const { view, setView, setHead, leaveView, panel } = useMenuView(title);
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
   const reviewCount = cards.length + decisions.length + sessions.length;
   const ask = actions.find((action) => action.id === 'ask-change');
   const play = actions.find((action) => action.id === 'play');
   const games = actions.find((action) => action.id === 'games');
+  const share = actions.find((action) => action.id === 'snapshot');
   const switches = actions.filter((action) => action.checked !== undefined);
   const extraActions = actions.filter(
-    (action) => action.checked === undefined && !['play', 'games', 'ask-change'].includes(action.id),
+    (action) => action.checked === undefined && !['play', 'games', 'ask-change', 'snapshot'].includes(action.id),
   );
   const gameId = gamePath ? decodeURIComponent(gamePath.slice(3)) : undefined;
   const toolGame = gameId && canCreate ? (game ?? { id: gameId, ownerId: '' }) : undefined;
-  const tools: ToolName[] = ['activity', 'versions', 'forks'];
-  if (toolGame?.canManageAccess) tools.push('access');
-  if (toolGame?.canEdit !== false) tools.push('assets');
-  if (switches.length) tools.push('settings');
+  const tools = menuTools(toolGame, switches.length > 0);
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
@@ -136,14 +132,14 @@ export function EditMenu({
     setView(undefined);
     setSoundOpen(false);
     setReview(undefined);
-  }, [open, view]);
+  }, [open, view, setView]);
   const escape = (event: KeyboardEvent<HTMLDivElement>) => {
     // A dialog portalled out of the menu handles its own keys.
     if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape' && view && !sheet) {
       // Back one level; otherwise the studio menu's own Escape closes it.
       event.preventDefault();
-      setView(undefined);
+      leaveView();
     }
   };
   return (
@@ -160,8 +156,8 @@ export function EditMenu({
     >
       <MenuPanel
         label="Menu"
-        title={view ? (view === 'more' ? 'More' : toolLabel(view)) : title}
-        onBack={view && !sheet ? () => setView(undefined) : undefined}
+        {...panel}
+        onBack={view && !sheet ? leaveView : undefined}
         bare={Boolean(sheet)}
         wide
         modal={false}
@@ -245,6 +241,7 @@ export function EditMenu({
             game={toolGame}
             onNavigate={onClose}
             onBack={() => setView(undefined)}
+            onHead={setHead}
             settings={
               <div className="mf-rows">
                 {switches.map((action) => (
@@ -268,56 +265,45 @@ export function EditMenu({
           </GlassButton>
         ) : null}
         <div className="mf-more" hidden={view !== 'more' || Boolean(sheet)}>
-          <div className="mf-rows">
-            {onActivity && !toolGame ? (
-              <GlassMenuItem onClick={onActivity}>
-                <Icon name="activity" />
-                Activity
-              </GlassMenuItem>
-            ) : null}
-            {extraActions.map((action) => (
-              <GlassMenuItem
-                key={action.id}
-                disabled={action.disabled}
+          {onActivity && !toolGame ? <MenuRow {...MENU_LOOKS.activity} label="Activity" onClick={onActivity} /> : null}
+          <div className="mf-shared">
+            {share ? (
+              <MenuRow
+                {...MENU_LOOKS.snapshot}
+                label="Share"
+                aria-label={share.label}
+                disabled={share.disabled}
                 onClick={() => {
                   onClose();
-                  action.onSelect();
+                  share.onSelect();
                 }}
-              >
-                <Icon name={action.icon} />
-                {action.label}
-              </GlassMenuItem>
-            ))}
-            {onAsk ? (
-              <GlassMenuItem
-                onClick={() => {
-                  onClose();
-                  onAsk();
-                }}
-              >
-                <Icon name="speak" />
-                Ask
-              </GlassMenuItem>
+              />
             ) : null}
-            <Link className={ROW_LINK} to="/settings" onClick={onClose}>
-              <Icon name="settings" />
-              Settings
-            </Link>
-            {admin ? (
-              <Link className={ROW_LINK} to="/admin" onClick={onClose}>
-                <Icon name="admin" />
-                Admin
-              </Link>
-            ) : null}
-            {signedIn && open ? <EnergySection onClose={onClose} /> : null}
-            {signedIn ? (
-              <GlassMenuItem disabled={signingOut} onClick={onSignOut}>
-                <Icon name="signOut" />
-                Sign out
-              </GlassMenuItem>
-            ) : null}
+            {utility}
           </div>
-          {utility}
+          {extraActions.map((action) => (
+            <MenuRow
+              key={action.id}
+              {...MENU_LOOKS.edit}
+              label={action.label}
+              disabled={action.disabled}
+              onClick={() => {
+                onClose();
+                action.onSelect();
+              }}
+            />
+          ))}
+          {onAsk ? (
+            <MenuRow
+              {...MENU_LOOKS.ask}
+              label="Ask"
+              onClick={() => {
+                onClose();
+                onAsk();
+              }}
+            />
+          ) : null}
+          <AccountMenuRows {...{ admin, signedIn, signingOut, onClose, onSignOut }} />
         </div>
       </MenuPanel>
       {review ? (
@@ -338,26 +324,5 @@ export function EditMenu({
         />
       ) : null}
     </MenuShade>
-  );
-}
-// Resource readings use the same data as the resource screen.
-function EnergySection({ onClose }: { onClose(): void }) {
-  const energy = useEnergy();
-  const sources = energy.data?.sources ?? [];
-  const remaining = (match: (id: string) => boolean) => {
-    const values = sources
-      .filter((source) => match(source.id) && !source.stale && source.usedPercent !== null)
-      .map((source) => source.usedPercent as number);
-    return values.length ? `${Math.round(Math.max(0, Math.min(100, 100 - Math.max(...values))))}%` : '–';
-  };
-  const minerals = remaining((id) => /^(claude|codex):/.test(id));
-  const gas = remaining((id) => id === 'fal');
-  return (
-    <Link to="/settings/energy" className={ROW_LINK} aria-label={`Minerals ${minerals}, Gas ${gas}`} onClick={onClose}>
-      <img src="/resources/minerals.svg" alt="" width="20" height="20" />
-      <span>{minerals}</span>
-      <img src="/resources/gas.svg" alt="" width="20" height="20" />
-      <span>{gas}</span>
-    </Link>
   );
 }

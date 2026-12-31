@@ -1,0 +1,99 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "gear",
+      "shows": "The arena's gear, its last rows",
+      "at": "?state=gear&end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "name",
+      "shows": "Save layout pressed: the panel scrolls up to the name field",
+      "at": "?state=name",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "one",
+      "shows": "Load layout pressed, one saved",
+      "at": "?state=one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "ten",
+      "shows": "Ten saved",
+      "at": "?state=ten",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "deleted",
+      "shows": "One deleted: its button brings it back",
+      "at": "?state=deleted",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "none",
+      "shows": "No fight saved and nothing placed: Load, Save and Clear all are off",
+      "at": "?state=none&end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "A long German name",
+      "at": "?state=name&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: saved fights",
+  "ticket": 4430,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+  },
+  "date": "2026-12-27",
+  "version": "24dcc081b1a9"
+}

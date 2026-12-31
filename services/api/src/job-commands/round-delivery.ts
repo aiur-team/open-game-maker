@@ -6,11 +6,18 @@ import { eq } from 'drizzle-orm';
 import { parseCommand } from '../build-chat/store.js';
 import { assignCommandAnswer, releaseCommandAttempt } from '../commands/round-answer.js';
 import { deliverVerifiedReview, queueReviewDelivery, type ReviewDelivery } from '../commands/review-delivery.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { getRound } from '../review-rounds/store.js';
 import { readTaskSource } from '../review-rounds/task-provenance.js';
 import { ticketOpenForDelivery } from '../review-rounds/task-retirement.js';
-import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
+import {
+  likedNothing,
+  nothingPickedText,
+  reviewDecisionFields,
+  reviewMessage,
+  reviewProblem,
+} from '../reviews/review-answer.js';
 import type { AnswerInput, AnswerOutcome } from './answer.js';
 
 // Preserve the job answer's chat and ledger path while assigning the shared round before aiur is called.
@@ -27,7 +34,7 @@ export async function withJobRoundDelivery(
     command.status !== 'open' ||
     !command.version ||
     !command.decision_id ||
-    !command.options.some((option) => option.id === input.optionId) ||
+    (!likedNothing(review) && !command.options.some((option) => option.id === input.optionId)) ||
     (review && reviewProblem(command.options, review))
   )
     return run(input);
@@ -38,7 +45,7 @@ export async function withJobRoundDelivery(
     !game?.githubOwner ||
     !game.githubRepo ||
     !storedJob ||
-    game.ownerId !== roundPrincipalId ||
+    !userHasOwnerRights(deps.db, game, roundPrincipalId) ||
     !daemon ||
     daemon.slug !== job.aiur.daemonSlug ||
     storedJob.aiurIssueNumber?.toString() !== job.aiur.ticket ||
@@ -73,7 +80,7 @@ export async function withJobRoundDelivery(
         tx,
         round,
         decision,
-        game.ownerId,
+        game,
         roundPrincipalId,
         fields ? undefined : input.optionId,
         fields?.response,
@@ -88,8 +95,8 @@ export async function withJobRoundDelivery(
       decisionId: command.decision_id,
       version: command.version!,
       principal: roundPrincipalId,
-      ...(fields ? { response: fields.response } : { option: input.optionId }),
-      text: `Creator review:\n${review ? reviewMessage(command.options, review) : `Selected ${command.options.find((option) => option.id === input.optionId)?.label ?? input.optionId}`}`,
+      ...(fields ? { response: fields.response } : { option: input.optionId! }),
+      text: `Creator review:\n${likedNothing(review) ? nothingPickedText(command.options, review) : review ? reviewMessage(command.options, review) : `Selected ${command.options.find((option) => option.id === input.optionId)?.label ?? input.optionId}`}`,
       forceMessage: true,
       ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
     };

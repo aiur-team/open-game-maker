@@ -5,7 +5,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
-import { gameManifestSchema } from '@ogm/contracts/game';
+import { editorProblems, gameManifestSchema } from '@ogm/contracts/game';
 import { z } from 'zod';
 import type { Role } from './bridge.js';
 
@@ -79,12 +79,40 @@ export const editorMessages = new Set<HostToGame['t']>([
   'editor.action',
   'editor.scene.load',
   'editor.arena',
+  'editor.test',
+  'editor.time',
+  'editor.mark',
+  'editor.start',
+  'editor.lines',
   'mode:edit',
   'mode:play',
   'scene.apply',
 ]);
 
-export function parseInbound(raw: unknown): InboundEnvelope | null {
+const readyManifestEnvelope = z.looseObject({
+  payload: z.looseObject({ manifest: z.looseObject({}) }),
+});
+
+/**
+ * The schema drops an editor declaration it can't read, so the game still plays. What was wrong with it goes along in
+ * the manifest as `editorProblem`, for the people who can edit the game.
+ */
+function withEditorProblem(message: InboundEnvelope | null, raw: unknown): InboundEnvelope | null {
+  if (message?.t !== 'ready') return message;
+  const { manifest } = (message as Extract<GameToHost, { t: 'ready' }>).payload;
+  const sent = readyManifestEnvelope.safeParse(raw).data?.payload.manifest;
+  const isDropped = (['editorCategories', 'editor'] as const).some(
+    (part) => sent?.[part] !== undefined && manifest[part] === undefined,
+  );
+  const problem = isDropped ? editorProblems(sent, sent?.controls)[0] : undefined;
+  if (problem) manifest.editorProblem = `${problem.path}: ${problem.message}`;
+  else delete manifest.editorProblem;
+  return message;
+}
+
+export const parseInbound = (raw: unknown) => withEditorProblem(readInbound(raw), raw);
+
+function readInbound(raw: unknown): InboundEnvelope | null {
   const message = gameToHostSchema.safeParse(raw);
   if (message.success && (message.data.t !== 'ready' || message.data.payload.manifest.portable)) {
     return message.data;

@@ -78,9 +78,11 @@ function LookChoice({
             <img {...apiMediaProps(image)} alt="" onError={() => setFailure({ image, revision: catalogRevision })} />
           )}
           {suggestedBy && family.suggested && <SuggestedBadge genre={suggestedBy} />}
-          <span className="ngames" aria-label={packCountLabel}>
-            {family.packCount}
-          </span>
+          {family.packCount > 0 && (
+            <span className="ngames" aria-label={packCountLabel}>
+              {family.packCount}
+            </span>
+          )}
         </>
       }
       selected={selected}

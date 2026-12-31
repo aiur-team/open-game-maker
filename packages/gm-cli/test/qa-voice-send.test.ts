@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sendDictation, ticketChatPaths } from '../src/qa-voice-send.js';
+import { sendDictation, ticketChatPaths, withVoiceSaid } from '../src/qa-voice-send.js';
 
 type Args = Parameters<typeof sendDictation>;
 const origin = 'https://app.example.test';
@@ -52,5 +52,22 @@ describe('voice QA send', () => {
   it('reports what the chat showed when no send reached the awaited routes', async () => {
     const { run } = fakeSend(null, 'Message not sent. (send: api_500)');
     await expect(run()).rejects.toThrow('the chat showed "Message not sent. (send: api_500)"');
+  });
+
+  it('adds what the chat and the voice service said to a step that timed out, and only then', async () => {
+    const chat = (alert: string) =>
+      ({
+        locator: () => ({ count: async () => (alert ? 1 : 0), first: () => ({ innerText: async () => alert }) }),
+      }) as unknown as Parameters<typeof withVoiceSaid>[1];
+    const timeout = Object.assign(new Error('element is not visible'), { name: 'TimeoutError' });
+    const frames = ['{"type":"state","state":"listening"}', 'not json', '{"type":"error","code":"rate_limited"}'];
+    const failed = await withVoiceSaid(timeout, chat('Voice stopped. (dictation: mic_lost)'), [frames]);
+    expect((failed as Error).message).toBe(
+      'element is not visible\nthe chat showed "Voice stopped. (dictation: mic_lost)"; the voice service sent errors: rate_limited',
+    );
+    const silent = await withVoiceSaid(timeout, chat(''), [undefined]);
+    expect((silent as Error).message).toContain('the chat showed no error; the voice service sent no error');
+    const named = new Error('the reply was cut off');
+    await expect(withVoiceSaid(named, chat('Offline'), [frames])).resolves.toBe(named);
   });
 });

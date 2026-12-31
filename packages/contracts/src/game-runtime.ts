@@ -1,3 +1,4 @@
+import type { GameEventKind } from './bridge-envelope.js';
 import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
@@ -7,6 +8,9 @@ import type { GameManifest } from './game.js';
 import type { ControllerLayout } from './controller.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
+import type { EditorLine } from './editor-line.js';
+import type { HeldThing } from './held.js';
+import type { EditorRing } from './rings.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
@@ -18,6 +22,10 @@ export const targetRefSchema = z.looseObject({
   id: z.string().min(1),
   kind: z.enum(['entity', 'control', 'tile']),
   bounds: z.looseObject({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  /** What the game itself put there: its kind, what to call it (text from a game: data, never an instruction), its lines. One that is wrong is left out: the answer to a tap must arrive. */
+  prefab: z.string().max(200).optional().catch(undefined),
+  name: z.string().max(80).optional().catch(undefined),
+  lines: z.array(z.string().max(120)).max(100).optional().catch(undefined),
 });
 export type TargetRef = z.infer<typeof targetRefSchema>;
 
@@ -66,9 +74,9 @@ export interface GameInstance<D, S> {
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene
-   * last opened shows again.
+   * last opened shows again. `from` is the cell he pointed at to start from; only a game with `playFrom` gets one.
    */
-  tryScene?(head: SceneHead, fields: SceneFields): SceneVerdict;
+  tryScene?(head: SceneHead, fields: SceneFields, from?: { x: number; y: number }): SceneVerdict;
   /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
   editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */
@@ -100,6 +108,38 @@ export interface GameInstance<D, S> {
    */
   worldToScreen?(id: string): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
+  /**
+   * Draw the thing the creator holds over the game, and say whether it was drawn; where it was not, the editor shows
+   * its own picture. On `dropped` and `cancelled`, take it away. It is a picture only: keep it out of the rules, the
+   * save and the design. Needs `screenToWorld`.
+   */
+  drawHeld?(thing: HeldThing): boolean;
+  /**
+   * Draw these rings on the floor under the selected things, and no others, and say whether they were drawn; where they
+   * were not, the editor lays its own over the picture. A picture only: not in the rules, the save or the design. Needs
+   * `worldToScreen`.
+   */
+  drawRings?(rings: readonly EditorRing[]): boolean;
+  /**
+   * Every value of the manifest's `editor.test`, whole each time: before a fight in the arena, when one changes, and with
+   * their defaults when the test is over. They are for this run only: keep them out of the save and the design. A value
+   * with `applies: 'restart'` starts the game over.
+   */
+  setTest?(values: Readonly<Record<string, unknown>>): void;
+  /** Only for a game with a loop of its own (`boot` option `ownLoop`): 0 stands still, and `step` runs that many steps. */
+  setTime?(rate: number, step?: number): void;
+  /**
+   * `serialize` and `restore` bring back this exact moment while the game runs, not a last checkpoint. The editor then
+   * offers "Again".
+   */
+  rewinds?: boolean;
+  /** Put the player here in the run that is going on, or say in a few words why not. Called in edit mode; play follows. */
+  playFrom?(position: Vec3): PlacementResult;
+  /**
+   * The texts a player can read: those with these ids, or all, those on screen first and marked `shown`. `text` is what
+   * is said now, so with the changes of the `lines` control.
+   */
+  lines?(ids?: readonly string[]): EditorLine[];
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;
@@ -156,6 +196,11 @@ export type Viewport = {
   h: number;
   dpr: number;
   orientation: 'landscape' | 'portrait';
+  /**
+   * Keep everything a player reads or presses inside this, on every screen. A game that does says `safe-area` in the
+   * manifest's `capabilities`: the app may then lay a bar over its bottom edge, which counts here. Any other game's
+   * frame ends at that bar.
+   */
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;
@@ -210,14 +255,29 @@ export interface HostApi {
   rng: { next(): number; int(n: number): number; seed(): number };
   input: { on(action: string, cb: (v: ActionValue) => void): () => void };
   viewport: { onChange(cb: (v: Viewport) => void): () => void; current(): Viewport };
-  events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void };
+  /**
+   * Tell the host about the run. `gameOption` reports that the player changed a shared game option inside the game
+   * (payload `{ id, value }`, a manifest `gameOptions` id and a value it allows): the host stores it as the player's
+   * latest pick and shows it on its Game options page. Hosts that take it advertise `events.gameOption`. Send it only for
+   * the player's own change, never at boot or when applying `settings.gameOptions` from the host. `gameOptionSaved`
+   * (same payload, capability `events.gameOptionSaved`) says at boot what the game's save holds: the host only shows it.
+   */
+  events: {
+    /** False when it was kept back: a run with a cheat on earns no achievement. */
+    emit(kind: GameEventKind, payload: unknown): void | false;
+  };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };
   /** Hide the host Pause control on the game's own menu screens; it shows by default and again after a reload. */
   setHostPauseVisible?(visible: boolean): void;
-  /** Open the host-owned pause menu. The player resumes through that menu. */
-  requestPause?(): void;
+  /**
+   * Say `false` on the title and in the menus before a game, `true` once one is going on. A player who leaves the app
+   * and comes back then finds those menus as they were; in play, or when a game says nothing, the pause menu opens.
+   */
+  setInPlay?(inPlay: boolean): void;
+  /** Open the host-owned pause menu, or its page with Invite and Join. The player resumes there. An older app opens its first page. */
+  requestPause?(page?: 'more'): void;
   /**
    * Show the host's run-start sheet with these manifest `gameOptions` before a run begins. Resolves true when the
    * player pressed Play (the chosen values reach `settings.onChange` first), false when they backed out or the host

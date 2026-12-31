@@ -3,7 +3,7 @@
   "kinds": [
     {
       "kind": "design-source",
-      "labels": ["role:ui", "role:design"],
+      "labels": ["role:ui"],
       "match": [
         "design source",
         "claude design",
@@ -49,12 +49,12 @@
         "readable text",
         "ui"
       ],
-      "why": "gm-ui-hud owns layout, anchors and safe areas; impeccable critiques the result; gm-design-loop keeps the build at the approved mock's fidelity.",
+      "why": "gm-ui-hud owns layout, anchors and safe areas and names the impeccable check for each step; gm-design-loop keeps the build at the approved mock's fidelity.",
       "evidence": "open-games #1182 shipped a plain UI because nobody added role:ui (Kevin 2026-11-29); impeccable and gm-design-loop were hand-added to the live role:ui mapping (core #1633, 2026-12-05)."
     },
     {
       "kind": "app-ui",
-      "labels": ["build-lane:web", "role:ui"],
+      "labels": ["role:app", "build-lane:web", "role:ui"],
       "match": [
         "app screen",
         "app component",
@@ -81,40 +81,31 @@
       "evidence": "Kevin 2026-12-08: agents always use the design library for UI work (gm-glass on role:ui and build-lane:web in the core mapping)."
     },
     {
-      "kind": "look",
-      "labels": ["role:visual"],
-      "match": [
-        "art style",
-        "colour",
-        "color",
-        "palette",
-        "background",
-        "backdrop",
-        "thumbnail",
-        "logo",
-        "glossy",
-        "outline",
-        "visual"
-      ],
-      "why": "gm-pixel-art and gm-dream-loop hold a look against its target; impeccable judges screens.",
-      "evidence": "impeccable hand-added to the live role:visual mapping (Kevin 2026-11-17)."
-    },
-    {
       "kind": "concept",
       "labels": ["role:concept"],
-      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick"],
+      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick", "thumbnail"],
       "why": "Image mocks go through gm-image-mock's broker with real pack references; gm-design-mock runs the round.",
       "evidence": "Creative-lane mocks must be built from the scene's real pack assets (CLAUDE.md, Kevin 2026-11-21)."
     },
     {
       "kind": "sprite",
       "labels": ["role:sprite"],
-      "match": ["sprite", "sprite sheet", "frames", "pixel art", "walk cycle", "idle animation"]
+      "match": [
+        "sprite",
+        "sprite sheet",
+        "frames",
+        "pixel art",
+        "walk cycle",
+        "idle animation",
+        "stiff",
+        "blurry",
+        "fuzzy"
+      ]
     },
     {
       "kind": "3d",
       "labels": ["role:3d"],
-      "match": ["3d", "3d model", "mesh", "rig", "glb", "camera", "animation clip"]
+      "match": ["3d", "3d model", "mesh", "rig", "glb", "animation clip"]
     },
     {
       "kind": "setting",
@@ -163,12 +154,37 @@
     {
       "kind": "combat",
       "labels": ["role:combat"],
-      "match": ["attack", "enemy", "enemies", "damage", "boss", "shield", "sword", "slash", "hit", "defend", "defence"]
+      "match": [
+        "combat",
+        "attack",
+        "enemy",
+        "enemies",
+        "damage",
+        "boss",
+        "shield",
+        "sword",
+        "slash",
+        "hit",
+        "defend",
+        "defence"
+      ]
     },
     {
       "kind": "gameplay",
       "labels": ["role:gameplay"],
-      "match": ["movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+      "match": [
+        "camera",
+        "movement",
+        "jump",
+        "rules",
+        "stick",
+        "drag",
+        "physics",
+        "combo",
+        "chest",
+        "floaty",
+        "punchier"
+      ]
     },
     {
       "kind": "controls",
@@ -177,6 +193,9 @@
         "controls",
         "controller",
         "gamepad",
+        "button",
+        "d-pad",
+        "slippery",
         "remap",
         "remapping",
         "rebind",
@@ -188,7 +207,24 @@
     {
       "kind": "progression",
       "labels": ["role:progression"],
-      "match": ["unlock", "save", "economy", "wave", "difficulty", "onboarding", "tutorial", "reward", "high score"]
+      "match": [
+        "unlock",
+        "save",
+        "economy",
+        "wave",
+        "difficulty",
+        "onboarding",
+        "tutorial",
+        "reward",
+        "high score",
+        "too hard",
+        "too easy",
+        "after level",
+        "boring",
+        "grindy",
+        "work toward",
+        "feel the same"
+      ]
     },
     {
       "kind": "multiplayer",
@@ -213,7 +249,112 @@
     {
       "kind": "import-game",
       "labels": ["role:import-game"],
-      "match": ["external game", "import a game", "import game", "game import", "gm games import"]
+      "match": [
+        "external game",
+        "import a game",
+        "import game",
+        "import this game",
+        "imported game",
+        "game import",
+        "gm games import"
+      ]
+    },
+    {
+      "kind": "app",
+      "labels": ["role:app"],
+      "match": [
+        "web app",
+        "editor",
+        "chat",
+        "catalogue",
+        "admin page",
+        "admin sees",
+        "usage view",
+        "usage meter",
+        "invite",
+        "invitation",
+        "release notes",
+        "tasks page",
+        "task picture",
+        "coming soon"
+      ],
+      "why": "OGM's own app, not a game: gm-glass holds its library and rules (#4682)."
+    },
+    {
+      "kind": "service",
+      "labels": ["role:service"],
+      "match": [
+        "api",
+        "server",
+        "database",
+        "migration",
+        "endpoint",
+        "backend",
+        "sign-in",
+        "job reservation",
+        "postgres",
+        "railway",
+        "cloudflare",
+        "netlify",
+        "cdn",
+        "r2",
+        "deploy",
+        "production",
+        "hosting"
+      ]
+    },
+    {
+      "kind": "tooling",
+      "labels": ["role:tooling"],
+      "match": [
+        "ci",
+        "cli",
+        "script",
+        "workflow",
+        "pull request",
+        "skill",
+        "lint",
+        "typecheck",
+        "merge queue",
+        "release gate",
+        "aiur",
+        "gm command",
+        "git hook",
+        "ticket"
+      ]
+    },
+    {
+      "kind": "any-look",
+      "labels": ["area:look"],
+      "match": [
+        "pretty",
+        "prettier",
+        "ugly",
+        "beautiful",
+        "nicer",
+        "art style",
+        "colour",
+        "color",
+        "palette",
+        "background",
+        "backdrop",
+        "logo",
+        "trailer",
+        "glossy",
+        "outline",
+        "visual"
+      ],
+      "why": "A word too broad for a role names its area only; the implementer picks the role (#4677)."
+    },
+    {
+      "kind": "any-play",
+      "labels": ["area:play"],
+      "match": ["fun", "satisfying", "feels wrong", "feels off"]
+    },
+    {
+      "kind": "any-check",
+      "labels": ["area:check"],
+      "match": ["broken", "doesn't work", "does not work", "crash", "bug"]
     }
   ]
 }

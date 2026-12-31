@@ -1,5 +1,6 @@
 import { apiOrigin, apiUrl } from '../../lib/api/origin';
 import { ApiError } from '../../lib/api/client';
+import type { AssetSound } from '../../lib/sound/level';
 
 async function catalogRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(apiUrl(`/api/catalog${path}`), { credentials: 'include', signal });
@@ -44,6 +45,7 @@ export type Asset = {
   targetRigId?: string;
   mannequin?: boolean;
   durationSeconds?: number;
+  sound?: AssetSound;
   waveform?: { url: string; source?: string; peaks?: number[] };
   sourceResources?: { path: string; url: string }[];
   sprite?: {

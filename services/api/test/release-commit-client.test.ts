@@ -13,6 +13,15 @@ const operation: CommitOp = {
   changelog: 'Updates',
 };
 
+const forkOperation: CommitOp = {
+  kind: 'create_game',
+  gameId: 'g_2',
+  slug: 'copy',
+  templateRef: 't_1',
+  visibility: 'private',
+  from: { gameId: 'g_1', sha: 'a'.repeat(40) },
+};
+
 describe('release commit client', () => {
   it('posts a validated operation with the service token', async () => {
     const fetcher = vi.fn(async () => Response.json({ ok: true, sha: 'b'.repeat(40) }));
@@ -67,15 +76,16 @@ describe('release commit client', () => {
 
   // og#1641: Blobs' design fold took over 30 s and committed after the API had already reported it failed.
   // #3407: a release's host library check takes about 10 min, inside the CLI's 300 s upload + 20 min recovery window.
-  it('gives a release 20 min, a design fold 4 min, and other operations 30 s', async () => {
+  it('gives a release and a fork 20 min, a design fold 4 min, and other operations 30 s', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     const fetcher = vi.fn(async () => Response.json({ ok: true, sha: 'b'.repeat(40) }));
     const client = new HttpCommitClient('http://127.0.0.1:4301', 'secret-token', fetcher, [0, 0]);
     try {
       await client.execute(operation);
       await client.execute({ kind: 'fold_design', gameId: 'g_1', base: 'a'.repeat(40), files: [] });
+      await client.execute(forkOperation);
       await client.execute({ kind: 'set_visibility', gameId: 'g_1', visibility: 'public' });
-      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([1_200_000, 240_000, 30_000]);
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([1_200_000, 240_000, 1_200_000, 30_000]);
     } finally {
       timeout.mockRestore();
     }

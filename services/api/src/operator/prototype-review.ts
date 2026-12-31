@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { schema } from '@ogm/db';
-import type { ReviewSubmission } from '@ogm/contracts';
+import { ReviewSubmission } from '@ogm/contracts';
 
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
@@ -10,18 +10,58 @@ import { submitRound } from '../review-rounds/store.js';
 import { logReviewPublish } from '../review-rounds/feed-log.js';
 import { isReviewStill } from '../review-rounds/still.js';
 import {
+  heldRound,
   holdRound,
   latestPlayCheck,
   phonePass,
+  type PlayCheckRecord,
   playCheckLine,
   playCheckWait,
   releaseHeldRound,
 } from '../review-rounds/play-checks.js';
+import { ReviewGitHubError } from '../review-rounds/github.js';
+import { checkRepoAccess, repoAnswered } from './repo-access.js';
 
 type Game = NonNullable<ReturnType<typeof findGameBySlugOrId>>;
 type Result = { status: 200 | 201 | 202 | 400 | 404 | 409 | 422 | 503; body: unknown };
 
 const error = (status: Result['status'], code: string): Result => ({ status, body: { error: { code } } });
+
+/** The tickets no label holds back. Throws when GitHub cannot say, and tells the operator when it refuses the repository. */
+async function unheldTickets(deps: AppDeps, game: Game, tickets: readonly string[]): Promise<string[]> {
+  if (!game.githubOwner || !game.githubRepo || !deps.registry.reviewHold) throw new Error('review_hold_unavailable');
+  const repo = { owner: game.githubOwner, name: game.githubRepo };
+  const hold = deps.registry.reviewHold;
+  // All at once: the recorder of a play waits 20 s, and each question may take 15.
+  const held = await Promise.all(tickets.map((ticket) => hold(`${repo.owner}/${repo.name}`, ticket))).catch(
+    async (failure: unknown) => {
+      if (failure instanceof ReviewGitHubError && failure.denied) await checkRepoAccess(deps, repo);
+      throw failure;
+    },
+  );
+  repoAnswered(deps, repo);
+  return tickets.filter((_ticket, index) => !held[index]);
+}
+
+/**
+ * Post the round that waited for this recorded play, and say how it stands. One that cannot be posted now keeps
+ * waiting for the next passing play: the play itself is recorded (#4549).
+ */
+export async function postHeldReview(deps: AppDeps, game: Game, play: PlayCheckRecord): Promise<{ review?: unknown }> {
+  const held = ReviewSubmission.safeParse(heldRound(deps.db, play.build.buildId));
+  if (!held.success || !phonePass(play)) return {};
+  const { status, body } = await postPrototypeReview(deps, game, held.data).catch((failure: unknown) => {
+    deps.log({
+      event: 'held_review_failed',
+      gameId: game.id,
+      buildId: play.build.buildId,
+      error: (failure as Error).name,
+    });
+    return error(503, 'review_post_failed');
+  });
+  if (status < 400) return { review: body };
+  return { review: { state: 'waiting', reason: (body as { error: { code: string } }).error.code } };
+}
 
 /**
  * Post a published build's prototype review. A game update reaches the creator only after its build passed a
@@ -100,13 +140,7 @@ export async function postPrototypeReview(deps: AppDeps, game: Game, submission:
   /* A held source ticket leaves the round; only a round whose every source ticket is held is refused. */
   let unheld = submission.sourceTickets?.length ? submission.sourceTickets : undefined;
   try {
-    if (submission.sourceTickets?.length) {
-      if (!game.githubOwner || !game.githubRepo || !deps.registry.reviewHold)
-        throw new Error('review_hold_unavailable');
-      unheld = [];
-      for (const ticket of submission.sourceTickets)
-        if (!(await deps.registry.reviewHold(`${game.githubOwner}/${game.githubRepo}`, ticket))) unheld.push(ticket);
-    }
+    if (unheld) unheld = await unheldTickets(deps, game, unheld);
   } catch {
     return error(503, 'review_hold_unavailable');
   }

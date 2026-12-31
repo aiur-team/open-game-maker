@@ -4,7 +4,9 @@ import { z } from 'zod';
 
 import type { Runtime } from '@gm/sdk/core';
 
-import { manifest, scenerySettingsControl } from './manifest.js';
+import { createArena, type Arena, type Walker } from './arena.js';
+import { controls, manifest } from './manifest.js';
+import { playerReach, putPlayer } from './play-from.js';
 
 export interface SpawnEntity {
   id: string;
@@ -16,7 +18,7 @@ export interface SpawnEntity {
 
 export interface LevelDesign {
   schemaVersion: 1;
-  globals: { 'player.speed': number; 'level.size': number };
+  globals: { 'player.speed': number; 'player.jump': number; 'level.size': number; 'sound.music': { id: string }[] };
   entities: Record<string, SpawnEntity | SceneryEntity>;
 }
 
@@ -49,7 +51,7 @@ export interface SceneAdapter {
 
 export const DEFAULT_DESIGN: LevelDesign = {
   schemaVersion: 1,
-  globals: { 'player.speed': 4, 'level.size': 12 },
+  globals: { 'player.speed': 4, 'player.jump': 5, 'level.size': 12, 'sound.music': [] },
   entities: {
     spawn_01K8ZTEMP00000000000000001: {
       id: 'spawn_01K8ZTEMP00000000000000001',
@@ -70,16 +72,18 @@ export const DEFAULT_DESIGN: LevelDesign = {
 
 const FIXED_DT = 1 / 60;
 const GRAVITY = -9.81;
-const PLAYER_GROUND_Y = 1;
+export const PLAYER_GROUND_Y = 1;
 
 export const levelDesignSchema: z.ZodType<LevelDesign> = z.object({
   schemaVersion: z.literal(1).default(1),
   globals: z
     .looseObject({
       'player.speed': z.number().min(1).max(10).default(4),
+      'player.jump': z.number().min(3).max(9).default(5),
       'level.size': z.number().min(6).max(40).default(12),
+      'sound.music': z.array(z.looseObject({ id: z.string() })).default([]),
     })
-    .default({ 'player.speed': 4, 'level.size': 12 }),
+    .default(() => structuredClone(DEFAULT_DESIGN.globals)),
   entities: z
     .record(
       z.string(),
@@ -140,6 +144,8 @@ function cloneSave(state: GameSave): GameSave {
 export function createGame(): {
   module: GameModule<LevelDesign, GameSave>;
   state(): GameSave;
+  /** The enemies of the editor's test arena. */
+  walkers(): readonly Walker[];
   design(): LevelDesign;
   attachPhysics(runtime: Runtime<LevelDesign, GameSave>): Promise<PhysicsHandle>;
   attachScene(adapter: SceneAdapter): void;
@@ -163,6 +169,7 @@ export function createGame(): {
   let stopPhysicsSync: (() => void) | undefined;
   let scene: SceneAdapter | undefined;
   let selectedId: string | undefined;
+  let arena: Arena | undefined;
   const bodyHandles = new Map<string, number>();
   const stopInputs: (() => void)[] = [];
   let camera: { mode: 'follow' | 'free'; target?: string } | undefined;
@@ -205,25 +212,7 @@ export function createGame(): {
   const module: GameModule<LevelDesign, GameSave> = {
     manifest,
     designSchema: levelDesignSchema,
-    controls: [
-      scenerySettingsControl,
-      {
-        id: 'player.speed',
-        label: 'Player speed',
-        scope: 'global',
-        path: '/globals/player.speed',
-        widget: { kind: 'slider', min: 1, max: 10, step: 0.5 },
-        default: 4,
-      },
-      {
-        id: 'level.size',
-        label: 'Level size',
-        scope: 'global',
-        path: '/globals/level.size',
-        widget: { kind: 'count', min: 6, max: 40, semantics: 'param' },
-        default: 12,
-      },
-    ],
+    controls,
     async mount(host: HostApi, initialDesign: LevelDesign, save?: SaveData<GameSave>) {
       design = structuredClone(initialDesign);
       state = save?.data
@@ -236,7 +225,7 @@ export function createGame(): {
           const player = state.players.player_0;
           if (!player) return;
           const speed = design.globals['player.speed'];
-          const half = design.globals['level.size'] / 2 - 0.5;
+          const half = playerReach(design);
           const vx = value.x * speed;
           const vz = value.y * speed;
           player.velocity = [vx, player.velocity[1], vz];
@@ -250,11 +239,18 @@ export function createGame(): {
         host.input.on('jump', (value: ActionValue) => {
           const player = state.players.player_0;
           if (value !== true || !player || player.position[1] > PLAYER_GROUND_Y) return;
-          player.velocity = [player.velocity[0], 5, player.velocity[2]];
+          player.velocity = [player.velocity[0], design.globals['player.jump'], player.velocity[2]];
         }),
       );
 
+      arena = createArena(host, {
+        player: () => state.players.player_0,
+        restart: () => void (state.players.player_0 = spawnPlayer(design, 0, 'player_0')),
+        globals: () => design.globals,
+      });
+
       const instance: GameInstance<LevelDesign, GameSave> = {
+        ...arena.hooks,
         pause() {},
         resume() {},
         dispose() {
@@ -273,6 +269,7 @@ export function createGame(): {
             ? 'restart-scene'
             : 'live';
         },
+        rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
         serialize() {
           const saved = cloneSave(state);
           if (physics) saved.physics = Array.from(physics.snapshot());
@@ -295,18 +292,11 @@ export function createGame(): {
             },
           };
         },
-        pick(nx, ny) {
-          return scene?.pick(nx, ny) ?? [];
-        },
-        screenToWorld(nx, ny, prefab) {
-          return scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null;
-        },
-        worldToScreen(id) {
-          return scene?.worldToScreen(id) ?? null;
-        },
-        setSelection(ids) {
-          selectedId = ids[0];
-        },
+        pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
+        screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
+        worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
+        playFrom: (position) => putPlayer(state.players.player_0, design, position),
+        setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {
           if (target !== undefined && !position(target)) throw new Error(`unknown camera target ${target}`);
           camera = { mode, target };
@@ -342,9 +332,7 @@ export function createGame(): {
             if (body && physics) physics.world.removeRigidBody(body);
             bodyHandles.delete(playerId);
           },
-          snapshot() {
-            return { tick: state.tick, state: cloneSave(state) };
-          },
+          snapshot: () => ({ tick: state.tick, state: cloneSave(state) }),
           applySnapshot(snapshot) {
             state = cloneSave(snapshot.state as GameSave);
           },
@@ -361,6 +349,7 @@ export function createGame(): {
   return {
     module,
     state: () => cloneSave(state),
+    walkers: () => arena?.walkers() ?? [],
     design: () => structuredClone(design),
     setSceneryAssetValidator(validate) {
       validSceneryAsset = validate;
@@ -376,7 +365,10 @@ export function createGame(): {
     },
     async attachPhysics(runtime) {
       stopPhysicsSync?.();
-      stopPhysicsSync = runtime.onStep(stepPhysics);
+      stopPhysicsSync = runtime.onStep(() => {
+        stepPhysics();
+        arena?.step(FIXED_DT);
+      });
       physics = await createPhysics(runtime as Runtime<unknown, unknown>);
       const size = design.globals['level.size'];
       const floor = physics.world.createRigidBody(physics.rapier.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0));

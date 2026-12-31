@@ -8,7 +8,7 @@ import { parse } from 'yaml';
 import { ReleaseError } from './graph.js';
 import { DEFAULT_SCOPE } from './profile.js';
 import { standaloneRegistryPackages } from './registry-release.js';
-import { isCorePackageName, type CoreReleaseSet } from './release-set.js';
+import { isCorePackageName, isInstancePackageName, type CoreReleaseSet } from './release-set.js';
 import { coreIdentifier, readCorePin, shortCoreSha } from './version.js';
 
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
@@ -175,9 +175,17 @@ async function vendoredInventory(root: string, sha: string) {
   return archives;
 }
 
+const INSTANCE_SPECIFIER = /^file:(?:\.\/)?(vendor\/instance\/[0-9a-f]{12}\/[A-Za-z0-9_.-]+\.tgz)$/;
+
+/** The instance's own packages share core's scope but not its pin: their archives sit in `vendor/instance`. */
+function instancePath(specifier: unknown): string | undefined {
+  return typeof specifier === 'string' ? INSTANCE_SPECIFIER.exec(specifier)?.[1] : undefined;
+}
+
 export async function verifyStandaloneVendoredLock(dir: string, sha: string): Promise<void> {
   const { direct, importer, packages } = await standaloneLock(dir);
-  const inventory = await vendoredInventory(await realpath(resolve(dir)), sha);
+  const root = await realpath(resolve(dir));
+  const inventory = await vendoredInventory(root, sha);
   const lockedArchives = new Set<string>();
   for (const [key, metadata] of packages) {
     const at = key.indexOf('@', 1);
@@ -186,6 +194,14 @@ export async function verifyStandaloneVendoredLock(dir: string, sha: string): Pr
     if (source.startsWith(`${DEFAULT_SCOPE}/`))
       throw new ReleaseError(`${source} is a registry package in a vendored core lock`);
     if (!isCorePackageName(source)) continue;
+    const own = isInstancePackageName(source) && instancePath(key.slice(at + 1));
+    if (own) {
+      const { integrity, tarball } = record(record(metadata).resolution);
+      if (instancePath(tarball) !== own || (await fileIntegrity(root, own)).integrity !== integrity)
+        throw new ReleaseError(`pnpm-lock.yaml integrity does not match the bytes of ${own}`);
+      lockedArchives.add(`${source}@${own}`);
+      continue;
+    }
     const archive = vendorPath(key.slice(at + 1), sha);
     const entry = inventory.get(source);
     const locked = record(metadata);
@@ -204,9 +220,17 @@ export async function verifyStandaloneVendoredLock(dir: string, sha: string): Pr
 
   for (const [source, specifier] of direct) {
     if (!isCorePackageName(source)) continue;
-    const archive = vendorPath(specifier, sha);
     const locked = record(importer.get(source));
     const version = typeof locked.version === 'string' ? locked.version.split('(')[0] : undefined;
+    const own = isInstancePackageName(source) && instancePath(specifier);
+    if (
+      own &&
+      locked.specifier === specifier &&
+      instancePath(version) === own &&
+      lockedArchives.has(`${source}@${own}`)
+    )
+      continue;
+    const archive = vendorPath(specifier, sha);
     if (
       locked.specifier !== specifier ||
       vendorPath(version, sha) !== archive ||

@@ -1,0 +1,81 @@
+{
+  "approval": {
+    "version": "bff297178b01",
+    "date": "2026-12-31",
+    "words": "no “play from here” that’s what rhe top nav play buttons is for",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4469#issuecomment-8256102876"
+  },
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/chest.png",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/goblin-brute.png",
+    "assets/goblin-chief.png",
+    "assets/goblin-scout.png",
+    "assets/gravestone-round.png",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg",
+    "assets/table.png"
+  ],
+  "pages": [
+    {
+      "name": "list",
+      "shows": "What is placed, by kind",
+      "at": "?state=list",
+      "sizes": [
+        "1180x820",
+        "1280x800",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "tag",
+      "shows": "Found by a tag",
+      "at": "?state=tag",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "none",
+      "shows": "Nothing found",
+      "at": "?state=none",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "chosen",
+      "shows": "A row pressed: ringed in the game; its values take the place of the list next",
+      "at": "?state=chosen",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: find what is placed",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "bff297178b01"
+}

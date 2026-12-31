@@ -1,11 +1,12 @@
+import { arenaDeclares } from '@ogm/contracts/browser';
 import type { HostToGame } from '@ogm/contracts/bridge';
-import type { GameManifest, SaveData } from '@ogm/contracts/game';
+import type { GameManifest } from '@ogm/contracts/game';
 
-import { STEP_MS } from './clock.js';
-import { arenaDeclares } from './editor-declarations.js';
+import { captureMoment, restoreMoment, type Moment } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
-import type { RngState } from './rng.js';
+import { neutralActions } from './neutral-actions.js';
 import type { RuntimeImpl } from './runtime.js';
+import type { TestValues } from './test-values.js';
 
 type ArenaEnvelope = Extract<HostToGame, { t: 'editor.arena' }>;
 type DesignPatches = Extract<HostToGame, { t: 'design.apply' }>['payload']['patches'];
@@ -14,6 +15,7 @@ export function createArenaSession<D, S>(options: {
   getManifest: () => GameManifest;
   send: SendEnvelope;
   getDesign: () => D;
+  tests: TestValues;
   syncInputHold: (runtime: RuntimeImpl<D, S>) => void;
   pauseForRecovery: (runtime: RuntimeImpl<D, S>) => boolean;
   resumeAfterRecovery: (runtime: RuntimeImpl<D, S>, needsResume: boolean) => void;
@@ -23,7 +25,7 @@ export function createArenaSession<D, S>(options: {
   let arenaSessionActive = false;
   let arenaRecoveryRequired = false;
   let arenaRecoveryNeedsResume = false;
-  let arenaSnapshot: { save: SaveData<S>; rng: RngState; tick: number; accumulatorMs: number } | undefined;
+  let arenaSnapshot: Moment<S> | undefined;
   let arenaCloseCompleted = false;
   let designChanged = false;
   let arenaDesignPatches: DesignPatches = [];
@@ -74,13 +76,7 @@ export function createArenaSession<D, S>(options: {
         if (arenaInputHeld) return;
         arenaInputHeld = true;
         options.syncInputHold(active);
-        const actions = Object.fromEntries(
-          Object.entries(manifest.inputs.actions).map(([name, kind]) => [
-            name,
-            kind === 'button' ? false : kind === 'axis' ? 0 : { x: 0, y: 0 },
-          ]),
-        );
-        active.releaseLocalActions(actions);
+        active.releaseLocalActions(neutralActions(manifest));
       };
       const reportArenaFailure = (error: unknown, holdInput = true) => {
         if (phase === 'close' && arenaSessionActive) {
@@ -124,13 +120,7 @@ export function createArenaSession<D, S>(options: {
         }
         if (phase !== 'close' && !arenaSessionActive) {
           try {
-            if (active.instance.canSaveNow?.() === false) throw new Error('game state is not safe to save');
-            arenaSnapshot = {
-              save: structuredClone(active.instance.serialize()),
-              rng: active.rng.snapshot(),
-              tick: active.clock.tick,
-              accumulatorMs: active.clock.alpha * STEP_MS,
-            };
+            arenaSnapshot = captureMoment(active);
             designChanged = false;
             arenaDesignPatches = [];
             arenaCloseCompleted = false;
@@ -142,20 +132,17 @@ export function createArenaSession<D, S>(options: {
         }
         try {
           if (phase !== 'play') holdArenaInput();
+          if (phase === 'play' && envelope.payload.test)
+            options.tests.set(active.instance, envelope.payload.test, true);
           if (phase !== 'close' || !arenaCloseCompleted) {
             active.instance.editorArena(structuredClone({ phase, layout }));
             if (phase === 'close') arenaCloseCompleted = true;
             else lastAppliedLayout = structuredClone(layout);
           }
           if (phase === 'close' && arenaSnapshot) {
-            active.clock.reset(arenaSnapshot.tick, arenaSnapshot.accumulatorMs);
-            active.instance.restore(structuredClone(arenaSnapshot.save));
-            active.rng.restore(arenaSnapshot.rng);
-            if (designChanged) {
-              const design = options.getDesign();
-              active.instance.applyDesign(structuredClone(design), structuredClone(arenaDesignPatches));
-            }
-            active.hooks.resetHistory();
+            options.tests.end(active.instance);
+            const design = designChanged ? { doc: options.getDesign(), patches: arenaDesignPatches } : undefined;
+            restoreMoment(active, arenaSnapshot, design);
             if (arenaRecoveryRequired) options.resumeAfterRecovery(active, arenaRecoveryNeedsResume);
           }
         } catch (error) {

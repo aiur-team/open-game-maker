@@ -11,6 +11,13 @@ it('lets a game show or hide the host Pause control, and only with a boolean the
   }
 });
 
+it('lets a game say whether it is in play, only with a boolean', () => {
+  const says = (inPlay: unknown) =>
+    gameToHostSchema.safeParse({ v: 1, id: '1', t: 'host.inPlay', payload: { inPlay } }).success;
+  expect([says(false), says(true)]).toEqual([true, true]);
+  expect([says(undefined), says('false'), says(0)]).toEqual([false, false, false]);
+});
+
 it('accepts a game request to open the host pause menu', () => {
   expect(gameToHostSchema.safeParse({ v: 1, id: '1', t: 'host.pause', payload: {} }).success).toBe(true);
 });

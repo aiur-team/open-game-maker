@@ -15,6 +15,9 @@ import type {
 
 const KEEPALIVE_LIMIT = 60 * 1024;
 
+/** Signed out, the server is asked again on a return to the game or the network, and this often otherwise. */
+const SIGNED_OUT_RETRY_MS = 10 * 60_000;
+
 export abstract class SaveClientBase<S> {
   protected readonly states = new Map<SaveSlotId, SaveState>();
   protected readonly heads = new Map<SaveSlotId, number>();
@@ -22,6 +25,9 @@ export abstract class SaveClientBase<S> {
   protected readonly blockedEntries = new Map<SaveSlotId, string>();
   protected readonly restoredKeys = new Map<SaveSlotId, string>();
   protected readonly lineageKeys = new Map<SaveSlotId, Set<string>>();
+  protected readonly keptRevisions = new Map<SaveSlotId, number>();
+  /** Kept revisions the server has not yet confirmed it keeps. */
+  protected readonly keepRequests = new Map<SaveSlotId, number>();
   protected readonly hosted?: {
     options: CloudSaveOptions;
     writerId: string;
@@ -44,7 +50,28 @@ export abstract class SaveClientBase<S> {
   protected suspended = false;
   protected lastCreatedAt = 0;
 
-  protected readonly onOnline = () => this.requestDrain();
+  /** When the server last said that nobody is signed in; unset while somebody is. */
+  protected signedOutAt?: number;
+  protected readonly onOnline = () => {
+    if (this.signedOut) void this.lease().catch(() => undefined);
+    else this.requestDrain();
+  };
+
+  /** Nobody is signed in: saves wait on this device until a `lease` succeeds. */
+  get signedOut(): boolean {
+    return this.signedOutAt !== undefined;
+  }
+
+  protected heard(status: number): void {
+    if (status !== 401) return;
+    const news = !this.signedOut;
+    this.signedOutAt = this.now();
+    if (news) this.cloud.options.onSignedOut?.();
+  }
+
+  protected waitsForSignIn(): boolean {
+    return this.signedOutAt !== undefined && this.now() - this.signedOutAt < SIGNED_OUT_RETRY_MS;
+  }
 
   constructor(protected readonly settings: SaveClientOptions) {
     if (settings.mode === 'local') return;
@@ -110,6 +137,20 @@ export abstract class SaveClientBase<S> {
     this.lineageKeys.delete(slotId);
   }
 
+  /** Saves of this slot name this revision until one is stored, and the server is asked to keep it (#4302, #4326). */
+  protected remember(slotId: SaveSlotId, revision: number | undefined): void {
+    if (revision === undefined || revision <= 0) return;
+    this.keptRevisions.set(slotId, revision);
+    this.keepRequests.set(slotId, revision);
+  }
+
+  /** The revision a waiting save names only to keep it: an unreadable save the player started over from. */
+  protected static kept(headers: Record<string, string> | undefined): number | undefined {
+    return headers?.['x-save-reason'] === 'migration'
+      ? undefined
+      : Number(headers?.['x-save-migrated-from']) || undefined;
+  }
+
   /** An unversioned recovery must conflict with any existing cloud head. */
   protectUnversioned(slotId: SaveSlotId): void {
     this.heads.set(slotId, 0);
@@ -134,9 +175,14 @@ export abstract class SaveClientBase<S> {
         copy.userId === this.cloud.options.userId &&
         copy.gameId === this.cloud.options.gameId &&
         copy.headers?.['x-save-branch'] === this.cloud.options.branchId
-      )
+      ) {
         this.transition(copy.slotId, 'conflict');
+        this.remember(copy.slotId, SaveClientBase.kept(copy.headers));
+      }
     }
+    // A save refused or left waiting last time still has a revision to keep; later saves name it too.
+    for (const entry of await this.cloud.options.outbox.pending(this.scope()))
+      this.remember(entry.slotId, SaveClientBase.kept(entry.headers));
     await this.drain(true);
   }
 
@@ -201,6 +247,7 @@ export abstract class SaveClientBase<S> {
           }
           return { state: 'saved_local' };
         }
+        await this.sendKeeps();
         return this.sendEntry(pending);
       });
     });
@@ -253,6 +300,7 @@ export abstract class SaveClientBase<S> {
     const migratedFrom = options.migratedFromRevision ?? (options.advanceOwnHead ? knownHead : undefined);
     if (save.reason === 'migration' && migratedFrom !== undefined && migratedFrom > 0)
       headers['x-save-migrated-from'] = String(migratedFrom);
+    else if (this.keptRevisions.has(slotId)) headers['x-save-migrated-from'] = String(this.keptRevisions.get(slotId));
     const entry: OutboxEntry = {
       key: JSON.stringify([
         this.cloud.options.userId,
@@ -305,6 +353,7 @@ export abstract class SaveClientBase<S> {
   protected abstract requestDrain(): void;
   protected abstract scheduleRetry(delay: number): void;
   protected abstract sendEntry(entry: OutboxEntry): Promise<PutResult>;
+  protected abstract sendKeeps(): Promise<void>;
   protected abstract putPortable(
     options: LocalSaveOptions,
     slotId: SaveSlotId,
@@ -313,4 +362,5 @@ export abstract class SaveClientBase<S> {
     migrateRecordId?: string,
   ): Promise<PortableSaveRecord>;
   abstract drain(force?: boolean): Promise<void>;
+  abstract lease(takeover?: boolean): Promise<unknown>;
 }

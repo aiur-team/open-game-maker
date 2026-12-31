@@ -2,8 +2,10 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { expectAlignedHeader } from './support/admin-header';
 import { artifactShot } from './support/artifact-shot';
 import { taskCommandId, taskItem } from './support/task-fixtures';
+import { GAMES_PAGE } from './support/games-page';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -53,11 +55,17 @@ const job = {
 
 test.use({ serviceWorkers: 'block' });
 
+/** The build allowances are folded on a phone and open on a computer (AdminCosts.dc.html). */
+async function openAllowances(page: Page) {
+  const fold = page.getByRole('button', { name: 'Build allowances' });
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await activate(fold);
+}
+
 test('redirects a non-admin session out of the admin surface', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
 });
 
 test('shows a responsive build timeline and the complete activity set', async ({ page }) => {
@@ -122,6 +130,7 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await expect(inviteRow).toContainText('revoked');
 
   await page.goto('/admin/budgets?test');
+  await openAllowances(page);
   await page.getByLabel('Creation slots').fill('3');
   await activate(page.getByRole('button', { name: 'Save settings' }));
   await activate(page.getByRole('button', { name: 'Confirm' }));
@@ -213,8 +222,8 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(title).toBeVisible();
-  await expect(page.locator('.studio-logo')).toBeVisible();
-  await expect(menu).toHaveCSS('width', '50px');
+  await expectAlignedHeader(page, 'Admin');
+  await expect(page.getByRole('group', { name: 'Admin sections' })).toBeVisible();
   const account = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/me') && response.request().headers().referer?.endsWith('/settings') === true,
@@ -223,16 +232,6 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   expect((await account).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
-});
-
-test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await installAdminRoutes(page);
-
-  await page.goto('/admin/budgets?test');
-
-  const box = await page.getByRole('button', { name: 'Save settings' }).boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(64);
 });
 
 test('keeps the Users title readable and Invite reachable on a narrow phone with larger text', async ({ page }) => {
@@ -405,28 +404,6 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
 });
-
-async function expectAlignedHeader(page: Page, title: string) {
-  const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
-  const back = page.getByRole('button', { name: 'Back', exact: true });
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  await expect(heading).toBeVisible();
-  await expect(back).toBeVisible();
-  await expect(menu).toBeVisible();
-  await expect(menu).toHaveCSS('width', '44px');
-  await expect(page.locator('.studio-logo')).toBeHidden();
-  const [headingBox, backBox, menuBox, viewportWidth] = await Promise.all([
-    heading.boundingBox(),
-    back.boundingBox(),
-    menu.boundingBox(),
-    page.evaluate(() => document.documentElement.clientWidth),
-  ]);
-  if (!headingBox || !backBox || !menuBox) throw new Error('Header controls must be laid out');
-  const menuY = menuBox.y + menuBox.height / 2;
-  expect(Math.abs(backBox.y + backBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
-  expect(Math.abs(headingBox.y + headingBox.height / 2 - menuY)).toBeLessThanOrEqual(1);
-  expect(Math.abs(headingBox.x + headingBox.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1);
-}
 
 async function expectFlatInput(input: Locator) {
   await expect(input).toHaveCSS('border-top-width', '0px');

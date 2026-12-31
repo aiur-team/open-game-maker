@@ -71,14 +71,14 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
     'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
-    'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
+    'desktop: asset-scope.spec.ts: owner can edit the scope when the game design fails',
     'desktop: games-background.spec.ts: resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
     'phone: games-background.spec.ts: resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
-    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
+    'desktop: ui-library.spec.ts: uses the shared edge on tinted cards as well as ordinary cards',
   ])
     expect(blockingTests).toContain(entry);
   const failure = spawnSync(process.execPath, [runner], {

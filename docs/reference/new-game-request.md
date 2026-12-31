@@ -6,7 +6,7 @@ conversation, voice transcripts as text, pastes, attachments and the agreed spec
 and reaches an authorised agent through the internal API described below. None of it reaches the parent issue.
 
 The game's repository does get one thing the creator typed: the note on a thumbs-down asset, saved with that dislike in
-`docs/<slug>/assets.dislikes.json` and `docs/<slug>/assets.decisions.json`. When the repository's privacy check refuses a
+`games/<slug>/assets.dislikes.json` and `games/<slug>/assets.decisions.json`. When the repository's privacy check refuses a
 note, the dislike is saved without it.
 
 ## The parent issue

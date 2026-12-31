@@ -100,13 +100,14 @@ route (KayKit, Mixamo, Quaternius, mocap BVH, three.js `SkeletonUtils.retargetCl
 
 - **Diagnostic renders:** neutral world, explicit lights. Clay, wireframe, UV checker and material views from the front,
   side and three-quarter angles at gameplay size. A turntable keeps the object fixed and moves the camera by a known
-  angle per frame. Encode locally with FFmpeg, then confirm H.264, `yuv420p`, the expected duration and size, and `moov`
-  before `mdat` (`ffprobe`).
+  angle per frame. Encode locally with FFmpeg to the phone-safe MP4 of `gm-verify`, then confirm the duration and size
+  (`ffprobe`).
 - **Rigged models:** an extreme-pose sheet (arms up, deep squat, twist, each attack's contact frame) plus every clip at the
   game camera. Look for candy-wrapper twists, collapsing elbows and knees, floating or sliding feet, gear clipping
   through the body, and a pop at a loop seam.
 - **In game:** `gm run --frames 0,2,5 --record 6s --out shots/`, then `gm shot --sheet shots/`. Judge it against the
-  reference with **gm-reference-qa**, and before anything goes to the creator, run **gm-verify**. Show options as
+  reference as in [reference-qa.md](references/reference-qa.md) (matched views, limits, ranked defects), and before
+  anything goes to the creator, run **gm-verify**. Show options as
   in-game renders, never isolated turntables alone (preference `disliked-look-in-game-renders`).
 
 ## 7. Where heavy jobs run
@@ -122,12 +123,13 @@ through `gpu-run` with the game guard. Detail: [host renders](references/host-re
 
 | Step | Skill under `.claude/skills/` |
 |---|---|
-| loading a GLB, its clips, Draco or meshopt | `vendor/gamedev/threejs-gltf-loading/SKILL.md`, `vendor/threejs/threejs-loaders/SKILL.md` |
-| mixer, crossfades, cloning skinned models | `vendor/threejs/threejs-animation/SKILL.md` |
-| lights and colour space | `vendor/threejs/threejs-lighting/SKILL.md`, `vendor/gamedev/threejs-materials-lighting/SKILL.md` |
-| materials and textures | `vendor/threejs/threejs-materials/SKILL.md`, `vendor/threejs/threejs-textures/SKILL.md` |
-| scene, renderer, loop; cameras | `vendor/gamedev/threejs-scene-setup/SKILL.md`, `vendor/gamedev/camera-systems/SKILL.md` |
-| instancing, LOD switching, draw calls | `vendor/threejs/threejs-performance/SKILL.md` |
+| loading a GLB, its clips, Draco or meshopt | `gm-three/references/gltf-loading.md`, `gm-three/references/loaders.md` |
+| mixer, crossfades, cloning skinned models | `gm-three/references/animation.md` |
+| lights and colour space | `gm-three/references/lighting.md`, `gm-three/references/materials-lighting.md` |
+| materials and textures | `gm-three/references/materials.md`, `gm-three/references/textures.md` |
+| scene, renderer, loop | `gm-three/references/scene-setup.md` |
+| cameras | `gm-game-feel/references/camera-3d.md` |
+| instancing, LOD switching, draw calls | `gm-three/references/performance.md` |
 
 ## Worked example
 

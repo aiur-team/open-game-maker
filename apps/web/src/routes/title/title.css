@@ -91,8 +91,8 @@
   width: min(100%, 22rem);
 }
 
-/* Tap for sound (prototypes/ogm-glass/TitleSound.html): a glass pill until the first tap starts the audio. The blue
-   speaker orb sends out a ring and the pill breathes, every 2.4 s. */
+/* Tap for sound (TitleSound.dc.html:18-29): a glass pill until the first tap starts the audio. The blue speaker orb
+   sends out a ring and the pill breathes, every 2.4 s. The board's pill takes the page's own text (glass.css:19). */
 .title-sound {
   position: absolute;
   /* centred, or just under the logo when a short window would put the centre on it */
@@ -104,17 +104,15 @@
   gap: 12px;
   min-height: 60px;
   padding: 0 26px 0 8px;
-  border: 1px solid var(--orb-edge);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--gloss), var(--glass-fill);
+  background: var(--ogm-component-banner-fill);
   color: var(--ink);
-  font: 700 calc(22px * var(--ogm-text-scale, 1))/1 var(--display);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
   letter-spacing: 0.005em;
   white-space: nowrap;
-  text-shadow: 0 1px 2px var(--shadow-color);
-  box-shadow:
-    inset 0 1px 0 var(--orb-highlight),
-    0 12px 30px var(--shadow-color);
+  text-shadow: 0 1px 2px color-mix(in srgb, black 50%, transparent);
+  box-shadow: 0 12px 30px color-mix(in srgb, black 38%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
   translate: -50% -50%;
@@ -129,18 +127,19 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--orb-edge-bright);
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: var(--gloss), var(--blue-b);
+  background: var(--blue-b);
   color: var(--dark);
-  box-shadow:
-    inset 0 1px 0 var(--orb-highlight),
-    0 6px 16px -6px var(--blue-b);
+  box-shadow: 0 6px 16px -6px var(--blue-b);
 }
 
 .title-sound-orb svg {
   width: 24px;
   height: 24px;
+}
+.title-sound-orb svg g {
+  stroke-width: 20;
 }
 
 .title-sound-orb::after {
@@ -186,9 +185,20 @@
     padding-top: max(20px, var(--safe-t));
     padding-bottom: max(24px, var(--safe-b));
   }
+  /* Centred as the board does it (TitleSoundLandscape.dc.html:34), which can lie between two pixels. */
+  .title-logo {
+    position: absolute;
+    top: max(20px, var(--safe-t));
+    left: 50%;
+    width: max-content;
+    translate: -50% 0;
+  }
   .title-logo img {
     width: auto;
     height: calc(100svh - 210px);
+  }
+  .title-menu {
+    grid-row: 2;
   }
   .title-sound {
     top: calc(100svh - 148px);

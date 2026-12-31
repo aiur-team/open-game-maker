@@ -1,4 +1,4 @@
-import { appendFile, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,12 +11,13 @@ import {
   type CdnTarget,
   type UpdateReport,
 } from '@ogm/asset-cdn';
-import { loadEnv } from '@ogm/config';
 import { frameFiles } from '@ogm/games-host/frame-files';
 import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { isStopped } from '../costs/stops.js';
+import { noteAttention } from './attention.js';
 import { mayUseCdn } from './cdn-games.js';
 
 export class PublishFailure extends Error {}
@@ -27,7 +28,7 @@ export class CdnStoreFailure extends PublishFailure {}
 const STORE_FAULTS = ['head_failed', 'upload_failed', 'head_missing', 'head_mismatch'];
 
 /** The frame runtime the games host serves, or undefined when this host has no built bundle. */
-async function frameRuntime(deps: Pick<AppDeps, 'frameRuntimeSource'>): Promise<string | undefined> {
+export async function frameRuntime(deps: Pick<AppDeps, 'frameRuntimeSource'>): Promise<string | undefined> {
   if (deps.frameRuntimeSource !== undefined) return deps.frameRuntimeSource || undefined;
   try {
     return await readFile(fileURLToPath(import.meta.resolve('@gm/host/frame-runtime-bundle')), 'utf8');
@@ -74,9 +75,16 @@ export async function uploadBuildObjects(
 
 /**
  * A player's device keeps each file by its hash, so a new version may cost only what changed (#4105). Every publish
- * logs what somebody who has the live version downloads, and stops when that includes a file that did not change.
+ * logs what somebody who has the live version downloads, and stops when that includes a file that did not change. Going
+ * back to an earlier version never stops for that: its build can't be made again, and a download is better than no way back.
  */
-async function checkUpdate(deps: AppDeps, files: string, gameId: string, buildId: string): Promise<void> {
+async function checkUpdate(
+  deps: AppDeps,
+  files: string,
+  gameId: string,
+  buildId: string,
+  goingBack: boolean,
+): Promise<void> {
   const live = currentPublishedBuild(deps, gameId);
   if (!live || live === buildId) return;
   const { gamesRoot } = deps.config;
@@ -95,35 +103,32 @@ async function checkUpdate(deps: AppDeps, files: string, gameId: string, buildId
   }
   const { again, ...size } = report;
   deps.log({ event: 'game_update_size', gameId, buildId, from: live, ...size, again: again.slice(0, 20) });
-  if (again.length) throw new PublishFailure('unchanged_files_downloaded_again');
+  if (again.length && !goingBack) throw new PublishFailure('unchanged_files_downloaded_again');
 }
 
 /**
  * The upload before a build goes live, for the games that may leave this host. When the store still fails after its
  * retries, the build goes live anyway: without its ref the games Worker does not know it, so frames get it from the games
- * host. The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
+ * host. So it does while an admin has stopped uploads (#3721). The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
  */
 export async function uploadOrServeLocally(
   deps: AppDeps,
   files: string,
   gameId: string,
   buildId: string,
+  goingBack = false,
 ): Promise<void> {
-  await checkUpdate(deps, files, gameId, buildId);
+  await checkUpdate(deps, files, gameId, buildId, goingBack);
   if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
+    if (isStopped(deps.db, 'cloudflare')) throw new CdnStoreFailure('cdn_paused_by_admin');
     await uploadBuildObjects(deps, files, gameId, buildId);
   } catch (error) {
     if (!(error instanceof CdnStoreFailure)) throw error;
     deps.log({ event: 'cdn_upload_incomplete', gameId, buildId, reason: error.message });
-    const { OGM_ASSET_CDN_ATTENTION: attention } = loadEnv('api', {
-      OGM_ASSET_CDN_ATTENTION: { kind: 'path', required: false },
-    });
-    if (!attention) return;
-    const time = new Date().toISOString().slice(11, 16);
-    const line = `- ${time}Z HS_ATTENTION asset-cdn: ${buildId} of ${gameId} is live from this host only (${error.message}); repeat its upload\n`;
-    await appendFile(attention, line, { mode: 0o600 }).catch((failure: unknown) =>
-      deps.log({ event: 'cdn_attention_failed', reason: (failure as Error).message }),
+    await noteAttention(
+      deps,
+      `asset-cdn: ${buildId} of ${gameId} is live from this host only (${error.message}); repeat its upload`,
     );
   }
 }

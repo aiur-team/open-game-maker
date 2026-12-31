@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { AssetSound } from '../../../lib/sound/level';
 import type { LicenceKind } from '../Catalogue';
 
 export type AssetBrowserSurface = 'catalogue' | 'newgame' | 'picks' | 'drawer' | 'allowlist';
@@ -17,13 +18,25 @@ export type AssetBrowserItem = {
   license?: LicenceKind;
   ours?: boolean;
   canAllow?: boolean;
+  /** A picture that its own page would only show again. */
+  plain?: boolean;
+  /** Set for a whole category or album, which is rated and selected as one thing. */
   categoryPath?: readonly string[];
+  /** How many assets a whole category holds. */
+  count?: number;
   note?: string;
   review?: AssetBrowserVote | null;
   /** Where `review` is kept, so that a chat can follow it. */
   ratedIn?: string;
   state?: 'allowed' | 'unallowed' | 'disliked';
-  audio?: { src?: string; waveform?: readonly number[]; waveformUrl?: string; duration?: number };
+  audio?: {
+    src?: string;
+    waveform?: readonly number[];
+    waveformUrl?: string;
+    duration?: number;
+    /** What was measured in the file, so that it plays as loud as in the game. */
+    sound?: AssetSound;
+  };
 };
 
 export type AssetBrowserCategory = {
@@ -43,8 +56,17 @@ export type AssetBrowserCategory = {
   /** Picks the generated art for audio without a cover. */
   artKey?: string;
   review?: AssetBrowserReview;
+  /** Checks everything in it. Missing where only one asset fits. */
+  selection?: { state: boolean | 'mixed'; selecting?: boolean; onToggle(): void };
   onClick(): void;
 };
+
+/**
+ * Whether an asset's page has more than its picture (creator 2026-12-23, #4048): Allowed assets says where the game uses
+ * it, and the Catalogue without a game sends it to one of the creator's games.
+ */
+export const hasOwnPage = (item: AssetBrowserItem, surface: AssetBrowserSurface, inGame: boolean) =>
+  !item.plain || surface === 'allowlist' || (surface === 'catalogue' && !inGame);
 
 export type AssetBrowserGroup = { id: string; label?: string; items: readonly AssetBrowserItem[] };
 
@@ -118,13 +140,13 @@ export type AssetBrowserView = {
   selected: boolean | 'mixed';
   selecting?: boolean;
   onToggle(): void;
-  /** Rates the whole category instead, where it holds too many assets to select one by one. */
-  review?: AssetBrowserReview;
 };
 
 export type AssetBrowserFacet = {
   label: string;
   icon?: 'camera' | 'view';
+  /** An outer level's own facet: a phone lists it in the filter sheet, and a wide rail keeps showing it. */
+  outer?: boolean;
   options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
 };
 
@@ -159,6 +181,8 @@ export type AssetBrowserWaveformLoader = (
 
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
+  /** Selects several assets from the start, where picking them is what the screen is for. Elsewhere a button does. */
+  startInBulk?: boolean;
   game?: { name: string; image?: string; comingSoonLogo?: boolean };
   scope?: AssetBrowserScope;
   onScopeChange?: (scope: AssetBrowserScope) => void;
@@ -182,6 +206,8 @@ export type GlassAssetBrowserProps = {
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
   selected: readonly AssetBrowserItem[];
+  /** Listed assets that are selected with their whole category. */
+  covered?: ReadonlySet<string>;
   onToggle: (item: AssetBrowserItem) => void;
   onClear: () => void;
   selectionVote?: AssetBrowserSelectionVote;

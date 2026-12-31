@@ -117,18 +117,18 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     ).toBe(true);
     await expect(spotlight.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
     if (viewport.height < 600) {
-      // Kevin, approved 2026-12-01: on a phone held sideways the opened game fills the screen, details on the left,
-      // cover on the right. The menu stays reachable over it ("make menu accessible from game select").
+      // The approved board (GamesLandscape.dc.html): on a phone held sideways the opened game fills the screen, details on
+      // the left, cover on the right with the X in its corner. The logo and menu come back when the X closes it.
       expect(await spotlight.boundingBox()).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
       const [copy, media] = [
         (await spotlight.locator('.games-spotlight-copy').boundingBox())!,
         (await cover.boundingBox())!,
       ];
       expect(copy.x + copy.width).toBeLessThanOrEqual(media.x + 1);
-      for (const control of [page.getByRole('button', { name: 'Menu', exact: true })]) {
-        await expect(control).toBeVisible();
-        await expectApart(close, control);
-      }
+      const corner = (await close.boundingBox())!;
+      expect([viewport.width - corner.x - corner.width, corner.y]).toEqual([10, 10]);
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(0);
+      await expect(page.locator('.studio-logo')).toBeHidden();
     } else {
       // A tablet keeps the cover rail beside the opened game, with the next game always on screen.
       await expect(page.locator('[data-game-id]:not(.is-selected) .game-tile').first()).toBeInViewport();

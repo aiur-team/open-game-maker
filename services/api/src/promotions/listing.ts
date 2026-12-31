@@ -41,32 +41,51 @@ export function applyListing(db: Db, { games, cards }: z.infer<typeof ListingBod
 
 const RESEND_MS = 10 * 60_000;
 
+/** The list as it is now, as the body of a request. */
+function listingBody(deps: AppDeps): string {
+  const games = deps.db.select().from(schema.games).where(eq(schema.games.test, false)).all();
+  const cards = storedCards(
+    deps.db,
+    games.map(({ id }) => id),
+  );
+  return JSON.stringify({ games, cards: Object.fromEntries(cards) });
+}
+
+/** Studio: sends prod the list as it is now. */
+export async function sendGameListing(deps: AppDeps, body = listingBody(deps)): Promise<void> {
+  const { prodApiUrl, promotionToken } = deps.config;
+  const response = await fetch(new URL('/internal/sync/games', prodApiUrl), {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${promotionToken}`, 'content-type': 'application/json' },
+    body,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`prod answered ${response.status}`);
+}
+
+/** The list that prod has, per studio. */
+const sentLists = new WeakMap<AppDeps, { body: string; at: number }>();
+
+/** Prod may have something older now: the next minute sends the list again. */
+export const forgetSentListing = (deps: AppDeps): void => void sentLists.delete(deps);
+
 /** Studio: send prod the list now and every minute, when it changed. Off until prod is the source of the accounts. */
 export function startGameListing(deps: AppDeps, intervalMs = 60_000): { stop: () => void } {
-  let sent = { body: '', at: 0 };
   let running = false;
   const run = async () => {
     const { identitySource, prodApiUrl, promotionToken } = deps.config;
     if (running || identitySource !== 'prod' || !prodApiUrl || !promotionToken) return;
-    const games = deps.db.select().from(schema.games).where(eq(schema.games.test, false)).all();
-    const cards = storedCards(
-      deps.db,
-      games.map(({ id }) => id),
-    );
-    const body = JSON.stringify({ games, cards: Object.fromEntries(cards) });
+    const body = listingBody(deps);
     // Now and then again: prod may have gone back to an older copy of its database.
-    if (body === sent.body && Date.now() - sent.at < RESEND_MS) return;
+    const sent = sentLists.get(deps);
+    if (body === sent?.body && Date.now() - sent.at < RESEND_MS) return;
     running = true;
     try {
-      const response = await fetch(new URL('/internal/sync/games', prodApiUrl), {
-        method: 'PUT',
-        headers: { authorization: `Bearer ${promotionToken}`, 'content-type': 'application/json' },
-        body,
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (!response.ok) throw new Error(`prod answered ${response.status}`);
-      sent = { body, at: Date.now() };
+      // First, so that a promotion which ends meanwhile makes the next minute send it again.
+      sentLists.set(deps, { body, at: Date.now() });
+      await sendGameListing(deps, body);
     } catch (error) {
+      sentLists.delete(deps);
       deps.log({ event: 'game_listing_not_sent', reason: (error as Error).message });
     } finally {
       running = false;

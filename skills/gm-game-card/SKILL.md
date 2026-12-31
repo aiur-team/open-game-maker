@@ -24,7 +24,13 @@ Work down each list in order and record why you moved down a step.
   1. A clean moment of the running game captured without menus, HUD or numbers (`gm shot` or `gm-trailer/scripts/capture.mjs` on a play scenario with menus hidden).
   2. The game's own map drawn from its map files (Tiled `.tmx`/`.tsx` and similar) with its own tilesets at a whole-number scale (`scripts/render-tiled.mjs`).
   3. The game's own title or store picture (set `logoInArt: true` in `gm.manifest.json` when the picture already carries the title; do not extract a logo).
-  4. Made new last through `gm-image-mock` (calm centre ~50% width × 45% height for a separate logo; continue the logo's style and viewpoint; never add a dark circle, vignette or blob behind the logo).
+  4. Made new last through `gm-image-mock`:
+     - Show the game's own play pieces as they look in the game (for a falling-piece puzzle, only its pieces), never generic characters.
+     - Keep the art title-free with a calm centre (~50% width × 45% height: sky, light or ground, no faces or key props); every prompt asks for it, code checks detail there against the edges and edits once when it fails. Nothing draws text or a logo into the background (Kevin, 2026-12-20).
+     - Design around the actual logo: composite it over every candidate before posting, at tile size. When the logo carries its own style or viewpoint, make art in that style and viewpoint, with the logo attached as reference. Never put a dark circle, vignette or blob behind the logo; fix the art.
+     - The prompt carries what is chosen so far (genre, style, look, vibe, title, description, sound mood) plus pictures of chosen catalogue assets whose rights include `style-reference`; attach the game's real kit sprites. A creator's sketch is an idea, not something to trace.
+     - Background and logo stay separate layers; a separate logo ships with a transparent background. New Game's Background tab makes the first 3:2 plate; once picked, a background job recomposes it as the 2:3 vertical version (never stretched), and the pair is the loading art (Kevin, 2026-12-20).
+     - Show the creator composites within the first hour, not after many private tries.
 
 ## 2. Scripts
 

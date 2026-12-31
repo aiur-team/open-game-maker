@@ -2,6 +2,7 @@ import { boot, type BuildKind } from '@gm/sdk/core';
 import { defaultInputMapping } from '@gm/sdk/camera';
 
 import { connectPhaserLifecycle, game, getGameContext, syncSeatTable } from './game.js';
+import { editor } from './hud.js';
 import { installStandaloneHost } from './standalone.js';
 
 declare const __GM_BUILD__: BuildKind;
@@ -18,6 +19,7 @@ async function main(): Promise<void> {
   });
   runtime.hooks.ready = false;
   runtime.onStep((dt, frames) => getGameContext().advance(dt, frames));
+  editor.editing = () => runtime.mode === 'edit';
   const followNet = () => {
     // `localSeat` is this client's seat and `null` for a spectator; a v1 host-mode client has no seat table and
     // keeps `localPlayerIndex`, which is the same number there.

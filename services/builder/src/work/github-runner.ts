@@ -1,5 +1,13 @@
 import { request as octokitRequest } from '@octokit/request';
-import type { WorkEventKind, WorkFacts, WorkLogEntry, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
+import {
+  EXTERNAL_WORKER_LABEL,
+  type WorkEventKind,
+  type WorkFacts,
+  type WorkLogEntry,
+  type WorkReceipt,
+  type WorkRef,
+  type WorkRunner,
+} from '@ogm/contracts';
 
 import { closeAsNotPlanned } from '../github/close-issue.js';
 import { OutcomeUnknownError, type GitHubRequest, type GitHubResponse, type IssuesClient } from '../github/issues.js';
@@ -11,28 +19,35 @@ import {
   findFiled,
   generationOf,
   hasComment,
-  linkedPr,
   record,
   SOURCE_LABEL,
   split,
+  ticketTimeline,
   track,
 } from './github-reads.js';
+import { createContains, landedBy } from './landed.js';
+import { createOutsideClaims } from './outside-claim.js';
 
 /** `start` puts these on the issue; the fleet tick launches open issues carrying `source:app` + `agent:todo`. */
 export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as const;
 export { SOURCE_LABEL };
+/** How long a closed ticket goes without proof after GitHub did not say what closed it. */
+const ASK_AGAIN_MS = 5 * 60_000;
+/** An answer of GitHub's; `until` is set when a part of it is missing and must be asked for again. */
+type Kept = { etag: string; facts: WorkFacts; until?: number };
+const unexpired = (kept?: Kept) => (kept && Date.now() >= (kept.until ?? Infinity) ? undefined : kept);
 const KEY = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export type GitHubWorkRunnerDeps = {
-  issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
+  issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'removeLabel' | 'setStateLabel'>;
   request: GitHubRequest;
   events?: WorkEventLog;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
   /** Only a workflow engine can supply a definition and attempts; GitHub's queue labels don't describe them (#2159). */
   workflow?: WorkRunner['workflow'];
-  /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
-  stopWorker?: (ref: WorkRef) => Promise<void>;
+  /** Stops the ticket's running worker, if it has one; it must not throw: a cancelled ticket is closed by then. */
+  stopWorker?: (ref: WorkRef) => Promise<boolean>;
   /** Tells the launcher a ticket was queued or got a message; it must not throw, because GitHub already has both. */
   wakeWorker?: () => Promise<void>;
   /** When the launcher first started this ticket's worker at or after `since`; GitHub's labels carry no such time. */
@@ -122,11 +137,51 @@ async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner
 }
 
 /**
+ * Only a started or closed ticket can have a PR, and GitHub names an open one that was reopened; any other that waits in
+ * the queue costs no timeline read. `isLate`: ask again, for the timeline did not answer or does not fit the ticket.
+ */
+async function ticketFacts(
+  request: GitHubRequest,
+  ref: WorkRef,
+  view: IssueView,
+): Promise<{ facts: WorkFacts; isLate: boolean; isUnproven?: boolean }> {
+  const open = workFacts(view);
+  const isWaiting = open.state === 'open';
+  if (isWaiting && view.stateReason !== 'reopened') return { facts: { ...open, generation: 1 }, isLate: false };
+  const read = ticketTimeline(request, ref, view.state);
+  const { pr, generation, isLate } = await (isWaiting
+    ? read.catch(() => ({ isLate: true }) as Awaited<typeof read>)
+    : read);
+  const facts = { ...(isWaiting ? open : workFacts(view, pr)), ...(generation && { generation }) };
+  if (facts.outcome !== 'delivered') return { facts, isLate };
+  try {
+    const landed = await landedBy(request, ref);
+    return { facts: { ...facts, ...(landed && { landed }) }, isLate };
+  } catch {
+    return { facts, isLate, isUnproven: true };
+  }
+}
+
+/** What the runner can say and do only with an event history, or with a worker on this host. */
+function optionalParts(
+  { events, issues, request, stopWorker }: GitHubWorkRunnerDeps,
+  view: (ref: WorkRef) => Promise<IssueView>,
+): Partial<WorkRunner> {
+  const pause = stopWorker ? { pause: stopWorker } : {};
+  if (!events) return pause;
+  return {
+    ...pause,
+    timeline: async (ref) => events.timeline(ref),
+    ...createOutsideClaims({ issues, request, events, view }),
+  };
+}
+
+/**
  * The MVP `WorkRunner`: GitHub labels are the queue, issue comments carry opaque message pointers, and the issue plus
  * its linked PR is the progress read. Reads use conditional requests, so an unchanged issue costs no rate limit.
  */
 export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
-  const cache = new Map<string, { etag: string; facts: WorkFacts }>();
+  const cache = new Map<string, Kept>();
   const getIssue = async (ref: WorkRef, headers?: Record<string, string>) =>
     deps.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
       ...split(ref),
@@ -157,12 +212,14 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   return {
     ...(deps.history ? { history: deps.history } : {}),
     ...(deps.workflow ? { workflow: deps.workflow } : {}),
-    ...(deps.events ? { timeline: async (ref: WorkRef) => deps.events!.timeline(ref) } : {}),
+    ...optionalParts(deps, async (ref) => issueView((await getIssue(ref)).data)),
     file: (input) => fileOnce(deps, input),
+    contains: createContains(deps.request),
 
     start: (ref, key) =>
       keyed(ref, 'ticket.queued', key, async (view) => {
         const states = view.labels.filter((label) => label.startsWith('agent:'));
+        if (view.labels.includes(EXTERNAL_WORKER_LABEL)) return false;
         // Anything past todo/queued belongs to the launcher; a closed or cancelled ticket is never re-queued.
         if (view.state === 'closed' || states.some((label) => label !== 'agent:todo' && label !== 'agent:queued'))
           return false;
@@ -204,7 +261,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
 
     async read(ref) {
       const id = `${ref.repo.toLowerCase()}#${ref.issue}`;
-      const cached = cache.get(id);
+      const cached = unexpired(cache.get(id));
       let response;
       try {
         response = await getIssue(ref, cached ? { 'if-none-match': cached.etag } : undefined);
@@ -214,11 +271,10 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       }
       if (cached && response.status === 304) return cached.facts;
       const view = issueView(response.data);
-      const open = workFacts(view);
-      // Only a started or closed ticket can have a PR; skip the timeline read while it waits in the queue.
-      const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
+      const { facts, isLate, isUnproven } = await ticketFacts(deps.request, ref, view);
       const etag = response.headers.etag;
-      if (typeof etag === 'string') cache.set(id, { etag, facts });
+      if (typeof etag === 'string' && !isLate)
+        cache.set(id, { etag, facts, ...(isUnproven && { until: Date.now() + ASK_AGAIN_MS }) });
       await track(deps.events, ref, facts, deps.workerStartedAt, view.closedAt);
       return facts;
     },

@@ -15,12 +15,12 @@ export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) 
     <GlassDialog
       title="Report a bug"
       className="platform-pause-dialog play-bug-sheet"
-      backdropClassName="play-bug-scrim"
+      backdropClassName="ogm-scrim-behind ogm-scrim-screen play-bug-scrim"
       onClose={back}
       gameOverlay
       renderHeading={(title, id) => (
         <header className="play-bug-heading">
-          <span className="ogm-glass-orb ogm-size-sm play-bug-mark" aria-hidden="true">
+          <span className="ogm-glass-orb ogm-orb-canvas ogm-tone-glass ogm-size-sm play-bug-mark" aria-hidden="true">
             <svg
               viewBox="0 0 24 24"
               width="18"
@@ -36,8 +36,8 @@ export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) 
             </svg>
           </span>
           <h2 id={id}>{title}</h2>
-          <GlassOrb size="sm" aria-label="Cancel" onClick={back}>
-            <Icon name="close" />
+          <GlassOrb material="canvas" size="sm" aria-label="Cancel" onClick={back}>
+            <Icon name="canvasClose" size={18} />
           </GlassOrb>
         </header>
       )}

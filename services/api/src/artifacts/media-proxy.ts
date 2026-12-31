@@ -111,7 +111,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     return c.notFound();
   }
   const output = new Headers({
-    'Content-Type': MEDIA_TYPES[extension]!,
+    'Content-Type': loadingPreview ? 'image/webp' : MEDIA_TYPES[extension]!,
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Content-Type-Options': 'nosniff',
     ...mediaCacheHeaders(tag),

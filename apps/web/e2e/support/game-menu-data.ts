@@ -94,7 +94,7 @@ export async function installMenuData(page: Page, taskGameId?: string) {
         ],
         forks: [
           { id: 'g_night', title: 'Goblin Cellar Night', creatorName: 'Ada', published: true },
-          { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kevin', published: false },
+          { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kit', published: false },
         ],
       });
     if (path === '/games/game/review-rounds')

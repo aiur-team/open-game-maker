@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 import { crossOriginIsolationHeaders, requestsIsolatedGameShell } from '@ogm/contracts';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 
+import { screensBundle } from './vite.screens-bundle';
+
 // The local dev server keeps its same-origin proxy.
 // eslint-disable-next-line no-restricted-properties
 const apiPort = process.env.OGM_API_PORT ?? '8787';
@@ -116,6 +118,7 @@ export default defineConfig({
     townBakePoster(TOWN_BAKE),
     rawTownGzip(),
     showcaseScenes(),
+    screensBundle(resolve(import.meta.dirname, 'src/app/router.tsx')),
     isolatedGameShell(),
     threadedStaticEntry(),
   ],

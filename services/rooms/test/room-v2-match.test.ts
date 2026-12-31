@@ -152,7 +152,7 @@ describe('v2 pause, rejoin and forfeit', () => {
     return seated;
   }
 
-  it('pauses every seat when one drops and resumes with a shifted startAt on rejoin', async () => {
+  it('pauses every seat when one drops and resumes after a countdown with a shifted startAt on rejoin', async () => {
     const { room, clients } = await runningRoom(2);
     const [owner, p1] = clients;
     const pauses = vi.fn();
@@ -181,10 +181,10 @@ describe('v2 pause, rejoin and forfeit', () => {
     expect(welcomes[0].epoch).toBe(room.state.epoch);
     /* The resume may land before the unicast, so the late start carries the shifted (still current) startAt. */
     expect(lateStarts[0].startAt).toBeGreaterThanOrEqual(startAtBefore);
-    await waitFor(() => resumes.mock.calls.length === 1, 'net.resume', 2_000);
+    await waitFor(() => resumes.mock.calls.length === 1, 'net.resume', 5_000);
     const [resumed] = resumes.mock.calls[0] as [{ startAt: number; tick: number }];
     expect(room.state.pausedAt).toBe(0);
-    expect(resumed.startAt).toBe(lateStarts[0].startAt as number);
+    expect(resumed.startAt).toBeGreaterThan(startAtBefore + 2_900);
     expect(resumed.tick).toBeGreaterThan(0);
   });
 

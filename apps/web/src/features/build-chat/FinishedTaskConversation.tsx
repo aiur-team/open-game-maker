@@ -4,10 +4,10 @@ import type { MemberJob } from '@ogm/contracts';
 import { GlassChatMessage } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { usePanelNavigation } from '../editor/panel-navigation';
-import { TaskThread } from '../worker-builds/TaskThread';
 import { useTaskThread } from '../worker-builds/TaskScope';
 import { Conversation } from './Conversation';
 import { GameConversation } from './GameConversation';
+import { JobThread } from './JobThread';
 import { privateGameConversationEnabled } from './game-conversation-flag';
 import { openConversation } from './conversation';
 import type { StreamedChatMessage } from './stream';
@@ -38,7 +38,7 @@ export function FinishedTaskConversation({
     draftGameId: available ? job.gameId : undefined,
   });
   const thread = useTaskThread();
-  const priorMessages = <TaskThread jobId={job.id} rows={messages} />;
+  const priorMessages = <JobThread job={job} rows={messages} />;
   const draftRef = useRef<AiurComposer>(null);
   useEffect(() => {
     if (draftRef.current) restoreDraft(draftRef.current);

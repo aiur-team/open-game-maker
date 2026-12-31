@@ -53,6 +53,48 @@ def music_plan(plan: dict) -> list[dict]:
     return tracks
 
 
+def game_root(base: Path) -> Path | None:
+    """The game a cut list belongs to: the nearest folder above it with a manifest."""
+    base = base.resolve()
+    return next((folder for folder in (base, *base.parents) if (folder / "gm.manifest.json").is_file()), None)
+
+
+def probe_media(path: Path) -> tuple[bool, float]:
+    """Whether a file has a picture (cover art is none), and how long it lasts."""
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "stream=codec_type:stream_disposition=attached_pic:format=duration", "-of", "json",
+                            str(path)], capture_output=True, text=True)
+    try:
+        found = json.loads(probe.stdout)
+        picture = any(stream["codec_type"] == "video" and not stream.get("disposition", {}).get("attached_pic")
+                      for stream in found["streams"])
+        return picture, float(found["format"]["duration"])
+    except (ValueError, KeyError) as error:
+        raise CutError(f"{path.name} is not a readable sound file") from error
+
+
+def name_songs(tracks: list[dict], segments: list[dict], base: Path, duration: float) -> None:
+    """Name each song by its sha256, and refuse what is not a complete song of the game or a named library."""
+    root = game_root(base)
+    for track, segment in zip(tracks, segments):
+        path, library = (base / track["file"]).resolve(), track.get("library")
+        if library is not None and (not isinstance(library, str) or not library.strip()):
+            raise CutError("music library must name where the song comes from")
+        own = root and path.is_relative_to(root) and not path.is_relative_to(root / "review")
+        if not own and not library:
+            raise CutError(f"{path.name} is not one of the game's songs; use the complete song file from the game, "
+                           "or name the library it comes from (\"library\")")
+        picture, length = probe_media(path)
+        if picture:
+            raise CutError(f"{path.name} has a picture, so it is a clip; use the song itself")
+        if abs(length - duration) <= 0.05:
+            raise CutError(f"{path.name} lasts exactly as long as the video, so it is a finished soundtrack; "
+                           "use the complete song")
+        segment["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if library:
+            segment["library"] = library.strip()
+
+
 def seconds_per_beat(track: dict) -> float:
     return 60 / track["bpm"]
 
@@ -106,7 +148,7 @@ def render_bed(tracks: list[dict], segments: list[dict], base: Path, out: Path) 
 
 
 def music_record(video: Path, segments: list[dict]) -> dict:
-    return {"version": 1, "sha256": hashlib.sha256(video.read_bytes()).hexdigest(), "segments": segments}
+    return {"version": 2, "sha256": hashlib.sha256(video.read_bytes()).hexdigest(), "segments": segments}
 
 
 def check_music_duration(video: Path, duration: float) -> None:
@@ -131,7 +173,7 @@ def check_music(video: Path, expected: list[dict]) -> list[str]:
     try:
         record = json.loads(path.read_text())
         reference = music_record(video, expected)
-        if not isinstance(record, dict) or record.keys() != reference.keys() or record["version"] != 1:
+        if not isinstance(record, dict) or record.keys() != reference.keys() or record["version"] != 2:
             raise ValueError("unknown version")
     except (OSError, ValueError):
         return [f"{path.name} is missing or unreadable; assemble the trailer again"]
@@ -144,6 +186,18 @@ def check_music(video: Path, expected: list[dict]) -> list[str]:
     except CutError as error:
         return [str(error)]
     return []
+
+
+def listen(video: Path, songs: list[Path]) -> list[str]:
+    """What the finished file really plays, heard by the same check as `gm trailer --check`."""
+    script = Path(__file__).resolve().with_name("listen.mjs")
+    try:
+        proc = subprocess.run(["node", str(script), str(video), *map(str, songs)], capture_output=True, text=True)
+        if proc.returncode:
+            raise CutError(f"cannot listen to the trailer: {proc.stderr[-500:].strip()}")
+        return json.loads(proc.stdout)
+    except (OSError, ValueError) as error:
+        raise CutError(f"cannot listen to the trailer: {error}") from error
 
 
 def run(cmd: list[str]) -> None:

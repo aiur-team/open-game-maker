@@ -87,8 +87,8 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 |---|---|---|---|---|
 | Games | signed off (prod); open notes (#2551) | Games list: Prod | applied: matched to prod | A r2 |
 | GamesLandscape | changes requested, open | Games list (landscape): Prod, "this already looks good in prod. just allow the tags to take up multiple rows if there is room for them and they wont overflow in a weird way" | let the tags wrap onto more rows where they fit, without overflowing | A r2 |
-| GamesOpen, GamesOpenPlayer | menu rows signed off (flat, like prod); game cover unclear; open notes (#2551); wave 3 awaiting his look | Menu rows: Canvas, "prod glossy glass borders is best, but i like the icons of canvas"; then approved flat rows like prod (pass A). Game cover: Library, "i dont actually understand what im viewing here." | applied: flat menu rows like prod, with the canvas icons; cover matched to prod. The cover needs a clearer question for Kevin. | A r2 |
-| AccessEntry, Versions | no verdict yet (prod ships the approved settings design, #2041) | — | r7: card lists; AccessEntry gains the Download row (#2664) | r7 |
+| GamesOpen, GamesOpenPlayer | menu rows signed off (flat, like prod); game cover unclear; open notes (#2551); wave 3 awaiting his look | Menu rows: Canvas, "prod glossy glass borders is best, but i like the icons of canvas"; then approved flat rows like prod (pass A). Game cover: Library, "i dont actually understand what im viewing here." | applied: flat menu rows like prod, with the canvas icons; cover matched to prod. The cover needs a clearer question for the creator. GamesOpenPlayer: version as a tag, no maker (creator 2026-12-23, #4012), drawn for #4861. | A r2 |
+| AccessEntry, Versions | no verdict yet (prod ships the approved settings design, #2041) | — | r7: card lists; AccessEntry gains the Download row (#2664). AccessEntry is now prod's settings grid with Access and Download tiles (creator 2026-12-15, #3037), drawn for #4861. | r7 |
 | Access, AccessLandscape | signed off (#2583, wave 4, 2026-12-12) | Approve | shared user list with role-coloured avatars | wave 4 |
 | Prod* (8) | no verdict yet | — | prod stills | — |
 
@@ -100,7 +100,8 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 | NgVibe, NgWorld, NgPlayers (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | New Game steps 2, 4 and 5 (#2580) | held |
 | NgLogo, NgLogoLandscape, NgLogoDesktop | changes requested, applied (r7); awaiting his look | "the logo UX should have a separate client chat so user can describe it and have image mock generate it on a transparent bg. player can optionally asset catalogue select fonts they like and dislike and send those in the chat, but all logos should be image generated" | applied: a logo chat; the generated logo on a transparent ground, fonts liked and disliked from the catalogue in a message, generated options in the reply (#2590) | held, r7 |
 | NgLook | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) (#2580) | — | changed in the held pass | held |
-| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat | no verdict yet | — | — | — |
+| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked | no verdict yet | — | — | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | approved 2026-12-31, all three pictures, no note | the finished game card at the end of New Game: picture, name, one line, tags | the card takes the place of the row of picks once the plan is ready | #5032 |
 | Prod* (6) | no verdict yet | — | prod stills | — |
 
 ## New Game: sound
@@ -119,9 +120,10 @@ The sound browser also follows the one asset browser (ABSound, below).
 
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
-| BugReport | signed off | Bug report: Canvas | — | — |
+| BugReport | signed off | Bug report: Canvas | The status says "Listening…" (#4861): nothing reads the game at that moment. | — |
 | PauseMenuPlayer, PauseMenu | no verdict yet (prod ships the approved menu family, #2155); menu rows signed off (flat, like prod) | — | gas icon (pass C) | A r2, C |
-| PlayView, LimitReached | no verdict yet | — | LimitReached: gas icon | C |
+| PlayView | [approved 2026-12-12](https://github.com/its-everdred/open-game-maker/issues/2582#issuecomment-7644192079) (#2591); its controls [approved 2026-12-18](https://github.com/its-everdred/open-game-maker/issues/3401#issuecomment-7848704132) (#3415, all four pictures) | 2026-12-18: "good but line up center of buttons with center of joystick. i want controllers to stay low on the screen, but include a little bottom and sidemargin so player isn’t clicking off screen" | 2026-12-30 (#4861): the stick and the buttons at the place, size and look of the approved default layout, Attack large at the bottom | C |
+| LimitReached | no verdict yet | — | LimitReached: gas icon | C |
 | Prod* (8) | no verdict yet | — | prod stills | — |
 
 ## Edit
@@ -142,22 +144,22 @@ The sound browser also follows the one asset browser (ABSound, below).
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
 | V2CellarArenaDesktop | signed off (r12 review) | approved | none | r12 |
-| V2CellarArena, V2CellarArenaLandscape | no verdict yet (left unpicked in the r12 review) | — | unchanged since r12 | r12 |
+| V2CellarArena, V2CellarArenaLandscape | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | approved | unchanged since r12 | r12 |
 | V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop | signed off (r12 review) | approved | none | r12 |
 | V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | signed off: removal approved (r13 card, 2026-12-13); removed, do not build | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
 | V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | signed off (r13 card, 2026-12-13) | approved | the category nav is Rules and Sound (no Stage tile) | r13 |
 | V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop | signed off (r12 review) | approved | none | r12 |
 | V2LokiTuning, V2LokiTuningLandscape | signed off (r13 card, 2026-12-13) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
-| V2LokiTuningDesktop | changes requested; applied (r13), awaiting his look (not listed in the r13 card verdict) | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
+| V2LokiTuningDesktop | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
 | V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop | signed off (r13 card, 2026-12-13) | approved | Arena › Enemies or Bosses, the picked one's health, damage, speed and count, Test | r13 |
 | V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop | signed off (r12 review) | approved | none | r12 |
 | V2PlaceDrag | signed off (r13 card, 2026-12-13) | "no background once you drag off the card, make item start to animate if it has an idle animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons", then approved | the dragged brute has no card behind it and plays an idle loop | r13 |
-| V2PlaceDrop, V2PlaceEdit | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | Place 2 and 3 play the idle loop | r13 |
+| V2PlaceDrop, V2PlaceEdit | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | Place 2 and 3 play the idle loop | r13 |
 | V2PlacePlay | signed off (r12 review: all 13 flow artboards approved) | (as above) | none | r12 |
 | V2SceneCrypt | signed off (r13 card, 2026-12-13) | (as above), then approved | the dragged gravestone has no card behind it (no idle: it has none) | r13 |
-| V2SceneSettings | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | How often is a slider | r13 |
+| V2SceneSettings | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | How often is a slider | r13 |
 | V2SceneNew, V2SceneFloors, V2ScenePool, V2SceneTry | signed off (r12 review) | (as above) | none | r12 |
-| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
+| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
 | V2NavCollapsed, V2NavCollapsedLandscape | signed off (r12 review) | approved | none | r12 |
 
 ## Play / Edit test
@@ -208,7 +210,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | Saves, SavesSlot, SavesLandscape, SavesDesktop | changes requested, applied (r9); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2618: "all saves manual and auto should include a screenshot of the game. remove number circles and add image to the left of the card with gradient fade behind date time text, remove \"Slot X\"" | applied (r9, canvas 1797104574-ff92): every save row, auto and manual (and each earlier revision in SavesSlot), shows a game screenshot on the left of the card fading into a dark band behind the date and time; no number circles and no slot names: a row is its date and time, with "Auto save · v14" or the version under it; SavesSlot is titled "History". Before r9: cloud saves (#2618); Saves is now "Cloud saves (#2618)" | held, r9 |
 | MapBrowse, ModelSettings | no verdict yet | — | — | — |
 | Forks, ForksTree, ForksStates (new) | pending: Kevin's pick on #2967 is open (2026-12-15), not approved | — | Forks links to ForksTree; ForksTree redrawn and ForksStates added (owner fork card, player view, empty and merging states) from pc/2967 | #2967 |
-| ExternalGames | pending: Kevin's pick on #2958 is open (2026-12-15), not approved | — | "Source and updates" flow from pc/2958-external-game-design; GameSettings and GamesOpen changed with it | #2958 |
+| ExternalGames | approved 2026-12-20, round 5, all three pictures, no notes | — | "Source and updates" flow from pc/2958-external-game-design; GameSettings and GamesOpen changed with it | #2958 |
 
 ## Landscape & desktop
 
@@ -258,10 +260,10 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 | PlayerName, PlayerName640 | changes requested, applied (r7b); awaiting his look | "the keyboard is QWERTY" | applied (canvas 1797098160-6b22): QWERTY rows (Q–P, A–L, Z–M) with Shift, Delete, Space and Done on dark card keys, the aqua d-pad focus ring kept; the digit row is gone. Was: Letter grid name entry (752×560 and 640×480) (#2711) | handheld, r7b |
 | Cursor, CursorDrag, CursorPad, CursorPortrait | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Pointer: touch-drag, drag held, gamepad, portrait (#2701) | handheld |
 | CursorPC (new) | changes requested, applied (r7); awaiting his look | "on pc map wasd to walk, mouse direction to look, left click attack, right click block and hide the on screen controls." | applied: PC legend (WASD walk, mouse look, left click attack, right click block); no on-screen controls or virtual cursor (#2701) | r7 |
-| SettingsControls, SettingsControlsHide, GameControls | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | On-screen controls in Settings and the play menu (#2640); r7: card lists, GameControls goes back to GameMore | handheld, r7 |
-| ExportPersonal, ExportMorePlayer, GameMore (new) | changes requested, applied (r8); awaiting his look | see Export above; earlier: see Export above | applied (r8, canvas 1797100681-57cc): ExportPersonal is now the player's view of the same personal-use-only status (no packs list), Download open. Before r8: applied: the personal-use flag set and Download open; a player's game settings with Download only; the in-game More page without Download (#2664) | r7, r8 |
+| SettingsControls, SettingsControlsHide, GameControls | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | On-screen controls in Settings and the play menu (#2640); r7: card lists, GameControls goes back to GameMore; GameControls, 2026-12-30 (#4861), after his later words: the Edit row and the controller designer (#3402: "add new key value in the card above, label \"Edit:\" with value a select drop down with the names of all games", "append each individual button/stick to a list so user can click to edit any time", 2026-12-21; approved the same day, "all looks great, ship it!", and as built, all 6 images); flat cards ("remove all grey background gradients from all cards across the app", 2026-12-18, #3385) | handheld, r7 |
+| ExportPersonal, ExportMorePlayer, GameMore (new) | changes requested, applied (r8); awaiting his look | see Export above; earlier: see Export above | applied (r8, canvas 1797100681-57cc): ExportPersonal is now the player's view of the same personal-use-only status (no packs list), Download open. Before r8: applied: the personal-use flag set and Download open; a player's game settings with Download only; the in-game More page without Download (#2664). ExportMorePlayer now shows the same grid with Forks (#2967) and Download, drawn for #4861. | r7, r8 |
 | ExportSdWriting, ExportSdWritten | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Write to SD card: writing, done (#2668) | handheld |
-| ExportDeck, ExportDeckDone | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Steam Deck: live device, installer guide (#2683) | handheld |
+| ExportDeck, ExportDeckDone | Executor-designed 12-12; the creator's morning look pending; implementation authorised now | — | Steam Deck: live device, installer guide (#2683). ExportDevice shows the same devices: Steam Deck live, Miyoo Mini Flip switched off, as on the approved handheld picker (creator 2026-12-16, #2933), drawn for #4861. | handheld |
 | ImportDrop, Sync, ImportUnknown, ImportNothing | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Import from a card: drop, preview counts, unknown device, nothing new (#2667) | handheld |
 | SavesFromDevice | changes requested, applied (r9); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2618: "all saves manual and auto should include a screenshot of the game. remove number circles and add image to the left of the card with gradient fade behind date time text, remove \"Slot X\"" (the Saves note) | applied (r9, canvas 1797104574-ff92): the device save card and every save row show a screenshot fading behind the date and time; "Slot 1" and the slot names are gone (Sync, view saves). Before r9: Saves: copy from device (#2670) | handheld, r9 |
 | PlayerScoreQR, PlayerScoreQR640 (new) | changes requested, applied (r7); awaiting his look | "there's no QR" | applied: the Mini shows the claim QR after a high score (#2671) | r7 |
@@ -274,3 +276,11 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
 decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
 link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.
+
+## The game's own chat in the drawings (#4051, 2026-12-31)
+
+AgentChat, VoiceLive, ComposerCost and ComposerCostOver show the game's own chat that makers have, with the editor's bar of Editor v2 behind it ("replace message button with menu top right", 2026-12-22). VoiceLive has the "Show live voice" button, the way back to the call page; that button has no word from the creator yet. ComposerCost and ComposerCostOver wait for #4992 and are not in the design check until it is built. ForksTree uses the invented names and square screen corners. None of these is a new approval.
+
+## Rating and selecting in the Catalogue (#4051, 2026-12-31)
+
+ABCatalogueStates shows a game's assets with a rating being given and with several selected, on the phone. It follows what the creator said and approved after AssetBrowser was first drawn: both thumbs match until one is chosen and one check applies them (New Game round 3 notes, 2026-12-21; approved 2026-12-22, #3481), a selected list has Select all (round 4, #3366), and the asset's picture stands above its rating (2026-12-25, #4048). The bar and the rating window have the sizes of that approved build. The app takes three things back from the drawing: the coloured ring round a selected and a disliked asset, the dimmed words under an asset that isn't allowed yet, and the heavier check in a corner circle. A picture's rating window has no Details button ("don't need a details button", 2026-12-23, #4048); it stays for an asset whose page plays or turns it, on Allowed assets, whose page says where the game uses it, and in the Catalogue without a game, whose page sends it to one of the creator's games. This is not a new approval.

@@ -21,9 +21,12 @@ import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
-import { VersionsTool } from './VersionsTool';
-import { PreviewsTool } from './PreviewsFold';
+import { VersionsTool, type VersionsHead } from './VersionsTool';
+import { VersionsWindow } from './VersionsWindow';
+import { PreviewsTool } from './PreviewRows';
+import { useLandscapeUsers } from '../../../routes/admin/glass-users-parts';
 import { usePreviews } from '../../../routes/review/PreviewReviews';
+import { AccessWindow } from './AccessWindow';
 import './access-tool.css';
 import './menu-family.css';
 
@@ -96,7 +99,12 @@ export function GameToolTiles({
   return (
     <div className="mf-tiles">
       {tools.map((tool) => (
-        <GlassMenuItem key={tool} className="mf-tile" onClick={() => (tool === 'assets' ? openAssets() : onOpen(tool))}>
+        <GlassMenuItem
+          key={tool}
+          data-menu-tool={tool}
+          className="mf-tile"
+          onClick={() => (tool === 'assets' ? openAssets() : onOpen(tool))}
+        >
           <span className="mf-tint" style={{ '--k': TOOLS[tool].color } as React.CSSProperties}>
             <Icon name={TOOLS[tool].icon} />
           </span>
@@ -152,8 +160,9 @@ function InviteByEmail({ gameId }: { gameId: string }) {
       </GlassMenuItem>
       {invite.isSuccess ? <p role="status">Invitation sent.</p> : null}
       {open ? (
-        <GlassDialog title="Invite by email" onClose={close}>
+        <GlassDialog title="Invite by email" backdropClassName="access-invite-scrim" onClose={close}>
           <form
+            className="access-invite"
             onSubmit={(event) => {
               event.preventDefault();
               const recipient = email.trim();
@@ -187,7 +196,9 @@ function InviteByEmail({ gameId }: { gameId: string }) {
   );
 }
 
-function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
+function AccessTool({ gameId, ownerId, page = false }: { gameId: string; ownerId: string; page?: boolean }) {
+  const material = page ? 'canvas' : undefined;
+  const sideways = useLandscapeUsers() && page;
   const queryClient = useQueryClient();
   const mutationKey = ['game-access-update', gameId] as const;
   const pending = useIsMutating({ mutationKey }) > 0;
@@ -202,6 +213,8 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
   const owner = people.find((user) => user.userId === ownerId);
   const members = people.filter((user) => user.userId !== null && user.userId !== ownerId);
   const invited = people.filter((user) => user.userId === null);
+  /* Sideways the owner and the first people stand in the left column, as many as in the right one or one fewer. */
+  const beside = sideways ? Math.max(0, Math.floor((members.length + 1) / 2) - 1) : 0;
   /* Their email waits unopened: nobody has an account or access to change yet (#3967). */
   const unopened = users.data?.invited ?? [];
 
@@ -214,41 +227,45 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
         role={user.userId === null ? 'invited' : user.role}
         detail={ROLE_LABELS[user.role]}
         action={
-          <div className="mf-seg">
-            <GlassSegmented
-              label={`${name} access`}
-              tone="info"
-              variant="flat"
-              value={user.access}
-              disabled={pending}
-              options={ACCESS.map((option) => ({
-                ...option,
-                disabled: option.value === 'edit' && user.role === 'player',
-              }))}
-              onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
-            />
-          </div>
+          /* An administrator has every right on every game: there is nothing to set. */
+          user.role === 'admin' ? undefined : (
+            <div className="mf-seg">
+              <GlassSegmented
+                label={`${name} access`}
+                tone="info"
+                variant="flat"
+                value={user.access}
+                disabled={pending}
+                options={ACCESS.map((option) => ({
+                  ...option,
+                  disabled: option.value === 'edit' && user.role === 'player',
+                }))}
+                onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
+              />
+            </div>
+          )
         }
       />
     );
   }
 
-  return (
+  const ownerCard = owner ? (
+    <GlassUserList label="Owner" material={material}>
+      <GlassUserRow name={owner.name || owner.email} role="owner" detail="Owner" />
+    </GlassUserList>
+  ) : null;
+  const rest = (
     <>
-      {users.isPending ? <p className="mf-note">Loading…</p> : null}
-      {users.isError ? <p role="alert">Couldn’t load access.</p> : null}
-      {users.isSuccess && people.length === 0 ? <p className="mf-note">No users.</p> : null}
-      {owner ? (
-        <GlassUserList label="Owner">
-          <GlassUserRow name={owner.name || owner.email} role="owner" detail="Owner" />
-        </GlassUserList>
-      ) : null}
-      {members.length > 0 ? (
+      {members.length > beside ? (
         <section>
-          <div className="mf-access-section">
-            Users <GlassTag>{members.length}</GlassTag>
-          </div>
-          <GlassUserList label="Users">{members.map(accessRow)}</GlassUserList>
+          {sideways ? null : (
+            <div className="mf-access-section">
+              Users <GlassTag>{members.length}</GlassTag>
+            </div>
+          )}
+          <GlassUserList label="Users" material={material}>
+            {members.slice(beside).map(accessRow)}
+          </GlassUserList>
         </section>
       ) : null}
       {invited.length + unopened.length > 0 ? (
@@ -256,7 +273,7 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
           <div className="mf-access-section">
             Invited <GlassTag>{invited.length + unopened.length}</GlassTag>
           </div>
-          <GlassUserList label="Invited">
+          <GlassUserList label="Invited" material={material}>
             {invited.map(accessRow)}
             {unopened.map((email) => (
               <GlassUserRow key={email} name={email} role="invited" detail="Invited · Player" />
@@ -266,6 +283,32 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
       ) : null}
       {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}
       {update.isError ? <p role="alert">Couldn’t change access.</p> : null}
+    </>
+  );
+
+  return (
+    <>
+      {users.isPending ? <p className="mf-note">Loading…</p> : null}
+      {users.isError ? <p role="alert">Couldn’t load access.</p> : null}
+      {users.isSuccess && people.length === 0 ? <p className="mf-note">No users.</p> : null}
+      {sideways ? (
+        <>
+          <div>
+            {ownerCard}
+            {beside > 0 ? (
+              <GlassUserList label="Users" material={material}>
+                {members.slice(0, beside).map(accessRow)}
+              </GlassUserList>
+            ) : null}
+          </div>
+          <div>{rest}</div>
+        </>
+      ) : (
+        <>
+          {ownerCard}
+          {rest}
+        </>
+      )}
     </>
   );
 }
@@ -278,7 +321,11 @@ export function GameTool({
   previewsOnly = false,
   onNavigate,
   onBack,
+  onHead,
+  page,
 }: {
+  /** Access fills the screen instead of a place in the menu. */
+  page?: boolean;
   tool: ToolName;
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
@@ -287,16 +334,21 @@ export function GameTool({
   previewsOnly?: boolean;
   onNavigate?(): void;
   onBack?(): void;
+  /** Versions shows its steps' names, and their way back, in the head of the panel around it. */
+  onHead?(head: VersionsHead | undefined): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions' && previewsOnly) return <PreviewsTool gameId={game.id} onNavigate={onNavigate} />;
-  if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} onHead={onHead} />;
   if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
-  if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
+  if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} page={page} />;
   return <>{settings}</>;
 }
 
-/** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
+/**
+ * The cog's expansion under a selected game: tiles, then the opened tool with Back in place. Versions opens in a window
+ * over the list (#3956), Access on a page of its own (Access.dc.html).
+ */
 export function CogTools({
   game,
   onEscape,
@@ -321,7 +373,7 @@ export function CogTools({
       api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
         expectedUserId: session?.user.id,
       }),
-    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    enabled: managementTools && game.canManageAccess === true,
     retry: false,
   });
   const root = useRef<HTMLDivElement>(null);
@@ -339,11 +391,27 @@ export function CogTools({
   if (managementTools && game.canManageAccess && (source.isError || (source.isSuccess && source.data.imported)))
     tools.push('source');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
+  /* Versions and Access lie over the list, so the tiles stay behind them. */
+  const windowTool = activeTool === 'versions' || activeTool === 'access' ? activeTool : undefined;
+  const windowWasOpen = useRef<ToolName>(undefined);
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
+    /* The window lies over the list, so neither opening nor closing it scrolls the page. */
+    if (windowTool) {
+      windowWasOpen.current = windowTool;
+      return;
+    }
+    if (windowWasOpen.current) {
+      const tile = root.current?.querySelector<HTMLElement>(`[data-menu-tool="${windowWasOpen.current}"]`);
+      windowWasOpen.current = undefined;
+      if (tile) {
+        tile.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [tool, activeTool]);
+  }, [tool, activeTool, windowTool]);
   return (
     <div
       ref={root}
@@ -357,7 +425,7 @@ export function CogTools({
         else onEscape();
       }}
     >
-      {activeTool ? (
+      {activeTool && !windowTool ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
@@ -386,6 +454,24 @@ export function CogTools({
           }
         />
       )}
+      {activeTool === 'versions' ? (
+        <VersionsWindow onClose={() => setTool(undefined)}>
+          {(onHead) => (
+            <GameTool
+              tool="versions"
+              game={game}
+              previewsOnly={!managementTools}
+              onNavigate={() => setTool(undefined)}
+              onHead={onHead}
+            />
+          )}
+        </VersionsWindow>
+      ) : null}
+      {activeTool === 'access' ? (
+        <AccessWindow onClose={() => setTool(undefined)}>
+          <GameTool tool="access" game={game} page />
+        </AccessWindow>
+      ) : null}
     </div>
   );
 }

@@ -4,16 +4,18 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-import { assetFacts, smallScaleIntFacts } from '../../src/scene-check/facts.js';
+import { assetFacts, isoPackFacts } from '../../src/scene-check/facts.js';
 import { gm, tempDir } from '../helpers.js';
+import { FENCE, installAdapter } from './adapter.js';
 import { tiled, yard } from './fixture.js';
 
-const FENCE = 't1:smallscaleint-2d-hd-zombie-rural-tileset/tiles/isometric-tiles/fence-b1@2026-11-01';
+const SET = 'test-tiles';
 
 /** A game folder holding the yard; `broken` stands its guard inside a house wall (a failing high check). */
 function game(broken: boolean): string {
   const dir = tempDir('gm-scene-');
-  writeFileSync(join(dir, 'gm.lock.json'), JSON.stringify({ v: 1, set: 'smallscaleint' }));
+  writeFileSync(join(dir, 'gm.lock.json'), JSON.stringify({ v: 1, set: SET }));
+  installAdapter(dir, SET);
   mkdirSync(join(dir, 'maps'));
   const fixture = yard();
   if (broken) fixture.spawns[1] = { name: 'guard', x: 3, y: 3 };
@@ -33,7 +35,7 @@ describe('gm verify scene', () => {
       cwd: dir,
     });
     expect(failed.code).toBe(1);
-    // The fixture ids carry no measured SmallScaleInt edges: the runs went unchecked, which fails closed until the
+    // The fixture ids carry no measured edges: the runs went unchecked, which fails closed until the
     // worker lists it as a known limitation, so an unmeasured fence can never pass silently.
     expect(failed.out.join('\n')).toMatch(/high \| `facts\/unmeasured-edge`/);
     expect(existsSync(join(dir, 'o.png'))).toBe(true);
@@ -58,16 +60,31 @@ describe('gm verify scene', () => {
     expect(known.out.join('\n')).toContain('facing/unshipped');
   }, 60_000);
 
-  it('refuses a game whose set has no scene facts', async () => {
+  it('takes the facts from the adapter the game has installed, and refuses a set without any', async () => {
     const dir = game(false);
-    writeFileSync(join(dir, 'gm.lock.json'), JSON.stringify({ v: 1, set: 'kaykit' }));
-    const { code } = await gm(['verify', 'scene', dir, 'yard'], { cwd: dir });
-    expect(code).toBe(2);
+    const verify = async (set: string) => {
+      writeFileSync(join(dir, 'gm.lock.json'), JSON.stringify({ v: 1, set }));
+      return gm(['verify', 'scene', dir, 'yard'], { cwd: dir });
+    };
+    const missing = await verify('other-tiles');
+    expect(missing.code).toBe(2);
+    expect(missing.err.join('\n')).toContain('@gm/pack-other-tiles is not installed');
+    installAdapter(dir, 'flat-tiles', 'export const conventions = {};');
+    const flat = await verify('flat-tiles');
+    expect(flat.code).toBe(2);
+    expect(flat.err.join('\n')).toContain('measures no isometric tile');
+    installAdapter(dir, 'broken-tiles', "throw new Error('no such module');");
+    const broken = await verify('broken-tiles');
+    expect(broken.code).toBe(1);
+    expect(broken.err.join('\n')).toContain('cannot load @gm/pack-broken-tiles');
+    // A set name is data of the game: it names an adapter, never a folder inside or outside one.
+    installAdapter(dir, 'test-tiles/nested');
+    expect((await verify('test-tiles/nested')).code).toBe(2);
   });
 });
 
-describe('SmallScaleInt facts', () => {
-  const adapter = {
+describe('isometric pack facts', () => {
+  const measured = {
     conventions: { tile: { value: { footprint: [128, 64] } } },
     structuralImageBounds: { value: { [FENCE]: { size: [128, 256] } } },
     structuralCardFacts: (id: string) =>
@@ -80,15 +97,16 @@ describe('SmallScaleInt facts', () => {
   };
 
   it('reads measured edges and alpha bounds from the adapter, and nothing it did not measure', () => {
-    const facts = smallScaleIntFacts(adapter).asset(FENCE)!;
+    const facts = isoPackFacts(SET, measured)!.asset(FENCE)!;
     expect(facts.edges).toEqual({ E: 'yMax', N: 'xMax' });
     expect(facts.alpha).toEqual({ E: [0, 92, 81, 240] });
     expect(facts.size).toEqual([128, 256]);
-    expect(smallScaleIntFacts({}).asset(FENCE)).toBeUndefined();
+    expect(isoPackFacts(SET, { conventions: measured.conventions })!.asset(FENCE)).toBeUndefined();
+    expect(isoPackFacts(SET, {})).toBeUndefined();
   });
 
   it('gives a derived copy its source facts, so a game-cropped wall is checked like the pack wall', () => {
-    const pack = smallScaleIntFacts(adapter);
+    const pack = isoPackFacts(SET, measured)!;
     const lock = { 't3:game/fence-copy': { derived_from: [FENCE] } };
     expect(assetFacts(pack, lock, 't3:game/fence-copy')?.edges?.E).toBe('yMax');
   });

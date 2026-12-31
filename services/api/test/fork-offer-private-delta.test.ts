@@ -76,8 +76,7 @@ it('does not expose an unoffered entity when the target lacks it', async () => {
     patches: [{ op: 'replace', path: ['entities', entityId, 'props', 'x'], value: 2 }],
     inverse: [{ op: 'replace', path: ['entities', entityId, 'props', 'x'], value: 1 }],
   });
-  const offer = (await (await context.offer({ fromRev: 3, toRev: 3 })).json()) as { id: string };
-  const response = await context.decide(offer.id, 'take');
+  const response = await context.offer({ fromRev: 3, toRev: 3 });
   expect(response.status).toBe(409);
   expect(JSON.stringify(await response.json())).not.toContain('private-before-offer');
   expect(context.deps.db.select().from(schema.branches).where(eq(schema.branches.gameId, ids.game)).all()).toHaveLength(
@@ -164,8 +163,7 @@ it('refuses a broad entity edit without exposing the private baseline', async ()
     patches: [{ op: 'add', path: ['entities', entityId], value: { ...entity, props: { x: 3, secret: 'target' } } }],
     inverse: [{ op: 'remove', path: ['entities', entityId] }],
   });
-  const offer = (await (await context.offer({ fromRev: 3, toRev: 3 })).json()) as { id: string };
-  const response = await context.decide(offer.id, 'take');
+  const response = await context.offer({ fromRev: 3, toRev: 3 });
   expect(response.status).toBe(409);
   const result = await response.json();
   expect(JSON.stringify(result)).not.toContain('private-before-offer');
@@ -260,8 +258,7 @@ it('does not expose unoffered array contents through a build-switch conflict', a
     ],
     inverse: [{ op: 'remove', path: ['entities', entityId] }],
   });
-  const offer = (await (await context.offer({ fromRev: 3, toRev: 3 })).json()) as { id: string };
-  const response = await context.decide(offer.id, 'take');
+  const response = await context.offer({ fromRev: 3, toRev: 3 });
   expect(response.status).toBe(409);
   expect(JSON.stringify(await response.json())).not.toContain('private-before-offer');
 });
@@ -311,10 +308,9 @@ it('refuses a build switch without exposing earlier array-bearing history', asyn
     },
     after.id,
   );
-  const offer = (await (await context.offer({ fromRev: 4, toRev: 4 })).json()) as { id: string };
-  const taken = await context.decide(offer.id, 'take');
-  expect(taken.status).toBe(409);
-  expect(JSON.stringify(await taken.json())).not.toContain('private-before-offer');
+  const refused = await context.offer({ fromRev: 4, toRev: 4 });
+  expect(refused.status).toBe(409);
+  expect(JSON.stringify(await refused.json())).not.toContain('private-before-offer');
 });
 
 it('refuses a plan whose target is missing a parent', () => {

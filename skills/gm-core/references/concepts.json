@@ -1,0 +1,420 @@
+{
+  "about": "Design concepts, the words people use for each, and the skill heading that explains it. Pointers only: write the explanation in the skill.",
+  "concepts": [
+    {
+      "name": "accessibility",
+      "words": ["colour blind", "captions", "small text", "contrast", "flashing", "readable text"],
+      "skill": "gm-ui-hud",
+      "page": "references/accessibility.md",
+      "heading": "Accessibility floors for game UI"
+    },
+    {
+      "name": "adaptive difficulty",
+      "words": ["assist", "dying over and over", "easier after failing", "adjusts to the player", "rank"],
+      "skill": "gm-progression",
+      "page": "references/cards/adaptive-assist.md",
+      "heading": "Pattern"
+    },
+    {
+      "name": "adaptive music",
+      "words": ["music follows the action", "layers", "soundtrack", "intensity music"],
+      "skill": "gm-audio",
+      "page": "references/music.md",
+      "heading": "Vertical layering"
+    },
+    {
+      "name": "arenas",
+      "words": ["fight space", "chokepoint", "line of sight", "lanes", "arena size"],
+      "skill": "gm-level-design",
+      "page": "references/layout.md",
+      "heading": "Encounter spaces"
+    },
+    {
+      "name": "attack timing",
+      "words": ["startup", "recovery", "cooldown", "cancel", "combo window", "attacks feel slow", "button mashing"],
+      "skill": "gm-combat",
+      "page": "references/move-frames.md",
+      "heading": "Rules that make frame data feel right"
+    },
+    {
+      "name": "camera",
+      "words": ["dizzy", "follow", "zoom", "perspective", "point of view", "can't see ahead"],
+      "skill": "gm-game-feel",
+      "page": "references/camera-and-motion.md",
+      "heading": "Camera"
+    },
+    {
+      "name": "catch-up",
+      "words": ["rubber band", "comeback", "behind", "losing", "last place", "underdog"],
+      "skill": "gm-progression",
+      "page": "references/difficulty.md",
+      "heading": "Safety nets"
+    },
+    {
+      "name": "chance and odds",
+      "words": ["luck", "random", "dice", "probability", "percentage", "streak", "unlucky", "proc"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Pseudo-random procs"
+    },
+    {
+      "name": "combos and juice",
+      "words": ["satisfying", "chain", "combo", "pickup", "streak", "multiplier", "punchy"],
+      "skill": "gm-game-feel",
+      "heading": "Juice for loops and combos"
+    },
+    {
+      "name": "controls layout",
+      "words": ["d-pad", "stick", "which buttons", "on-screen buttons", "touch controls"],
+      "skill": "gm-input",
+      "page": "references/choose-layout.md",
+      "heading": "One layout for the whole game"
+    },
+    {
+      "name": "core loop",
+      "words": ["session loop", "one more go", "what the player does all the time", "repeat", "routine"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "The emotional ladder"
+    },
+    {
+      "name": "defence",
+      "words": ["dodge", "roll", "block", "parry", "shield", "guard", "invincible", "cover"],
+      "skill": "gm-combat",
+      "heading": "Defence and getting hit"
+    },
+    {
+      "name": "difficulty curve",
+      "words": ["too hard", "too easy", "spike", "challenge", "balance", "harder", "flow"],
+      "skill": "gm-progression",
+      "page": "references/difficulty.md",
+      "heading": "Shape: a sawtooth, not a ramp"
+    },
+    {
+      "name": "drafts and builds",
+      "words": ["upgrade", "perk", "pick one of three", "synergy", "deck", "loadout", "runs feel the same"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Drafts: pick one of three"
+    },
+    {
+      "name": "economy",
+      "words": [
+        "money",
+        "gold",
+        "currency",
+        "coins",
+        "shop",
+        "price",
+        "spend",
+        "cost",
+        "earn",
+        "trade",
+        "resources",
+        "inflation"
+      ],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Internal economy: sources, drains, converters, traders"
+    },
+    {
+      "name": "encounter design",
+      "words": ["boss", "fight", "enemy group", "weak point", "opening", "ambush"],
+      "skill": "gm-combat",
+      "page": "references/encounters.md",
+      "heading": "Is there an opening at all?"
+    },
+    {
+      "name": "enemy pressure",
+      "words": ["swarm", "crowd", "surrounded", "gang up", "chase", "too many enemies", "pursuit"],
+      "skill": "gm-combat",
+      "page": "references/encounters.md",
+      "heading": "Attack tokens"
+    },
+    {
+      "name": "environmental storytelling",
+      "words": ["story in the world", "lore", "scenery tells", "lived-in", "traces"],
+      "skill": "gm-level-design",
+      "page": "references/dressing.md",
+      "heading": "Story in the set"
+    },
+    {
+      "name": "exploration",
+      "words": ["secrets", "discover", "hidden room", "optional path", "wander", "map"],
+      "skill": "gm-level-design",
+      "page": "references/layout.md",
+      "heading": "Structure"
+    },
+    {
+      "name": "failure and retry",
+      "words": [
+        "death",
+        "die",
+        "checkpoint",
+        "respawn",
+        "lose progress",
+        "fail forward",
+        "punishing",
+        "undo",
+        "second chance"
+      ],
+      "skill": "gm-progression",
+      "page": "references/recovery.md",
+      "heading": "Failure to the next decision"
+    },
+    {
+      "name": "fairness",
+      "words": ["unfair", "cheated", "cheap", "close call", "forgiving", "favours the player", "enemies feel unfair"],
+      "skill": "gm-combat",
+      "page": "references/player-bias.md",
+      "heading": "Player bias"
+    },
+    {
+      "name": "first playable",
+      "words": ["prototype", "demo", "vertical slice", "what to build first", "cut"],
+      "skill": "gm-new-game",
+      "page": "references/prototype-ladder.md",
+      "heading": "4. Video to real gameplay"
+    },
+    {
+      "name": "generated levels",
+      "words": ["procedural", "roguelike", "random level", "seed", "generated map"],
+      "skill": "gm-level-design",
+      "page": "references/procedural-layouts.md",
+      "heading": "Pick the method"
+    },
+    {
+      "name": "guidance",
+      "words": ["lost", "where to go", "landmark", "confusing level", "signpost"],
+      "skill": "gm-level-design",
+      "page": "references/layout.md",
+      "heading": "Guidance without HUD markers"
+    },
+    {
+      "name": "hidden information",
+      "words": ["secret", "bluff", "fog", "private hand", "cheating", "what others may see"],
+      "skill": "gm-multiplayer-ready",
+      "heading": "What a seat may receive"
+    },
+    {
+      "name": "hints",
+      "words": ["stuck", "help", "nudge", "tip", "clue for the player", "walkthrough"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "When a player still doesn't get it"
+    },
+    {
+      "name": "hit feedback",
+      "words": ["hits feel weak", "impact", "punch", "hit-stop", "weight", "knockback", "shake"],
+      "skill": "gm-game-feel",
+      "page": "references/feedback-tiers.md",
+      "heading": "Per-tier channels"
+    },
+    {
+      "name": "input access",
+      "words": ["hold", "tap", "mashing", "one-handed", "motion control", "voice control", "gesture", "webcam"],
+      "skill": "gm-input",
+      "page": "references/prompts-and-access.md",
+      "heading": "Access"
+    },
+    {
+      "name": "input forgiveness",
+      "words": ["coyote time", "buffer", "missed my jump", "ate my input", "precise timing", "on the beat"],
+      "skill": "gm-game-feel",
+      "page": "references/controls-feel.md",
+      "heading": "Forgiveness windows (bias toward the player)"
+    },
+    {
+      "name": "joining and leaving",
+      "words": ["drop in", "drop out", "reconnect", "late join", "co-op session", "disconnect"],
+      "skill": "gm-multiplayer-ready",
+      "page": "references/platform-rules.md",
+      "heading": "Multiplayer platform rules"
+    },
+    {
+      "name": "jump feel",
+      "words": ["floaty", "jump", "fall", "gravity", "air control"],
+      "skill": "gm-game-feel",
+      "page": "references/controls-feel.md",
+      "heading": "Jump arc"
+    },
+    {
+      "name": "locks and gates",
+      "words": ["key", "door", "locked", "metroidvania", "backtracking", "shortcut", "ability gate", "permission"],
+      "skill": "gm-level-design",
+      "page": "references/layout.md",
+      "heading": "Structure"
+    },
+    {
+      "name": "loot and drops",
+      "words": ["random loot", "treasure", "chest", "drop table", "rarity", "pity", "duplicates", "gear"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Simulate the bad luck"
+    },
+    {
+      "name": "low health",
+      "words": ["nearly dead", "last stand", "heal", "health bar", "heartbeat"],
+      "skill": "gm-ui-hud",
+      "page": "references/feedback-hud.md",
+      "heading": "Low health"
+    },
+    {
+      "name": "meaningful choice",
+      "words": ["decision", "options", "trade-off", "dilemma", "consequences", "matters"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Drafts: pick one of three"
+    },
+    {
+      "name": "meta progression",
+      "words": [
+        "unlock",
+        "collect",
+        "permanent upgrade",
+        "long-term goal",
+        "nothing to work toward",
+        "prestige",
+        "achievement"
+      ],
+      "skill": "gm-progression",
+      "page": "references/saves-and-unlocks.md",
+      "heading": "Unlocks and the meta loop"
+    },
+    {
+      "name": "minimal hud",
+      "words": ["hud", "meter", "on-screen information", "interface", "clutter"],
+      "skill": "gm-ui-hud",
+      "heading": "Minimal HUD, feedback without stealing control"
+    },
+    {
+      "name": "motion and easing",
+      "words": ["robotic", "squash and stretch", "anticipation", "tween", "animation curve"],
+      "skill": "gm-game-feel",
+      "page": "references/camera-and-motion.md",
+      "heading": "Motion"
+    },
+    {
+      "name": "movement feel",
+      "words": ["slippery", "stiff", "sluggish", "momentum", "acceleration", "speed", "traversal"],
+      "skill": "gm-game-feel",
+      "page": "references/controls-feel.md",
+      "heading": "Horizontal movement (side, top-down and isometric)"
+    },
+    {
+      "name": "onboarding",
+      "words": ["tutorial", "first minutes", "newcomer", "beginner", "did not know what to do"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "Onboarding"
+    },
+    {
+      "name": "pacing",
+      "words": ["tempo", "rhythm", "slow", "drags", "boring", "samey", "beats"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "Pacing"
+    },
+    {
+      "name": "player control",
+      "words": ["interrupts", "popup", "modal", "cutscene", "forced", "takes over"],
+      "skill": "gm-progression",
+      "heading": "Never steal control"
+    },
+    {
+      "name": "playtesting",
+      "words": ["try it", "watch players", "is it fun", "feedback from players"],
+      "skill": "gm-playtest",
+      "heading": "The playtest pass (before every Play link)"
+    },
+    {
+      "name": "reward timing",
+      "words": ["grindy", "how often rewards come", "too long until the next reward", "waiting", "idle"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "Pacing numbers to start from"
+    },
+    {
+      "name": "risk and reward",
+      "words": ["push your luck", "gamble", "greed", "bet", "stakes", "dare", "danger"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Heat meters and push-your-luck resources"
+    },
+    {
+      "name": "saving",
+      "words": ["save game", "load", "slot", "persistent", "remember", "lost progress on reload"],
+      "skill": "gm-progression",
+      "page": "references/saves-and-unlocks.md",
+      "heading": "What to keep"
+    },
+    {
+      "name": "sensory overload",
+      "words": ["too much", "noisy", "nauseous", "cluttered effects", "tiring"],
+      "skill": "gm-game-feel",
+      "page": "references/feedback-tiers.md",
+      "heading": "Too much"
+    },
+    {
+      "name": "snowballing",
+      "words": ["runaway leader", "rich get richer", "winning more", "unstoppable"],
+      "skill": "gm-progression",
+      "page": "references/rewards-and-economy.md",
+      "heading": "Internal economy: sources, drains, converters, traders"
+    },
+    {
+      "name": "sound feedback",
+      "words": ["sound cue", "footsteps", "sfx", "hear", "audio cue"],
+      "skill": "gm-audio",
+      "heading": "4. Feedback cues"
+    },
+    {
+      "name": "teaching a mechanic",
+      "words": ["introduce", "new idea", "learn", "lesson", "practise", "explain a rule", "kishotenketsu"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "One idea at a time (kishōtenketsu)"
+    },
+    {
+      "name": "telegraphs",
+      "words": ["wind-up", "tell", "warning before an attack", "see it coming", "react", "intent"],
+      "skill": "gm-combat",
+      "page": "references/encounters.md",
+      "heading": "Telegraphs"
+    },
+    {
+      "name": "tension and release",
+      "words": ["suspense", "stress", "pressure", "calm", "breather", "climax", "build up", "intensity", "time limit"],
+      "skill": "gm-progression",
+      "page": "references/pacing.md",
+      "heading": "Interest curve and director states"
+    },
+    {
+      "name": "tuning",
+      "words": ["numbers", "sliders", "tweak", "values", "adjust"],
+      "skill": "gm-tunables",
+      "page": "references/tune-by-outcome.md",
+      "heading": "Tune by outcome"
+    },
+    {
+      "name": "visual readability",
+      "words": ["can't see", "cluttered", "too dark", "hard to read", "stands out"],
+      "skill": "gm-verify",
+      "heading": "Shipping gates"
+    },
+    {
+      "name": "warnings and alerts",
+      "words": ["alarm", "danger sign", "running low", "notice too late", "signal"],
+      "skill": "gm-game-feel",
+      "page": "references/feedback-tiers.md",
+      "heading": "Alarms and many hits at once"
+    },
+    {
+      "name": "waves",
+      "words": ["horde", "spawn", "raid", "survivors"],
+      "skill": "gm-combat",
+      "page": "references/encounters.md",
+      "heading": "Waves and rhythm"
+    }
+  ]
+}

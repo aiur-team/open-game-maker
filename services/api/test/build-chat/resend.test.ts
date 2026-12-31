@@ -57,4 +57,22 @@ describe('a build chat message with the key of the app', () => {
     expect((await post(app, 'not a key', 'make the door red')).status).toBe(400);
     expect(listSince(deps.sqlite, OTHER_JOB_ID, 0)).toHaveLength(0);
   });
+
+  it('keeps that a message was spoken, and shows nothing of it on a typed one', async () => {
+    const { app } = await makeChatApp(jobTable(chatJob()));
+    const say = (body: object) =>
+      app.request(`/api/v1/jobs/${JOB_ID}/chat`, {
+        method: 'POST',
+        headers: { ...json, ...as('owner'), 'idempotency-key': randomUUID() },
+        body: JSON.stringify(body),
+      });
+    const spoken = await say({ text: 'make the door red', spoken: true });
+    expect(await spoken.json()).toMatchObject({ text: 'make the door red', spoken: true });
+    expect(await (await say({ text: 'and the roof' })).json()).not.toHaveProperty('spoken');
+    expect((await say({ text: 'and the wall', spoken: false })).status).toBe(400);
+
+    const read = await app.request(`/api/v1/jobs/${JOB_ID}/chat/messages`, { headers: as('owner') });
+    const { messages } = (await read.json()) as { messages: { spoken?: true }[] };
+    expect(messages.map((message) => message.spoken)).toEqual([true, undefined]);
+  });
 });

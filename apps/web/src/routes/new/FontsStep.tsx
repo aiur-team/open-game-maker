@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
@@ -24,6 +24,7 @@ import {
   type FontGroup,
   type FontSelection,
 } from './font-catalog';
+import { fontFaceStyle, fontStyle, fontWeightRange } from './font-style';
 import { useFontPreview } from './useFontPreview';
 import { useFontWindow } from './useFontWindow';
 import { useNearViewport } from '../../lib/useNearViewport';
@@ -238,6 +239,7 @@ function FontRow({
     visible ? face?.previews.source : undefined,
     fontWeightRange(face),
     fontFaceStyle(face),
+    ref,
   );
   return (
     <FontsBoardRow
@@ -245,6 +247,7 @@ function FontRow({
       name={group.family}
       sample={family === null ? 'No preview' : sample}
       sampleStyle={fontStyle(family, choice)}
+      loading={family === undefined}
       detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
       restriction={family === null ? 'Font preview unavailable' : undefined}
       selected={Boolean(selection)}
@@ -258,23 +261,4 @@ function FontRow({
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function fontWeightRange(face: FontAsset | undefined): string {
-  return face?.font.weight_range?.join(' ') ?? String(face?.font.weight ?? 400);
-}
-
-function fontFaceStyle(face: FontAsset | undefined): string {
-  return face?.font.italic ? 'italic' : 'normal';
-}
-
-function fontStyle(family: string | null | undefined, selection?: FontSelection): CSSProperties | undefined {
-  return family
-    ? {
-        fontFamily: `"${family}"`,
-        fontWeight: selection?.bold ? 700 : 400,
-        fontStyle: selection?.italic ? 'italic' : 'normal',
-        fontSynthesis: 'none',
-      }
-    : undefined;
 }

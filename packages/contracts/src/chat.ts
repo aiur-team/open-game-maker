@@ -195,6 +195,10 @@ export const ChatAttachment = z
     name: z.string().min(1).max(200),
     mime: z.enum(['image/webp', ...TEXT_ATTACHMENT_TYPES]),
     bytes: z.number().int().positive().max(MAX_IMAGE_ATTACHMENT_BYTES),
+    blob_id: z
+      .string()
+      .regex(/^sha256:[0-9a-f]{64}$/)
+      .optional(),
   })
   .strict();
 
@@ -206,6 +210,8 @@ export const BuildChatMessage = z.object({
   kind: ChatKind,
   text: z.string().optional(),
   media: BlobChatMedia.optional(),
+  /** The creator dictated the text. Absent on typed messages and on ones older than the mark. */
+  spoken: z.literal(true).optional(),
   command: ChatCommand.optional(),
   attachments: z.array(ChatAttachment).max(MAX_CHAT_ATTACHMENTS).optional(),
   aiur: z
@@ -253,6 +259,8 @@ export const CommandRequestPayload = z
     // The 2-5 word topic `gm decide` requires; the inbox titles the Command with it.
     topic: z.string().trim().min(1).max(80).optional(),
     choice_kind: z.enum(['media', 'gameplay', 'rules', 'feel', 'controls', 'confirmation', 'verdict']).optional(),
+    // A words-only product question from `gm ask` (#612): it waits for a voice session where voice is set up.
+    text_only: z.literal(true).optional(),
     play_url: z
       .url()
       .refine((url) => publishedPlayLink(url) !== undefined)
@@ -290,6 +298,7 @@ export const ChatPostBody = z
   .object({
     text: z.string().regex(/\S/).trim().min(1).max(8000).optional(),
     attachments: z.array(Id).min(1).max(MAX_CHAT_ATTACHMENTS).optional(),
+    spoken: z.literal(true).optional(),
   })
   .strict()
   .refine((body) => body.text !== undefined || body.attachments !== undefined, {

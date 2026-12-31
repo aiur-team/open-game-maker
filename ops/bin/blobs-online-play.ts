@@ -1,7 +1,7 @@
 // The two players of the online Blobs check: what each sees on their own screen, and hands that play their board.
-import { blocksTarget } from '../../skills/gm-qa-multiplayer/journeys/blocks-bot.mjs';
-import { gameFrame } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
-import { pairsTarget } from '../../skills/gm-qa-multiplayer/journeys/pairs-bot.mjs';
+import { blocksTarget } from '../../skills/gm-qa/journeys/two-accounts/blocks-bot.mjs';
+import { gameFrame } from '../../skills/gm-qa/journeys/two-accounts/blobs.mjs';
+import { pairsTarget } from '../../skills/gm-qa/journeys/two-accounts/pairs-bot.mjs';
 
 type Page = import('playwright').Page;
 type Attack = { id: string; from: number; to: number; landed?: boolean };

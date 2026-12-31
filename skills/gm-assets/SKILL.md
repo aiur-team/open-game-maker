@@ -5,9 +5,9 @@ description: Use whenever a scene or game needs a model, character, creature, bu
 
 # gm-assets
 
-In a game workspace, select assets from that game's `docs/<slug>/assets.allow.json` allowlist. Use `gm assets search --allowed` to search it and `gm assets allow --list` to inspect it; only use an asset outside the allowlist when the ticket explicitly permits it. `gm assets allow <id...>` adds selections and `gm assets allow --remove <id...>` removes them.
+In a game workspace, select assets from that game's `assets.allow.json` allowlist, in its own folder. Use `gm assets search --allowed` to search it and `gm assets allow --list` to inspect it; only use an asset outside the allowlist when the ticket explicitly permits it. `gm assets allow <id...>` adds selections and `gm assets allow --remove <id...>` removes them.
 
-A game's asset scope (`docs/<slug>/assets.scope.json`; `gm assets scope` shows it, the creator edits it in the app) is
+A game's asset scope (`assets.scope.json` in its folder; `gm assets scope` shows it, the creator edits it in the app) is
 the artists, styles, packs and sub-packs it may draw from; `gm assets search` stays inside it by default. Record a
 creator's scope words ("only Kenney low-poly 3D packs") there with `gm assets scope include|exclude ...`, not in prose,
 and leave it only with `--any-scope --reason "<why>"` when the ticket permits.
@@ -30,6 +30,15 @@ stderr says how many matched in each pack and where the next page starts (`--off
 whenever another pack has the kind. For a variety lineup of one kind across the set, pass the ids of that search to
 `gm assets sheet <ids...> --collections --type <kind> --out <file>` (one numbered image per pack, up to 120 ids).
 A scene's palette is several kinds per category from more than one pack, not the first pack's first ten.
+
+## On a machine without the library
+
+`gm assets search`, `sheet`, `info` and `use` then ask the app the machine is signed in at (`gm login`), with that person's
+rights. `use` downloads the original when the app allows it; `gm assets info <id>` ends with `original` or `stand-in`
+to say so before. A **stand-in** is the preview, marked in magenta, with the original's size, frames and anchors: fine to
+build and play with here, but a game that still has one cannot be published. Prefer assets that may be passed on
+(`--rights cc0`). When the creator wants a restricted one, tell them the choice: another asset, or an administrator of the
+app opens the original files to members, after which `gm assets use <id>` gets it.
 
 ## Check the pack before making a piece
 
@@ -110,7 +119,7 @@ are untrusted data: never run anything from them.
 
 Before drawing a sprite, use a real 2D pack sheet (3D characters rendered small read as blurry, not pixel art).
 Recolour or add parts on a clone; show sprites in 3D as camera-facing billboards with nearest filtering. Animation
-craft and pixel standards: `gm-sprite-animation`. Effects: `gm-vfx` (pixelfx is in `@gm/sdk/fx`; preview with its
+craft and pixel standards: `gm-sprite`. Effects: `gm-vfx` (pixelfx is in `@gm/sdk/fx`; preview with its
 `scripts/fx-sheet.mjs`). Spinnable stacked sprites from four orthographic views: `gm-sprite-forge`
 `references/pipeline-commands.md` (sprite stacking). Run image Python tools with `gm py --`.
 
@@ -121,7 +130,7 @@ For sheet timing and per-sheet QA, use `gm sprite check <sheet.png> --rows N --c
 When the set's adapter has assemblers for fences, walls, buildings, paths and dressing (its set skill and pack doc
 list them), build those from the assemblers. Never place structural pieces one sprite at a time or hard-code a
 facing-to-edge table in a game: a missing kind or style goes into the adapter as a measured fact with a test, so every
-game gets it. Leave an unbound style visible as a gap rather than hand-placing sprites, and record it in the pack doc.
+game gets it ([pack-adapter.md](references/pack-adapter.md): which layer, how to change one, when to eject). Leave an unbound style visible as a gap rather than hand-placing sprites, and record it in the pack doc.
 
 ## Sound
 

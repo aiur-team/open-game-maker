@@ -21,6 +21,10 @@ export const jobs = sqliteTable(
     start: text('start', { enum: ['now', 'at_reset'] }).notNull(),
     startAt: text('start_at'),
     slot: text('slot', { enum: ['new_game', 'edit'] }).notNull(),
+    /** `external`: the agent that handed the plan in builds it, so the studio files its tickets and claims none. */
+    worker: text('worker', { enum: ['studio', 'external'] })
+      .notNull()
+      .default('studio'),
     plan: text('plan').notNull(),
     reservation: text('reservation').notNull(),
     hardCapMicroUsd: integer('hard_cap_micro_usd').notNull(),

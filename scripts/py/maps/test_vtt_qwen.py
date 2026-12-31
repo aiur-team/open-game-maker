@@ -82,6 +82,20 @@ class ResponseTest(unittest.TestCase):
         self.assertIn("error", evidence["attempts"][1])
         self.assertNotIn("error", evidence["attempts"][-1])
 
+    def test_one_endless_list_is_left_empty_with_its_reason(self):
+        """The model never finishes "features" on some busy maps; the map must still be found by everything else."""
+        def generate(prompt, limit):
+            asked = [f for f in Q.FIELDS if f"\n{f} (" in prompt or f"\n{f}:" in prompt]
+            if "features" in asked:
+                return '{"features":["altar",', limit, limit, False
+            return json.dumps(raw_response(asked)), 80, 20, False
+
+        tags, evidence = Q.tag_image(generate)
+        self.assertEqual((evidence["status"], tags["features"]), ("complete", []))
+        self.assertEqual(evidence["empty_reasons"]["features"], "model did not finish this list")
+        self.assertTrue(tags["map_type"] and tags["description"])
+        self.assertTrue(Q.complete_tags(tags, evidence["empty_reasons"]))
+
     def test_failed_retries_never_return_partial_tags(self):
         tags, evidence = Q.tag_image(lambda prompt, limit: ('{"map_type":"town",', 50, limit, False))
         self.assertEqual(tags, {})

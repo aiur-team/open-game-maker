@@ -19,6 +19,22 @@ real alternative. The `draft-offer` card holds the mechanics; these are the desi
 - **Show it like a reward:** the options appear with the effect that earned them; picking applies on the spot with a
   short effect, and the run resumes (SKILL.md "Never steal control").
 
+### Simulate the bad luck
+
+An average hides the run in which nothing comes. Run the game's own reward function (not a copy of it) over 10,000
+seeded runs of normal length and report:
+
+- time to the first *useful* reward and the longest gap after it, at the median and the 90th percentile;
+- the share of duplicates and of options the player can't use;
+- runs that never got it. Show them as "never", not as the length of the run. When more than 1 in 10 never get it, the 90th
+  percentile lies beyond the run: write that, not a number.
+
+By hand: with chance `p` a try, `(1 − p)^n` of all players still have nothing after `n` tries. At 5 % that is 36 % after
+20 tries.
+
+Also test a pool in which every weight is 0, a pool with one item left, and a reload right after the pick: it gives neither a
+second reward nor a new roll.
+
 ## Pseudo-random procs
 
 For chance-on-hit effects shown as a percentage, a streaky true random roll feels broken. Warcraft III and Dota 2 use
@@ -55,6 +71,9 @@ and at the overheat threshold he is silenced while heat drains (originally 100 h
 meter (`gm-ui-hud`), make the lock audible, and never pair it with a second throttle on the same verb.
 
 ## Sources
+
+- Simulating bad luck: ideas from `loot` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+  [licence](../../gm-core/references/licenses/gamedev-craft.txt)).
 
 - Slay the Spire wiki, "Card Rewards" (rarity offset); spire-codex card-rarity notes for Slay the Spire 2.
 - Hades (Supergiant Games) boons; Vampire Survivors (poncle) level-up, reroll, skip and banish.

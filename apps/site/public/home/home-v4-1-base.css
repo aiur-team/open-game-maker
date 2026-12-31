@@ -93,6 +93,9 @@
 .s-screens {
   z-index: 1;
 }
+.s-invite {
+  z-index: 0;
+}
 .ow-wrap {
   max-width: 1248px;
   margin: 0 auto;
@@ -248,6 +251,13 @@
   --c3: #b46bff;
   --deep: #ad1a5e;
 }
+.s-invite {
+  --base: #fff0f5;
+  --a: #ff5a7a;
+  --b: #ffb04a;
+  --c3: #ff8fd0;
+  --deep: #b51f45;
+}
 .ow[data-theme='dark'] .ow-sec {
   --base: #2b2b31;
 }
@@ -289,6 +299,9 @@
 }
 .ow[data-theme='dark'] .s-screens {
   --deep: #ff8cc2;
+}
+.ow[data-theme='dark'] .s-invite {
+  --deep: #ff94ab;
 }
 
 /* ---------- nav ---------- */

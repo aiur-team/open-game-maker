@@ -1,0 +1,10 @@
+/* Saved layouts of the arena in Editor v2's panel (ticket 3717), from prototypes/ui/editor-fights: prototype.html
+   (.fights). The rest is the library's. */
+.ev .fights .ab-track {
+  min-height: 60px;
+  padding-left: 4px;
+}
+.ev .fights .ab-tmid {
+  min-height: 52px;
+  justify-content: center;
+}

@@ -28,7 +28,7 @@ play, scale with quality tiers, and prove it with numbers on a stress scenario.
 ## Fixed step, interpolated render
 
 The SDK runtime already steps simulation at a fixed 60 Hz (`FixedClock`, `STEP_MS`) and clamps a long frame to 50 ms
-(at most three catch-up steps, so a stall can never spiral). Keep it that way:
+(at most three catch-up steps, so a stall can never spiral; online rooms: see the reference below). Keep it that way:
 
 1. Game rules, movement, timers, cooldowns and hit-stop run in `runtime.onStep` and count ticks, never in
    `onFrame` with `dt`. The same inputs give the same game on every device, which `gm test` and replays rely on.
@@ -101,16 +101,20 @@ enemies, every pool at its cap and every effect playing. Then from the game dire
 4. On a published build: `gm qa health-check <game id> <build id> --role owner --device iphone --out <dir>` opens it in
    WebKit from its real signed-in tile. The creator's phone is the final word; name it as unchecked until he plays it.
 
+Read the worst frames, not only the percentiles: one long frame in a hundred can sit just past p99. Report the longest frame
+and the longest run of frames over budget as well (idea from `frame-pacing` in ndragun92/gamedev-craft, MIT).
+
 Report the tier, the numbers and the scenario in the PR, before and after. Fix the biggest cost first: the slowest
 system in the stress frame, then the first hitch.
 
 ## References
 
 - [references/loop-pool-warmup.md](references/loop-pool-warmup.md): fixed step with interpolation, pools, warm-up code.
+- [references/physics.md](references/physics.md): through walls, masks, unstable stacks, a changed step rate.
 - [references/webkit-iphone.md](references/webkit-iphone.md): iPhone Safari limits, memory and context loss, sources.
 - gm-hd2d (tier behaviour of lighting, blur and particles), gm-vfx (effect caps), gm-game-feel (hit-stop in ticks).
-- On demand: `vendor/threejs/threejs-performance`, `vendor/threejs/threejs-textures`, `vendor/gamedev/physics-tuning`
-  (`references/timestep-and-ccd.md`), `vendor/phaser/particles`, `vendor/phaser/groups-and-containers`.
+- On demand: `gm-three/references/performance.md`, `gm-three/references/textures.md`,
+  `gm-phaser/references/particles.md`, `gm-phaser/references/groups-and-containers.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

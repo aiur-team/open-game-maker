@@ -28,7 +28,7 @@ converge before filing the stream tickets.
 
 ## 1. Concepts
 
-Review: pick or reject per concept (about ten options with images or audio)
+Review: pick or reject per concept (images or audio on every option; how many: gm-design-review)
 Roles: role:game-design, role:audio
 
 | Feature | Concepts | Ticket | Decision |
@@ -47,7 +47,7 @@ Roles: role:3d, role:assets
 ## 3. Rendered gameplay clips
 
 Review: pick per clip (phone-ready MP4)
-Roles: role:visual
+Roles: role:concept
 
 | Feature | Clips (a few seconds each) | Audio on them | Ticket | Decision |
 |---|---|---|---|---|
@@ -82,11 +82,11 @@ Roles: role:gameplay, role:qa
 
 | Asset | Ticket | Roles | Blocked by |
 |---|---|---|---|
-| Thumbnail | <thumbnail ticket; made with gm-game-card> | game:<slug>, role:visual | <graphics/look and any outstanding logo ticket> |
-| Loading image | <loading image ticket> | game:<slug>, role:visual | <graphics/look tickets> |
-| Trailer | <trailer ticket; made with gm-trailer> | game:<slug>, role:visual, role:audio | <gameplay tickets> |
+| Thumbnail | <thumbnail ticket; made with gm-game-card> | game:<slug>, role:concept | <graphics/look and any outstanding logo ticket> |
+| Loading image | <loading image ticket> | game:<slug>, role:concept | <graphics/look tickets> |
+| Trailer | <trailer ticket; made with gm-trailer> | game:<slug>, role:concept, role:audio | <gameplay tickets> |
 
-Record these as GitHub native blocked-by edges, not just prose. Refresh the affected media when the style or core gameplay changes.
+Record these as GitHub native blocked-by edges, not just prose. When to refresh them: `game-media.md`.
 
 ## Build Order
 

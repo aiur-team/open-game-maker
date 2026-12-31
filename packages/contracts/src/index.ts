@@ -5,6 +5,7 @@ export * from './validate.js';
 export * from './health.js';
 export * from './api.js';
 export * from './jobs.js';
+export * from './plan-steps.js';
 export * from './budget.js';
 export * from './analytics.js';
 export * from './reports.js';
@@ -13,10 +14,13 @@ export * from './notifications.js';
 export * from './room.js';
 export * from './net.js';
 export * from './net-events.js';
+export * from './net-waiting.js';
 export {
   BoundaryVerdict,
   CommitOp,
   CommitResult,
+  PastFinding,
+  PastLeft,
   GAMES_ROOT,
   PACKAGES_ROOT,
   ROOT_GAME_PATH,
@@ -28,6 +32,7 @@ export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';
 export * from './assets.js';
+export * from './arena.js';
 export * from './credits.js';
 export type { InputFrame, Phase } from './room.js';
 export type { Patch } from './bridge.js';
@@ -60,6 +65,8 @@ export * from './media-meta.js';
 export * from './decision-inventory.js';
 export * from './image-slots.js';
 export * from './scene.js';
+export * from './editor-saves.js';
+export * from './offer-contents.js';
 export type { SceneVerdict } from './game-runtime.js';
 export * from './game-headers.js';
 export * from './editor-library.js';
@@ -95,3 +102,12 @@ export * from './work.js';
 export * from './controller.js';
 export * from './content-rule.js';
 export * from './app-abilities.js';
+export * from './short-code.js';
+export * from './short-links.js';
+export * from './frame-stats.js';
+export * from './editor-context.js';
+export * from './editor-change.js';
+export * from './chat-settings.js';
+export * from './agents.js';
+export * from './source-change.js';
+export * from './build-upload.js';

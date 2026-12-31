@@ -2,6 +2,8 @@ import { passkeyClient } from '@better-auth/passkey/client';
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
+import { resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
+import { forgetUnsavedEdits } from '../unsaved-edits';
 import { api, ApiError } from './client';
 import { apiOrigin, apiUrl } from './origin';
 import { clearViewAs } from './view-as';
@@ -16,6 +18,8 @@ export const authClient = createAuthClient({
   baseURL: apiOrigin || window.location.origin,
   basePath: '/auth',
   fetchOptions: { customFetchImpl: authFetch },
+  // Only this question renews a browser's sign-in, and a long game may never ask it by itself (#4833).
+  sessionOptions: { refetchInterval: 24 * 60 * 60 },
   plugins: [passkeyClient(), magicLinkClient(), emailOTPClient()],
 });
 
@@ -84,6 +88,8 @@ export async function signOut(expectedSessionId?: string): Promise<void> {
   );
   if (result.error) throw result.error;
   clearViewAs();
+  forgetUnsavedEdits();
+  resetChatAssetDrafts();
   navigate('/');
 }
 

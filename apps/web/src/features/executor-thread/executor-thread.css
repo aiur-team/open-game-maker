@@ -68,6 +68,8 @@
 
 .executor-thread .build-chat-messages {
   min-height: 0;
+  /* The log takes the whole window above the message box, so the newest message stands on the box (issue 3913). */
+  max-height: none;
   padding-top: 62px;
   overflow-y: auto;
   overscroll-behavior: contain;

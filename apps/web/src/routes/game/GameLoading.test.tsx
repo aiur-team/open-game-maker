@@ -1,8 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { GameAccountLoading, LoadingLine } from './GameLoading';
+import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
+import { LoadingLine } from '../../components/LoadingLine';
+import { GameAccountLoading } from './GameLoading';
 
 afterEach(() => {
   cleanup();
@@ -31,8 +33,33 @@ it.each([
 ])('shows during the account check on %s: %s', (entry, shown) => {
   render(
     <MemoryRouter initialEntries={[entry]}>
-      <GameAccountLoading />
+      <GameMenuProvider>
+        <GameAccountLoading />
+      </GameMenuProvider>
     </MemoryRouter>,
   );
   expect(screen.queryAllByText('Loading…')).toHaveLength(shown ? 1 : 0);
+});
+
+it('keeps a press on Menu during the wait for the pause menu of the game', () => {
+  const menu = { current: undefined as ReturnType<typeof useGameMenu> | undefined };
+  function Menu() {
+    menu.current = useGameMenu();
+    return null;
+  }
+  const view = (waiting: boolean) => (
+    <MemoryRouter initialEntries={['/g/game']}>
+      <GameMenuProvider>
+        <Menu />
+        {waiting ? <GameAccountLoading /> : null}
+      </GameMenuProvider>
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(true));
+  expect(menu.current).toMatchObject({ hostsPlayMenu: true, open: false });
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(menu.current!.open).toBe(true);
+  expect(screen.getByText('Loading…')).toBeInTheDocument();
+  rerender(view(false));
+  expect(menu.current).toMatchObject({ hostsPlayMenu: false, open: true });
 });

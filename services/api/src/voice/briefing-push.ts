@@ -13,6 +13,7 @@ import type { QuestionSession } from './question-session.js';
 import { voiceActor } from './access.js';
 import type { TicketVoiceTarget } from './ticket.js';
 import { jobFor, targetKey } from './target.js';
+import { pausedWords } from './paused-words.js';
 export { editAdmissionKey, jobFor, targetKey } from './target.js';
 
 export type { VoiceTarget } from '@ogm/contracts';
@@ -52,7 +53,6 @@ export type PushDeps = BriefingDeps & {
 };
 
 const SIZES = ['small', 'medium', 'large', 'huge'] as const;
-const PAUSED = 'Build paused at its reservation: ask an admin to raise it, or trim';
 
 export function localTime(at: string, zone: string): string {
   try {
@@ -104,7 +104,7 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
       new Date(weekly.resetsAt),
     );
   }
-  const weeklyText = `Interim weekly limit remaining: ${count(weekly.newGames)} new games, ${count(weekly.edits)} edits. Resets ${resetDate} at ${localTime(weekly.resetsAt, deps.defaults.resetZone)}. `;
+  const weeklyText = `New games left this week: ${count(weekly.newGames)}. Resets ${resetDate} at ${localTime(weekly.resetsAt, deps.defaults.resetZone)}. `;
   const dailyText = status.dailyLimitActive
     ? `Remaining today: ${remainingUnits.toFixed(1)} ${unitLabel(settings.unitLabel, remainingUnits)} (${status.remainingPercent}%). Resets at ${localTime(status.resetsAt, settings.resetZone)}. `
     : '';
@@ -117,7 +117,7 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
   const sizes = status.dailyLimitActive
     ? `Rough sizes: small ≈ ${range(...small)} ${unitLabel(settings.unitLabel, small[1])}, ` +
       `medium ≈ ${range(...medium)}, large ≈ ${range(...large)}, huge ≈ ${huge}+ (low confidence).`
-    : 'The interim limit counts each new game and each edit or fix.';
+    : 'Edits and fixes have no weekly limit; only Minerals and Gas limit them.';
   return { remaining, sizes };
 }
 
@@ -189,9 +189,9 @@ export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Pr
   } catch {
     // A missing budget source is not permission to guess. Progress still reaches the host, which adds a gap.
   }
-  const paused = job?.state === 'paused_budget';
-  const waitingOn = pendingWaitingOn(target) ?? (paused ? PAUSED : undefined);
-  const budgetSummary = budget ? `${paused ? 'Build paused at its reservation. ' : ''}${budget.remaining}` : undefined;
+  const paused = job?.state === 'paused_budget' ? pausedWords(job.pausedReason) : undefined;
+  const waitingOn = pendingWaitingOn(target) ?? paused?.waitingOn;
+  const budgetSummary = budget ? `${paused?.budget ?? ''}${budget.remaining}` : undefined;
   const progress = session
     ? `${session.commands.length} product questions queued`
     : target.kind === 'ticket'

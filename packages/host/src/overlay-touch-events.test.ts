@@ -357,3 +357,37 @@ it('keeps a touch that starts in the bars beside the picture from the game', () 
     close();
   }
 });
+
+it('gives the game the tap of a second finger on the area while the first one steers', () => {
+  vi.useFakeTimers();
+  const { layer, frames, point, close } = stickOverlay();
+  const contacts = () => frames.splice(0).flatMap((frame) => (frame.touches ?? []).map(({ kind, id }) => [kind, id]));
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 120, 60);
+    point(zone, 'pointermove', 1, 170, 60);
+    frames.length = 0;
+    point(zone, 'pointerdown', 2, 200, 80);
+    vi.advanceTimersByTime(80);
+    point(zone, 'pointerup', 2, 201, 80);
+    vi.advanceTimersByTime(300);
+    expect(contacts()).toEqual([
+      ['start', 2],
+      ['end', 2],
+    ]);
+    /* One that wanders off, or stays, is no tap. The first finger still steers. */
+    point(zone, 'pointerdown', 3, 200, 80);
+    point(zone, 'pointermove', 3, 240, 80);
+    point(zone, 'pointerup', 3, 200, 80);
+    point(zone, 'pointerdown', 4, 200, 80);
+    vi.advanceTimersByTime(600);
+    point(zone, 'pointerup', 4, 200, 80);
+    point(zone, 'pointermove', 1, 120, 10);
+    vi.advanceTimersByTime(40);
+    expect(frames.at(-1)?.actions).toMatchObject({ move: { x: 0, y: -1 } });
+    expect(contacts()).toEqual([]);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});

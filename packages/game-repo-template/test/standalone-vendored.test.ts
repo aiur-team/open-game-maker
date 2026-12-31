@@ -14,6 +14,7 @@ import {
 } from '@ogm/asset-cards';
 
 import { fixtureAssetInventory } from '../../../scripts/test/fixture-asset-inventory.js';
+import { KIT_ASSET, addKitPack } from '../../../scripts/test/kit-pack.js';
 import { renderStandaloneTemplate, type StandaloneCtx } from '../src/index.js';
 import { fakePin } from './standalone-pin.js';
 
@@ -94,8 +95,8 @@ it('requires host verification of the entire inventory before emitting vendored 
   ).toThrow(/host inventory verification/i);
   const inventoryVerification = await hostProof(root, inventoryText);
   const other = inventory();
-  writeFileSync(join(other, 'catalog.json'), '{ "packs": [], "inspiration": [] }\n');
-  const differentInventory = await createLibraryInventory(other, []);
+  addKitPack(other);
+  const differentInventory = await createLibraryInventory(other, [], { assetIds: [KIT_ASSET] });
   const input = {
     ...ctx,
     assets: [sample],
@@ -124,9 +125,8 @@ it('refuses missing, malformed, or contradictory offline inventories even with a
   expect(() => renderStandaloneTemplate(input)).toThrow(/inventory/i);
   expect(() => renderStandaloneTemplate({ ...input, inventoryText: '{invalid' })).toThrow(/inventory/i);
   const other = inventory();
-  mkdirSync(join(other, 'private/hash-manifests'), { recursive: true });
-  writeFileSync(join(other, 'private/hash-manifests/list.txt'), `${sha256}  ${bytes.length}  copied.woff2\n`);
-  const inventoryText = await createLibraryInventory(other, []);
+  addKitPack(other, bytes);
+  const inventoryText = await createLibraryInventory(other, [], { assetIds: [KIT_ASSET] });
   const inventoryVerification = await hostProof(other, inventoryText);
   expect(() => renderStandaloneTemplate({ ...input, inventoryText, inventoryVerification })).toThrow(/library asset/i);
 });
@@ -140,19 +140,21 @@ it('requires the snapshot to contain source rights even when current host cards 
   };
   const libraryVerification = await verifyLibraryHashes(root, new Set([sha256]), new Set([bytes.length]));
   const verifiedSources = await verifiedAssetSources(root, [sourceId]);
-  const inventoryText = await createLibraryInventory(root, []);
-  const inventoryVerification = await hostProof(root, inventoryText);
-  expect(() =>
-    renderStandaloneTemplate({
-      ...ctx,
-      assets: [asset],
-      vendoredFiles: [{ path: asset.path, content: bytes }],
-      libraryVerification,
-      verifiedSources,
-      inventoryText,
-      inventoryVerification,
-    }),
-  ).toThrow(/source rights/i);
+  const input = {
+    ...ctx,
+    assets: [asset],
+    vendoredFiles: [{ path: asset.path, content: bytes }],
+    libraryVerification,
+    verifiedSources,
+  };
+  for (const [assetIds, refusal] of [
+    [[sourceId], /source rights/i],
+    [[], /does not cover kenney-mini-dungeon/],
+  ] as const) {
+    const inventoryText = await createLibraryInventory(root, [], { assetIds });
+    const inventoryVerification = await hostProof(root, inventoryText);
+    expect(() => renderStandaloneTemplate({ ...input, inventoryText, inventoryVerification })).toThrow(refusal);
+  }
 });
 
 it('refuses snapshot source rights that differ from the independently verified host', async () => {

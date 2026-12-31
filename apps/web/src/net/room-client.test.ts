@@ -18,7 +18,7 @@ const state: RoomState = {
   members: {
     'owner-1': {
       userId: 'owner-1',
-      name: 'Kevin',
+      name: 'Kit',
       role: 'owner',
       playerIndex: 0,
       connected: true,
@@ -75,8 +75,8 @@ describe('RoomClient', () => {
     await client.join({ roomId: 'room-1', grant: 'secret-grant', pin, expiresAt: Date.now() + 120_000 });
     client.send({ t: 'match.pause.request' });
     expect(room.send).toHaveBeenCalledWith('match.pause.request', {});
-    room.emit('match.pause', { by: 'owner-1', name: 'Kevin' });
-    expect(store.getState().matchPause).toEqual({ by: 'owner-1', name: 'Kevin', resumeAt: 0 });
+    room.emit('match.pause', { by: 'owner-1', name: 'Kit' });
+    expect(store.getState().matchPause).toEqual({ by: 'owner-1', name: 'Kit', resumeAt: 0 });
     const resumeAt = Date.now() + 3000;
     room.emit('match.resume', { at: resumeAt });
     expect(store.getState().matchPause?.resumeAt).toBe(resumeAt);
@@ -96,10 +96,10 @@ describe('RoomClient', () => {
       seed: 0,
       rulesetHash: '',
       matchPausedBy: 'owner-1',
-      matchPauseName: 'Kevin',
+      matchPauseName: 'Kit',
       matchResumeAt: 0,
     });
-    expect(store.getState().matchPause).toEqual({ by: 'owner-1', name: 'Kevin', resumeAt: 0 });
+    expect(store.getState().matchPause).toEqual({ by: 'owner-1', name: 'Kit', resumeAt: 0 });
     room.emit('match.resumed', {});
     expect(store.getState().matchPause).toBeUndefined();
   });
@@ -113,7 +113,7 @@ describe('RoomClient', () => {
       {
         seat: 0,
         userId: 'owner-1',
-        name: 'Kevin',
+        name: 'Kit',
         team: 0,
         connected: true,
         ready: true,

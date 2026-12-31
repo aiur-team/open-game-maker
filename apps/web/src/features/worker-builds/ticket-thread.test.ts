@@ -146,3 +146,26 @@ it('shows a round and its decision once, unless only the round has the media', (
   expect(askedByCommand(posted, [{ ...words, answeredAt: '2026-12-17T00:00:00Z' }])).toBe(true);
   expect(askedByCommand(review({ id: 'else', decisionIds: [] }), [words, pictured])).toBe(false);
 });
+
+it('keeps the build chat’s lines in the order sent, and one still waiting at the end', () => {
+  const line = (id: string, at: string, sequence?: number): StreamedChatMessage => ({
+    id,
+    job_id: 'j',
+    at: `2026-12-16T00:${at}:00Z`,
+    actor: sequence === undefined ? 'creator' : 'agent',
+    kind: 'text',
+    text: id,
+    ...(sequence === undefined ? { optimistic: true } : { sequence }),
+  });
+  // The first line's clock runs fast, and the waiting message's runs slow.
+  const lines = [line('first', '05', 1), line('second', '03', 2), line('waiting', '00')];
+  const thread = [{ id: 't', text: 'thread', at: '2026-12-16T00:04:00Z' }];
+  expect(read(orderThread<never>(joinBuildChat(thread, lines, false), []))).toEqual([
+    'thread',
+    'first',
+    'second',
+    'waiting',
+  ]);
+  const older = [{ id: 'o', text: 'oldest read', at: '2026-12-16T00:01:00Z' }];
+  expect(joinBuildChat(older, lines, true).map(({ text }) => text)).toContain('waiting');
+});

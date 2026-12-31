@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { FontsBoardScreen } from './GlassFontsBoard';
+import { FontsBoardRow, FontsBoardScreen } from './GlassFontsBoard';
 
 it('renders the NgFonts board shell: glows, top bar, step dots and the Skip and Next row', () => {
   const { container } = render(
@@ -26,4 +26,14 @@ it('renders the NgFonts board shell: glows, top bar, step dots and the Skip and 
     '',
   ]);
   expect(root?.querySelector('.ngf-act > .gb.acc[aria-label="Next"]')).not.toBeNull();
+});
+
+it('holds the place of a sample whose font is not there yet, instead of drawing it in another font', () => {
+  const row = (loading: boolean) => (
+    <FontsBoardRow name="Cinzel" sample="Quest updated" detail="Serif" loading={loading} onSelect={() => {}} />
+  );
+  const { container, rerender } = render(row(true));
+  expect(container.querySelector('.smp')).toHaveAttribute('data-loading');
+  rerender(row(false));
+  expect(container.querySelector('.smp')).not.toHaveAttribute('data-loading');
 });

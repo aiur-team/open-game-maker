@@ -4,6 +4,7 @@ import type { GameManifest } from '@ogm/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { mountGameFrame } from './frame';
+import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS } from './load-watchdog';
 
 const manifest = { id: 'game', inputs: { actions: {} } } as unknown as GameManifest;
 
@@ -15,15 +16,20 @@ it.each<[string, string, number, (options: GameFrameOptions) => void]>([
   [
     'after a load report',
     'load-stalled',
-    20_000,
+    LOAD_SILENCE_MS,
     (options) =>
       options.onLoad?.({ t: 'load.progress', payload: { phase: 'boot', loaded: 3, total: 100, cachedBytes: 0 } }),
   ],
-  ['in a game that reports no load', 'first-frame-stalled', 60_000, (options) => options.onReady?.(manifest, [])],
+  [
+    'in a game that reports no load',
+    'first-frame-stalled',
+    FIRST_FRAME_SILENCE_MS,
+    (options) => options.onReady?.(manifest, []),
+  ],
   [
     'after the load, before the first picture',
     'first-frame-stalled',
-    60_000,
+    FIRST_FRAME_SILENCE_MS,
     (options) => {
       options.onReady?.(manifest, []);
       const counts = { fetchedBytes: 1, cachedBytes: 0, fetchedFiles: 1, cachedFiles: 0 };
@@ -54,7 +60,7 @@ it.each<[string, string, number, (options: GameFrameOptions) => void]>([
   start(options);
   for (let elapsed = 0; elapsed < 3 * limit; elapsed += limit - 1_000) {
     vi.advanceTimersByTime(limit - 1_000);
-    options.onAssetProgress?.();
+    options.onAssetProgress?.(0.5);
   }
   vi.advanceTimersByTime(limit - 1);
   expect(controller.state().bridgeState).not.toBe('error');

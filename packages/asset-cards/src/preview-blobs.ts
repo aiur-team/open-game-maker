@@ -12,24 +12,25 @@ type Imported = {
   visibility?: string;
 };
 
-/** Preview keys and their imported blob hashes by card id, from the saved index; empty when it is missing or unreadable. */
-export async function readPreviewBlobs(root: string): Promise<Map<string, Imported['previews']>> {
+/** Preview keys and their imported blob hashes by card id, from the entries of an index. */
+export function previewBlobsOf(cards: readonly unknown[]): Map<string, Imported['previews']> {
   const found = new Map<string, Imported['previews']>();
-  let buf: Buffer;
+  for (const card of cards as readonly Imported[])
+    if (typeof card?.id === 'string' && card.previews?.blob) found.set(card.id, card.previews);
+  return found;
+}
+
+/** The same mapping from the saved index, whatever its format version; empty when it is missing or unreadable. */
+export async function readPreviewBlobs(root: string): Promise<Map<string, Imported['previews']>> {
+  const mapped: unknown[] = [];
   try {
-    buf = await readFile(join(root, INDEX_PATH));
-  } catch {
-    return found;
-  }
-  try {
-    scanIndexJson(buf, (card) => {
-      const entry = card as Imported;
-      if (typeof entry?.id === 'string' && entry.previews?.blob) found.set(entry.id, entry.previews);
+    scanIndexJson(await readFile(join(root, INDEX_PATH)), (card) => {
+      if ((card as Imported)?.previews?.blob) mapped.push(card);
     });
   } catch {
     return new Map();
   }
-  return found;
+  return previewBlobsOf(mapped);
 }
 
 /**

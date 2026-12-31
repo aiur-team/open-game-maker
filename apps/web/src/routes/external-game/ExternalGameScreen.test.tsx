@@ -223,8 +223,8 @@ it('defers a verified update and sends the request when the creator chooses to i
 it('ports the ExternalGames board shell and update card', async () => {
   openScreen(available);
   expect(route.chrome).toBe('bare');
-  expect(await screen.findByText('2222222')).toHaveClass('tag');
-  expect(screen.getByText('Update Available')).toHaveClass('h3');
+  expect(await screen.findByText('1111111 → 2222222')).toHaveClass('tag');
+  expect(screen.getByText('Update available')).toHaveClass('h3');
   expect(screen.getByRole('heading', { name: 'Source & updates' }).closest('.top')).not.toBeNull();
   expect(screen.getByText('Your fork').closest('.ex-list .row')).not.toBeNull();
   expect(screen.queryByRole('button', { name: 'Refresh status' })).toBeNull();

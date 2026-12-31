@@ -21,17 +21,18 @@ Games*, 2007). Players differ, so the curve needs a slope, a dial and a safety n
 | Genre | Dials, gentlest first |
 |---|---|
 | Falling-block or match puzzle | preview count, gravity speed, garbage rate, opponent CPU speed |
-| Platformer | checkpoint spacing, gap size against measured jump reach (`gm-genre-platformer`), Hazard count |
+| Platformer | checkpoint spacing, gap size against measured jump reach (`gm-level-design` [jump reach](../../gm-level-design/references/jump-reach.md)), Hazard count |
 | Horde survivor | wave budget, spawn ring distance, elite share, pickup radius |
 | Action combat | enemy wind-up, attack tokens, damage (`gm-combat`) |
 | Racing or party | catch-up items by distance from the leader |
 
-Expose the dial the creator would recognise as one control (`gm-editor-tuning`) and keep the rest internal.
+Expose the dial the creator would recognise as one control (`gm-tunables`) and keep the rest internal.
 
 ## Safety nets
 
-The combat-facing models (hidden rank, opt-in god mode, encounter assist, last sliver, mercy) and their numbers live
-in `gm-combat` `references/player-bias.md`; the cards are `adaptive-assist` and `last-stand-grace`. Beyond combat:
+The numbers for hidden rank and encounter assist are in `gm docs pattern adaptive-assist`, those for the last sliver and
+mercy in `gm docs pattern last-stand-grace`. Hitbox bias and first-shot misses are in `gm-combat`
+`references/player-bias.md`. Beyond combat:
 
 - **Perceived odds:** players expect stated odds to favour them. Sid Meier (GDC 2010, "The Psychology of Game
   Design") changed Civilization Revolution's combat after players with 3:1 odds felt cheated by a loss. Shown

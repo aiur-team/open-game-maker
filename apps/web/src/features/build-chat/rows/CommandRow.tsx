@@ -1,29 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { GlassChatMessage } from '../../../components/glass';
-import { api } from '../../../lib/api/client';
-import { CommandCard, type CommandBudget } from '../command-card';
+import { CommandCard } from '../command-card';
 import { useChatAnswer } from '../commands';
 import type { StreamedChatMessage } from '../stream';
 
 export function CommandRow({ message, messages }: { message: StreamedChatMessage; messages: StreamedChatMessage[] }) {
   const command = message.command;
-  const [budget, setBudget] = useState<CommandBudget>();
   const [answering, setAnswering] = useState(false);
   const [failed, setFailed] = useState(false);
   const answerCommand = useChatAnswer();
-
-  useEffect(() => {
-    let active = true;
-    void api<CommandBudget>(`/jobs/${encodeURIComponent(message.job_id)}/commands/budget`)
-      .then((next) => {
-        if (active) setBudget(next);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [message.job_id, messages.length, command?.status]);
 
   if (!command) return message.text ? <p className="build-chat-row command">{message.text}</p> : null;
 
@@ -43,7 +29,6 @@ export function CommandRow({ message, messages }: { message: StreamedChatMessage
       <CommandCard
         message={message}
         mediaById={(id) => messages.find((candidate) => candidate.id === id)}
-        budget={budget}
         busy={answering}
         onAnswer={(optionId) => void answer(optionId)}
       />

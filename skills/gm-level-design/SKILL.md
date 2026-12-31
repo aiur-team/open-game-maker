@@ -7,8 +7,9 @@ description: Load for any setting, map, level, dungeon, town, camp or arena tick
 
 A setting is a sequence of experiences delivered through space. Build it in this order and never reverse it:
 **layout → blockout → play → dress → light → verify**. Art on a broken layout is wasted; a good layout survives any
-art pass. `gm-map-inspiration` supplies the source layout; this skill makes it a level. Engine-neutral background is in
-the vendored `level-design` skill (`skills/vendor/gamedev/level-design`); the house rules below win where they differ.
+art pass. `gm-map-inspiration` supplies the source layout; this skill makes it a level. Gaps and ledges are sized
+by [jump reach](references/jump-reach.md); levels made by code follow [procedural layouts](references/procedural-layouts.md)
+and [noise and scatter](references/noise-and-scatter.md).
 
 ## Read first
 
@@ -31,6 +32,7 @@ techniques with their numbers: [references/layout.md](references/layout.md). Dec
 - **Landmarks**: one big, lit, unique feature per area, visible from the spawn and from two other rooms.
 - **Encounter spaces**: the whole arena inside the phone camera, two exits, an overlook before it, a rest after.
 - **Pacing**: a sawtooth of tension and rest; a new mechanic is introduced safely before it is tested.
+- **Ideas for what a space does**: `gm skills search --kind mechanic role:setting <words>`.
 
 Then run the checker until it has no errors:
 
@@ -47,7 +49,9 @@ pacing, and prints the critical path. Answer every warning in the workpad (fixed
 Build the layout as a scene document with the set adapter (`gm scene pull <game> <scene> --pack <set>`, edit,
 `gm scene push`), ground and collision first, using the adapter's assemblers for structures (`gm-assets`, "Structures
 are assembled, not placed"). Placeholders are fine; scale is not optional. Play it with `gm run` and walk the critical
-path: can you see where to go from every room entrance? Fix the layout before dressing.
+path: can you see where to go from every room entrance? Where somebody took a wrong turn, replay that way with the same
+camera, state and seed, stop just before the turn, and name what drew them there. Change that, not the sign beside it (idea
+from `level-design` in ndragun92/gamedev-craft, MIT). Fix the layout before dressing.
 
 A game that declares a pool in its editor (`editorCategories`, a `scenes` subcategory) needs no pool file for the
 creator's scenes: publishing puts every scene that is in the pool, and that the game's `loadScene` accepted, into the

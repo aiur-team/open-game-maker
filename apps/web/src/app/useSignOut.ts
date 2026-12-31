@@ -1,0 +1,21 @@
+import { useState } from 'react';
+
+import { resetReviewDrafts } from '../features/commands-inbox/drafts';
+import { signOut } from '../lib/api/auth';
+
+/** Signs out together with every draft that must not meet the next account. */
+export function useSignOut(onFailed: () => void) {
+  const [signingOut, setSigningOut] = useState(false);
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+      resetReviewDrafts();
+    } catch {
+      onFailed();
+      setSigningOut(false);
+    }
+  };
+  return { signingOut, handleSignOut };
+}

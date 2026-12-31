@@ -8,8 +8,15 @@ import {
 } from '@ogm/contracts/browser';
 
 import { getOptionalSaves, getSaveWithRevision } from '../../features/editor/api';
+import { UnreadableSave } from '../../features/editor/save-api';
+import { ApiError } from '../../lib/api/client';
 
 export const IMPORTED_SAVE_READ_TIMEOUT_MS = 30_000;
+/**
+ * For a save this device has no copy of, so there is nothing else to open. Behind a game's own download at 1.4 Mbit/s
+ * the list alone took 11 s (#4784).
+ */
+export const ONLY_COPY_TIMEOUT_MS = 20_000;
 
 export type SaveManifest = Pick<
   GameManifest,
@@ -51,7 +58,30 @@ export async function assertRecoverableSave(
   await assertImportedSaveCompatible(save, manifest, allowMigration);
 }
 
-export async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs = 5_000): Promise<T> {
+/** No answer about the stored save: it may exist, and be newer than anything on this device. */
+export class SaveNotFetched extends Error {
+  constructor(cause: unknown) {
+    super('save not fetched', { cause });
+    this.name = 'SaveNotFetched';
+  }
+}
+
+/** The answer, asked once more with `again` when the line failed. What the server refused is not asked again. */
+export async function fetched<T>(first: Promise<T>, again?: () => Promise<T>): Promise<T> {
+  try {
+    return await first;
+  } catch (error) {
+    if (error instanceof UnreadableSave || (error instanceof ApiError && error.status < 500)) throw error;
+    if (again) return fetched(again());
+    throw new SaveNotFetched(error);
+  }
+}
+
+export async function boundedRead<T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = 5_000,
+  timedOut = new Error('save request timed out'),
+): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -60,7 +90,7 @@ export async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, 
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           controller.abort();
-          reject(new Error('save request timed out'));
+          reject(timedOut);
         }, timeoutMs);
       }),
     ]);
@@ -102,4 +132,26 @@ export async function readCloudRevision(scope: ReadScope, requestedRevision: num
   );
   if (revision !== requestedRevision) throw new Error('save revision changed');
   return save;
+}
+
+type SaveOrder = { stream: string; sequence: number };
+
+export function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
+  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
+  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
+    ? order
+    : undefined;
+}
+
+/**
+ * The cloud revision of a save in an older imported format. Starting over from it writes the current format over it,
+ * which the server takes only as a migration.
+ */
+export async function olderFormatRevision(
+  prepared: { save: SaveData<unknown>; revision?: number; local: boolean } | undefined,
+  current: GameManifest['importedSave'],
+): Promise<number | undefined> {
+  if (!current || !prepared || prepared.local || !isSaveBytes(prepared.save.data)) return undefined;
+  const { compatibility } = await unpackImportedSave(prepared.save.data);
+  return sameImportedSaveCompatibility(compatibility, current) ? undefined : prepared.revision;
 }

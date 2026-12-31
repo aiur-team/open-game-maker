@@ -11,7 +11,7 @@ function SaveSection({ title, children }: { title: string; children: ReactNode }
   return (
     <section className="ogm-save-history" aria-label={title}>
       <h3>{title}</h3>
-      <div className="ogm-save-history-list">{children}</div>
+      <div className="ogm-save-history-list ogm-save-recovery-list">{children}</div>
     </section>
   );
 }
@@ -138,6 +138,7 @@ export function RecoveryList({
           {local.map((copy, index) => (
             <GlassSaveEntry
               key={copy.key}
+              thumbnail={copy.thumbnail}
               title={<RecoveryDate createdAt={copy.createdAt} />}
               detail={<CopyDetails copy={copy} label="Not synced" />}
               action={
@@ -172,6 +173,7 @@ export function RecoveryList({
           {legacy.map((copy, index) => (
             <GlassSaveEntry
               key={copy.key}
+              thumbnail={copy.thumbnail}
               title={<RecoveryDate createdAt={copy.createdAt} />}
               detail={<CopyDetails copy={copy} label="On this device" />}
               action={

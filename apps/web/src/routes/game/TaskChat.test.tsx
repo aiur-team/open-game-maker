@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { chatWorkQueryKey } from '../../features/build-chat/chat-work';
 import { useConversation } from '../../features/build-chat/conversation';
+import { editorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
 import type { GameConversationTurn } from '../../features/build-chat/useGameConversation';
@@ -27,7 +28,10 @@ beforeEach(() => {
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
   useDock.getState().reset();
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetChatAssetDrafts();
+});
 
 /** The editor's own controls can fold the chat, as the map does. */
 const Navs = () => <button onClick={usePanelNavigation().closeChat}>Fold the chat</button>;
@@ -298,4 +302,17 @@ it('goes back to the game’s chat when the task can no longer be read, and leav
   expect(chat.placeholders()).toEqual(['Ask for a change']);
   expect(screen.getByRole('button', { name: 'Minimise' })).toBeVisible();
   expect(fold).toHaveFocus();
+});
+
+it('folds an open task away for something attached to the game’s chat, and keeps what was typed to it', async () => {
+  const chat = await openEditor();
+  await chat.open();
+  chat.type('Half a thought');
+  act(() => stageChatAssets(editorAssetDraftKey('g_1', 'main'), [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
+  expect(chat.title()).toBeNull();
+  expect(screen.getByLabelText('Tagged assets')).toHaveTextContent('Gravestone');
+  await chat.open();
+  expect(chat.field()).toHaveValue('Half a thought');
+  act(() => stageChatAssets(editorAssetDraftKey('g_1', 'main'), [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
+  expect(chat.title()).toBeNull();
 });

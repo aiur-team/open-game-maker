@@ -59,7 +59,7 @@ it('accepts commit-pinned GitHub URLs in credits and still checks their query st
 });
 
 it('accepts contacts in verified upstream license copies only', () => {
-  const license = file('public/licenses/butano/butano.txt', 'Example author <author@example.org>');
+  const license = file('public/licenses/butano/butano.txt', 'Example author <author@example.co.uk>');
   const verified = { ...license, sha256: '778e09f3efa10c25037a5cd3e50db24a0f795239dce439266d0234cedf9225d9' };
   const elsewhere = { ...verified, path: `${gamePath}/docs/credits.md` };
   expect(piiRule(input(verified))).toEqual([]);
@@ -74,7 +74,7 @@ it('accepts contacts in verified upstream license copies only', () => {
 
 it('accepts the contacts in the exact LÖVE license only', () => {
   const sha256 = 'fd5525d32560955b8e09541de6ddcda9d8bf9e191d2143ead1866c10b4627e95';
-  const license = { ...file('x', 'Example author <author@example.org>\n12 Example Street'), sha256 };
+  const license = { ...file('x', 'Example author <author@example.co.uk>\n12 Example Street'), sha256 };
   const at = (path: string, change = {}) =>
     piiRule({ ...input({ ...license, path, ...change }), gamePath: '', ogmDir: 'ogm' });
   for (const folder of ['', 'ogm/']) expect(at(`${folder}public/licenses/love-11.5.txt`)).toEqual([]);

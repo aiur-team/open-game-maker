@@ -113,7 +113,7 @@ const path = [
   ['EditMenu', 'button:has-text("Activity")', 'Activity'],
   ['PlayView', '[aria-label="Pause and menu"]', 'PauseMenu'],
   ['PauseMenu', '[aria-label="Report a bug"]', 'BugReport'],
-  ['ProdSettings', 'a[aria-label="Resources"]', 'Resources'],
+  ['SettingsHierarchy', 'a[href="Resources.dc.html"]', 'Resources'],
   ['GamesOpen', '[aria-label="Blobs VS Blocks settings"] >> nth=0', 'GameSettings'],
   ['GameSettings', 'a[aria-label="Close"]', 'Games'],
   ['GameSettings', 'a:has-text("Assets")', 'ABAllowlist'],
@@ -121,9 +121,8 @@ const path = [
   ['GameSettings', 'a:has-text("Access")', 'AccessEntry'],
   ['AccessEntry', 'a[aria-label="Close"]', 'GameSettings'],
   ['ForksTree', 'a[aria-label="Night Mode fork"]', 'Forks'],
-  ['NgPlayers', '[aria-label="Next"]', 'ProdNgAdjust'],
-  ['ProdNgAdjust', 'a[aria-label="Next"]', 'NgSummary'],
-  ['ProdSettingsCredits', 'a[aria-label="Back"][data-proto-chrome]', 'ProdSettings'],
+  ['NgPlayers', '[aria-label="Next"]', 'AssetBrowser'],
+    ['ProdSettingsCredits', 'a[aria-label="Back"][data-proto-chrome]', 'SettingsHierarchy'],
   ['Games', 'nav[aria-label="Screen size"] a[aria-label="Phone landscape"]', 'GamesLandscape'],
   ['Join', 'nav[aria-label="Screen size"] a[aria-label="Every screen"]', 'Screens'],
   ['Screens', 'a:has-text("Score claim by QR")', 'ScoreClaim'],
@@ -146,7 +145,7 @@ for (const [from, sel, to] of path) {
 }
 
 fs.mkdirSync(shots, { recursive: true });
-for (const b of ['Screens', 'Main', 'Games', 'GamesOpen', 'NgGenre', 'PlayView', 'PauseMenu', 'V2CellarArena', 'Activity', 'ProdSettings', 'GameSettings', 'ForksTree', 'ProdNgAdjust', 'Versions', 'GamesLandscape']) {
+for (const b of ['Screens', 'Main', 'Games', 'GamesOpen', 'NgGenre', 'PlayView', 'PauseMenu', 'V2CellarArena', 'Activity', 'SettingsHierarchy', 'GameSettings', 'ForksTree', 'AssetBrowser', 'Versions', 'GamesLandscape']) {
   await open(page, b);
   await page.screenshot({ path: `${shots}/${b}.png` });
 }

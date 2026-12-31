@@ -118,7 +118,11 @@ function walk(ws: string): Walked[] | string {
   return out;
 }
 
-export function scan(ws: string): Scan {
+/** What the workspace step leaves out: build output, and the logs it archives itself. */
+const regenerable = (rel: string, media: boolean): boolean => SKIP.test(rel) || (!media && REGEN.test(rel));
+
+/** `leaveOut` names the untracked files that need no proof; every other file is a candidate. */
+export function scan(ws: string, hash = hashFile, leaveOut = regenerable): Scan {
   const v = vouched(ws);
   if (typeof v === 'string') return { keep: v };
   const files = walk(ws);
@@ -128,9 +132,9 @@ export function scan(ws: string): Scan {
     if (v.ok.has(f.rel) || f.bytes === 0) continue;
     const media = MEDIA.has(ext(f.rel));
     // A changed tracked file is always judged, even under a build-like folder name.
-    if (!v.tracked.has(f.rel) && (SKIP.test(f.rel) || (!media && REGEN.test(f.rel)))) continue;
+    if (!v.tracked.has(f.rel) && leaveOut(f.rel, media)) continue;
     try {
-      const h = hashFile(join(ws, f.rel));
+      const h = hash(join(ws, f.rel));
       candidates.push({ ...f, ...h, media });
     } catch (e) {
       return { keep: `cannot read ${f.rel}: ${(e as Error).message}` };

@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { REPORT_LOG_PREFIX, agentDefaultLabels, type JobPlan, type RepairTicket } from '@ogm/contracts';
+import {
+  REPORT_LOG_PREFIX,
+  agentDefaultLabels,
+  editorContextSection,
+  type JobPlan,
+  type RepairTicket,
+} from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
@@ -17,7 +23,7 @@ export type RenderIssueInput = {
   standalone?: boolean;
   /** Where the game's code is, when that isn't the repository of its ticket. */
   codeRepo?: string;
-  /** A player's bug report: the worker names it and answers before it starts. */
+  /** A player's bug report: the worker names it before it starts. */
   bugReport?: boolean;
   planner?: { parent: number; gameSlug: string; role: string; decisions: string[] };
 };
@@ -35,6 +41,7 @@ export function renderIssue(input: RenderIssueInput): {
     input.plan.summary.trim(),
     scopeSection(input.plan),
     acceptanceSection(input.ticket),
+    ...(input.plan.context ? [editorContextSection(input.plan.context)] : []),
   ];
   sections.push(
     [
@@ -141,10 +148,10 @@ function includedLine(value: string): string {
 const BUG_REPORT_FIRST = [
   '## First',
   '1. Give this ticket a title of about six words that sums up the problem, for example "Endless walk after the café shift": `gh issue edit <this ticket> --title "<title>"`. The chat and the task take it over.',
-  '2. Comment in one or two plain sentences what you understood and what you check first. The player is waiting for that answer.',
+  '2. The helper in the chat has already answered the player with what it understood. Do not repeat that: comment once you know more, in one or two plain sentences.',
 ].join('\n');
 
-function codeRepoSection(codeRepo: string | undefined): string[] {
+export function codeRepoSection(codeRepo: string | undefined): string[] {
   if (!codeRepo) return [];
   return [
     [
@@ -155,19 +162,19 @@ function codeRepoSection(codeRepo: string | undefined): string[] {
   ];
 }
 
-function scopeSection(plan: JobPlan): string {
+export function scopeSection(plan: JobPlan): string {
   const included = plan.scope.included.length > 0 ? plan.scope.included.map(includedLine) : ['- included: none'];
   const excluded =
     plan.scope.excluded.length > 0 ? plan.scope.excluded.map((value) => `- excluded: ${value}`) : ['- excluded: none'];
   return ['## Scope', ...included, ...excluded].join('\n');
 }
 
-function acceptanceSection(ticket: PlanTicket): string {
+export function acceptanceSection(ticket: PlanTicket): string {
   const criteria = ticket.acceptanceCriteria.length > 0 ? ticket.acceptanceCriteria : ['none specified'];
   return ['## Acceptance', ...criteria.map((value) => `- ${value}`)].join('\n');
 }
 
-function skillsSection(ticket: PlanTicket, shippedSkills: readonly string[]): string {
+export function skillsSection(ticket: PlanTicket, shippedSkills: readonly string[]): string {
   const shipped = new Set(shippedSkills);
   const requested = [...new Set(ticket.skills)].filter((name) => shipped.has(name));
   const ordered = [
@@ -177,9 +184,10 @@ function skillsSection(ticket: PlanTicket, shippedSkills: readonly string[]): st
   return ['## Load skills', ...ordered.map((name) => `- ${name}`)].join('\n');
 }
 
-function validateStructuredFields(plan: JobPlan, ticket: PlanTicket): void {
+export function validateStructuredFields(plan: JobPlan, ticket: PlanTicket): void {
   const fields = [
     plan.title,
+    ticket.title ?? '',
     plan.summary,
     ...plan.scope.included,
     ...plan.scope.excluded,

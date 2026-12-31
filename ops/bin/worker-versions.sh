@@ -68,11 +68,14 @@ stop_if_live() {
     2) finish 2 ;;
   esac
   [[ $live_sha != "$short" ]] || { say "$short is already live (version $live_id)"; finish 0; }
+  not_stopped cloudflare
 }
 
 # upload_version <wrangler arguments...>: a version that no player gets yet, as $new_id with its own address $url.
 new_id= url=
 upload_version() {
+  # Asked again: the build before this took minutes.
+  not_stopped cloudflare
   if ((first)); then
     # Cloudflare takes a new version only for a Worker that exists. No domain points at it yet, and it has no tag, so an
     # interrupted first run never counts as deployed.

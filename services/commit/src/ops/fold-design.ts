@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
 import { DesignDocSchema, gameSourcePath } from '@ogm/contracts';
 import { distributeDesign } from './distribute-design.js';
-import { readGameFolder } from './game-folder.js';
 import { GitHubRequestError } from '../github-request.js';
 import { mainHead } from '../boundary/inputs.js';
 import { normalizeCommitPath } from '../paths.js';
@@ -9,7 +7,10 @@ import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { createCommit, createTreeFromFiles } from './git-data.js';
+import { gameOnMain } from './game-on-main.js';
+import { mergedCommits } from './merged-commits.js';
 import type { ExtractCommitOp } from './operation-types.js';
+import { storedCommit } from './stored-commit.js';
 
 type CommitData = { tree: { sha: string } };
 
@@ -29,7 +30,7 @@ function isNonFastForward(error: unknown): boolean {
 export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: OperationContext): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
   const folder = repository.path;
-  let files = [];
+  let files: { path: string; content: string }[] = [];
   for (const file of op.files) {
     let path: string;
     try {
@@ -44,7 +45,8 @@ export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: Op
 
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
-  let base = op.base;
+  const source = await storedCommit(context, github.request, op.gameId, repository, op.base);
+  let base = source.sha;
   const isEffectiveFold = op.promotion !== true && op.files.length === 1 && op.files[0]?.path === 'design/design.json';
   const parsed = isEffectiveFold ? DesignDocSchema.parse(JSON.parse(op.files[0]!.content)) : undefined;
   const effective = parsed && {
@@ -52,17 +54,40 @@ export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: Op
     globals: parsed.globals,
     entities: parsed.entities,
   };
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (effective) files = await distributeDesign(github.request, repository, base, effective);
-    const verdict = await context.gate.evaluate({
+  const evaluate = (sha: string) =>
+    context.gate.evaluate({
       kind: op.kind,
       gameId: op.gameId,
       repository,
       files,
-      sha: base,
+      sha,
       gamePath: folder,
       ...(op.promotion === true ? { promotion: true } : {}),
     });
+  /** Continues on main when the game there is still the one that was built; otherwise returns the operation's result. */
+  const moveToMain = async (): Promise<CommitResult | null> => {
+    const main = await mainHead(github.request, repository);
+    if (effective) {
+      const state = await gameOnMain(github.request, repository, source, main, files);
+      if (state === 'too large') return refused('size', 'game source tree is too large');
+      if (state === 'changed') return refused('denylist', 'game changed since the build');
+      if (state === 'folded') {
+        const verdict = await evaluate(main);
+        return verdict.allowed ? { ok: true, sha: main } : { ok: false, verdict };
+      }
+    }
+    base = main;
+    return null;
+  };
+  /* A commit from before the game's move lacks the files that make its repository work, so never build on it. */
+  if (source.keeps) {
+    if (effective) files = await distributeDesign(github.request, repository, base, effective);
+    const result = await moveToMain();
+    if (result) return result;
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (effective) files = await distributeDesign(github.request, repository, base, effective);
+    const verdict = await evaluate(base);
     if (!verdict.allowed) return { ok: false, verdict };
 
     try {
@@ -71,58 +96,20 @@ export async function foldDesign(op: ExtractCommitOp<'fold_design'>, context: Op
         repo: repository.name,
         commit_sha: base,
       });
+      const parents = [base, ...(await mergedCommits(github.request, repository, base, op.merged))];
       const tree = await createTreeFromFiles(github.request, repository, files, parent.data.tree.sha);
-      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, [base]);
+      const sha = await createCommit(github.request, repository, `design: fold ${op.gameId}`, tree, identity, parents);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         ...repository,
         repo: repository.name,
-        ref: 'heads/main',
-        sha,
-        force: false,
+        ...{ ref: 'heads/main', sha, force: false },
       });
       return { ok: true, sha };
     } catch (error) {
       if (!isNonFastForward(error)) throw error;
       if (attempt === 2) return refused('denylist', 'main moved during design fold');
-      const next = await mainHead(github.request, repository);
-      if (effective) {
-        const [built, current] = await Promise.all(
-          [op.base, next].map((sha) => readGameFolder({ request: github.request, repository, sha, gamePath: folder })),
-        );
-        const signature = (entries: typeof built.entries) =>
-          JSON.stringify(
-            entries.map(({ path, mode, sha }) => [path, mode, sha]).sort((a, b) => a[0]!.localeCompare(b[0]!)),
-          );
-        if (built.truncated || current.truncated) return refused('size', 'game source tree is too large');
-        if (signature(built.entries) !== signature(current.entries)) {
-          // A ref update can succeed even when its response is lost. Recognize only the exact intended fold,
-          // and require every other game file to remain unchanged before reusing that commit.
-          const desired = files;
-          const expected = new Map(built.entries.map((entry) => [entry.path, { mode: entry.mode, sha: entry.sha }]));
-          for (const file of desired) {
-            const bytes = Buffer.from(file.content);
-            const sha = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
-            expected.set(file.path.slice(folder.length + 1), { mode: '100644', sha });
-          }
-          const matches =
-            current.entries.length === expected.size &&
-            current.entries.every((entry) => {
-              const item = expected.get(entry.path);
-              return item?.mode === entry.mode && item.sha === entry.sha;
-            });
-          if (!matches) return refused('denylist', 'game changed since the build');
-          const verdict = await context.gate.evaluate({
-            kind: op.kind,
-            gameId: op.gameId,
-            repository,
-            files: desired,
-            sha: next,
-            gamePath: folder,
-          });
-          return verdict.allowed ? { ok: true, sha: next } : { ok: false, verdict };
-        }
-      }
-      base = next;
+      const result = await moveToMain();
+      if (result) return result;
     }
   }
   return refused('denylist', 'main moved during design fold');

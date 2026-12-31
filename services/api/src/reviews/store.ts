@@ -12,7 +12,8 @@ type CommandReviewRow = typeof schema.commandReviews.$inferSelect;
 export type RecordReviewInput = {
   gameId: string;
   command: GameCommand;
-  optionId: string;
+  // Absent when the review liked nothing.
+  optionId?: string;
   review: CommandReviewValue;
   at?: string;
 };
@@ -29,6 +30,7 @@ export function recordReview(db: Db, input: RecordReviewInput): CommandReviewEnt
     reason: reason ?? null,
   }));
   const notes = input.review.notes ?? null;
+  const optionId = input.optionId ?? '';
   const existing = db
     .select()
     .from(schema.commandReviews)
@@ -40,7 +42,7 @@ export function recordReview(db: Db, input: RecordReviewInput): CommandReviewEnt
     )
     .orderBy(desc(schema.commandReviews.at), desc(sql`rowid`))
     .get();
-  if (existing !== undefined && sameReview(existing, input.optionId, likes, dislikes, notes)) return toEntry(existing);
+  if (existing !== undefined && sameReview(existing, optionId, likes, dislikes, notes)) return toEntry(existing);
 
   const row: CommandReviewRow = {
     id: reviewId(),
@@ -51,7 +53,7 @@ export function recordReview(db: Db, input: RecordReviewInput): CommandReviewEnt
     commandId: input.command.command_id,
     decisionId: input.command.decision_id,
     question: input.command.question,
-    optionId: input.optionId,
+    optionId,
     likes: JSON.stringify(likes),
     dislikes: JSON.stringify(dislikes),
     notes,
@@ -149,7 +151,7 @@ function toEntry(row: CommandReviewRow): CommandReviewEntry {
     command_id: row.commandId,
     decision_id: row.decisionId,
     question: row.question,
-    option_id: row.optionId,
+    option_id: row.optionId || null,
     likes: JSON.parse(row.likes) as CommandReviewEntry['likes'],
     dislikes: JSON.parse(row.dislikes) as CommandReviewEntry['dislikes'],
     notes: row.notes,

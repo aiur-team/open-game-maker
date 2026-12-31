@@ -1,0 +1,9 @@
+/* Where the boards draw buttons with the small shadow and no light line inside: Activity, the menus over a game, the
+   on-screen keyboard and the Games page's Menu button. */
+.activity-screen,
+.platform-pause-dialog.mf-panel,
+.ogm-glass-sheet.controller-keyboard,
+.studio-menu-button[data-library='true'] {
+  --ogm-component-orb-shadow: var(--ogm-component-shadow-soft);
+  --ogm-component-button-shadow: var(--ogm-component-shadow-soft);
+}

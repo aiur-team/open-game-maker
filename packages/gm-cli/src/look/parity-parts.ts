@@ -111,14 +111,57 @@ export function compareParts(
   );
 }
 
-/** Score the entire frame and every named design part. An unannotated design cannot pass. */
+/**
+ * The parts one screen of the app compares: every declared one, and the board's own marks that are on the page whole. A
+ * board's mark that runs off its page has no picture to compare; what shows of it is declared by its rows.
+ */
+export function comparableParts(
+  design: Record<string, Rect>,
+  declared: Record<string, unknown>,
+  { width, height }: Pick<Image, 'width' | 'height'>,
+): Record<string, Rect> {
+  return Object.fromEntries(
+    Object.entries(design).filter(([name, box]) => Object.hasOwn(declared, name) || valid(box, width, height)),
+  );
+}
+
+/** The name a screen's `from` box has among its parts while they are measured. */
+export const CORNER = '@from';
+
+/** Where to cut the `from` box out of both pages at one size, and the parts inside it measured from its corner. */
+export function cutOuts(design: Record<string, Rect>, live: Record<string, Rect>, page: Rect) {
+  const boxes = [design, live].map((parts) => {
+    if (!valid(parts[CORNER], page.w, page.h)) throw new Error('the box to measure from is not wholly on the page');
+    return parts[CORNER];
+  });
+  const origins = boxes.map((box) => ({ x: Math.floor(box.x), y: Math.floor(box.y) }));
+  const size = (side: 'w' | 'h', axis: 'x' | 'y') =>
+    Math.min(
+      Math.ceil(Math.max(...boxes.map((box) => box[side]))) + 1,
+      ...origins.map((origin) => page[side] - origin[axis]),
+    );
+  const w = size('w', 'x'),
+    h = size('h', 'y');
+  return [design, live].map((parts, side) => ({
+    crop: { ...origins[side]!, w, h },
+    parts: Object.fromEntries(
+      Object.entries(parts)
+        .filter(([part]) => part !== CORNER)
+        .map(([part, box]) => [part, { ...box, x: box.x - origins[side]!.x, y: box.y - origins[side]!.y }]),
+    ),
+  }));
+}
+
+/** Score the entire frame (or, with `only`, that one part of it) and every named design part. An unannotated design cannot pass. */
 export function scoreParityFrame(
   design: Record<string, Rect>,
   live: Record<string, Rect>,
   a: Image,
   b: Image,
+  only?: string,
 ): ParityFrame {
-  const image = parityImage(a, b, { x: 0, y: 0, w: a.width, h: a.height });
+  const whole = { x: 0, y: 0, w: a.width, h: a.height };
+  const image = parityImage(a, b, only === undefined ? whole : design[only]!);
   const parts = compareParts(design, live, a, b);
   return {
     width: a.width,

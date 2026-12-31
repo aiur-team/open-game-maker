@@ -77,3 +77,14 @@ it('opens a scene with its fields through the running bridge', async () => {
   expect(requests).toEqual([expect.objectContaining({ t: 'editor.scene.load', payload: { ...head, fields } })]);
   bridge.close();
 });
+
+/* The scene schemas are strict in every build: one that doesn't know `from` would drop the whole request. */
+it('names the cell to start from only to a build that asked for it', async () => {
+  const from = { x: 3, y: 4 };
+  const older = build({ sceneLoading: true, sceneTry: true });
+  await older.open({ ...head, try: true, from });
+  expect(older.request.mock.calls[0]![0]).toEqual({ ...head, try: true });
+  const newer = build({ sceneLoading: true, sceneTry: true, editor: ['scene', 'scene.try', 'scene.from'] });
+  await newer.open({ ...head, try: true, from });
+  expect(newer.request.mock.calls[0]![0]).toEqual({ ...head, try: true, from });
+});

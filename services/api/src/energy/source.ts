@@ -7,6 +7,7 @@ import { draftChargesInWindow } from '../budget/draft-charges.js';
 import { dayKey, nextReset } from '../budget/reset.js';
 import { BUDGET_SETTINGS_ID } from '../budget/settings.js';
 import { netlifyDeploysSince } from './netlify.js';
+import { withOpenRouterKey } from './openrouter.js';
 import { aiurCapacityReadings, type ProviderReading, type ProviderReadings } from './providers.js';
 import type { CapacityView } from '@ogm/aiur-client';
 import { energyCaps, energyResources, type EnergyCaps } from './resources.js';
@@ -54,10 +55,11 @@ export function localSource(deps: EnergySourceDeps & { capacity?: CapacityView |
         month: startOfDay(nextMonthStart(today), now, deps.zone),
       };
       const falCapMicroUsd = readings.find((reading) => reading.provider === 'fal')?.capMicroUsd ?? null;
+      const keyReading = readings.find(({ id, basis }) => id === 'openrouter' && basis !== 'unknown') ?? null;
       const effectiveReadings = deps.capacity
         ? [
             ...readings.filter((reading) => !['claude', 'codex', 'openrouter'].includes(reading.provider)),
-            ...capacityReadings(deps.capacity),
+            ...withOpenRouterKey(capacityReadings(deps.capacity), keyReading),
           ]
         : readings;
       return {

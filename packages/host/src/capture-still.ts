@@ -5,10 +5,19 @@ import {
   type GameToHost,
   type ReportStillOffset,
 } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY, REPORT_PICTURE } from '@ogm/contracts/owned-data';
 import type { Bridge } from '@ogm/iframe-bridge';
 
 type Still = { image: string; fallback?: boolean };
 type Ready = Extract<GameToHost, { t: 'ready' }>['payload'];
+
+/**
+ * Every game gets OWNED_DATA_PLAY for now (#4335): built SDKs read it as "capture no frames", whose report ring grows a
+ * WebKit page by a Worker every 5 s. The host's own private-play rules still follow `ownedData`.
+ */
+export function captureCapabilities(capabilities: readonly string[], ownedData = false): string[] {
+  return [...new Set([...capabilities, OWNED_DATA_PLAY, ...(ownedData ? [] : [REPORT_PICTURE])])];
+}
 
 /** Ask the game for one report picture. `onMissing` hears why there is none, for the report's log. */
 export async function requestStill(

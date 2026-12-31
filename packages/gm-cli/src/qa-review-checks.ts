@@ -54,13 +54,21 @@ function mediaStates(root: Element): MediaState[] {
   });
 }
 
-export async function openTicketBuilds(page: Page, timeout = 20_000) {
+/** Open the menu. Sideways on a phone an opened game covers it, as on its board, so that game is closed first. */
+async function openMenu(page: Page, timeout: number) {
   const menu = page.locator('button[aria-label="Menu"]');
-  await reviewStep('wait for Menu button', () =>
-    menu.waitFor({ state: 'visible', timeout: Math.max(timeout, 60_000) }),
-  );
-  if ((await menu.getAttribute('aria-expanded')) !== 'true')
-    await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
+  await reviewStep('wait for Menu button', () => menu.waitFor({ state: 'attached', timeout }));
+  if ((await menu.getAttribute('aria-expanded')) === 'true') return;
+  if ((page.viewportSize()?.height ?? Infinity) < 600) {
+    /* A small library opens its game by itself a moment after the page shows: whichever comes, the menu is next. */
+    const close = page.getByRole('button', { name: 'Close game' });
+    await close.click({ timeout: 5_000 }).catch(() => undefined);
+  }
+  await menu.click({ timeout });
+}
+
+export async function openTicketBuilds(page: Page, timeout = 20_000) {
+  await openMenu(page, Math.max(timeout, 60_000));
   await reviewStep('open Activity', () =>
     page.getByRole('button', { name: 'Activity', exact: true }).click({ timeout }),
   );
@@ -152,12 +160,7 @@ export async function openReviewDeck(
   }
   const group = page.getByRole('dialog', { name: 'Tasks' });
   if (!(await group.isVisible())) {
-    const menu = page.locator('button[aria-label="Menu"]');
-    await reviewStep('wait for Menu button', () =>
-      menu.waitFor({ state: 'visible', timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) }),
-    );
-    if ((await menu.getAttribute('aria-expanded')) !== 'true')
-      await menu.click({ timeout: Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS) });
+    await openMenu(page, Math.max(timeout, SLOW_HOST_ACTION_TIMEOUT_MS));
     await reviewStep('open Requests', () =>
       page.getByRole('button', { name: /^(Tasks|Requests), \d+ open/ }).click({ timeout }),
     );

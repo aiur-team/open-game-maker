@@ -79,6 +79,8 @@ async function sceneRoutes(models: readonly string[]) {
       ...(body ? { body } : {}),
     });
     const headers = Object.fromEntries(response.headers);
+    /* One account signs every answer: these routes' creator is the `u1` of the other mocks (mock-game-api.ts). */
+    if (headers['x-ogm-user-id']) headers['x-ogm-user-id'] = 'u1';
     return { status: response.status, headers, body: (await response.text()).replaceAll(ids.game, 'game') };
   };
 }

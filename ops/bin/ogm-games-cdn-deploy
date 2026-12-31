@@ -17,7 +17,8 @@
 # `check` runs step 3 on the domain. `domain <host>` gives the Worker an address of its own and never takes one that is
 # in use; `domain off` takes it away. The app asks for games there only once VITE_GAMES_CDN_ORIGIN names it.
 #
-# Config, never printed: api.env holds OGM_PLAY_TOKEN_SECRET and OGM_ASSET_CDN_R2_BUCKET; web.env holds
+# Config, never printed: api.env holds OGM_PLAY_TOKEN_SECRET and OGM_ASSET_CDN_R2_BUCKET, and OGM_STUDIO_API_URL if
+# makers edit on the public address (docs/ops/which-server-answers.md); web.env holds
 # OGM_CLOUDFLARE_ACCOUNT_ID and OGM_PUBLIC_APP_ORIGIN. The token is ~/.config/ogm/cloudflare/workers.token (0600).
 # exit 0 live, already live, rolled back, checked or dry run; 1 failed, and players still have the version before;
 # 2 failed, look at Cloudflare; 3 refused; 64 bad usage; 65 missing config. The last line is `exit=<n> games-cdn-deploy`.
@@ -146,7 +147,9 @@ bucket=$(value "$env_dir/api.env" OGM_ASSET_CDN_R2_BUCKET)
 git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
 git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "${sha:0:12} is not on origin/main"; finish 3; }
 staged "$sha" || finish 3
-git -C "$repo" archive "$sha" services/games-cdn | tar -x -C "$work" || { say 'could not read that commit'; finish 1; }
+# The Worker serves the platform's current frame observer to every build (#4535), so it bundles that one file and its two.
+git -C "$repo" archive "$sha" services/games-cdn services/games-host/src/{frame-observer,audio-output,entry-audio}.ts |
+  tar -x -C "$work" || { say 'could not read that commit'; finish 1; }
 worker=$work/services/games-cdn
 sed -i "s/set-by-ogm-games-cdn-deploy/$bucket/" "$worker/wrangler.toml"
 
@@ -159,8 +162,9 @@ if [[ $mode == deploy ]]; then
   [[ -n $subdomain ]] || { say "Cloudflare did not say the account's workers.dev name; nothing changed"; finish 1; }
   origins="$app_origin https://*.$subdomain.workers.dev"
 fi
-short=${sha:0:12}-$(printf '%s\n' "$secret" "$bucket" "$origins" | sha256sum | cut -c1-6)
-bundle=(--var "APP_ORIGINS:$origins")
+studio=$(value "$env_dir/api.env" OGM_STUDIO_API_URL)
+short=${sha:0:12}-$(printf '%s\n' "$secret" "$bucket" "$origins" "$studio" | sha256sum | cut -c1-6)
+bundle=(--var "APP_ORIGINS:$origins" --var "STUDIO_API_ORIGIN:$studio")
 
 if [[ $mode == dry-run ]]; then
   printf 'PLAY_TOKEN_SECRET=%s\n' "$secret" > "$work/.dev.vars"

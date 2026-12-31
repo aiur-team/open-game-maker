@@ -6,7 +6,8 @@ import { isAssetOriginRequest } from '../artifacts/asset-token.js';
 import type { ApiBindings } from './types.js';
 
 const allowMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
-const allowHeaders = [
+/** Every header the app sends; prod passes these on to the studio too (studio-pass.ts). */
+export const allowHeaders = [
   'accept',
   'authorization',
   'content-encoding',
@@ -38,6 +39,9 @@ const allowHeaders = [
   'x-save-user',
 ];
 const exposeHeaders = [
+  // The web tells how old an answer is by the server's clock, not the device's.
+  'date',
+  'age',
   'accept-ranges',
   'content-range',
   'etag',

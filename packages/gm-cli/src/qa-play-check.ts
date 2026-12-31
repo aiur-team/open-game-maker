@@ -1,7 +1,7 @@
-import sharp from 'sharp';
-
+import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
-import type { StateInputChange } from './qa-play-state.js';
+import { stateMoved, type StateInputChange } from './qa-play-state.js';
+import { THUMB, thumbnail } from './qa-play-thumbnail.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
 export type PlayManifest = {
@@ -49,11 +49,22 @@ export type PlayObservation = {
   inputChange: number | null;
   /** The most any idle window changed once the frame settled: a drop or an animation one window missed (#2131). */
   idlePeak?: number | null;
+  /** The picture never stood still before the idle baseline (#4382): an always-animated scene, or a long fade. */
+  restless?: boolean;
+  /** Thumbnail cells a compact patch of change travelled between the input's two windows, and in the last idle ones. */
+  inputTravel?: number;
+  idleTravel?: number;
+  /** The whole picture kept changing through the input's shots but not the idle ones: a camera following the player. */
+  scrolled?: boolean;
+  /** Full-screen flashes: the idle and input changes are most shots' least change from any idle shot (#4400). */
+  flashing?: boolean;
   /** The frame was still changing by `SETTLED_CHANGE` or more when the input was tried: no movement verdict. */
   unsettled?: boolean;
   /** The game's own state across the input, against its idle samples (#2143); null when the game reports none. */
   stateChange?: StateInputChange | null;
   input: PlayInput | null;
+  /** A number in the game's own state went up and down with the host's stick (see `followsStick`). */
+  followed?: boolean;
   /** WebKit's Playwright API cannot synthesize a touch drag in a game canvas. */
   mouseSwipe?: boolean;
   /** The host stick was driven with synthetic pointer events, not a physical touchscreen. */
@@ -88,6 +99,10 @@ export const MIN_INPUT_CHANGE = 0.02;
 export const INPUT_OVER_IDLE = 4;
 /** The least one input must change of the frame under that rule: well above sprite noise, below one small piece. */
 export const MIN_SMALL_INPUT_CHANGE = 0.005;
+/** A patch of change whose centre moves this many thumbnail cells is a sprite walking, however small (#4382). */
+export const MIN_TRAVEL = 1.5;
+/** An input change at or above this is the whole frame at once (a flash, a fade), not movement. */
+export const EVERYWHERE = 0.95;
 /** An idle change at or above this is a transition still in progress (a loading screen giving way to the game). */
 export const SETTLED_CHANGE = 0.25;
 
@@ -173,21 +188,6 @@ export function gameApiAnswer(input: {
     return { status: 200, body: { rev: input.designRev ?? 1, buildId: input.buildId, doc: input.doc } };
   if (input.path === '/saves') return { status: 200, body: { slots: [] } };
   return { status: 404, body: { error: 'not_found' } };
-}
-
-/**
- * The input moved the game by its own state: it changed a field no idle sample changed, the idle samples covered at
- * least `INPUT_OVER_IDLE` times the input's ticks (time for the game's own periodic changes, such as a piece landing,
- * to show), and the frame visibly changed. Short idle cover proves nothing, so it does not pass.
- */
-export function stateMoved(change: StateInputChange | null | undefined, inputChange: number): boolean {
-  return (
-    !!change &&
-    change.novel.length > 0 &&
-    change.inputTicks > 0 &&
-    change.idleTicks >= INPUT_OVER_IDLE * change.inputTicks &&
-    inputChange >= MIN_SMALL_INPUT_CHANGE
-  );
 }
 
 /**
@@ -284,19 +284,29 @@ export function judgePlay(
     const stateLine = state
       ? `; state ${state.novel.length ? state.novel.slice(0, 3).join(', ') : 'no new field'} over ${state.inputTicks} ticks, idle ${state.idleTicks}`
       : '';
-    const measured = `idle ${share(observation.idleChange)}${peak}, input ${share(observation.inputChange)}${stateLine}`;
+    const restless = observation.restless ? ', never still' : '';
+    const flash = observation.inputChange >= EVERYWHERE && !observation.scrolled;
+    const flashing = observation.flashing && !flash ? ', flashes ignored' : '';
+    const travel = observation.inputTravel ? `, patch moved ${observation.inputTravel.toFixed(1)} cells` : '';
+    const measured = `idle ${share(observation.idleChange)}${peak}${restless}, input ${share(observation.inputChange)}${flashing}${travel}${stateLine}`;
     const maxIdleChange = Math.max(observation.idleChange, observation.idlePeak ?? 0);
+    // A sprite that walks while idle (another character) would travel without the input too.
+    const travelled = (observation.inputTravel ?? 0) >= MIN_TRAVEL && (observation.idleTravel ?? 0) < MIN_TRAVEL;
     const smallMoveOverIdle =
       observation.inputChange >= MIN_SMALL_INPUT_CHANGE && observation.inputChange >= INPUT_OVER_IDLE * maxIdleChange;
-    const frameMoved = observation.inputChange - observation.idleChange >= MIN_INPUT_CHANGE || smallMoveOverIdle;
+    const frameMoved =
+      travelled ||
+      (!flash && (observation.inputChange - observation.idleChange >= MIN_INPUT_CHANGE || smallMoveOverIdle));
     const ambiguousFrameMove =
       requireInputEvidence &&
       frameMoved &&
+      !travelled &&
       !smallMoveOverIdle &&
       observation.inputChange - maxIdleChange < MIN_INPUT_CHANGE;
-    const vetoed = frameMoved && stateUnmoved(state);
+    const vetoed = frameMoved && stateUnmoved(state) && !state?.still; // A still state can be a save (RestoreBound).
     // To verify release input from pixels, require a settled frame and account for every sampled idle window.
     const moved =
+      observation.followed ||
       (frameMoved && !ambiguousFrameMove && !vetoed && (!requireInputEvidence || !observation.unsettled)) ||
       stateMoved(state, observation.inputChange);
     // Without a host stick or a move key the swipe is a guess at the game's controls: a still frame is not proof it broke.
@@ -315,6 +325,10 @@ export function judgePlay(
       unverifiedInput = `the frame moved about as much while idle as it did after input (${measured})`;
     } else if (vetoed)
       failures.push(`one ${observation.input ?? 'input'} changed the frame but not the game state (${measured})`);
+    else if (!moved && flash)
+      failures.push(
+        `one ${observation.input ?? 'input'} changed the whole frame at once, not a moving part of it (${measured})`,
+      );
     else if (!moved) failures.push(`one ${observation.input ?? 'input'} did not change the frame (${measured})`);
   } else if (!failures.length) failures.push('no input was tried');
   const screens = judgeScreens(observation);
@@ -338,8 +352,6 @@ function share(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-const THUMB = 96;
-
 /** A rectangle in fractions (0-1) of the frame. */
 export type FrameRect = { left: number; top: number; width: number; height: number };
 
@@ -347,37 +359,20 @@ export type FrameRect = { left: number; top: number; width: number; height: numb
 const inside = (rects: readonly FrameRect[], x: number, y: number, pad = 1 / THUMB) =>
   rects.some((r) => x >= r.left - pad && x < r.left + r.width + pad && y >= r.top - pad && y < r.top + r.height + pad);
 
-/** Downscaled RGB pixels of the frame, or of one area of it, so the comparison ignores sub-pixel noise and stays fast. */
-async function thumbnail(png: Buffer, area?: FrameRect): Promise<Buffer> {
-  let image = sharp(png);
-  if (area) {
-    const { width = 1, height = 1 } = await image.metadata();
-    const left = Math.min(width - 1, Math.floor(area.left * width));
-    const top = Math.min(height - 1, Math.floor(area.top * height));
-    image = sharp(
-      await image
-        .extract({
-          left,
-          top,
-          width: Math.max(1, Math.min(width - left, Math.ceil(area.width * width))),
-          height: Math.max(1, Math.min(height - top, Math.ceil(area.height * height))),
-        })
-        .toBuffer(),
-    );
-  }
-  return image.resize(THUMB, THUMB, { fit: 'fill' }).removeAlpha().raw().toBuffer();
-}
-
 function colourDelta(a: Buffer, ai: number, b: Buffer, bi: number): number {
   return Math.abs(a[ai]! - b[bi]!) + Math.abs(a[ai + 1]! - b[bi + 1]!) + Math.abs(a[ai + 2]! - b[bi + 2]!);
 }
 
-/** Standard deviation of the frame's luminance. */
-export async function frameStddev(png: Buffer): Promise<number> {
+/** Standard deviation of the frame's luminance, outside `exclude` (the host's controls). */
+export async function frameStddev(png: Buffer, exclude: readonly FrameRect[] = []): Promise<number> {
   const pixels = await thumbnail(png);
   const values: number[] = [];
-  for (let index = 0; index < pixels.length; index += 3)
+  for (let index = 0; index < pixels.length; index += 3) {
+    const cell = index / 3;
+    if (inside(exclude, ((cell % THUMB) + 0.5) / THUMB, (Math.floor(cell / THUMB) + 0.5) / THUMB)) continue;
     values.push(pixels[index]! * 0.2126 + pixels[index + 1]! * 0.7152 + pixels[index + 2]! * 0.0722);
+  }
+  if (!values.length) return 0;
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
 }
@@ -400,19 +395,21 @@ export async function drawnArea(png: Buffer, exclude: readonly FrameRect[] = [])
 }
 
 /**
- * Share of the game's drawn area (see `drawnArea`, taken from `before`) whose colour moved by more than a little
- * between two shots, or over `area` when given. Pixels inside `exclude` (the host's stick, which moves with the
- * input) are left out.
+ * The thumbnail cells (x, y) of the game's drawn area (see `drawnArea`, taken from `before`) whose colour moved by
+ * more than a little between two shots, or of `area` when given, and how many cells were compared. Pixels inside
+ * `exclude` (the host's stick) are left out. `ignoreNudges` (the travel burst, not the share rules: a slow sprite
+ * moves a cell too) skips a cell whose colours each lie within the other shot's neighbours: a camera nudge (#4382).
  */
-export async function changedShare(
+export async function changedCells(
   before: Buffer,
   after: Buffer,
   exclude: readonly FrameRect[] = [],
   area?: FrameRect,
-): Promise<number> {
+  ignoreNudges = false,
+): Promise<{ cells: [number, number][]; counted: number }> {
   area ??= await drawnArea(before, exclude);
   const [a, b] = await Promise.all([thumbnail(before, area), thumbnail(after, area)]);
-  let changed = 0;
+  const cells: [number, number][] = [];
   let counted = 0;
   for (let y = 0; y < THUMB; y += 1)
     for (let x = 0; x < THUMB; x += 1) {
@@ -421,53 +418,21 @@ export async function changedShare(
       if (inside(exclude, fx, fy)) continue;
       counted += 1;
       const index = (y * THUMB + x) * 3;
-      if (colourDelta(a, index, b, index) > 48) changed += 1;
+      if (colourDelta(a, index, b, index) > 48 && !(ignoreNudges && nudged(a, b, x, y, THUMB))) cells.push([x, y]);
     }
-  return counted ? changed / counted : 0;
+  return { cells, counted };
 }
 
-/**
- * The idle baseline: two shots `waitMs` apart whose change is under `SETTLED_CHANGE`, so a loading screen that gives
- * way to the game during the wait is not taken for the game idling (#2036). After `tries` pairs it returns the last
- * one with `settled: false`. A settled frame is then watched for `peakWindows` more waits: `idlePeak` is the most any
- * window changed, so a periodic change (a piece dropping, an animation) one window missed is still counted (#2131).
- * `idle` is the last shot and `idleChange` its window, the one just before the input.
- */
-export async function settledBaseline(
-  shot: () => Promise<Buffer>,
-  wait: (ms: number) => Promise<unknown>,
-  exclude: readonly FrameRect[],
-  { waitMs = 800, tries = 8, peakWindows = 2 } = {},
-): Promise<{
-  before: Buffer;
-  idle: Buffer;
-  area: FrameRect;
-  idleChange: number;
-  idlePeak: number;
-  settled: boolean;
-}> {
-  let before = await shot();
-  for (let attempt = 1; ; attempt += 1) {
-    await wait(waitMs);
-    const idle = await shot();
-    // One crop for the idle and input comparisons, so their shares are comparable.
-    const area = await drawnArea(before, exclude);
-    const idleChange = await changedShare(before, idle, exclude, area);
-    const settled = idleChange < SETTLED_CHANGE;
-    if (!settled && attempt < tries) {
-      before = idle;
-      continue;
-    }
-    let [last, lastChange, idlePeak] = [idle, idleChange, idleChange];
-    for (let window = 0; settled && window < peakWindows; window += 1) {
-      await wait(waitMs);
-      const next = await shot();
-      lastChange = await changedShare(last, next, exclude, area);
-      idlePeak = Math.max(idlePeak, lastChange);
-      last = next;
-    }
-    return { before, idle: last, area, idleChange: lastChange, idlePeak, settled };
-  }
+/** Share of the game's drawn area whose colour moved between two shots (see `changedCells`). */
+export async function changedShare(
+  before: Buffer,
+  after: Buffer,
+  exclude: readonly FrameRect[] = [],
+  area?: FrameRect,
+  ignoreNudges = false,
+): Promise<number> {
+  const { cells, counted } = await changedCells(before, after, exclude, area, ignoreNudges);
+  return counted ? cells.length / counted : 0;
 }
 
 /**

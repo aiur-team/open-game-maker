@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · What the chat did</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* The open chat stands where the app puts it over the editor: a sheet on an upright phone, else over the right panel. */
+.ev .talk{position:absolute;z-index:8;border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
+.ev .talk.sheet{border-radius:28px 28px 0 0}
+/* What the chat did: a step under the reply, with its button at the end of the line. */
+.ev .did{display:flex;align-items:center;gap:8px;min-height:44px;align-self:stretch}
+.ev .did+.did{margin-top:-4px}
+.ev .did>:is(.step,.msg){flex:1;min-width:0}
+.ev .did>.msg.sys{align-self:center;padding:4px}
+.ev .did .btn{flex:none;padding:0 16px;font-size:15px}
+.ev .did .step .pulse{width:8px;height:8px;background:var(--blue);box-shadow:none}
+.ev .did .swatch{display:inline-block;width:18px;height:18px;margin-left:6px;vertical-align:-4px}
+.ev .did button.opens{border:0;padding:0 0 0 4px;background:none;color:var(--muted);font:700 13px/1.3 var(--body);text-align:left;min-height:44px}
+.ev .did .opens svg{display:inline-block;vertical-align:-3px;margin-left:2px}
+/* Beside the chat the panel is narrow, so its chips wrap, as in the app. */
+.ev .rp .chiprow .ab-facets{flex-wrap:wrap}
+.ev .did .later{flex:none;color:var(--muted);font:700 14px/1 var(--body);padding-right:4px}
+.ev .msg .wave{height:18px;margin-bottom:6px}
+.ev .msg .wave i{background:var(--blue)}
+.ev .msg.me .wave i{background:var(--dark)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+<script src="shell.js"></script>
+<script>
+/* ?state=changed|undone|at-end|later|apply|shown|stop|task|which|look-first|two|call */
+const BLUE = '#2f6bff';
+const RED = '#d03030';
+
+/* The app's own chat parts: a bubble, and a step. A check says it is so in the game; a dot says it is not yet. */
+const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--green)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Completed"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const DOT = '<span class="pulse" role="img" aria-label="In progress"></span>';
+const bars = `<span class="wave" aria-hidden="true">${[6, 14, 10, 16, 8, 12].map((h) => `<i style="height:${h}px"></i>`).join('')}</span>`;
+const me = (words, spoken) => `<div class="msg me">${spoken ? bars : ''}${words}</div>`;
+const reply = (words, spoken) => `<div class="msg a">${spoken ? bars : ''}${words}</div>`;
+const line = (mark, words, ...end) => `<div class="did"><div class="step">${mark}<span>${words}</span></div>${end.join('')}</div>`;
+const did = (words, ...end) => line(CHECK, words, ...end);
+const going = (words, ...end) => line(DOT, words, ...end);
+/** A step that opens its task. */
+const task = (words, name) => `<div class="did"><button class="step opens">${DOT}<span>${words} ${name}${icon('crumb', 14, 2.4)}</span></button></div>`;
+/** The app's own plain line: nothing was changed, or it asks. */
+const plain = (words, ...end) => `<div class="did"><div class="msg sys">${words}</div>${end.join('')}</div>`;
+const press = (label, tone = '') => `<button class="btn ${tone} sm">${label}</button>`;
+const swatch = (colour) => `<span class="swatch" style="background:${colour}"></span>`;
+const undo = press('Undo');
+
+const blue = `Enemies: blue${swatch(BLUE)}`;
+const STATES = {
+  changed: { said: me('Make all the enemies blue') + reply('All enemies in blue.') + did(blue, undo), tint: BLUE },
+  undone: { said: me('Make all the enemies blue') + reply('All enemies in blue.') + did('Undone', press('Make it a task')) },
+  'at-end': { said: me('Make me faster') + reply('You already run as fast as this game goes.') + plain('Speed is already 5') },
+  later: {
+    said: me('A bit faster') + reply('A bit faster.') + did('Speed 3 → 3.5', '<span class="later">Changed since</span>') + me('Make all the enemies blue') + reply('All enemies in blue.') + did(blue, undo),
+    tint: BLUE,
+  },
+  apply: { said: me('A bit faster') + reply('A bit faster.') + plain('Not changed yet', press('Speed 3.5')) },
+  shown: {
+    said: me('Make the brutes twice as big') + reply('Here is how big they get.') + going('Shown here only', press('Remove')) + task('Making it real:', 'Bigger brutes'),
+    big: 2,
+  },
+  stop: { said: me('Make the brutes twice as big') + reply('Here is how big they get.') + did('Removed') + task('Making it real:', 'Bigger brutes') + plain('Stop the task too?', press('Stop'), press('Keep')) },
+  task: { said: me('Add a dragon that guards the gate') + reply('A dragon at the gate, asleep until you come close.') + task('This needs building. Started:', 'Gate dragon') },
+  which: { said: me('Make the big one red') + reply('Tap the one you mean.') + plain('Which one?', press('Cancel')), ringed: true },
+  'look-first': { said: me('Make these red') + reply('These in red.') + plain(`12 things: red${swatch(RED)}`, undo, press('Keep', 'go')), tint: RED, many: true, ringed: true },
+  two: { said: me('Make all the enemies blue, and let them climb walls') + reply('Blue now. Climbing takes a bit of work.') + did(blue, undo) + task('This needs building. Started:', 'Climbing enemies'), tint: BLUE },
+  call: { said: me('Make all the enemies blue', true) + reply('All enemies in blue.', true) + did(blue, undo), tint: BLUE, call: true },
+};
+const now = STATES[state] ?? STATES.changed;
+
+/* The message box while a call is on (ChatComposer, live). */
+const talkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 12h1M8 8v8M12 5v14M16 8v8M20 12h-1"/></svg>';
+const callBox = `<div class="cwrap rim live"><div class="cin"><div class="cbox pane"><div class="ctext" aria-live="polite"><div>And the big one<span class="im"> a bit slower</span><i class="caret" aria-hidden="true"></i></div></div><div class="crow"><button class="orb sm plus x" aria-label="Close voice">${icon('plus', 18, 2.2)}</button><span class="live-t"><span class="wave" aria-hidden="true">${[8, 18, 12, 22, 10, 16, 7, 14, 9].map((h) => `<i style="height:${h}px"></i>`).join('')}</span></span><button class="orb sm mic on" aria-label="Mute" aria-pressed="false">${icon('mic', 18)}</button><button class="orb sm live vx on" aria-label="Talk live" aria-pressed="true">${talkIcon}</button></div></div></div></div>`;
+
+const place = wide ? 'top:84px;right:16px;bottom:16px;width:420px' : upright ? `top:250px;left:0;right:0;bottom:0` : 'top:62px;right:8px;bottom:10px;width:420px';
+const talk = `<section class="pane strong talk chat-sheet${upright ? ' sheet' : ''}" style="left:auto;${place}" aria-label="Chat">${upright ? '<div class="chat-grab" aria-hidden="true"></div>' : ''}<div class="chat-head"><div class="tt"><div class="h3">Goblin Cellar</div></div><button class="orb sm" aria-label="Minimise">${icon('down')}</button></div><div class="thread chat-thread" role="log" aria-label="Conversation">${now.said}</div><div class="chat-foot">${now.call ? callBox : messageBox()}</div></section>`;
+
+/* The enemies in the running game. A colour keeps their light and dark: black to the colour to white. */
+const channel = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+if (now.tint)
+  document.querySelector('svg').innerHTML = `<filter id="tint" color-interpolation-filters="sRGB"><feColorMatrix values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/><feComponentTransfer>${['R', 'G', 'B'].map((c, i) => `<feFunc${c} type="table" tableValues="0 ${channel(now.tint, i)} 1"/>`).join('')}</feComponentTransfer></filter>`;
+const filters = document.querySelector('svg').outerHTML;
+/* Kind, middle, feet and size: the three goblins of the arena. */
+const GOBLINS = wide
+  ? [['brute', 390, 420, 120], ['scout', 250, 600, 96], ['chief', 610, 480, 104]]
+  : upright
+    ? [['brute', 205, 236, 66], ['scout', 92, 240, 56], ['chief', 312, 238, 58]]
+    : [['brute', 250, 220, 78], ['scout', 135, 330, 66], ['chief', 370, 260, 70]];
+const CROWD = wide
+  ? [[180, 300], [300, 260], [480, 270], [560, 330], [170, 460], [340, 500], [470, 520], [560, 620], [400, 640]]
+  : upright
+    ? [[40, 190], [100, 180], [150, 215], [160, 170], [225, 175], [255, 225], [280, 180], [340, 185], [365, 222]]
+    : [[110, 180], [180, 150], [250, 130], [320, 160], [390, 150], [190, 260], [290, 300], [380, 350], [230, 350]];
+/* A computer's panel leaves the game less width beside the chat. */
+const across = (x) => (WIDTH >= 1200 ? 230 + (x - 170) * 0.75 : x);
+const goblin = ([kind, middle, y, size]) => {
+  const x = across(middle);
+  const big = kind === 'brute' && now.big ? now.big : 1;
+  const px = size * big;
+  return `<div class="ent" style="left:${x - px / 2}px;top:${y - px}px;width:${px}px;height:${px}px">${now.ringed ? '<span class="selring"></span>' : ''}<img src="assets/goblin-${kind}.png" alt="" style="${now.tint ? 'filter:url(#tint)' : ''}"></div>`;
+};
+const crowd = now.many ? CROWD.map(([x, y]) => ['scout', x, y, wide ? 76 : 44]) : [];
+
+/* On a computer the panel stands beside the chat, as the app does from 1200 px. */
+const tile = (name, img) =>
+  `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im"><img src="assets/${img}" class="mdl" alt=""></span><span class="nm">${name}</span></button></div>`;
+const beside = WIDTH >= 1200
+  ? panel(panelHead({ open: 'Monsters' }) + `<div class="scr"><div class="tiles grid3">${tile('Goblin Scout', 'goblin-scout.png')}${tile('Goblin Brute', 'goblin-brute.png')}${tile('Goblin Chief', 'goblin-chief.png')}</div></div>`).replace('right:16px', 'right:448px')
+  : '';
+screen({ chat: talk, section: beside, over: filters + [...GOBLINS, ...crowd].map(goblin).join('') });
+</script>
+</body>
+</html>

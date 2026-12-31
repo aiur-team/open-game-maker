@@ -1,32 +1,15 @@
 import { and, eq } from 'drizzle-orm';
+import { editorContextSection } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
-import { isReviewStill } from '../review-rounds/still.js';
 import { latestRoundForTicket } from '../review-rounds/store.js';
-import type { Turn } from './store.js';
+import { turnContext, type Turn } from './store.js';
 
 export const PREFIX = 'creator-edit:turn:';
 export const LABELS = ['lane:creator-edit', 'phase:mock', 'model:low'] as const;
 const CLAIM_STALE_MS = 5 * 60_000;
-
-/** What the creator had in view when asking: an editor scene, a category and a still blob of what they saw. */
-export const EditorView = z
-  .object({
-    scene: z
-      .string()
-      .regex(/^[^\r\n<>]{1,120}$/u)
-      .optional(),
-    category: z.enum(['art', 'gameplay', 'sound']).optional(),
-    still: z
-      .string()
-      .regex(/^sha256:[0-9a-f]{64}$/u)
-      .optional(),
-  })
-  .strict();
-export type EditorView = z.output<typeof EditorView>;
 
 export type CreatorEditRecord =
   | { state: 'filing'; gameId: string; at: string }
@@ -36,7 +19,6 @@ export type CreatorEditRecord =
       repo: string;
       ticket: string;
       url: string;
-      category?: EditorView['category'];
       version?: string;
       roundId?: string;
     };
@@ -75,51 +57,34 @@ function claim(db: Db, turnId: string, gameId: string): boolean {
   );
 }
 
-function issueBody(turn: Turn, view: EditorView | undefined, origin: string): string {
+function issueBody(turn: Turn): string {
   const words = turn.message
     .replace(/&/gu, '&amp;')
     .replace(/</gu, '&lt;')
     .split('\n')
     .map((line) => `> ${line}`)
     .join('\n');
-  const inView = [
-    view?.scene ? `scene \`${view.scene.replace(/`/gu, "'")}\`` : null,
-    view?.category ? `category \`${view.category}\`` : null,
-  ].filter(Boolean);
-  return [
-    words,
-    ...(inView.length ? [`In view: ${inView.join(', ')}`] : []),
-    ...(view?.still
-      ? [`Still: ${origin.replace(/\/$/u, '')}/blobs/sha256/${view.still.slice('sha256:'.length)} (${view.still})`]
-      : []),
-    `<!-- gm-creator-edit:${turn.id} -->`,
-  ].join('\n\n');
+  const context = turnContext(turn);
+  return [words, ...(context ? [editorContextSection(context)] : []), `<!-- gm-creator-edit:${turn.id} -->`].join(
+    '\n\n',
+  );
 }
 
 /**
  * The owner's change request on their own game files one ticket in the game's repository, without a confirm step.
  * Returns false when this game or host cannot file one, so the turn keeps the confirm flow.
  */
-export async function fileCreatorEdit(
-  deps: AppDeps,
-  game: GameRow,
-  turn: Turn,
-  title: string,
-  view: EditorView | undefined,
-  origin: string,
-): Promise<boolean> {
+export async function fileCreatorEdit(deps: AppDeps, game: GameRow, turn: Turn, title: string): Promise<boolean> {
   const issues = deps.registry.issueStateWriter;
   const runner = deps.registry.workRunner;
   if ((!runner && !issues?.create) || !game.slug || !game.githubOwner || !game.githubRepo) return false;
   if (readRecord(deps.db, turn.id)?.state === 'filed' || !claim(deps.db, turn.id, game.id)) return true;
-  if (view?.still && !(await isReviewStill(deps.blobStore, view.still).catch(() => false)))
-    view = { ...view, still: undefined };
   const repo = `${game.githubOwner}/${game.githubRepo}`;
   let issue: { number: number; url: string };
   try {
     const filing = {
       title: title.slice(0, 200),
-      body: issueBody(turn, view, origin),
+      body: issueBody(turn),
       labels: [`game:${game.slug}`, ...LABELS],
     };
     // The runner files once per turn: a create whose acknowledgment was lost is found by its marker on the retry,
@@ -135,7 +100,6 @@ export async function fileCreatorEdit(
       repo,
       ticket: String(issue.number),
       url: issue.url,
-      ...(view?.category ? { category: view.category } : {}),
     });
   } catch (error) {
     deps.db

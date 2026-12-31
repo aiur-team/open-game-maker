@@ -78,7 +78,7 @@ function tagsOf(properties: Properties): Set<string> {
   return tags;
 }
 
-/** Read Tiled-style isometric maps (the SmallScaleInt adapter's subset, any layer names) into one scene. */
+/** Read Tiled-style isometric maps (the subset `IsoMap` reads, any layer names) into one scene. */
 export function readTiledScene(sources: readonly MapSource[], pack: PackFacts, lock: Record<string, LockEntry>): Scene {
   const pieces: Piece[] = [];
   const actors: Actor[] = [];
@@ -125,10 +125,7 @@ export function readTiledScene(sources: readonly MapSource[], pack: PackFacts, l
         }
         continue;
       }
-      if (
-        pack.set === 'smallscaleint' &&
-        !/^(?:floor|wall|decor|roof|(?:wall|decor|roof)#[1-9]\d*)$/.test(layer.name)
-      ) {
+      if (pack.isoMap && !/^(?:floor|wall|decor|roof|(?:wall|decor|roof)#[1-9]\d*)$/.test(layer.name)) {
         notes.push({
           check: 'facts',
           id: 'facts/unsupported-layer',

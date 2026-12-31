@@ -1,15 +1,18 @@
 import {
   controlDeclSchema,
   editorCategoriesSchema,
+  editorDeclSchema,
   type ControlDecl,
   type EditorCategory,
+  type EditorDecl,
   type EditorSubcategory,
 } from '@ogm/contracts/browser';
 
-/** The three ways a creator holds the editor; the approved boards are drawn at these sizes. */
+/** The ways a creator holds the editor. The approved boards are drawn at all of these sizes but the iPad's. */
 export const EDITOR_SIZES = [
   { id: 'phone', width: 390, height: 844, touch: true },
   { id: 'sideways', width: 844, height: 390, touch: true },
+  { id: 'ipad', width: 1180, height: 820, touch: true },
   { id: 'desktop', width: 1440, height: 900, touch: false },
 ] as const;
 export type EditorSize = (typeof EDITOR_SIZES)[number];
@@ -53,23 +56,27 @@ export function editorManifest(value: unknown) {
     const parsed = controlDeclSchema.safeParse(entry);
     return parsed.success ? [parsed.data] : [];
   });
-  return { title: String(manifest.title ?? ''), categories: categories.data, controls };
+  /* The games host drops a declaration that is wrong, and the editor then shows none of it. */
+  const editor: EditorDecl = editorDeclSchema.safeParse(manifest.editor ?? {}).data ?? {};
+  return { title: String(manifest.title ?? ''), categories: categories.data, controls, editor };
 }
+export type EditorManifest = ReturnType<typeof editorManifest>;
 
 /** Every place the game declares: each category's chips in order, a group's chips one by one, then its gear. */
 export function editorPlaces(categories: readonly EditorCategory[], controls: readonly ControlDecl[]): EditorPlace[] {
   const named = (ids: readonly string[]) => ids.flatMap((id) => controls.find((control) => control.id === id) ?? []);
   return categories.flatMap((category) => {
     const place = (chip: Chip, group?: string): EditorPlace => {
-      const own = chip.kind === 'controls' ? named(chip.controls) : [];
+      const list = chip.kind === 'controls' || chip.kind === 'look' ? chip : undefined;
+      const own = named(list?.controls ?? []);
       return {
         category,
         chips: [...(group ? [group] : []), chip.label],
         label: [category.label, group, chip.label].filter(Boolean).join(' > '),
-        kind: own.some(isSound) ? 'sound' : chip.kind,
+        kind: own.some(isSound) ? 'sound' : chip.kind === 'look' ? 'controls' : chip.kind,
         chip,
         controls: own,
-        actions: chip.kind === 'controls' ? (chip.actions ?? []).map(({ label }) => label) : [],
+        actions: (list?.actions ?? []).map(({ label }) => label),
       };
     };
     const chips = category.subcategories.flatMap((entry) =>

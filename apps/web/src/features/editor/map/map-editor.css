@@ -198,6 +198,8 @@
   z-index: 14;
 }
 
+/* The edge of the editor's own panes (V2ScenePool.dc.html). */
+
 /* The map fills the page, also in a game whose own picture has a fixed, wide shape. */
 .edit-workspace:has(> .ogm-board.ev[data-framed][data-size]) .game-stage:has(> .map-editor) {
   inset: 0;
@@ -215,7 +217,7 @@
 }
 
 .edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-topbar {
-  top: calc(var(--safe-t) + 134px);
+  top: calc(var(--safe-t) + 133px);
 }
 
 .edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-editor > .map-tray {

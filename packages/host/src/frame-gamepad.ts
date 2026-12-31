@@ -4,6 +4,7 @@ import type { InputProfile } from '@ogm/contracts/input-profile';
 import { bindControlSet, type PortablePad } from './binding.js';
 import type { GameFrameOptions } from './frame.js';
 import type { GamepadPoller, GamepadSystemInput } from './gamepad.js';
+import { resolveConfirm } from './input-profile.js';
 import { externalPadBinding, externalPadOverride, type ExternalGamepadMapping } from './gamepad-external.js';
 
 type GamepadConfiguration = {
@@ -40,6 +41,7 @@ export function configureGamepad({
     pointerPauseOnly || (!hostPauseMenu && (pauseAction || externalMappings)) ? [] : [profile.system.pause];
   if (!pointerPauseOnly && profile.system.home === 'menu') pause.push('menu');
   gamepads.setSystemButtons({ pause, back: pointerPauseOnly ? undefined : profile.system.back });
+  gamepads.setMenuConfirm(resolveConfirm(profile));
   if (!controlInputs) return;
   if (externalMappings && typeof externalMappings === 'object' && !Array.isArray(externalMappings)) {
     const bindings = (externalMappings as Record<string, unknown>)[layout];

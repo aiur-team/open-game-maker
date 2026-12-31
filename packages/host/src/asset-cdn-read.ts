@@ -1,4 +1,5 @@
 import type { CachedBlob } from './asset-cas.js';
+import type { ReportBytes } from './asset-opening.js';
 
 /**
  * A shared blob `a/<sha256>.<ext>` is stored on the asset CDN under the same name (#3307). Text types are left to the
@@ -38,7 +39,7 @@ export async function readCdnBlob(
   url: string,
   { hash, maxBytes, size }: { hash: string; maxBytes: number; size?: number },
   signal: AbortSignal,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
 ): Promise<CachedBlob | null> {
   const limit = size ?? maxBytes;
   if (signal.aborted || limit > maxBytes) return null;
@@ -52,7 +53,7 @@ export async function readCdnBlob(
   let idle = setTimeout(stop, CDN_IDLE_MS);
   let enough = 0;
   const alive = (received: number) => {
-    progress(true);
+    progress(received, size);
     if (received < enough) return;
     enough = received + CDN_DRIP_BYTES;
     clearTimeout(idle);

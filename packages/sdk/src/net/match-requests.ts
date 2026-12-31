@@ -14,11 +14,19 @@ export interface MatchRequests {
    * kept from the match that finished when the call can come late: it then never ends the next match.
    */
   requestEnd(epoch?: string): void;
+  /**
+   * Not a request: tells this seat's match that nothing the local player steers is moving, as between two pieces
+   * (`true`), or that it moves again (`false`). The match then catches up only there, and stretches such a gap
+   * a little for a seat that is behind, instead of holding in the middle of a move (#3881). A game that never calls it
+   * plays as before.
+   */
+  between(on: boolean): void;
 }
 
 export function createMatchRequests(
   perSeat: () => PerSeatMode | undefined,
   send: (type: string, payload: unknown) => void,
+  now: () => number,
 ): MatchRequests {
   return {
     setReady: (ready) => {
@@ -34,5 +42,6 @@ export function createMatchRequests(
         send('net.end.request', { epoch: match.currentEpoch });
       }
     },
+    between: (on) => perSeat()?.timing.between(on, now()),
   };
 }

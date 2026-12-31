@@ -1,4 +1,12 @@
-import type { GameManifest, GameModule, HostApi, PlayerSettings, SaveData, Viewport } from '@ogm/contracts';
+import type {
+  GameInstance,
+  GameManifest,
+  GameModule,
+  HostApi,
+  PlayerSettings,
+  SaveData,
+  Viewport,
+} from '@ogm/contracts';
 import type { GameToHost } from '@ogm/contracts/bridge';
 import { z } from 'zod';
 
@@ -50,8 +58,16 @@ export interface ExternalSavePort {
   onSaveWritten?(snapshot: SaveData<unknown>): void;
 }
 
+/** A mounted editor. Without `serialize` and `restore`, saving works as it does with no editor. `net` is never read. */
+export type ExternalGameInstance<D> = Omit<GameInstance<D, unknown>, 'serialize' | 'restore' | 'net'> &
+  Partial<Pick<GameInstance<D, unknown>, 'serialize' | 'restore' | 'net'>>;
+
 /** Game-specific hooks. The game must pause simulation, workers and audio, and hide its duplicate pause menu. */
-export type ExternalGameEditor<D> = Pick<GameModule<D, unknown>, 'manifest' | 'designSchema' | 'controls' | 'mount'>;
+export type ExternalGameEditor<D> = Pick<GameModule<D, unknown>, 'manifest' | 'designSchema' | 'controls'> & {
+  mount(
+    ...args: Parameters<GameModule<D, unknown>['mount']>
+  ): ExternalGameInstance<D> | Promise<ExternalGameInstance<D>>;
+};
 
 export interface ExternalGameAdapter<D = EmptyDesign> {
   start(context: ExternalGameContext): void | Promise<void>;
@@ -75,6 +91,8 @@ export interface ExternalGameAdapter<D = EmptyDesign> {
   editor?: ExternalGameEditor<D>;
   settings?(settings: PlayerSettings): void;
   viewport?(viewport: Viewport): void;
+  /** The engine plays a match over the room's messages itself. Only then may the manifest declare `net`. */
+  carriesMatch?: boolean;
   /** JSON-safe simulation state with a monotonic simulation tick, sampled only in test builds. */
   state?(): { tick: number; [key: string]: unknown };
   /** Save-compatible synchronous test state for an engine with a legacy save format. */

@@ -1,0 +1,12 @@
+/* The name of a game without a logo, in front of its blurred thumbnail (LoadingLayer.tsx). */
+.game-loading-title {
+  max-width: 12ch;
+  color: var(--text);
+  font: 700 calc(clamp(1.3rem, 8vw, 3rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
+/* On a picture it is light with a shadow in every theme, as names on covers are. */
+.game-loading-title[data-ogm-theme] {
+  text-shadow: var(--ogm-component-cover-name-shadow);
+}

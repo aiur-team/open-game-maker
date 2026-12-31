@@ -51,9 +51,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 20px 20px 0 0;
-  background: var(--surface-card);
-  box-shadow: var(--pop-sm);
+  border-radius: 28px 28px 0 0;
+  background: var(--ogm-glass-fill-strong);
+  box-shadow: var(--ogm-component-pane-shadow);
 }
 
 .edit-workspace-chat[hidden] {
@@ -146,11 +146,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 .edit-workspace-chat-handle::before {
   content: '';
   display: block;
-  width: 40px;
-  height: 4px;
-  margin: 9px auto 0;
-  border-radius: 2px;
-  background: var(--border);
+  width: 44px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 35%, transparent);
 }
 
 /* Lifted above the host's touch controls in its column (EditWorkspace measures them), or above the open sheet. */
@@ -251,7 +251,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  background: var(--surface-card);
+  background: transparent;
   color: var(--text);
   --aiur-composer-bg: var(--surface-page);
   --aiur-composer-fg: var(--text);
@@ -277,7 +277,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 /* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over.
    A task's thread has its own sides in ticket-chat.css. */
 .edit-workspace-chat .build-chat-messages:not(.history-thread) {
-  padding-inline: 14px;
+  padding: 4px 14px 10px;
+}
+/* ChatA.dc.html's `.msg.a`, flat like every other card (Kevin 12-18). */
+.edit-workspace-chat .ogm-message-agent {
+  background: var(--ogm-component-voice-card-fill);
 }
 
 .edit-workspace-editor .editor-chrome {
@@ -322,7 +326,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   border-radius: 50%;
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button[aria-pressed='true'] {
-  background: var(--gloss), var(--yellow-b);
+  background: var(--yellow-b);
 }
 .editor-play-zone.editor-top .ogm-segment-touch > button svg {
   width: 20px;
@@ -348,18 +352,14 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 /* glass.css lines 56-58 (.orb) and 123 (.seg): the bar's orbs and toggle, not the app-wide glass rim. */
 .editor-play-zone.editor-top > .ogm-glass-orb,
 body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button {
-  border: 1px solid var(--ogm-component-orb-edge);
-  background: var(--gloss), var(--ogm-component-orb-fill);
-  color: var(--ogm-ink-ink); /* glass.css .orb: var(--ink) */
-}
-.editor-play-zone.editor-top > .ogm-glass-orb::after,
-body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]) > .studio-menu-button::after,
-.editor-play-zone.editor-top .ogm-segment-touch::after {
-  content: none;
+  border-color: transparent;
 }
 .editor-play-zone.editor-top .ogm-segment-touch {
   border: 1px solid var(--ogm-ink-rule);
   background: var(--ogm-component-segment-fill);
+}
+.editor-play-zone.editor-top .ogm-segment-touch::after {
+  content: none;
 }
 /* The board's Menu orb has no idle ring; the agents' progress arc still shows while work runs. */
 body:has(.editor-play-zone.editor-top) .studio-menu-button .menu-circle-ring circle:first-child {
@@ -385,7 +385,8 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 .ogm-glass-sheet.edit-workspace-chat.library-composer {
   left: 12px;
   right: 12px;
-  bottom: calc(var(--safe-b) + 14px);
+  /* Above the closed asset library (issue 3828), whose height the rise is; it already holds the safe area. */
+  bottom: calc(max(var(--safe-b), var(--edit-chat-rise, 0px)) + 14px);
   max-width: 720px;
   width: auto;
   height: auto;
@@ -425,4 +426,11 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > p,
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > div:not(.build-chat-messages) > p {
   margin: 4px 16px 8px;
+}
+
+/* A short screen lifts the open chat's button to Replay's height, so Replay moves in from under it. */
+@media (max-height: 500px) {
+  .edit-workspace:has(.edit-workspace-chat-bubble[aria-expanded='true']) .replay-viewer-toggle {
+    right: calc(var(--safe-r) + var(--edit-bubble-gap) + 56px);
+  }
 }

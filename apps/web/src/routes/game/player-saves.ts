@@ -12,16 +12,21 @@ import {
   type SaveContext,
 } from '../../features/editor/api';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { UnreadableSave } from '../../features/editor/save-api';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import {
   assertImportedSaveCompatible,
   assertRecoverableSave,
   boundedRead,
+  fetched,
   IMPORTED_SAVE_READ_TIMEOUT_MS,
   listImportedSaveSlots,
+  olderFormatRevision,
+  ONLY_COPY_TIMEOUT_MS,
   readCloudRevision,
   readImportedCloudRevision,
+  saveOrder,
   type SaveManifest,
 } from './save-read';
 import { inUse, leasedFetch, onDeviceUse, SAVE_ELSEWHERE } from './save-lease';
@@ -29,18 +34,10 @@ import { PlayerSaveRecovery, type SaveRecoveryApi } from './save-recovery';
 
 export { assertImportedSaveCompatible, assertRecoverableSave } from './save-read';
 
-type SaveOrder = { stream: string; sequence: number };
 export type SaveWriteOrdering = Pick<
   PlayerSaves,
   'writeGeneration' | 'waitForCheckpoint' | 'isSuperseded' | 'registerFrame' | 'writeForFrame'
 >;
-
-function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
-  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
-  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
-    ? order
-    : undefined;
-}
 
 /** Said at every start and failed upload until the player chooses. */
 export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
@@ -62,10 +59,15 @@ export class PlayerSaves {
   private durableFrameRank = 0;
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
+  /** Until a save reaches the cloud again: the notice shows once per stretch of play on another device. */
   private notifiedElsewhere = false;
   private stopWatchingUse?: () => void;
+  /** The server no longer knows the player. Saves wait on this device until `takeOver`. */
+  onSignedOut?: () => void;
   private manifest?: SaveManifest;
   private keepsCopies = false;
+  /** Start over from an older imported format: the revision the next save replaces, as a migration. */
+  private replaces?: number;
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
@@ -135,11 +137,12 @@ export class PlayerSaves {
           if (!this.notifiedElsewhere) pushToast(SAVE_ELSEWHERE);
           this.notifiedElsewhere = true;
         }),
+        onSignedOut: () => this.onSignedOut?.(),
         onState: (_slot, state) => {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
             pushToast('Saved on this device; waiting to sync');
-          } else if (state === 'saved_cloud') this.notifiedOffline = false;
+          } else if (state === 'saved_cloud') this.notifiedOffline = this.notifiedElsewhere = false;
           else if (state === 'quota') pushToast('Save storage is full');
           else if (state === 'conflict') {
             this.keepsCopies = true;
@@ -164,7 +167,7 @@ export class PlayerSaves {
     await client.start();
   }
 
-  private readonly takeOver = () => {
+  readonly takeOver = () => {
     if (this.closed || this.suspended) return;
     void this.clientPromise?.then((client) => client.lease(true)).catch(() => undefined);
   };
@@ -176,6 +179,17 @@ export class PlayerSaves {
     if (local) this.prepared.set(slotId, { save: local.save, revision: local.headRevision, local: true });
     else this.prepared.delete(slotId);
     return local;
+  }
+
+  /** Start over: the server keeps the unreadable cloud save for good first; an unsynced one stays on this device. */
+  async keepUnreadable(revision?: number): Promise<void> {
+    const prepared = revision === undefined ? this.prepared.get('auto') : undefined;
+    this.prepared.delete('auto');
+    const client = await this.client();
+    await client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
+    if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
+    this.replaces = await olderFormatRevision(prepared, this.manifest?.importedSave);
+    this.keepsCopies ||= prepared?.local === true;
   }
 
   async adoptEmpty(slotId: SaveSlotId): Promise<void> {
@@ -209,8 +223,10 @@ export class PlayerSaves {
     this.releaseId = releaseId;
   }
 
-  async cloudList(query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
-    const result = await boundedRead((signal) => getOptionalSaves(this.scope.gameId, query, this.scope.userId, signal));
+  async cloudList(query?: SaveListQuery, limitMs?: number): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
+    const { gameId, userId } = this.scope;
+    const list = (signal: AbortSignal) => getOptionalSaves(gameId, query, userId, signal, undefined, limitMs);
+    const result = await boundedRead(list, limitMs);
     if (result.available)
       for (const slot of result.value.slots)
         this.cloudHeads.set(slot.slotId, Math.max(this.cloudHeads.get(slot.slotId) ?? 0, slot.headRevision));
@@ -224,9 +240,10 @@ export class PlayerSaves {
     let result: OptionalCapability<{ slots: SaveSlot[] }>;
     let offline = false;
     try {
+      if ((await this.client()).signedOut) throw new ApiError(401, undefined);
       result = await this.cloudList(query);
     } catch (error) {
-      if (error instanceof ApiError && error.status < 500) throw error;
+      if (error instanceof ApiError && error.status < 500 && error.status !== 401) throw error;
       offline = true;
       result = { available: true, value: { slots: [] } };
     }
@@ -273,25 +290,20 @@ export class PlayerSaves {
     if (local && local.state !== 'cached') save = local.save;
     else {
       try {
-        const result = await boundedRead(
-          (signal) =>
-            getSaveWithRevision(
-              this.scope.gameId,
-              slotId,
-              this.scope.userId,
-              this.scope.branch,
-              signal,
-              requestedRevision,
-              this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
-            ),
-          // Imported save bodies can be much larger than JSON saves and slot metadata.
-          this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
-        );
+        const { gameId, userId, branch } = this.scope;
+        // Imported save bodies can be much larger than JSON saves and slot metadata.
+        const imported = this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined;
+        const patient = !local && !historical;
+        const limitMs = imported ?? (patient ? ONLY_COPY_TIMEOUT_MS : undefined);
+        const get = (signal: AbortSignal) =>
+          getSaveWithRevision(gameId, slotId, userId, branch, signal, requestedRevision, limitMs);
+        const ask = () => boundedRead(get, limitMs);
+        const result = await fetched(ask(), patient ? ask : undefined);
         save = result.save;
         revision = result.revision;
         cloudFetched = true;
       } catch (error) {
-        if (!local || (error instanceof ApiError && error.status < 500)) throw error;
+        if (!local || error instanceof UnreadableSave || (error instanceof ApiError && error.status < 500)) throw error;
         save = local.save;
       }
     }
@@ -336,7 +348,9 @@ export class PlayerSaves {
         await localCheckpoint;
         return { state: 'saved_local' };
       }
-      const reason = saveReason(save);
+      const replaces = slotId === 'auto' ? this.replaces : undefined;
+      const reason = replaces === undefined ? saveReason(save) : 'migration';
+      const source = replaces ?? context.migratedFromRevision;
       const result = await (
         await this.client()
       ).put(
@@ -349,11 +363,10 @@ export class PlayerSaves {
           releaseId: context.releaseId ?? this.releaseId,
           ...(reason === 'hidden' ? { hidden: true } : {}),
           ...(isSaveBytes(save.data) ? { expectedCompatibility: this.manifest!.importedSave } : {}),
-          ...(reason === 'migration' && context.migratedFromRevision !== undefined
-            ? { migratedFromRevision: context.migratedFromRevision }
-            : {}),
+          ...(reason === 'migration' && source !== undefined ? { migratedFromRevision: source } : {}),
         },
       );
+      if (replaces !== undefined) this.replaces = undefined;
       // `read_only` is not a failure: the save is queued on this device while another device holds the lease.
       if (
         !acceptDurableLocal &&

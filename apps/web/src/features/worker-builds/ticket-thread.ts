@@ -45,7 +45,10 @@ export function joinBuildChat(
   return [
     ...messages,
     ...rows
-      .filter((row) => time(row.at) >= oldest && !(row.kind === 'progress' && said.has(line(row.at, row.text))))
+      .filter(
+        (row) =>
+          (row.optimistic || time(row.at) >= oldest) && !(row.kind === 'progress' && said.has(line(row.at, row.text))),
+      )
       .map((row) => ({
         id: row.id,
         at: row.at,
@@ -80,7 +83,26 @@ export function orderThread<T extends Row>(messages: readonly TicketMessage[], r
       ? [{ kind: 'message', at, item: { ...message, text }, key: message.id ?? `${index}` }]
       : [];
   });
-  return [...rows, ...said].sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)) || time(a.at) - time(b.at));
+  const when = sendTimes(said);
+  const stood = (entry: T | MessageEntry) => when.get(entry) ?? time(entry.at);
+  return [...rows, ...said].sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)) || stood(a) - stood(b));
+}
+
+/**
+ * Where the build chat's lines stand in time. They keep the order they were sent in, whatever clock stamped them, and
+ * one still waiting for the server stays at the end.
+ */
+function sendTimes(said: readonly MessageEntry[]): Map<object, number> {
+  let latest = 0;
+  return new Map(
+    said.flatMap((entry): [object, number][] => {
+      const { row } = entry.item;
+      if (!row) return [];
+      if (row.sequence === undefined) return [[entry, Number.MAX_SAFE_INTEGER]];
+      latest = Math.max(latest, time(entry.at));
+      return [[entry, latest]];
+    }),
+  );
 }
 
 function reviewImageUrl(url: string | undefined): string | undefined {

@@ -6,19 +6,15 @@ import sharp from 'sharp';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { smallScaleIntFacts, type LockEntry, type PackFacts } from '../../scene-check/facts.js';
+import type { LockEntry } from '../../scene-check/facts.js';
 import { occupiedShare, type MockMeasure } from '../../scene-check/framing.js';
 import type { FrameLuma } from '../../scene-check/light.js';
 import { overlaySvg } from '../../scene-check/overlay.js';
+import { loadPackFacts } from '../../scene-check/pack.js';
 import { readTiledScene, type MapSource } from '../../scene-check/read.js';
 import { checkScene, reportMarkdown } from '../../scene-check/report.js';
 
 const USAGE = 'gm verify scene games/<game> <scene> --under maps/<surround>.json@-8,-8 --overlay out.png';
-
-/** Pack facts per asset set; a set without an adapter provider cannot be checked yet. */
-const PACKS: Record<string, () => Promise<PackFacts>> = {
-  smallscaleint: async () => smallScaleIntFacts((await import('@gm/pack-smallscaleint')) as Record<string, unknown>),
-};
 
 function readJson(path: string, what: string): unknown {
   try {
@@ -90,10 +86,7 @@ export const command: GmCommand = {
     );
     if (!game) throw new UsageError(`no game with a gm.lock.json at "${args[0]}"`, USAGE);
     const set = (readJson(join(game, 'gm.lock.json'), 'game lock') as { set?: string }).set ?? '';
-    const load = PACKS[set];
-    if (!load)
-      throw new UsageError(`set "${set}" has no scene facts yet; supported: ${Object.keys(PACKS).join(', ')}`, USAGE);
-    const pack = await load();
+    const pack = await loadPackFacts(game, set, USAGE);
     const lockPath = join(game, 'assets.lock.json');
     // Loose read: the checker only needs ids, sources and facings, so schema drift on other fields never blocks it.
     const listed = existsSync(lockPath) ? (readJson(lockPath, 'asset list') as { assets?: unknown }).assets : undefined;

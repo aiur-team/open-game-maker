@@ -1,7 +1,7 @@
 import type { GameManifest, PlayerSettings, SaveData, Viewport } from '@ogm/contracts';
 import type { z } from 'zod';
 
-import { boot } from '../core/boot.js';
+import { boot, OWN_ENGINE } from '../core/boot.js';
 import { missingPointerControls } from '../core/boot-capabilities.js';
 import type { BuildKind, Runtime } from '../core/runtime.js';
 import { loadReport } from '../shim-mgba/load-report.js';
@@ -83,7 +83,7 @@ export class ExternalSession<D> {
       this.runtime = await boot(externalModule(this), {
         hostOrigin: this.options.hostOrigin ?? (this.standalone ? location.origin : undefined),
         build: this.build,
-        headless: true,
+        ...OWN_ENGINE,
         relayFaults: true,
         onSaveFlushReady: (flush) => {
           this.flushSave = flush;

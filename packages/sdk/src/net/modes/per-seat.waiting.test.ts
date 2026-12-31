@@ -25,13 +25,18 @@ function makeSeat(seat: number, name: string, extra: Partial<NetSeat> = {}): Net
   };
 }
 
-function seatedController(localSeat: number, seats: readonly NetSeat[], now: () => number) {
+function seatedController(
+  localSeat: number,
+  seats: readonly NetSeat[],
+  now: () => number,
+  send: (type: string, payload: unknown) => void = () => undefined,
+) {
   const game = createFixtureGame(seats.map((entry) => entry.seat));
   const controller = createNetController({
     manifest,
     hooks: game,
     localPlayerIndex: localSeat,
-    send: () => undefined,
+    send,
     acceptInput: () => undefined,
     syncPlayers: () => undefined,
     setLocalPlayerIndex: () => undefined,
@@ -125,6 +130,38 @@ it('tracks two late seats, narrows as one arrives, and clears once both arrive',
   controller.afterStep(1);
   expect(controller.net.waiting).toBeNull();
   controller.dispose();
+});
+
+it('tells the app whom it waits for once per change, and that the wait ended', () => {
+  let now = 2_000;
+  const sent: unknown[] = [];
+  const seats = [makeSeat(0, 'Alice'), makeSeat(1, 'Bob'), makeSeat(2, 'Carol')];
+  const { controller, game } = seatedController(
+    0,
+    seats,
+    () => now,
+    (type, payload) => {
+      if (type === 'net.waiting') sent.push(payload);
+    },
+  );
+
+  for (const at of [2_000, 2_016, 2_033]) {
+    now = at;
+    expect(controller.canStep(1)).toBe(false);
+  }
+  deliverInput(controller, 1, 1);
+  expect(controller.canStep(1)).toBe(false);
+  deliverInput(controller, 2, 1);
+  expect(controller.canStep(1)).toBe(true);
+  controller.beforeStep(1, []);
+  game.step(1, []);
+  controller.afterStep(1);
+  expect(sent).toEqual([{ seats: [1, 2] }, { seats: [2] }, { seats: [] }]);
+
+  // A new wait is told again. A page that goes away mid-wait tells nothing: the app drops it when the frame loads again.
+  expect(controller.canStep(2)).toBe(false);
+  controller.dispose();
+  expect(sent.slice(3)).toEqual([{ seats: [1, 2] }]);
 });
 
 it('reports an offline seat without counting an input stall and returns null after end or for spectators', () => {

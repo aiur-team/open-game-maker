@@ -125,7 +125,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
               : deferred
                 ? 'Update saved for later'
                 : available
-                  ? 'Update Available'
+                  ? 'Update available'
                   : update.data?.status === 'upToDate'
                     ? 'Up to date'
                     : 'Update status unknown';
@@ -162,7 +162,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
         <i />
       </div>
       <div className="top">
-        <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={back}>
+        <GlassOrb size="sm" material="canvas" className="orb sm" aria-label="Back" onClick={back}>
           <svg
             viewBox="0 0 24 24"
             width="18"
@@ -252,8 +252,8 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
                     </span>
                     {displayed && (
                       <span className="tag" title={`${displayed.currentRevision} → ${displayed.upstreamRevision}`}>
-                        {/* Upstream pins carry no version labels, so the board's version chip shows the target short revision. */}
-                        {displayed.upstreamRevision.slice(0, 7)}
+                        {/* The board's "v2.4 → v2.5"; upstream pins carry no version labels, so these are short revisions. */}
+                        {short(displayed.currentRevision, displayed.upstreamRevision)}
                       </span>
                     )}
                   </div>

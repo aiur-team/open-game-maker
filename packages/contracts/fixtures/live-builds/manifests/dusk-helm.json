@@ -1,6 +1,128 @@
 {
+  "editorCategories": [
+    {
+      "id": "arena",
+      "label": "Arena",
+      "icon": "swords-crossed",
+      "subcategories": [
+        {
+          "id": "monsters",
+          "label": "Monsters",
+          "icon": "monster",
+          "kind": "controls",
+          "controls": ["arena.enemytype", "arena.spawncount"],
+          "actions": [
+            {
+              "id": "arena.spawn",
+              "label": "Spawn"
+            },
+            {
+              "id": "arena.clear",
+              "label": "Clear all"
+            },
+            {
+              "id": "arena.open",
+              "label": "Open arena"
+            }
+          ]
+        },
+        {
+          "id": "heroes",
+          "label": "Heroes",
+          "kind": "controls",
+          "controls": ["arena.hero", "arena.weapon"]
+        }
+      ],
+      "settings": {
+        "controls": [
+          "arena.enemyai",
+          "arena.inputbuffer",
+          "arena.canceldelay",
+          "arena.movespeed",
+          "arena.attackstartup",
+          "arena.attackrecovery",
+          "arena.attackspeed",
+          "arena.damage",
+          "arena.attackreach",
+          "arena.attacklunge",
+          "arena.rollduration",
+          "arena.rollspeed",
+          "arena.rollinvulnerable",
+          "arena.parrywindow",
+          "arena.hurtduration",
+          "arena.hitstop",
+          "arena.parryhitstop",
+          "arena.blockhitstop",
+          "arena.knockback",
+          "arena.enemyspeed",
+          "arena.enemyaggression",
+          "arena.enemyreach",
+          "arena.enemywindup",
+          "arena.enemystrike",
+          "arena.enemyrecovery",
+          "arena.enemyflinch",
+          "arena.enemystagger",
+          "arena.enemycooldown",
+          "arena.respawndelay",
+          "arena.playergetup"
+        ]
+      }
+    },
+    {
+      "id": "visuals",
+      "label": "Visuals",
+      "icon": "sun",
+      "subcategories": [
+        {
+          "id": "lighting",
+          "label": "Lighting",
+          "kind": "controls",
+          "controls": ["arena.lighting"]
+        },
+        {
+          "id": "finish",
+          "label": "Finish",
+          "kind": "controls",
+          "controls": ["arena.pixels"]
+        }
+      ],
+      "settings": {
+        "controls": ["arena.angle", "arena.zoom", "arena.depth"]
+      }
+    },
+    {
+      "id": "run",
+      "label": "Run",
+      "icon": "route",
+      "subcategories": [
+        {
+          "id": "progression",
+          "label": "Progression",
+          "kind": "controls",
+          "controls": ["progression.masteryxpperrank", "progression.maxmasteryrank", "progression.minibossbankpercent"]
+        },
+        {
+          "id": "loot",
+          "label": "Loot",
+          "kind": "controls",
+          "controls": [
+            "loot.legendary",
+            "loot.epic",
+            "loot.rare",
+            "loot.magic",
+            "loot.class.weight",
+            "loot.bonus.chance",
+            "loot.bonus.limit",
+            "loot.source.boss.multiplier",
+            "loot.source.boss.countv2",
+            "loot.source.boss.countv3"
+          ]
+        }
+      ]
+    }
+  ],
   "id": "dusk-helm",
-  "sdk": "*",
+  "sdk": "0.0.0-core.eee9aeafd59f",
   "title": "Dusk Helm",
   "genres": ["rpg", "roguelike", "adventure"],
   "description": "Fight your way home.",
@@ -19,6 +141,63 @@
       "roll": "button",
       "inventory": "button",
       "map": "button"
+    },
+    "controls": {
+      "gameplay": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "attack",
+            "icon": "attack",
+            "label": "Attack",
+            "behavior": "tap"
+          },
+          {
+            "action": "use",
+            "icon": "use",
+            "label": "Interact",
+            "behavior": "tap"
+          },
+          {
+            "action": "block",
+            "icon": "block",
+            "label": "Block",
+            "behavior": "hold"
+          },
+          {
+            "action": "roll",
+            "icon": "roll",
+            "label": "Dodge",
+            "behavior": "tap"
+          },
+          {
+            "action": "charge",
+            "icon": "heavy-attack",
+            "label": "Charge",
+            "behavior": "tap"
+          }
+        ]
+      },
+      "menu": {
+        "layout": "stick",
+        "stick": "move",
+        "stickMode": "fixed",
+        "buttons": [
+          {
+            "action": "use",
+            "icon": "confirm",
+            "label": "Confirm",
+            "behavior": "tap"
+          },
+          {
+            "action": "block",
+            "icon": "back",
+            "label": "Back",
+            "behavior": "tap"
+          }
+        ]
+      }
     },
     "icons": {
       "attack": "attack",
@@ -72,9 +251,19 @@
   },
   "modes": [
     {
-      "id": "world",
-      "label": "World",
-      "tap": "Play>Continue>Start"
+      "id": "warrior",
+      "label": "Warrior",
+      "tap": "Play>Warrior>Continue>Start"
+    },
+    {
+      "id": "wizard",
+      "label": "Wizard",
+      "tap": "Play>Wizard>Continue>Start"
+    },
+    {
+      "id": "ranger",
+      "label": "Ranger",
+      "tap": "Play>Ranger>Continue>Start"
     }
   ],
   "saves": true,
@@ -93,5 +282,1742 @@
         "desktop": "media/loading-desktop.png"
       }
     }
-  }
+  },
+  "controls": [
+    {
+      "id": "loot.legendary",
+      "label": "legendary chance",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.legendary",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "default": 0.01
+    },
+    {
+      "id": "loot.epic",
+      "label": "epic chance",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.epic",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "default": 0.04
+    },
+    {
+      "id": "loot.rare",
+      "label": "rare chance",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.rare",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "default": 0.12
+    },
+    {
+      "id": "loot.magic",
+      "label": "magic chance",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.magic",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "default": 0.3
+    },
+    {
+      "id": "loot.affixes.common",
+      "label": "common affix count",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.affixes.common",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 0
+    },
+    {
+      "id": "loot.affixes.legendary",
+      "label": "legendary affix count",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.affixes.legendary",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.affixes.epic",
+      "label": "epic affix count",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.affixes.epic",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.affixes.rare",
+      "label": "rare affix count",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.affixes.rare",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.affixes.magic",
+      "label": "magic affix count",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.affixes.magic",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.bonus.chance",
+      "label": "Bonus drop chance",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.bonus.chance",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "default": 0.05
+    },
+    {
+      "id": "loot.bonus.limit",
+      "label": "Maximum bonus drops",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.bonus.limit",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.level.spread",
+      "label": "Item level spread",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.level.spread",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.level.bonus",
+      "label": "Chance increase per level",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.level.bonus",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.05,
+        "step": 0.001
+      },
+      "default": 0.001
+    },
+    {
+      "id": "loot.class.weight",
+      "label": "Matching class weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.class.weight",
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.wildlife.multiplier",
+      "label": "wildlife rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.wildlife.countv0",
+      "label": "wildlife count 0 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.countv0",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.wildlife.countv1",
+      "label": "wildlife count 1 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.countv1",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.wildlife.gold",
+      "label": "wildlife gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.wildlife.potion",
+      "label": "wildlife potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.wildlife.tactical",
+      "label": "wildlife tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.wildlife.equipment",
+      "label": "wildlife equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.wildlife.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.enemy.multiplier",
+      "label": "enemy rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.enemy.countv0",
+      "label": "enemy count 0 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.countv0",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.enemy.countv1",
+      "label": "enemy count 1 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.countv1",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.enemy.gold",
+      "label": "enemy gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.enemy.potion",
+      "label": "enemy potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.enemy.tactical",
+      "label": "enemy tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.enemy.equipment",
+      "label": "enemy equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.enemy.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.elite.multiplier",
+      "label": "elite rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.elite.countv1",
+      "label": "elite count 1 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.countv1",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.elite.countv2",
+      "label": "elite count 2 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.countv2",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.elite.gold",
+      "label": "elite gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.elite.potion",
+      "label": "elite potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.elite.tactical",
+      "label": "elite tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.elite.equipment",
+      "label": "elite equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.elite.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.boss.multiplier",
+      "label": "boss rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.boss.countv2",
+      "label": "boss count 2 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.countv2",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.boss.countv3",
+      "label": "boss count 3 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.countv3",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.boss.gold",
+      "label": "boss gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.boss.potion",
+      "label": "boss potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.boss.tactical",
+      "label": "boss tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.boss.equipment",
+      "label": "boss equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.boss.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.cache.multiplier",
+      "label": "cache rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.cache.countv0",
+      "label": "cache count 0 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.countv0",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.cache.countv1",
+      "label": "cache count 1 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.countv1",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.cache.gold",
+      "label": "cache gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.cache.potion",
+      "label": "cache potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.cache.tactical",
+      "label": "cache tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.cache.equipment",
+      "label": "cache equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.cache.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "loot.source.puzzle.multiplier",
+      "label": "puzzle rare multiplier",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.multiplier",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 10,
+        "step": 0.1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.puzzle.countv1",
+      "label": "puzzle count 1 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.countv1",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.puzzle.countv2",
+      "label": "puzzle count 2 weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.countv2",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.puzzle.gold",
+      "label": "puzzle gold weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.gold",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 4
+    },
+    {
+      "id": "loot.source.puzzle.potion",
+      "label": "puzzle potion weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.potion",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 2
+    },
+    {
+      "id": "loot.source.puzzle.tactical",
+      "label": "puzzle tactical weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.tactical",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "loot.source.puzzle.equipment",
+      "label": "puzzle equipment weight",
+      "group": "Loot",
+      "scope": "global",
+      "path": "/globals/loot.source.puzzle.equipment",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "default": 3
+    },
+    {
+      "id": "combat.poison.duration",
+      "label": "poison duration",
+      "scope": "global",
+      "path": "/globals/combat/poison/duration",
+      "default": 4,
+      "widget": {
+        "kind": "slider",
+        "min": 0.25,
+        "max": 5,
+        "step": 0.25,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "combat.poison.stacks",
+      "label": "poison stacks",
+      "scope": "global",
+      "path": "/globals/combat/poison/maxStacks",
+      "default": 3,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "id": "combat.burn.duration",
+      "label": "burn duration",
+      "scope": "global",
+      "path": "/globals/combat/burn/duration",
+      "default": 3,
+      "widget": {
+        "kind": "slider",
+        "min": 0.25,
+        "max": 5,
+        "step": 0.25,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "combat.burn.stacks",
+      "label": "burn stacks",
+      "scope": "global",
+      "path": "/globals/combat/burn/maxStacks",
+      "default": 3,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "id": "combat.slow.duration",
+      "label": "slow duration",
+      "scope": "global",
+      "path": "/globals/combat/slow/duration",
+      "default": 2,
+      "widget": {
+        "kind": "slider",
+        "min": 0.25,
+        "max": 5,
+        "step": 0.25,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "combat.slow.stacks",
+      "label": "slow stacks",
+      "scope": "global",
+      "path": "/globals/combat/slow/maxStacks",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "id": "combat.displacement.duration",
+      "label": "displacement duration",
+      "scope": "global",
+      "path": "/globals/combat/displacement/duration",
+      "default": 0.25,
+      "widget": {
+        "kind": "slider",
+        "min": 0.25,
+        "max": 5,
+        "step": 0.25,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "combat.displacement.stacks",
+      "label": "displacement stacks",
+      "scope": "global",
+      "path": "/globals/combat/displacement/maxStacks",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "id": "arena.enemytype",
+      "label": "Enemy",
+      "group": "Arena",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/foe",
+      "default": "warrior",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "warrior",
+            "label": "Warrior"
+          },
+          {
+            "value": "footsoldier",
+            "label": "Footsoldier"
+          },
+          {
+            "value": "skeleton",
+            "label": "Skeleton"
+          },
+          {
+            "value": "goblin",
+            "label": "Goblin"
+          },
+          {
+            "value": "cave-goblin",
+            "label": "Cave Goblin"
+          },
+          {
+            "value": "boss",
+            "label": "Goblin Boss"
+          }
+        ]
+      }
+    },
+    {
+      "id": "arena.spawncount",
+      "label": "How many",
+      "group": "Arena",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/count",
+      "default": 3,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 8,
+        "step": 1
+      }
+    },
+    {
+      "id": "arena.enemyai",
+      "label": "Enemies fight back",
+      "group": "Arena",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/ai",
+      "default": true,
+      "widget": {
+        "kind": "toggle"
+      }
+    },
+    {
+      "id": "arena.hero",
+      "label": "Hero",
+      "group": "Arena",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/look",
+      "default": "scenario",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "scenario",
+            "label": "Chosen hero"
+          },
+          {
+            "value": "6barbarian",
+            "label": "Barbarian"
+          },
+          {
+            "value": "3nomad",
+            "label": "Nomad"
+          },
+          {
+            "value": "3wizard",
+            "label": "Wizard"
+          },
+          {
+            "value": "6mage",
+            "label": "Mage"
+          },
+          {
+            "value": "5barbarcher",
+            "label": "Archer"
+          },
+          {
+            "value": "7bowman",
+            "label": "Bowman"
+          }
+        ]
+      }
+    },
+    {
+      "id": "arena.weapon",
+      "label": "Weapon",
+      "group": "Arena",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/weapon",
+      "default": "stands",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "stands",
+            "label": "From the stands"
+          },
+          {
+            "value": "kaykit-fantasy-weapons-bits/sword_B",
+            "label": "Sword B"
+          },
+          {
+            "value": "kaykit-adventurers/axe_1handed",
+            "label": "Axe"
+          },
+          {
+            "value": "kaykit-fantasy-weapons-bits/hammer_C",
+            "label": "Hammer C"
+          }
+        ]
+      }
+    },
+    {
+      "id": "arena.angle",
+      "label": "Camera angle",
+      "group": "Arena look",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/angle",
+      "default": 0,
+      "widget": {
+        "kind": "slider",
+        "min": -20,
+        "max": 20,
+        "step": 1,
+        "unit": "°"
+      }
+    },
+    {
+      "id": "arena.zoom",
+      "label": "Camera zoom",
+      "group": "Arena look",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/zoom",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0.7,
+        "max": 1.4,
+        "step": 0.05,
+        "unit": "×"
+      }
+    },
+    {
+      "id": "arena.lighting",
+      "label": "HD-2D lighting",
+      "group": "Arena look",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/lighting",
+      "default": "classic",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "classic",
+            "label": "Classic"
+          },
+          {
+            "value": "breezy",
+            "label": "Breezy daylight"
+          },
+          {
+            "value": "golden",
+            "label": "Golden hour"
+          }
+        ]
+      }
+    },
+    {
+      "id": "arena.pixels",
+      "label": "Pixel filter",
+      "group": "Arena look",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/pixels",
+      "default": true,
+      "widget": {
+        "kind": "toggle"
+      }
+    },
+    {
+      "id": "arena.depth",
+      "label": "2D / 3D mix",
+      "group": "Arena look",
+      "scope": "global",
+      "path": "/globals/arenaSandbox/depth",
+      "default": 0,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      }
+    },
+    {
+      "id": "arena.inputbuffer",
+      "label": "Input buffer",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/inputBuffer",
+      "default": 0.18,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.6,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.canceldelay",
+      "label": "Cancel delay after impact",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/cancelDelay",
+      "default": 0,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.6,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.movespeed",
+      "label": "Move speed",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/moveSpeed",
+      "default": 150,
+      "widget": {
+        "kind": "slider",
+        "min": 40,
+        "max": 400,
+        "step": 5,
+        "unit": "px/s"
+      }
+    },
+    {
+      "id": "arena.attackstartup",
+      "label": "Attack startup",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/attackStartup",
+      "default": 0.12,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.6,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.attackrecovery",
+      "label": "Attack recovery",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/attackRecovery",
+      "default": 0.24,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.attackspeed",
+      "label": "Attack speed",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/attackSpeed",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.05,
+        "unit": "×"
+      }
+    },
+    {
+      "id": "arena.damage",
+      "label": "Damage",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/damage",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 12,
+        "step": 1,
+        "unit": "HP"
+      }
+    },
+    {
+      "id": "arena.attackreach",
+      "label": "Attack reach",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/attackReach",
+      "default": 90,
+      "widget": {
+        "kind": "slider",
+        "min": 30,
+        "max": 200,
+        "step": 2,
+        "unit": "px"
+      }
+    },
+    {
+      "id": "arena.attacklunge",
+      "label": "Attack lunge",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/attackLunge",
+      "default": 160,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 500,
+        "step": 10,
+        "unit": "px/s"
+      }
+    },
+    {
+      "id": "arena.rollduration",
+      "label": "Roll duration",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/rollDuration",
+      "default": 0.32,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.rollspeed",
+      "label": "Roll speed",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/rollSpeed",
+      "default": 300,
+      "widget": {
+        "kind": "slider",
+        "min": 80,
+        "max": 700,
+        "step": 10,
+        "unit": "px/s"
+      }
+    },
+    {
+      "id": "arena.rollinvulnerable",
+      "label": "Roll invulnerable",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/rollInvulnerable",
+      "default": 0.24,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.parrywindow",
+      "label": "Parry window",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/parryWindow",
+      "default": 0.15,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.6,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.hurtduration",
+      "label": "Hurt stun",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/hurtDuration",
+      "default": 0.35,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.hitstop",
+      "label": "Hit-stop",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/hitStop",
+      "default": 0.07,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.3,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.parryhitstop",
+      "label": "Parry hit-stop",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/parryHitStop",
+      "default": 0.12,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.3,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.blockhitstop",
+      "label": "Block hit-stop",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/blockHitStop",
+      "default": 0.05,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.3,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.knockback",
+      "label": "Knockback",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/knockback",
+      "default": 240,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 800,
+        "step": 10,
+        "unit": "px/s"
+      }
+    },
+    {
+      "id": "arena.enemyspeed",
+      "label": "Enemy speed",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemySpeed",
+      "default": 70,
+      "widget": {
+        "kind": "slider",
+        "min": 10,
+        "max": 300,
+        "step": 5,
+        "unit": "px/s"
+      }
+    },
+    {
+      "id": "arena.enemyaggression",
+      "label": "Enemy aggression",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyAggression",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0.25,
+        "max": 2,
+        "step": 0.05,
+        "unit": "×"
+      }
+    },
+    {
+      "id": "arena.enemyreach",
+      "label": "Enemy reach",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyReach",
+      "default": 84,
+      "widget": {
+        "kind": "slider",
+        "min": 30,
+        "max": 200,
+        "step": 2,
+        "unit": "px"
+      }
+    },
+    {
+      "id": "arena.enemywindup",
+      "label": "Enemy windup",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyWindup",
+      "default": 0.6,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.enemystrike",
+      "label": "Enemy strike",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyStrike",
+      "default": 0.12,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 0.5,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.enemyrecovery",
+      "label": "Enemy recovery",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyRecovery",
+      "default": 0.65,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.enemyflinch",
+      "label": "Enemy flinch",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyFlinch",
+      "default": 0.3,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.enemystagger",
+      "label": "Enemy stagger after parry",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyStagger",
+      "default": 0.9,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.enemycooldown",
+      "label": "Enemy cooldown",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/enemyCooldown",
+      "default": 0.5,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 3,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.respawndelay",
+      "label": "Enemy respawn",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/respawnDelay",
+      "default": 1.4,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 5,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "arena.playergetup",
+      "label": "Player get-up after defeat",
+      "group": "Combat arena",
+      "scope": "global",
+      "path": "/globals/arena/playerGetUp",
+      "default": 1.6,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 5,
+        "step": 0.01,
+        "unit": "s"
+      }
+    },
+    {
+      "id": "crypt.pushscale",
+      "label": "Crate push speed",
+      "group": "Crypt",
+      "scope": "global",
+      "path": "/globals/crypt/pushScale",
+      "default": 0.35,
+      "widget": {
+        "kind": "slider",
+        "min": 0.05,
+        "max": 1,
+        "step": 0.05
+      }
+    },
+    {
+      "id": "combat.rolltime",
+      "label": "Roll duration",
+      "scope": "global",
+      "path": "/globals/rollDuration",
+      "widget": {
+        "kind": "slider",
+        "min": 0.1,
+        "max": 1.5,
+        "step": 0.05,
+        "unit": "s"
+      },
+      "default": 0.28
+    },
+    {
+      "id": "combat.attacktime",
+      "label": "Attack recovery",
+      "scope": "global",
+      "path": "/globals/attackDuration",
+      "widget": {
+        "kind": "slider",
+        "min": 0.1,
+        "max": 1.5,
+        "step": 0.05,
+        "unit": "s"
+      },
+      "default": 0.35
+    },
+    {
+      "id": "progression.easypoints",
+      "label": "Easy Points",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/easyPoints",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.mediumpoints",
+      "label": "Medium Points",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/mediumPoints",
+      "default": 2,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.hardpoints",
+      "label": "Hard Points",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/hardPoints",
+      "default": 3,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.xpperlevel",
+      "label": "Xp Per Level",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/xpPerLevel",
+      "default": 100,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.maxrunlevel",
+      "label": "Max Run Level",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/maxRunLevel",
+      "default": 6,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.pointsperlevel",
+      "label": "Points Per Level",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/pointsPerLevel",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.masteryxpperrank",
+      "label": "Mastery Xp Per Rank",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/masteryXpPerRank",
+      "default": 100,
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.maxmasteryrank",
+      "label": "Max Mastery Rank",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/maxMasteryRank",
+      "default": 10,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.minibossbankpercent",
+      "label": "Mini Boss Bank Percent",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/miniBossBankPercent",
+      "default": 50,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.statbonusperrankpercent",
+      "label": "Stat Bonus Per Rank Percent",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/statBonusPerRankPercent",
+      "default": 1,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "progression.maxstatbonuspercent",
+      "label": "Max Stat Bonus Percent",
+      "group": "Progression",
+      "scope": "global",
+      "path": "/globals/progression/maxStatBonusPercent",
+      "default": 10,
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    }
+  ]
 }

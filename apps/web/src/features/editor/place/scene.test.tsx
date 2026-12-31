@@ -43,7 +43,10 @@ describe('a card on an open scene', () => {
     expect(button('Floor')).toHaveAttribute('aria-pressed', 'true');
     await press([1, 2]);
     expect(Object.entries(present().objects)).toEqual([
-      [expect.any(String), { asset: FLOOR, layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0 }],
+      [
+        expect.any(String),
+        { asset: FLOOR, layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0, props: { item: 'floor' } },
+      ],
     ]);
     expect(present().layers).toEqual({ objects: { kind: 'objects', order: 0 } });
     expect(useOpenMap.getState().selection).toEqual([
@@ -63,17 +66,18 @@ describe('a card on an open scene', () => {
     const finger = pointer(button('Floor'));
     finger.down(60, 700);
     await wait(450);
-    // The spot is above the finger, and here a little beside the middle of the cell.
+    // V2SceneCrypt: the spot is well above the finger, and here a little beside the middle of the cell.
     const [x, y] = middle(1, 2);
-    finger.move(x + 4, y + 39 + 3);
+    finger.move(x + 17 + 4, y + 83 + 3);
     await wait(50);
-    const [wide, high] = [128, 64].map((size) => size * useOpenMap.getState().map!.view.scale) as [number, number];
+    // The mark is a little inside the cell.
+    const [wide, high] = [112, 56].map((size) => size * useOpenMap.getState().map!.view.scale) as [number, number];
     const mark = ghost()!;
     expect(parseFloat(mark.style.left)).toBeCloseTo(x);
     expect(parseFloat(mark.style.top)).toBeCloseTo(y + high / 2 - 44);
     expect(parseFloat(mark.style.width)).toBeCloseTo(wide);
     expect(mark).not.toHaveAttribute('data-refused');
-    finger.up(x + 4, y + 39 + 3);
+    finger.up(x + 17 + 4, y + 83 + 3);
     await wait(50);
     expect(pieces()).toEqual(['floor 1,2']);
     expect(ghost()).toBeNull();

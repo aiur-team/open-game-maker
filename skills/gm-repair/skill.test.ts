@@ -20,8 +20,8 @@ describe('gm-repair skill', () => {
       'published release',
       'design/*.json',
       '.gm/changes/',
-      'skills/vendor/phaser/v3-to-v4-migration',
-      'skills/vendor/threejs',
+      'skills/gm-phaser/references/v3-to-v4-migration.md',
+      'skills/gm-three/references/',
       'Aiur attention',
     ]) {
       expect(skill.toLowerCase()).toContain(required.toLowerCase());

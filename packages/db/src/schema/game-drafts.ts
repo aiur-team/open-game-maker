@@ -14,6 +14,10 @@ export const gameDrafts = sqliteTable(
     ticketRepo: text('ticket_repo'),
     ticketNumber: integer('ticket_number'),
     status: text('status', { enum: ['open', 'agreed', 'abandoned', 'promoted'] }).notNull(),
+    /** `external`: an outside agent handed the plan in, so our own model never answers it. */
+    worker: text('worker', { enum: ['studio', 'external'] })
+      .notNull()
+      .default('studio'),
     revision: integer('revision').notNull().default(0),
     scope: text('scope'),
     scopeHash: text('scope_hash'),

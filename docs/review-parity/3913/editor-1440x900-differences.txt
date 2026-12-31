@@ -1,0 +1,6 @@
+The message box: same place and size as on the board (16,832-1424,884); its fill lets the game through, so it is darker over the dark test game
+The game: the board has a picture of the Goblin Cellar, the test game is one dark colour with the words "Bridge fixture"
+The board has a goblin picked, with its settings under the cards; nothing is picked in the test, so the panel is shorter
+The cards have icons instead of the goblins, and a line "Could not load game assets." with Retry, because the test game has no pictures
+The menu button has no badge: nobody waits for an answer in the test
+The hearts and the touch controls that belong to the game are not in the test game

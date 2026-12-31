@@ -23,6 +23,8 @@ export const buildChatMessages = sqliteTable(
     aiurEventId: integer('aiur_event_id'),
     aiurTopic: text('aiur_topic'),
     mirrorState: text('mirror_state', { enum: ['pending', 'sent', 'failed'] }),
+    // The creator dictated the text. Null on typed messages and on ones stored before this column.
+    spoken: integer('spoken', { mode: 'boolean' }),
   },
   (table) => [
     uniqueIndex('build_chat_messages_id_unique').on(table.id),

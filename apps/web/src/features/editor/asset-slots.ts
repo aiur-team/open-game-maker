@@ -1,7 +1,7 @@
 import type { ControlDecl } from '@ogm/contracts/browser';
 
 import type { Asset } from '../../routes/catalogue/api';
-import type { ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
 
 type Slot = Pick<ControlContext, 'control' | 'value'>;
 /** An asset in a slot, and for an animation the one clip of it that plays there. */
@@ -54,6 +54,11 @@ export function startingClip(slot: Slot, { clips = [] }: Pick<Asset, 'clips'>): 
 export function nameFromId(id: string): string {
   const file = id.slice(id.lastIndexOf('/') + 1).split('@')[0]!;
   return file.replaceAll(/[-_.]+/gu, ' ').replace(/^./u, (initial) => initial.toUpperCase());
+}
+
+/** What the game itself calls an asset in this slot, when it has a name of its own for it. */
+export function ownName({ widget }: ControlDecl, id: string): string | undefined {
+  return widget.kind === 'asset' ? widget.names?.[id] : undefined;
 }
 
 /** The slot's value without an asset. A sound slot that is emptied plays nothing. */

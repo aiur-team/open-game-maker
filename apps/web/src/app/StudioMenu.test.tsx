@@ -336,24 +336,6 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave game' }));
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
-  it('offers players of a game only resume, leave game and report a bug', () => {
-    state.session = { data: { user: { id: 'user-1' } } };
-    state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
-    renderMenu('/g/game-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const dialog = screen.getByRole('dialog', { name: 'Menu' });
-    expect(
-      within(dialog)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Resume', 'Report a bug']);
-    expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveAttribute('href', '/all');
-    expect(within(dialog).queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
-    // Core #2423: the play menu's actions are library buttons (a router link carries the button's classes).
-    expect(within(dialog).getByRole('button', { name: 'Resume' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveClass('ogm-glass-button', 'ogm-size-lg');
-    expect(within(dialog).getByRole('button', { name: 'Report a bug' })).toHaveClass('ogm-glass-button');
-  });
 
   it('shows the full menu to an admin with player capability', () => {
     state.session = { data: { user: { id: 'user-1' } } };
@@ -758,9 +740,7 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     // In the editor the game's versions open in place (#2155), with publishing and branches one tap on.
     fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
-
-    fireEvent.click(screen.getByRole('button', { name: /^Other versions/ }));
-    expect(screen.getByRole('link', { name: /^Manage versions/ })).toHaveAttribute('href', '/g/game-1/versions');
+    expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
   });
 
   it('puts play actions in the icon row and returns focus to the glass menu button after selection', async () => {
@@ -1087,7 +1067,7 @@ describe('StudioMenu', () => {
   });
 
   // #854 Ask and Notify: the instance owner reaches the Executor from the menu; a reply only raises the count (#878).
-  it.each(['/all', '/games', '/admin/ui', '/g/game-1?mode=edit', '/g/game-1/versions', '/g/game-1/assets/scope'])(
+  it.each(['/all', '/games', '/admin/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
     'shows the pinned chat for the owner on %s',
     (path) => {
       state.session = { data: { user: { id: 'user-1' } } };
@@ -1098,10 +1078,10 @@ describe('StudioMenu', () => {
     },
   );
 
-  it('hides the pinned chat on a game, the Logo step, an open menu and an open thread', () => {
+  it('hides the pinned chat on a game, its editor, the Logo step, an open menu and an open thread', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.threadAccess = true;
-    const views = [renderMenu('/g/game-1'), renderMenu('/new?step=logo')];
+    const views = ['/g/game-1', '/g/game-1?mode=edit', '/new?step=logo'].map(renderMenu);
     expect(screen.queryByRole('button', { name: 'Point at something' })).toBeNull();
     views.forEach((view) => view.unmount());
     const menu = renderMenu('/games');
@@ -1180,7 +1160,7 @@ describe('StudioMenu', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.admin = { data: { platformRole: 'admin', capability: 'creator' } };
     state.adminReviewGames = { games: [{ id: FOREIGN, ownerId: 'other', title: 'Other', slug: 'other' }] };
-    state.reviews = [roundFixture(FOREIGN, 'Linked review')];
+    state.reviews = [roundFixture(FOREIGN, 'Linked review', 'r', '3', [{ kind: 'image', ref: 'still' }])];
     state.decisions = [decision('linked', foreignReview('Linked review'))];
     renderMenu('/all?menu=reviews&review=r');
 

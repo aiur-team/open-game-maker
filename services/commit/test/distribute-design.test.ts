@@ -384,7 +384,7 @@ it('recognizes an already-applied fold after a lost response', async () => {
   const { GitHubRequestError } = await import('../src/github-request.js');
   const oldDoc = { schemaVersion: 1, globals: { dungeon: 1 }, entities: {} };
   const effective = { schemaVersion: 1, globals: { dungeon: 2 }, entities: {} };
-  const content = `${JSON.stringify(effective, null, 2)}\n`;
+  const content = JSON.stringify(effective);
   const sha = createHash('sha1')
     .update(`blob ${Buffer.byteLength(content)}\0`)
     .update(content)

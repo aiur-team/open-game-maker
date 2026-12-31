@@ -166,6 +166,13 @@ export class SaveClient<S> extends SaveClientSync<S> {
     );
   }
 
+  /** Read a listed copy to show it. Unlike `loadLocal`, this leaves the save state as it is. */
+  async readRecoveryCopy(slotId: SaveSlotId, key: string): Promise<SaveData<S>> {
+    const copy = await this.recoveryCopy(key);
+    if (copy.slotId !== slotId) throw new Error('local copy not found');
+    return decodeLocalSave<S>(copy.body, copy.headers);
+  }
+
   legacyCopies(slotId: SaveSlotId): Promise<SaveCopyInfo[]> {
     return this.cloud.options.outbox.legacyCopySummaries(this.scope(), slotId);
   }
@@ -221,16 +228,7 @@ export class SaveClient<S> extends SaveClientSync<S> {
 
   /** An explicit discard leaves the cloud head intact. Export the selected copy with `loadLocal(slot, key)` first. */
   async discardConflict(key: string): Promise<void> {
-    const copy = (await this.cloud.options.outbox.localCopies(this.scope())).find((entry) => entry.key === key);
-    if (
-      !copy ||
-      copy.kind === 'cache' ||
-      copy.userId !== this.cloud.options.userId ||
-      copy.gameId !== this.cloud.options.gameId ||
-      copy.headers?.['x-save-user'] !== this.cloud.options.userId ||
-      copy.headers?.['x-save-branch'] !== this.cloud.options.branchId
-    )
-      throw new Error('local copy not found');
+    const copy = await this.recoveryCopy(key);
     await this.cloud.options.outbox.removeLocalCopy(key);
     if (this.state(copy.slotId) === 'conflict' && (await this.conflictCopies(copy.slotId)).length === 0)
       this.transition(copy.slotId, 'idle');
@@ -433,26 +431,39 @@ export class SaveClient<S> extends SaveClientSync<S> {
       });
       return {
         response,
-        result: response.ok ? ((await response.json()) as { expiresAt: string; previousHolder?: string }) : undefined,
+        // A refusal is read too: an unread body leaves the request open in Chromium.
+        result: response.ok
+          ? ((await response.json()) as { expiresAt: string; previousHolder?: string })
+          : void (await response.arrayBuffer()),
       };
     });
+    this.heard(response.status);
     if (!response.ok) throw new Error(`play lease failed with ${response.status}`);
+    this.signedOutAt = undefined;
     if (this.disposed || this.suspended) return result!;
     for (const [slotId, state] of this.states) if (state === 'read_only') this.transition(slotId, 'idle');
     await this.drain(true);
     return result!;
   }
   private async heartbeat(): Promise<void> {
-    if (this.disposed || this.suspended) return;
-    const response = await this.withDeadline((signal) =>
-      this.cloud.fetcher(`${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}/lease/heartbeat`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-save-user': this.cloud.options.userId },
-        body: JSON.stringify({ deviceId: this.cloud.options.deviceId, tabId: this.cloud.options.tabId }),
-        signal,
-      }),
-    );
-    if (!this.disposed && !this.suspended && !response.ok) await this.lease(false);
+    if (this.disposed || this.suspended || this.waitsForSignIn()) return;
+    const response = await this.withDeadline(async (signal) => {
+      const response = await this.cloud.fetcher(
+        `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}/lease/heartbeat`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-save-user': this.cloud.options.userId },
+          body: JSON.stringify({ deviceId: this.cloud.options.deviceId, tabId: this.cloud.options.tabId }),
+          signal,
+        },
+      );
+      // Unread, the body keeps the request open in Chromium, and the page never reaches network idle.
+      await response.arrayBuffer();
+      return response;
+    });
+    this.heard(response.status);
+    const holds = response.ok && !this.signedOut;
+    if (!holds && response.status !== 401 && !this.disposed && !this.suspended) await this.lease(false);
   }
 
   /** Pause background sync without losing the baseline of the live game. */

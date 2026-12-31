@@ -53,7 +53,7 @@
   padding: 6px 2px;
   border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
-.ev .ab-track[aria-current='true'] {
+.ev .ab-track[aria-current='true']:not([data-plain]) {
   background: color-mix(in srgb, var(--acc) 10%, transparent);
 }
 .ev .ab-art {
@@ -68,10 +68,10 @@
   background: var(--night-2);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ogm-component-white) 14%, transparent);
 }
-.ev .ab-art:not(:has(> img)) {
+.ev .ab-art:not(:has(> :is(img, canvas))) {
   background: var(--card-fill-hi);
 }
-.ev .ab-art img {
+.ev .ab-art :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -84,10 +84,10 @@
   place-items: center;
   color: var(--ogm-component-white);
 }
-.ev .ab-art > :is(img, .asset-browser-audio-art) + .pp {
+.ev .ab-art > :is(img, canvas, .asset-browser-audio-art) + .pp {
   background: color-mix(in srgb, var(--night) 35%, transparent);
 }
-.ev .ab-art[aria-pressed='true'] > .pp {
+.ev .ab-art:is([aria-pressed='true'], [data-picked]) > .pp {
   background: color-mix(in srgb, var(--acc) 45%, color-mix(in srgb, var(--night) 35%, transparent));
 }
 .ev .ab-tmid {
@@ -145,7 +145,7 @@
   width: 100%;
   height: 22px;
 }
-.ev .ab-track.dis .ab-art img {
+.ev .ab-track.dis .ab-art :is(img, canvas) {
   opacity: 0.5;
 }
 .ev .ab-track.dis .ab-tname {

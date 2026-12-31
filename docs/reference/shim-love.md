@@ -68,6 +68,10 @@ game, so a game whose Back is Escape needs a host button for it, and another key
 A control set gives a controller only its own buttons. Name the other keys a controller player needs there in the set's
 `padButtons`, for example a yes key whose button phone players tap in the game itself.
 
+`inputs.externalGamepadMappings` maps a controller by set instead, the stick included. Once it is there, a controller
+gets only what it maps, so every control set needs an entry; `gm check controls` names a set without one. `none` is
+not a declared set, so the check cannot see it: give it an entry too if the game switches to it.
+
 Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
 pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
 position:
@@ -91,6 +95,36 @@ With `textInput`, `setTextInput(true)` on a touchscreen or with a controller ope
 keyboard, or letters to pick. Its answer replaces what the field held and ends with Return; after a cancel the field stays
 as it was. A game with several fields passes a function to `bootLoveGame` that answers by the field's rectangle. A field
 without an answer, and every field on a host without a text entry, keeps the input in the frame described below.
+
+## Playing online
+
+A game may take part in OGM's rooms. Its manifest then says so; `whenPlayerAway: 'play-on'` means that a match goes on
+while a player is in the menu, away or gone, because the game itself replaces him:
+
+```json
+"net": { "authority": "host", "maxSeats": 4, "whenPlayerAway": "play-on" },
+"maxPlayers": 4,
+"lobbyInGame": true
+```
+
+The app has the invitation, the friends list and the room. The game gets `love.ogm.online`:
+
+| Lua | What it does |
+| --- | --- |
+| `online.receive()` | Call it once in each `love.update`. Refreshes `online.room` and returns the new messages, `{ from = seat, text = text }` |
+| `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is connected: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
+| `online.send(text, seat)` | To one seat, or without it to everybody else. UTF-8 text without NUL, at most 16 KB, and 30 messages a second. The room drops more than that, so join what one moment brings |
+| `online.ready(true)`, `online.start()`, `online.finish()` | A match begins once everybody is ready and `first` asks for it; `first` ends it |
+| `online.invite()` | Opens the page of OGM's menu with Invite and Join: for a button on the title, while `online.room` is nil |
+| `online.leave()` | Leaves the room |
+
+Messages of one player arrive in order. Some can be lost: while a connection is broken, over the limit, or on their way
+when a match begins or ends. `missed` goes up when this device comes back into the match it was in, and when its page was
+hidden for so long that messages were thrown away. The other losses are not reported. So a game repeats what the lobby
+needs, numbers its messages if it sends only changes, and asks for a whole copy when one is missing. A player whose page is
+hidden stays connected, but his game sends nothing. `beats` goes
+up once a second during a match while this player's own connection is alive. The room stamps `from`; what the text says is not
+checked by anybody, so the game checks it. Nothing decides who leads: that is the game's own rule.
 
 ## Runtime patches and guards
 

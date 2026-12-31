@@ -26,15 +26,26 @@ afterEach(cleanup);
 
 describe('CommandCard', () => {
   it('puts the recommended option first, marks it in text, and keeps 64px targets', () => {
-    render(<CommandCard message={message} budget={{ used: 2, max: 3 }} onAnswer={vi.fn()} />);
+    render(<CommandCard message={message} onAnswer={vi.fn()} />);
 
     const options = screen.getAllByRole('button');
     expect(options.map((option) => option.getAttribute('aria-label'))).toEqual(['Iron', 'Wooden']);
     expect(options[0]).toHaveTextContent("Builder's pick");
     expect(options[0]).toHaveStyle({ minHeight: '64px' });
     for (const option of options) expect(option).toHaveClass('ogm-choice-picture');
-    expect(screen.getByText('Question 2 of 3')).toBeVisible();
     expect(screen.getByText('The builder is waiting on this')).toBeVisible();
+  });
+
+  it('puts a letter on each picture and the name under it, once when they are the same', () => {
+    const options = [
+      { id: 'a', label: 'A', media_id: 'm_a' },
+      { id: 'b', label: 'Iron', media_id: 'm_b' },
+    ];
+    const command = { ...message.command, options, recommend: undefined };
+    const media = { id: `sha256:${'a'.repeat(64)}`, width: 640, height: 640 };
+    render(<CommandCard message={{ ...message, command }} mediaById={() => ({ media })} onAnswer={vi.fn()} />);
+
+    expect(screen.getAllByRole('button').map((option) => option.textContent)).toEqual(['A', 'BIron']);
   });
 
   it('shows a generated asset option without a marker', () => {
@@ -78,6 +89,19 @@ describe('CommandCard', () => {
     expect(chosen).toBeDisabled();
     fireEvent.click(chosen);
     expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('shows that none was picked when the review liked nothing', () => {
+    const review = { likes: [], dislikes: [{ option_id: 'wood' }, { option_id: 'iron' }] };
+    render(
+      <CommandCard
+        message={{ ...message, command: { ...message.command, status: 'answered', review } }}
+        onAnswer={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('None of these')).toBeVisible();
+    for (const option of screen.getAllByRole('button')) expect(option).not.toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows a moot command without choices', () => {

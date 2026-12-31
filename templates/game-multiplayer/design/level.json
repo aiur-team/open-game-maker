@@ -5,8 +5,8 @@
     "level.width": 1280
   },
   "entities": {
-    "plat_1": {
-      "id": "plat_1",
+    "platform_01K8ZTEMP00000000000000001": {
+      "id": "platform_01K8ZTEMP00000000000000001",
       "prefab": "platform",
       "level": "main",
       "origin": "build",

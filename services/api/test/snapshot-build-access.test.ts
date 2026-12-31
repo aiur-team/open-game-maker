@@ -32,8 +32,8 @@ describe('snapshot build access', () => {
     getDesignRuntime(deps).source = source;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'maker');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'maker');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const userId = (await app.request('/api/v1/me', { headers })).headers.get('x-ogm-user-id')!;
     deps.db.update(schema.games).set({ ownerId: userId }).where(eq(schema.games.id, ids.game)).run();
@@ -77,8 +77,8 @@ describe('snapshot build access', () => {
     expect((await publish(app, ids.build)).status).toBe(201);
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'maker');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'maker');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const userId = (await app.request('/api/v1/me', { headers })).headers.get('x-ogm-user-id')!;
     deps.db.update(schema.games).set({ ownerId: userId }).where(eq(schema.games.id, ids.game)).run();
@@ -148,8 +148,8 @@ describe('snapshot build access', () => {
     getDesignRuntime(deps).source = source;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const designResponse = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, { headers });
     const { snapshotPermit } = (await designResponse.json()) as { snapshotPermit: string };
@@ -208,8 +208,8 @@ describe('snapshot build access', () => {
     getDesignRuntime(deps).source = source;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const oldId = 'snap_00000000-0000-4000-8000-000000000001';
     deps.sqlite
@@ -277,8 +277,8 @@ describe('snapshot build access', () => {
     getDesignRuntime(deps).source = source;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const snapshot = async (buildId: string) => {
       const response = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
@@ -486,8 +486,8 @@ describe('snapshot build access', () => {
     getDesignRuntime(deps).source = source;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const playerHeaders = { cookie: session, 'content-type': 'application/json' };
     const editorHeaders = { ...asUser(ids.user), 'content-type': 'application/json' };
     const editorDesign = {
@@ -586,8 +586,8 @@ describe('snapshot build access', () => {
     const release1 = ((await first.json()) as { id: string }).id;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const head = { rev: 1, doc: emptyScene('castle-game', 'boss-room', 'smallscaleint') };
     const sceneRef = { scene: head.doc.scene, rev: head.rev, hash: sha256Canonical(head.doc) };
@@ -699,8 +699,8 @@ describe('snapshot build access', () => {
     const release1 = ((await first.json()) as { id: string }).id;
     const outbox = () =>
       deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    setAllowedRole(deps.db, 'kevin@example.com', 'player');
+    const { session } = await signIn(app, outbox, 'kit@example.com');
+    setAllowedRole(deps.db, 'kit@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
     const oldDesign = (await (
       await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, { headers })

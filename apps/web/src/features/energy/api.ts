@@ -13,6 +13,7 @@ import type {
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
+import { combinedReading } from './resource-readings';
 
 export const energyKeys = {
   view: () => ['energy'] as const,
@@ -31,10 +32,11 @@ export function useEnergy(enabled = true) {
   });
 }
 
-export function useEnergyAdmin() {
+export function useEnergyAdmin(enabled = true) {
   return useQuery({
     queryKey: energyKeys.admin(),
     queryFn: () => api<EnergyAdminView>('/energy/admin'),
+    enabled,
     retry: false,
   });
 }
@@ -106,39 +108,11 @@ export function energyRefusalText(
     ? ` The limit resets ${new Date(resetsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
     : '';
   return reason === 'weekly_user'
-    ? `The interim weekly job limit is exhausted.${reset}`
+    ? `This week’s new games are used up.${reset}`
     : `This build exceeds the overall build budget ${WINDOW_PHRASES[window]}.${reset}`;
 }
 
-export function interimJobLeftPercent(view: EnergyView | undefined): number | null {
-  if (view?.weeklyJobs) {
-    const allowances = [view.weeklyJobs.newGames, view.weeklyJobs.edits].flatMap(({ limit, remaining }) =>
-      limit === null || remaining === null
-        ? []
-        : [limit === 0 ? 0 : Math.min(100, Math.round((100 * remaining) / limit))],
-    );
-    if (allowances.length) return Math.min(...allowances);
-  }
-  return null;
-}
-
-export function displayEnergyLevel(view: EnergyView | undefined): EnergyView['level'] {
-  const left = interimJobLeftPercent(view);
-  const provider = view?.level ?? 'unknown';
-  if (left === null) return provider;
-  const jobs = left <= 0 ? 'critical' : left < 25 ? 'limited' : 'healthy';
-  const severity = { unknown: -1, healthy: 0, limited: 1, critical: 2 } as const;
-  return severity[provider] > severity[jobs] ? provider : jobs;
-}
-
-// The launch ring uses the tightest finite interim job allowance when one is configured.
+// The launch ring: what is left of Minerals and Gas together.
 export function energyLeftPercent(view: EnergyView | undefined): number | null {
-  const jobsLeft = interimJobLeftPercent(view);
-  if (jobsLeft !== null) return jobsLeft;
-  const used = (view?.sources ?? [])
-    .filter(({ id }) => /^(claude|codex):/.test(id) || id === 'fal')
-    .flatMap(({ usedPercent, stale, basis }) =>
-      usedPercent === null || stale || basis === 'unknown' ? [] : [usedPercent],
-    );
-  return used.length === 0 ? null : Math.round(100 - Math.max(...used));
+  return combinedReading(view?.sources).left;
 }

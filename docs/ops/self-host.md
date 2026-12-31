@@ -36,6 +36,7 @@ VITE_API_ORIGIN=
 OGM_API_PROXY_ORIGIN=https://<tailnet-host>:8443
 VITE_ASSET_ORIGIN=https://<tailnet-host>:8443
 VITE_INSTANCE_LOGO_URL=/branding/logo.webp
+VITE_SITE_ORIGIN=
 VITE_PRIVATE_GAME_CONVERSATION=1
 ```
 
@@ -46,6 +47,9 @@ every other domain the Netlify site answers on, space-separated, and deploy redi
 `VITE_INSTANCE_LOGO_URL` is optional: leave it blank for the Open Game Maker logo, or point it at a PNG, WebP or SVG
 (root-relative path or HTTPS URL) to brand this instance. The configured image is fitted into the existing title, sign-in
 and games logo boxes without stretching; favicon and app icons stay separate.
+
+`VITE_SITE_ORIGIN` is optional: the origin of a public site deployed from `apps/site`. Settings > External agent support
+then names `<site-origin>/agent`, which serves this app's `/agent.md`; blank, it names `<app-origin>/agent.md`.
 
 `VITE_PRIVATE_GAME_CONVERSATION=1` makes the [game chat](ingress.md#private-game-chat) answer, with
 `OGM_GAME_CONVERSATION=on` in `api.env`. A public build without it stops.

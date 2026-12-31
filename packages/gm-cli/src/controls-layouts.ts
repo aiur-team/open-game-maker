@@ -1,0 +1,281 @@
+import { diamondPlaces } from '@gm/host';
+import type { ControlSet } from '@ogm/contracts';
+import { gameManifestSchema } from '@ogm/contracts/game';
+
+import type { GmContext } from './command.js';
+import { checkControls } from './controls-check.js';
+import { readControlInputs } from './controls-manifest.js';
+
+type Button = ControlSet['buttons'][number];
+
+export interface PlannedSet {
+  set: string;
+  /** The set whose layout this one shows; its own name when it brings a new one. */
+  layout: string;
+  left: string;
+  buttons: { action: string; place: string }[];
+  /** What changes on the screen compared with `gameplay`, apart from buttons that disappear. */
+  differs: string[];
+}
+
+export interface ControlsPlan {
+  sets: PlannedSet[];
+  warnings: string[];
+}
+
+interface Drawn {
+  name: string;
+  left: string;
+  diamond: boolean;
+  places: { button: Button; place: string }[];
+  /** The set this one rearranges for another screen size. */
+  variantOf?: string;
+}
+
+/** `gameplay-small` is `gameplay` rearranged for a small screen; any other name is a screen of its own. */
+const SIZE_SUFFIX = /-(?:small|low|wide|tall|portrait|landscape)$/u;
+
+/** Where the host draws each button of a set. */
+function placesOf(set: ControlSet): Drawn['places'] {
+  if (set.layout === 'tap' && set.buttons.some((button) => button.side)) {
+    const sides = { left: 0, right: 0 };
+    const right = set.buttons.filter((button) => button.side !== 'left').length;
+    /* Each side counts from its own screen edge. */
+    return set.buttons.map((button) => {
+      const side = button.side ?? 'right';
+      const index = sides[side]++;
+      return { button, place: `${side} edge ${side === 'left' ? index + 1 : right - index}` };
+    });
+  }
+  const diamond = diamondPlaces(
+    set.buttons.map((button) => [button.action, button] as const),
+    set,
+  );
+  let index = 0;
+  return set.buttons.map((button) => {
+    if (button.position === 'mid-left' || button.position === 'mid-right') return { button, place: button.position };
+    index += 1;
+    if (button.position) return { button, place: button.position };
+    return { button, place: diamond ? diamond.shift()!.slot : `cluster ${index}` };
+  });
+}
+
+/** The left side as a player sees it. A set named `menu` never floats its stick (packages/host overlay). */
+function leftOf(name: string, set: ControlSet): string {
+  if (!set.stick) return 'none';
+  if (set.layout === 'dpad') return 'dpad';
+  const fixed = name === 'menu' || set.stickMode === 'fixed' ? 'fixed ' : '';
+  return `${fixed}${set.layout}${set.secondStickMode === 'floating' ? ' floating aim' : ''}`;
+}
+
+const actionsOf = (set: Drawn) =>
+  set.places
+    .map(({ button }) => button.action)
+    .sort()
+    .join();
+
+/**
+ * Whether every control of `inner` stands where `outer` has one, so nothing moves between them. The diamond is one
+ * picture whichever of its slots a set fills.
+ */
+const fits = (inner: Drawn, outer: Drawn) =>
+  inner.left === outer.left &&
+  inner.places.every(
+    ({ button, place }) =>
+      outer.places.some((other) => other.place === place) || (inner.diamond && outer.diamond && !button.position),
+  );
+
+/** The set that shows each set's layout: `gameplay` where it can, else the fullest set of the same picture. */
+function layoutOwners(sets: Drawn[]): Map<string, string> {
+  const main = sets.filter((set) => !set.variantOf);
+  const roots = main.filter((set, index) =>
+    main.every((other, at) => other === set || !fits(set, other) || (fits(other, set) && index < at)),
+  );
+  const home = main.find((set) => set.name === 'gameplay');
+  const homeRoot = home && roots.find((root) => fits(home, root));
+  const owners = new Map<string, string>();
+  for (const set of main) {
+    const root = homeRoot && fits(set, homeRoot) ? homeRoot : roots.find((candidate) => fits(set, candidate))!;
+    owners.set(set.name, root === homeRoot ? 'gameplay' : root.name);
+  }
+  for (const set of sets) if (set.variantOf) owners.set(set.name, owners.get(set.variantOf) ?? set.variantOf);
+  return owners;
+}
+
+function tooManyLayouts(sets: Drawn[], owners: Map<string, string>): string[] {
+  const groups = new Map<string, string[]>();
+  for (const { name, variantOf } of sets) {
+    if (variantOf) continue;
+    const owner = owners.get(name)!;
+    groups.set(owner, [...(groups.get(owner) ?? []), name]);
+  }
+  if (groups.size <= 2) return [];
+  const others = [...groups.keys()].filter((name) => name !== 'gameplay');
+  /* The shared menu layout to keep: the one called menu, else one that moves a cursor, else the one most sets use. */
+  const steers = (name: string) =>
+    sets.some((set) => set.name === name && set.left !== 'none' && set.places.length > 0);
+  const worth = (name: string) =>
+    (groups.get(name)!.includes('menu') ? 1000 : 0) + (steers(name) ? 100 : 0) + groups.get(name)!.length;
+  const kept = others.reduce((best, name) => (worth(name) > worth(best) ? name : best));
+  const moved = others
+    .filter((name) => name !== kept)
+    .flatMap((name) => [name, ...groups.get(name)!.filter((set) => set !== name)]);
+  const listed = [...groups].map(([name, members]) => {
+    const also = members.filter((member) => member !== name);
+    return also.length ? `${name} (also ${also.join(', ')})` : name;
+  });
+  return [
+    `${groups.size} different controller layouts, and a game needs at most two: ${listed.join('; ')}. Smallest merge: keep ${groups.has('gameplay') ? 'gameplay and ' : ''}${kept}, and move ${moved.join(', ')} to one of them`,
+  ];
+}
+
+const isRole = (role: 'confirm' | 'back') => (button: Button) => button.icon === role || button.action === role;
+
+function movedActions(sets: Drawn[]): string[] {
+  const main = sets.filter((set) => !set.variantOf);
+  const home = main.find((set) => set.name === 'gameplay')?.places ?? [];
+  const mainButton = (
+    home.find(({ button }) => button.primary) ??
+    home.find(({ place }) => place === 'bottom') ??
+    home.find(({ button }) => !button.position && button.side !== 'left')
+  )?.button;
+  const told = (what: string, matches: (button: Button) => boolean): string[] => {
+    const where = new Map<string, string[]>();
+    for (const set of main) {
+      const place = set.places.find(({ button }) => matches(button))?.place;
+      if (place) where.set(place, [...(where.get(place) ?? []), set.name]);
+    }
+    if (where.size < 2) return [];
+    return [
+      `${what} changes place: ${[...where].map(([place, names]) => `${place} in ${names.join(', ')}`).join('; ')}`,
+    ];
+  };
+  return [
+    ...told('confirm', isRole('confirm')),
+    ...told('back', isRole('back')),
+    ...(mainButton && !isRole('confirm')(mainButton) && !isRole('back')(mainButton)
+      ? told(`main action ${mainButton.action}`, (button) => button.action === mainButton.action)
+      : []),
+  ];
+}
+
+function outsideDiamond(name: string, set: ControlSet): string[] {
+  if (set.buttons.length < 2) return [];
+  if (set.buttonLayout === 'diamond') {
+    const outside = set.buttons.filter((button) => button.position).map((button) => button.action);
+    return outside.length > 1
+      ? [`${name}: ${outside.length} buttons outside the diamond (${outside.join(', ')}); at most one extra`]
+      : [];
+  }
+  const steers = (button: Button) =>
+    button.side === 'left' && [button.action, button.icon].some((name) => /^(?:left|right|up|down)$/u.test(name));
+  const directions = set.buttons.filter(steers).map((button) => button.action);
+  const rest = set.buttons.filter((button) => !steers(button));
+  /* A button already pinned elsewhere is the first to stay outside. */
+  const queue = [...rest.filter((button) => !button.position), ...rest.filter((button) => button.position)];
+  const slots = new Map<string, string>();
+  const take = (slot: string, button: Button | undefined) => {
+    if (!button) return;
+    slots.set(button.action, slot);
+    queue.splice(queue.indexOf(button), 1);
+  };
+  const back = queue.find(isRole('back'));
+  take('bottom', queue.find(isRole('confirm')) ?? queue.find((button) => button !== back));
+  take('right', back);
+  for (const slot of ['bottom', 'right', 'left', 'top']) if (![...slots.values()].includes(slot)) take(slot, queue[0]);
+  const fitted = [...slots].map(([action, slot]) => `${action} ${slot}`).join(', ');
+  return [
+    `${name}: buttons are not in the standard diamond${fitted && `; with buttonLayout "diamond" these fit: ${fitted}`}${
+      directions.length ? `; put ${directions.join(', ')} on a D-pad` : ''
+    }${
+      queue[0]
+        ? `; ${queue[0].action} is a fifth: drop it, merge it by context, move it to a menu, or make it the one extra button (position)`
+        : ''
+    }`,
+  ];
+}
+
+function differences(set: Drawn, home: Drawn | undefined): string[] {
+  if (!home || set === home) return [];
+  const differs = set.left === home.left ? [] : [`left side ${set.left}`];
+  for (const { button, place } of set.places) {
+    const before = home.places.find((other) => other.button.action === button.action)?.place;
+    if (before && before !== place) differs.push(`${button.action} ${before} -> ${place}`);
+    else if (!before && !home.places.some((other) => other.place === place))
+      differs.push(`${button.action} at ${place}`);
+  }
+  return differs;
+}
+
+/** Group a game's control sets by the layout a player sees, and say where they drift from one layout per game. */
+export function planControls(controls: Record<string, ControlSet>): ControlsPlan {
+  const drawn = Object.entries(controls)
+    .filter(([, set]) => set.kind !== 'pointer' && (set.stick || set.buttons.length))
+    .map(([name, set]): Drawn => ({
+      name,
+      left: leftOf(name, set),
+      diamond: set.buttonLayout === 'diamond',
+      places: placesOf(set),
+    }));
+  for (const set of drawn)
+    set.variantOf = drawn.find(
+      (other) =>
+        SIZE_SUFFIX.test(set.name) &&
+        set.name.replace(SIZE_SUFFIX, '') === other.name &&
+        other.left === set.left &&
+        actionsOf(other) === actionsOf(set),
+    )?.name;
+  const owners = layoutOwners(drawn);
+  const home = drawn.find((set) => set.name === 'gameplay');
+  return {
+    sets: drawn.map((set) => ({
+      set: set.name,
+      layout: owners.get(set.name)!,
+      left: set.left,
+      buttons: set.places.map(({ button, place }) => ({ action: button.action, place })),
+      differs: differences(set, home),
+    })),
+    warnings: [
+      ...tooManyLayouts(drawn, owners),
+      ...movedActions(drawn),
+      ...drawn.flatMap(({ name }) => outsideDiamond(name, controls[name]!)),
+    ],
+  };
+}
+
+/** Check a game's controls and print what is wrong, unless the caller prints JSON. Only errors fail a check. */
+export function reportControls(
+  ctx: Pick<GmContext, 'json' | 'err'>,
+  game: string,
+): ControlsPlan & { errors: string[] } {
+  const errors = checkControls(game);
+  let plan: ControlsPlan = { sets: [], warnings: [] };
+  try {
+    plan = planControls(gameManifestSchema.shape.inputs.parse(readControlInputs(game)).controls ?? {});
+  } catch {
+    /* checkControls has reported the manifest. */
+  }
+  if (!ctx.json) [...errors, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
+  return { errors, ...plan };
+}
+
+/** The plan as aligned rows: set, the layout it shows, left side, buttons, what differs from the home layout. */
+export function planTable(sets: PlannedSet[]): string[] {
+  const rows = [
+    ['set', 'layout', 'left', 'buttons', 'differs from gameplay'],
+    ...sets.map((set) => [
+      set.set,
+      set.layout,
+      set.left,
+      set.buttons.map(({ action, place }) => `${action} ${place}`).join(', ') || '-',
+      set.differs.join('; ') || '-',
+    ]),
+  ];
+  const widths = rows[0]!.map((_, column) => Math.max(...rows.map((row) => row[column]!.length)));
+  return rows.map((row) =>
+    row
+      .map((cell, column) => cell.padEnd(widths[column]!))
+      .join('  ')
+      .trimEnd(),
+  );
+}

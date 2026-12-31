@@ -1,22 +1,12 @@
-/* A picker inside a form is one of its input boxes, and as flat as they are (Kevin 12-22; glass.css .ogm-glass-input). */
-.ogm-glass-field .ogm-glass-select {
-  border-color: var(--ogm-ink-rule);
-  box-shadow: none;
-}
-.ogm-glass-field .ogm-glass-select::after {
-  content: none;
-}
-/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a flat glossy pill as wide as its words, with the
-   game's cover and a chevron, and no glass rim. */
+/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a glass pill as wide as its words, with the
+   game's cover, a chevron and the shared edge (glass-edge.css). */
 .ogm-glass-select[data-appearance='scope'] {
   width: auto;
   max-width: 100%;
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
-}
-.ogm-glass-select[data-appearance='scope']::after {
-  display: none;
+  background: var(--ogm-component-activity-scope-fill);
+  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select[data-appearance='scope'] > select {
   field-sizing: content;
@@ -40,13 +30,16 @@
 .ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
   padding-inline-start: 52px;
 }
+/* The board's own arrow (line 193). */
 .ogm-glass-select[data-appearance='scope']::before {
-  right: 17px;
-  width: 7px;
-  height: 7px;
-  border-color: var(--ogm-ink-muted);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-85%) rotate(45deg);
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: var(--ogm-ink-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: translateY(-50%);
 }
 @media (min-width: 1000px) {
   .ogm-glass-select[data-appearance='scope'] > select {
@@ -57,6 +50,18 @@
     padding-inline-start: 54px;
   }
   .ogm-glass-select[data-appearance='scope']::before {
-    right: 19px;
+    right: 14px;
   }
+}
+
+/* The owner row's own arrow (AdminImport.dc.html `.ownr`). */
+.ogm-glass-select.ogm-select-with-avatar::before {
+  content: none;
+}
+.ogm-glass-select-arrow {
+  position: absolute;
+  top: calc(50% - 9px);
+  inset-inline-end: 12px;
+  pointer-events: none;
+  color: var(--ogm-ink-muted);
 }

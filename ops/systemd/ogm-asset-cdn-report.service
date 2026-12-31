@@ -8,7 +8,7 @@ Type=oneshot
 Slice=ogm.slice
 EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
 EnvironmentFile=%h/.config/ogm/env/asset-cdn.env
-ExecStart=@REPO@/ops/bin/ogm-asset-cdn report --target-dir ${OGM_ASSET_CDN_DIR} --cap-usd ${OGM_ASSET_CDN_MONTHLY_CAP_USD} --pricing ${OGM_ASSET_CDN_PRICING} --attention ${HS_ATTENTION}
+ExecStart=@REPO@/ops/bin/ogm-asset-cdn report --target-dir ${OGM_ASSET_CDN_DIR} --cap-usd ${OGM_ASSET_CDN_MONTHLY_CAP_USD} --pricing ${OGM_ASSET_CDN_PRICING} --attention ${HS_ATTENTION} --state %h/.local/share/ogm/asset-cdn-report.json
 NoNewPrivileges=yes
 UMask=0077
 # Preserve the existing inventory timeout plus the bounded analytics query.

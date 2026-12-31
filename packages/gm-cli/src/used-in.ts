@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { writeUsedIn, type UsedInGame } from '@ogm/asset-cards';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { gameIdOf, scanGames, type Game } from './assets-export/plan.js';
 import { readLock } from './lock.js';
@@ -18,8 +19,10 @@ function headOf(dir: string): string | null {
  * (an Open-Games checkout).
  */
 export async function usedInGames(dir: string): Promise<Game[]> {
-  const lock = await readLock(dir);
-  if (lock !== null) return [{ id: await gameIdOf(dir), dir, lock }];
+  /* An overlay's list and code are in `ogm/`; the fork still names the game. */
+  const game = overlayDirectory(dir) ?? dir;
+  const lock = await readLock(game);
+  if (lock !== null) return [{ id: await gameIdOf(dir), dir: game, lock }];
   return existsSync(join(dir, 'games')) ? scanGames(join(dir, 'games')) : [];
 }
 

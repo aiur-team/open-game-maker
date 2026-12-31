@@ -16,6 +16,7 @@ export type GrantClaims = {
   ttlSec?: number;
   buildId?: string;
   deviceId?: string;
+  agentId?: string;
 };
 export type GrantResult = { ok: true; grant: RoomGrant } | { ok: false; code: 'GRANT_INVALID' | 'GRANT_EXPIRED' };
 

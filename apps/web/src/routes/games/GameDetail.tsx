@@ -12,9 +12,10 @@ import { CogTools } from '../../features/game-menu/family/GameTools';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
+import { ForkGameButton } from './ForkGameButton';
 import { GameTrailer } from './GameTrailer';
 import { RequestButton } from './RequestButton';
-import { DetailTagIcon } from './DetailIcons';
+import { DetailTagIcon, PlaysIcon } from './DetailIcons';
 import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
 import './game-detail-board.css';
@@ -216,12 +217,16 @@ export function GameDetail({
             <h1>{game.title}</h1>
           )}
           {/* Kevin 2026-12-23: no creator line; the version is a small tag right of the title. */}
-          {meta && <GlassTag className="games-version-pill">{meta}</GlassTag>}
-          {stats.plays && (
-            <GlassTag className="games-plays-pill">
-              <Icon name="play" />
-              {stats.plays} plays
-            </GlassTag>
+          {(meta || stats.plays) && (
+            <span className="games-title-tags">
+              {meta && <GlassTag className="games-version-pill">{meta}</GlassTag>}
+              {stats.plays && (
+                <GlassTag className="games-plays-pill">
+                  <PlaysIcon />
+                  {`${stats.plays} plays`}
+                </GlassTag>
+              )}
+            </span>
           )}
         </div>
         {description && <p className="games-tagline">{description}</p>}
@@ -236,13 +241,17 @@ export function GameDetail({
           </ul>
         )}
         <div className="games-spotlight-actions">
-          <GlassPlayButton
-            wide
-            fill
-            className="games-play"
-            onClick={onPlay ? () => (closeFullscreenTrailer(), onPlay()) : undefined}
-            disabled={editLoading || !onPlay || game.canPlay === false}
-          />
+          {game.canFork ? (
+            <ForkGameButton key={game.id} gameId={game.id} disabled={editLoading} />
+          ) : (
+            <GlassPlayButton
+              wide
+              fill
+              className="games-play"
+              onClick={onPlay ? () => (closeFullscreenTrailer(), onPlay()) : undefined}
+              disabled={editLoading || !onPlay || game.canPlay === false}
+            />
+          )}
           {edit && (
             <GlassEditButton
               wide
@@ -311,12 +320,11 @@ export function GameDetail({
         ) : null}
         {downloadOpen &&
           createPortal(
-            <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
-              <DeckExportSheet
-                onBack={() => setDownloadOpen(false)}
-                onClose={() => setDownloadOpen(false)}
-                resumeDisabled={false}
-              />
+            <div
+              className="ogm-glass-scrim ogm-scrim-behind ogm-scrim-screen deck-export-scrim"
+              data-gm-overlay-allowed
+            >
+              <DeckExportSheet onBack={() => setDownloadOpen(false)} onClose={() => setDownloadOpen(false)} />
             </div>,
             document.body,
           )}

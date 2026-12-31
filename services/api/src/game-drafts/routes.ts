@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { IsoTime, ScopeChoices } from '@ogm/contracts';
+import { AgreedScope, IsoTime, ScopeChoices, withoutOutsideNames } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -17,9 +16,13 @@ import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
 import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
+import { DraftScopeBody } from '../new-game/draft-conversation.js';
 import { gameDrafts, readDraftChoices } from '../new-game/drafts.js';
 import { draftTurnPending, scheduleDraftTurn } from '../new-game/draft-turns.js';
+import { createBodyLimit } from './body-limit.js';
 import { discardGameDraft } from './cleanup.js';
+import { requireOwner } from './owner.js';
+import { createExternalDraft, reviseExternalDraft } from './external.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
@@ -32,29 +35,16 @@ import { getBudgetSettings } from '../budget/settings.js';
 
 export const prefix = '/api/v1/game-drafts';
 const attachGameBody = z.object({ gameId: z.string().min(1) }).strict();
-type UserPrincipal = Extract<ReturnType<typeof requirePrincipal>, { kind: 'user' }>;
-
-function requireOwner(draft: ReturnType<typeof gameDrafts.get>, principal: UserPrincipal): NonNullable<typeof draft> {
-  if (!draft) throw new HttpError(404, 'draft_not_found');
-  requireAuthorization(
-    authorize(actorFromPrincipal(principal), 'job.create', {
-      gameId: draft.id,
-      ownerId: draft.creatorId,
-    }),
-  );
-  return draft;
-}
-
-const createBody = z.object({ choices: ScopeChoices }).strict();
-const createBodyLimit = bodyLimit({ maxSize: 1_100_000, onError: (c) => c.json({ error: 'invalid_request' }, 413) });
+/** With a `plan` the draft comes from an outside agent, and starts agreed. */
+const createBody = z.object({ choices: ScopeChoices, plan: DraftScopeBody.optional() }).strict();
 const routes = new Hono<ApiBindings>()
   .post('/', createBodyLimit, async (c) => {
     const principal = requirePrincipal(c, ['user']);
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
     const body = await parseBody(c, createBody);
     const deps = c.get('deps');
-    if (!deps.draftConversation) throw new HttpError(503, 'draft_scope_unavailable');
-    let opened: { draft: ReturnType<typeof gameDrafts.create>; chargeId: string };
+    if (!body.plan && !deps.draftConversation) throw new HttpError(503, 'draft_scope_unavailable');
+    let opened: { draft: ReturnType<typeof gameDrafts.create>; chargeId?: string };
     try {
       opened = deps.sqlite
         .transaction(() => {
@@ -72,6 +62,7 @@ const routes = new Hono<ApiBindings>()
           }
           if (isEnergyProbe(c, principal.userId)) throw new HttpError(409, 'qa_energy_probe_fenced');
           if (!allowScopeStart(deps, principal.userId)) throw new HttpError(429, 'scope_rate_limited');
+          if (body.plan) return { draft: createExternalDraft(deps, principal.userId, body.choices, body.plan) };
           const settings = getBudgetSettings(deps.db, budgetDefaults(deps));
           const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
           requireDraftTurnAllowance(deps, principal.userId, now, cap);
@@ -98,8 +89,15 @@ const routes = new Hono<ApiBindings>()
     }
     // The talk step is a ticketless conversation (#3435): no aiur, no ticket, no game until Finish.
     const { draft, chargeId } = opened;
-    void scheduleDraftTurn(deps, draft.id, chargeId);
-    return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
+    if (chargeId) void scheduleDraftTurn(deps, draft.id, chargeId);
+    return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: draft.status }, 201);
+  })
+  .post('/:id/plan', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const draft = requireOwner(gameDrafts.get(deps.db, c.req.param('id')), principal);
+    const revised = await reviseExternalDraft(deps, draft, await parseBody(c, AgreedScope));
+    return c.json({ draftId: revised.id, status: revised.status, revision: revised.revision });
   })
   .get('/:id', async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -160,7 +158,7 @@ const routes = new Hono<ApiBindings>()
       attached: latest.gameId !== null,
       chatJobId: `draft:${latest.id}`,
       choices: readDraftChoices(latest.choices),
-      ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
+      ...(latest.scope === null ? {} : { scope: withoutOutsideNames(JSON.parse(latest.scope) as AgreedScope) }),
     });
   })
   .post('/:id/abandon', async (c) => {

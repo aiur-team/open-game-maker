@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { GlassButton } from '../Glass';
 import { GlassSlider } from '../GlassForms';
-import { LicenceBadge, type LicenceKind } from '../Catalogue';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { poseKey, type Clip, useAnimationStages } from './use-animation-stages';
 import { clipTitle } from './clip-title';
 import { PlaybackClock } from './playback-clock';
+import { PreviewIcon } from './PreviewIcon';
+import { PreviewRange } from './PreviewRange';
 import './cat-board.css';
 import './animation-preview.css';
 
 type Props = {
   source: string;
   clips: readonly Clip[];
-  license?: LicenceKind;
   rigSource?: string;
   defaultRigSource?: string;
   fallbackRigSource?: string;
@@ -34,7 +34,6 @@ type Props = {
 export function AnimationPreview({
   source,
   clips,
-  license,
   rigSource,
   defaultRigSource,
   fallbackRigSource,
@@ -104,26 +103,8 @@ export function AnimationPreview({
     loopRef.current = !loop;
     setLoop(!loop);
   };
-  const playIcon = (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
-      <path d={playing ? 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z' : 'M6.5 5v14l11-7z'} />
-    </svg>
-  );
-  const loopIcon = (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />
-    </svg>
-  );
+  const playIcon = <PreviewIcon name={playing ? 'pause' : 'play'} size={18} />;
+  const loopIcon = <PreviewIcon name="loop" size={18} />;
   // The board's clip row (`.clip` with `.t`, `.cnt` and `.s`); the compact layout keeps its own classes.
   const row = compact
     ? {
@@ -187,14 +168,12 @@ export function AnimationPreview({
         </div>
       </div>
     );
-  const progress = `${(position / duration) * 100}%`;
   return (
     <div className="ogm-animation-preview">
       <div className={`ogm-animation-stages${compare ? ' compare' : ''}`}>
         <div className="stage ogm-animation-stage">
           <canvas ref={first} aria-label={active.name} />
           {compare && <span className="cnt ogm-animation-badge">A</span>}
-          {!compare && license && <LicenceBadge kind={license} className="lic ogm-animation-licence" />}
           {!compare && rigSource && rigSource !== loadedBaseRig && (
             <div className="gf ogm-animation-rig" role="group" aria-label="Rig">
               <button
@@ -265,19 +244,7 @@ export function AnimationPreview({
           >
             {playIcon}
           </button>
-          <div className="rng">
-            <b style={{ width: progress }} />
-            <i style={{ left: progress }} />
-            <input
-              type="range"
-              aria-label="Playback position"
-              min={0}
-              max={duration}
-              step="any"
-              value={position}
-              onChange={(event) => seek(Number(event.currentTarget.value))}
-            />
-          </div>
+          <PreviewRange label="Playback position" value={position} max={duration} onSeek={seek} />
           <span className="t-num">
             {position.toFixed(1)} / {duration.toFixed(1)} s
           </span>

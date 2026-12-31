@@ -6,11 +6,9 @@ it('keeps one game-scoped copy of a decision from a shared daemon', () => {
   expect(withoutGameCommands(core, [{ decision_id: 'shared' }])).toEqual([{ decision_id: 'core-only' }]);
 });
 
-it('makes every game read-only when an administrator has player capability', () => {
-  const games = [
-    { id: 'mine', ownerId: 'admin' },
-    { id: 'other', ownerId: 'someone' },
-  ];
-  expect(readOnlyGameIds(games, 'admin', 'creator')).toEqual(['other']);
-  expect(readOnlyGameIds(games, 'admin', 'player')).toEqual(['mine', 'other']);
+// An administrator answers the reviews of every game, whoever owns it (#4503).
+it('makes games read-only only when an administrator has player capability', () => {
+  const games = [{ id: 'mine' }, { id: 'other' }];
+  expect(readOnlyGameIds(games, 'creator')).toEqual([]);
+  expect(readOnlyGameIds(games, 'player')).toEqual(['mine', 'other']);
 });

@@ -3,12 +3,12 @@ import { editorPlaces, type EditorPlace, type EditorRow } from '../src/qa-editor
 import { NotCovered, plainReason, type EditorRun } from '../src/qa-editor-run.js';
 
 type Point = { x: number; y: number };
-type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
+export type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
 const CARD = '.scr .tile[aria-pressed]';
-type Scene = { id: string; name?: string; pieces: number };
+type Scene = { id: string; name?: string; held: Step };
 
 const cards = (label: string) => ({
-  id: label,
+  id: label.toLowerCase(),
   label,
   kind: 'assets' as const,
   items: [{ id: 'floor', label: 'Floor' }],
@@ -34,7 +34,23 @@ type Faults = {
   tries?(pieces: number): string | undefined;
   /** The game answers a try at all. */
   answers?: boolean;
+  /** A placed thing follows a drag, and a card can be dragged onto the stage. */
+  drags?: boolean;
+  /** What is locked stays where it is. */
+  locks?: boolean;
+  carries?: boolean;
+  /** A real finger, not the mouse. */
+  touch?: boolean;
 };
+
+/** Where the fixture's cards are, for a press that starts on one. */
+const CARDS = { x: 12, y: 400, width: 366, height: 360 };
+const onCards = ({ x, y }: Point) => x > CARDS.x && x < CARDS.x + CARDS.width && y > CARDS.y;
+/** The pieces of a scene, and how often one was dragged. */
+type Step = { pieces: number; moves: number };
+
+const piecesOf = ({ pieces, moves }: Step = { pieces: 0, moves: 0 }) =>
+  Array.from({ length: pieces }, (_, index) => ({ asset: 'floor', x: index ? 0 : moves }));
 
 /** What the editor, its server and its game hold. */
 class Stage {
@@ -49,9 +65,18 @@ class Stage {
   /** Every tap with a card in hand, and whether a scene was open then. */
   readonly taps: { spot: Point; onScene: boolean }[] = [];
   /** The pieces of the open scene after each step, the step it is at, and what the page saved last. */
-  steps = [0];
+  steps: Step[] = [{ pieces: 0, moves: 0 }];
   at = 0;
-  saved = 0;
+  saved: Step = this.steps[0]!;
+  /** What a drag did to the fight, for its Undo. */
+  moves = 0;
+  tool = 'Select';
+  locked = false;
+  /** More to press, and the switches of the fight, for a check of its own. */
+  extra: Record<string, Element> = {};
+  test: Record<string, unknown> = {};
+  /** The press that is going on. */
+  private down?: { from: Point; since: number; at: Point; carried?: boolean };
   private made = 0;
   constructor(
     readonly canvas: string | undefined,
@@ -64,7 +89,7 @@ class Stage {
   get dirty() {
     return this.steps[this.at] !== this.saved;
   }
-  private say(t: string, payload: unknown) {
+  say(t: string, payload: unknown) {
     this.log.push({ way: 'in', id: String(this.log.length), t, payload });
   }
   private reply(refused?: string) {
@@ -76,20 +101,25 @@ class Stage {
     this.say('mode.set', { mode });
   }
   private layout(phase: string) {
-    this.say('editor.arena', { phase, layout: Array(this.fight).fill({ enemy: 'scout' }) });
+    const layout = Array.from({ length: this.fight }, (_, index) => ({
+      enemy: 'scout',
+      position: [index ? 9 : this.moves, 0, 0],
+    }));
+    this.say('editor.arena', { phase, layout, test: this.test });
   }
   private load(extra = {}) {
-    const objects = Array(this.saved).fill({ asset: 'floor' });
+    const objects = piecesOf(this.saved);
     this.say('editor.scene.load', { doc: { scene: this.open!.id, objects }, ...extra });
   }
   show(id: string) {
     this.url = `https://app.test/g/game?scene=${id}`;
-    [this.steps, this.at, this.saved] = [[0], 0, 0];
+    const empty = { pieces: 0, moves: 0 };
+    [this.steps, this.at, this.saved] = [[empty], 0, empty];
     this.load();
     this.reply('empty');
   }
   create(name?: string) {
-    const scene: Scene = { id: `scene-${(this.made += 1)}`, name, pieces: 0 };
+    const scene: Scene = { id: `scene-${(this.made += 1)}`, name, held: { pieces: 0, moves: 0 } };
     this.scenes.push(scene);
     return scene;
   }
@@ -99,18 +129,57 @@ class Stage {
       1,
     );
   }
-  private draw(change: number) {
-    this.steps = [...this.steps.slice(0, this.at + 1), this.steps[this.at]! + change];
+  private draw(pieces: number, moves = 0) {
+    const now = this.steps[this.at]!;
+    const next = { pieces: now.pieces + pieces, moves: now.moves + moves };
+    this.steps = [...this.steps.slice(0, this.at + 1), next];
     this.at += 1;
+  }
+  undo() {
+    if (this.open) return void (this.at -= 1);
+    this.moves -= 1;
+    this.layout('edit');
+  }
+  press(at: Point) {
+    this.down = { from: at, since: Date.now(), at };
+  }
+  drag(to: Point) {
+    const { down } = this;
+    if (!down) return;
+    /* A mouse lifts a card at once; a finger has to rest on it first. */
+    down.carried ??=
+      this.faults.carries && onCards(down.from) && (!this.faults.touch || Date.now() - down.since >= 450);
+    down.at = to;
+    this.marked = down.carried && !onCards(to) && this.faults.marks && !this.takes(this.aim(to));
+  }
+  /** A finger covers what it carries: the spot is above it. */
+  private aim = ({ x, y }: Point) => ({ x, y: this.faults.touch ? y - 39 : y });
+  private takes = (spot: Point) => this.faults.takes(spot) && (this.open !== undefined || this.canvas === 'arena');
+  letGo() {
+    const { down } = this;
+    this.down = undefined;
+    this.marked = false;
+    if (!down) return;
+    if (down.carried) {
+      if (onCards(down.at)) return;
+      this.hand = true;
+      this.tap(this.aim(down.at));
+      this.hand = false;
+    } else if (this.tool === 'Select' && down.at !== down.from && !onCards(down.from) && this.faults.drags) {
+      if (this.locked && this.faults.locks) return;
+      if (this.open) return this.draw(0, 1);
+      this.moves += 1;
+      this.layout('edit');
+    }
   }
   tap(spot: Point) {
     const onScene = this.open !== undefined;
     if (!this.hand) {
-      if (onScene) this.draw(-1); /* The Trash tool. */
+      if (onScene && this.tool === 'Trash') this.draw(-1);
       return;
     }
     this.taps.push({ spot, onScene });
-    const taken = this.faults.takes(spot) && (onScene || this.canvas === 'arena');
+    const taken = this.takes(spot);
     this.marked = !taken && this.faults.marks;
     if (!taken) return;
     this.hand = false;
@@ -120,13 +189,13 @@ class Stage {
   }
   save() {
     this.saved = this.steps[this.at]!;
-    if (this.faults.saves) this.open!.pieces = this.saved;
+    if (this.faults.saves) this.open!.held = this.saved;
     this.load();
-    this.reply(this.faults.tries(this.saved));
+    this.reply(this.faults.tries(this.saved.pieces));
   }
   tryScene() {
     this.load({ try: true });
-    const refused = this.faults.tries(this.saved);
+    const refused = this.faults.tries(this.saved.pieces);
     if (this.faults.answers) this.reply(refused);
     this.toast = !this.faults.answers || refused !== undefined;
     if (!this.toast) this.mode('play');
@@ -147,14 +216,23 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     'Try it': { shown: open !== undefined && chip === 'Scenes', click: () => stage.tryScene() },
     Play: { click: () => stage.mode('play') },
     Edit: { click: () => stage.mode('edit') },
-    Trash: { click: () => (stage.hand = false) },
-    Undo: { click: () => (stage.at -= 1) },
+    Trash: { click: () => ([stage.hand, stage.tool] = [false, 'Trash']) },
+    /* The second press selects several, and a tap then lets go of the thing that is selected. */
+    Select: {
+      pressed: stage.tool === 'Select',
+      click: () => (stage.tool = stage.tool === 'Select' ? 'Select several' : 'Select'),
+    },
+    Lock: { shown: !stage.locked, click: () => (stage.locked = true) },
+    Unlock: { shown: stage.locked, click: () => (stage.locked = false) },
+    Delete: { enabled: !stage.locked },
+    Undo: { click: () => stage.undo() },
     Redo: { click: () => (stage.at += 1) },
     '.map-save': { shown: open !== undefined, enabled: dirty, click: () => stage.save() },
     [CARD]: { click: () => (stage.hand = true) },
     '.gst': { shown: stage.marked },
     '.ogm-glass-toast': { shown: stage.toast },
     '[data-editor-nav="right"] .sect': {},
+    ...stage.extra,
   };
   const name = Object.keys(elements).find((one) => one === key || (/^[.[]/u.test(one) && key.includes(one)));
   if (name) return elements[name];
@@ -164,6 +242,7 @@ function elementOf(stage: Stage, key: string): Element | undefined {
 }
 
 function fakePage(stage: Stage) {
+  let last: Point = { x: 0, y: 0 };
   const locator = (key: string): object => {
     const element = () => elementOf(stage, key);
     const shown = () => element() !== undefined && element()!.shown !== false;
@@ -185,7 +264,8 @@ function fakePage(stage: Stage) {
       fill: async (name: string) => void (stage.open!.name = name),
       press: async () => undefined,
       innerText: async () => 'Editor check phone: the game did not answer',
-      boundingBox: async () => ({ x: 12, y: 400, width: 366, height: 360 }),
+      boundingBox: async () => CARDS,
+      scrollIntoViewIfNeeded: async () => undefined,
     };
   };
   const getByRole = (_role: string, { name = '' }: { name?: string | RegExp } = {}) =>
@@ -193,18 +273,34 @@ function fakePage(stage: Stage) {
   return {
     ...{ locator, getByRole, url: () => stage.url, goto: async (to: string) => stage.goto(to) },
     waitForTimeout: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-    mouse: { click: async (x: number, y: number) => stage.tap({ x, y }) },
+    mouse: {
+      click: async (x: number, y: number) => stage.tap({ x, y }),
+      move: async (x: number, y: number) => stage.drag((last = { x, y })),
+      down: async () => stage.press(last),
+      up: async () => stage.letGo(),
+    },
     /* Asked about spots, it says that nothing lies over them; else it is asked how the game is. */
     evaluate: async (_: unknown, spots?: Point[]) =>
       spots?.map(() => true) ?? { bridgeState: 'ready', saved: 'saved', readOnly: false },
   };
 }
 
+/** Chrome's own way to put a finger on the page. */
+const touchOf = (stage: Stage) => ({
+  async send(_: string, { type, touchPoints: [at] }: { type: string; touchPoints: Point[] }) {
+    if (type === 'touchStart') stage.press(at!);
+    else if (type === 'touchMove') stage.drag(at!);
+    else stage.letGo();
+  },
+  detach: async () => undefined,
+});
+
 /** An editor on a phone, with its server and its game, as far as the walk through this place touches them. */
 export function fakeEditor(place: EditorPlace, faults: Faults = {}) {
   const tries = (pieces: number) => (pieces ? undefined : 'empty');
   const stage = new Stage(place.category.canvas, {
     ...{ takes: () => true, marks: true, saves: true, tries, answers: true },
+    ...{ drags: true, locks: true, carries: true, touch: false },
     ...faults,
   });
   const { scenes } = stage;
@@ -214,12 +310,13 @@ export function fakeEditor(place: EditorPlace, faults: Faults = {}) {
     const id = path.split('/')[3];
     if (method === 'POST') return { doc: { scene: stage.create(body?.name).id } };
     if (method === 'PATCH') return stage.drop(id!);
-    const objects = Array(scenes.find((scene) => scene.id === id)?.pieces ?? 0).fill({ asset: 'floor' });
+    const objects = piecesOf(scenes.find((scene) => scene.id === id)?.held);
     return id ? { rev: 1, doc: { objects } } : { scenes: scenes.map((scene) => ({ ...scene })) };
   };
   const run = {
     ...{ page, rows, saves: [], draft: {}, waitMs: 300_000, origin: 'https://app.test', gameId: 'game' },
-    size: { id: 'phone', width: 390, height: 844 },
+    size: { id: 'phone', width: 390, height: 844, touch: stage.faults.touch },
+    context: { newCDPSession: async () => touchOf(stage) },
     panel: page.locator('panel'),
     board: { isVisible: async () => true },
     game: { messages: async () => stage.log, ready: async () => ({ manifest: {} }) },

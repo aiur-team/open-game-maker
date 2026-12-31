@@ -19,7 +19,7 @@ import { admitFromChat, editAdmissionKey, editJobRequest, ownWords, savedRequest
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { TaskScope } from '../worker-builds/TaskScope';
-import { TaskThread } from '../worker-builds/TaskThread';
+import { JobThread } from './JobThread';
 import { useJobTicketViews } from './JobTicketViews';
 import type { StreamedChatMessage } from './stream';
 import { postChatText, useBuildChatMessages } from './useBuildChatMessages';
@@ -274,7 +274,7 @@ export function Chat({
                 jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
                 voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
                 assetDraftKey,
-                assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
+                assetGame: target.gameId ? { id: target.gameId, name: draft?.title } : undefined,
                 postText: postChatText,
                 draftRef: composerRef,
                 startJob: terminalJob || (canPost && !draft?.scopeKey) ? undefined : start,
@@ -284,7 +284,7 @@ export function Chat({
                 onFailed: removeMessage,
               }}
             >
-              <TaskThread jobId={job?.id} rows={messages} thinking={thinking} />
+              <JobThread job={job} rows={messages} thinking={thinking} />
             </Conversation>
           )}
         </div>

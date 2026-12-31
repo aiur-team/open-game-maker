@@ -6,7 +6,7 @@ import { ControlWidget, type ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
 import { countAsSlider, heldValues, withValue } from './control-inputs';
 import { InstanceCountRow } from './InstanceCountRow';
-import { SettingFrame, type SettingRowProps } from './SettingFrame';
+import { SettingFrame, sliderState, type SettingRowProps, type SliderState } from './SettingFrame';
 import { useDraft } from './use-draft';
 
 /** One of the game's declared settings. */
@@ -30,28 +30,33 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
     preview: (value) => withValue(context, doc, value),
     restMs: kind === 'text' || kind === 'color' ? 1_000 : undefined,
   });
+  const shown = frame.compared ?? draft;
+  const input = (slider: SliderState) => (
+    <ValueInput
+      context={shown ? { ...context, value: shown.value } : context}
+      slider={slider}
+      disabled={disabled || frame.compared !== undefined}
+      move={move}
+      pick={(value) => (value === undefined ? frame.onReset?.() : pick(value))}
+    />
+  );
+  const { changed } = frame;
   return (
     <SettingFrame context={context} {...frame} {...row}>
-      <ValueInput
-        context={draft ? { ...context, value: draft.value } : context}
-        changed={frame.changed}
-        disabled={disabled}
-        move={move}
-        pick={(value) => (value === undefined ? frame.onReset?.() : pick(value))}
-      />
+      {kind === 'slider' || kind === 'count' ? (reset) => input(sliderState(changed, reset)) : input({ changed })}
     </SettingFrame>
   );
 }
 
 function ValueInput({
   context,
-  changed,
+  slider,
   disabled,
   move,
   pick,
 }: {
   context: ControlContext;
-  changed?: boolean;
+  slider: SliderState;
   disabled?: boolean;
   /** A step on the way to the value the creator wants. */
   move(value: unknown): void;
@@ -73,7 +78,7 @@ function ValueInput({
   return (
     <ControlWidget
       context={countAsSlider(context)}
-      sliderState={{ changed }}
+      sliderState={slider}
       disabled={disabled}
       onCommand={(command) => command.op === 'set' && change(command.value)}
     />

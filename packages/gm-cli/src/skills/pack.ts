@@ -12,12 +12,14 @@ import {
   statSync,
   symlinkSync,
 } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { skillPackVersion } from '@ogm/game-repo-template';
 import { UsageError } from '../command.js';
 import { readSkillsLock, readVendorPins, type SkillsLock, writeSkillsLock } from './lock.js';
+import { ownSkills } from './own.js';
+import { slash, sourcePack, walkFiles, type DiscoverySkill, type SourceFile } from './source.js';
 import {
   fileSha256,
   installManagedCopy,
@@ -31,8 +33,6 @@ import {
 
 export { readSkillsLock, type SkillsLock } from './lock.js';
 
-type SourceFile = { path: string; source: string; sha256: string };
-type DiscoverySkill = { name: string; target: string };
 type FileState = 'clean' | 'missing' | 'outdated' | 'local-edit' | 'removed';
 type CreateLink = (target: string, path: string) => void;
 
@@ -40,6 +40,8 @@ export type SyncSkillPackOptions = {
   repoDir: string;
   packDir: string;
   set?: string;
+  /** `skills/` of the instance's shared repository; null leaves the instance skills already installed as they are. */
+  shared?: string | null;
   force?: boolean;
   checkOnly?: boolean;
   createLink?: CreateLink;
@@ -54,79 +56,12 @@ export type SyncSkillPackResult = {
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_PACK = fileURLToPath(new URL('../../../../skills/', import.meta.url));
-const DEFAULT_TEMPLATES = fileURLToPath(new URL('../../../../templates/', import.meta.url));
-
-function slash(path: string): string {
-  return path.split(sep).join('/');
-}
-
-function walkFiles(root: string, prefix = ''): string[] {
-  const dir = join(root, prefix);
-  if (!existsSync(dir)) return [];
-  const files: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const path = slash(join(prefix, entry.name));
-    if (entry.isDirectory()) files.push(...walkFiles(root, path));
-    else if (entry.isFile()) files.push(path);
-  }
-  return files;
-}
-
-function isRuntimeSkillFile(path: string): boolean {
-  const parts = path.split('/');
-  const name = parts.at(-1) ?? '';
-  return (
-    !parts.includes('dist') &&
-    name !== 'package.json' &&
-    !name.startsWith('tsconfig') &&
-    !name.endsWith('.test.ts') &&
-    name !== 'test-support.ts'
-  );
-}
+export const DEFAULT_TEMPLATES = fileURLToPath(new URL('../../../../templates/', import.meta.url));
 
 export function gmCliVersion(): string {
   const parsed = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')) as { version?: unknown };
   if (typeof parsed.version !== 'string') throw new Error('gm-cli package.json has no version');
   return parsed.version;
-}
-
-function sourcePack(packDir: string, set: string | undefined): { files: SourceFile[]; discovery: DiscoverySkill[] } {
-  const selectedSetSkill = set ? `gm-set-${set}` : null;
-  const entries = readdirSync(packDir, { withFileTypes: true });
-  if (set && !entries.some((entry) => entry.isDirectory() && entry.name === selectedSetSkill)) {
-    throw new UsageError(
-      `style set "${set}" has no installed skill`,
-      'choose a set supported by this Game Maker installation',
-    );
-  }
-  const roots = entries
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        (entry.name === 'vendor' ||
-          (entry.name.startsWith('gm-') && (!entry.name.startsWith('gm-set-') || entry.name === selectedSetSkill))),
-    )
-    .map((entry) => entry.name)
-    .sort();
-  const files = roots.flatMap((root) =>
-    walkFiles(packDir, root)
-      .filter(isRuntimeSkillFile)
-      .map((path) => ({
-        path,
-        source: join(packDir, path),
-        sha256: fileSha256(join(packDir, path)),
-      })),
-  );
-  const discovery: DiscoverySkill[] = [];
-  for (const file of files.filter(({ path }) => path.endsWith('/SKILL.md'))) {
-    const target = file.path.slice(0, -'/SKILL.md'.length);
-    const name = target.startsWith('vendor/') ? target.split('/').at(-1) : target;
-    if (!name) continue;
-    const collision = discovery.find((skill) => skill.name === name);
-    if (collision) throw new Error(`skill discovery name "${name}" is shared by ${collision.target} and ${target}`);
-    discovery.push({ name, target });
-  }
-  return { files, discovery: discovery.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
 export function locateSkillPack(cwd: string, configured: string | null): string {
@@ -198,8 +133,8 @@ function managedTreeMatches(source: string, installed: string): boolean {
   return walkFiles(source).every((path) => installedHash(installed, path) === fileSha256(join(source, path)));
 }
 
-// `.claude/skills` holds gm skills at the top level already; a vendored skill sits under `vendor/<set>/`, so it also
-// gets a flat `.claude/skills/<name>` link that top-level skill indexes can list.
+// `.claude/skills` holds the gm skills themselves. A link there was made by an earlier sync, which listed each vendored
+// skill beside them; it is only ever removed.
 const LINK_PARENTS = ['.codex', '.agents', '.claude'] as const;
 
 function linksInto(parentName: string, skill: DiscoverySkill): boolean {
@@ -371,20 +306,8 @@ function installLinks(
       const path = join(parent, skill.name);
       const canonical = join(repoDir, '.claude', 'skills', skill.target);
       const expected = slash(relative(parent, canonical));
-      let exists = lstatExists(path);
+      const exists = lstatExists(path);
       if (exists && lstatSync(path).isSymbolicLink() && readlinkSync(path) === expected && existsSync(path)) continue;
-      // A skill the pack moved (say, to another vendor set) keeps its name: retarget the link this tool made for it.
-      const previous = oldSkills.find(({ name }) => name === skill.name);
-      if (
-        exists &&
-        previous &&
-        previous.target !== skill.target &&
-        lstatSync(path).isSymbolicLink() &&
-        readlinkSync(path) === slash(relative(parent, join(repoDir, '.claude', 'skills', previous.target)))
-      ) {
-        rmSync(path, { force: true });
-        exists = false;
-      }
       if (
         exists &&
         !lstatSync(path).isSymbolicLink() &&
@@ -433,6 +356,30 @@ function groupActions(states: Map<string, FileState>, force: boolean): string[] 
   return [...new Set(actions)];
 }
 
+/** A folder the game made itself would keep its text under the name of an instance skill, or lose it to --force. */
+function assertNotOwn(installedRoot: string, shared: string[], files: SourceFile[], lock: SkillsLock | null): void {
+  const tracked = Object.keys(lock?.skills ?? {});
+  const own = shared.find((name) => {
+    if (!lstatExists(join(installedRoot, name)) || tracked.some((path) => path.startsWith(`${name}/`))) return false;
+    const path = `${name}/SKILL.md`;
+    return installedHash(installedRoot, path) !== files.find((file) => file.path === path)?.sha256;
+  });
+  if (own)
+    throw new UsageError(
+      `two skills are named ${own}: the instance's and the game's in ${join(installedRoot, own)}`,
+      "rename the game's, or delete the folder if it is an old copy",
+    );
+}
+
+function assertSources(files: SourceFile[]): void {
+  const lost = files.find((file) => file.source === null);
+  if (lost)
+    throw new UsageError(
+      `${lost.path} of the instance's skills changed or is missing here`,
+      "set OGM_SHARED_DIR to a checkout of the instance's shared repository",
+    );
+}
+
 export function syncSkillPack(options: SyncSkillPackOptions): SyncSkillPackResult {
   const repoDir = resolve(options.repoDir);
   const packDir = resolve(options.packDir);
@@ -445,10 +392,11 @@ export function syncSkillPack(options: SyncSkillPackOptions): SyncSkillPackResul
       throw new UsageError(`managed root is not a directory: ${path}`, `move ${root} aside before syncing skills`);
     }
   }
-  const source = sourcePack(packDir, options.set);
   const currentVersion = skillPackVersion(packDir, gmCliVersion());
   const installedRoot = join(repoDir, '.claude', 'skills');
   const oldLock = readSkillsLock(repoDir);
+  const source = sourcePack(packDir, options.set, options.shared ?? null, oldLock);
+  assertNotOwn(installedRoot, source.shared, source.files, oldLock);
   const installationPending = oldLock?.installedAt === '';
   const states = assessFiles(installedRoot, source.files, oldLock);
   const links = linkDrift(repoDir, source.discovery, oldLock);
@@ -470,6 +418,7 @@ export function syncSkillPack(options: SyncSkillPackOptions): SyncSkillPackResul
     const state = states.get(path);
     return state === 'missing' || state === 'outdated' || (state === 'local-edit' && options.force === true);
   });
+  assertSources(filesToWrite);
   const filesToRemove = [...states].filter(([, state]) => state === 'removed').map(([path]) => path);
   const filesChanged = filesToWrite.length > 0 || filesToRemove.length > 0;
   if (filesChanged) {
@@ -479,7 +428,7 @@ export function syncSkillPack(options: SyncSkillPackOptions): SyncSkillPackResul
       if (lstatExists(installedRoot) && lstatSync(installedRoot).isDirectory()) copyContents(installedRoot, staging);
       for (const file of filesToWrite) {
         const destination = prepareManagedFile(staging, file.path);
-        cpSync(file.source, destination, { force: true });
+        cpSync(file.source!, destination, { force: true });
       }
       for (const path of filesToRemove) removeManagedFile(staging, path);
       replaceDirectory(installedRoot, staging);
@@ -523,21 +472,26 @@ export function syncSkillPack(options: SyncSkillPackOptions): SyncSkillPackResul
       ]),
     ),
     vendored: readVendorPins(packDir),
+    ...(source.shared.length ? { shared: source.shared } : {}),
     ...(installedLinks.usesCopy ? { linkMode: 'copy' as const } : {}),
   };
   writeSkillsLock(repoDir, lock);
   return { changed: true, drift: localEdits.size > 0 || remainingLinkDrift.length > 0, actions, lock };
 }
 
+/** The skills installed here in the order of their layers: core's, the instance's, the game's own. */
 export function installedSkills(repoDir: string): Array<{ name: string; version: string }> {
+  const own = ownSkills(repoDir).map(({ name }) => ({ name, version: 'game' }));
   const lock = readSkillsLock(repoDir);
-  if (!lock) return [];
+  if (!lock) return own;
   const rows = new Map<string, string>();
   for (const path of Object.keys(lock.skills).filter((candidate) => candidate.endsWith('/SKILL.md'))) {
     const target = path.slice(0, -'/SKILL.md'.length);
     const vendor = target.startsWith('vendor/');
     const name = vendor ? target.split('/').at(-1) : target;
-    if (name) rows.set(name, vendor ? 'vendored' : lock.pack);
+    if (name) rows.set(name, vendor ? 'vendored' : lock.shared?.includes(name) ? 'instance' : lock.pack);
   }
-  return [...rows].sort(([a], [b]) => a.localeCompare(b)).map(([name, version]) => ({ name, version }));
+  const sorted = [...rows].sort(([a], [b]) => a.localeCompare(b)).map(([name, version]) => ({ name, version }));
+  const instance = sorted.filter(({ version }) => version === 'instance');
+  return [...sorted.filter(({ version }) => version !== 'instance'), ...instance, ...own];
 }

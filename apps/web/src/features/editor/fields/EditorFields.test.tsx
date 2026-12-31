@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { cornerRole } from '../../../components/glass/asset-browser/browser.testing';
 import { editorFieldSchema, type EditorField } from '@ogm/contracts/browser';
 
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
@@ -155,14 +156,14 @@ describe('a catalogue pick', () => {
     return { onChange, setReadOnly: (readOnly: boolean) => update({ session: { ...shell.session, readOnly } }) };
   };
   const press = async (name: string) => {
-    fireEvent.click(await screen.findByRole('button', { name }));
+    fireEvent.click(await screen.findByRole(cornerRole(name), { name }));
     await act(async () => {});
   };
 
   it('comes from the shared browser, and gives way to the game’s own when it is removed', async () => {
     const { onChange } = show(attack);
     await press('Attack: choose');
-    await press('Select Roar');
+    await press('Select Roar, thumbs up');
     await press('Use for Attack');
     expect(onChange).toHaveBeenLastCalledWith('attack', { id: 't1:pack/roar' });
     expect(screen.queryByRole('region', { name: 'Use for Attack' })).toBeNull();
@@ -196,7 +197,7 @@ describe('a catalogue pick', () => {
   it('joins the others in a field that takes several', async () => {
     const { onChange } = show(cries, { cries: [{ id: 't1:pack/slash' }] });
     await press('Cries: choose');
-    await press('Select Roar');
+    await press('Select Roar, thumbs up');
     await press('Add to Cries');
     expect(onChange).toHaveBeenLastCalledWith('cries', [{ id: 't1:pack/slash' }, { id: 't1:pack/roar' }]);
 

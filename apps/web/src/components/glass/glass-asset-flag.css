@@ -23,8 +23,7 @@
   max-width: 560px;
   margin-inline: auto;
   box-sizing: border-box;
-  border: 1px solid;
-  border-color: var(--catalogue-border-light) var(--catalogue-flag-border-dark);
+  border: 1px solid transparent;
   border-radius: 28px 28px 0 0;
   padding: 12px 14px 18px;
   display: flex;

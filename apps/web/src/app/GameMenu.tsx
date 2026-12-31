@@ -61,7 +61,9 @@ type GameMenuState = {
   hostsPlayMenu: boolean;
   setHostsPlayMenu: Dispatch<SetStateAction<boolean>>;
   setControls: Dispatch<SetStateAction<GameMenuControls | undefined>>;
-  setOpen: Dispatch<SetStateAction<boolean>>;
+  /** The page that the game asked for when it opened the menu. */
+  askedPage?: 'more';
+  setOpen(next: SetStateAction<boolean>, page?: 'more'): void;
   setGlobalOpen: Dispatch<SetStateAction<boolean>>;
   setMoreHost: Dispatch<SetStateAction<HTMLElement | null>>;
   setCloseLocked(locked: boolean): void;
@@ -79,8 +81,10 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
     closeLocked.current = locked;
     if (locked) setGlobalOpenState(false);
   }, []);
-  const setOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
+  const [askedPage, setAskedPage] = useState<'more'>();
+  const setOpen: GameMenuState['setOpen'] = useCallback((next, page) => {
     if (closeLocked.current) return;
+    setAskedPage(page);
     setOpenState(next);
   }, []);
   const setGlobalOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
@@ -94,6 +98,7 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
     () => ({
       controls,
       open,
+      askedPage,
       globalOpen,
       moreHost,
       pausePanelVisible,
@@ -106,9 +111,31 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
       setCloseLocked,
       setPausePanelVisible,
     }),
-    [controls, open, globalOpen, moreHost, pausePanelVisible, hostsPlayMenu, setOpen, setGlobalOpen, setCloseLocked],
+    [
+      controls,
+      open,
+      askedPage,
+      globalOpen,
+      moreHost,
+      pausePanelVisible,
+      hostsPlayMenu,
+      setOpen,
+      setGlobalOpen,
+      setCloseLocked,
+    ],
   );
   return <GameMenuContext.Provider value={value}>{children}</GameMenuContext.Provider>;
+}
+
+/**
+ * What somebody who only plays finds among the game's extras: inviting and joining, in a game that is played in rooms.
+ * Whoever may play a game may host it, and the API lets nobody join who may not play it.
+ */
+export function playerExtras(extras: readonly ReactElement[] = []): ReactElement[] {
+  return extras.filter(
+    ({ key, props }) =>
+      (key === 'room-join' || key === 'room-invite') && (props as { authorityMode?: string }).authorityMode,
+  );
 }
 
 export function useOptionalGameMenu(): GameMenuState | undefined {

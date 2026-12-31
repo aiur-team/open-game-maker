@@ -56,3 +56,55 @@ describe('mirrored source scheduling', () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 });
+
+/* A long track streams in pieces timed back to back (sdk audio/stream.ts). When the app gets a piece after its start
+   time, a native late start plays it from its beginning, behind the clock, while the next piece keeps its slot: they
+   overlap, then the music skips. The host plays such a piece from where the clock has reached instead. */
+describe('a streamed piece that arrives late', () => {
+  const RATE = 48000;
+  const piece = (node: number, buffer: number, seconds: number, at: number, ...rest: number[]) => [
+    ['node', node, 1, 'createBufferSource', []],
+    ['pcm', buffer, RATE, [new Float32Array(Math.round(seconds * RATE))]],
+    ['set', node, 'buffer', { buffer, once: true }],
+    ['free', buffer],
+    ['call', node, 'start', [at, ...rest]],
+  ];
+
+  it('starts from the offset the clock has reached, so it hands over to the next piece exactly on time', async () => {
+    const { app, stop } = loadedGame();
+    // The game timed the first piece (4 s and a 3 ms fade into the next) for 11.4 s; the app is at 12 s.
+    send(
+      ['context', 1],
+      ...piece(2, 3, 4.003, 11.4),
+      ...piece(4, 5, 12.003, 15.4),
+      // Other late sounds, and pieces on time or started now, play as the game asked.
+      ['node', 6, 1, 'createBufferSource', []],
+      ['pcm', 7, RATE, [new Float32Array(RATE)]],
+      ['set', 6, 'buffer', { buffer: 7 }],
+      ['call', 6, 'start', [11.4]],
+      ...piece(8, 9, 4.003, 0),
+    );
+    const [first, second, effect, now] = app.made.slice(1, 5) as FakeBufferSource[];
+    await vi.waitFor(() => expect(now!.starts).toHaveLength(1));
+    expect(effect!.starts).toEqual([[11.4]]);
+    expect(now!.starts).toEqual([[0]]);
+    const [[when, offset]] = first!.starts as [[number, number]];
+    expect(when).toBe(0);
+    expect(offset).toBeCloseTo(0.6, 9);
+    expect(second!.starts).toEqual([[15.4]]);
+    // Where the first piece's own part ends (its last 3 ms fade under the second) is where the second begins.
+    const handOver = app.context.currentTime + (4.003 - 0.003 - offset);
+    expect(handOver).toBeCloseTo(15.4, 9);
+    stop();
+  });
+
+  it('shortens a given duration by the same amount', async () => {
+    const { app, stop } = loadedGame();
+    send(['context', 1], ...piece(2, 3, 4.003, 11.5, 0.25, 3));
+    const source = app.made[1] as FakeBufferSource;
+    await vi.waitFor(() => expect(source.starts).toHaveLength(1));
+    const [[when, offset, duration]] = source.starts as [[number, number, number]];
+    expect([when, offset, duration].map((value) => +value.toFixed(9))).toEqual([0, 0.75, 2.5]);
+    stop();
+  });
+});

@@ -22,7 +22,7 @@ function gameWorkspace(): { root: string; game: string; file: string } {
   const game = join(root, 'games', 'sample-game');
   mkdirSync(game, { recursive: true });
   writeFileSync(join(game, 'gm.manifest.json'), '{}');
-  return { root, game, file: join(root, 'docs', 'sample-game', 'assets.allow.json') };
+  return { root, game, file: join(root, 'games', 'sample-game', 'assets.allow.json') };
 }
 
 describe('gm assets allow', () => {

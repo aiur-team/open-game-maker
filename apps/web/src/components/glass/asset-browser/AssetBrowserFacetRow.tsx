@@ -16,7 +16,7 @@ export function AssetBrowserFacetRow({
       role="group"
       aria-label={categoryLabels ? categoryTitle(facet.label) : facet.label}
     >
-      {facet.icon && <CatalogueIcon name={facet.icon === 'view' ? 'layers' : 'camera'} size={20} />}
+      {facet.icon && <CatalogueIcon name={facet.icon === 'view' ? 'layers' : 'camera'} size={20} asDrawn />}
       {facet.options.map((option) => (
         <GlassButton key={option.id} size="sm" aria-pressed={option.selected} onClick={option.onClick}>
           {categoryLabels ? categoryTitle(option.label) : option.label}

@@ -23,7 +23,10 @@ import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { uploadKey } from '../uploads/store.js';
 import { hasPendingOperatorRelease } from './publish.js';
+import { checkRebindAccess } from './repo-access.js';
+import { requireUnreleasedNamed } from './unreleased-work.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -100,7 +103,16 @@ function requireQuiescent(db: Db, gameId: string): void {
     .select({ id: schema.builds.id })
     .from(schema.builds)
     .where(and(eq(schema.builds.gameId, gameId), eq(schema.builds.status, 'building')))
-    .get();
+    .all()
+    /* An upload that waits for its release is on no branch; its commit is looked up again before it goes out. */
+    .find(
+      ({ id }) =>
+        !db
+          .select()
+          .from(schema.appMeta)
+          .where(eq(schema.appMeta.key, uploadKey(id)))
+          .get(),
+    );
   if (activeJob || draft || build || hasPendingOperatorRelease(db, eq(schema.games.id, gameId)))
     throw new HttpError(409, 'rebind_game_busy');
 }
@@ -161,12 +173,11 @@ function targetDaemon(db: Db, slug: string, target: Plan['target']) {
   };
 }
 
-export function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
-  const { apply, expectedTarget, target: requestedTarget, ...source } = request;
-  const { gameId, expected } = source;
+function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
+  const { apply, expectedTarget, target: requestedTarget, gameId, expected } = request;
   registrationSlug(requestedTarget.repo.path, slug);
   const target = validateCheckout(requestedTarget);
-  const plan = { ...source, target };
+  const plan = { gameId, expected, target };
   return db.transaction(
     (tx) => {
       const game = tx.select().from(schema.games).where(eq(schema.games.slug, slug)).get();
@@ -199,6 +210,9 @@ export function rebindOperatorGame({ db, config }: AppDeps, slug: string, reques
         .all();
       if (neighbours.some(({ path }) => path === '' || target.repo.path === '' || path === target.repo.path))
         throw new HttpError(409, 'game_repo_already_registered');
+      /* `gm games register` is where the owners' answer goes in. */
+      if (target.repoVisibility === 'public' && game.repoVisibility === 'private')
+        requireUnreleasedNamed(tx, target.repo);
       const { daemon, exists } = targetDaemon(tx, slug, target);
       if (currentRepo !== repo && currentDaemon.port === daemon.port) throw new HttpError(409, 'daemon_port_taken');
       if (exists && daemonRowForGame(tx, gameId, repo)?.slug !== daemon.slug)
@@ -239,4 +253,14 @@ export function rebindOperatorGame({ db, config }: AppDeps, slug: string, reques
     },
     { behavior: apply ? 'immediate' : 'deferred' },
   );
+}
+
+/** Checks the move, then the platform's access to its target, and only then applies it. */
+export async function rebindWithAccess(deps: AppDeps, slug: string, request: Request) {
+  const preview = rebindOperatorGame(deps, slug, { ...request, apply: false });
+  const access = await checkRebindAccess(deps, request.target.repo);
+  if (!request.apply) return { ...preview, access };
+  if (!request.allowMissingAccess && Object.values(access).includes('missing'))
+    throw new HttpError(409, 'rebind_access_missing', undefined, { access });
+  return { ...rebindOperatorGame(deps, slug, request), access };
 }

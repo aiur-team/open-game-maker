@@ -15,8 +15,8 @@ const BLOBS = readFileSync(path('../references/examples/blobs-ladder.md'), 'utf8
 /* #660, Kevin 2026-11-08: every game is prototyped concepts → dioramas → clips → real gameplay → iterations, with a
    creator review at each stage, so no stage is judged against a target the kit was never checked to reach. */
 describe('check-ladder', () => {
-  it('passes the Blobs worked example', () => {
-    expect(checkLadder(BLOBS)).toEqual([]);
+  it('passes the Blobs worked example, also with a role:combat feature (#4684)', () => {
+    for (const plan of [BLOBS, BLOBS.replace('role:qa |', 'role:qa, role:combat |')]) expect(checkLadder(plan)).toEqual([]);
   });
 
   it('requires system ownership and a convergence prototype for each stream', () => {
@@ -41,8 +41,8 @@ describe('check-ladder', () => {
     expect(checkLadder(missing)).toContain('Game media: expected one Thumbnail ticket');
     const missingTrailer = BLOBS.replace(/^\| Trailer \|.*\n/m, '');
     expect(checkLadder(missingTrailer)).toContain('Game media: expected one Trailer ticket');
-    expect(checkLadder(BLOBS.replace('role:visual, role:audio | Play screen:', 'role:visual | Play screen:')))
-      .toContain('Game media: Trailer roles must be role:visual, role:audio');
+    expect(checkLadder(BLOBS.replace('role:concept, role:audio | Play screen:', 'role:concept | Play screen:')))
+      .toContain('Game media: Trailer roles must be role:concept, role:audio');
     expect(checkLadder(BLOBS.replace('Logo: Blobs; Play screen: Blobs', '')))
       .toContain('Game media: Thumbnail needs blockers');
   });
@@ -63,7 +63,7 @@ describe('check-ladder', () => {
     expect(checkLadder(BLOBS.replace(/^\| UI library \|.*\n/m, ''))).toContain(
       'Standard tickets: UI library needs one ticket, role:ui and blockers',
     );
-    expect(checkLadder(BLOBS.replace('UI library: Blobs | game:blobs, role:ui', 'UI library: Blobs | game:blobs, role:visual')))
+    expect(checkLadder(BLOBS.replace('UI library: Blobs | game:blobs, role:ui', 'UI library: Blobs | game:blobs, role:concept')))
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
     expect(checkLadder(BLOBS.replace('| game:blobs, role:ui | Flow: Blobs |', '| game:blobs, role:ui | |')))
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
@@ -75,15 +75,15 @@ describe('check-ladder', () => {
   });
 
   it('rejects placeholder, inconsistent and unknown labels', () => {
-    for (const bad of ['game:<slug>, role:<role>', 'game:other, role:visual', 'game:blobs, role:visual-invalid']) {
-      const changed = BLOBS.replace(/game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa/, bad);
+    for (const bad of ['game:<slug>, role:<role>', 'game:other, role:concept', 'game:blobs, role:concept-invalid']) {
+      const changed = BLOBS.replace(/game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa/, bad);
       expect(checkLadder(changed)).not.toEqual([]);
     }
   });
 
   it('rejects a feature missing roles needed by its ladder', () => {
     const incomplete = BLOBS.replace(
-      'game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa',
+      'game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa',
       'game:blobs, role:qa',
     );
     expect(checkLadder(incomplete)).toContain('Features: each ticket needs consistent game and all ladder role labels');
@@ -108,11 +108,11 @@ describe('check-ladder', () => {
 
   it('fails a stage whose review Command or roles are changed or dropped', () => {
     const oldConceptReview = BLOBS.replace(
-      'pick or reject per concept (about ten options with images or audio)',
+      'pick or reject per concept (images or audio on every option; how many: gm-design-review)',
       'pick or reject per concept (A/B/C with images and audio)',
     );
     expect(checkLadder(oldConceptReview)).toContain(
-      '1. Concepts: Review line must read "Review: pick or reject per concept (about ten options with images or audio)"',
+      '1. Concepts: Review line must read "Review: pick or reject per concept (images or audio on every option; how many: gm-design-review)"',
     );
     const vague = BLOBS.replace('Review: pick per clip (phone-ready MP4)', 'Review: TBD');
     expect(checkLadder(vague)).toEqual([

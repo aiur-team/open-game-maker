@@ -80,6 +80,8 @@ before starting the API. Include `--import-previews` if the library serves impor
 The ID sidecar stores card payloads alongside the existing offsets and preprojects placeable pieces
 for editor browsing by style set or pack. Allow disk space for the previous database and its replacement
 during the rebuild. The host rebuild gives the card index process a 4096 MiB Node old-space budget.
+`ogm-index-freshness cards` only reads the cards and names each one that the rebuild would refuse. An update runs it before
+its build, with the new version's code.
 
 - **Pack ids** are `<vendor>-<name>` in kebab case, e.g. `synty-polygon-viking-realm` or `kenney-racing-kit`. Kenney's `Archive` and `Early access` copies add `-archive` and `-early-access` suffixes, because their names clash with current packs.
 - **Versions** come from the vendor: the archive name for Synty (`v3`, `1.0.4`), and the pack's `License.txt` for Kenney (`2.0`), falling back to the bundle version. A new version goes in a new folder next to the old one, and `current` in `pack.json` moves to it.
@@ -112,11 +114,15 @@ returns no source file or preview path; rendering comes from the game's chosen v
 
 Run `gm assets inventory` in the game on the host and commit the resulting `assets.inventory.json`. Its checksum makes
 changes visible, and builds without a library use the committed inventory to check vendored files and source rights.
-When the library is available, checks compare the inventory against it; a mismatch requires a refreshed, committed
-inventory. Publishing always verifies against the full host library, which the commit service reads through
-`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must cover every pack and inspiration collection, with complete
-extractions and manifests. Missing, incomplete, or mismatched evidence causes a refusal. Inventory metadata can be up
-to 80 MiB; the 25 MiB limit for each vendored game asset is unchanged.
+The inventory covers only the packs of the game's own assets and their sources: their folders in `packs/`, `sets/`,
+`inspiration/` and `derived/`, their cards, and the manifests those cards name. Other packs, and folders all packs share
+such as `previews/`, are not in it, so adding or changing an unrelated pack never makes it stale. When the library is
+available, checks compare the inventory against those packs; a mismatch, or a pack in the lock that the inventory does
+not cover, requires a refreshed, committed inventory. The full-library check stays on the host: with a library, vendored
+files are also compared with every pack, bundle, variant and preview in it. The commit service reads the library through
+`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must list the game's packs, with complete extractions and
+manifests. Missing, incomplete, or mismatched evidence causes a refusal. The inventory has the 25 MiB limit of any other
+file in a game repository, about 600,000 file hashes.
 
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
 
@@ -333,7 +339,7 @@ Every archive is checked for absolute and `..` paths before it is extracted. Kay
 
 `@ogm/intake` polls the queue every 30 seconds. It records failed integrity checks as `blocked`, skips duplicate drop-id/MD5 sets, and runs the safe importer for valid drops. A Kenney drop is auto-confirmed only when its normalized `License.txt` exactly matches the SHA-256 whitelist in the licence table; vendor or CC0 keywords do not grant rights. Unknown licences remain `awaiting-license` and invisible to game search until a named human confirms them. The service status is `~/.local/state/ogm/intake/status.json`; it never moves or deletes quarantine or Drive files.
 
-The `Maps` folder is handled by a separate intake loop so long model jobs do not delay ordinary pack intake. It keeps map originals and previews private, stores the collection under `inspiration/vtt-maps/`, verifies downloaded bytes, and runs the local tagger followed by `gm maps index`. A tagged map remains `awaiting-license` with `vision-input` permission only. Completed tag checkpoints are reused on later Drive revisions. Check the map loop's `maps-status.json` beside the ordinary status file and its `maps-tagged.json` receipt in the quarantine folder for progress.
+The `Maps` folder is handled by a separate intake loop so long model jobs do not delay ordinary pack intake. It reads the images out of the zips and VTT files where the listener checked them and unpacks nothing. It writes one record per layout (a floor or room of a place) with all its variations, and looks at one picture per layout. It keeps map originals and previews private, stores the collection under `inspiration/vtt-maps/`, verifies downloaded bytes, and runs the local tagger followed by `gm maps index`. A tagged map remains `awaiting-license` with `vision-input` permission only. Completed tag checkpoints are reused on later Drive revisions. Check the map loop's `maps-status.json` beside the ordinary status file and its `maps-tagged.json` receipt in the quarantine folder for progress.
 
 Import a local directory or archive directly:
 

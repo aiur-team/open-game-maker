@@ -7,6 +7,7 @@ import { profileFor, resolveConfirm } from './input-profile.js';
 
 const SHOULDERS: readonly HostButton[] = ['l1', 'r1', 'l2', 'r2'];
 const FACE: readonly HostButton[] = ['south', 'west', 'east', 'north'];
+const SLOTS = { top: 'north', left: 'west', right: 'east', bottom: 'south' } as const;
 export type PortablePad = Extract<NonNullable<GameManifest['portable']>, { pad?: unknown }>['pad'];
 
 function explicitBindings(
@@ -26,6 +27,11 @@ function explicitBindings(
   }
   for (const [action, binding] of portable) mapping[action] = binding;
   return mapping;
+}
+
+/** A button's place in the diamond on the screen is also its place on the controller. */
+function slotButton(set: HostControlSet, slot: keyof typeof SLOTS | undefined) {
+  return set.buttonLayout === 'diamond' && slot ? SLOTS[slot] : undefined;
 }
 
 export interface BoundControls {
@@ -69,7 +75,7 @@ export function bindControlSet({
     set.layout === 'two-stick' && set.secondStickTap && declared[set.secondStickTap] === 'button'
       ? set.secondStickTap
       : undefined;
-  const buttons: { action: string; icon?: string }[] = set.buttons.filter(
+  const buttons: { action: string; icon?: string; slot?: keyof typeof SLOTS }[] = set.buttons.filter(
     ({ action }) => declared[action] === 'button',
   );
   if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
@@ -110,8 +116,8 @@ export function bindControlSet({
   const pool = DEFAULT_GAMEPAD_BUTTONS.filter((button) => physical.has(button) && !(diamond && FACE.includes(button)));
   const preferredConfirm = resolveConfirm(profile, confirmSetting);
   const preferredBack = preferredConfirm === 'south' ? 'east' : 'south';
-  for (const { action, icon } of buttons) {
-    const preferred = icon === 'confirm' ? preferredConfirm : icon === 'back' ? preferredBack : undefined;
+  for (const { action, icon, slot } of buttons) {
+    const preferred = icon === 'confirm' ? preferredConfirm : icon === 'back' ? preferredBack : slotButton(set, slot);
     if (preferred && !mapping[action] && pool.includes(preferred) && !explicitButtons.has(preferred)) {
       mapping[action] = preferred;
       explicitButtons.add(preferred);

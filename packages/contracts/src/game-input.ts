@@ -17,10 +17,19 @@ export const gameInputSchema = z
     controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), controlSetSchema).optional(),
     /** The icon each host touch button shows; an undeclared button gets one picked from its action's name. */
     icons: z.record(z.string().min(1).max(32), touchIconSchema).optional(),
+    /** Second ways: each action with what does the same for a finger, an on-screen action, `tap` or `host:menu`. */
+    shortcuts: z.record(z.string().min(1).max(32), z.string().min(1).max(32)).optional(),
     /** Gameplay touch buttons grouped at the left and right edges, in display order. */
     touchGroups: z
       .object({ left: z.array(z.string().min(1).max(32)).max(2), right: z.array(z.string().min(1).max(32)).max(2) })
       .optional(),
+    /**
+     * Buttons pressed again while an online match waits that count once, like a hard drop into a picture that has not
+     * moved. Every other press keeps its count when the wait ends.
+     */
+    oncePerWait: z.array(z.string().min(1).max(32)).max(16).optional(),
+    /** The game plays with the mouse itself: a mouse press never shows the host's on-screen controls. Touch is unchanged. */
+    mouse: z.literal('game').optional(),
   })
   .superRefine(validatePointerControlActions);
 
@@ -32,5 +41,7 @@ export const hostGameInputSchema = z
     controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), hostControlSetSchema).optional(),
     // Likewise an icon this app predates draws the neutral `action` icon (#2395).
     icons: z.record(z.string().min(1).max(32), hostTouchIconSchema).optional(),
+    // And a mouse mode this app predates leaves the mouse as it was.
+    mouse: z.literal('game').optional().catch(undefined),
   })
   .superRefine(validatePointerControlActions);

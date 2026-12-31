@@ -8,7 +8,7 @@ import { contextWith, fakeRequest } from '../helpers.js';
 const repository = { owner: 'alice', name: 'instance', visibility: 'private' } as const;
 const gamePath = 'games/castle-game';
 const integrity = `sha512-${createHash('sha512').update('foo').digest('base64')}`;
-const deprecated = 'Contact maintainer@example.org';
+const deprecated = 'Contact maintainer@example.co.uk';
 const base = {
   lockfileVersion: '9.0',
   importers: { [gamePath]: { dependencies: { foo: { specifier: '1.0.0', version: '1.0.0' } } } },

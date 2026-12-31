@@ -36,11 +36,11 @@ function pixel(x: number, y: number) {
 }
 
 const spritesPerFrame = 500;
-// Many short samples: a busy machine only ever adds time, so each side's fastest ones run undisturbed (#3713).
-// The page's timer steps in 0.1 ms, about 2% of one sample. Averaging several fastest samples evens that out.
+// Many short samples in pairs, one of each side. A busy machine slows both of a pair alike, so each pair is compared by
+// itself. Picking each side's fastest samples apart let one side catch more quiet moments than the other.
+// The page's timer steps in 0.1 ms, about 2% of one sample. Averaging the middle half of the pairs evens that out.
 const framesPerSample = 4;
-const sampleCount = 400;
-const fastestCount = 20;
+const sampleCount = 200;
 const warmupCount = 40;
 
 function sample(context: SpriteContext, backing: CanvasRenderingContext2D, image: ImageBitmap): number {
@@ -70,14 +70,9 @@ function benchmark(native: CanvasRenderingContext2D, wrapped: SpriteContext, ima
     const shimMs = sample(wrapped, raw, image);
     return { nativeMs: sample(native, native, image), shimMs };
   });
-  const fastest = (values: number[]) =>
-    values
-      .sort((a, b) => a - b)
-      .slice(0, fastestCount)
-      .reduce((sum, value) => sum + value, 0) / fastestCount;
-  const fastestShimMs = fastest(timings.map(({ shimMs }) => shimMs));
-  const fastestNativeMs = fastest(timings.map(({ nativeMs }) => nativeMs));
-  return { timings, fastestShimMs, fastestNativeMs, overheadPercent: (fastestShimMs / fastestNativeMs - 1) * 100 };
+  const ratios = timings.map(({ nativeMs, shimMs }) => shimMs / nativeMs).sort((a, b) => a - b);
+  const middle = ratios.slice(sampleCount / 4, (sampleCount * 3) / 4);
+  return { timings, overheadPercent: (middle.reduce((sum, ratio) => sum + ratio, 0) / middle.length - 1) * 100 };
 }
 
 declare global {

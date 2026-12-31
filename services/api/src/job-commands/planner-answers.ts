@@ -4,7 +4,8 @@ import { schema, type Db, type Sqlite } from '@ogm/db';
 import { and, eq, sql } from 'drizzle-orm';
 
 import type { AiurClientResolver, ChatJob } from '../app/registry.js';
-import { listCommands, parseCommand } from '../build-chat/store.js';
+import { listCommands, parseCommand, pickedNothing, standingOption } from '../build-chat/store.js';
+import { nothingPickedText } from '../reviews/review-answer.js';
 import { scopeChatJobForRequest } from '../new-game/context.js';
 
 type Answer = {
@@ -48,9 +49,11 @@ export function plannerAnswers(db: Db, sqlite: Sqlite, target: Pick<ChatJob, 'jo
       const command = parseCommand(row);
       if (!command || command.status !== 'answered') continue;
       // Aiur already knows the initial answer on this ticket, but not a later correction.
-      if (source === target.jobId && command.corrected_option_id === undefined) continue;
-      const selected = command.corrected_option_id ?? command.option_id;
-      const answer = command.options.find((option) => option.id === selected)?.label;
+      if (source === target.jobId && command.corrected_option_id === undefined && !command.corrections) continue;
+      const selected = standingOption(command);
+      const answer = pickedNothing(command)
+        ? nothingPickedText(command.options, command.review)
+        : command.options.find((option) => option.id === selected)?.label;
       if (!answer) continue;
       answers.push({
         source,
@@ -58,7 +61,7 @@ export function plannerAnswers(db: Db, sqlite: Sqlite, target: Pick<ChatJob, 'jo
         question: command.question,
         answer,
         origin: command.answer_origin ?? 'unknown',
-        revision: `${command.version ?? 1}:${command.corrections ?? 0}:${selected}:${command.answer_origin ?? 'unknown'}`,
+        revision: `${command.version ?? 1}:${command.corrections ?? 0}:${selected ?? ''}:${command.answer_origin ?? 'unknown'}`,
       });
     }
   }

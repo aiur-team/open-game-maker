@@ -45,7 +45,7 @@ function setup() {
         title: 'Scope game',
         summary: 'scope',
         scope: { included: [], excluded: [] },
-        tickets: [{ key: 'scope', skills: ['gm-scope-options'], dependsOn: [], acceptanceCriteria: ['agree'] }],
+        tickets: [{ key: 'scope', skills: ['gm-new-game'], dependsOn: [], acceptanceCriteria: ['agree'] }],
       }),
       reservation: JSON.stringify({ amountMicroUsd: 1, sizeClass: 'small', confidence: 'low' }),
       hardCapMicroUsd: 1,

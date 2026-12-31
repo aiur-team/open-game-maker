@@ -15,3 +15,28 @@
 .ev .ab-albums > [role='alert'] {
   margin: 0;
 }
+/* What the running game plays, and what it has no file for yet (prototypes/ui/editor-sound). */
+.ev .ab-art .live {
+  display: grid;
+  color: var(--acc);
+}
+.ev .ab-track .wait {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--orange);
+}
+.ev .ctile .live {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--acc);
+  color: var(--acc-ink);
+}

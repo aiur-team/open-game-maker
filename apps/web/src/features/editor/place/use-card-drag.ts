@@ -8,8 +8,10 @@ import {
 } from 'react';
 
 import type { PagePoint } from '../canvas-view';
+import { useOpenMap } from '../map/open-map';
 import { useEditorShell } from '../shell';
 import type { PlaceCard } from './cards';
+import { keepHeld } from './game-held';
 import { usePlacing } from './placing';
 import type { PlaceTarget } from './target';
 
@@ -17,11 +19,19 @@ import type { PlaceTarget } from './target';
 const LONG_PRESS_MS = 450;
 /** A press that moves this far is a drag, or a finger's scroll. */
 const DRAG_PX = 6;
-/** Half the held thing (V2PlaceDrag). The spot it is for is at the middle of its top edge. */
-const HELD_HALF = 39;
+/** From the spot a held thing is for to the middle of that thing, which is where a finger is. */
+const HELD = {
+  /** V2PlaceDrag. */
+  game: { x: 19, y: 40 },
+  /** V2SceneCrypt: clear of the cell and of what will stand on it. */
+  map: { x: 17, y: 83 },
+};
 
 /** Follows one pointer over the whole page, until it lets go or something takes it away. Returns how to stop. */
-function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PagePoint): void; cancel(): void }) {
+function follow(
+  pointerId: number,
+  on: { move(at: PagePoint): void; up(at: PagePoint): void; cancel(): void; second(): void },
+) {
   const events = new AbortController();
   const listen = <K extends keyof WindowEventMap>(
     type: K,
@@ -33,6 +43,9 @@ function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PageP
   };
   listen('pointermove', mine(on.move));
   listen('pointerup', mine(on.up));
+  listen('pointerdown', (event) => {
+    if (event.pointerId !== pointerId) on.second();
+  });
   listen('pointercancel', mine(on.cancel));
   // Captured, any element's blur would count, and a press takes the focus from another one.
   listen('blur', on.cancel, false);
@@ -94,8 +107,9 @@ export function useCardDrag(target: PlaceTarget | undefined) {
     usePlacing.setState({ near: card });
 
     const carry = () => {
-      const aim = { x: at.x, y: mouse ? at.y : at.y - HELD_HALF };
-      usePlacing.setState({ held: { x: aim.x, y: aim.y + HELD_HALF }, aim });
+      const from = HELD[useOpenMap.getState().map ? 'map' : 'game'];
+      const aim = mouse ? at : { x: at.x - from.x, y: at.y - from.y };
+      usePlacing.setState({ held: { x: aim.x + from.x, y: aim.y + from.y }, aim });
       return aim;
     };
     const lift = () => {
@@ -136,13 +150,18 @@ export function useCardDrag(target: PlaceTarget | undefined) {
         const over = document.elementFromPoint(aim.x, aim.y);
         const { target: canvas, stage } = latest.current;
         if (!canvas || !over || !stage?.contains(over)) return cancel();
+        const release = keepHeld();
         end();
         const { card: carried } = usePlacing.getState();
         void canvas.land(aim).then((landed) => {
+          release(landed ? 'dropped' : 'cancelled');
           if (!landed && usePlacing.getState().card === carried) canvas.putDown();
         });
       },
       cancel,
+      second() {
+        if (dragged.current && latest.current.target?.draws) cancel();
+      },
     });
   };
   return {

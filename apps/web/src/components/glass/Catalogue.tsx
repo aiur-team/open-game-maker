@@ -66,12 +66,26 @@ export function CatalogueTileFrame({
   subtitle,
   media,
   className,
+  opens,
   ...button
-}: ButtonHTMLAttributes<HTMLButtonElement> & { title: string; subtitle?: string; media: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  title: string;
+  subtitle?: string;
+  media: ReactNode;
+  /** Set where a tap leads to more tiles. */
+  opens?: boolean;
+}) {
   return (
     <button {...button} type="button" className={['catalogue-tile', className].filter(Boolean).join(' ')}>
       <span className="catalogue-image">{media}</span>
-      <span className="catalogue-name">{title}</span>
+      {opens ? (
+        <span className="catalogue-name catalogue-name-opens">
+          <span>{title}</span>
+          <CatalogueIcon name="chevronRight" size={12} asDrawn />
+        </span>
+      ) : (
+        <span className="catalogue-name">{title}</span>
+      )}
       {subtitle !== undefined && <span className="catalogue-pack">{subtitle}</span>}
     </button>
   );
@@ -90,13 +104,14 @@ export function CatalogueWaveform({
   const clipId = useId();
   const waveformPath = useMemo(() => {
     if (!peaks.some((peak) => Number.isFinite(peak) && peak > 0)) return 'M0 25H100';
-    const bars = 50;
+    // Never more bars than there are peaks: repeating some of them would bend the wave.
+    const bars = Math.min(50, peaks.length);
     return Array.from({ length: bars }, (_, index) => {
       const start = Math.floor((index * peaks.length) / bars);
       const end = Math.max(start + 1, Math.floor(((index + 1) * peaks.length) / bars));
       const peak = Math.max(0, ...peaks.slice(start, end).filter(Number.isFinite));
       const height = Math.max(0.7, Math.min(1, peak) * 20);
-      const x = index * 2 + 1;
+      const x = bars > 1 ? 1 + (index * 98) / (bars - 1) : 50;
       return `M${x} ${25 - height}V${25 + height}`;
     }).join(' ');
   }, [peaks]);

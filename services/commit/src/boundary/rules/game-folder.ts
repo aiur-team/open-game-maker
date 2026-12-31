@@ -2,7 +2,6 @@ import { ROOT_GAME_PATH, gameSourcePrefix } from '@ogm/contracts';
 
 import { PACKAGES_ROOT } from '../../paths.js';
 import type { BoundaryReason, BoundaryRule } from '../types.js';
-import { isGameAllowlistPath } from '../allowlist-path.js';
 
 function reason(path: string, detail: string): BoundaryReason {
   return { code: 'path', path, detail };
@@ -22,7 +21,7 @@ export const gameFolderRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     const path = file.path.replaceAll('\\', '/');
-    if (path.startsWith(prefix) || isGameAllowlistPath(path, gamePath)) continue;
+    if (path.startsWith(prefix)) continue;
     if (path === 'pnpm-lock.yaml' && input.scopedRootLockfile === true) continue;
     if (input.promotion === true && (path === PACKAGES_ROOT || path.startsWith(`${PACKAGES_ROOT}/`))) continue;
     reasons.push(

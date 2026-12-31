@@ -11,7 +11,7 @@ rest, so link them, never restate them:
 | Need | Skill |
 |---|---|
 | Post the round, Play link, Works now / Known limitations, option counts | `gm-design-review` |
-| Visual gates, stills at the four sizes, sheets, matching a target | `gm-verify` (`gm-dream-loop`, `gm-reference-qa` for scored looks and 3D assets) |
+| Visual gates, stills at the four sizes, sheets, matching a target | `gm-verify` (scored looks: its dream-loop.md; 3D assets: `gm-3d`, reference-qa.md) |
 | Hosted build, journeys, rooms, `gm qa look` | `gm-qa` |
 | Build and tune the feel, and its numbers: hit feedback, controls, juice | `gm-game-feel`, `gm-input` |
 | Attacks, hurtboxes, player-favoring bias, encounters | `gm-combat` |
@@ -37,8 +37,8 @@ it is shared (spec v0.4).
 ## The playtest pass (before every Play link)
 
 1. **Gates green:** `gm build`, `gm check`, `gm test` (details: `gm-verify`).
-2. **Every mode:** `gm qa playtest <game dir> --all-modes --seed 1` plays each mode in `gm.manifest.json` with a
-   seeded bot at four touch sizes. Open `playtest.json` and the stills of every mode and size; any failure line
+2. **Every mode:** `gm qa playtest <game dir> --all-modes --seed 1` plays each mode with a seeded bot
+   ([what it checks](../gm-qa/references/every-mode.md)). Open `playtest.json` and the stills of every mode and size; any failure line
    blocks the round (Kevin, 2026-11-17: every mode played and judged at checkpoints). Replay a failure with the same
    seed after the fix.
 3. **The scenario opens:** for each scenario the round links, `gm look shell --dist <game>/dist --scenario <name>
@@ -64,8 +64,7 @@ it is shared (spec v0.4).
    Frame pacing with no measurement is `unchecked`, never pass.
 7. **Write the notes** (below) and build Works now and Known limitations from them: only what you played in this
    build; a limitation met in the first minute is always listed (`gm-design-review`).
-8. **After publish:** `gm-qa` on the hosted build. iPhone Safari and sound stay unchecked until a real phone or the
-   creator played them (Kevin, 2026-11-29: "working" means it boots on iPhone Safari as the owner).
+8. **After publish:** `gm-qa` on the hosted build. What stays unchecked: `gm-verify` (Kevin, 2026-11-29: "working" means it boots on iPhone Safari as the owner).
 
 ## A game's own playtest bot
 
@@ -87,6 +86,12 @@ Feel: 11 pass, 2 fail (heavy hit has no hit-stop; no pickup pitch rise), 4 unche
 Frames: load 2.8 s; pacing unchecked
 Worst defect: stuck state in co-op after a drop
 ```
+
+Write a problem down so that somebody else can see it: build, device, input, mode, place, changed settings, steps. Repeat it from a
+clean start as well as from the shortcut scenario; some bugs live only in the shortcut. "4 of 10 gave up at the bridge"
+counts only the players who got to the bridge (ideas from `playtesting` in ndragun92/gamedev-craft, MIT).
+
+A whole game instead of one round: [whole-game audit](references/whole-game-audit.md).
 
 ## Fix order
 

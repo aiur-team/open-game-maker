@@ -40,9 +40,13 @@ Supply these hooks through `ExternalGameAdapter`.
   Use an optional declared button `input.pauseAction` to forward Start to the game. On hosts with pause and menu
   resume, physical Start opens the host menu and closing it sends a bounded Start press to the game. Other hosts
   forward Start directly to the action's binding. Escape opens the menu on hosts with pause support.
-  For a control set per screen, declare the sets and pick one whenever the game's screen changes:
+  Declare one home layout and at most one for the menus ([choose the layout](choose-layout.md)), however many screens the game has, and switch
+  between the two as its screen changes:
   `context.host.controls?.set({ layout: 'menu' })` from the adapter, read from the game's own state. A LÖVE game picks it
   in Lua: `if love.ogm then love.ogm.controls('menu') end`, as often as every update. The `gameplay` set shows until then.
+  Say in the same place whether a game is going on: `context.host.setInPlay?.(false)` on the title and the menus before a
+  game, `true` in a game. In Lua: `if love.ogm and love.ogm.inPlay then love.ogm.inPlay(false) end`. A player who leaves
+  the app then comes back to that title, and to the pause menu only from a game. A game that says nothing always gets it.
   Optional `input.gamepad` declares the physical binding for each action and control layout. Give the D-pad its own
   `dpad` binding to read it. The adapter requires the host to advertise `host.externalGamepadMappings` for those layouts.
   A top-level standalone preview can use its keyboard; test physical gamepads inside an OGM host.
@@ -53,6 +57,11 @@ Supply these hooks through `ExternalGameAdapter`.
   The SDK pause conformance check fails closed
   without this probe and checks that it freezes on pause and advances after resume. An idle probe fails the check as
   inconclusive; arrange an active simulation for the test build when verifying a turn-based game. Do not expose private game data.
+
+A LÖVE game's editor controls and buttons go to `bootLoveGame` as `design: { schema, controls }`. The game reads them
+in a port file with `love.ogm.onDesign`, `love.ogm.onAction` and, for a file's own `local`, `love.ogm.set`; its author's
+files stay unchanged. See "LÖVE games" in `packages/sdk/README.md`. An adapter's own `editor` may leave `serialize` and
+`restore` out of what it mounts, and saving then works as it does with no editor.
 
 The SDK sends the regular manifest-ready handshake as soon as it mounts; `load.frame` and `load.done` wait for the
 adapter's first-frame callback. The scaffold declares `external-game` and an empty editor surface. The editor retains

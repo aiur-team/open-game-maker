@@ -10,7 +10,7 @@ and an intelligibility check, never words. Playback, buses and ducking are `gm-a
 
 ## Who speaks
 
-Read the game's decision inventory (`gm decisions next`, `docs/<slug>/decisions.json` in open-games) before writing
+Read the game's decision inventory (`gm decisions next`) before writing
 lines: which characters are voiced, the announcer, and any "no voice" decision (for example townsfolk voiced, the player
 character never). A new game's stage 1 offers an announcer (short callouts such as "Nice one!") and character voices
 (`gm-new-game` planning, "Always audio from stage 1"). Voices are expressive, never monotone: character or animation
@@ -46,8 +46,8 @@ Samples go through the media broker, the same route as image mocks:
 - Cooldowns stop chatter: per character about 4 s, per trigger about 8 s; at most
   one line at a time, a new line only interrupts for a higher priority (win, boss, death).
 - Only the local player's character speaks aloud in multiplayer by default; others are captions.
-- Duck music under every line (`gm-audio`, mix-levels: -6 dB, 150 ms down, 400–600 ms back) for exactly the clip's
-  measured length (ffprobe).
+- Duck music under every line for exactly the clip's measured length (ffprobe); depth and times are in `gm-audio`
+  [mix levels](../gm-audio/references/mix-levels.md#ducking-and-dips).
 
 ## Captions
 

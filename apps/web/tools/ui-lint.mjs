@@ -36,6 +36,7 @@ export const ALLOWED = [
   ...LIBRARY_DIRECTORIES,
   'apps/web/src/glass-tokens.css',
   'apps/web/src/glass-board-tokens.css',
+  'apps/web/src/glass-edge-tokens.css',
   'apps/web/src/tokens.css',
 ];
 

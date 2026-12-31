@@ -126,7 +126,7 @@ describe('UI library catalogue', () => {
     const review = within(screen.getByRole('dialog', { name: 'Character human' }));
     fireEvent.click(await review.findByRole('button', { name: /^Attack melee left/ }));
     fireEvent.click(review.getByRole('button', { name: 'Done' }));
-    expect(slot.getByRole('button', { name: 'Select Character human' })).toHaveAttribute('aria-pressed', 'true');
+    expect(slot.getByRole('checkbox', { name: /^Select Character human/u })).toHaveAttribute('aria-checked', 'true');
     expect(slot.getByRole('button', { name: 'Use for Attack' })).toBeEnabled();
   });
 }, 30_000); // One cold render of the whole library can pass 5 seconds on a badly loaded machine (#3816).
@@ -135,17 +135,17 @@ describe('glass rim token', () => {
   /* Kevin 2026-12-11: the #2156 edge change "didn't show up on most elements because they don't read the shared token". */
   it('is the one edge for buttons, orbs, panes and the older circle controls', () => {
     const css = readFileSync(join(__dirname, '../../../components/glass/glass.css'), 'utf8');
-    expect(css).toMatch(/\.ogm-glass-orb::after[^{]*\{[^}]*background: var\(--ogm-component-rim\)/);
-    expect(css).toMatch(/\.ogm-glass-pane::before \{\s*background: var\(--ogm-component-rim\)/);
-    expect(css).toMatch(
-      /\.glass-controls:not\(\[data-theme='light'\]\) \{\s*--control-rim: var\(--ogm-component-rim\)/,
-    );
+    const edge = /\{[^}]*box-shadow: var\(--ogm-component-rim\)/.source;
+    const controls = readFileSync(join(__dirname, '../../../components/glass/glass-edge.css'), 'utf8');
+    expect(css).toMatch(new RegExp(`\\.ogm-glass-orb::after[^{]*${edge}`));
+    expect(css).toMatch(new RegExp(`\\.ogm-glass-pane::before[^{]*${edge}`));
+    expect(controls).toMatch(new RegExp(`\\.glass-control::after[^{]*${edge}`));
   });
 
   /* Core #2478: Command picture choices use the shared glass edge token; note boxes are flat (#3913). */
   it('reaches the picture choice and keeps the note field flat', () => {
     const css = readFileSync(join(__dirname, '../../../components/glass/glass.css'), 'utf8');
-    const edge = /\{[^}]*background: var\(--ogm-glass-edge\)/.source;
+    const edge = /\{[^}]*box-shadow: var\(--ogm-(glass-edge|component-rim)\)/.source;
     expect(css).toMatch(new RegExp(`\\.ogm-choice-picture::before[^{]*${edge}`));
     expect(css).not.toMatch(/\.ogm-glass-note-field::before\b/);
   });

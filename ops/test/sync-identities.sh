@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ogm-sync-identities posts to the local API's two pull routes with the internal token in a header read from stdin.
+# ogm-sync-identities posts to the local API's three pull routes with the internal token in a header read from stdin.
 set -euo pipefail
 
 test_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -20,9 +20,10 @@ chmod +x "$scratch/bin/curl"
 
 out=$(SCRATCH=$scratch PATH=$scratch/bin:$PATH OGM_API_PORT=4123 OGM_INTERNAL_TOKEN=secret-token-123456 \
   "$repo/ops/bin/ogm-sync-identities")
-assert_eq $'{"changed":false}\n{"changed":false}' "$out" 'prints the API answers'
+assert_eq $'{"changed":false}\n{"changed":false}\n{"changed":false}' "$out" 'prints the API answers'
 assert_grep 'http://127.0.0.1:4123/internal/sync/identities/pull' "$scratch/argv"
 assert_grep 'http://127.0.0.1:4123/internal/sync/reports/pull' "$scratch/argv"
+assert_grep 'http://127.0.0.1:4123/internal/sync/intake/pull' "$scratch/argv"
 assert_grep '-X POST' "$scratch/argv"
 assert_grep 'x-ogm-internal: secret-token-123456' "$scratch/stdin"
 if grep -Fq 'secret-token' "$scratch/argv"; then fail 'token must not be on the command line'; fi

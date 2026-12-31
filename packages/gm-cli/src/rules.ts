@@ -17,7 +17,8 @@ export type RefusalRule =
   | 'unknown-id'
   | 'unlisted'
   | 'export'
-  | 'provenance';
+  | 'provenance'
+  | 'stand-in';
 
 export type Refusal = { code: 'rights'; rule: RefusalRule; id: string; detail: string; path?: string };
 export type LockRights = LockEntry['rights'];

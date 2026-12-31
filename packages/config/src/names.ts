@@ -5,6 +5,8 @@ import { OGM_AUTH_ENV_NAMES } from './names-auth.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
+import { OGM_PUBLISH_ENV_NAMES } from './names-publish.js';
+import { OGM_SKILL_ENV_NAMES } from './names-skills.js';
 import { OGM_WEB_ORIGIN_ENV_NAMES } from './names-web-origins.js';
 export const OGM_ENV_UNITS = [
   'api',
@@ -157,12 +159,8 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: '~/.local/share/ogm/netlify-deploys.log (one line per production deploy; Energy counts Netlify credits)',
   },
-  {
-    name: 'OGM_VOICE_ENV_FILE',
-    unit: 'api',
-    kind: 'path',
-    doc: '~/.config/ogm/env/voice-host.env (Energy reads its ElevenLabs quota)',
-  },
+  { name: 'OGM_VOICE_ENV_FILE', unit: 'api', kind: 'path', doc: 'voice-host.env (Energy reads its ElevenLabs quota)' },
+  { name: 'OGM_OPENROUTER_ENV_FILE', unit: 'api', kind: 'path', doc: 'env file with the OpenRouter key Energy reads' },
   {
     name: 'OGM_VAPID_SUBJECT',
     unit: 'api',
@@ -267,32 +265,14 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   ...OGM_AUTH_ENV_NAMES,
   ...OGM_ASSET_ENV_NAMES,
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
-  { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
+  ...OGM_SKILL_ENV_NAMES,
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },
   { name: 'GM_JOB', unit: 'gm', kind: 'string', doc: 'job id gm stamps on activity events' },
-  { name: 'OGM_EVAL_CORPUS', unit: 'gm', kind: 'path', doc: 'optional local reference-game corpus for skill evals' },
   { name: 'AIUR_HOOK_TICKET_IDENTIFIER', unit: 'gm', kind: 'int', doc: 'Aiur issue number stamped on gm activity' },
   { name: 'AIUR_TICKET_BRANCH', unit: 'gm', kind: 'string', doc: 'Aiur run branch stamped on gm activity' },
   { name: 'OGM_INTERNAL_URL', unit: 'gm', kind: 'url', doc: 'loopback API URL a game daemon puts blobs to' },
   { name: 'OGM_HOOK_SECRET_FILE', unit: 'gm', kind: 'path', doc: "file holding the game daemon's hook secret" },
-  {
-    name: 'OGM_PUBLISH_BUILD_TIMEOUT_MS',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'maximum gm publish build duration in milliseconds (default 1800000)',
-  },
-  {
-    name: 'OGM_PUBLISH_SATURATED_LOAD_PCT',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'gm publish: 1-min load as % of cores at which game test timeouts are the host (default 200)',
-  },
-  {
-    name: 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'gm publish: test and hook timeout of the rerun after host-load timeouts, in ms (default 300000)',
-  },
+  ...OGM_PUBLISH_ENV_NAMES,
   {
     name: 'OGM_API_INTERNAL_URL',
     unit: 'shared',
@@ -324,6 +304,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
+  { name: 'OGM_AGENT_SIGN_IN', unit: 'api', kind: 'bool', doc: 'let an agent sign in as its user (default off)' },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',
     unit: 'api',
@@ -331,12 +312,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: "root of the builder agents' aiur workspaces; the build chat relay reads <ws>/.gm/outbox/*.jsonl",
   },
   { name: 'OGM_CHAT_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat aiur progress poll period (default 10000)' },
-  {
-    name: 'OGM_COMMAND_POLL_MS',
-    unit: 'api',
-    kind: 'int',
-    doc: 'build chat aiur decision poll period (default 5000)',
-  },
+  { name: 'OGM_COMMAND_POLL_MS', unit: 'api', kind: 'int', doc: 'build chat decision poll period (default 5000)' },
   {
     name: 'OGM_DESIGN_DEFAULT_MS',
     unit: 'api',
@@ -347,7 +323,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_VOICE_QUESTIONS_AT',
     unit: 'api',
     kind: 'int',
-    doc: 'queued product questions that offer the creator a quick voice chat (default 5)',
+    doc: 'queued product questions that offer the creator a quick voice chat (default 1, so a waiting question is always counted)',
   },
   {
     name: 'OGM_PLATFORM_ISSUE_REPO',

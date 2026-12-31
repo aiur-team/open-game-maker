@@ -4,6 +4,9 @@
  * runs the timed-out test files once more on one worker with a longer timeout (core #2276), and reports a second
  * host-bound timeout as inconclusive-host.
  */
+import { availableParallelism, loadavg } from 'node:os';
+
+import { CommandError } from './command.js';
 
 // eslint-disable-next-line no-control-regex -- stripping vitest's colour codes is the point
 const ANSI = /\u001b\[[0-9;]*m/gu;
@@ -68,4 +71,62 @@ export function retryTestArgs(script: string, files: string[] | null, timeoutMs:
   /* vitest refuses an option given twice, so a timeout the script already sets stays as it is. */
   const flags = ['testTimeout', 'hookTimeout'].filter((flag) => !new RegExp(`\\s--${flag}\\b`, 'u').test(script));
   return [...flags.map((flag) => `--${flag}=${timeoutMs}`), ...(files ?? [])];
+}
+
+type TestRun = { ok: boolean; timedOut: boolean; out: string; err: string; failure: string };
+
+export interface LocalTests {
+  manager: string;
+  testScript: string;
+  needsTestBuild: boolean;
+  game: string;
+  recipe: boolean;
+  /** Appended to every run (a standalone `gm test` script's report folder). */
+  reportArgs: string[];
+  saturatedLoadPct: number;
+  retryTimeoutMs: number;
+  budgetMs: number;
+  run: (args: string[], extraEnv?: Record<string, string>) => TestRun;
+  warn: (line: string) => void;
+  failCheck: (name: string) => Promise<void>;
+}
+
+/** Runs the game's tests on this host, rerunning host-load timeouts once (og#1641, #2276); throws when they fail. */
+export async function runLocalTests(o: LocalTests): Promise<void> {
+  const testCommand = (args: string[] = []) => [
+    'run',
+    'test',
+    ...(o.recipe && (args.length || o.reportArgs.length) ? ['--'] : []),
+    ...args,
+    ...o.reportArgs,
+  ];
+  let test = o.run(testCommand());
+  const load = () => loadavg()[0] ?? 0;
+  const saturated = () => hostSaturated(load(), availableParallelism(), o.saturatedLoadPct);
+  if (!test.ok && !test.timedOut && onlyTimeouts(`${test.out}\n${test.err}`) && saturated()) {
+    const first = test.failure;
+    const files =
+      o.needsTestBuild || !namesTestFiles(o.testScript) ? null : failedTestFiles(`${test.out}\n${test.err}`, o.game);
+    /* A `gm test` script takes no vitest flags: it reruns on one worker only. */
+    const retryArgs = o.needsTestBuild ? [] : retryTestArgs(o.testScript, files, o.retryTimeoutMs);
+    o.warn(
+      `the game's tests timed out at host load ${load().toFixed(0)} on ${availableParallelism()} cores; ` +
+        `running ${files ? files.join(' ') : 'them'} again on one worker` +
+        (retryArgs.length ? ` with a ${Math.ceil(o.retryTimeoutMs / 1000)} s default test timeout` : ''),
+    );
+    /* No `--`: pnpm 10 passes it on to the script, and `vitest run -- <files>` then runs every file. */
+    test = o.run(testCommand(retryArgs), { VITEST_MAX_WORKERS: '1' });
+    /* The longer timeout can run the rerun into the build budget: on a saturated host that is still the host's. */
+    if (!test.ok && (test.timedOut || onlyTimeouts(`${test.out}\n${test.err}`)) && saturated()) {
+      await o.failCheck(`${o.manager} run test`);
+      throw new CommandError(
+        `inconclusive-host: the game's tests timed out twice at host load ${load().toFixed(0)} on ` +
+          `${availableParallelism()} cores; not a game failure, publish again when the host is quieter:\n${first}\n--- on one worker:\n${test.failure}`,
+      );
+    }
+  }
+  if (!test.ok) await o.failCheck(`${o.manager} run test`);
+  if (test.timedOut)
+    throw new CommandError(`the game's tests timed out after ${Math.ceil(o.budgetMs / 1000)} s:\n${test.failure}`);
+  if (!test.ok) throw new CommandError(`the game's tests failed:\n${test.failure}`);
 }

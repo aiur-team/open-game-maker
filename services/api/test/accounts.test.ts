@@ -37,11 +37,11 @@ describe('accounts routes', () => {
       });
     expect((await update(owner.email.toUpperCase())).status).toBe(400);
     expect(deps.db.select().from(schema.user).get()?.nameSetupRequired).toBe(true);
-    expect((await update('  Uncle Kevin  ')).status).toBe(200);
-    expect(deps.db.select().from(schema.user).get()?.name).toBe('Uncle Kevin');
+    expect((await update('  Uncle Kit  ')).status).toBe(200);
+    expect(deps.db.select().from(schema.user).get()?.name).toBe('Uncle Kit');
     expect(deps.db.select().from(schema.user).get()?.nameSetupRequired).toBe(false);
     expect((await update('  ')).status).toBe(400);
-    expect(deps.db.select().from(schema.user).get()?.name).toBe('Uncle Kevin');
+    expect(deps.db.select().from(schema.user).get()?.name).toBe('Uncle Kit');
     expect(
       (
         await app.request('/api/v1/me/name', {

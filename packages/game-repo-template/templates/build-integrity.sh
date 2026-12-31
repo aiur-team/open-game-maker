@@ -1,6 +1,12 @@
 source_clean() {
   local runtime_dir ignored status
   local -a generated=() ignored_generated=()
+  # gm shared link: what is installed here is not what the game pins, whatever the commit says.
+  if [ -e "$(git -C "$workspace_root" rev-parse --absolute-git-dir)/ogm-shared-links" ] ||
+    compgen -G "$root/node_modules/@*gm/*/.gm-shared-link" >/dev/null; then
+    echo "a shared package is a local build here; run gm shared unlink" >&2
+    return 1
+  fi
   if [ "$root" = "$workspace_root" ]; then
     if [ "${1:-}" = built ]; then
       ignored_generated=(':(exclude)public/a/**' ':(exclude)public/assets/**')

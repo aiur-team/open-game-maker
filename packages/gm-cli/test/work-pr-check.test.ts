@@ -37,7 +37,8 @@ it('warns about all missing related work while retaining the ticket link gate', 
     err: (line: string) => errors.push(line),
     out() {},
   } as GmContext;
-  const body = 'Closes #10\n\n## Related work\nReused: none\nOverlap: none\nVerdict: build\n';
+  const body =
+    'Closes #10\n\nRoles: used none; added none; dropped none\n\n## Related work\nReused: none\nOverlap: none\nVerdict: build\n';
   writeFileSync(join(root, 'pr.md'), body);
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
   expect(errors.join('\n')).toContain('overlapping PR #22');
@@ -47,7 +48,10 @@ it('warns about all missing related work while retaining the ticket link gate', 
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
   const output: string[] = [];
   const jsonCtx = { ...ctx, json: true, out: (line: string) => output.push(line) } as GmContext;
-  writeFileSync(join(root, 'pr.md'), 'Closes #10\n\n## Related work\nOverlap: none\n');
+  writeFileSync(
+    join(root, 'pr.md'),
+    'Closes #10\n\nRoles: used none; added none; dropped none\n\n## Related work\nOverlap: none\n',
+  );
   expect(await command.run(jsonCtx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
   expect(JSON.parse(output.pop()!).warnings.join('\n')).toContain('Related work needs Reused:');
   writeFileSync(join(root, 'pr.md'), '## Related work\nOverlap: none\n');
@@ -107,7 +111,7 @@ it('keeps unrelated standalone docs independent of label lookup while checking U
   mkdirSync(bin);
   writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho unavailable >&2\nexit 1\n');
   chmodSync(join(bin, 'gh'), 0o755);
-  writeFileSync(join(root, 'pr.md'), 'Refs #10\n');
+  writeFileSync(join(root, 'pr.md'), 'Refs #10\n\nRoles: used none; added none; dropped none\n');
   const ctx = { cwd: root, env: { PATH: `${bin}:${process.env.PATH}` }, json: false, err() {}, out() {} } as GmContext;
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
   mkdirSync(join(root, 'design'), { recursive: true });
@@ -156,14 +160,17 @@ it('checks direct ticket PR overlap when the linked ticket has no feature label'
     json: false,
     err: (line: string) => errors.push(line),
   } as GmContext;
-  writeFileSync(join(root, 'pr.md'), 'Closes #10\n\n## Related work\nReused: none\nOverlap: none\nVerdict: build\n');
+  writeFileSync(
+    join(root, 'pr.md'),
+    'Closes #10\n\nRoles: used none; added none; dropped none\n\n## Related work\nReused: none\nOverlap: none\nVerdict: build\n',
+  );
 
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
   expect(errors.join('\n')).toContain('overlapping PR #22');
   expect(errors.join('\n')).toContain('No feature label is projected on linked ticket #10');
   writeFileSync(
     join(root, 'pr.md'),
-    'Closes #10\n\n## Related work\nReused: none\nOverlap: extends #22\nVerdict: build\n',
+    'Closes #10\n\nRoles: used none; added none; dropped none\n\n## Related work\nReused: none\nOverlap: extends #22\nVerdict: build\n',
   );
   errors.length = 0;
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
