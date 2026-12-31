@@ -10,7 +10,8 @@ it('provides a dashed waiting treatment while retaining progress semantics', () 
 });
 
 it('glides to a new length, and jumps for people who asked for less motion', () => {
-  const css = readFileSync(resolve(__dirname, 'glass.css'), 'utf8');
-  expect(css).toMatch(/\.ogm-glass-progress > span \{[^}]*transition: width/);
-  expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.ogm-glass-progress > span \{\s*transition: none/);
+  const css = readFileSync(resolve(__dirname, 'glass-progress.css'), 'utf8');
+  expect(css).toMatch(
+    /prefers-reduced-motion: no-preference\) \{\s*\.ogm-glass-progress > span \{\s*transition: width/,
+  );
 });
