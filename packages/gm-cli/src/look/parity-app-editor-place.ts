@@ -243,7 +243,8 @@ const changes = (then: AppFixture['arrive']) =>
     await placed.getByRole('button', { name: 'Show each Goblin Brute', exact: true }).click(timeout);
     /* Once selects it and moves the game to where it is in sight, twice opens its values. */
     const row = placed.getByRole('button', { name: /^Goblin Brute 3/ });
-    for (const _ of ['select', 'open']) await row.click(timeout);
+    await row.click(timeout);
+    await row.click(timeout);
     await page.getByRole('button', { name: 'Name: Goblin Brute 3' }).waitFor(timeout);
     /* All the way out, the game is back where it was. */
     await page.mouse.move(...foot(page.viewportSize()!.width as keyof typeof BOX, SPOTS));
