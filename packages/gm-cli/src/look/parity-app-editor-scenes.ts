@@ -153,6 +153,8 @@ export const SCENE_FIXTURES: Record<string, AppFixture> = {
       await button(page, 'Set dressing').click(timeout);
       await button(page, 'Crypt').click(timeout);
       await button(page, 'Gravestone').hover(timeout);
+      /* What is held sways; the design draws it at rest. */
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.mouse.down();
       /* A mouse points at the cell, and what it holds is under it. */
       await page.mouse.move(284, 242, { steps: 4 });
