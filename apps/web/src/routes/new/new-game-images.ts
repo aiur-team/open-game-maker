@@ -33,6 +33,11 @@ export function useNewGameImages(enabled: boolean, title: string, look: LogoLook
   const layer = logo.selected && { requestId: logo.selected.requestId, index: logo.selected.index };
   return {
     ...logo,
+    /** What the creator made, for the card at the end: the background only once it was taken. */
+    art: {
+      logo: logo.selected?.url,
+      background: background.turns.find(({ batch }) => batch && batch.id === chosenBackground)?.batch?.options[0]?.url,
+    },
     background: {
       ...background,
       send: (value: string, image?: LogoImage) => background.send(value, image, layer),
