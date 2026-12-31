@@ -138,6 +138,7 @@ export function RecoveryList({
           {local.map((copy, index) => (
             <GlassSaveEntry
               key={copy.key}
+              thumbnail={copy.thumbnail}
               title={<RecoveryDate createdAt={copy.createdAt} />}
               detail={<CopyDetails copy={copy} label="Not synced" />}
               action={
@@ -172,6 +173,7 @@ export function RecoveryList({
           {legacy.map((copy, index) => (
             <GlassSaveEntry
               key={copy.key}
+              thumbnail={copy.thumbnail}
               title={<RecoveryDate createdAt={copy.createdAt} />}
               detail={<CopyDetails copy={copy} label="On this device" />}
               action={
