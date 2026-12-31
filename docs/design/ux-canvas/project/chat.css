@@ -55,6 +55,7 @@
 .crow .live-t .wave{height:24px}.crow .live-t .wave i{background:var(--blue);transition:height .2s}
 .cwrap.live .crow .live-t .wave i{background:var(--purple)}
 .cwrap.muted .crow .live-t .wave i{height:4px!important;background:rgba(242,234,214,.3)}
+.cwrap.quiet .crow .live-t .wave i{height:3px!important}
 .cwrap.compact .vx.on{width:36px}
 .cwrap.compact .ctext{min-height:44px;font-size:15px}
 

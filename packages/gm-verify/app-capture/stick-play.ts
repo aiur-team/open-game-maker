@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { heroPlace, reportsHero, StickFollow } from '../src/qa/stick-follow';
+import { StickSteers } from '../src/qa/stick-steers';
 import type { GameState } from './game-state';
 import { MOVES, type InputHand, type Try } from './input-hands';
 import { NothingMoved } from './play-terms';
@@ -16,6 +17,11 @@ const JUMPS = 1;
 /** Lives, and pushes in one, after which the stick is left to the other proofs. */
 const MOST_LIVES = 12;
 const PUSHES = 17;
+/** The quick pushes get this long; a host too slow for a pick and a proof in it leaves the time to the other proofs. */
+const STEER_MS = 45_000;
+const STEER_PUSHES = 40;
+/** So many pushes may find no play or no state. */
+const MOST_LOST = 4;
 /** How long a push lasts: some lives have time for no more than a few. */
 const PUSH_MS = 250;
 /** Uneven pauses, so that nothing that goes back and forth by itself keeps step with the stick. */
@@ -31,7 +37,11 @@ export type StickPlay = {
   nextLife(alive: () => Promise<boolean>): Promise<boolean>;
   /** Starts the round afresh, also one that still goes on. */
   fresh(): Promise<void>;
+  /** Waits until play goes on, or starts the next round. */
+  inRound(): Promise<void>;
   over(): boolean;
+  /** Time since `from` that the other proofs do not lose. */
+  away(from: number): void;
   /** Whether rounds end after seconds. */
   brief(): boolean;
 };
@@ -60,6 +70,43 @@ async function movesOtherwise(play: StickPlay, pair: readonly Try[], follow: Sti
   return false;
 }
 
+/** In a game that reports a state but no hero: whether a number in it goes the way of quick pushes. Undefined says nothing. */
+async function stickSteers(play: StickPlay, pair: readonly [Try, Try]): Promise<string | undefined> {
+  const steers = new StickSteers();
+  const now = async () => {
+    const [playing, asked] = await Promise.all([play.inPlay(), play.state.ask()]);
+    return playing ? asked?.state : undefined;
+  };
+  let pushes = 0;
+  const from = Date.now();
+  const slow = () => {
+    const spent = Date.now() - from;
+    return spent > STEER_MS || (pushes >= 3 && (spent / pushes) * STEER_PUSHES > STEER_MS);
+  };
+  let lost = 0;
+  let before = await now();
+  while (!steers.over && lost < MOST_LOST && !slow() && !play.over()) {
+    const began = Date.now();
+    await play.page.waitForTimeout(PAUSES_MS[pushes++ % PAUSES_MS.length]!);
+    const control = pair[steers.way > 0 ? 0 : 1];
+    await control.ready?.();
+    const after = before !== undefined && (await control.press()) ? await now() : undefined;
+    play.away(began);
+    if (after === undefined) {
+      lost += 1;
+      await play.inRound();
+      /* Rounds of seconds have no time for this. */
+      if (play.brief()) return undefined;
+      before = await now();
+      continue;
+    }
+    steers.push(before, after);
+    if (steers.proof) return `${pair.map(({ name }) => name).join(' and ')} (${steers.proof})`;
+    before = after;
+  }
+  return undefined;
+}
+
 /**
  * Pushes the stick right and left in turn where the game reports where its hero stands, over as many short lives as it
  * takes. Gives the names once he follows, undefined where this can't tell, and throws where he does not.
@@ -73,7 +120,7 @@ export async function stickMovesHero(play: StickPlay): Promise<string | undefine
     const [playing, asked] = await Promise.all([play.inPlay(), play.state.ask()]);
     return playing && follow.placesIn(asked?.state).size ? asked!.state : undefined;
   };
-  if (!reportsHero((await play.state.ask())?.state)) return undefined;
+  if (!reportsHero((await play.state.ask())?.state)) return stickSteers(play, pair);
   let lives = 0;
   let still = 0;
   let jumps = 0;

@@ -53,6 +53,8 @@ export const PLACE_FIXTURES: Record<string, AppFixture> = {
   'editor-place-drag': gameEditor(place, async (page) => {
     const card = page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true });
     await card.hover(timeout);
+    /* What is held sways; the design draws it at rest. */
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.mouse.down();
     /* A mouse points at the spot, and what it holds is under it. */
     await page.mouse.move(256, 261, { steps: 4 });

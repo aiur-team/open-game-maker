@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
-import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
 import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
@@ -13,6 +13,7 @@ import { usePlayMark } from '../play/PlayAnswer';
 import { PlayFromHere } from '../properties/PlayFromHere';
 import { showsTests } from '../test-values';
 import { usePlayFrom } from '../tools/play-from';
+import { showsScenes } from '../scenes/use-waiting-scenes';
 import {
   EditorShellContext,
   SEVERAL,
@@ -41,10 +42,6 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   if (entry.kind !== 'group') return { chip: entry };
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
-
-/** Whether a category shows the game's map scenes: on its canvas, or in a Scenes chip beside the running level. */
-const showsScenes = (category?: EditorCategory) =>
-  category?.canvas === 'scene' || (!!category && editorSubcategories(category).some(({ kind }) => kind === 'scenes'));
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
@@ -195,6 +192,7 @@ export function EditorShell({
           className="ogm-board cat ev"
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
+          data-dragging={dragging || undefined}
           data-shows={shows}
           data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}

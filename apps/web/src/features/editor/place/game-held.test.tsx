@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HeldAnswer, HeldMove } from '@ogm/contracts/game';
@@ -117,5 +117,44 @@ describe('a thing held over a game that draws it', () => {
     await carry();
     expect(held()).not.toBeNull();
     expect(document.querySelector('.surface')).toBeNull();
+  });
+});
+
+describe('a picked card aimed without a drag', () => {
+  it('hangs there too when its card was picked and only the mouse points, until the press sets it down', async () => {
+    const holds = drawingGame();
+    const editor = openEditor({ holds });
+    fireEvent.click(screen.getByRole('button', { name: 'Scout' }));
+    const surface = screen.getByRole('application');
+    fireEvent.pointerMove(surface, { pointerType: 'mouse', clientX: 200, clientY: 244 });
+    await wait(50);
+    const [thing] = holds.holdThing.mock.calls.at(-1)!;
+    expect(thing).toMatchObject({ prefab: 'scout', x: 0.5, y: 0.25 });
+    expect(ghost()!.querySelector('img, canvas, .ci')).toBeNull();
+    expect(editor.project).not.toHaveBeenCalled();
+    fireEvent.click(surface, { clientX: 200, clientY: 244 });
+    await wait(50);
+    expect(holds.releaseThing).toHaveBeenCalledExactlyOnceWith(thing.hold, 'dropped');
+    expect(editor.arena().layout).toHaveLength(1);
+  });
+
+  it('follows the cursor of a keyboard or a controller, and is taken away when the card is put down', async () => {
+    const holds = drawingGame();
+    const editor = openEditor({ holds });
+    fireEvent.click(screen.getByRole('button', { name: 'Scout' }));
+    const surface = screen.getByRole('application');
+    surface.getBoundingClientRect = () => new DOMRect(0, 44, 400, 800);
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    await wait(50);
+    const first = holds.holdThing.mock.calls.at(-1)![0];
+    fireEvent.keyDown(surface, { key: 'ArrowRight' });
+    await wait(50);
+    const next = holds.holdThing.mock.calls.at(-1)![0];
+    expect(next.hold).toBe(first.hold);
+    expect(next.x).toBeGreaterThan(first.x);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await wait(50);
+    expect(holds.releaseThing).toHaveBeenCalledExactlyOnceWith(next.hold, 'cancelled');
+    expect(editor.arena().layout).toEqual([]);
   });
 });

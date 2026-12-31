@@ -327,3 +327,28 @@ describe('a hero who lives for minutes, in a game that reports where he stands',
     },
   );
 });
+
+describe('a match of minutes in which a pair falls', () => {
+  inVirtualClock();
+  const match: Game = {
+    burst: 200,
+    gapMs: 300,
+    roundMs: 80_000,
+    restartMs: 6_000,
+    answer: 0,
+    state: true,
+    pieces: true,
+  };
+
+  it('passes the stick that moves the pair, within one round', async () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      expect(await verdict(seed, { ...match, steers: true })).toMatch(
+        /^pass: move\.right and move\.left \(in \d+ of 20/,
+      );
+      expect(clock).toBeLessThan(80_000);
+    }
+  });
+  it('never passes a dead one', async () => {
+    for (let seed = 1; seed <= 20; seed += 1) expect(await verdict(seed, match)).not.toMatch(/^pass/);
+  });
+});

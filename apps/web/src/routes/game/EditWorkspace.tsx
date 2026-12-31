@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FocusZone } from '../../lib/input';
+import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
@@ -476,9 +476,10 @@ export function useEditorFrameMode(
     // The arena manages its own hold (#2521).
     if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
   }, [frame, mode, playing, arenaActive]);
-  /* The keys and the controller go to the game that plays, not to the button that started it. The arena does so itself. */
+  /* The keys and the controller go to the game that plays, not to the button that started it. The arena does so itself.
+     A message that somebody types goes on. */
   const plays = mode === 'edit' && playing && !arenaActive;
   useEffect(() => {
-    if (plays) frame?.focusGame?.();
+    if (plays && !writes()) frame?.focusGame?.();
   }, [frame, plays]);
 }

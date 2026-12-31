@@ -19,6 +19,8 @@ type Option = GameCommand['options'][number];
 // seconds the game pauses so the creator can judge the option. The viewer has explicit Previous, Next and Play
 // controls. Once paused, the card offers the slice again and, when more than one option is playable, a compare run
 // that plays every option in turn.
+const FIRST_FRAME_MS = 1500;
+
 export function PlayableCard({ gameId, card, options }: { gameId: string; card: Option; options: Option[] }) {
   // The option on screen: the card's own, or the one a compare run is playing.
   const [comparing, setComparing] = useState<number | null>(null);
@@ -81,6 +83,13 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
   const ended = useRef(onEnded);
   ended.current = onEnded;
   const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
+  const [firstFrame, setFirstFrame] = useState(false);
+  // An older build says it is ready and never that its first picture is there.
+  useEffect(() => {
+    if (state !== 'ready') return;
+    const silent = setTimeout(() => setFirstFrame(true), FIRST_FRAME_MS);
+    return () => clearTimeout(silent);
+  }, [state]);
   const design = useQuery({ queryKey: ['design', gameId, branch], queryFn: () => getDesignSnapshot(gameId, branch) });
   const snapshot = design.data;
   const checkParams = new URLSearchParams();
@@ -115,6 +124,7 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
         params: playableParams({ scenario, seconds, ...(leadIn === undefined ? {} : { lead_in: leadIn }) }),
         onState: (next) => {
           setState(next.bridgeState);
+          if (next.firstFrame === true) setFirstFrame(true);
           if (next.bridgeState !== 'ready' || timer !== undefined) return;
           // The keys go to the game while it plays, then back to the viewer once it pauses. Focus moves only when
           // the creator is in this viewer (or nowhere), and never scrolls.
@@ -150,6 +160,7 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
         words={design.isError ? undefined : gate.words}
         still={media && (mediaKindOf(media) === 'image' ? media.url : media.poster)}
         build={snapshot?.buildId}
+        shown={firstFrame}
       />
     </>
   );

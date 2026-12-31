@@ -6,6 +6,8 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import type { MergePlan } from '@ogm/contracts';
+import { noteAttention } from '../builds/attention.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { BranchArchived, BranchNotFound } from '../design/store.js';
 import { LeaseMismatch } from '../design/lease.js';
@@ -17,6 +19,7 @@ import {
   MergeBroughtOffer,
   MergeBuildMissing,
   MergePlanNotFound,
+  OfferOnItsWay,
   SourceMoved,
   TargetMoved,
   WrongMergeStatus,
@@ -40,11 +43,14 @@ import {
   listBranches,
   renameBranch,
 } from './service.js';
+import { landInGit } from '../editor-commits/land-offer.js';
 import { ForkError } from '../forks/fork-source.js';
 import { carriedInto, carriedSaves } from '../forks/landed-offer.js';
+import { restoreReplaced } from '../forks/replaced-saves.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { forkGitShaFor } from './fork-sha.js';
+import { clashingOffers } from './merged-versions.js';
 import { createVersionCounts } from './version-counts.js';
 
 export const prefix = '/api/v1';
@@ -89,6 +95,7 @@ function mergeError(c: Context<ApiBindings>, error: unknown): Response {
   if (error instanceof TargetMoved) return c.json({ error: 'target_moved' }, 409);
   if (error instanceof SourceMoved) return c.json({ error: 'source_moved' }, 409);
   if (error instanceof MergeBroughtOffer) return c.json({ error: 'merge_brought_offer' }, 409);
+  if (error instanceof OfferOnItsWay) return c.json({ error: 'offer_waits_for_main' }, 409);
   if (error instanceof WrongMergeStatus) return c.json({ error: 'wrong_status', status: error.status }, 409);
   if (error instanceof InvalidBranchPair) return c.json({ error: 'invalid_branch_pair' }, 409);
   if (error instanceof MergePlanNotFound) return c.json({ error: 'merge_plan_not_found' }, 404);
@@ -105,6 +112,12 @@ function planForTarget(c: Context<ApiBindings>, gameId: string) {
   const plan = getMergePlan(c.get('deps').sqlite, gameId, routeParam(c, 'planId'));
   if (plan.targetBranchId !== target.id) throw new MergePlanNotFound();
   return plan;
+}
+
+/** What the editor had before is for undoing alone. */
+function shownPlan({ carries, ...plan }: MergePlan): MergePlan {
+  if (!carries) return plan;
+  return { ...plan, carries: { ...carries, undo: undefined } };
 }
 
 const routes = new Hono<ApiBindings>()
@@ -191,7 +204,7 @@ const routes = new Hono<ApiBindings>()
   .get('/games/:gameId/branches/:branchId/merges/:planId', (c) => {
     const { game } = authorizedGame(c, 'game.edit');
     try {
-      return c.json(planForTarget(c, game.id));
+      return c.json(shownPlan(planForTarget(c, game.id)));
     } catch (error) {
       return mergeError(c, error);
     }
@@ -271,16 +284,36 @@ const routes = new Hono<ApiBindings>()
       return mergeError(c, error);
     }
   })
+  /* Merges of offers that its owner has to settle: newer code of Main changed the same files. */
+  .get('/games/:gameId/clashing-offers', (c) => {
+    const { game } = authorizedGame(c, 'game.publish');
+    return c.json({ offers: clashingOffers(c.get('deps').sqlite, game.id) });
+  })
+  .post('/games/:gameId/branches/:branchId/merges/:planId/retry', async (c) => {
+    const { game } = authorizedGame(c, 'game.publish');
+    try {
+      const deps = c.get('deps');
+      const { commit } = releaseRuntimeFor(deps);
+      await landInGit(deps, { commit, tell: (text) => noteAttention(deps, text) }, planForTarget(c, game.id).id);
+      return c.json(shownPlan(planForTarget(c, game.id)));
+    } catch (error) {
+      return mergeError(c, error);
+    }
+  })
   .post('/games/:gameId/branches/:branchId/merges/:planId/rollback', async (c) => {
     const { game, userId } = authorizedGame(c, 'game.publish');
+    const { displayName } = requirePrincipal(c, ['user']);
     const body = await parseBody(c, mergeLeaseBody);
     try {
       planForTarget(c, game.id);
-      const { sqlite } = c.get('deps');
+      const { db, sqlite } = c.get('deps');
       const { source, stream } = getDesignRuntime(c.get('deps'));
       const lease = { actor: userId, sessionId: body.sessionId, token: body.token };
       const planId = routeParam(c, 'planId');
-      const { transaction, kept } = await rollbackMergePlan(sqlite, source, game.id, planId, lease);
+      const { transaction, kept } = await rollbackMergePlan(sqlite, source, game.id, planId, lease, {
+        onUndone: ({ carries }) =>
+          restoreReplaced(db, game.id, carries?.undo ?? [], { by: { displayName }, now: new Date() }),
+      });
       stream.publish(transaction.branchId, transaction);
       return c.json({ rev: transaction.rev, ...(kept.length ? { kept } : {}) });
     } catch (error) {

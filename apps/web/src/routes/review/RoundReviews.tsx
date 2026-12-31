@@ -5,6 +5,7 @@ import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard } from '../../features/worker-builds/ReviewCard';
+import { ReviewSlice } from '../../features/worker-builds/ReviewSlice';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
@@ -193,16 +194,8 @@ export function RoundCard({
     items.push({
       id: 'play',
       label: 'Playable build',
-      playable: (
-        <div className="review-deck-playable">
-          <iframe
-            allow="autoplay; fullscreen; gamepad"
-            className="review-slice"
-            src={inAppPath(round.sliceUrl)}
-            title={`Play the build for task ${round.ticket}`}
-          />
-        </div>
-      ),
+      image: items.find((item) => item.image && !item.original)?.image,
+      playable: <ReviewSlice url={inAppPath(round.sliceUrl)} title={`Play the build for task ${round.ticket}`} />,
     });
   }
   if (!items.length) items.push({ id: 'round', label: 'Review this round' });

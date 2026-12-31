@@ -3,11 +3,15 @@ import { composedClosest, composedContains, openModals, queryControls } from './
 const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]';
 const directions = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
+/** A control that is off is passed over; one that only waits for its answer (aria-busy) takes the focus meanwhile. */
 function available(element: HTMLElement): boolean {
   return (
     element.tabIndex >= 0 &&
     !element.matches(':disabled') &&
-    !composedClosest(element, '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]') &&
+    !composedClosest(
+      element,
+      '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]:not([aria-busy="true"])',
+    ) &&
     element.getClientRects().length > 0 &&
     getComputedStyle(element).visibility !== 'hidden'
   );

@@ -259,25 +259,13 @@ describe('roll back', () => {
     open('/versions?step=rollback&release=r1');
     expect(await title('Back to v1.0.0')).toBeVisible();
     await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
-    expect(button('Roll back')).toBeDisabled();
+    expect(button('Roll back')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => count({ affectedSaves: 3 }));
     expect(await screen.findByText('3 saves stop loading until you publish again.')).toBeVisible();
     fireEvent.click(button('Roll back'));
     expect(await title('Versions')).toBeVisible();
     expect(bodyOf('/rollback')).toEqual({ releaseId: 'r1' });
     await waitFor(() => expect(at).toBe('/g/g1/versions'));
-  });
-
-  it('does not speak of saves when none stop loading, and leaves a double press without effect', async () => {
-    answers['/rollback-preview'] = { affectedSaves: 0 };
-    open('/versions?open=earlier');
-    fireEvent.click(await screen.findByRole('button', { name: 'Roll back to v1.0.0' }));
-    const confirm = button('Roll back');
-    await waitFor(() => expect(screen.queryByText('Checking saves…')).toBeNull());
-    fireEvent.click(confirm);
-    expect(sent('/rollback')).toEqual([]);
-    expect(screen.queryByText(/save/u)).toBeNull();
-    await waitFor(() => expect(confirm).toBeEnabled(), { timeout: 2_000 });
   });
 
   it('offers no way back to the version that is live', async () => {

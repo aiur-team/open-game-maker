@@ -314,7 +314,7 @@
 }
 .asset-browser-asset[data-asset-state='unallowed']:not([data-selected='true']) .catalogue-name,
 .asset-browser-asset[data-asset-state='unallowed']:not([data-selected='true']) .catalogue-pack {
-  color: var(--ogm-ink-muted);
+  opacity: 0.5;
 }
 .asset-browser-asset[data-asset-state='disliked'] .catalogue-image,
 .asset-browser-track[data-asset-state='disliked'] {
@@ -453,11 +453,6 @@
   border: 2px solid var(--ogm-ground-night);
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-role-working);
-}
-.glass-asset-browser .asset-browser-review-circle::after {
-  inset: -8px;
-  background: none;
-  pointer-events: auto;
 }
 .asset-browser-review-form {
   display: grid;

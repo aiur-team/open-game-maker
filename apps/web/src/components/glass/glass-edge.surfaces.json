@@ -20,7 +20,7 @@
   "components/glass/glass-board-controls.css: .g .pane::before",
   "components/glass/glass-board.css: .ogm-board .pane::before",
   "components/glass/glass-edge.css: .catalogue-chip::after",
-  "components/glass/glass-edge.css: .ev .res::after",
+  "components/glass/glass-edge.css: .ev .res:not(.ogm-low, .ogm-out)::after",
   "components/glass/glass-edge.css: .external-game .btn:not(.ghost)::after",
   "components/glass/glass-edge.css: .external-game .orb::after",
   "components/glass/glass-edge.css: .game-access-back::after",

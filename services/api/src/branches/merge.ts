@@ -64,6 +64,14 @@ export class MergeBroughtOffer extends Error {
   }
 }
 
+/** Its files are being merged into main in git: undoing it now could leave the two apart. */
+export class OfferOnItsWay extends Error {
+  constructor() {
+    super('the offer’s files are on their way to main');
+    this.name = 'OfferOnItsWay';
+  }
+}
+
 export class WrongMergeStatus extends Error {
   constructor(readonly status: MergePlan['status']) {
     super(`merge plan cannot perform this operation from ${status}`);
@@ -393,13 +401,16 @@ export async function rollbackMergePlan(
   gameId: string,
   planId: string,
   lease: MergeLease,
-  options: { now?: Date } = {},
+  /** `onUndone` gives back what the merge brought besides the design, and names what it left. */
+  options: { now?: Date; onUndone?: ((plan: MergePlan) => string[]) | undefined } = {},
 ): Promise<{ transaction: Transaction; kept: string[] }> {
   const undoable = () => {
     const row = planRow(sqlite, gameId, planId);
     const plan = parsedPlan(row);
     if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) throw new WrongMergeStatus(plan.status);
-    if (plan.carries?.rebuild || plan.carries?.saves) throw new MergeBroughtOffer();
+    const { carries } = plan;
+    if (carries?.onMain && (carries.rebuild || carries.saves)) throw new MergeBroughtOffer();
+    if (carries && !carries.onMain && !carries.clashes) throw new OfferOnItsWay();
     const landed = findTransaction(sqlite, row.landed_tx_id);
     if (!landed) throw new MergePlanNotFound();
     const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
@@ -413,7 +424,7 @@ export async function rollbackMergePlan(
   /* As every later read will, all at once: a change that the design can't take, or is too big, is never saved. */
   apply(current, prepared.patches);
   const now = options.now ?? new Date();
-  const transaction = sqlite
+  return sqlite
     .transaction(() => {
       const { plan, target, buildId } = undoable();
       if (target.headRev !== read.headRev || buildId !== read.latestBuildId) throw new TargetMoved();
@@ -428,6 +439,7 @@ export async function rollbackMergePlan(
         },
         now,
       );
+      const version = sourceBranchOf(sqlite, plan);
       const undone = appendTransaction(
         sqlite,
         {
@@ -437,7 +449,7 @@ export async function rollbackMergePlan(
           leaseToken: 0,
           actor: lease.actor,
           kind: 'merge',
-          label: `Undid merge of ${sourceBranchOf(sqlite, plan).name}`,
+          label: `Undid merge of ${version.name}`,
           baseBuildId: buildId,
           commands: [{ op: 'invoke', command: 'merge.rollback', args: { planId } }],
           patches: prepared.patches,
@@ -446,8 +458,9 @@ export async function rollbackMergePlan(
         { now },
       );
       sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(undone.id, planId);
-      return undone;
+      /* Main has nothing of the offer, so its version can be merged again. */
+      if (plan.carries?.clashes && version.status === 'merged') setStatus(sqlite, version.id, 'active');
+      return { transaction: undone, kept: [...kept, ...(options.onUndone?.(plan) ?? [])] };
     })
     .immediate();
-  return { transaction, kept };
 }

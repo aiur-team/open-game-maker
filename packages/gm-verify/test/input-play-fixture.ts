@@ -51,6 +51,8 @@ export type Game = {
   browser?: 'webkit';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
+  /** The stick moves the piece one column, but for the last part of its fall. */
+  steers?: boolean;
   /** A turn-based game: only "move.left" and "move.right" answer, one square each, so many to a side. */
   squares?: number;
   /** So many cells a step of it changes from the seventh on. */
@@ -136,6 +138,30 @@ function heroMoves(
   return { walk, climb };
 }
 
+type Hold = (atLeast?: number, before?: () => Promise<void>) => Promise<void>;
+
+/** The stick in a game of squares, and in one of falling pieces. */
+function gridMoves({ w, piece, scramble }: ReturnType<typeof fakeWorld>, game: Game, hold: Hold) {
+  let square = 0;
+  let steps = 0;
+  const step = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (Math.abs(square + by) <= game.squares!) {
+      square += by;
+      steps += 1;
+      scramble(game.later !== undefined && steps > 6 ? game.later : game.answer);
+    }
+    return true;
+  };
+  const shift = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (game.steers && clock < w.roundEnd && piece.row < w.lands)
+      piece.column = Math.min(5, Math.max(0, piece.column + by));
+    return true;
+  };
+  return { step, shift };
+}
+
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
   const world = fakeWorld(seed, game);
@@ -166,17 +192,6 @@ export function fakePlayer(seed: number, game: Game) {
     if (game.answer && game.pieces && piece.row < w.lands) piece.turn = (piece.turn + 1) % 4;
     return true;
   };
-  let square = 0;
-  let steps = 0;
-  const step = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
-    await hold(atLeast, before);
-    if (Math.abs(square + by) <= game.squares!) {
-      square += by;
-      steps += 1;
-      scramble(game.later !== undefined && steps > 6 ? game.later : game.answer);
-    }
-    return true;
-  };
   const { walk, climb } = heroMoves(world, game, hold);
   let box = false;
   const endsRound = async (atLeast?: number, before?: () => Promise<void>) => {
@@ -184,9 +199,18 @@ export function fakePlayer(seed: number, game: Game) {
     w.roundEnd = Math.min(w.roundEnd, clock);
     return true;
   };
+  const { step, shift } = gridMoves(world, game, hold);
   const nothing = async (atLeast?: number, before?: () => Promise<void>) => (await hold(atLeast, before), true);
   const move = (by: number) =>
-    game.squares ? step(by) : game.hero ? walk(by) : game.textBox === 'stick' ? endsRound : nothing;
+    game.squares
+      ? step(by)
+      : game.pieces
+        ? shift(by)
+        : game.hero
+          ? walk(by)
+          : game.textBox === 'stick'
+            ? endsRound
+            : nothing;
   const tries = () =>
     Object.entries({
       ...{ 'move.left': move(-1), 'move.right': move(1) },
@@ -259,6 +283,7 @@ export function inVirtualClock(): void {
   beforeEach(() => {
     clock = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    vi.spyOn(Math, 'random').mockImplementation(random(1));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());

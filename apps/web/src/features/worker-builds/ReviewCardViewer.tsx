@@ -10,6 +10,7 @@ import { closeFullscreenTrailer, GlassTrailer } from '../../components/glass';
 import { GlassBoardButton } from '../../components/glass/GlassBoard';
 import { apiMediaProps } from '../../lib/api/origin';
 import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-card-model';
+import { ReviewPlay, type ReviewPlayHandle } from './ReviewPlay';
 import { ReviewAudio } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { scrollToMessage } from './scroll-to-message';
@@ -21,6 +22,7 @@ const CONTROL_BAR = 56;
 
 export function ReviewCardViewer({
   index,
+  from,
   props,
   draft,
   locked,
@@ -33,6 +35,8 @@ export function ReviewCardViewer({
   onSend,
 }: {
   index: number;
+  /** The card's picture that was pressed. */
+  from?: HTMLElement | null;
   props: ReviewCardProps;
   draft: ReviewCardDraft;
   locked: boolean;
@@ -44,7 +48,11 @@ export function ReviewCardViewer({
   onAgain(): void;
   onSend(): void;
 }) {
-  const [playing, setPlaying] = useState(false);
+  // A build opens playing: one tap from its card into the game.
+  const [playing, setPlaying] = useState(Boolean(props.items[index]?.playable));
+  const [opened] = useState(index);
+  const play = useRef<ReviewPlayHandle>(null);
+  const close = () => (play.current ? void play.current.leave().then(onClose) : onClose());
   const [big, setBig] = useState(false);
   const { items, title, answer, onReply, dictationTarget, draftLocked } = props;
   const item = items[index]!;
@@ -56,7 +64,9 @@ export function ReviewCardViewer({
       : undefined;
   const media =
     playing && item.playable ? (
-      item.playable
+      <ReviewPlay key={item.id} handle={play} picture={item.image} from={index === opened ? from : undefined}>
+        {item.playable}
+      </ReviewPlay>
     ) : item.video ? (
       <GlassTrailer label={item.label} controls autoPlay loop {...apiMediaProps(item.video)} />
     ) : item.image ? (
@@ -98,7 +108,11 @@ export function ReviewCardViewer({
     },
   };
   return (
-    <GlassReviewViewer title={item.label || title} onClose={onClose}>
+    <GlassReviewViewer
+      title={item.label || title}
+      onClose={close}
+      backdropClassName={playing ? 'review-play-scrim' : undefined}
+    >
       <div
         className={`vw-m ${big ? 'big' : ''}`}
         // sideways drags are a swipe to the next option; a zoomed picture pans both ways

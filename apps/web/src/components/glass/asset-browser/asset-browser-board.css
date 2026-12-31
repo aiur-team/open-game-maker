@@ -29,9 +29,15 @@
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .glass-asset-browser
-  .asset-browser-card-wrap:not([data-opens], [data-selected='true'], [data-asset-state='disliked'])
+  .asset-browser-card-wrap:not([data-opens])
   .catalogue-image {
   border-color: var(--catalogue-tile-edge);
+}
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .glass-asset-browser
+  .asset-browser-card-wrap:not([data-opens])
+  > :not([data-selected='true'], [data-asset-state='disliked'])
+  .catalogue-image {
   box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
 }
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])

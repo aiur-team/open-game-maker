@@ -36,15 +36,16 @@ export function keepHeld(): (end: HeldEnd) => void {
 }
 
 /**
- * While a card is dragged over a game that draws held things, hands it over once a frame. The game's answer is also
- * whether the spot takes it. Off the canvas, and whenever the drag ends without a drop, the game loses it.
+ * While a card is dragged over a game that draws held things, or is in hand and aimed with the mouse, the keyboard or a
+ * controller, hands it over once a frame. The game's answer is also whether the spot takes it. Off the canvas, and
+ * whenever the card is put down without a drop, the game loses it.
  */
 export function useGameHeld(target: PlaceTarget | undefined, card: PlaceCard | undefined) {
   const { editor } = useEditorShell();
-  const dragged = usePlacing((state) => state.held !== undefined);
+  const aimed = usePlacing((state) => state.aim !== undefined);
   const latest = useRef({ target, stage: editor.compareRoot, frame: editor.frame });
   latest.current = { target, stage: editor.compareRoot, frame: editor.frame };
-  const active = dragged && card !== undefined && !!target?.draws;
+  const active = aimed && card !== undefined && !!target?.draws;
   useEffect(() => {
     if (!active) return;
     let request = 0;
@@ -53,7 +54,7 @@ export function useGameHeld(target: PlaceTarget | undefined, card: PlaceCard | u
     let said: { at: number; aim: unknown; contents: unknown } | undefined;
     const step = (now: number) => {
       request = requestAnimationFrame(step);
-      const { aim, landing, spot } = usePlacing.getState();
+      const { aim, held, landing, spot } = usePlacing.getState();
       const { target: canvas, stage, frame } = latest.current;
       if (!card || !aim || !canvas?.hold || landing) return;
       const { contents } = canvas;
@@ -63,8 +64,9 @@ export function useGameHeld(target: PlaceTarget | undefined, card: PlaceCard | u
         said = undefined;
         if (spot?.x !== aim.x || spot.y !== aim.y || spot.place) usePlacing.setState({ spot: { ...aim, contents } });
       };
-      const over = document.elementFromPoint(aim.x, aim.y);
-      if (!over || !stage?.contains(over)) return takeAway();
+      /* Only a drag leaves the game's picture: without one the card is aimed inside it. */
+      const over = held && document.elementFromPoint(aim.x, aim.y);
+      if (held && (!over || !stage?.contains(over))) return takeAway();
       if (asking || (said && now - said.at < FRAME_MS)) return;
       if (said && said.aim === aim && said.contents === contents && now - said.at < STILL_MS) return;
       const id = holding?.id ?? nextHold();

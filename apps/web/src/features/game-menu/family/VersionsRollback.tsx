@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 
 import type { Release } from '@ogm/contracts/browser';
 
@@ -16,17 +16,14 @@ const DOUBLE_PRESS_MS = 600;
 export function VersionsRollback({ release, ...step }: StepProps & { release: Release }) {
   const { gameId, onDone } = step;
   const preview = useRollbackPreview(gameId, release.id);
-  const [justOpened, setJustOpened] = useState(true);
+  const [opened] = useState(() => performance.now());
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
   useStepHead(step, `Back to v${release.version}`, busy);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setJustOpened(false), DOUBLE_PRESS_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const confirm = async () => {
+  const confirm = async (event: MouseEvent) => {
+    // Only a pointer can press twice in one place. A key or a controller starts on Back, so its press is meant.
+    if (event.detail > 0 && performance.now() - opened < DOUBLE_PRESS_MS) return;
     setBusy(true);
     setWriteError(undefined);
     try {
@@ -65,8 +62,10 @@ export function VersionsRollback({ release, ...step }: StepProps & { release: Re
           material="canvas"
           tone="go"
           block
-          disabled={preview.data === undefined || justOpened || busy}
-          onClick={() => void confirm()}
+          disabled={preview.isLoadingError || busy}
+          aria-disabled={preview.isPending || undefined}
+          aria-busy={preview.isPending || undefined}
+          onClick={(event) => void confirm(event)}
         >
           <VersionIcon name="rollback" />
           {busy ? 'Rolling back…' : 'Roll back'}

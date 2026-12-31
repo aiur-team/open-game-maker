@@ -46,15 +46,33 @@ export function takenOffer(sqlite: Sqlite, branchId: string, afterRev: number, t
   return { taken: { sha: plan.offeredCommit!, keep } };
 }
 
+type LandedOffer = { id: string; waits: boolean; clashes: boolean };
+
 /** The offers whose files were merged into Main here, and whether git has them there too. The oldest comes first. */
-export function landedOffers(sqlite: Sqlite, gameId: string): { id: string; waits: boolean }[] {
+export function landedOffers(sqlite: Sqlite, gameId: string): LandedOffer[] {
   return sqlite
-    .prepare<[string], { id: string; onMain: string | null }>(
-      `SELECT id, plan_json ->> '$.carries.onMain' AS onMain FROM merge_plans
+    .prepare<[string], { id: string; onMain: string | null; clashes: string | null }>(
+      `SELECT id, plan_json ->> '$.carries.onMain' AS onMain, plan_json ->> '$.carries.clashes' AS clashes
+       FROM merge_plans
        WHERE game_id = ? AND landed_tx_id IS NOT NULL AND rolled_back_tx_id IS NULL
          AND plan_json ->> '$.carries.sha' IS NOT NULL
        ORDER BY created_at, id`,
     )
     .all(gameId)
-    .map(({ id, onMain }) => ({ id, waits: onMain === null }));
+    .map(({ id, onMain, clashes }) => ({ id, waits: onMain === null, clashes: clashes !== null }));
+}
+
+/** The merges of offers whose files clash with newer code of Main in git, with the version each came with. */
+export function clashingOffers(sqlite: Sqlite, gameId: string) {
+  return sqlite
+    .prepare<[string], { planId: string; targetBranchId: string; version: string; files: string }>(
+      `SELECT plan.id AS planId, plan.target_branch_id AS targetBranchId, source.name AS version,
+              plan.plan_json ->> '$.carries.clashes' AS files
+       FROM merge_plans plan JOIN branches source ON source.id = plan.source_branch_id
+       WHERE plan.game_id = ? AND plan.landed_tx_id IS NOT NULL AND plan.rolled_back_tx_id IS NULL
+         AND plan.plan_json ->> '$.carries.clashes' IS NOT NULL
+       ORDER BY plan.created_at, plan.id`,
+    )
+    .all(gameId)
+    .map(({ files, ...merge }) => ({ ...merge, files: JSON.parse(files) as string[] }));
 }

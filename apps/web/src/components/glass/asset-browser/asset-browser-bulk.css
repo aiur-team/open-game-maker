@@ -8,6 +8,9 @@
   --asset-browser-check-ring: var(--ogm-role-working);
   color: var(--ogm-role-working);
 }
+.asset-browser-check:is([aria-checked='true'], [aria-checked='mixed']) svg {
+  stroke-width: 3;
+}
 /* The gap around the circle belongs to it, for a target of 44 px. */
 .asset-browser-tools .ogm-glass-orb::before {
   position: absolute;
