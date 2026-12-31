@@ -1,7 +1,7 @@
 #!/bin/bash
 # loop.sh <minutes> <copies>: the whole chat test file, over and over; old and new browser start take turns
 probe=$(cd "$(dirname "$0")" && pwd); cd "$probe/.." || exit 1
-sed -i 's/^ulimit -c 0$/[ -n "$PROBE_OLD" ] || ulimit -c 0/' packages/gm-verify/dist/browser-scope.js
+sed -i 's/^prlimit --pid/[ -n "$PROBE_OLD" ] || prlimit --pid/' packages/gm-verify/dist/browser-scope.js
 grep -n 'PROBE_OLD' packages/gm-verify/dist/browser-scope.js || exit 1
 out=${RUNNER_TEMP:-/tmp}/close-probe; mkdir -p "$out"/{old,new}; end=$((SECONDS + $1 * 60))
 echo "core limit soft $(ulimit -Sc) hard $(ulimit -Hc), pattern $(cat /proc/sys/kernel/core_pattern)"
