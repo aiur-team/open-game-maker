@@ -187,9 +187,10 @@ it.each([
   ['code', { rebuild: true }],
   ['a preset', { saves: [fast] }],
 ])('refuses to undo a merge that brought %s of an offer', async (_name, landing) => {
-  const { world, start, land } = await takenVersion(landing);
+  const { world, start, land, tick } = await takenVersion(landing);
   const { body: plan } = await start();
   expect((await land(plan.id)).status).toBe(200);
+  await tick();
   const { sessionId, token } = leaseOf(world, ids.main);
   expect(await post(world, `/${plan.id}/rollback`, { sessionId, token })).toEqual({
     ...{ status: 409, body: { error: 'merge_brought_offer' } },

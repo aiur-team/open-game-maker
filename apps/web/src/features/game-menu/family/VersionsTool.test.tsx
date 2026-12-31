@@ -43,6 +43,7 @@ beforeEach(() => {
     branches: { branches },
     builds: { builds: [] },
     previews: { previews: [] },
+    'clashing-offers': { offers: [] },
   };
   const game = { id: 'g1', ownerId: 'owner', visibility: 'listed', releaseState: 'released', canManageRelease: true };
   vi.stubGlobal(

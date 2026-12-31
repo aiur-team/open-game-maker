@@ -8,7 +8,6 @@ import {
   type OfferedSave,
 } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { sha256Canonical } from '@ogm/design-log';
 import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
@@ -26,32 +25,19 @@ import { parseSceneFiles, type SceneFiles } from '../scenery/source.js';
 import { decideScene } from '../scenes/settings.js';
 import { creatorAuthor, readSceneHead, seedScene, writeScene } from '../scenes/store.js';
 import { ForkError } from './fork-source.js';
+import { noteReplaced } from './replaced-saves.js';
+import { itemOf, savedStates } from './saved-states.js';
 import { mergeRefusal } from './taken-commit.js';
 
 type Maker = { userId: string; displayName: string };
 type Carries = NonNullable<MergePlan['carries']>;
 const LABEL = 'From an offer';
 const { editorSaved, uncommittedSaves } = schema;
-const itemOf = ({ kind, id }: { kind: string; id: string }) => `${kind}/${id}`;
-
-/** What stands for each scene, preset and fight as it is saved here now. */
-function savedStates({ db }: Pick<AppDeps, 'db'>, gameId: string): Map<string, string> {
-  const { sceneHeads, sceneSettings } = schema;
-  const states = new Map<string, string>();
-  const add = (item: string, state: unknown) => states.set(item, sha256Canonical([states.get(item) ?? null, state]));
-  for (const { kind, id, ...row } of db.select().from(editorSaved).where(eq(editorSaved.gameId, gameId)).all())
-    add(itemOf({ kind, id }), row);
-  for (const { scene, rev, doc } of db.select().from(sceneHeads).where(eq(sceneHeads.gameId, gameId)).all())
-    add(itemOf({ kind: 'scene', id: scene }), [rev, doc]);
-  const settings = db.select().from(sceneSettings).where(eq(sceneSettings.gameId, gameId)).all();
-  for (const { scene, name, fields, inPool, deletedAt } of settings)
-    add(itemOf({ kind: 'scene', id: scene }), { name, fields, inPool, deletedAt });
-  return states;
-}
 
 /** Another offer whose files are still on their way to Main in git: this one could clash with it unseen. */
 function requireNoneWaits(deps: AppDeps, gameId: string) {
   const landed = landedOffers(deps.sqlite, gameId);
+  if (landed.some(({ clashes }) => clashes)) throw new ForkError('offer_clashes_with_main', 409);
   if (landed.some(({ waits }) => waits)) throw new ForkError('offer_waits_for_main', 409);
   return String(landed.map(({ id }) => id));
 }
@@ -61,7 +47,7 @@ async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: strin
   const waitingItems = () =>
     deps.db.select().from(uncommittedSaves).where(eq(uncommittedSaves.gameId, gameId)).all().map(itemOf);
   /* Read before git is: a save can reach git after it was looked at there, and then it waits no longer. */
-  const [offers, states, waiting] = [requireNoneWaits(deps, gameId), savedStates(deps, gameId), waitingItems()];
+  const [offers, states, waiting] = [requireNoneWaits(deps, gameId), savedStates(deps.db, gameId), waitingItems()];
   const result = await commit.execute({
     ...{ kind: 'land_offer', gameId, sha, check: true },
     ...(offer ? { offer } : {}),
@@ -75,7 +61,7 @@ async function meetMain(deps: AppDeps, { commit }: ReleaseRuntime, gameId: strin
   const clashes = () => {
     if (requireNoneWaits(deps, gameId) !== offers) throw new TargetMoved();
     const inGit = new Set(saved.map(itemOf));
-    const now = savedStates(deps, gameId);
+    const now = savedStates(deps.db, gameId);
     const here = new Set([...waiting, ...waitingItems()]);
     const changed = (item: string) => here.has(item) || states.get(item) !== now.get(item);
     const more = saves.filter((save) => changed(itemOf(save)) && !inGit.has(itemOf(save)));
@@ -194,10 +180,12 @@ export async function carriedSaves(
     /* Somebody changed one here since its owner chose. */
     if (clashes().some((clash) => chosen.get(itemOf(clash))?.seen !== clash.seen || !chosen.has(itemOf(clash))))
       throw new TargetMoved();
-    for (const save of saves) {
-      if (chosen.get(itemOf(save))?.resolution === 'theirs') continue;
+    const taken = saves.filter((save) => chosen.get(itemOf(save))?.resolution !== 'theirs');
+    const replaced = noteReplaced(deps.db, game.id, taken);
+    for (const save of taken) {
       if (save.kind === 'scene') putScene(deps.db, game, save.id, scenes.get(save.id), { by, now: runtime.now() });
       else putNamed(deps.db, game, save, save.kind, by);
     }
+    if (taken.length) carries!.undo = replaced();
   };
 }

@@ -64,6 +64,14 @@ export class MergeBroughtOffer extends Error {
   }
 }
 
+/** Its files are being merged into main in git: undoing it now could leave the two apart. */
+export class OfferOnItsWay extends Error {
+  constructor() {
+    super('the offer’s files are on their way to main');
+    this.name = 'OfferOnItsWay';
+  }
+}
+
 export class WrongMergeStatus extends Error {
   constructor(readonly status: MergePlan['status']) {
     super(`merge plan cannot perform this operation from ${status}`);
@@ -418,7 +426,7 @@ export function rollbackMergePlan(
   gameId: string,
   planId: string,
   lease: MergeLease,
-  options: { now?: Date } = {},
+  options: { now?: Date; onUndone?: ((plan: MergePlan) => void) | undefined } = {},
 ): Transaction {
   const now = options.now ?? new Date();
   return sqlite
@@ -428,7 +436,9 @@ export function rollbackMergePlan(
       if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) {
         throw new WrongMergeStatus(plan.status);
       }
-      if (plan.carries?.rebuild || plan.carries?.saves) throw new MergeBroughtOffer();
+      const { carries } = plan;
+      if (carries?.onMain && (carries.rebuild || carries.saves)) throw new MergeBroughtOffer();
+      if (carries && !carries.onMain && !carries.clashes) throw new OfferOnItsWay();
       const landed = findTransaction(sqlite, row.landed_tx_id);
       if (!landed) throw new MergePlanNotFound();
       const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
@@ -463,6 +473,9 @@ export function rollbackMergePlan(
         { now },
       );
       sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(transaction.id, planId);
+      options.onUndone?.(plan);
+      /* Main has nothing of the offer, so its version can be merged again. */
+      if (carries?.clashes && sourceBranch.status === 'merged') setStatus(sqlite, sourceBranch.id, 'active');
       return transaction;
     })
     .immediate();
