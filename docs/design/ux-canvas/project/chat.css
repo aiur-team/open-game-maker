@@ -11,8 +11,8 @@
 .chat-head .meta{display:flex;gap:6px;align-items:center;margin-top:4px}
 .chat-thread{flex:1;min-height:0;overflow:hidden;padding:4px 14px 10px;justify-content:flex-end}
 .chat-foot{position:relative;padding:0 10px 12px}
-.chat .msg.me,.chat-sheet .msg.me{background:var(--gloss),var(--blue);color:var(--dark)}
-.chat .msg.a,.chat-sheet .msg.a{background:var(--gloss),var(--card-fill-strong)}
+.chat .msg.me,.chat-sheet .msg.me{background:var(--blue);color:var(--dark)}
+.chat .msg.a,.chat-sheet .msg.a{background:var(--card-fill-strong)}
 
 /* composer */
 .cwrap{position:relative;font:600 15px/1.35 var(--body);color:var(--ink)}
@@ -28,7 +28,7 @@
   font:600 16px var(--body);color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crow .in::placeholder{color:rgba(242,234,214,.55)}
 .crow a.in,.crow span.in{color:rgba(242,234,214,.55)}
-.cwrap .orb.send{background:var(--gloss),var(--blue);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px -2px var(--blue)}
+.cwrap .orb.send{background:var(--blue);color:var(--dark);box-shadow:0 0 18px -2px var(--blue)}
 .cwrap.compact .cbox{padding:4px;border-radius:24px}.cwrap.compact .crow .in{height:36px;font-size:15px}
 .cwrap.compact .orb.sm{width:36px;height:36px}
 
@@ -42,10 +42,10 @@
   transition:width .25s ease,margin .25s ease,opacity .2s,transform .25s ease}
 .cwrap .orb.sm.vx:not(.on){width:0}
 .cwrap .vx.on{width:40px;margin-left:0;opacity:1;transform:none;pointer-events:auto;border-width:1px}
-.cwrap .orb.mic.on{background:var(--gloss),var(--blue);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px -2px var(--blue)}
-.cwrap .orb.mic.muted{background:var(--gloss),var(--card-fill-strong);color:var(--red)}
-.cwrap .orb.live[aria-pressed="false"]{background:var(--gloss),color-mix(in srgb,var(--purple) 26%,var(--card-fill-strong));color:var(--purple)}
-.cwrap .orb.live[aria-pressed="true"]{background:var(--gloss),var(--purple);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 20px -2px var(--purple)}
+.cwrap .orb.mic.on{background:var(--blue);color:var(--dark);box-shadow:0 0 18px -2px var(--blue)}
+.cwrap .orb.mic.muted{background:var(--card-fill-strong);color:var(--red)}
+.cwrap .orb.live[aria-pressed="false"]{background:color-mix(in srgb,var(--purple) 26%,var(--card-fill-strong));color:var(--purple)}
+.cwrap .orb.live[aria-pressed="true"]{background:var(--purple);color:var(--dark);box-shadow:0 0 20px -2px var(--purple)}
 .ctext{min-height:66px;max-height:110px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px 2px;
   font:600 16px/1.4 var(--body);color:var(--ink)}
 .ctext .im{color:rgba(242,234,214,.5)}
@@ -55,15 +55,15 @@
 .crow .live-t .wave{height:24px}.crow .live-t .wave i{background:var(--blue);transition:height .2s}
 .cwrap.live .crow .live-t .wave i{background:var(--purple)}
 .cwrap.muted .crow .live-t .wave i{height:4px!important;background:rgba(242,234,214,.3)}
+.cwrap.quiet .crow .live-t .wave i{height:3px!important}
 .cwrap.compact .vx.on{width:36px}
 .cwrap.compact .ctext{min-height:44px;font-size:15px}
 
 /* asset chips above the input */
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 0}
 .chip{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 4px;border-radius:16px;max-width:100%;
-  background:var(--gloss),color-mix(in srgb,var(--blue) 18%,var(--card-fill-strong));box-shadow:0 2px 8px rgba(0,0,0,.2);font:700 13px/1 var(--body);color:var(--ink)}
-.chip::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,rgba(116,200,237,.5));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  background:color-mix(in srgb,var(--blue) 18%,var(--card-fill-strong));box-shadow:0 2px 8px rgba(0,0,0,.2);font:700 13px/1 var(--body);color:var(--ink)}
+.chip::after{content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;padding:1px;box-shadow:var(--edge-light);background:var(--rim-grad,none);-webkit-mask:var(--edge-ring,none);mask:var(--edge-ring,none)}
 .chip img{width:24px;height:24px;border-radius:7px;object-fit:contain;background:#1a1824}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip button{width:24px;height:24px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}

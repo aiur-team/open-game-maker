@@ -240,14 +240,14 @@ it('shows published prototype details and lets the creator submit a verdict', as
   const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/g/game?mode=edit&build=build_1&scenario=wave-3');
   expect(play).not.toHaveAttribute('target');
-  /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */
+  /* One tap plays the reviewed slice in place, on the app's origin, past the title and its own Play button. */
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   expect(screen.getByTitle('Play the build for task publish')).toHaveAttribute(
     'src',
-    '/g/game/play?build=build_1&scenario=wave-3',
+    '/g/game/play?build=build_1&scenario=wave-3&start=1',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByText(/Walk around/)).toBeVisible();
   expect(screen.getByText(/No attack yet/)).toBeVisible();
   expect(screen.getByText(/enemy-lineup/)).toBeVisible();

@@ -258,10 +258,15 @@ const scope = {
     })),
   ),
 };
-const toMonsters = async (page: Page) => {
+/** Off the last press, so nothing stands in its hover or focus look. */
+const away = async (page: Page) => {
+  await page.mouse.move(195, 700);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+};
+const toMonsters = (screen: string) => async (page: Page) => {
   for (const [, label] of way)
     await page
-      .locator('.allowlist-screen')
+      .locator(screen)
       .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
       .last()
       .click(timeout);
@@ -271,6 +276,23 @@ const allowed = {
   ...catalogue,
   ...allowing,
   '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
+};
+
+/** ABCatalogueStates.dc.html: a game's monsters, two of them in the game and one with a thumb down. */
+const rated = [
+  asset('ssi-warrior', 'Warrior', '2D HD Undead Pack 1', 'd5643adb720286764f0cf965c93dcf50'),
+  asset('ssi-wizard', 'Wizard', '2D HD Undead Pack 1', '047b41b4be31852cb0c134f1f43c7359'),
+  asset('ssi-berserker', 'Berserker', '2D HD Undead Pack 1', '0eece84f63547ff287568103fd3c67cf'),
+  asset('ssi-enemy1', 'Enemy 1', 'Fantasy Tileset Isometric', '119c33ececd311531eabf0650a0cc0f8'),
+];
+const rating = {
+  ...catalogue,
+  ...allowing,
+  '/api/catalog/packs': { packs: rated.map(({ pack }) => pack) },
+  '/api/v1/games/dusk/assets/allowlist': {
+    assets: [{ id: 'ssi-warrior' }, { id: 'ssi-enemy1' }],
+    dislikes: [{ id: 'ssi-berserker', source: 'catalogue', at: '2026-12-20T10:00:00.000Z' }],
+  },
 };
 
 /** The resources, the assets and an imported game's source. */
@@ -307,11 +329,38 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     get: catalogue,
     arrive: showing('19 packs'),
   },
+  'catalogue-rate': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(rated) },
+    get: rating,
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen')(page);
+      await page.getByRole('button', { name: /^Review Wizard/u }).click(timeout);
+      const review = page.getByRole('dialog', { name: 'Wizard' });
+      await review.getByRole('button', { name: /^Thumbs up/u }).click(timeout);
+      await review.getByLabel('Note').fill('Best one so far');
+      await away(page);
+    },
+  },
+  'catalogue-several': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(rated) },
+    get: rating,
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen')(page);
+      await page.getByRole('button', { name: 'Select several' }).click(timeout);
+      for (const name of ['Warrior', 'Enemy 1'])
+        await page.getByRole('checkbox', { name: new RegExp(name, 'u') }).click(timeout);
+      await away(page);
+    },
+  },
   'allowed-assets': {
     head: '.allowlist-screen h1',
     post: { '/api/catalog/browser': approved },
     get: allowed,
-    arrive: toMonsters,
+    arrive: toMonsters('.allowlist-screen'),
   },
   /* The sheet opens at its address; behind it, the board's page is at the monsters. */
   'asset-scope': {
@@ -325,7 +374,7 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     async arrive(page) {
       await page.getByRole('button', { name: /^Kenney/u }).waitFor(timeout);
       await page.keyboard.press('Escape');
-      await toMonsters(page);
+      await toMonsters('.allowlist-screen')(page);
       await page.getByRole('button', { name: 'Asset scope' }).click(timeout);
       await showing('Kenney')(page);
     },

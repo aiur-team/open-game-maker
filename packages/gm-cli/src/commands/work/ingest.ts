@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 import { EXTERNAL_WORKER_LABEL } from '@ogm/contracts';
 
@@ -54,6 +55,16 @@ async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise
   return bodies.flatMap((body) => MARKER.exec(body)?.[1] ?? []);
 }
 
+/** An admin stopped the agents (#3721); the API writes the file. One that cannot be read counts as stopped. */
+function agentsStopped(ctx: GmContext): boolean {
+  const path = ctx.env?.OGM_COST_STOPS_FILE || join(ctx.home ?? homedir(), '.local', 'share', 'ogm', 'cost-stops.json');
+  try {
+    return (JSON.parse(readFileSync(path, 'utf8')) as { stopped: string[] }).stopped.includes('agents');
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+}
+
 /**
  * Launcher intake for app-filed work (#3428): prints one fleet queue line per open `source:app` + `agent:todo`
  * issue, oldest first, and a `--resume --note` line when a worker's ticket, whoever filed it, has new
@@ -79,6 +90,11 @@ export const command: GmCommand = {
         '--state <file> or --ready-only is required; --repo takes <kind>=<owner/name>',
         'gm help work ingest',
       );
+    /* Nothing starts, and no message counts as delivered, so all of it is found once the agents are back. */
+    if (agentsStopped(ctx)) {
+      if (ctx.json) ctx.out(JSON.stringify({ lines: [] }));
+      return 0;
+    }
     const path = !readyOnly && typeof flags.state === 'string' ? resolve(ctx.cwd, flags.state) : null;
     const state: State = path ? readState(path) : { delivered: [] };
     const delivered = new Set(state.delivered);

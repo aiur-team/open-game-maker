@@ -90,7 +90,7 @@
   background: transparent;
 }
 .ev .mode [aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev .res {
@@ -100,11 +100,11 @@
   height: 48px;
   padding: 0 12px 0 8px;
   border-radius: 24px;
-  border: 1px solid var(--editor-art-9);
-  background: var(--gloss), var(--editor-art-10);
+  position: relative;
+  border: 1px solid transparent;
+  background: var(--ogm-component-resource-fill);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  box-shadow: var(--editor-art-11);
   color: var(--ink);
   font: 700 calc(17px * var(--ogm-text-scale, 1))/1 var(--display);
   font-variant-numeric: tabular-nums;
@@ -175,7 +175,7 @@
   opacity: 0.72;
 }
 .ev .ctile[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev .ctile.shot[aria-pressed='true'] {
@@ -261,14 +261,14 @@
   background: transparent;
 }
 .ev .pick[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
   box-shadow: var(--editor-art-7);
 }
 /* Folded while each tap adds or takes away (prototypes/ui/editor-select-many, "folded"). */
 .ev .orb.adding {
   color: var(--dark);
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
 }
 .ev .tools .navx {
   width: 42px;

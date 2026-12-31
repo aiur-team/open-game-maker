@@ -166,6 +166,8 @@ export interface Registry {
   energyReadings: import('../energy/providers.js').ProviderReadings | null;
   // The production deploy log `deploy.sh` appends to (#1219); null leaves Netlify unknown.
   energyNetlifyLog: string | null;
+  /** Where an emergency stop reaches past the API; null outside the studio (#3721). */
+  costStops: import('../costs/sync.js').CostStopSeams | null;
 }
 
 export function createRegistry(): Registry {
@@ -202,6 +204,7 @@ export function createRegistry(): Registry {
     reviewProofRequired: null,
     energyReadings: null,
     energyNetlifyLog: null,
+    costStops: null,
   };
 }
 

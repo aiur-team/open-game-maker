@@ -93,7 +93,7 @@ export function PreviewCard({
   disabled?: boolean;
 }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const playing = container !== null;
   const [saved, setSaved] = useState<ReviewCardDraft>();
   const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
@@ -198,11 +198,6 @@ export function PreviewCard({
           : playing
             ? 'ready'
             : 'playable';
-  // The game stands under the card's options, which can be past the edge of the chat. The effect must return nothing:
-  // Chromium answers a scroll with a promise, which React would call as the cleanup when the card goes away.
-  useEffect(() => {
-    container?.scrollIntoView?.({ block: 'nearest' });
-  }, [container]);
   const playable = (
     <div className="review-deck-playable">
       <div className="review-deck-playable-frame" ref={setContainer} />
@@ -210,12 +205,18 @@ export function PreviewCard({
         gameId={gameId}
         state={design.isError ? 'error' : frame}
         words={design.isError ? undefined : gate.words}
+        shown={frameReady}
       />
     </div>
   );
   const items = roundCardItems(media);
   if (!items.some((item) => !item.original))
-    items.push({ id: 'preview', label: 'Playable build', group: items[0]?.group });
+    items.push({
+      id: 'preview',
+      label: 'Playable build',
+      group: items[0]?.group,
+      playable: gate.checked ? playable : undefined,
+    });
   const pendingDraft: ReviewCardDraft | undefined = pending
     ? {
         note: actualNote,
@@ -265,10 +266,9 @@ export function PreviewCard({
         draftLocked={Boolean(pending)}
         onDraftChange={onDraftChange}
         dictationTarget={dictationTarget}
-        onPlay={gate.checked ? () => setPlaying(true) : undefined}
+        playable={gate.checked ? playable : undefined}
         version={pending ? 2 : 1}
         initialDraft={pendingDraft ?? initialDraft}
-        playing={playing && playable}
       >
         {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine gameId={gameId} />}
       </ReviewCard>

@@ -111,7 +111,7 @@
   font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
 }
 .ev .light-chips button[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .dev-compare.is-board .dev-compare-line {

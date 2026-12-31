@@ -201,26 +201,26 @@ it('reports preview loading, first frame and failure to the QA check', async () 
 });
 
 // The card scrolls inside the chat's message bar, so a game under the note starts out of sight there.
-it('plays the build with the options, above the note, and brings it into view', () => {
+it('plays the build over the card on one tap, and closes back to the same card', async () => {
   frame.mount.mockImplementation(() => ({ dispose: frame.dispose }));
-  // As Chromium answers it. React calls whatever an effect returns when the card goes away after the answer.
-  const scrollIntoView = vi.fn(() => Promise.resolve());
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
-  try {
-    const { unmount } = render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
-      </QueryClientProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
-    const game = document.querySelector<HTMLElement>('.review-deck-playable-frame')!;
-    expect(scrollIntoView.mock.contexts).toEqual([game]);
-    expect(screen.getByRole('button', { name: 'A, thumbs up' })).toAppearBefore(game);
-    expect(game).toAppearBefore(screen.getByLabelText('Review note'));
-    expect(unmount).not.toThrow();
-  } finally {
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
-  }
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
+  const viewer = screen.getByRole('dialog');
+  await waitFor(() => expect(frame.mount).toHaveBeenCalledTimes(1));
+  expect(viewer.querySelector('.review-deck-playable-frame')).not.toBeNull();
+  // The picture and its spinner stay until the game has something to show.
+  expect(within(viewer).getByRole('status', { name: 'Loading game' })).toBeInTheDocument();
+  const { onState } = frame.mount.mock.calls.at(-1)![0] as { onState(state: object): void };
+  act(() => onState({ bridgeState: 'ready', firstFrame: true, dropped: 0 }));
+  await waitFor(() => expect(viewer.querySelector('.review-play-picture')).toHaveClass('lifted'));
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(frame.dispose).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Open A: Playable build' })).toBeVisible();
 });
 
 it('builds the note, Re-review and verdicts from the UI library', () => {

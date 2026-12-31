@@ -85,7 +85,7 @@
   border-radius: 50%;
   font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   color: var(--dark);
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
 }
 .review-card-root .cell > .k {
   position: absolute;
@@ -104,11 +104,11 @@
 }
 .review-card-root .k.up,
 .review-viewer-root .k.up {
-  background: var(--gloss), var(--green);
+  background: var(--green);
 }
 .review-card-root .k.down,
 .review-viewer-root .k.down {
-  background: var(--gloss), var(--red);
+  background: var(--red);
 }
 .review-card-root .cell.up .choice {
   box-shadow:
@@ -177,24 +177,18 @@
   padding-right: 4px;
 }
 .rv-row .orb[aria-pressed='true'] {
-  background: var(--gloss), var(--blue);
+  background: var(--blue);
   color: var(--dark);
-  box-shadow:
-    inset 0 1px 0 var(--edge-top),
-    0 0 18px -2px var(--blue);
+  box-shadow: 0 0 18px -2px var(--blue);
 }
 .rv-row .again[aria-pressed='true'] {
-  background: var(--gloss), var(--orange);
-  box-shadow:
-    inset 0 1px 0 var(--edge-top),
-    0 0 18px -2px var(--orange);
+  background: var(--orange);
+  box-shadow: 0 0 18px -2px var(--orange);
 }
 .rv-row .send {
-  background: var(--gloss), var(--green);
+  background: var(--green);
   color: var(--dark);
-  box-shadow:
-    inset 0 1px 0 var(--edge-top),
-    0 0 18px -2px var(--green);
+  box-shadow: 0 0 18px -2px var(--green);
 }
 .rv-said {
   display: flex;
@@ -316,18 +310,14 @@
   gap: 8px;
 }
 .vw-v .orb.go {
-  background: var(--gloss), var(--green);
+  background: var(--green);
   color: var(--dark);
-  box-shadow:
-    var(--ogm-component-composer-glow-rim),
-    0 12px 30px -10px var(--green);
+  box-shadow: 0 12px 30px -10px var(--green);
 }
 .vw-v .orb.rec {
-  background: var(--gloss), var(--red);
+  background: var(--red);
   color: var(--dark);
-  box-shadow:
-    var(--ogm-component-composer-glow-rim),
-    0 12px 30px -10px var(--red);
+  box-shadow: 0 12px 30px -10px var(--red);
 }
 .rv-acts .fold > svg {
   transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);
@@ -422,7 +412,7 @@
   padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--r-pill);
-  background: var(--gloss), var(--card-fill-hi);
+  background: var(--ogm-component-button-fill);
   box-shadow: var(--ogm-component-button-shadow);
   color: var(--ink);
   font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
@@ -440,13 +430,9 @@
   content: '';
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--resources-art-5);
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
+  box-shadow: var(--ogm-component-rim);
 }
 .review-viewer-root .vw-v .btn.sm,
 .review-viewer-root .vw-nav .btn {
@@ -457,7 +443,7 @@
   padding: 0 18px;
 }
 .review-viewer-root .vw-v .btn[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .history-part .rv .btn:disabled {

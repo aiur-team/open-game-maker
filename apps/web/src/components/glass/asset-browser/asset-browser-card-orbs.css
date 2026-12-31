@@ -12,3 +12,11 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+.glass-asset-browser .asset-browser-review-circle::after {
+  inset: -8px;
+  background: none;
+  /* Only the area that takes the press: the edge belongs to the circle. */
+  box-shadow: none;
+  pointer-events: auto;
+}

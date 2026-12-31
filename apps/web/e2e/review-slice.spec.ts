@@ -31,22 +31,17 @@ test('a review card plays its slice inline, straight into the scenario', async (
   await page.goto('/fall/review');
 
   const card = page.getByRole('region', { name: 'Review for task publish' });
-  await card.getByRole('button', { name: /Open .*: Playable build/ }).click();
-  const viewer = page.getByRole('dialog', { name: 'Playable build' });
-  await viewer.getByRole('button', { name: 'Play' }).click();
-  const slice = viewer.frameLocator('iframe.review-slice');
-  const play = slice.getByRole('button', { name: 'Play' });
-  await expect(play).toBeEnabled({ timeout: 20_000 });
-  await expect(viewer.locator('iframe.review-slice')).toHaveAttribute(
-    'src',
-    `/g/${gameId}/play?build=b_wave&scenario=endless%2Fwave-3`,
-  );
+  const picture = card.getByRole('button', { name: /Open .*: Playable build/ });
+  await expect(picture).toBeVisible();
   /* Nothing loads from the games host until the tap. */
-  expect(page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/b_wave/`))).toBe(false);
+  await expect(page.locator('iframe')).toHaveCount(0);
   await capture(page, testInfo, 'review-slice-card');
 
+  /* One tap: the card opens in the running game. */
   const tapped = Date.now();
-  await play.tap();
+  await picture.tap();
+  const viewer = page.getByRole('dialog', { name: 'Playable build' });
+  const slice = viewer.frameLocator('iframe.review-slice');
   const game = await gameFrame(page);
   await expect
     .poll(() => game.evaluate(() => window.__fixture.messages.includes('design.apply')), { timeout: 20_000 })
@@ -72,6 +67,52 @@ test('a review card plays its slice inline, straight into the scenario', async (
   await testInfo.attach('tap-to-slice-ms', { body: String(elapsed), contentType: 'text/plain' });
 });
 
+test('the picture grows into the game, waits for a slow one, and goes back to its card', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the slice is judged on the 390x844 phone');
+  testInfo.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installAuthRoutes(page, { signedIn: true });
+  await installApi(page, [], [{ kind: 'still', url: '/brand/gm.webp' }]);
+  await installFrameAssetApi(page);
+  let release = () => undefined as void;
+  const slow = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/frame-bootstrap/${gameId}/b_wave/**`, async (route) => {
+    await slow;
+    await route.fallback();
+  });
+  await page.goto('/fall/review');
+  const picture = page.getByRole('button', { name: /Open .*: Playable build/ });
+  const card = (await picture.boundingBox())!;
+  const box = () => page.locator('.review-play-picture').boundingBox();
+  /* Every frame of the way, from the box of the card's picture to the whole stage: no cut. */
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    (window as unknown as { __widths: number[] }).__widths = seen;
+    const look = () => {
+      const layer = document.querySelector('.review-play-picture');
+      if (layer) seen.push(layer.getBoundingClientRect().width);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await picture.tap();
+  const stage = (await page.locator('.review-play-stage').boundingBox())!;
+  await expect.poll(async () => (await box())?.width).toBeCloseTo(stage.width, 0);
+  const widths = await page.evaluate(() => (window as unknown as { __widths: number[] }).__widths);
+  expect(widths[0]).toBeLessThan(card.width + (stage.width - card.width) / 2);
+  await expect(page.getByRole('status', { name: 'Loading game' })).toBeVisible();
+  await expect(page.locator('.review-play-picture')).toHaveCSS('opacity', '1');
+  await capture(page, testInfo, 'review-slice-waits');
+
+  release();
+  await expect(page.locator('.review-play-picture')).toHaveCSS('opacity', '0', { timeout: 30_000 });
+  await capture(page, testInfo, 'review-slice-game');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.review-play-stage')).toHaveCount(0);
+  expect((await picture.boundingBox())!.y).toBeCloseTo(card.y, 0);
+  await expect(picture).toBeFocused();
+});
+
 declare global {
   interface Window {
     __fixture: { params: Record<string, string>; messages: string[] };
@@ -92,7 +133,7 @@ async function gameFrame(page: Page): Promise<Frame> {
   return found!;
 }
 
-async function installApi(page: Page, designs: string[]) {
+async function installApi(page: Page, designs: string[], media: object[] = []) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/notifications/stream') {
@@ -130,7 +171,7 @@ async function installApi(page: Page, designs: string[]) {
             clipStatus: null,
             playUrl: `https://app.example.test/g/${gameId}?mode=edit&build=b_wave&scenario=endless%2Fwave-3`,
             sliceUrl: `https://app.example.test/g/${gameId}/play?build=b_wave&scenario=endless%2Fwave-3`,
-            media: [],
+            media,
             postedAt: '2026-11-23T00:00:00.000Z',
           },
         ],

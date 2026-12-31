@@ -330,6 +330,9 @@ it('says on the message why its retry is refused at a limit, until it goes throu
   fireEvent.click(await retry());
   expect((await screen.findByText(new RegExp(waiting, 'u'))).textContent).toBe(`${waiting} Retry message`);
   expect(screen.queryByText(/Message not confirmed\./u)).toBeNull();
+  refusal = new ApiError(503, { error: 'paused_by_admin' });
+  fireEvent.click(await retry());
+  expect(await screen.findByText(/Paused by an admin\. Try again later\./u)).toBeVisible();
   refusal = new ApiError(502, { error: 'conversation_reply_unavailable' });
   fireEvent.click(await retry());
   expect(await screen.findByText(/Message not confirmed\./u)).toBeVisible();

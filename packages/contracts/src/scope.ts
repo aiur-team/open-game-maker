@@ -83,6 +83,8 @@ export const AgreedScope = z
     revision: z.number().int().positive().default(1),
     title: z.string().trim().min(1).max(120),
     summary: z.string().trim().min(1).max(2000),
+    /** The game in one short line, for its card at the end of New Game; the summary stands in for a missing one. */
+    tagline: z.string().trim().min(1).max(120).optional(),
     scope: z
       .object({
         included: z.array(z.string().trim().min(1).max(4000)).max(50),

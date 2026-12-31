@@ -13,7 +13,6 @@
 <link rel="stylesheet" href="board.css">
 <style>
 .ev .toprow{display:flex;align-items:center;gap:8px;padding:0 12px 8px;flex:none}
-.ev .toprow .btn{flex:none;gap:6px;padding:0 14px 0 10px;font-size:15px;white-space:nowrap}
 .ev .finding{flex:1;min-width:0;border:1px solid var(--rule)}
 .ev .finding input{min-width:0}
 .ev .finding .fb{flex:none}
@@ -51,8 +50,7 @@ const field = `<div class="gf search finding">${icon('search', 18)}<input type="
 const found = rows.length
   ? `<div class="scr"><div class="ab found" style="height:auto;overflow:visible"><div class="ab-albums" style="padding:0 12px"><section class="mgrp mcard ab-album" aria-label="Placed">${rows.join('')}</section></div></div></div>`
   : '<div class="nothing">Nothing found</div>';
-/* Nothing is selected, so a tap can also pick where to play from. */
-const firstRow = `<div class="toprow">${field}${words || state === 'chosen' ? '' : `<button class="btn sm">${icon('play', 18)}Play from here</button>`}</div>`;
+const firstRow = `<div class="toprow">${field}</div>`;
 const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles grid3">${goblinCards()}</div></div>`;
 const inside = wide ? cards + `<div class="sect fill">${firstRow}${found}</div>` : panelHead({ open: 'Placed', bare: true }) + firstRow + found;
 const spot = wide ? [300, 330, 130] : upright ? [212, 150, 76] : [330, 170, 84];

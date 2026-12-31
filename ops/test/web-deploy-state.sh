@@ -60,6 +60,18 @@ expect_status 75 locked web_deploy_allowed nightly "$new"
 expect_status 75 locked web_deploy_allowed manual "$new"
 [[ ! -e "$HS_ATTENTION" ]]
 
+# An admin has paused Netlify on Admin > Resources: no upload, by hand or at night, and the daily slot stays open.
+scenario stopped
+stops="$HOME/.local/share/ogm/cost-stops.json"
+mkdir -p "$(dirname "$stops")"
+for written in '{"stopped":["images","netlify"]}' 'half a fi'; do
+  printf '%s\n' "$written" > "$stops"
+  expect_status 75 locked web_deploy_allowed manual "$old"
+  expect_status 75 locked web_deploy_allowed nightly "$old"
+done
+printf '{"stopped":["images"]}\n' > "$stops"
+expect_status 0 locked web_deploy_allowed manual "$old"
+
 scenario rolling
 clock_at '2026-12-12 07:59 UTC'
 uploaded_at=$CLOCK
@@ -160,7 +172,8 @@ hash -r
 
 scenario entrypoint
 checkout="$scratch/checkout"
-mkdir -p "$checkout/apps/web/tools"
+mkdir -p "$checkout/apps/web/tools" "$checkout/ops/bin"
+cp "$root/ops/bin/cost-stop.sh" "$checkout/ops/bin/"
 cp "$root/apps/web/tools/"{deploy{,-state,-lib}.sh,games-origin.mjs} "$checkout/apps/web/tools/"
 git init --quiet "$checkout"
 git -C "$checkout" -c user.name=Test -c user.email=test@example.invalid commit --quiet --allow-empty -m 'test app deploy'

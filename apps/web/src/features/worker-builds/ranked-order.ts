@@ -49,7 +49,7 @@ const TITLE = 32;
 const OUTSIDE = 'Waits for a task outside this plan';
 
 /** The package's prerequisite groups as lines on the steps that wait, in its own order. */
-function waits(groups: Groups, document: BuildOrderDocument, unfiled: Map<string, string>): Map<string, StepNote[]> {
+function waits(groups: Groups, document: BuildOrderDocument, elsewhere: Map<string, string>): Map<string, StepNote[]> {
   const notes = new Map<string, StepNote[]>();
   const say = (ticket: string, note: StepNote) => notes.set(ticket, [...(notes.get(ticket) ?? []), note]);
   const titleOf = (id: string) => document.byId.get(id)?.title ?? id;
@@ -60,12 +60,12 @@ function waits(groups: Groups, document: BuildOrderDocument, unfiled: Map<string
     else
       for (const item of group.items) {
         const isClosed = 'lastObserved' in item ? item.lastObserved === 'closed' : group.kind === 'unconfirmed';
-        const later = unfiled.get(item.on);
-        const title = later ?? titleOf(item.on);
+        const absent = elsewhere.get(item.on);
+        const title = absent ?? titleOf(item.on);
         const line = (name: string) =>
-          isClosed ? `${name} was closed, not finished` : `Waits for ${name}${later ? ' (not in this list)' : ''}`;
+          isClosed ? `${name} was closed, not finished` : `Waits for ${name}${absent ? ' (not in this list)' : ''}`;
         say(item.ticket, {
-          ...(!later && { on: item.on }),
+          ...(!absent && { on: item.on }),
           text: line(title.length > TITLE ? `${title.slice(0, TITLE - 1).trimEnd()}…` : title),
           full: line(title),
         });
@@ -88,7 +88,7 @@ export function rankedOrder(
   const input = orderInput(answer, gameId, grant);
   const asOfMs = serverNow();
   if (!input || asOfMs === undefined) return undefined;
-  const { snapshot, reader, own, document, unfiled } = input;
+  const { snapshot, reader, own, document, elsewhere } = input;
   try {
     const result = order.compareOrder(snapshot, { ...reader, asOfMs, maxAgeMs: MAX_AGE_MS });
     if (result.kind !== 'compared' && result.kind !== 'cycle') return undefined;
@@ -103,7 +103,7 @@ export function rankedOrder(
       return undefined;
     const summary = order.summarizePrerequisites(result);
     if (!('groups' in summary)) return undefined;
-    const waiting = waits(summary.groups, document, unfiled);
+    const waiting = waits(summary.groups, document, elsewhere);
     const loop = new Set(result.kind === 'cycle' ? result.cycle : []);
     const rows = document.tickets.map((ticket) => {
       const facts = own.get(ticket.id)?.facts;

@@ -39,7 +39,7 @@ for (const { step, title } of [
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',
-          'rgba(40, 36, 52, 0.62)',
+          'rgba(57, 54, 67, 0.5)',
         );
       }
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -208,7 +208,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
   await installNewRoutes(page);
   await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
   const skip = page.getByRole('button', { name: 'Skip', exact: true });
-  await expect(skip).toHaveCSS('background-color', 'rgba(40, 36, 52, 0.62)');
+  await expect(skip).toHaveCSS('background-color', 'rgba(57, 54, 67, 0.5)');
   for (const theme of ['light', 'prism']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.ogmTheme = value;
@@ -221,7 +221,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
 test('Assets detail remains full width and returns to the browser', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
-  await installNewRoutes(page);
+  await installNewRoutes(page, 'model');
   await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   await page.getByRole('button', { name: /^Pixel Art,/ }).click();

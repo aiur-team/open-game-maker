@@ -1,11 +1,13 @@
+import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { GlassBoardButton } from '../../../components/glass';
+import { GlassBoardButton, GlassWaitingDot, resourceWarning } from '../../../components/glass';
 import { useEnergy } from '../../energy/api';
 import { combinedReading } from '../../energy/resource-readings';
 import type { EditorBar } from '../GameEditor';
 import { ArenaCloseRetry } from '../ArenaCloseRetry';
 import { songOf } from '../now-playing';
+import { useWaitingScenes } from '../scenes/use-waiting-scenes';
 import { useEditorShell } from './context';
 import { EditorIcon } from './icons';
 
@@ -113,21 +115,28 @@ function CategoryNav({
   onCollapse(collapsed: boolean): void;
 }) {
   const { categories, category, open } = useEditorShell();
+  const waits = useWaitingScenes();
+  const mark = useId();
   if (categories.length < 2) return null;
-  const shown = collapsed ? categories.filter((entry) => entry === category) : categories;
+  const shown = (collapsed ? categories.filter((entry) => entry === category) : categories).map((entry) => ({
+    ...entry,
+    waiting: waits(entry),
+  }));
   return (
     <nav className="catnav pane" data-editor-nav="top" aria-label="Categories">
       <div className="tiles-row">
-        {shown.map(({ id, label, icon, screenshot }) => (
+        {shown.map(({ id, label, icon, screenshot, waiting }) => (
           <GlassBoardButton
             key={id}
             className={screenshot ? 'ctile shot' : 'ctile'}
             aria-label={label}
+            aria-describedby={waiting ? `${mark}${id}` : undefined}
             aria-pressed={id === category?.id}
             onClick={() => (collapsed ? onCollapse(false) : open(id))}
           >
             {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
             {folded || id !== category?.id ? <SongMark id={id} /> : null}
+            {waiting ? <GlassWaitingDot id={`${mark}${id}`} label="A scene from an agent waits here" /> : null}
           </GlassBoardButton>
         ))}
       </div>
@@ -163,7 +172,7 @@ function ResourcesLink() {
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value} percent`);
   return (
     <Link
-      className="res top48"
+      className={['res top48', resourceWarning(minerals, gas)].filter(Boolean).join(' ')}
       to={{ pathname: `/g/${encodeURIComponent(gameId)}/resources`, search }}
       aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}
     >

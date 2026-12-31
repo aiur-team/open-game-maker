@@ -29,7 +29,6 @@
   --glass-blur: blur(22px) saturate(1.4);
   --edge-top: var(--access-art-32);
   --edge-bottom: var(--access-art-33);
-  --gloss: var(--access-art-1);
   --r-xs: 8px;
   --r-sm: 12px;
   --r-md: 16px;
@@ -136,11 +135,9 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--access-art-34);
-  background: var(--gloss), var(--access-art-35);
-  box-shadow:
-    inset 0 1px 0 var(--access-art-36),
-    0 8px 22px var(--access-art-37);
+  border: 1px solid transparent;
+  background: var(--ogm-component-orb-fill);
+  box-shadow: 0 8px 22px var(--access-art-37);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
 }
@@ -178,7 +175,7 @@
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .seg button[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .top {

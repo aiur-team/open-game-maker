@@ -16,7 +16,8 @@ import {
   LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
-import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY } from './edit-pencil-entry';
+import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY, WAITING_DOT_ENTRY } from './edit-pencil-entry';
+import { GLASS_EDGE_ENTRY } from './glass-edge-entry';
 
 function ScreenshotButtonDemo() {
   const [included, setIncluded] = useState(true);
@@ -111,6 +112,7 @@ export const BUTTONS_COLLECTION: Collection = {
   title: 'Buttons',
   rule: 'Use GlassButton for pills and GlassOrb for circles. Use GlassPlayButton to launch a game. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
   entries: [
+    GLASS_EDGE_ENTRY,
     {
       id: 'glass-button',
       name: 'GlassButton',
@@ -246,6 +248,7 @@ export const BUTTONS_COLLECTION: Collection = {
     },
     EDIT_PENCIL_ENTRY,
     REQUEST_BUTTON_ENTRY,
+    WAITING_DOT_ENTRY,
     {
       id: 'glass-board-button',
       name: 'GlassBoardButton',

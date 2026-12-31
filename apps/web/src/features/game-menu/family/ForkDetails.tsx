@@ -182,11 +182,11 @@ export function ForkDetails({
                 <span className="sub">Estimated merge cost</span>
                 <span className="cost-pills">
                   {estimate.isFetching ? (
-                    <span className="cost">Estimating…</span>
+                    <span className="glass-composer-cost">Estimating…</span>
                   ) : currentEstimate ? (
                     <GlassComposerCost quote={currentEstimate.quote} />
                   ) : (
-                    <span className="cost">Estimate unavailable</span>
+                    <span className="glass-composer-cost">Estimate unavailable</span>
                   )}
                 </span>
               </div>

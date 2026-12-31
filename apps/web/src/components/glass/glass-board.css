@@ -35,12 +35,10 @@
   --card-fill: var(--ogm-glass-card-fill);
   --card-fill-hi: var(--ogm-glass-card-fill-hi);
   --card-fill-strong: var(--ogm-component-voice-card-fill);
-  --card-gloss: var(--ogm-glass-card-gloss);
   --glass-fill-strong: var(--access-art-31);
   --glass-blur: blur(22px) saturate(1.4);
   --edge-top: var(--access-art-32);
   --edge-bottom: var(--access-art-33);
-  --gloss: var(--access-art-1);
   --r-xs: 8px;
   --r-sm: 12px;
   --r-md: 16px;
@@ -150,20 +148,13 @@
   font: 600 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--body);
   color: var(--muted);
 }
-.ogm-board .pane {
-  --edge: var(--resources-art-1);
-}
 .ogm-board .pane::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
   pointer-events: none;
-  background: var(--edge);
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-board .pane {
   position: relative;
@@ -183,8 +174,8 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--access-art-34);
-  background: var(--gloss), var(--access-art-35);
+  border: 1px solid transparent;
+  background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
@@ -290,7 +281,7 @@
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
 }
 .ogm-board .seg button[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ogm-board .top {
@@ -350,12 +341,9 @@
    as on admin tools, settings.css). Boards stay dark in the light themes, but this button's icon doesn't, so its ring and
    fill follow the theme. The UI library's board specimen (.ui-demo-row) keeps the default orb. */
 .app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button {
-  border: 1px solid var(--ogm-component-orb-edge);
-  background: var(--access-art-1), var(--ogm-component-orb-fill);
+  border: 1px solid transparent;
+  background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
-}
-.app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button::after {
-  display: none;
 }
 /* The board's menu icon: a 22px box, lines from 4 to 20 and at 7, 12 and 17 of 24 units, stroke 2. The app's icon (256
    units: 40 to 216, at 72, 128 and 184) is scaled onto the same lines in the same box. */

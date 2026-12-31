@@ -32,7 +32,7 @@ test('opens a collection from its deep link for an admin', async ({ page }) => {
   await expect(page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' })).toBeVisible();
 });
 
-test('uses the shared rim on tinted cards as well as ordinary cards', async ({ page }) => {
+test('uses the shared edge on tinted cards as well as ordinary cards', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'admin');
   await page.goto('/admin/ui#cards');
@@ -41,7 +41,7 @@ test('uses the shared rim on tinted cards as well as ordinary cards', async ({ p
   const plain = cards.locator('.ogm-glass-pane').first();
   const tinted = cards.locator('.ogm-glass-pane.ogm-tint');
   await expect(tinted).toBeVisible(boot);
-  const rim = (element: Element) => getComputedStyle(element, '::before').backgroundImage;
+  const rim = (element: Element) => getComputedStyle(element, '::before').boxShadow;
   expect(await tinted.evaluate(rim)).toBe(await plain.evaluate(rim));
   expect(await tinted.evaluate(rim)).not.toBe('none');
   expect(await tinted.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(

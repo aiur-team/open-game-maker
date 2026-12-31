@@ -23,18 +23,6 @@
   padding-left: calc(var(--wk-w, 56%) * 0.4);
   border: 0;
 }
-.ogm-board .wk.pic::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: var(--resources-art-5);
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
-}
 .ogm-board .wk.pic::before {
   content: '';
   position: absolute;
@@ -63,7 +51,10 @@
   background: var(--resources-art-8);
 }
 .ogm-board .wk.pic.on::after {
+  padding: 1px;
   background: var(--blue);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-board .wk-ph {
   display: block;
@@ -223,7 +214,7 @@
   flex: none;
   font: 700 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--dark);
-  background: var(--gloss), var(--aqua);
+  background: var(--aqua);
 }
 .ogm-board .rs-kind {
   width: 36px;

@@ -147,7 +147,7 @@ function CopyReview({
           ? 'This copy is on this device and has not synced. Loading replaces unsaved progress.'
           : 'This older copy has no account. You can export it or add it to your account.'}
       </p>
-      <div className="ogm-save-history-list">
+      <div className="ogm-save-history-list ogm-save-recovery-list">
         <GlassSaveEntry
           thumbnail={copy.thumbnail}
           title={<RecoveryDate createdAt={copy.createdAt} />}

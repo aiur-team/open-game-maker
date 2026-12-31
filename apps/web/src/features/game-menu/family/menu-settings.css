@@ -54,7 +54,7 @@
 
 /* An orb that holds something open stays lit. */
 .mf .ogm-glass-orb.ogm-tone-glass[aria-expanded='true'] {
-  background: var(--ogm-glass-gloss), var(--m-fill-on);
+  background: var(--m-fill-on);
 }
 
 /* Accessibility and a game's own options: one card for each, 10 px apart. */

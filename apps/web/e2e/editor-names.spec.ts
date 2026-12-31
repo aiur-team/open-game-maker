@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, openArena, pointAt } from './support/editor-arena';
+import { arenaGame, card, cell, choose, creator, middle, openArena, pointAt } from './support/editor-arena';
 
 /* Issue 4462: a placed thing has a name and tags, and things can be a group, in a running SDK game. */
 
@@ -64,7 +64,7 @@ for (const [view, size] of [
     if (await button('Done').isVisible()) await button('Done').click();
 
     const rings = page.locator('.ev-canvas .selring');
-    await tool('select');
+    await choose(page, 'Select');
     await tool('select');
     if ((await rings.count()) === 0) await tap(1);
     await tap(0);

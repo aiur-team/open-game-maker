@@ -5,8 +5,8 @@ export type Point = { x: number; y: number };
 
 /** A finger rests on a card before it lifts it; the editor waits 450 ms. */
 const REST_MS = 700;
-/** A finger covers what it carries, so the card is for a spot this far above it. */
-const ABOVE_FINGER = 39;
+/** A finger covers what it carries, so the card is for a spot this far above it, and further above it on a map. */
+const ABOVE_FINGER = { game: 39, map: 83 };
 /** How far a placed thing is dragged: past any cell it may stand in. The first way that the game takes counts. */
 const WAYS = [
   [80, 0],
@@ -83,6 +83,7 @@ export async function dragCard(
     if (size.touch) await page.waitForTimeout(REST_MS);
     await hand.move({ x: from.x, y: from.y - 12 });
   };
+  const above = ABOVE_FINGER[(await page.locator('canvas[aria-label="Map"]').isVisible()) ? 'map' : 'game'];
   const away = ({ x, y }: Point) => !taken || Math.hypot(x - taken.x, y - taken.y) > 60;
   try {
     await lift();
@@ -90,7 +91,7 @@ export async function dragCard(
     const free = (await spots()).filter(away);
     for (const [index, { x, y }] of free.entries()) {
       if (index) await lift();
-      await hand.move({ x, y: size.touch ? y + ABOVE_FINGER : y });
+      await hand.move({ x, y: size.touch ? y + above : y });
       await page.waitForTimeout(500);
       const refused = await page.locator('.ev-canvas .gst[data-refused]').isVisible();
       if (refused) await hand.move(from);
