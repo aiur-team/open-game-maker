@@ -243,6 +243,7 @@ export function inVirtualClock(): void {
   beforeEach(() => {
     clock = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    vi.spyOn(Math, 'random').mockImplementation(random(1));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());

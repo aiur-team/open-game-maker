@@ -4,8 +4,8 @@ import { numbersIn } from './stick-follow.js';
 const PICK = { pushes: 16, ahead: 6 };
 /** Pushes that change the number in the second series, and how many of them it has to follow: by chance 1 in 5000 does. */
 const PROOF = { pushes: 20, followed: 18 };
-/** So often the two series are made, which leaves chance less than 1 in 1000. */
-const SERIES = 3;
+/** So often the two series are made, which leaves chance less than 1 in 2000. */
+const SERIES = 2;
 
 type Seen = { right: number; wrong: number; places: Set<number> };
 

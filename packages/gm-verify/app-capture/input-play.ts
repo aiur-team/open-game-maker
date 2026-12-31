@@ -434,7 +434,7 @@ export class InputPlay {
         this.#roundAt = Date.now();
         return lives;
       },
-      ...{ brief: () => this.#brief, inRound: () => this.#inRound() },
+      ...{ brief: () => this.#brief, inRound: () => this.#inRound(), away: (from) => this.#clock.away(from) },
     });
     if (steered) return steered;
     while (!over()) {

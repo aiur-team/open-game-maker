@@ -34,6 +34,8 @@ export type StickPlay = {
   /** Waits until play goes on, or starts the next round. */
   inRound(): Promise<void>;
   over(): boolean;
+  /** Time since `from` that the other proofs do not lose. */
+  away(from: number): void;
   /** Whether rounds end after seconds. */
   brief(): boolean;
 };
@@ -65,13 +67,17 @@ async function stickSteers(play: StickPlay, pair: readonly [Try, Try]): Promise<
   let lost = 0;
   let before = await now();
   while (!steers.over && lost < MOST_LOST && !slow() && !play.over()) {
+    const began = Date.now();
     await play.page.waitForTimeout(PAUSES_MS[pushes++ % PAUSES_MS.length]!);
     const control = pair[steers.way > 0 ? 0 : 1];
     await control.ready?.();
     const after = before !== undefined && (await control.press()) ? await now() : undefined;
+    play.away(began);
     if (after === undefined) {
       lost += 1;
       await play.inRound();
+      /* Rounds of seconds have no time for this. */
+      if (play.brief()) return undefined;
       before = await now();
       continue;
     }
