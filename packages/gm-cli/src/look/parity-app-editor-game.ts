@@ -17,6 +17,8 @@ export type BoardGame = {
   placed?: Readonly<Record<number, Picture & { at: readonly [x: number, y: number] }>>;
   /** The same thing while the game runs. */
   played?: Readonly<Record<number, Picture>>;
+  /** What the build names in `ready.editor`; without it, what its flags say. */
+  editor?: readonly string[];
   /** The settings now, those of the version players have, and which of them differ. */
   design?: { doc: object; released: object; overrides: readonly string[] };
   /** The catalogue's assets that the game uses. */
@@ -42,7 +44,13 @@ export const control = (id: string, label: string, widget: object, value: unknow
 });
 
 /** A game that says it is ready and shows the boards' picture of it: the editor over it is the design. */
-const frame = ({ manifest, pictures, placed = {}, played = {} }: BoardGame) => `<!doctype html><meta charset="utf-8">
+const frame = ({
+  manifest,
+  pictures,
+  placed = {},
+  played = {},
+  editor,
+}: BoardGame) => `<!doctype html><meta charset="utf-8">
 <title>Game</title>
 <style>html{overflow:hidden}img{position:fixed}</style>
 <script>
@@ -61,12 +69,29 @@ const frame = ({ manifest, pictures, placed = {}, played = {} }: BoardGame) => `
   const place = placed
     ? { x: placed.at[0] / screen.width, y: placed.at[1] / screen.height }
     : { offscreen: true };
+  /* On its floor, so behind the thing. The glow is this game's own, as on the boards. */
+  let rings = [];
+  const drawRings = (list) => {
+    for (const ring of rings) ring.remove();
+    rings = list.map(({ at = place, width, height, line, color }) => {
+      const ring = document.createElement('div');
+      ring.style = 'position:fixed;box-sizing:border-box;border-radius:50%;border:' + line + 'px solid ' + color +
+        ';box-shadow:0 0 18px color-mix(in srgb,' + color + ' 60%,transparent);width:' + width + 'px;height:' + height +
+        'px;left:' + (at.x * innerWidth - width / 2) + 'px;top:' + (at.y * innerHeight - height / 2) + 'px';
+      thing.before(ring);
+      return ring;
+    });
+  };
   const envelope = (t, payload, replyTo) => JSON.stringify({ v: 1, id: 'game-' + ++count, t, payload, replyTo });
   const send = (...message) => port.postMessage(envelope(...message));
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
     if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...place })) });
+    if (t === 'editor.rings') {
+      drawRings(payload.rings);
+      send('editor.ringsDrawn', { drawn: true }, id);
+    }
     if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);
     if (/^mode:(edit|play)$/.test(t)) {
       draw(t === 'mode:play');
@@ -83,8 +108,8 @@ const frame = ({ manifest, pictures, placed = {}, played = {} }: BoardGame) => `
     if (port || !ports[0] || typeof data !== 'string') return;
     port = ports[0];
     port.onmessage = (event) => typeof event.data === 'string' && answer(JSON.parse(event.data));
-    const manifest = ${JSON.stringify(manifest)};
-    send('ready', { protocol: 1, manifest, marks: [], screenTracking: true }, JSON.parse(data).id);
+    const [manifest, editor] = ${JSON.stringify([manifest, editor])};
+    send('ready', { protocol: 1, manifest, marks: [], screenTracking: true, editor: editor ?? undefined }, JSON.parse(data).id);
     send('load.frame', {});
   });
   const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));

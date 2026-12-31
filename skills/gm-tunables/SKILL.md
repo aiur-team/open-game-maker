@@ -28,7 +28,8 @@ ones. Give prefab instance-count controls a `prefab`, so they remain available w
 
 For fights, `GameInstance.editorArena` gets the whole layout with JSON-compatible `data`, which the game validates;
 `GameInstance.screenToWorld` and `GameInstance.worldToScreen` tie it to the picture (0..1 of the frame, `null` out of view).
-To have the game draw the thing the creator drags over it: [held thing](references/held-thing.md). Test the hooks,
+To have the game draw the thing the creator drags over it: [held thing](references/held-thing.md),
+and the ring under a selected one: [rings](references/rings.md). Test the hooks,
 reset and input handoff. Holding Back/Select and Start/Menu together for one second resets a playtest. Playtests run
 outside rooms: attaching one closes the arena first.
 
