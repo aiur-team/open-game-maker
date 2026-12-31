@@ -12,6 +12,7 @@ export type FrameControlSource = {
   drawsHeld?: GameFrame['drawsHeld'];
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
+  drawRings?: GameFrame['drawRings'];
   supports?: GameFrame['supports'];
   setTest?: GameFrame['setTest'];
   setTime?: GameFrame['setTime'];
@@ -32,6 +33,7 @@ export type FrameControls = {
   drawsHeld?(): boolean;
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
+  drawRings?: GameFrame['drawRings'];
   /** What this build's editor can do, by the names of the editor contract. */
   supports?: GameFrame['supports'];
   /** Every test value of the game. Starting a fight sends them too, with `play`. */
@@ -56,6 +58,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     drawsHeld: () => frame.drawsHeld?.() ?? false,
     holdThing: (thing) => frame.holdThing?.(thing),
     releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
+    drawRings: (rings) => frame.drawRings?.(rings),
     supports: frame.supports,
     setTest: frame.setTest,
     setTime: frame.setTime,

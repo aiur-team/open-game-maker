@@ -1,75 +1,50 @@
 /** Play in `gm qa inputs`: tries the controls of one case until they change the game, over as many rounds as it takes. */
-import type { Page } from 'playwright';
-import { pressCounts, PRESSES, type InputCase, type InputPlan } from '../src/qa/input-check';
-import { pressAnswer, SCREEN_SHARE, StateSearch, type PressAnswer, type StateSample } from '../src/qa/play-state';
+import { pressCounts } from '../src/qa/input-check';
+import {
+  JointProof,
+  PICTURE_BAR,
+  pressAnswer,
+  SCREEN_SHARE,
+  standsOut,
+  StateSearch,
+  type PressAnswer,
+  type StateSample,
+} from '../src/qa/play-state';
 import { pressOn } from '../src/qa/press-on';
 import { changedCells, type Grid } from '../src/qa/reach';
 import { GameState } from './game-state';
-import { controlSet, MOVES, setOnScreen, shownControls, type InputHand, type Try } from './input-hands';
-
-const IDLE_MS = 2_500;
-const STAY_MS = 1_000;
-/** The same where a round lasts only seconds: a press has to fit into it. */
-const BRIEF_IDLE_MS = 1_000;
-const BRIEF_STAY_MS = 500;
-const BRIEF_ROUND_MS = 15_000;
-/** About as long as a press and the wait after it take. */
-const HELD_MS = 900;
-const CONTROLS_MS = 30_000;
-/** How long the controls are tried: an opening scene may play first. */
-const PLAY_MS = 90_000;
-/** A slow or busy browser presses rarely: it gets this many presses all the same, within the longest time. */
-const FAIR_PRESSES = 16;
-const LONGEST_PLAY_MS = 4 * 60_000;
-/** Time out of play (a round that ends, the next that starts) does not count against the time for presses, up to this. */
-const MOST_AWAY_MS = LONGEST_PLAY_MS;
-/** In brief rounds, so many waits are measured before a press can count, as a burst may come only now and then. */
-const QUIET_LOOKS = 8;
-/** How long a round that just started may play its opening scene before a wait or a press counts, at most a third of the last round. */
-const SETTLE_MS = 6_000;
-/** A picture that changes fewer cells than a press has to has settled. */
-const SETTLED_CELLS = 8;
-/** A control is held for two answers of the game, so that no press falls between two pictures. */
-const SLOWEST_ANSWER_MS = 3_000;
-/** How long a screen a tap opened may take to close after the closing tap. */
-const CLOSE_MS = 3_000;
-/** How long play may be gone before the round counts as over: a scene may come between. */
-const ROUND_OVER_MS = 30_000;
-/** In so many new rounds in a row the app's text box came right after a control: that control ends the round. */
-const ENDING_ROUNDS = 3;
-/** Rounds of a few seconds are compared over short windows, so one control has to count this often in a row. */
-const BRIEF_HITS = 4;
-/** So often the picture has to say that a button opened a screen, as something else may happen just then. */
-const SCREENS = 2;
-/** So many rounds may end in the middle of one look at the picture. */
-const CUT_ROUNDS = 3;
-/** How long after a look in a brief round play has to go on: a round that ends fades out, and that is not the game's answer. */
-const ROUND_END_MS = 1_000;
-/** State samples before a press in a brief round, and the time between them: two are the fewest that show what changes by itself. */
-const BRIEF_SAMPLES = 3;
-const BRIEF_SAMPLE_MS = 250;
-
-/** The game did not do what a player needs; every other error is the host's. */
-export class GameFault extends Error {}
-
-/** What play needs of the player who started the game. */
-type Started = {
-  item: InputCase;
-  plan: InputPlan;
-  page: Page;
-  hand: InputHand;
-  titleSet: string;
-  watch(ms: number): Promise<Grid[]>;
-  inPlay(): Promise<boolean>;
-  /** Whether the button that starts the game is on the screen again. */
-  titleBack(): Promise<boolean>;
-  /** Starts the game once more, up to its first moment of play. */
-  again(): Promise<void>;
-  /** Keeps what the case is doing, for one that takes too long. */
-  doing(what: string): void;
-  /** Time out of play, in which nothing could be pressed: it does not count against the case. */
-  away(ms: number): void;
-};
+import { controlSet, MOVES, type Try } from './input-hands';
+import {
+  IDLE_MS,
+  STAY_MS,
+  BRIEF,
+  HELD_MS,
+  PLAY_MS,
+  FAIR_PRESSES,
+  LONGEST_PLAY_MS,
+  QUIET_LOOKS,
+  SETTLE_MS,
+  SETTLED_CELLS,
+  SLOWEST_ANSWER_MS,
+  CLOSE_MS,
+  ROUND_OVER_MS,
+  ENDING_ROUNDS,
+  SCREENS,
+  CUT_ROUNDS,
+  ROUND_END_MS,
+  SAMPLE_MS,
+  GameFault,
+  Tally,
+  type Started,
+  unproven,
+  turnedCard,
+  onPath,
+  controlsShown,
+  inTurn,
+  noAnswer,
+  PlayClock,
+} from './play-terms';
+import { stickMovesHero } from './stick-play';
 
 export class InputPlay {
   readonly #state: GameState;
@@ -81,7 +56,9 @@ export class InputPlay {
   /** How often only the picture showed that a button opened a screen, and the buttons whose second press went on in play. */
   readonly #screens = new Map<string, number>();
   readonly #plays = new Set<string>();
-  #pressed = 0;
+  /** How often a press that the state judged opened no screen. */
+  readonly #clear = new Map<string, number>();
+  readonly #tally = new Tally();
   #roundAt = Date.now();
   /** The last round that ended without a press being the cause, once one did. */
   #life?: number;
@@ -90,35 +67,30 @@ export class InputPlay {
   #looks = 0;
   /** How long a press took, so that a wait to compare with takes as long. */
   #pressMs = HELD_MS;
-  /** Time out of play so far. */
-  #awayMs = 0;
+  #heldMs = HELD_MS;
+  readonly #clock: PlayClock;
+  readonly #together = new JointProof();
+  /** Whether the state changed by itself: then it alone judges. */
+  #lives = false;
 
-  constructor(readonly player: Started) {
+  constructor(
+    readonly player: Started,
+    /** The longest the controls are tried. */
+    readonly longestMs = LONGEST_PLAY_MS,
+  ) {
     this.#state = new GameState(player.page, player.item.id);
+    this.#clock = new PlayClock((ms) => player.away(ms));
   }
 
-  async controlsShown(): Promise<string> {
-    const { item, page, hand, plan, titleSet } = this.player;
-    let shown: string[] = [];
-    for (const end = Date.now() + CONTROLS_MS; Date.now() < end; await page.waitForTimeout(500)) {
+  controlsShown(): Promise<string> {
+    return controlsShown(this.player, async () => {
       await this.#inRound();
-      this.player.doing('looking for the on-screen controls');
-      await hand.showControls();
-      shown = await shownControls(page);
-      const set = setOnScreen(plan, shown, titleSet);
-      if (set) return set;
-    }
-    if (item.way === 'mouse' && !(await this.player.inPlay()))
-      throw new Error('the click that shows the on-screen controls left play');
-    throw new GameFault(
-      shown.length
-        ? `on-screen controls are missing: only ${shown.join(', ')} of the gameplay set`
-        : 'no on-screen controls after the start',
-    );
+      return this.#clock.awayMs;
+    });
   }
 
   get #brief(): boolean {
-    return this.#life !== undefined && this.#life < BRIEF_ROUND_MS;
+    return this.#life !== undefined && this.#life < BRIEF.roundMs;
   }
 
   /** Goes on in play. It may come back by itself, as after a scene; otherwise the round is over and the next one starts. */
@@ -131,18 +103,12 @@ export class InputPlay {
     const patience = (await this.player.hand.textBox()) ? 0 : this.#life === undefined ? ROUND_OVER_MS : CLOSE_MS;
     for (const end = Date.now() + patience; Date.now() < end; await page.waitForTimeout(250)) {
       if (await this.player.titleBack()) break;
-      if (await this.player.inPlay()) return this.#away(from);
+      if (await this.player.inPlay()) return this.#clock.away(from);
     }
     /* The last round, not the shortest: one that ended as nobody pressed says little about the rounds of a player. */
     this.#life = lasted;
-    this.#away(from);
+    this.#clock.away(from);
     await this.#again();
-  }
-
-  #away(from: number): void {
-    const ms = Date.now() - from;
-    this.#awayMs += ms;
-    this.player.away(ms);
   }
 
   async #again(settles = true): Promise<void> {
@@ -151,12 +117,12 @@ export class InputPlay {
     /* The scene that opens a round is no waiting in play: measured as such, it would outweigh every press after. */
     const settle = settles ? Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3) : 0;
     /* Only looks that fit: in a round of a few seconds on a slow host, two whole looks would leave no time to press. */
-    const look = this.#brief ? BRIEF_STAY_MS : STAY_MS;
+    const look = this.#brief ? BRIEF.stayMs : STAY_MS;
     for (const end = Date.now() + settle; Date.now() + 2 * look <= end && (await this.player.inPlay());) {
       const first = await this.player.watch(look);
       if (changedCells(first, await this.player.watch(look)) < SETTLED_CELLS) break;
     }
-    this.#away(from);
+    this.#clock.away(from);
     this.#roundAt = Date.now();
   }
 
@@ -222,24 +188,6 @@ export class InputPlay {
     return this.player.inPlay();
   }
 
-  /** Whether a button of the way into play changed much of a picture that stood still, as when it turns one of the game's cards. */
-  #turnedCard({ name }: Try, idle: Grid[], after: Grid[]): boolean {
-    const cells = idle[0]!.length;
-    const stood = changedCells(idle.slice(0, 1), idle.slice(-1)) < SETTLED_CELLS;
-    return stood && this.#onPath(name) && changedCells(idle, after) >= SCREEN_SHARE * cells;
-  }
-
-  /** Whether a control is one that the declared way from the title into play presses: the game's own cards take it. */
-  #onPath(name: string): boolean {
-    const { tap = [], then = [], keys = [], pad = [] } = this.player.plan;
-    const actions = [...tap, ...then].flatMap((step) => (step.startsWith('host:') ? [step.slice(5)] : []));
-    return (
-      actions.some((action) => name === action || name.startsWith(`${action} (`)) ||
-      keys.some((key) => name.endsWith(`(${key})`)) ||
-      pad.includes(name)
-    );
-  }
-
   /** Whether this button may still turn out to open a screen. Walking never does, and may well end at a wall. */
   #unsure({ name, place }: Try): boolean {
     return !place && !MOVES.test(name) && !this.#plays.has(name);
@@ -279,7 +227,7 @@ export class InputPlay {
       const times = (this.#screens.get(name) ?? 0) + 1;
       this.#screens.set(name, times);
       /* A button of the way into play may just have turned one of the game's own cards: it stays, and proves nothing. */
-      if (times >= SCREENS && !this.#onPath(name)) this.#left.add(name);
+      if (times >= SCREENS && !onPath(this.player.plan, name)) this.#left.add(name);
     }
     return what;
   }
@@ -289,12 +237,12 @@ export class InputPlay {
     for (let round = 0; round < CUT_ROUNDS; round += 1) {
       await this.#again(false);
       await control.ready?.();
-      const idle = await this.player.watch(BRIEF_STAY_MS);
+      const idle = await this.player.watch(BRIEF.stayMs);
       if (!(await control.press())) continue;
       await this.player.page.waitForTimeout(300);
       const first = await this.player.watch(0);
       if (!(await this.player.inPlay()) || !pressCounts(changedCells(idle, first), this.#quiet)) continue;
-      if (this.#turnedCard(control, idle, first)) continue;
+      if (turnedCard(this.player.plan, control.name, idle, first)) continue;
       const share = changedCells(idle, first) / idle[0]!.length;
       if (!this.#unsure(control) || share < SCREEN_SHARE) return true;
       const what = await this.#pressAgain(control, idle, first, 0);
@@ -311,44 +259,60 @@ export class InputPlay {
   async #roundEnded(name: string): Promise<true> {
     const ends = (this.#ended.get(name) ?? 0) + 1;
     this.#ended.set(name, ends);
-    if (ends >= ENDING_ROUNDS)
+    const lasted = Date.now() - this.#roundAt;
+    await this.player.hand.uncover();
+    if (ends < ENDING_ROUNDS) return true;
+    /* Where every round is over after seconds, the same button is the last one every time. */
+    if (!(await this.#endsByItself(lasted)))
       throw new GameFault(
         `"${name}" ends the round: the app's text box came right after it in ${ends} rounds in a row`,
       );
-    await this.player.hand.uncover();
+    this.#ended.clear();
     return true;
   }
 
-  /** What the game's state did before a press and with it. */
-  async #pressSeen(control: Try): Promise<PressAnswer | undefined> {
-    const { name, ready, press } = control;
+  /** What the game's state did before a press and with it, or in a look of the same length without one. */
+  async #pressSeen(control?: Try): Promise<PressAnswer | undefined> {
     const { page } = this.player;
-    if (this.#left.has(name) || !(await this.#searches())) return undefined;
+    if ((control && this.#left.has(control.name)) || !(await this.#searches())) return undefined;
     await this.#inRound();
     if (!(await this.#searches())) return undefined;
-    this.player.doing(`trying "${name}" in play`);
-    await ready?.();
+    this.player.doing(control ? `trying "${control.name}" in play` : 'watching play without a press');
+    await control?.ready?.();
     /* Brief rounds leave time for fewer samples, and they never look for a screen the press opened (see #openedScreen). */
-    const unsure = !this.#brief && this.#unsure(control);
+    const unsure = !this.#brief && control && this.#unsure(control) && (this.#clear.get(control.name) ?? 0) < SCREENS;
     const idle: StateSample[] = [];
     const pictures: Grid[] = [];
-    for (let sample = 0; sample < (this.#brief ? BRIEF_SAMPLES : 4); sample += 1) {
-      const now = await this.#state.ask();
-      if (!now) return undefined;
-      idle.push(now);
-      if (unsure) pictures.push(...(await this.player.watch(500)));
-      else await page.waitForTimeout(this.#brief ? BRIEF_SAMPLE_MS : 500);
-    }
-    if (!(await press(Math.min(this.#state.lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
+    /* Without a state there is nothing to press for. */
+    if (!(await this.#state.ask())) return undefined;
+    let pressed = 0;
+    /* With the finger already above the button: a slow machine takes seconds to find it, and a piece lands meanwhile. */
+    const watchFirst = async () => {
+      const [samples, gapMs] = this.#brief ? [BRIEF.samples, BRIEF.sampleMs] : [4, SAMPLE_MS];
+      const see = async (ms: number) => void pictures.push(...(await this.player.watch(ms)));
+      idle.push(...(await this.#state.look(samples, gapMs, unsure ? see : undefined)));
+      pressed = Date.now();
+    };
+    if (!control) await watchFirst();
+    else if (!(await control.press(Math.min(this.#state.lag * 2, SLOWEST_ANSWER_MS), watchFirst))) return undefined;
+    /* The game gave no state. */
+    if (!idle.length) return undefined;
+    if (control) this.#heldMs = Date.now() - pressed;
+    else await page.waitForTimeout(this.#heldMs);
     await page.waitForTimeout(Math.max(300, Math.min(this.#state.lag, SLOWEST_ANSWER_MS)));
     const after = await this.#state.ask();
     /* A round that ended meanwhile changed the state, not the press. */
     if (!after || !(await this.player.inPlay())) return undefined;
     const answer = pressAnswer(idle, after);
+    if (answer.quiet.length) this.#lives = true;
+    if (control && this.#state.lag < SAMPLE_MS / 2) this.#tally.judge(answer.answered.length > 0);
     if (answer.answered.length && !(await this.#playsOn())) return undefined;
-    if (unsure && (await this.#openedScreen(control, pictures, await this.player.watch(STAY_MS)))) return undefined;
+    if (unsure) {
+      if (await this.#openedScreen(control, pictures, await this.player.watch(STAY_MS))) return undefined;
+      this.#clear.set(control.name, (this.#clear.get(control.name) ?? 0) + 1);
+    }
     /* A button of the way into play that set a game going that stood still, as on one of its cards, proves nothing. */
-    if (this.#onPath(name) && !answer.quiet.length) return { quiet: [], answered: [] };
+    if (control && onPath(this.player.plan, control.name) && !answer.quiet.length) return { quiet: [], answered: [] };
     return answer;
   }
 
@@ -361,19 +325,22 @@ export class InputPlay {
     await this.#inRound();
     this.player.doing(control ? `trying "${control.name}" in play` : 'watching play without a press');
     await control?.ready?.();
-    const idle = await this.player.watch(this.#brief ? BRIEF_IDLE_MS : IDLE_MS);
+    const idle = await this.player.watch(this.#brief ? BRIEF.idleMs : IDLE_MS);
     const pressed = Date.now();
     if (control && !(await control.press())) return undefined;
     if (control) this.#pressMs = Date.now() - pressed + 300;
     await page.waitForTimeout(control ? 300 : this.#pressMs);
-    const after = await this.player.watch(this.#brief ? BRIEF_STAY_MS : STAY_MS);
+    const after = await this.player.watch(this.#brief ? BRIEF.stayMs : STAY_MS);
     if (!(await this.player.inPlay())) return undefined;
     const changed = changedCells(idle, after);
-    if (control && this.#turnedCard(control, idle, after)) return undefined;
+    if (control && turnedCard(this.player.plan, control.name, idle, after)) return undefined;
     /* A wait that would raise the bar has to be one in play: the fade of a round that ends is not the game's own motion. A
        press needs no such look, as one that counts is pressed again, and in a new round too (see #answersAgain). */
     if (!control && changed > this.#quiet && pressCounts(changed, 0) && !(await this.#playsOn())) return undefined;
     if (control && (await this.#openedScreen(control, idle, after))) return undefined;
+    if (!control) {
+      this.#together.waited(changed);
+    } else this.#together.pressed(control.name, changed);
     return changed;
   }
 
@@ -400,14 +367,25 @@ export class InputPlay {
     return pressCounts(changed, this.#quiet);
   }
 
+  /** Whether presses of these controls, in turn, change more of the picture than waiting does, look after look. */
+  #standsOut(...controls: Try[]): Promise<boolean | undefined> {
+    let turn = 0;
+    const look = async (press: boolean) => {
+      const changed = await this.#trial(press ? controls[turn++ % controls.length] : undefined);
+      if (press && changed !== undefined) this.#tally.pressed += 1;
+      return changed;
+    };
+    return standsOut(look, PICTURE_BAR, () => this.#clock.playedMs >= this.longestMs);
+  }
+
   /** In rounds of a few seconds: the same control again and again, since two short looks agree by chance. */
   async #answersAgain(control: Try): Promise<boolean> {
     let hits = 1;
-    for (let test = 1; hits < BRIEF_HITS && test === hits; test += 1) {
+    for (let test = 1; hits < BRIEF.hits && test === hits; test += 1) {
       const changed = await this.#wholeTrial(control);
       if (changed !== undefined && (await this.#counts(changed))) hits += 1;
     }
-    return hits >= BRIEF_HITS;
+    return hits >= BRIEF.hits;
   }
 
   /** The controls of this way of playing. None can be pressed out of play, where a menu or a result answers instead. */
@@ -418,35 +396,68 @@ export class InputPlay {
       ready: async () => {
         if (await this.player.inPlay()) await ready?.();
       },
-      press: async (atLeast?: number) => {
-        if (this.#left.has(name) || !(await this.player.inPlay()) || !(await press(atLeast))) return false;
+      press: async (atLeast, before) => {
+        if (this.#left.has(name) || !(await this.player.inPlay()) || !(await press(atLeast, before))) return false;
         return !(await this.#leftPlay(name));
       },
     }));
+  }
+
+  /** The controls of play that no press has proven, once these were. */
+  notProven(proven: readonly string[] = []): string {
+    return unproven(this.player.hand.tries(), proven);
   }
 
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
   async play(): Promise<string> {
     const { item, page } = this.player;
     const tries = this.#tries();
-    const counted: string[] = [];
     const search = new StateSearch<Try>();
-    const started = Date.now();
+    this.#clock.start();
+    /** Controls that seemed to answer. */
+    const counted: Try[] = [];
+    /* Some control seemed to answer: it gets the longest time to stand out. */
+    let suspected = false;
+    /* The time ran out while one was ahead of looks without a press. */
+    let ahead = false;
     const over = () =>
-      Date.now() - started - Math.min(this.#awayMs, MOST_AWAY_MS) >=
-      (this.#pressed < FAIR_PRESSES ? LONGEST_PLAY_MS : PLAY_MS);
+      this.#clock.playedMs >=
+      (this.#tally.pressed < FAIR_PRESSES || suspected || this.#lives ? this.longestMs : PLAY_MS);
+    const steered = await stickMovesHero({
+      ...{ page, over, state: this.#state, hand: this.player.hand, inPlay: () => this.player.inPlay() },
+      /* Without a fresh start of the game, which takes most of the time of a brief round. */
+      nextLife: async (alive) => {
+        const from = Date.now();
+        if (!(await this.player.inPlay())) this.#life = from - this.#roundAt;
+        const lives = await this.player.goOn(alive);
+        this.#clock.away(from);
+        this.#roundAt = Date.now();
+        return lives;
+      },
+      brief: () => this.#brief,
+    });
+    if (steered) return steered;
     while (!over()) {
-      const before = this.#pressed;
+      const [before, judged] = [this.#tally.pressed, this.#tally.judged];
       const moved = (await this.#searches())
-        ? await search.sweep(tries, (control) => this.#pressSeen(control))
+        ? await search.sweep(
+            tries,
+            (control) => this.#pressSeen(control),
+            () => this.#clock.playedMs >= this.longestMs,
+          )
         : undefined;
       if (moved) return moved.map(({ name }) => name).join(' and ');
+      /* A state that lives says more than a picture, where a press and a falling piece look alike. A still one says nothing. */
+      if (this.#lives) {
+        if (this.#tally.judged === judged) await page.waitForTimeout(1_000);
+        continue;
+      }
       /* A prompt asks for its button again, and may take no other: that one goes on before the rest. */
-      const queue = [...tries];
+      const queue = search.close ? [] : [...tries];
       for (let control = queue.shift(); control; control = queue.shift()) {
         const changed = await this.#trial(control);
         if (changed !== undefined) {
-          this.#pressed += 1;
+          this.#tally.pressed += 1;
           /* WebKit takes seconds for one picture here, too few to tell a press from a falling piece. Chromium does that
              for the same controls; here the tap that started the game and one answer to a control have to do. */
           if (item.browser === 'webkit' && pressCounts(changed, 0)) {
@@ -454,27 +465,36 @@ export class InputPlay {
             continue;
           }
           if (await this.#counts(changed)) {
+            suspected = true;
             if (this.#brief && (await this.#answersAgain(control)) && (await this.#inFreshRound(control)))
               return control.name;
-            if (!this.#brief) counted.push(control.name);
+            if (!this.#brief) {
+              const answers = await inTurn(control, counted, (...pressed) => this.#standsOut(...pressed));
+              if (typeof answers === 'string') return answers;
+              ahead = answers === undefined;
+            }
             if (!this.#brief && this.#plays.has(control.name)) queue.unshift(control);
+          } else if (!this.#brief && changed > 0 && !pressCounts(changed, 0)) {
+            /* Too little for one press to count, but it may for all of them together: a wait beside it tells. */
+            await this.#wholeTrial();
           }
-          if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
+          const together = this.#brief ? undefined : this.#together.answers();
+          if (together) return together;
         }
         if (over()) break;
       }
-      if (this.#pressed === before) await page.waitForTimeout(1_000);
+      if (this.#tally.pressed === before && !search.close) await page.waitForTimeout(1_000);
     }
-    /* A slow host presses too rarely to say that nothing works, and rounds can end too soon. Neither is the game's fault,
-       and neither is a proof: once more. */
-    if (this.#pressed < FAIR_PRESSES && (this.#pressed || this.#life !== undefined || this.#left.size))
-      throw new Error(`the host managed only ${this.#pressed} presses`);
-    if (this.#life === undefined && !(await this.player.inPlay())) throw new Error('the round was over first');
-    const screens = [...this.#screens.keys()].map((name) => `; "${name}" only opened a screen`).join('');
-    throw new GameFault(
-      this.#pressed
-        ? `${this.#pressed} presses changed nothing that would not change by itself${screens}`
-        : 'no control could be pressed',
-    );
+    const lost = this.#life === undefined && !(await this.player.inPlay());
+    throw noAnswer({
+      presses: this.#tally.presses,
+      tried: this.#tally.tried || this.#state.answered || this.#life !== undefined || !!this.#left.size,
+      ahead: ahead || !!search.ahead,
+      lost,
+      brief: this.#brief,
+      stirs: !this.#lives && this.#together.stirs(),
+      screens: [...this.#screens.keys()],
+      notProven: this.notProven(),
+    });
   }
 }

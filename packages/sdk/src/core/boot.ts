@@ -22,7 +22,7 @@ import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
 import { loadEditorScene } from './scene-load.js';
-import { createEditorPointing } from './editor-pointing.js';
+import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -688,10 +688,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const restored = arena.apply(active, envelope, roomAttached);
+          if (phase === 'play' && !arena.inputHeld) clearRings(active);
           liveEdit.syncArenaHold(active);
-          if (restored) {
-            for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
-          }
+          for (const pending of restored ? deferredRoomMessages.splice(0) : []) dispatchRuntime(pending);
           return;
         }
         case 'editor.select':
@@ -725,6 +724,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'editor.project':
         case 'editor.hold':
+        case 'editor.rings':
         case 'editor.track':
           return pointing(active, envelope);
         case 'input.frame': {

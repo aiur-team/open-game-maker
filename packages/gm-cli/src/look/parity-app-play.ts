@@ -46,7 +46,7 @@ const TOUCH = {
   },
 };
 
-const cellar = (frame: string, own: Record<string, unknown> = {}): Omit<AppFixture, 'arrive'> => ({
+export const cellar = (frame: string, own: Record<string, unknown> = {}): Omit<AppFixture, 'arrive'> => ({
   head: 'button[aria-label="Menu"]',
   frame,
   post: {
@@ -71,18 +71,18 @@ const player = {
   [at]: { ...GAMES[2], ownerId: 'u2', canEdit: false, canManageAccess: false, canManageRelease: false },
 };
 
-async function pause(page: Page) {
+export async function pause(page: Page) {
   await page.locator('button[aria-label="Menu"]').click(timeout);
   await page.getByRole('dialog', { name: 'Paused' }).waitFor(timeout);
 }
 /** A sheet slides in; its picture is the one after that. */
-const settle = (page: Page) =>
+export const settle = (page: Page) =>
   page
     .locator('.ogm-glass-sheet')
     .filter({ visible: true })
     .first()
     .evaluate((sheet) => Promise.all(sheet.getAnimations().map((animation) => animation.finished)).then(() => {}));
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click(timeout);
+export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click(timeout);
 
 /** The game while it runs, the menu over it and the menu's pages. */
 export const PLAY_FIXTURES: Record<string, AppFixture> = {

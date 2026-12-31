@@ -18,6 +18,7 @@ import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { keptCommands } from './kept.js';
 import { localCommandJobs } from './local.js';
 import { reviewableCommands, missingMediaReviewCommands } from './reviewable.js';
+import { voiceConfigured, waitsForVoice } from './voice-wait.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -256,18 +257,12 @@ export async function findGameCommand(
   return (await resolveGameCommands(deps, game)).find((command) => command.decision_id === decisionId);
 }
 
-export const DEFAULT_VOICE_QUESTIONS_AT = 5;
+// One: a question waiting for a voice talk is always counted somewhere visible (#4919).
+export const DEFAULT_VOICE_QUESTIONS_AT = 1;
 
-// Product questions are asked in a voice session only when voice is configured; without it they are listed one by one
-// like any decision, so they always have a way to be answered.
-function voiceConfigured(deps: AppDeps): boolean {
-  return Boolean(deps.config.voiceTokenSecret && deps.config.voiceWsUrl);
-}
-
-// The decisions shown one by one: a product question (#612) waits in its game's queue for a voice session instead.
+// The decisions shown one by one: everything but the product questions that wait for a voice talk.
 export function shownOneByOne<T extends GameCommand>(deps: AppDeps, commands: T[]): T[] {
-  if (!voiceConfigured(deps)) return commands;
-  return commands.filter((command) => command.text_only !== true);
+  return commands.filter((command) => !waitsForVoice(deps, command));
 }
 export async function listProductQuestions(deps: AppDeps, game: GameRow, origin?: string): Promise<GameCommand[]> {
   return (await listGameCommands(deps, game, undefined, origin))
@@ -343,7 +338,7 @@ export async function listCreatorCommands(
   const questionSessions = !voiceConfigured(deps)
     ? []
     : games.flatMap((game, index) => {
-        const questions = perGame[index]!.commands.filter((command) => command.text_only === true);
+        const questions = perGame[index]!.commands.filter((command) => waitsForVoice(deps, command));
         const count = questions.length;
         const opened_at = questions.map((command) => command.opened_at).sort()[0];
         return count >= threshold

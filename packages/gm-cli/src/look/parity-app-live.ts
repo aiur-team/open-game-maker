@@ -5,8 +5,8 @@ import {
   failedFonts,
   freezeAnimations,
   unsupportedFonts,
-  unsupportedGoogleFonts,
 } from './parity-design.js';
+import { unsupportedGoogleFonts } from './parity-fonts.js';
 import { checkAppImage } from './parity-app-images.js';
 import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';

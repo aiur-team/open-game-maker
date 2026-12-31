@@ -1,16 +1,18 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { UNSAFE_LocationContext, useNavigate, useParams } from 'react-router';
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
 import { useSession } from '../../lib/api/session';
 import { GamesBackdrop } from '../games/GamesBackdrop';
 import { GamesScreen } from '../games/GamesScreen';
 import { clearEditTransition, readEditTransition } from '../games/edit-transition';
-import { GameScreen } from './GameScreen';
 import { versionsRoutes } from './versions/route';
-import { AllowlistScreen } from './allowlist/AllowlistScreen';
-import { AssetScopeSheet } from './asset-scope/AssetScopeSheet';
 import { GameAccountLoading } from './GameLoading';
-import { GameResources } from './GameResources';
+import { GameScreen } from './lazy-game-screen';
+
+const AllowlistScreen = lazyScreen(() => import('./allowlist/AllowlistScreen'), 'AllowlistScreen');
+const AssetScopeSheet = lazyScreen(() => import('./asset-scope/AssetScopeSheet'), 'AssetScopeSheet');
+const GameResources = lazyScreen(() => import('./GameResources'), 'GameResources');
 
 function GameEntry() {
   const { gameId } = useParams();
@@ -102,6 +104,7 @@ export const route: ScreenRoute = {
   path: '/g/:gameId',
   element: <GameEntry />,
   loading: <GameAccountLoading />,
+  load: GameScreen.load,
   chrome: 'app',
   auth: 'required',
   children: [

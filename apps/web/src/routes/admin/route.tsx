@@ -1,16 +1,19 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { EnergyAdmin } from '../../features/energy/EnergyAdmin';
-import { ResourcesScreen } from '../../features/energy/ResourcesScreen';
-import { AdminImport } from './AdminImport';
-import { AdminLayout } from './AdminLayout';
-import { AdminMail } from './AdminMail';
-import { Budgets } from './Budgets';
-import { Intake } from './Intake';
-import { Invites } from './Invites';
-import { Users } from './Users';
-import { BuildDetail } from './builds/BuildDetail';
-import { BuildsList } from './builds/BuildsList';
-import { UiLibrary } from './ui/UiLibrary';
+
+const screens = () => import('./screens');
+const EnergyAdmin = lazyScreen(screens, 'EnergyAdmin');
+const ResourcesScreen = lazyScreen(screens, 'ResourcesScreen');
+const AdminImport = lazyScreen(screens, 'AdminImport');
+const AdminLayout = lazyScreen(screens, 'AdminLayout');
+const AdminMail = lazyScreen(screens, 'AdminMail');
+const Budgets = lazyScreen(screens, 'Budgets');
+const Intake = lazyScreen(screens, 'Intake');
+const Invites = lazyScreen(screens, 'Invites');
+const Users = lazyScreen(screens, 'Users');
+const BuildDetail = lazyScreen(screens, 'BuildDetail');
+const BuildsList = lazyScreen(screens, 'BuildsList');
+const UiLibrary = lazyScreen(() => import('./ui/UiLibrary'), 'UiLibrary');
 
 export const route: ScreenRoute = {
   path: '/admin',

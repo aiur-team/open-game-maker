@@ -6,6 +6,7 @@ export const EDITOR_FOCUS_ZONES = {
   things: 'editor-things',
   inspector: 'editor-inspector',
   arena: 'editor-arena',
+  change: 'editor-change',
 } as const;
 
 export type EditorFocusZone = (typeof EDITOR_FOCUS_ZONES)[keyof typeof EDITOR_FOCUS_ZONES];

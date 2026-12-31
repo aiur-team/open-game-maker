@@ -44,6 +44,13 @@ A PR that adds or changes a reusable app UI component (a shared control, card, s
 `screens.md`, and writes `Executor: canvas <component>` in the workpad: workers have no canvas tool, so the Executor
 carries it to the canvas and the export. Building from an exported design is [gm-design-implement](../gm-design-implement/SKILL.md).
 
+## Glass or flat
+
+Read [glass-or-flat.md](references/glass-or-flat.md) before you choose the look of a part. Glass is for what you press
+and what floats: buttons, calls to action, cards that open something, sheets and menus. Flat is for what you read or
+type into: information, lists, rows, labels, input boxes, chat bubbles. Glass never sits on glass, and a flat area
+inside glass stays flat.
+
 ## Creator rules for app UI
 
 - One accent per context; chat is blue (preference `context-accent-colour`). It supersedes older artboards that show

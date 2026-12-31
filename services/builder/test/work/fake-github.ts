@@ -49,7 +49,8 @@ function issueRoutes(store: Store, route: string, parameters: Params) {
     case 'GET /repos/{owner}/{repo}/issues': {
       const label = String(parameters.labels);
       const found = [...store.issues.values()].filter((issue) => issue.labels.includes(label)).reverse();
-      return ok(page === 1 ? found.map(view) : []);
+      const size = Number(parameters.per_page ?? 30);
+      return ok(found.slice((page - 1) * size, page * size).map(view));
     }
     case 'POST /repos/{owner}/{repo}/issues': {
       const failed = store.failCreates.shift();

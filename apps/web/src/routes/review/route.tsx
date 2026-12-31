@@ -1,5 +1,7 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { LegacyReviewScreen } from './ReviewScreen';
+
+const LegacyReviewScreen = lazyScreen(() => import('./ReviewScreen'), 'LegacyReviewScreen');
 
 // The review deck's first deep link (A3), `/game/<id>/review/<command>`. Links already sent keep working: the screen
 // moves them to the short `/<slug>/review/<n>` form (#591).

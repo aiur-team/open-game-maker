@@ -55,8 +55,8 @@ export class HostGrantError extends Error {
 const grantsRoot = (home: string) => join(home, '.config/ogm/blob-grants');
 const grantFolder = (repository: string) => createHash('sha256').update(repository).digest('hex');
 
-/** Read one host-owned file, never grants from the game repository itself. Null when it does not exist. */
-function readDocument(path: string): GrantDocument | null {
+/** Read one JSON file that only the host's own account can change. Null when it does not exist. */
+function readHostFile(path: string): unknown {
   if (!lstatSync(path, { throwIfNoEntry: false })) return null;
   const dir = dirname(path);
   for (const item of [dirname(dir), dir]) {
@@ -80,17 +80,52 @@ function readDocument(path: string): GrantDocument | null {
       stat.size > 1_000_000
     )
       throw new Error('standalone grant file must be host-owned with mode 0600');
-    let raw: unknown;
     try {
-      raw = JSON.parse(readFileSync(fd, 'utf8'));
+      return JSON.parse(readFileSync(fd, 'utf8'));
     } catch {
       throw new Error('invalid standalone grant file');
     }
-    const parsed = documentSchema.safeParse(raw);
-    if (!parsed.success) throw new Error('invalid standalone grant file');
-    return parsed.data;
   } finally {
     closeSync(fd);
+  }
+}
+
+/** Never grants from the game repository itself. */
+function readDocument(path: string): GrantDocument | null {
+  const raw = readHostFile(path);
+  if (raw === null) return null;
+  const parsed = documentSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('invalid standalone grant file');
+  return parsed.data;
+}
+
+const reviewedSchema = z.strictObject({
+  version: z.literal(1),
+  gameId: z.string(),
+  files: z
+    .strictObject({ path: z.string().min(1), sha256: sha256Schema, basis: z.string().trim().min(1) })
+    .array()
+    .max(10_000),
+});
+export type ReviewedFile = Pick<z.infer<typeof reviewedSchema>['files'][number], 'path' | 'sha256'>;
+
+/**
+ * The old files of one game that somebody who runs this host has looked at: what the check of a game's history reports
+ * in exactly these bytes may go along with a copy (#4912). It is not a grant: it lets nothing into a release.
+ */
+export function reviewedHistory(home: string, gameId: string): ReviewedFile[] {
+  if (!/^[a-zA-Z0-9_-]+$/u.test(gameId)) return [];
+  try {
+    const raw = readHostFile(join(home, '.config/ogm/reviewed-history', `${gameId}.json`));
+    if (raw === null) return [];
+    const parsed = reviewedSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.gameId !== gameId) throw new Error('invalid list of reviewed files');
+    return parsed.data.files;
+  } catch (error) {
+    // A failed file operation names the host's own path in its message (#3732).
+    throw new HostGrantError(
+      error instanceof Error && !('code' in error) ? error.message : 'the list of reviewed files is unavailable',
+    );
   }
 }
 

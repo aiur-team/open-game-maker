@@ -1,18 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type FocusEvent,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
 import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
 
-import { FocusZone } from '../../../lib/input';
+import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
@@ -91,12 +82,6 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
     openSettings,
     openProperties,
   };
-}
-
-/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
-function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
-  if (target.matches('[data-focus-zone]'))
-    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
 }
 
 /**
@@ -192,7 +177,8 @@ export function EditorShell({
           (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
-  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
+  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
+     the tools it has their room as well (V2LokiArena). */
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
@@ -210,7 +196,7 @@ export function EditorShell({
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
           data-shows={shows}
-          data-framed={framed || undefined}
+          data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
           data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}

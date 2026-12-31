@@ -3,7 +3,7 @@ import { buildSwitchFrom } from '@ogm/design-log';
 import { and, asc, eq, getTableColumns, gt, isNotNull, isNull, ne, or } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
-import { mergedVersions } from '../branches/merged-versions.js';
+import { mergedVersions, takenOffer } from '../branches/merged-versions.js';
 import { noteAttention } from '../builds/attention.js';
 import { FsBaseDocSource, type BaseDocSource } from '../design/base-doc.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -47,6 +47,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
       ...(version.gitSha ? { head: version.gitSha } : {}),
       ...unreleased,
       ...mergedVersions(sqlite, version.id, version.gitRev, rev),
+      ...takenOffer(sqlite, version.id, version.gitRev, rev),
     });
     if (result.ok) {
       update(version.id, { gitSha: result.sha, gitRev: rev, changedOutsideAt: null, gitToldAt: null });
@@ -71,7 +72,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
       update(version.id, { gitToldAt: time() });
   }
 
-  return async function commitVersions(): Promise<void> {
+  return async function commitVersions(only?: string): Promise<void> {
     const waiting = db
       .select({ version: getTableColumns(branches), letIn: games.unreleasedInGit })
       .from(branches)
@@ -80,6 +81,7 @@ export function versionCommitter(deps: Deps, options: CommitOptions & { source?:
         and(
           ...[isNotNull(games.githubRepo), isNotNull(games.githubPath)],
           ...[ne(branches.name, 'main'), isNotNull(branches.forkParentBranchId), isNotNull(branches.latestBuildId)],
+          only === undefined ? undefined : eq(branches.id, only),
           gt(branches.headRev, branches.gitRev),
           /* In a repository that everyone can read a version stays in the studio: a release holds what is in Main. */
           or(eq(games.repoVisibility, 'private'), games.unreleasedInGit),

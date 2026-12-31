@@ -1,10 +1,11 @@
-import { useRef, type PointerEvent, type ReactNode, type RefCallback } from 'react';
+import type { ReactNode, RefCallback } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { ThingHead } from '../properties/ThingHead';
 import { useEditorShell, type EditorCrumb } from './context';
 import { Crumbs } from './Crumbs';
 import { EditorIcon } from './icons';
+import { usePanelHeight } from './panel-height';
 
 type PanelNavProps = {
   collapsed: boolean;
@@ -33,36 +34,15 @@ export function PanelNav(props: PanelNavProps) {
   return props.collapsed ? <Strip {...props} /> : <RightPanel {...props} />;
 }
 
-/** As far as the chat sheet's own swipe. */
-const SWIPE = 48;
-
-/** Swiping the drawer's handle, header or chips down folds it, and up opens it. Its content scrolls instead. */
-export function useSwipe(onSwipe: (down: boolean) => void) {
-  const from = useRef<{ x: number; y: number }>(undefined);
-  return {
-    onPointerDown: ({ target, clientX, clientY }: PointerEvent) => {
-      from.current = (target as Element).closest('.scr') ? undefined : { x: clientX, y: clientY };
-    },
-    onPointerUp: ({ clientX, clientY }: PointerEvent) => {
-      const start = from.current;
-      from.current = undefined;
-      if (!start) return;
-      const down = clientY - start.y;
-      if (Math.abs(down) >= SWIPE && Math.abs(down) > Math.abs(clientX - start.x)) onSwipe(down > 0);
-    },
-    onPointerCancel: () => {
-      from.current = undefined;
-    },
-  };
-}
-
 function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavProps) {
-  const swipe = useSwipe((down) => {
-    if (down !== collapsed) onCollapse(down);
+  const height = usePanelHeight({
+    folded: collapsed,
+    onFold: () => onCollapse(true),
+    onOpen: () => onCollapse(false),
   });
   if (collapsed)
     return (
-      <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
+      <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
         <Chips {...panel} onOpen={() => onCollapse(false)}>
           <GlassBoardButton
             className="gb round"
@@ -76,7 +56,7 @@ function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavPro
       </section>
     );
   return (
-    <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
+    <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...height}>
       <div className="grab" aria-hidden="true" />
       <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
