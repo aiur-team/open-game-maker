@@ -174,9 +174,11 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   onHostInputConsumed(listener: HostInputListener, options?: { includeInjected?: boolean }): () => void {
     this.hostInputListeners.add(listener);
+    if (this.inputMerger) this.inputMerger.queuePresses = false;
     if (options?.includeInjected) this.injectedInputListeners.add(listener);
     return () => {
       this.hostInputListeners.delete(listener);
+      if (this.inputMerger) this.inputMerger.queuePresses = this.hostInputListeners.size === 0;
       this.injectedInputListeners.delete(listener);
     };
   }
@@ -201,6 +203,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       },
     });
     this.inputMerger = merger;
+    merger.queuePresses = this.hostInputListeners.size === 0;
     merger.setPointerLockHeld(this.clock.isEditHeld);
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
