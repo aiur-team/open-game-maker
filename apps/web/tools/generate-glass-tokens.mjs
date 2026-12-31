@@ -117,15 +117,19 @@ const output = await format(
 );
 /* The edge drawn cheaper in Safari's engine (pixel-rows.mjs), the only one that knows this value. Everything else keeps
    the edge's blur. The doubled selectors win over glass-tokens.css in whatever order a page loads the two. */
-const pixelEdge = [
+const pixelEdges = [
   [":root:root,\n[data-ogm-theme='dark'][data-ogm-theme]", tokens.component.rim],
   ...['light', 'prism'].map((theme) => [
     `[data-ogm-theme='${theme}'][data-ogm-theme]`,
     { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
   ]),
-].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${pixelRows(rim)};\n}`);
+];
+const pixelEdge = (density) =>
+  `@media (resolution: ${density}dppx) {\n${pixelEdges
+    .map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${pixelRows(rim, density)};\n}`)
+    .join('\n')}\n}`;
 const edgeOutput = await format(
-  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (background: -webkit-named-image(i)) {\n@media (resolution: 2dppx) {\n${pixelEdge.join('\n')}\n}\n}\n`,
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (background: -webkit-named-image(i)) {\n${pixelEdge(2)}\n${pixelEdge(3)}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(edgeDestination))), parser: 'css' },
 );
 const pointerOutput = await format(

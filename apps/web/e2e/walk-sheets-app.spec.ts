@@ -78,6 +78,14 @@ async function openVersionsStep(page: Page, row: RegExp, action: RegExp) {
   return window_;
 }
 
+/** Such a step once its own button of that name is on: it waits for the server's preview. */
+async function openVersionsAnswer(page: Page, row: RegExp, action: RegExp) {
+  const window_ = await openVersionsStep(page, row, action);
+  await expect(window_.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  await expect(window_.getByRole('button', { name: action })).toBeEnabled();
+  return window_;
+}
+
 for (const { title, todo, run } of sheetTests([
   {
     name: "Player's menu",
@@ -155,8 +163,8 @@ for (const { title, todo, run } of sheetTests([
   },
   { name: 'Versions, a maker', open: (page) => openVersionsWindow(page, 'maker') },
   { name: 'Versions, a player', open: (page) => openVersionsWindow(page, 'player') },
-  { name: 'Versions, Publish', open: (page) => openVersionsStep(page, /^Main/, /^Publish/) },
-  { name: 'Versions, Roll back', open: (page) => openVersionsStep(page, /^v1\.0\.0/, /^Roll back/) },
+  { name: 'Versions, Publish', open: (page) => openVersionsAnswer(page, /^Main/, /^Publish/) },
+  { name: 'Versions, Roll back', open: (page) => openVersionsAnswer(page, /^v1\.0\.0/, /^Roll back/) },
   {
     name: 'Versions, New version',
     open: async (page) => {

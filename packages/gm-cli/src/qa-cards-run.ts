@@ -59,9 +59,17 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
   served = body;
   let release = () => {};
   held = new Promise((done) => (release = done));
+  // Listen from when the new page takes over: the old one can still ask as it goes away, which would start the clock too
+  // early (#3652), and the new one asks before any of its scripts is there, maybe before `reload` returns (#4977).
+  const requested = new Promise<number>((done) => {
+    const listen = (frame: ReturnType<Page['mainFrame']>) => {
+      if (frame !== page.mainFrame()) return;
+      page.off('framenavigated', listen);
+      sent = () => done(Date.now());
+    };
+    page.on('framenavigated', listen);
+  });
   await page.reload({ waitUntil: 'commit', timeout: loadMs });
-  // Listen only from here: the old page can still ask as it goes away, which would start the clock too early (#3652).
-  const requested = new Promise<number>((done) => (sent = () => done(Date.now())));
   const { first, inconclusive } = await cachedLook(page, expected, requested, loadMs, shown);
   // From here each new image takes as long as a phone on 4G, so a card that blanks while art changes shows it.
   await page.route('**/*', async (route) =>
