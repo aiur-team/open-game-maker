@@ -69,7 +69,7 @@ export const apiEnvSpec = {
   // How long a New Game design Command may stay open before its recommended option answers it (default 5 minutes).
   OGM_DESIGN_DEFAULT_MS: { kind: 'int', default: '300000' },
   // How many queued product questions offer the creator a quick voice chat (#612).
-  OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
+  OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '1' },
   ...publishingEnvSpec,
   OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
   // Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused.

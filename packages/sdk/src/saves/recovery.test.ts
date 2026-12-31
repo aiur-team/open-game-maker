@@ -45,6 +45,25 @@ it('stores a scoped recovery copy without making it a startup save or a pending 
   await expect(anotherAccount.discardConflict('copy')).rejects.toThrow('local copy not found');
 });
 
+it('reads a listed copy for its own account only, and leaves the save state as it is', async () => {
+  const { client, outbox, name } = await openClient();
+  await outbox.keepLocalCopy({
+    ...scope,
+    slotId: 'auto',
+    key: 'conflict',
+    createdAt: 12,
+    label: '',
+    headers: { 'x-save-user': scope.userId, 'x-save-branch': scope.branchId, 'x-save-schema': '1', 'if-match': '1' },
+    body: await gzipJson(intended),
+  });
+  const before = client.state('auto');
+  expect(await client.readRecoveryCopy('auto', 'conflict')).toEqual(intended);
+  expect(client.state('auto')).toBe(before);
+  await expect(client.readRecoveryCopy('1', 'conflict')).rejects.toThrow('local copy not found');
+  const { client: anotherAccount } = await openClient(name, 'another-player');
+  await expect(anotherAccount.readRecoveryCopy('auto', 'conflict')).rejects.toThrow('local copy not found');
+});
+
 it('honors the cloud choice on reopen and retains the superseded local conflict', async () => {
   const { client, outbox, name } = await openClient();
   await outbox.keepLocalCopy({

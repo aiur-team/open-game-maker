@@ -63,7 +63,11 @@ const live = (gameId: string, kind: Kind) =>
   and(eq(editorSaved.gameId, gameId), eq(editorSaved.kind, kind), isNull(editorSaved.deletedAt));
 
 /** Call inside the transaction that adds or brings back an entry, so two saves can't both take the last place. */
-function requireRoom(db: Pick<ApiBindings['Variables']['deps']['db'], 'select'>, gameId: string, kind: Kind): void {
+export function requireRoom(
+  db: Pick<ApiBindings['Variables']['deps']['db'], 'select'>,
+  gameId: string,
+  kind: Kind,
+): void {
   const [used] = db.select({ entries: count() }).from(editorSaved).where(live(gameId, kind)).all();
   if (used!.entries >= MAX_PER_KIND) throw new HttpError(409, 'saved_limit_reached');
 }

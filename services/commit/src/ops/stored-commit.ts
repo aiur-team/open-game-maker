@@ -33,6 +33,22 @@ export async function findCommit(
   }
 }
 
+/** The commit that `ref`, as `heads/main`, points to; undefined when the repository has no such ref. */
+export async function refAt(
+  request: GitHubRequest,
+  { owner, name }: GameRepository,
+  ref: string,
+): Promise<string | undefined> {
+  try {
+    const at = { owner, repo: name, ref };
+    const { data } = await request<{ object: { sha: string } }>('GET /repos/{owner}/{repo}/git/ref/{ref}', at);
+    return data.object.sha;
+  } catch (error) {
+    if (error instanceof GitHubRequestError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
 /**
  * Only names a commit. Every read still goes to the repository the game is registered at, so an entry can never open
  * another one.

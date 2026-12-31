@@ -32,7 +32,7 @@ Read the `Viewport` from `HostApi.viewport.current()` on the `host` that `mount`
 `HostApi.viewport.onChange`; it carries size, `dpr`, orientation, and `safe` insets. Keep every HUD element inside the
 safe insets. Lay out against the manifest's `presentation.minLogical` reference size and scale uniformly from it;
 anchor elements to corners and edges, never to absolute pixels of one device; set each element's origin to its anchor
-so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation.
+so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation. A game that does all this says so: [`safe-area`](references/menus-and-motion.md#under-the-editors-message-bar).
 
 Budget the HUD to at most 25% of the screen and keep the centre clear for play. Play view has no host bar (core #688):
 the host draws a glass Menu orb (50 px, 12 px inside the top safe inset) that opens pause, and Back top left on every

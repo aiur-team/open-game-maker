@@ -104,7 +104,6 @@ export async function installBuildRoutes(page: Page, options: { brokenPicker?: b
   await page.route('**/api/v1/notifications/stream', (route) =>
     route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': connected\n\n' }),
   );
-  await page.route('**/api/v1/jobs/*/commands/budget', (route) => json(route, { used: 1, max: 3 }));
   await page.route('**/api/v1/jobs/*/chat*', async (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON() as { text: string };

@@ -218,7 +218,8 @@ function ConflictSides({
         selected={chosen === resolution}
         aria-disabled={merge.choicesLocked || undefined}
         icon={
-          snapshot ? (
+          /* The design's picture says nothing of a scene, preset or fight. */
+          snapshot && !conflict.saved ? (
             <FramePreview gameId={gameId} entityId={conflict.entityId} snapshot={snapshot} />
           ) : (
             <span className="merge-frame" />

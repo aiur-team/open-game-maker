@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
@@ -99,6 +102,28 @@ it('forks an import whose terms allow it into the private repository the commit 
       ...{ repoUrl: 'https://github.com/its-everdred/spooky-fork', repoVisibility: 'private', copyTerms: terms },
     }),
   ]);
+});
+
+it('tells whoever runs the studio where the original holds what a copy may not get, and not what', async () => {
+  const context = await world();
+  const directory = mkdtempSync(join(tmpdir(), 'attention-'));
+  vi.stubEnv('OGM_ASSET_CDN_ATTENTION', join(directory, 'attention.md'));
+  const pastLeft = {
+    why: 'found' as const,
+    found: [{ path: 'old/.env', commit: 'a'.repeat(40), sha256: 'b'.repeat(64), what: 'key' as const }],
+  };
+  context.commit.mockResolvedValueOnce({ ok: true, sha: 'd'.repeat(40), pastLeft });
+  try {
+    const response = await fork(context.app);
+    expect(response.status).toBe(201);
+    expect(JSON.stringify(await response.json())).not.toContain('.env');
+    expect(readFileSync(join(directory, 'attention.md'), 'utf8')).toMatch(
+      new RegExp(`copy \\S+ of ${ids.game} starts from one commit: .*; a key in old/\\.env @aaaaaaaaa\\n$`, 'u'),
+    );
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(directory, { recursive: true });
+  }
 });
 
 it('forks a game of this instance without recorded terms, and says nothing of them to the commit service', async () => {

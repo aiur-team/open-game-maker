@@ -22,6 +22,14 @@ export class BoardPicture {
   constructor(readonly path: string) {}
 }
 
+/** An answer whose headers the app reads too. */
+export class Answer {
+  constructor(
+    readonly json: unknown,
+    readonly headers: Record<string, string>,
+  ) {}
+}
+
 /** NgLogo's sample state: the creator's message, then two word marks. */
 const LOGO_MESSAGE = 'Chunky storybook letters, warm orange and gold';
 /**

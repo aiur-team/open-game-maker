@@ -13,6 +13,7 @@ import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointe
 import { observedInput, textEntryOptions, wireInput } from './frame-input.js';
 import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
 import { frameCloser } from './frame-close.js';
+import { readGameState, type GameStateSample } from './frame-state.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -126,6 +127,8 @@ export interface GameFrame extends LiveEditFrame {
   captureReport(): Promise<string | undefined>;
   captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
+  /** The game's state now, without the recording: that grows with play, and so does the time it takes to answer. */
+  captureState(): Promise<GameStateSample | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
@@ -322,7 +325,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   };
   let disposed = false;
   let closeTextEntry: ((value: string | null) => void) | undefined;
-  let textEntryUsed = false;
+  let [textEntryUsed, textGiven] = [false, false];
   let keyframeTimer: ReturnType<typeof setInterval> | undefined;
   const dispose = () => {
     if (disposed) return;
@@ -419,21 +422,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       replayInputWaiters.add(waiter);
     });
   };
+  const inputsApplied = async (): Promise<boolean> => {
+    while (pendingReplayInputs) if (!(await waitForReplayInputs())) return false;
+    return true;
+  };
   const recordKeyframe = async () => {
-    if (!recorder || textEntryUsed) return;
-    try {
-      const value = await bridge.request('test.renderGameToText', {});
-      if (textEntryUsed) return;
-      if (typeof value !== 'object' || value === null || !('tick' in value) || !('state' in value)) return;
-      const snapshot = value as {
-        tick: unknown;
-        state: unknown;
-        rngState?: { seed: number; state: number };
-      };
-      if (typeof snapshot.tick === 'number') recorder.keyframe(snapshot.tick, snapshot.state, snapshot.rngState);
-    } catch {
-      // Older games without test hooks remain playable; the resulting replay has no usable state keyframe.
-    }
+    const now = recorder && (await readGameState(bridge, () => textEntryUsed));
+    if (now) recorder?.keyframe(now.tick, now.state, now.rngState);
   };
   if (isPreview && !authenticated) {
     let loaded = false;
@@ -505,6 +500,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       viewport.hold(false);
       if (!disposed) updateOverlayEnabled();
       options.onTextEntryChange?.(false);
+      textGiven ||= value !== null;
       reply(value);
     };
     options.onTextEntryChange?.(true);
@@ -601,14 +597,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     captureSave: bridge.captureSave.bind(bridge),
     captureReplay: async () => {
       if (!recorder) return undefined;
-      while (pendingReplayInputs) {
-        if (!(await waitForReplayInputs())) {
-          recorder.markNonReplayable();
-          break;
-        }
-      }
+      if (!(await inputsApplied())) recorder.markNonReplayable();
       await recordKeyframe();
       return recorder.capture();
+    },
+    captureState: async () => {
+      await inputsApplied();
+      return readGameState(bridge, () => textGiven);
     },
     replayInput: sendInputFrame,
     project: bridge.project.bind(bridge),

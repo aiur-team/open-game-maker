@@ -1,167 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameFault, InputPlay } from '../app-capture/input-play.js';
-
-/** A seeded random number in [0, 1). */
-function random(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const CELLS = 600;
-
-type Game = {
-  /** Cells one burst of the game's own motion changes, at most. */
-  burst: number;
-  /** Mean time between bursts; the gaps are uneven. */
-  gapMs: number;
-  roundMs: number;
-  /** How long the next round takes to start. */
-  restartMs: number;
-  /** Cells the live control changes for good with each press, each time to another picture; 0 for dead controls. */
-  answer: number;
-  /** How long the rounds after the first last: the way back into play may press the controls, as it fights. */
-  laterRoundMs?: number;
-  /** How long one picture takes to capture: a slow host takes long. */
-  frameMs?: number;
-  /** The app's text box ends each round, as for a name; with `stick`, a press of the stick ends it at once. */
-  textBox?: 'round' | 'stick';
-  /** So many of the game's own cards open a round under the controls of play, where the way into play missed them (1 round
-      in 5); only "b", a button of that way, turns one, and that changes much of the picture. */
-  cards?: number;
-  /** Cells the end of a round changes in its last 800 ms, as a fade. */
-  endFade?: number;
-  /** The game reports its state: the live control moves `x`, and `hp` falls by itself. */
-  state?: boolean;
-};
-
-let clock = 0;
-
-/** A game in a virtual clock: its picture moves by itself in bursts, its rounds end, its controls answer or not. */
-function fakePlayer(seed: number, game: Game) {
-  const rand = random(seed);
-  const grid = Array.from({ length: CELLS }, () => Math.floor(rand() * 256));
-  let nextBurst = 0;
-  let roundEnd = clock + game.roundMs;
-  let [cards, faded] = [game.cards ?? 0, false];
-  const state = { x: 0, hp: 100 };
-  const scramble = (cells: number) => {
-    for (let i = 0; i < cells; i += 1) grid[Math.floor(rand() * CELLS)] = Math.floor(rand() * 256);
-  };
-  /* Mostly short gaps, now and then a long one: the motion comes in uneven bursts. */
-  const gap = () => (rand() < 0.7 ? rand() * game.gapMs : game.gapMs + rand() * game.gapMs * 3);
-  const advance = (to: number) => {
-    while (nextBurst <= to) {
-      /* A card stands still; play moves, and its state lives. */
-      if (!cards) scramble(Math.floor(rand() * game.burst));
-      if (!cards && rand() < 0.5) state.hp -= 1;
-      nextBurst += gap();
-    }
-    clock = to;
-    if (game.endFade && !faded && clock >= roundEnd - 800) {
-      faded = true;
-      scramble(game.endFade);
-    }
-  };
-  const wait = async (ms: number) => advance(clock + ms);
-  const inPlay = async () => clock < roundEnd;
-  const press = async (atLeast?: number) => {
-    await wait(Math.max(atLeast ?? 0, 200));
-    if (game.answer && clock < roundEnd && !cards) {
-      for (let i = 0; i < game.answer; i += 1) grid[i] = (grid[i]! + 90) % 256;
-      state.x += 1;
-    }
-    return true;
-  };
-  /* The button of the way into play: it turns the game's own cards, and does nothing in play. */
-  const turn = async (atLeast?: number) => {
-    await wait(Math.max(atLeast ?? 0, 200));
-    if (cards && clock < roundEnd) {
-      cards -= 1;
-      scramble(300);
-    }
-    return true;
-  };
-  let box = false;
-  const endsRound = async (atLeast?: number) => {
-    await wait(Math.max(atLeast ?? 0, 200));
-    roundEnd = Math.min(roundEnd, clock);
-    return true;
-  };
-  const tries = () =>
-    ['move.left', 'move.right', 'a', 'b'].map((name) => ({
-      name,
-      press:
-        name === 'a'
-          ? press
-          : name === 'b'
-            ? turn
-            : game.textBox === 'stick' && name.startsWith('move.')
-              ? endsRound
-              : async (atLeast?: number) => (await wait(Math.max(atLeast ?? 0, 200)), true),
-    }));
-  const textBox = async () => Boolean(game.textBox) && clock >= roundEnd && !box;
-  return {
-    item: { id: 'touch-phone-chromium', way: 'touch', browser: 'chromium', width: 390, height: 844 },
-    plan: { then: ['host:b'], keys: [], pad: [] },
-    page: {
-      waitForTimeout: wait,
-      evaluate: async (ask: unknown) => {
-        if (String(ask).includes('ControlSets')) return ['gameplay'];
-        await wait(30);
-        return game.state && String(ask).includes('captureReplay')
-          ? { tick: Math.floor(clock / 16), state: { ...state } }
-          : undefined;
-      },
-    },
-    hand: { tries, closers: () => [], textBox, uncover: async () => (box = await textBox()) },
-    titleSet: 'gameplay',
-    async watch(ms: number) {
-      const grids: number[][] = [];
-      const until = clock + ms;
-      do {
-        if (grids.length) await wait(150);
-        await wait(game.frameMs ?? 40);
-        grids.push([...grid]);
-      } while (clock < until);
-      return grids;
-    },
-    inPlay,
-    titleBack: async () => !(await inPlay()),
-    async again() {
-      await wait(game.restartMs);
-      box = false;
-      roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
-      [cards, faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
-    },
-    doing: () => undefined,
-    away: () => undefined,
-  };
-}
-
-async function verdict(seed: number, game: Game): Promise<string> {
-  clock = 0;
-  const play = new InputPlay(fakePlayer(seed, game) as unknown as ConstructorParameters<typeof InputPlay>[0]);
-  return play.play().then(
-    (moved) => `pass: ${moved}`,
-    (error: Error) => `${error instanceof GameFault ? 'fail' : 'inconclusive'}: ${error.message}`,
-  );
-}
-
-/** Runs the play of each test in the virtual clock, quietly. */
-function inVirtualClock(): void {
-  beforeEach(() => {
-    clock = 0;
-    vi.spyOn(Date, 'now').mockImplementation(() => clock);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  });
-  afterEach(() => vi.restoreAllMocks());
-}
+import { describe, expect, it } from 'vitest';
+import { InputPlay } from '../app-capture/input-play.js';
+import { GameFault, LONGEST_PLAY_MS } from '../app-capture/play-terms.js';
+import { clock, fakePlayer, inVirtualClock, repeated, verdict, type Game } from './input-play-fixture.js';
 
 describe('play in gm qa inputs', () => {
   inVirtualClock();
@@ -179,7 +19,7 @@ describe('play in gm qa inputs', () => {
     const results: string[] = [];
     for (let seed = 1; seed <= 20; seed += 1)
       results.push(
-        await verdict(seed, {
+        await repeated(seed, {
           burst: 100,
           gapMs: 1_500,
           roundMs: 5_000,
@@ -207,6 +47,26 @@ describe('play in gm qa inputs', () => {
     expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
   });
 
+  it('does not count the time a round takes to start again against the time for presses', async () => {
+    const results: string[] = [];
+    for (let seed = 1; seed <= 10; seed += 1)
+      results.push(
+        await repeated(seed, {
+          burst: 100,
+          gapMs: 1_500,
+          roundMs: 5_000,
+          laterRoundMs: 25_000,
+          restartMs: 40_000,
+          answer: 150,
+        }),
+      );
+    expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
+});
+
+describe("rounds that end in the app's text box", () => {
+  inVirtualClock();
+
   it("passes a live control where each round ends by itself in the app's text box", async () => {
     const results: string[] = [];
     for (let seed = 1; seed <= 10; seed += 1)
@@ -221,6 +81,15 @@ describe('play in gm qa inputs', () => {
         }),
       );
     expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+  });
+
+  /* Real case: the hero falls four seconds into each round, and the button pressed last was blamed for it. */
+  it("blames no button where every round is over after 4 s in the app's text box", async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      for (const answer of [0, 150]) {
+        const game = { burst: 20, gapMs: 1_500, roundMs: 4_000, restartMs: 5_000, answer, textBox: 'round' as const };
+        expect(await verdict(seed, { ...game, state: true })).not.toMatch(/^fail/u);
+      }
   });
 
   it("fails a stick whose every press ends the round in the app's text box", async () => {
@@ -239,20 +108,132 @@ describe('play in gm qa inputs', () => {
     expect(results.filter((result) => !/^fail: "move\.(left|right)" ends the round/.test(result))).toEqual([]);
   });
 
-  it('does not count the time a round takes to start again against the time for presses', async () => {
+  /* Up to 89 of 100 good games were failed here: the picture alone can't tell them from dead ones. */
+  it.each([
+    ['rounds are short', { burst: 200, roundMs: 12_000 }],
+    ['the picture moves all the time', { burst: 250, gapMs: 300, roundMs: 3_600_000 }],
+  ])('neither fails a good game nor passes a dead one by its picture where %s', async (_when, game) => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      for (const answer of [0, 150]) {
+        const result = await verdict(seed, { gapMs: 1_500, restartMs: 8_000, ...game, answer });
+        expect(result).toMatch(answer ? /^(?:pass|inconclusive)/u : /^inconclusive/u);
+      }
+  });
+});
+
+describe('the on-screen controls of rounds that are over after 5 s', () => {
+  inVirtualClock();
+  /** The game shows other controls once a round is over; `slowMs` is what each look takes. */
+  const look = (slowMs: number, inPlay: string[]) => {
+    const player = fakePlayer(1, { burst: 0, gapMs: 1_000, roundMs: 5_000, restartMs: 12_000, answer: 0 });
+    const page = {
+      ...player.page,
+      locator: () => ({
+        evaluateAll: async () => {
+          await player.page.waitForTimeout(slowMs);
+          return (await player.inPlay()) ? inPlay : ['move', 'a', 'b'];
+        },
+      }),
+    };
+    const sets = { gameplay: { stick: 'move', buttons: [{ action: 'a' }, { action: 'b' }, { action: 'l' }] } };
+    const hand = { ...player.hand, showControls: async () => undefined };
+    const play = new InputPlay(
+      { ...player, page, hand, plan: { ...player.plan, sets } } as unknown as ConstructorParameters<
+        typeof InputPlay
+      >[0],
+      LONGEST_PLAY_MS,
+    );
+    return play.controlsShown().catch((error: Error) => error);
+  };
+
+  it('are read in play', async () => {
+    expect(await look(500, ['move', 'a', 'b', 'l'])).toBe('gameplay');
+  });
+
+  it('fail the game where one is missing in play', async () => {
+    expect(await look(500, ['move', 'a', 'b'])).toBeInstanceOf(GameFault);
+  });
+
+  /* Real case: WebKit was so slow that each look came after the round, and a good game was blamed for its menu's buttons. */
+  it('never fail the game for the buttons that show once a round is over', async () => {
+    const result = await look(6_000, ['move', 'a', 'b', 'l']);
+    expect(result).toBeInstanceOf(Error);
+    expect(result).not.toBeInstanceOf(GameFault);
+  });
+});
+
+describe('a turn-based game that stands still until a press', () => {
+  inVirtualClock();
+  const board = { burst: 0, gapMs: 1_000, roundMs: 3_600_000, restartMs: 12_000 };
+
+  /* Real case: the figure goes three squares, stands at a wall, and the same button does nothing any more. */
+  it('passes controls that each answer only a few times in a row', async () => {
+    for (const squares of [1, 2, 3])
+      for (let seed = 1; seed <= 10; seed += 1)
+        expect(await verdict(seed, { ...board, answer: 100, squares }), `${squares} squares`).toMatch(/^pass/u);
+  });
+
+  /* Real case: in 1 of 21 waits a single cell of the picture changed, and a good game failed. */
+  it('passes them also where the picture stirs a little now and then', async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      expect(
+        await verdict(seed, { ...board, burst: 3, gapMs: 20_000, answer: 100, squares: 2 }),
+        `seed ${seed}`,
+      ).toMatch(/^pass/u);
+  });
+
+  /* Real case: the first steps changed a hundred cells, all later ones 4 to 7, and every wait none. A good game failed. */
+  it('passes them also where most answers are too small for one of them to count', async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      expect(await verdict(seed, { ...board, answer: 100, later: 6, squares: 2 }), `seed ${seed}`).toMatch(/^pass/u);
+  });
+
+  it('never passes dead controls where the picture stirs now and then by itself', async () => {
+    const passes: string[] = [];
+    for (const burst of [6, 120])
+      for (const gapMs of [3_000, 10_000, 30_000])
+        for (let seed = 1; seed <= 100; seed += 1) {
+          const result = await verdict(seed, { ...board, burst, gapMs, answer: 0 });
+          if (result.startsWith('pass')) passes.push(`${burst} cells, ${gapMs} ms, seed ${seed}: ${result}`);
+        }
+    expect(passes).toEqual([]);
+  }, 30_000);
+});
+
+describe('a game of falling pieces, too small in the picture to tell', () => {
+  inVirtualClock();
+  const pieces = { burst: 0, gapMs: 300, roundMs: 3_600_000, restartMs: 12_000, state: true, pieces: true };
+  const played = async (game: Partial<Game>) => {
     const results: string[] = [];
-    for (let seed = 1; seed <= 10; seed += 1)
-      results.push(
-        await verdict(seed, {
-          burst: 100,
-          gapMs: 1_500,
-          roundMs: 5_000,
-          laterRoundMs: 25_000,
-          restartMs: 40_000,
-          answer: 150,
-        }),
-      );
-    expect(results.filter((result) => !result.startsWith('pass'))).toEqual([]);
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const result = await verdict(seed, { ...pieces, answer: 5, ...game });
+      results.push(clock > 270_000 ? `not done after ${clock} ms` : result);
+    }
+    return results;
+  };
+  const count = (results: string[], start: string) => results.filter((result) => result.startsWith(start)).length;
+
+  /* Real case: each question for the state had the app put its whole recording together, so every look before a press
+     grew longer, until a piece landed in nearly all of them. Four checks of one good build ended without a result. */
+  it('passes a live control although the recording of the round grows with every second', async () => {
+    expect(count(await played({ recordingMs: 4 }), 'pass')).toBeGreaterThanOrEqual(36);
+  });
+
+  it('passes a live control where the state itself takes a quarter of a second', async () => {
+    expect(count(await played({ stateMs: 250 }), 'pass')).toBeGreaterThanOrEqual(36);
+  });
+
+  /* Real case: under load the press of a button took up to 2.9 s instead of 0.5, and a piece landed in half of the looks. */
+  it('passes a live control where the hand takes 2 s to find each button', async () => {
+    expect(count(await played({ stateMs: 100, findMs: 2_000 }), 'pass')).toBeGreaterThanOrEqual(38);
+  });
+
+  it('never blames the game where the host is too slow to tell', async () => {
+    expect(count(await played({ stateMs: 1_000 }), 'fail')).toBe(0);
+  });
+
+  it('fails dead controls before the time of a check is over', async () => {
+    expect(count(await played({ answer: 0 }), 'fail')).toBe(40);
   });
 });
 
@@ -293,5 +274,24 @@ describe('brief rounds that open with cards and end in a fade (#4791)', () => {
     for (let seed = 1; seed <= 10; seed += 1) results.push(await verdict(seed, { ...brief, answer: 150, cards: 2 }));
     expect(results.filter((result) => result.startsWith('fail'))).toEqual([]);
     expect(results.filter((result) => result.startsWith('pass')).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('a hero who dies within seconds, in a game that reports where he stands', () => {
+  inVirtualClock();
+  /* Nothing but the stick answers, and his health falls by itself: too little for the other proofs. */
+  const fight: Game = { burst: 40, gapMs: 600, roundMs: 4_000, restartMs: 12_000, answer: 0, state: true };
+
+  it('passes the stick that he follows from life to life', async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      expect(await verdict(seed, { ...fight, hero: 'follows' })).toMatch(/^pass: move\.right and move\.left/);
+  });
+  it.each(['dead', 'drifts'] as const)('fails a stick that he does not follow (%s)', async (hero) => {
+    for (let seed = 1; seed <= 50; seed += 1)
+      expect(await verdict(seed, { ...fight, hero })).toMatch(/^fail: the hero did not follow/);
+  });
+  it('blames no stick in long rounds, where he may stand at a wall', async () => {
+    for (let seed = 1; seed <= 5; seed += 1)
+      expect(await verdict(seed, { ...fight, roundMs: 1_000_000, hero: 'dead' })).not.toContain('did not follow');
   });
 });

@@ -192,6 +192,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/narration/blobs/:hex': 'GET',
   '/api/v1/games/:gameId/narration/render': 'POST',
   '/api/v1/games/:gameId/offerable': 'GET',
+  '/api/v1/games/:gameId/offerable/:branchId': 'GET',
   '/api/v1/games/:gameId/offers': 'POST',
   '/api/v1/games/:gameId/offers/:offerId/decline': 'POST',
   '/api/v1/games/:gameId/offers/:offerId/take': 'POST',

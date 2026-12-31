@@ -90,9 +90,14 @@ export function ExecutorThread({
   // Read before passive effect cleanup clears draftRef so an unsent draft survives collapsing the dialog.
   useLayoutEffect(() => {
     if (!open) return;
-    return () => {
+    const keep = () => {
       const box = composerRef.current;
       if (box) setThreadDraft(creatorId, box.value);
+    };
+    window.addEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      keep();
     };
   }, [creatorId, open]);
 

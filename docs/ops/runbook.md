@@ -226,6 +226,8 @@ Set it to a positive integer in `api.env` and restart the API to change it. Admi
 Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_OFFERS_AS_COMMITS=true` lets a copy offer its scenes, presets, fights, assets and code with its design (#4912). Off until
+the full run is accepted: leave it unset. Any other value is off too, and a copy then offers design changes only, as before.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default

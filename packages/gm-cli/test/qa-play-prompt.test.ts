@@ -80,6 +80,9 @@ const strike = (world: World) => void (world.blows += 1);
 const DEAD = 'one stick did not change the frame';
 
 /* Each case plays whole games shot by shot: seconds on a busy machine. */
+const open = (world: World) => void (world.menu ??= 0);
+const shut = (world: World) => void (world.menu = undefined);
+
 describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, () => {
   it.each<[string, PromptGame['buttons']]>([
     ['"A: FIGHT", then A strikes', { a: next(1, strike) }],
@@ -107,8 +110,6 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
   const deaf = (world: World) => {
     if (world.menu !== undefined) world.menu = (world.menu + 1) % 5;
   };
-  const open = (world: World) => void (world.menu ??= 0);
-  const shut = (world: World) => void (world.menu = undefined);
   it.each<[string, PromptGame]>([
     ['no button does anything', { buttons: { a: nothing }, stick: nothing }],
     ['A strikes', { buttons: { a: strike }, stick: nothing }],
@@ -134,5 +135,59 @@ describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, ()
     expect(pressed).not.toHaveBeenCalled();
     await playCheck(game);
     expect(pressed).toHaveBeenCalled();
+  });
+});
+
+describe('qa play-check where a hero soon dies (#4988)', { timeout: 60_000 }, () => {
+  /* The hero dies 5 s after the fight began, unless he walks: a long look at the idle game finds him dead (#4988). */
+  const place = (world: World) => ({ hero: world.prompt === undefined ? { x: world.hero } : null });
+  const deadly = (stick: PromptGame['stick']): PromptGame => {
+    let idle = 0;
+    return {
+      start: { prompt: 0, hero: 60 },
+      buttons: { a: next(1, strike) },
+      state: place,
+      time: (world) => void (idle = world.prompt === undefined ? idle + 1 : 0),
+      stick: (world, way) => {
+        if (world.prompt !== undefined || idle > 50) return;
+        const before = world.hero;
+        stick(world, way);
+        if (world.hero !== before) idle = 0;
+      },
+    };
+  };
+  it('judges the stick at once where a hero who stands still dies', async () => {
+    const report = await playCheck(deadly((world, way) => void (world.hero += way > 0 ? 7 : -5)));
+    expect(report.failures).toEqual([]);
+    expect(report.viewports[0]!.path).toContain('stick right and left');
+  });
+  it.each<[string, PromptGame]>([
+    ['the stick is dead', deadly(nothing)],
+    ['the stick only ever goes right', deadly((world) => void (world.hero = Math.min(130, world.hero + 1)))],
+    [
+      'the stick moves the highlight of a menu',
+      {
+        buttons: { a: (world) => (world.menu === undefined ? open : shut)(world) },
+        state: ({ menu }) => ({ menu }),
+        stick: (world, way) => void (world.menu = world.menu === undefined ? undefined : way > 0 ? 1 : 0),
+      },
+    ],
+    [
+      'a monster walks by itself',
+      {
+        start: { prompt: 0 },
+        buttons: { a: next(1, strike) },
+        state: place,
+        time: (world) => {
+          world.turn = ((world.turn ?? 0) + 1) % 34;
+          if (world.prompt === undefined) world.hero += world.turn < 17 ? 6 : -6;
+        },
+        stick: nothing,
+      },
+    ],
+  ])('does not take for a live stick: %s', async (_name, game) => {
+    const report = await playCheck(game);
+    expect(report.verdict).not.toBe('pass');
+    expect(report.viewports[0]!.path).not.toContain('stick right and left');
   });
 });

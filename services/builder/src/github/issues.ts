@@ -1,7 +1,8 @@
 import { request as octokitRequest } from '@octokit/request';
 
-import { blocker, containsBlocker, record, splitRepo } from './blockers.js';
+import { blocker, blockerNumbers, containsBlocker, record, splitRepo } from './blockers.js';
 import { closeAsNotPlanned } from './close-issue.js';
+import { findByMarkers, labelNames } from './find-ticket.js';
 
 export type GitHubResponse = {
   status: number;
@@ -28,6 +29,8 @@ export interface IssuesClient {
   /** `skipClosed`: a closed blocker is satisfied; without it one is an error. */
   blockBy?(repo: string, issueNumber: number, blockerNumber: number, options?: { skipClosed?: boolean }): Promise<void>;
   unblockBy?(repo: string, issueNumber: number, blockerNumber: number): Promise<void>;
+  /** The issues of the same repository that block this one. */
+  blockers?(repo: string, issueNumber: number): Promise<number[]>;
   close?(repo: string, issueNumber: number): Promise<void>;
   update?(repo: string, issueNumber: number, issue: { title: string; body: string; state?: 'open' }): Promise<void>;
   // `prefix` is the daemon's lifecycle-label prefix: a game daemon writes `<game-slug>:<state>`, never `agent:<state>`.
@@ -150,29 +153,7 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       return { number: data.number, url: typeof data.html_url === 'string' ? data.html_url : '' };
     },
 
-    async findByMarkers(repo, jobId, key) {
-      const { owner, name } = splitRepo(repo);
-      const result = await call('GET /repos/{owner}/{repo}/issues', {
-        owner,
-        repo: name,
-        labels: `feature:gm-${jobId}`,
-        state: 'all',
-        per_page: 100,
-      });
-      if (!Array.isArray(result.data)) return null;
-      const marker = `gm-job:${jobId} gm-ticket:${key} `;
-      for (const value of result.data) {
-        const issue = record(value);
-        if (typeof issue.number !== 'number' || typeof issue.body !== 'string' || !issue.body.includes(marker))
-          continue;
-        return {
-          number: issue.number,
-          url: typeof issue.html_url === 'string' ? issue.html_url : '',
-          labels: labelNames(issue.labels),
-        };
-      }
-      return null;
-    },
+    findByMarkers: (repo, jobId, key) => findByMarkers(call, repo, jobId, key),
 
     async ensureLabel(repo, name, color = '0e8a16', description = '') {
       const parts = splitRepo(repo);
@@ -267,6 +248,8 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       if (await containsBlocker(call, repo, issueNumber, target.id)) throw new Error('planner gate still present');
     },
 
+    blockers: (repo, issueNumber) => blockerNumbers(call, repo, issueNumber),
+
     async close(repo, issueNumber) {
       splitRepo(repo);
       await closeAsNotPlanned(call, repo, issueNumber);
@@ -292,15 +275,6 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
       if (!current.includes(target)) await this.addLabel(repo, issueNumber, target);
     },
   };
-}
-
-function labelNames(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((label) => {
-    if (typeof label === 'string') return [label];
-    const name = record(label).name;
-    return typeof name === 'string' ? [name] : [];
-  });
 }
 
 function markers(body: string): { jobId: string; key: string } {

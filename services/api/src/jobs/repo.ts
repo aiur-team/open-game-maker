@@ -1,4 +1,11 @@
-import { JobPlan, Reservation, type CreateJobAccepted, type Job, type JobState } from '@ogm/contracts';
+import {
+  JobPlan,
+  Reservation,
+  withoutOutsideNames,
+  type CreateJobAccepted,
+  type Job,
+  type JobState,
+} from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
@@ -49,7 +56,7 @@ export function toJob(
     startAt: row.startAt,
     slot: row.slot,
     ...(row.worker === 'external' ? { worker: row.worker } : {}),
-    plan: JobPlan.parse(JSON.parse(row.plan)),
+    plan: withoutOutsideNames(JobPlan.parse(JSON.parse(row.plan))),
     reservation: Reservation.parse(JSON.parse(row.reservation)),
     hardCapMicroUsd: row.hardCapMicroUsd,
     usageMicroUsd: row.usageMicroUsd,

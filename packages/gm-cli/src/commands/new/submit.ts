@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { AgreedScope, ScopeChoices } from '@ogm/contracts';
+import { AgreedScope, MAX_PLAN_STEPS, ScopeChoices } from '@ogm/contracts';
 import type { z } from 'zod';
 
 import { errorOf, requireCredential, userRequest, type Answer } from '../../account/client.js';
@@ -65,7 +65,7 @@ async function handIn(ctx: GmContext, file: string, choicesFile: unknown): Promi
 
 export const command: GmCommand = {
   name: 'new submit',
-  summary: 'hand in the agreed plan of a new game, or a revision of it, as the signed-in person',
+  summary: `hand in the agreed plan of a new game (1 to ${MAX_PLAN_STEPS} steps), or a revision of it, as the signed-in person`,
   usage: '<plan.json> [--choices <choices.json>]',
   example: 'new submit plan.json --choices choices.json',
   flags: { choices: { type: 'string', help: 'the choices of New Game (genre, look, players); needed the first time' } },
