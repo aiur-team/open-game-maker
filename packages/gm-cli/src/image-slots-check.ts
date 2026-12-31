@@ -11,6 +11,7 @@ import {
   type ViewportId,
 } from '@ogm/contracts';
 import sharp from 'sharp';
+import { servedPublicDir } from './context.js';
 
 type Variant = {
   slot: SlotId;
@@ -46,10 +47,9 @@ export async function checkImageSlots(game: string): Promise<string[]> {
   }
 
   const required: Partial<Record<SlotId, (typeof ImageSlots)['_output'][SlotId]>> = {};
-  const publicRoot = resolve(game, 'public');
-  const thumbnail = resolve(publicRoot, 'media/thumbnail.png');
+  const publicRoot = servedPublicDir(resolve(game));
   try {
-    await realpath(thumbnail);
+    await realpath(resolve(publicRoot, 'media/thumbnail.png'));
     required.tile = {
       mode: 'per-ratio',
       variants: Object.fromEntries(IMAGE_SLOTS.tile.viewports.map((viewport) => [viewport, 'media/thumbnail.png'])),

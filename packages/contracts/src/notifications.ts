@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 
 export const NotificationKind = z.enum([
   'build.done',
@@ -35,16 +35,16 @@ export const NotificationTrigger = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('build.done'),
     userIds: z.array(Id).min(1),
-    gameId: Id,
+    gameId: GameId,
     jobId: Id,
     buildId: z.string(),
     ok: z.boolean(),
   }),
-  z.object({ kind: z.literal('job.started'), userIds: z.array(Id).min(1), gameId: Id, jobId: Id }),
+  z.object({ kind: z.literal('job.started'), userIds: z.array(Id).min(1), gameId: GameId, jobId: Id }),
   z.object({
     kind: z.literal('scope.agreed'),
     userIds: z.array(Id).min(1),
-    gameId: Id,
+    gameId: GameId,
     jobId: Id,
     sessionId: Id,
   }),

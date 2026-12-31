@@ -138,6 +138,14 @@ export function addInstanceLockImporter(lockfile: string, folder: string, packag
   return insertEntries(lockfile, 'importers', { [folder]: importer });
 }
 
+/** Give a copied game its original's importer as it is, whatever it depends on; null when the original has none. */
+export function copyInstanceLockImporter(lockfile: string, from: string, folder: string): string | null {
+  const lock = lockDocument(lockfile);
+  if (!Object.hasOwn(lock.importers, from)) return null;
+  assertNewImporter(lock, folder);
+  return insertEntries(lockfile, 'importers', { [folder]: lock.importers[from] });
+}
+
 function reachable(importer: unknown, snapshots: ObjectMap): Set<string> {
   const pending = [importer];
   const found = new Set<string>();

@@ -1,0 +1,15 @@
+{
+  "id": "chat-box-at-the-bottom",
+  "date": "2026-12-22",
+  "quote": "new ticket to pin message chats to the bottom in all contexts.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3913",
+  "scope": "role:ui",
+  "topic": "chat-message-box-place",
+  "value": "pinned-to-the-bottom",
+  "owner_ticket": 3913,
+  "check": {
+    "kind": "review-only",
+    "reason": "Browser tests measure the box in a task's window, the Executor chat, New Game's chat and the editor. Review a new chat for the same place, above a phone's keyboard, with the newest message right above it and no second message box."
+  },
+  "status": "active"
+}

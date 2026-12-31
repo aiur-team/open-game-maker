@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { planChangelogBackfill } from '../../release-changelog-backfill.js';
+import { readRepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { readEnvFile } from '../publish/index.js';
 
 const Candidate = z.object({
@@ -63,13 +64,20 @@ export const command: GmCommand = {
     const facts = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
     if (!facts.ok) throw new CommandError(`Game lookup returned HTTP ${facts.status}.`);
     const data = (await facts.json()) as {
-      game?: { repoVisibility?: string; repo?: { path?: string | null } };
+      game?: {
+        id?: string;
+        repoVisibility?: string;
+        repo?: { path?: string | null; owner?: string | null; name?: string | null };
+      };
       daemon?: { checkoutPath?: string | null } | null;
     };
     const repoPath = data.game?.repo?.path;
     const checkout = typeof flags.checkout === 'string' ? resolve(ctx.cwd, flags.checkout) : data.daemon?.checkoutPath;
     if (repoPath == null || !checkout)
       throw new CommandError('A registered game path and repository checkout are required.');
+    const { id, repo } = data.game!;
+    const move =
+      id && repo?.owner && repo.name ? readRepoMove(ctx.home!, id, { owner: repo.owner, name: repo.name }) : null;
     const history = await fetch(`${url}/release-changelog-backfill`, { headers, signal: AbortSignal.timeout(20_000) });
     if (!history.ok) throw new CommandError(`Release lookup returned HTTP ${history.status}.`);
     const parsed = z.object({ releases: z.array(Candidate).max(51) }).safeParse(await history.json());
@@ -89,6 +97,7 @@ export const command: GmCommand = {
       repoPath,
       limit,
       publicRepo: data.game?.repoVisibility === 'public',
+      move,
     });
     if (flags.apply && entries.length) {
       const body = JSON.stringify({ entries });

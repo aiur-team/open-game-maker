@@ -134,6 +134,33 @@ describe('removing a paired device or leaving play', () => {
     await (await join(harness, room, repaired)).waitForMessage('welcome');
   });
 
+  it('evicts an ended agent and refuses its old grants, but keeps its owner and other agents', async () => {
+    const room = await newRoom(harness.testServer, { initialPhase: 'editing' });
+    const agentOptions = async (agentId: string) => ({
+      grant: await signGrant(
+        {
+          ...{ sub: 'owner', roomId: room.roomId, gameId: room.state.pin.gameId, role: 'owner', name: 'owner' },
+          agentId,
+        } as const,
+        GRANT_SECRET,
+      ),
+      buildId: room.state.pin.buildId,
+      protocol: room.state.protocol,
+    });
+    const early = await agentOptions('agt_gone');
+    const agent = await join(harness, room, await agentOptions('agt_gone'));
+    await agent.waitForMessage('welcome');
+    const other = await join(harness, room, await agentOptions('agt_other'));
+    await other.waitForMessage('welcome');
+    await connect(harness.testServer, room, 'owner', 'owner');
+    const ended = agent.waitForMessage('ended');
+
+    expect((await revoke(harness, 'agt_gone')).status).toBe(204);
+    expect(await ended).toEqual({ reason: 'revoked' });
+    await waitFor(() => room.clients.length === 2, 'agent disconnected');
+    expect(await rejectionCode(join(harness, room, early))).toBe('GRANT_REVOKED');
+  });
+
   it('leaves a removed device’s lone seat open for the account to rejoin', async () => {
     const room = await newRoom(harness.testServer, { ...match, timings: { seatReconnectSec: 5 } });
     const device = await join(harness, room, await deviceOptions(room, 'player', 'dev_lone'));

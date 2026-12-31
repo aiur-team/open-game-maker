@@ -32,6 +32,10 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
 const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 export const taskStatus = (status: string) => STATUS[status] ?? { tone: 'wait' as const, label: words(status) };
 
+const FINISHED = new Set(['done', 'closed']);
+/** Nothing works on it any more: done, or closed without a merge that proves it. */
+export const isFinished = (task: { status: string } | undefined) => FINISHED.has(task?.status ?? '');
+
 /** "35 min", "2 h 10 min" or "1 d 3 h". */
 export function duration(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60));
@@ -42,13 +46,12 @@ export function duration(seconds: number) {
 }
 
 /** The runner's remaining time (#2954) while the work itself goes on: not in a review, nor once every stage is done. */
-function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
-  if (detail?.status === 'done' || etaSeconds == null || !Number.isFinite(etaSeconds) || etaSeconds < 0)
-    return undefined;
+export function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
+  if (isFinished(detail) || etaSeconds == null || !Number.isFinite(etaSeconds) || etaSeconds < 0) return undefined;
   const counted = stages.filter(({ status }) => status !== 'skipped');
   const waiting = counted.some(({ kind, status }) => kind === 'gate' && status === 'waiting');
   if (waiting || counted.every(({ status }) => status === 'completed')) return undefined;
-  return `About ${duration(Math.ceil(etaSeconds / 60) * 60)} left`;
+  return `About ${duration(Math.ceil(etaSeconds / 60) * 60)}`;
 }
 
 /** A task in review still runs: only its agent waits. */
@@ -57,7 +60,7 @@ const REVIEW = new Set(['waiting_on_creator', 'human_review']);
 /** How long the task has run, or took from its first event to its last. */
 function timeSpent({ detail, worker, timeline = [] }: TaskFacts, now: number) {
   const between = (from?: string, to = now) => (to - Date.parse(from ?? '')) / 1000;
-  const done = detail?.status === 'done';
+  const done = isFinished(detail);
   if (!done && !detail?.running && !REVIEW.has(detail?.status ?? '')) return undefined;
   const seconds = done
     ? between(timeline[0]?.at, Date.parse(timeline.at(-1)?.at ?? ''))
@@ -67,33 +70,34 @@ function timeSpent({ detail, worker, timeline = [] }: TaskFacts, now: number) {
 
 /** The facts beside a task's state, those of the approved card: its step, how long it has run and the time left. */
 export function taskFacts({ detail, worker, timeline, stages, etaSeconds }: TaskFacts, now = Date.now()) {
-  const done = detail?.status === 'done';
+  const done = isFinished(detail);
+  const left = timeLeft({ detail, stages, etaSeconds });
   return [
     done ? currentStep(stages?.filter(({ status }) => status === 'completed')) : currentStep(stages, detail?.phase),
     timeSpent({ detail, worker, timeline }, now),
-    timeLeft({ detail, stages, etaSeconds }),
+    left && `${left} left`,
   ].filter((fact): fact is string => Boolean(fact));
 }
 
 /**
  * One percent for the task, the one its list row shows: what the agent reported, then the plan's, else 0. Without a row
- * its finished stages count too. Null, which shows as "N/A", only after an error (Kevin 2026-12-22).
+ * its finished stages count too. Null, which shows as "N/A", only after an error (Kevin 2026-12-22) or for a task that
+ * was closed without proof of its work.
  */
 export function taskPercent({ detail, worker, item, stages, reads }: TaskFacts) {
   if (detail?.status === 'done') return 100;
+  if (detail?.status === 'closed') return null;
   if (worker) return worker.percent ?? item?.progress_percent ?? 0;
   if (reads === 'loading') return undefined;
   if (stages?.some(({ status }) => status !== 'skipped')) return workflowPercent(stages);
   return item?.progress_percent ?? (reads === 'failed' || detail?.status === 'unknown' ? null : 0);
 }
 
-const FINISHED = new Set(['done', 'closed']);
-
 /** The task's neighbours in the build order. It waits only on unfinished work, and on nothing once it is done. */
 export function taskNeighbours(
   order: BuildOrderDocument | undefined,
   item: BuildOrderTicket | undefined,
-  done = item !== undefined && FINISHED.has(item.status),
+  done = isFinished(item),
 ) {
   const edges = item && order ? order.edges.filter(({ kind }) => kind === 'depends_on') : [];
   const tasks = (ids: string[]) => [...new Set(ids)].flatMap((id) => order?.byId.get(id) ?? []);
@@ -101,7 +105,7 @@ export function taskNeighbours(
     waitsOn: done
       ? []
       : tasks(edges.filter(({ from, state }) => from === item?.id && state !== 'cleared').map(({ to }) => to)).filter(
-          ({ status }) => !FINISHED.has(status),
+          (task) => !isFinished(task),
         ),
     unblocks: tasks(edges.filter(({ to }) => to === item?.id).map(({ from }) => from)),
   };

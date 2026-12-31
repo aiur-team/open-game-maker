@@ -77,7 +77,7 @@ caused them on the frame it happened (the contact frame of a hit, not the end of
 ## 4. Feedback cues
 
 Recipes with numbers and code are in [feedback-recipes.md](references/feedback-recipes.md): two-layer hits (a low
-punch plus a high crisp transient, both started on the contact frame), heavy-hit music dip, the music low-pass stand-in,
+punch plus a high crisp transient, both started on the contact frame), heavy-hit music dip, the music low-pass,
 pitch ladders for combos and pickups (semitone steps along a scale, reset after a pause), combo drum layers, stingers,
 low-health heartbeat, UI sounds and ambience (beds plus random one-shots such as torch crackle). Timing of hitstop,
 shake, flashes and tells belongs to `gm-game-feel` and `gm-combat`; this skill owns the sound numbers and lines them up.
@@ -94,7 +94,7 @@ Details and code in [music.md](references/music.md).
 - Switch tracks at the next bar line (from `tempo_bpm` and `meter`), play a stinger from the track's own `cuts` in its
   key, and duck the bed under it. For vertical layering, use `GmAudio.musicStems([{ id, gain, pan }, ...])`; stems share
   the music bus, loop points, fade and lifecycle. `GmAudio.musicBus.lowPass(hz)`, `duck(amount)` and `unduck()` control
-  the complete bus and are captured in trailer audio. The host relay currently carries one loop, so relay playback uses
+  the complete bus; a trailer's audio has the ducks, not the filter. The host relay currently carries one loop, so relay playback uses
   the first stem.
 - Music as data: validate `song.json` with `sdk.audio.songSchema`, then use `GmAudio.song()`. Pass
   `{ onBar(bar) {} }` as its second argument for 1-based bar numbers that wrap at `loopBars`; the returned handle only
@@ -134,13 +134,11 @@ Full steps in [verify-and-review.md](references/verify-and-review.md).
    `trailer-landscape.mp4` (`--portrait`: `trailer-portrait.mp4`, 9:16, for phone review); measure it (ffmpeg
    `ebur128`): the mix sits at -18 LUFS ±2 integrated with true peak at or below -1 dBTP. Pick options go to the creator with `gm decide --audio <id>=<file>`, about ten per pick (preference
    `review-option-count`). Card titles name the game, slot and what the pick replaces (`gm-design-review`).
-5. Meters and automation do not prove audible output. Always list iPhone Safari and sound as `unchecked` unless an
-   operator actually listened on that hardware (`gm-verify` owns the report format).
+5. Meters and automation do not prove audible output. What stays `unchecked` in the report: `gm-verify`.
 
 ## Reference
 
-`vendor/gamedev/audio-design` for general mix and variation practice, `vendor/phaser/audio-and-sound` only for engine
-facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
+`gm-phaser/references/audio-and-sound.md` only for engine facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
 Gameplay timing (hitstop frames, shake, flashes): `gm-game-feel`. Trailer cuts on the beat: `gm-trailer`.
 A trailer's audio is asked about only after he has seen the finished cut (preference `trailer-audio-after-cut`).
 

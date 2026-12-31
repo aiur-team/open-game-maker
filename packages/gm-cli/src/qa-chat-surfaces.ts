@@ -1,5 +1,7 @@
 import type { launch } from '@ogm/gm-verify';
 
+import { hostMenuButton } from './qa-host-menu.js';
+
 type Browser = Awaited<ReturnType<typeof launch>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 type Locator = ReturnType<Page['locator']>;
@@ -65,11 +67,48 @@ export function matchesChatScope(url: URL, target: ChatTarget): boolean {
 }
 
 const ACTION_TIMEOUT = 60_000;
+const SETTLE_FRAMES = 3;
+const SETTLE_TIMEOUT = 5_000;
+
+/** Waits until the button's box stays the same over a few frames (or five seconds pass): a control that is still
+ * growing in, as the composer's Send does after typing, would take a tap aimed at a box it has already left. */
+async function settled(button: Locator): Promise<void> {
+  await button.evaluate(
+    (element, [frames, timeout]) =>
+      new Promise<void>((resolve) => {
+        // A timer, not a frame, ends the wait: a page that draws no frames must not hold the tap.
+        let done = false;
+        const finish = () => {
+          done = true;
+          resolve();
+        };
+        const timer = setTimeout(finish, timeout);
+        let last = '';
+        let same = 0;
+        const frame = () => {
+          if (done) return;
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const box = `${x},${y},${width},${height}`;
+          same = box === last ? same + 1 : 0;
+          last = box;
+          if (same < frames) requestAnimationFrame(frame);
+          else {
+            clearTimeout(timer);
+            finish();
+          }
+        };
+        requestAnimationFrame(frame);
+      }),
+    [SETTLE_FRAMES, SETTLE_TIMEOUT] as const,
+    { timeout: ACTION_TIMEOUT },
+  );
+}
 
 /** Real phone input for controls whose animation never reaches Playwright's stable-element state. */
 export async function tapChatButton(page: Page, button: Locator): Promise<void> {
   const enabled = button.and(page.locator('button:enabled'));
   await enabled.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT });
+  await settled(enabled);
   const box = await enabled.boundingBox({ timeout: ACTION_TIMEOUT });
   const viewport = page.viewportSize();
   if (!box || !viewport || box.width <= 0 || box.height <= 0) throw new Error('chat button is not visible');
@@ -84,7 +123,8 @@ function chatSurfacePath(target: ChatTarget): string {
     case 'editor':
       return `/g/${encodeURIComponent(target.gameId)}?mode=edit`;
     case 'game':
-      return `/g/${encodeURIComponent(target.gameId)}?mode=play`;
+      // The play menu itself offers no chat (#3827); the menu on the game's own pages opens it without leaving play mode.
+      return `/g/${encodeURIComponent(target.gameId)}/resources?mode=play`;
     case 'executor':
       return '/all';
     case 'new-game':
@@ -146,7 +186,7 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
     case 'game': {
       chat = page.locator('#chat-dock-slot .build-chat-chat');
       if (!(await chat.isVisible())) {
-        await tapChatButton(page, page.getByRole('button', { name: 'Menu', exact: true }));
+        await tapChatButton(page, hostMenuButton(page));
         await tapChatButton(page, page.getByRole('button', { name: 'Ask for a change', exact: true }));
       }
       break;

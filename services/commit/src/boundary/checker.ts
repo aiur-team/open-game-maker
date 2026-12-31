@@ -1,25 +1,16 @@
 import { ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { GitHubApp } from '../types.js';
-import { GitHubRequestError } from '../github-request.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
-import {
-  provenCoreArchive,
-  RegistryUnavailableError,
-  withVerifiedCore,
-  withVerifiedLockfile,
-  type CoreEvidence,
-} from './core-pin.js';
+import { pinsUnrecorded, withVerifiedPins, type CoreEvidence } from './vendored-pins.js';
 import { evaluateDiff } from './evaluate.js';
 import { readFileGrants } from './file-grants.js';
-import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
-import { dependencyLockPath, ogmMetadataPath } from './overlay.js';
-import { scopedLockfile } from './lockfile-scope.js';
-import { verifiedLockfileMetadata } from './lockfile-metadata.js';
+import { withChangedLockfile } from './changed-lockfile.js';
 import { withVerifiedSources } from './verified-sources.js';
+import type { UnrecordedPin } from './types.js';
 import type { BoundaryCheckRequest, BoundaryGame } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
@@ -33,10 +24,7 @@ export function gameForChangedFiles(changed: { filename: string }[], games: Boun
   const owners = games.filter((game) =>
     gameFiles.every(
       (file) =>
-        game.path === ROOT_GAME_PATH ||
-        file.filename === game.path ||
-        file.filename.startsWith(`${game.path}/`) ||
-        isGameAllowlistPath(file.filename, game.path),
+        game.path === ROOT_GAME_PATH || file.filename === game.path || file.filename.startsWith(`${game.path}/`),
     ),
   );
   return owners.length === 1 ? (owners[0] ?? null) : null;
@@ -50,6 +38,7 @@ export class BoundaryChecker {
   readonly #core: CoreEvidence;
   readonly #assetsRoot: string | undefined;
   readonly #grantsHome: string | undefined;
+  readonly #unrecorded = new Map<string, UnrecordedPin[]>();
 
   constructor(
     options: {
@@ -70,9 +59,12 @@ export class BoundaryChecker {
     this.#grantsHome = options.grantsHome;
   }
 
-  async check(request: BoundaryCheckRequest): Promise<void> {
+  async check(request: BoundaryCheckRequest): Promise<'waiting' | undefined> {
+    const head = `${request.repository.owner}/${request.repository.name}@${request.pull.headSha}`;
+    const waiting = this.#unrecorded.get(head);
+    if (waiting && pinsUnrecorded(waiting, this.#core)) return 'waiting';
     const github = await this.#app.forOwner(request.repository.owner);
-    if (await this.#poster.exists(github.request, request.repository, request.pull.headSha)) return;
+    if (await this.#poster.exists(github.request, request.repository, request.pull.headSha)) return undefined;
     const changed = await pullChangedFiles(github.request, request.repository, request.pull.number);
     const game = gameForChangedFiles(changed, request.games);
     if (game === null) {
@@ -86,7 +78,7 @@ export class BoundaryChecker {
           },
         ],
       });
-      return;
+      return undefined;
     }
     const [blocklist, profileNames] = await Promise.all([this.#blocklist.load(), this.#api.piiTerms(game.gameId)]);
     const built = await buildDiffInput({
@@ -107,54 +99,44 @@ export class BoundaryChecker {
       });
       return null;
     });
-    if (!built) return;
-    built.input = withVerifiedCore(built.input, this.#core.corePins);
-    const lockPath = dependencyLockPath(built.input);
-    const packagePath = ogmMetadataPath(built.input, 'package.json');
-    const lock = changed.find((file) => file.filename === lockPath);
-    if (lock?.status === 'added') {
-      built.input = await withVerifiedLockfile(built.input, this.#core.registryFetch);
-    } else if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
-      const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
-        'GET /repos/{owner}/{repo}/pulls/{pull_number}',
-        { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
-      );
-      if (pull.data.head.sha === request.pull.headSha) {
-        const original = await github
-          .request<{ content: string; encoding: string }>('GET /repos/{owner}/{repo}/contents/{path}', {
-            ...request.repository,
-            repo: request.repository.name,
-            path: lockPath,
-            ref: pull.data.base.sha,
-          })
-          .catch((error: unknown) => {
-            if (error instanceof GitHubRequestError && error.status === 404) return undefined;
-            throw error;
-          });
-        const head = built.input.files.find((file) => file.path === lockPath)?.content;
-        const manifest = built.input.files.find((file) => file.path === packagePath)?.content;
-        if (original?.data.encoding === 'base64' && head !== undefined && manifest !== undefined) {
-          const base = Buffer.from(original.data.content.replaceAll('\n', ''), 'base64').toString('utf8');
-          built.input.scopedRootLockfile = scopedLockfile(
-            base,
-            head,
-            game.path === ROOT_GAME_PATH ? '.' : game.path,
-            manifest,
-            built.input.coreArchives,
-          );
-          if (built.input.scopedRootLockfile) {
-            const proven = provenCoreArchive(built.input);
-            const metadata = await verifiedLockfileMetadata(base, head, this.#core.registryFetch, proven);
-            if (metadata.unavailable) throw new RegistryUnavailableError();
-            built.input.scopedRootLockfile = metadata.complete;
-            built.input.verifiedLockfileIntegrities = metadata.integrities;
-            built.input.lockfilePackagesOverLimit = metadata.packagesOverLimit;
-            built.input.publicLockfileEmailMatches = metadata.emailMatches;
-          }
-        }
-      }
-    }
+    if (!built) return undefined;
+    built.input = withVerifiedPins(built.input, this.#core);
+    built.input = await withChangedLockfile(built.input, {
+      request: github.request,
+      repository: request.repository,
+      gamePath: game.path,
+      changed,
+      baseSha: async () => {
+        const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
+          'GET /repos/{owner}/{repo}/pulls/{pull_number}',
+          { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
+        );
+        return pull.data.head.sha === request.pull.headSha ? pull.data.base.sha : undefined;
+      },
+      registryFetch: this.#core.registryFetch,
+    });
     const verdict = evaluateDiff(await withVerifiedSources(built.input, this.#assetsRoot));
-    await this.#poster.post(github.request, request.repository, built.headSha, verdict);
+    return this.#post(github.request, request.repository, head, built, verdict);
+  }
+
+  async #post(
+    request: Parameters<BoundaryCheckPoster['post']>[0],
+    repository: BoundaryCheckRequest['repository'],
+    head: string,
+    built: Awaited<ReturnType<typeof buildDiffInput>>,
+    verdict: ReturnType<typeof evaluateDiff>,
+  ): Promise<'waiting' | undefined> {
+    const unrecorded = built.input.unrecordedPins;
+    if (!unrecorded) {
+      this.#unrecorded.delete(head);
+      await this.#poster.post(request, repository, built.headSha, verdict);
+      return undefined;
+    }
+    // Without the record the vendored files and their lock entries look foreign too, so the missing record comes first.
+    const missing = built.input.pinProblems ?? [];
+    const reasons = [...missing, ...verdict.reasons.filter((reason) => !missing.includes(reason))];
+    await this.#poster.post(request, repository, built.headSha, { ...verdict, reasons }, true);
+    this.#unrecorded.set(head, unrecorded);
+    return 'waiting';
   }
 }

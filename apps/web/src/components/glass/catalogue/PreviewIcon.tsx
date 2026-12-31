@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 
 /** Icons copied from the approved catalogue artboards. */
-export function PreviewIcon({ name }: { name: 'zoom-in' | 'zoom-out' | 'loop' | 'turn' | 'play' | 'pause' | 'swap' }) {
+export function PreviewIcon({
+  name,
+  size = 20,
+}: {
+  name: 'zoom-in' | 'zoom-out' | 'loop' | 'turn' | 'play' | 'play-row' | 'pause' | 'swap';
+  size?: number;
+}) {
   let path: ReactNode;
   switch (name) {
     case 'zoom-in':
@@ -14,10 +20,22 @@ export function PreviewIcon({ name }: { name: 'zoom-in' | 'zoom-out' | 'loop' | 
       );
       break;
     case 'loop':
-      path = <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />;
+      path = (
+        <>
+          <path d="M17 2l3 3-3 3" />
+          <path d="M4 11V9a4 4 0 0 1 4-4h12" />
+          <path d="M7 22l-3-3 3-3" />
+          <path d="M20 13v2a4 4 0 0 1-4 4H4" />
+        </>
+      );
       break;
     case 'turn':
-      path = <path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" />;
+      path = (
+        <>
+          <path d="M21 12a9 9 0 1 1-2.6-6.4" />
+          <path d="M21 3v6h-6" />
+        </>
+      );
       break;
     case 'swap':
       path = <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />;
@@ -25,15 +43,18 @@ export function PreviewIcon({ name }: { name: 'zoom-in' | 'zoom-out' | 'loop' | 
     case 'play':
       path = <path d="M6.5 5v14l11-7z" fill="currentColor" stroke="none" />;
       break;
+    case 'play-row':
+      path = <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />;
+      break;
     case 'pause':
       path = <path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" fill="currentColor" stroke="none" />;
       break;
   }
   return (
     <svg
-      viewBox={name.startsWith('zoom') ? '0.5 0.5 24 24' : '0 0 24 24'}
-      width="20"
-      height="20"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
       fill="none"
       stroke="currentColor"
       strokeWidth="2"

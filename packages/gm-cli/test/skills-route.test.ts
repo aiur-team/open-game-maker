@@ -19,11 +19,11 @@ const labelsFor = (ask: string) => routeLabels(routeAsk(ask, readCapabilities(SK
 it('prints the default UI labels for newly covered asks', async () => {
   const game = await gm(['skills', 'route', 'Add an inventory screen']);
   expect(game.code).toBe(0);
-  expect(game.out[0]).toBe('role:ui');
+  expect(game.out[0]).toBe('area:look role:ui');
 
   const app = await gm(['skills', 'route', 'Improve the app component']);
   expect(app.code).toBe(0);
-  expect(app.out[0]).toBe('build-lane:web role:ui');
+  expect(app.out[0]).toBe('area:software role:app build-lane:web role:ui');
 });
 
 it.each([
@@ -54,24 +54,21 @@ describe('gm skills route', () => {
       { kind: 'a', labels: ['role:ui'], match: ['menu'] },
       { kind: 'b', labels: ['role:painter'], match: ['Menu'] },
     ];
-    expect(checkCapabilities(kinds, [{ label: 'role:ui', skills: ['gm-core'] }], [])).toEqual([
+    expect(checkCapabilities(kinds, [{ label: 'role:ui', work: 'menus', skills: ['gm-core'] }], [])).toEqual([
       'b: role:painter is not a mapped label',
       'b: "Menu" is already a\'s',
     ]);
   });
 
-  it('routes UI asks to role:ui and a design-source ask to role:design as well', () => {
+  it('routes UI asks and design-source asks to role:ui', () => {
     expect(labelsFor('Blobs: HUD characters keep one size (they grow and overlap the keys)')).toEqual(['role:ui']);
     expect(labelsFor('Blobs: sound effects on menu taps (modes, pieces, characters, Play)')).toEqual(
       expect.arrayContaining(['role:audio', 'role:ui']),
     );
-    expect(labelsFor('Bake-off arm 3a: Blobs pause screen from its code design source')).toEqual([
-      'role:ui',
-      'role:design',
-    ]);
+    expect(labelsFor('Bake-off arm 3a: Blobs pause screen from its code design source')).toEqual(['role:ui']);
     expect(labelsFor("Account screen with role and 'View the app as' from the approved design")).toEqual([
       'role:ui',
-      'role:design',
+      'role:app',
       'build-lane:web',
     ]);
   });
@@ -91,12 +88,12 @@ describe('gm skills route', () => {
   it.each(['app component', 'app components', 'app page', 'app panel', 'app dashboard'])(
     'routes an %s to the app and UI skills',
     (ask) => {
-      expect(labelsFor(`Improve the ${ask}`)).toEqual(['build-lane:web', 'role:ui']);
+      expect(labelsFor(`Improve the ${ask}`)).toEqual(['role:app', 'build-lane:web', 'role:ui']);
     },
   );
 
   it('routes an app inventory screen to the app skills as well as UI', () => {
-    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'build-lane:web']);
+    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'role:app', 'build-lane:web']);
   });
 
   it('does not route a game web component to the app skills', () => {
@@ -122,24 +119,25 @@ describe('gm skills route', () => {
   it('prints the labels first, then each kind with the words it matched', async () => {
     const result = await gm(['skills', 'route', 'Blobs: block clears get their own sound']);
     expect(result.code).toBe(0);
-    expect(result.out).toEqual(['role:audio', 'audio  role:audio  (sound)']);
+    expect(result.out).toEqual(['area:sound role:audio', 'audio  role:audio  (sound)']);
     const json = await gm(['skills', 'route', '--json', 'new pause menu']);
     expect(JSON.parse(json.out[0]!)).toEqual({
-      labels: ['role:ui'],
+      area: 'area:look',
+      labels: ['area:look', 'role:ui'],
       routes: [{ kind: 'game-ui', labels: ['role:ui'], hits: ['menu'] }],
     });
   });
 
-  it('exits 1 when no kind matches, so a filer picks roles by hand', async () => {
+  it('exits 1 when no kind matches, so a filer picks the area by hand', async () => {
     const result = await gm(['skills', 'route', 'bump the lockfile']);
     expect(result.code).toBe(1);
-    expect(result.err).toEqual(['no kind of work matched: pick role labels from gm-core/references/roles.md']);
+    expect(result.err).toEqual(['no kind of work matched: pick an area from gm-core/references/roles.md']);
   });
 });
 
 describe('gm skills route to role:controls', () => {
-  /* #3436: controller and remapping asks load gamedev-craft-controls (focus loss, one confirm consumed once) through
-     role:controls; core #3423 is a real controller-menu title. */
+  /* #3436: controller and remapping asks load gm-input (focus loss, one confirm consumed once) through role:controls;
+     core #3423 is a real controller-menu title. */
   it('routes controller and remapping asks to role:controls', () => {
     expect(labelsFor('On-screen controller menu mode: move focus between choices, ✓ forward and ✗ back')).toEqual(
       expect.arrayContaining(['role:ui', 'role:controls']),
@@ -147,6 +145,6 @@ describe('gm skills route to role:controls', () => {
     expect(labelsFor('Let players rebind the gamepad buttons')).toEqual(['role:controls']);
     expect(labelsFor('Add control remapping and keybindings to settings')).toEqual(['role:controls']);
     expect(labelsFor('Tighten the controls')).toEqual(['role:controls']);
-    expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gamedev-craft-controls');
+    expect(skillsConfig(readRoles(SKILLS)).by_label['role:controls']).toContain('gm-input');
   });
 });

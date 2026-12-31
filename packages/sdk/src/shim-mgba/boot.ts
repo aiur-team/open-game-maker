@@ -1,9 +1,10 @@
-import { boot } from '../core/boot.js';
+import { boot, OWN_ENGINE } from '../core/boot.js';
 import type { BuildKind } from '../core/runtime.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
+import { wholeFramePresses } from '../input/whole-frame.js';
 import { gbaKeyboardInput } from './manifest.js';
 import { createMgbaModule, type MgbaGameConfig } from './module.js';
 import { createPlaybackGate } from './playback-gate.js';
@@ -108,7 +109,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
         playback.setPaused(paused);
       },
     }),
-    { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, headless: true },
+    { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, ...OWN_ENGINE },
   );
   const hostMenu = runtime.host.capabilities.has('host.menuResume') && runtime.host.capabilities.has('host.pause');
   input = createHostInput(
@@ -118,7 +119,8 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   );
   const menuResume = () => input?.menuResume();
   window.addEventListener('gm-menu-resume', menuResume);
-  runtime.attachInput({ mapping: { keyboard: {}, touch: 'tap', gamepad: {}, pointerLock: false } });
+  const { drawFrame, mapFrame } = wholeFramePresses();
+  runtime.attachInput({ mapping: { keyboard: {}, touch: 'tap', gamepad: {}, pointerLock: false }, mapFrame });
   runtime.onStep((_dt, frames) => {
     if (!ejs.EJS_emulator?.gameManager) return;
     input?.step(frames);
@@ -146,11 +148,9 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   touch.addEventListener('change', resize);
   window.addEventListener('resize', resize);
   resize();
-  let last: number | undefined;
   let frame = 0;
   const tick = (now: number) => {
-    runtime.clock.advance(last === undefined ? 0 : Math.min(50, Math.max(0, now - last)));
-    last = now;
+    drawFrame(now, (ms) => runtime.clock.advance(ms));
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
@@ -197,7 +197,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
       resize();
       const canvas = document.querySelector<HTMLCanvasElement>('.ejs_canvas');
       if (canvas) {
-        runtime.attachInput({ canvas, ...gbaKeyboardInput(options.manifest.controlBindings, hostMenu) });
+        runtime.attachInput({ canvas, mapFrame, ...gbaKeyboardInput(options.manifest.controlBindings, hostMenu) });
         canvas.addEventListener('pointerdown', () => canvas.focus());
         canvas.focus();
       }

@@ -1,3 +1,4 @@
+import { commitService } from '../app/commit-service.js';
 import type { AppDeps } from '../app/types.js';
 
 type Source = { upstream: string; sourceId: number; targetId: number; importedRevision: string };
@@ -5,10 +6,11 @@ type Update =
   { status: 'unknown' | 'upToDate' } | { status: 'available'; currentRevision: string; upstreamRevision: string };
 
 export async function remoteUpdate(deps: AppDeps, gameId: string, source: Source): Promise<Update> {
-  const base = deps.config.commitInternalUrl.replace(/\/$/u, '');
-  const response = await fetch(`${base}/internal/external-games/${encodeURIComponent(gameId)}/update`, {
+  const commit = commitService(deps);
+  if (!commit) throw new Error('remote update unavailable');
+  const response = await fetch(`${commit.baseUrl}/internal/external-games/${encodeURIComponent(gameId)}/update`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${deps.config.commitServiceToken}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${commit.token}`, 'content-type': 'application/json' },
     body: JSON.stringify(source),
     signal: AbortSignal.timeout(30_000),
   });

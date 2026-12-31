@@ -2,10 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import type { ChatAttachment } from '@ogm/contracts';
+import { EditorContext, type ChangedValue, type ChatAttachment, type OfferedStep } from '@ogm/contracts';
 import type { z } from 'zod';
 
-import type { ConversationAnswer } from './adapter.js';
+import type { ConversationAnswer, WorkProposal } from './adapter.js';
 
 const turns = schema.gameConversationTurns;
 const changes = schema.gameConversationChanges;
@@ -22,9 +22,11 @@ export function threadKey(thread: Thread): string {
     .digest('hex');
 }
 
-export function beginTurn(db: Db, thread: Thread, requestId: string, message: string): Turn {
+/** A repeat finds the turn as it was first sent, with the context it had then. */
+export function beginTurn(db: Db, thread: Thread, requestId: string, message: string, context?: EditorContext): Turn {
+  const contextJson = context && JSON.stringify(context);
   db.insert(turns)
-    .values({ ...thread, id: randomUUID(), requestId, message, sentAt: new Date().toISOString() })
+    .values({ ...thread, id: randomUUID(), requestId, message, contextJson, sentAt: new Date().toISOString() })
     .onConflictDoNothing({ target: [turns.gameId, turns.userId, turns.scope, turns.requestId] })
     .run();
   return db
@@ -33,6 +35,9 @@ export function beginTurn(db: Db, thread: Thread, requestId: string, message: st
     .where(and(inThread(thread), eq(turns.requestId, requestId)))
     .get()!;
 }
+
+export const turnContext = ({ contextJson }: Turn): EditorContext | undefined =>
+  contextJson === null ? undefined : EditorContext.parse(JSON.parse(contextJson));
 
 export function readTurn(db: Db, thread: Thread, id: string): Turn | undefined {
   return db
@@ -59,12 +64,14 @@ export function saveAnswer(
   id: string,
   answer: z.output<typeof ConversationAnswer>,
   canStartWork: boolean,
+  change?: OfferedStep[],
 ): Turn {
   db.update(turns)
     .set({
       reply: answer.reply,
       repliedAt: new Date().toISOString(),
       proposalJson: answer.proposal && canStartWork ? JSON.stringify(answer.proposal) : null,
+      changeJson: change ? JSON.stringify(change) : null,
     })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.reply)))
     .run();
@@ -163,6 +170,27 @@ export function chargeTurn(db: Db, id: string, microUsd: number): void {
     .run();
 }
 
+/** What the sending page made of the turn's change. The first report stays. */
+export function saveChanged(db: Db, thread: Thread, id: string, changed: ChangedValue[]): Turn {
+  db.update(turns)
+    .set({ changedJson: JSON.stringify(changed) })
+    .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.changedJson)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
+/** Makes a turn that only asked for a change of settings ask for work. One that fitted none has nothing left to change. */
+export function saveProposal(db: Db, thread: Thread, id: string, proposal: z.output<typeof WorkProposal>): Turn {
+  db.update(turns)
+    .set({
+      proposalJson: JSON.stringify(proposal),
+      changedJson: sql`case when ${turns.changeJson} = '[]' then '[]' else ${turns.changedJson} end`,
+    })
+    .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.proposalJson)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
 export function saveJob(db: Db, thread: Thread, id: string, jobId: string): Turn {
   db.update(turns)
     .set({ jobId, admissionError: null })
@@ -219,6 +247,8 @@ export function presentTurn(
     proposal: turn.proposalJson
       ? (JSON.parse(turn.proposalJson) as z.output<typeof ConversationAnswer>['proposal'])
       : null,
+    change: turn.changeJson ? (JSON.parse(turn.changeJson) as OfferedStep[]) : null,
+    changed: turn.changedJson ? (JSON.parse(turn.changedJson) as ChangedValue[]) : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
     stopJobId: turn.stopJobId,

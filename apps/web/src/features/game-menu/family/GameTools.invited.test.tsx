@@ -13,8 +13,8 @@ afterEach(() => {
 const owner = { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'admin', access: 'edit' };
 const added = { email: 'added@example.test', name: null, userId: null, role: 'player', access: 'play' };
 
-function openAccess(invited: string[] | undefined) {
-  const list = { users: [owner, added], ...(invited && { invited }) };
+function openAccess(invited: string[] | undefined, ...more: object[]) {
+  const list = { users: [owner, added, ...more], ...(invited && { invited }) };
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/v1/invites' && init?.method === 'POST')
       list.invited = [...(list.invited ?? []), (JSON.parse(String(init.body)) as { email: string }).email];
@@ -55,4 +55,12 @@ it('works with a server that names no invitations yet', async () => {
   openAccess(undefined);
   await waitFor(() => expect(screen.getByRole('list', { name: 'Invited' })).toBeVisible());
   expect(within(screen.getByRole('list', { name: 'Invited' })).getAllByRole('listitem')).toHaveLength(1);
+});
+
+/* #4503: whoever owns the game, an administrator keeps every right on it, so the list offers nothing to change. */
+it('lists an administrator without an access switch', async () => {
+  openAccess([], { email: 'admin@example.test', name: 'Admin', userId: 'admin', role: 'admin', access: 'edit' });
+  const users = await screen.findByRole('list', { name: 'Users' });
+  expect(within(users).getByRole('listitem')).toHaveTextContent('Admin');
+  expect(within(users).queryByRole('group')).toBeNull();
 });

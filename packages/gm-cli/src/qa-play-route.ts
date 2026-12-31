@@ -1,5 +1,6 @@
 import { gameApiAnswer } from './qa-play-check.js';
 import type { BuildJsonResult } from './qa-play-fetch.js';
+import { earlierSaveAnswer, type EarlierSave } from './qa-play-return.js';
 
 export type PlayPage = Awaited<
   ReturnType<Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launchWebkit']>>['newPage']>
@@ -99,14 +100,15 @@ export async function releasePlayDesign(input: {
 export async function installPlayRoutes(
   page: PlayPage,
   app: string,
-  input: { gameId: string; buildId: string; title: string; doc: unknown; designRev?: number },
+  input: { gameId: string; buildId: string; title: string; doc: unknown; designRev?: number; save?: EarlierSave },
 ): Promise<void> {
   const prefix = `/api/v1/games/${input.gameId}`;
   await page.route(`${app}${prefix}**`, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path !== prefix && !path.startsWith(`${prefix}/`)) return route.continue();
-    const answer = gameApiAnswer({ ...input, method: request.method(), path: path.slice(prefix.length) });
+    const asked = { ...input, method: request.method(), path: path.slice(prefix.length) };
+    const answer = (input.save && earlierSaveAnswer(input.save, asked)) ?? gameApiAnswer(asked);
     return route.fulfill({ status: answer.status, ...(answer.body === undefined ? {} : { json: answer.body }) });
   });
 }

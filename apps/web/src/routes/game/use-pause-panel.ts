@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { GameFrameController } from '../../features/editor/frame';
 
@@ -13,9 +13,32 @@ export function usePausePanel(
 ): void {
   const wasVisible = useRef(false);
   useLayoutEffect(() => {
-    setVisible?.(visible);
     if (wasVisible.current && !visible) frame.focusGame?.();
     wasVisible.current = visible;
+    if (!visible) return;
+    setVisible?.(true);
     return () => setVisible?.(false);
   }, [frame, setVisible, visible]);
+}
+
+const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
+
+/** Holds the game still while `paused`. */
+export function usePausedFrame(frame: GameFrameController, paused: boolean): void {
+  useEffect(() => {
+    if (!paused) return;
+    const owner = Symbol();
+    pausedHudOwners.set(frame, owner);
+    frame.pause();
+    return () => {
+      // A remount can claim the same paused frame before the outgoing HUD releases it.
+      queueMicrotask(() => {
+        if (pausedHudOwners.get(frame) !== owner) return;
+        pausedHudOwners.delete(frame);
+        frame.resume();
+        // Only now can the host's own pointer take the keyboard, in a game that has one.
+        if (document.activeElement?.localName === 'iframe') frame.focusGame?.();
+      });
+    };
+  }, [frame, paused]);
 }

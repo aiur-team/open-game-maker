@@ -1,0 +1,33 @@
+/* The filter of a long list and Compare (issue 4436), from prototypes/ui/editor-presets: glass.css (.chg-n) and board.css
+   (.three). */
+.ev .set .seg .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--dark);
+  background: var(--yellow);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev .set .seg button:disabled {
+  opacity: 0.45;
+}
+.ev .set .two:has(> .hold) > * {
+  flex: 1 1 auto;
+  padding: 0 10px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+  white-space: nowrap;
+}
+/* A finger rests on it for as long as it takes: no scrolling, no text menu. */
+.ev .set .hold {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ev .set .two > .ogm-glass-button.hold[aria-pressed='true'] {
+  color: var(--ink);
+}

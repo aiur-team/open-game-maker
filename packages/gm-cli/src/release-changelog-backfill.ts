@@ -1,5 +1,6 @@
 import type { ChangeNote } from '@ogm/contracts';
 import { collectReleaseNotes, resolveReleaseSource } from './publish-release-notes.js';
+import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 type Git = (args: string[]) => { ok: boolean; out: string; err: string };
 export type ReleaseCandidate = {
@@ -17,6 +18,7 @@ export function planChangelogBackfill(input: {
   repoPath: string;
   limit: number;
   publicRepo?: boolean;
+  move?: RepoMove | null;
 }) {
   const entries: { id: string; sha: string; items: ChangeNote[] }[] = [];
   const start = Math.max(0, input.releases.length - input.limit);
@@ -24,8 +26,10 @@ export function planChangelogBackfill(input: {
     const release = input.releases[index]!;
     if (release.kind !== 'publish' || release.backfilled) continue;
     const previous = input.releases[index - 1];
-    const base = previous ? resolveReleaseSource(input.git, previous.id, previous.sourceSha, previous.tag) : null;
-    const head = resolveReleaseSource(input.git, release.id, release.sourceSha, release.tag);
+    const source = ({ id, sourceSha, tag }: ReleaseCandidate) =>
+      resolveReleaseSource(input.git, id, sourceSha, tag, input.move);
+    const base = previous ? source(previous) : null;
+    const head = source(release);
     if (!head) continue;
     const items = collectReleaseNotes({
       git: input.git,

@@ -13,6 +13,7 @@ import { AdmissionRefused } from '../jobs/admission.js';
 // A turn is at most two capped CLI calls (an answer and one parse retry), $0.05 each.
 export const DRAFT_TURN_MAX_MICRO_USD = 100_000;
 export const DRAFT_LIMIT_TEXT = "That's as far as this chat can go. Start a new game to keep talking.";
+export const DRAFT_PAUSED_TEXT = 'Paused by an admin. Your words are kept: write again once the agents are back on.';
 export const DRAFT_ALLOWANCE_TEXT =
   "You've reached your spending limit for now. This conversation is saved. Try again after your allowance resets.";
 
@@ -92,6 +93,7 @@ export function reserveNextDraftTurn(deps: AppDeps, draftId: string): TurnAdmiss
             (row) =>
               row.actor === 'agent' &&
               row.text !== DRAFT_LIMIT_TEXT &&
+              row.text !== DRAFT_PAUSED_TEXT &&
               row.text !== DRAFT_ALLOWANCE_TEXT &&
               (!earliest || row.at < earliest),
           ).length

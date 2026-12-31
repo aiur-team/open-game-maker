@@ -47,13 +47,15 @@ function withoutCoreOverrides(rest: MapValue, isCore: (path: string) => boolean)
   return kept.length ? { ...others, overrides: Object.fromEntries(kept) } : others;
 }
 
+const isCore = (path: string) => path.startsWith('vendor/core/');
+
 /** Fail closed unless only the selected importer's graph and pnpm peer contexts can have changed. */
 export function scopedLockfile(
   baseText: string,
   headText: string,
   gamePath: string,
   manifestText: string,
-  coreArchives?: ReadonlyMap<string, string>,
+  pinnedArchives?: ReadonlyMap<string, unknown>,
 ): boolean {
   try {
     if (baseText.length > 2_000_000 || headText.length > 2_000_000) return false;
@@ -67,10 +69,10 @@ export function scopedLockfile(
       ...beforeRest
     } = base;
     const { importers: afterValue, packages: afterPackagesValue, snapshots: afterSnapshotsValue, ...afterRest } = head;
-    const sameRest = coreArchives
+    const sameRest = pinnedArchives
       ? isDeepStrictEqual(
-          withoutCoreOverrides(beforeRest, (path) => path.startsWith('vendor/core/')),
-          withoutCoreOverrides(afterRest, (path) => coreArchives.has(path)),
+          withoutCoreOverrides(beforeRest, isCore),
+          withoutCoreOverrides(afterRest, (path) => isCore(path) && pinnedArchives.has(path)),
         )
       : isDeepStrictEqual(beforeRest, afterRest);
     if (!sameRest) return false;

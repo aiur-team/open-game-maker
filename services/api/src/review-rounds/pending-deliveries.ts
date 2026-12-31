@@ -1,7 +1,8 @@
 import type { AiurClient } from '@ogm/aiur-client';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
-import { inboxDismissals, inboxMessageKey, settleInbox } from '../commands/dismissals.js';
+import { CARD_INBOX, inboxDismissals, inboxMessageKey, settleInbox } from '../commands/dismissals.js';
+import { findRaised } from '../agent-work/raised.js';
 import { markReviewAnswered } from './answer-guard.js';
 import { dismissalDeadline } from './dismissal-deadline.js';
 import { latestRoundForTicket, type ReviewRound } from './store.js';
@@ -181,6 +182,9 @@ async function deliverInboxDismissals(ctx: Context) {
   for (const record of ctx.order('inbox', inboxDismissals(deps.db), (row) => `inbox:${row.id}`)) {
     if (
       record.deliveredAt ||
+      record.source === CARD_INBOX ||
+      // The agent that raised it reads the dismissal itself; no worker waits for a message.
+      record.commands.every(({ id }) => findRaised(deps.db, record.source.slice('game:'.length), id)) ||
       now() < dismissalDeadline(record.dismissedAt) ||
       !ctx.attempt('inbox', `inbox:${record.id}`)
     )

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 
-import { withJobDispatchLock } from '@ogm/builder';
-import { JOB_STAGE_WORDS, type Job, type WorkRef, type WorkRunner } from '@ogm/contracts';
+import { PARENT_TICKET_KEY, ticketHome, withJobDispatchLock } from '@ogm/builder';
+import { JOB_STAGE_WORDS, JobPlan, type Job, type WorkRef, type WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
 
@@ -13,6 +13,7 @@ import { loadAuthorized } from './authorize.js';
 import { active, messageBody } from './controls.js';
 import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
+import { isTerminal } from './state.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
 
 const CANCEL_REASON = 'The creator stopped this request from the app.';
@@ -22,6 +23,30 @@ function liveTickets(deps: AppDeps, row: JobRow): WorkRef[] {
   const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, row.id)).all();
   if (!recorded.length) return [{ repo: row.aiurRepo!, issue: row.aiurIssueNumber! }];
   return recorded.filter((t) => t.terminalState === null).map((t) => ({ repo: t.repo, issue: t.issueNumber }));
+}
+
+/**
+ * An admitted job outside the filing lock: its filing broke half way, or has not begun. Intake says so on the job only
+ * at the end, so the tickets are the recorded ones plus any GitHub made without our hearing of it, found by its marker.
+ */
+async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> {
+  const recorded = deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, row.id)).all();
+  const refs = recorded.filter((t) => t.terminalState === null).map((t) => ({ repo: t.repo, issue: t.issueNumber }));
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, row.gameId)).get()!;
+  const { repo } = ticketHome(game, `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`);
+  const issues = deps.registry.issueStateWriter;
+  if (!repo || !issues?.findByMarkers) return refs;
+  const planned = JobPlan.parse(JSON.parse(row.plan)).tickets.map(({ key }) => key);
+  const keys =
+    row.kind !== 'new_game'
+      ? planned
+      : [PARENT_TICKET_KEY, ...(row.worker === 'external' ? planned : ['new-game-plan'])];
+  for (const key of keys) {
+    if (recorded.some((t) => t.key === key)) continue;
+    const found = await issues.findByMarkers(repo, row.id, key);
+    if (found) refs.push({ repo, issue: found.number });
+  }
+  return refs;
 }
 
 const filedAndLive = (deps: AppDeps, row: JobRow) =>
@@ -38,19 +63,34 @@ const lifecycle = (deps: AppDeps) => ({
   },
 });
 
-/** Stops a filed job: closes its live tickets, then ends the job. */
-function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<Job> {
+function unconfirmed(deps: AppDeps, jobId: string, error: unknown): never {
+  deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId, error: (error as Error).name });
+  throw new HttpError(503, 'cancel_unconfirmed');
+}
+
+/**
+ * Stops a job that is filed, or whose filing broke half way: closes its live tickets, then ends the job. Nothing for a
+ * job still in the queue: one that is being filed is waited for, or its ticket would stay open with nobody to close it.
+ */
+function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<Job | undefined> {
   return withJobDispatchLock(jobId, async () => {
     const current = findJobRow(deps.db, jobId);
-    if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+    const halfFiled =
+      current.state === 'admitted' && (current.aiurIssueNumber === null || isWorkBacked(deps.db, current));
+    if (!halfFiled) {
+      if (['queued', 'admitted'].includes(current.state) || !isWorkBacked(deps.db, current)) return undefined;
+      if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+    }
+    const tickets = halfFiled
+      ? await halfFiledTickets(deps, current).catch((error: unknown) => unconfirmed(deps, jobId, error))
+      : liveTickets(deps, current);
     let closedFirst = false;
-    for (const ref of liveTickets(deps, current)) {
+    for (const ref of tickets) {
       let applied: boolean;
       try {
         ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${jobId}`));
       } catch (error) {
-        deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId, error: (error as Error).name });
-        throw new HttpError(503, 'cancel_unconfirmed');
+        unconfirmed(deps, jobId, error);
       }
       // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
       if (!applied) {
@@ -69,7 +109,8 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
         )
         .run();
     }
-    if (closedFirst) throw new HttpError(409, 'job_not_active');
+    // The poller never reads a half-filed job, so this is the only end it can get.
+    if (closedFirst && !halfFiled) throw new HttpError(409, 'job_not_active');
     // No aiur usage will settle a deferred release, so the reservation is released now.
     return markTerminal(lifecycle(deps), jobId, 'cancelled');
   });
@@ -81,11 +122,15 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
  */
 export function stopFor(deps: AppDeps, row: JobRow): (() => Promise<Job>) | undefined {
   const runner = deps.registry.workRunner;
-  if (runner && filedAndLive(deps, row)) return () => cancelWork(deps, runner, row.id);
-  if (row.aiurIssueNumber !== null || !['queued', 'admitted'].includes(row.state)) return undefined;
   // One of a plan's tickets may already be open on GitHub without its job saying so; only the cancel route closes that.
-  if (row.idempotencyKey?.startsWith('planner:')) return undefined;
-  return () =>
+  const unfiled =
+    row.aiurIssueNumber === null &&
+    ['queued', 'admitted'].includes(row.state) &&
+    !row.idempotencyKey?.startsWith('planner:');
+  if (!unfiled && !(runner && filedAndLive(deps, row))) return undefined;
+  // `row` may be filed by the time the filing lock is free, so what to do is decided there.
+  return async () =>
+    (runner && (await cancelWork(deps, runner, row.id))) ??
     withJobDispatchLock(row.id, async () =>
       cancelBeforeFiling(deps, row.id, ({ id }) => markTerminal(lifecycle(deps), id, 'cancelled')),
     );
@@ -102,8 +147,8 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.cancel');
-      if (!filedAndLive(deps, row)) return next();
-      const job = await cancelWork(deps, runner, row.id);
+      const job = isTerminal(row.state) ? undefined : await cancelWork(deps, runner, row.id);
+      if (!job) return next();
       return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
     })
     .post('/:id/message', async (c, next) => {

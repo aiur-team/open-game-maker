@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { AiurConfigError, AiurContractError, AiurHttpError, AiurUnavailableError } from '@ogm/aiur-client';
-import { CreateJobRequest, Id, JobPlan, MicroUsd, type JobModelSettings } from '@ogm/contracts';
+import { CreateJobRequest, GameId, JobPlan, MicroUsd, type JobModelSettings } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
@@ -22,14 +22,18 @@ import { createControlsRoutes, storedDaemonFor } from './controls.js';
 import { createWorkRoutes } from './work-routes.js';
 import { findJob, findJobRow, listJobs } from './repo.js';
 import { raiseCap } from './spend-cap.js';
+import { requireStudioPlan } from './studio-plan.js';
 import { isTerminal } from './state.js';
 import { allowJobCreate } from './rate-limit.js';
 import { prepareOwnerCaptures, reportLog } from '../reports/owner-captures.js';
 import { scheduleReportCaptures } from '../reports/capture-delivery.js';
+import { listSince } from '../build-chat/store.js';
+import { allowsMeteredDispatch } from '../gameplay/policy.js';
+import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 
 export const prefix = '/api/v1';
 
-const listQuery = z.union([z.object({ gameId: Id }).strict(), z.object({ state: z.literal('active') }).strict()]);
+const listQuery = z.union([z.object({ gameId: GameId }).strict(), z.object({ state: z.literal('active') }).strict()]);
 const patchBody = z.object({ plan: JobPlan }).strict();
 const raiseBody = z.object({ amountMicroUsd: MicroUsd }).strict();
 
@@ -95,6 +99,15 @@ const routes = new Hono<ApiBindings>()
         actorFromPrincipal(principal),
       );
       if (bindReportCaptures) scheduleReportCaptures(deps, bindReportCaptures.reportId);
+      if (
+        !accepted.reused &&
+        body.idempotencyKey?.startsWith('edit:bug-') &&
+        allowsMeteredDispatch(c) &&
+        getsTaskAnswer(deps, principal.userId, accepted.jobId)
+      ) {
+        const opening = listSince(deps.sqlite, accepted.jobId, 0, 1)[0];
+        if (opening) answerTask(deps, principal.userId, opening, { bugReport: true });
+      }
       return c.json(acceptedView(budgetAudience(c), accepted), 202);
     } catch (error) {
       if (error instanceof AdmissionRefused) return c.json(refusalView(budgetAudience(c), error.body), 402);
@@ -179,6 +192,7 @@ const routes = new Hono<ApiBindings>()
     if (row.state !== 'queued' || (row.idempotencyKey ?? '').startsWith('planner:'))
       throw new HttpError(409, 'job_not_queued');
     const { plan } = await parseBody(c, patchBody);
+    requireStudioPlan(row.kind, plan);
     const updated = deps.db
       .update(schema.jobs)
       .set({ plan: JSON.stringify(plan), updatedAt: new Date().toISOString() })

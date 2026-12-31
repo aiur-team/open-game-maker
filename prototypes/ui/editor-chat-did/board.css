@@ -1,0 +1,25 @@
+/* Layout of the new parts, on the approved boards' styles. Copied into every editor-* folder. */
+body{margin:0;background:#0f0e16}
+/* A name takes two lines at most; a longer one is cut. */
+.ev .ctl>.n{display:flex;align-items:center;gap:8px}
+.ev .ctl>.n .name{min-width:0}
+.ev .ctl>.n .w{padding-bottom:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
+.ev .ctl.sw>.n{flex:1;width:auto;min-width:0}
+.ev .ctl>.n small{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 12px/1.1 var(--body);color:var(--acc)}
+.ev .ctl>.v{white-space:nowrap}
+.ev .ctl>.mini-reset{position:relative;margin:0 -4px 0 -6px}
+.ev .three{display:flex;gap:8px}
+.ev .three .btn{flex:1 1 auto;padding:0 10px;font-size:15px;white-space:nowrap}
+/* Compare is held: the list shows the saved values, in the blue of what is chosen. */
+.ev .btn.holding{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));border-color:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--acc)}
+.ev .ctl.chg.was{background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 50%,transparent)}
+.ev .ctl.chg.was::before{background:var(--acc)}
+.ev .ctl.chg.was>.v{color:var(--acc)}
+.ev .naming{display:flex;gap:8px;margin-top:3px}
+.ev .naming .input{flex:1;min-width:0;box-shadow:0 0 0 3px var(--acc)}
+/* 44 px to touch where the drawn control is smaller. */
+.ev :is(.mini-reset,.switch,.chip>button,.orb.sm,.navx,.hdl,.mode>button)::before,
+.ev .ab-tools .gb::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;translate:-50% -50%}
+.ev :is(.switch)::before{width:60px}
+.ev :is(.navx,.mode>button){position:relative}
+.ev .chip>button{position:relative}

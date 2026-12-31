@@ -3,7 +3,7 @@ import { createRig, RigSet } from '@gm/sdk/camera';
 import Phaser from 'phaser';
 
 import { game, getGameContext, type TemplateContext } from '../game.js';
-import { hud } from '../hud.js';
+import { editor, hud } from '../hud.js';
 import { GROUND_Y, PLAYER_HEIGHT, PLAYER_WIDTH } from '../state.js';
 
 const LOCAL_COLOUR = 0x56c7ff;
@@ -96,6 +96,6 @@ export class Level extends Phaser.Scene {
     }
 
     const model = hud(context.state.players, context.localPlayerIndex);
-    this.hudText?.setText(`P${model.player}`);
+    this.hudText?.setText(`P${model.player}`).setVisible(!editor.editing());
   }
 }

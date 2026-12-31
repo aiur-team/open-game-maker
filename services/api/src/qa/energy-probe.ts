@@ -9,7 +9,7 @@ import { readQaState } from './state.js';
 import { cleanupEnergyProbeReport } from './energy-report.js';
 
 const KEY = 'qa:energy-probe';
-type Lease = { id: string; email: string; previous: { newGames: number | null; edits: number | null } | null };
+type Lease = { id: string; email: string; previous: { newGames: number | null } | null };
 
 function lease(db: Db): Lease | null {
   const row = db.select().from(schema.appMeta).where(eq(schema.appMeta.key, KEY)).get();
@@ -36,14 +36,14 @@ export function beginEnergyProbe(db: Db): Lease {
     const value: Lease = {
       id: randomUUID(),
       email: qa.email,
-      previous: row ? { newGames: row.newGames, edits: row.edits } : null,
+      previous: row ? { newGames: row.newGames } : null,
     };
     tx.insert(schema.appMeta)
       .values({ key: KEY, value: JSON.stringify(value) })
       .run();
     tx.insert(schema.weeklyJobBudgets)
-      .values({ email: qa.email, newGames: 0, edits: 0 })
-      .onConflictDoUpdate({ target: schema.weeklyJobBudgets.email, set: { newGames: 0, edits: 0 } })
+      .values({ email: qa.email, newGames: 0 })
+      .onConflictDoUpdate({ target: schema.weeklyJobBudgets.email, set: { newGames: 0 } })
       .run();
     return value;
   });

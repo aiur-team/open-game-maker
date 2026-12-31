@@ -4,9 +4,10 @@ import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
 import { createExternalUpdateChecker, type ExternalUpdateInput } from './external-game-update.js';
-import type { OperationContext } from './ops/context.js';
+import type { OperationContext, RepositoryResolver } from './ops/context.js';
+import { registerSourceRoutes } from './source/routes.js';
 
-type RefuseCaller = (context: Context) => Response | undefined;
+export type RefuseCaller = (context: Context) => Response | undefined;
 
 export function internalCallerGuard(
   token: string,
@@ -61,4 +62,20 @@ export function registerExternalUpdateRoute(
       return context.json({ error: 'external_update_unavailable' }, 503);
     }
   });
+}
+
+/** What the API reads of one game's repository. */
+export function registerGameRoutes(
+  app: Hono,
+  refuseCaller: RefuseCaller,
+  dependencies: {
+    operations: Pick<OperationContext, 'app' | 'checkouts'>;
+    repos: RepositoryResolver;
+    sourceRepos?: RepositoryResolver;
+  },
+): void {
+  const { repos, sourceRepos } = dependencies;
+  const { app: github, checkouts } = dependencies.operations;
+  registerExternalUpdateRoute(app, refuseCaller, { app: github, repos: sourceRepos ?? repos });
+  registerSourceRoutes(app, refuseCaller, { app: github, repos, checkouts });
 }

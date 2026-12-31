@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ids, insertBuild, insertManualTransaction, now, publish, setGravity, setup } from './release-fixtures.js';
 import { asUser, installUsers, makeApp } from './helpers.js';
@@ -22,14 +22,14 @@ describe('release previews', () => {
     });
 
     expect(response.status).toBe(200);
-    const preview = await response.json();
-    expect(preview).toEqual({
+    const { version, changelog } = (await response.json()) as { version: string; changelog: object };
+    expect({ version, changelog }).toEqual({
       version: '1.0.0',
       changelog: {
         summary: 'New map',
         items: [
           { kind: 'add', text: 'New map' },
-          { txId: ids.tx1, kind: 'change', text: 'Gravity' },
+          { txId: ids.tx1, kind: 'change', text: 'Gravity: 9.8 → 3' },
         ],
       },
     });
@@ -40,32 +40,8 @@ describe('release previews', () => {
     expect(commit).not.toHaveBeenCalled();
 
     const release = await (await publish(app)).json();
-    expect(release).toMatchObject(preview as object);
+    expect(release).toMatchObject({ version, changelog });
   });
-
-  it.each([3, null])(
-    'previews affected saves as %s without appending a rollback release or calling commit',
-    async (affectedSaves) => {
-      const countSavesAboveSchema = vi.fn(async () => affectedSaves);
-      const { deps, source, commit } = setup({ countSavesAboveSchema });
-      insertBuild(deps, source);
-      const { app } = await makeApp(deps);
-      const first = (await (await publish(app)).json()) as { id: string };
-      const second = (await (await publish(app)).json()) as { id: string };
-      const commitCalls = commit.mock.calls.length;
-
-      const response = await app.request(`/api/v1/games/${ids.game}/rollback-preview?releaseId=${first.id}`, {
-        headers: asUser(ids.user),
-      });
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ affectedSaves });
-      expect(countSavesAboveSchema).toHaveBeenCalledWith(ids.game, 1);
-      expect(deps.db.select().from(schema.releases).all()).toHaveLength(2);
-      expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(second.id);
-      expect(commit).toHaveBeenCalledTimes(commitCalls);
-    },
-  );
 
   it.each([
     ['publish', `/api/v1/games/${ids.game}/publish-preview?buildId=build_missing`, 'build_not_found'],

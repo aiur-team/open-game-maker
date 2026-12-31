@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { GlassButton } from '../../components/glass/Glass';
 import { GlassDialog } from '../../components/glass/GlassDialog';
 
+/** Every question before an admin change (AdminCosts.dc.html, "Stop Netlify?"): Cancel beside the change itself. */
 export function ConfirmDialog({
   title,
   children,
@@ -12,6 +13,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   returnFocus,
+  part,
 }: {
   title: string;
   children: ReactNode;
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   onConfirm(): void | Promise<void>;
   onCancel(): void;
   returnFocus?(invoker: HTMLElement | null): void;
+  part?: string;
 }) {
   return (
     <GlassDialog
@@ -31,19 +34,21 @@ export function ConfirmDialog({
       }}
       returnFocus={returnFocus}
       className="admin-dialog"
-      backdropClassName="admin-dialog-backdrop"
+      closeOnBackdrop
+      backdropClassName="admin-dialog-scrim"
+      part={part}
     >
-      <div>{children}</div>
+      {children}
       {error ? (
         <p className="admin-dialog-error" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="admin-dialog-actions">
-        <GlassButton size="sm" disabled={busy} onClick={onCancel}>
+      <div className="admin-dialog-buttons">
+        <GlassButton disabled={busy} onClick={onCancel}>
           Cancel
         </GlassButton>
-        <GlassButton tone="danger" size="lg" disabled={busy} onClick={onConfirm}>
+        <GlassButton tone="danger" disabled={busy} onClick={onConfirm}>
           {busy ? 'Saving…' : confirmLabel}
         </GlassButton>
       </div>

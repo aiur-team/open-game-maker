@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { apiMediaProps } from '../../../lib/api/origin';
 import { LicenceBadge, type LicenceKind } from '../Catalogue';
 import { PreviewIcon } from './PreviewIcon';
 import './cat-board.css';
@@ -11,17 +12,20 @@ const MINI: Size = { width: 96, height: 110 };
 /**
  * A high-resolution map that fills the stage and can be enlarged with touch or buttons. Markup and classes are
  * CatMap.dc.html line 18: the cover stage, the `.gf` zoom group and the `.gf` summary card with the minimap.
+ * A `picture` is the same stage for any one image: it shows whole at 100% and has no summary card.
  */
 export function MapPreview({
   source,
   title,
   pack,
   license,
+  picture,
 }: {
   source: string;
   title: string;
-  pack: string;
+  pack?: string;
   license?: LicenceKind;
+  picture?: { pixelated?: boolean };
 }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -42,8 +46,9 @@ export function MapPreview({
     return () => observer.disconnect();
   }, []);
 
-  // At 100% the image covers the stage, as the board's map does; zoom enlarges it from there.
-  const cover = natural ? Math.max(stage.width / natural.width, stage.height / natural.height) : 0;
+  // At 100% a map covers the stage, as its board does, and a picture fits inside it; zoom enlarges from there.
+  const fit = picture ? Math.min : Math.max;
+  const cover = natural ? fit(stage.width / natural.width, stage.height / natural.height) : 0;
   const size = (scale: number) =>
     natural && cover
       ? { width: natural.width * cover * scale, height: natural.height * cover * scale }
@@ -108,6 +113,7 @@ export function MapPreview({
     <div
       ref={surface}
       className="ogm-map-preview"
+      data-picture={picture ? (picture.pixelated ? 'pixelated' : 'smooth') : undefined}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -115,7 +121,7 @@ export function MapPreview({
     >
       <img
         className="ogm-map-image"
-        src={source}
+        {...apiMediaProps(source)}
         alt={title}
         onLoad={(event) =>
           setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
@@ -131,30 +137,32 @@ export function MapPreview({
           <PreviewIcon name="zoom-out" />
         </button>
       </div>
-      <div className="gf ogm-map-summary">
-        <div className="ogm-map-mini">
-          <img src={source} alt="" />
-          <span
-            aria-hidden="true"
-            style={{
-              left: `${horizontal.start}%`,
-              top: `${vertical.start}%`,
-              width: `${horizontal.span}%`,
-              height: `${vertical.span}%`,
-            }}
-          />
+      {!picture && (
+        <div className="gf ogm-map-summary">
+          <div className="ogm-map-mini">
+            <img src={source} alt="" />
+            <span
+              aria-hidden="true"
+              style={{
+                left: `${horizontal.start}%`,
+                top: `${vertical.start}%`,
+                width: `${horizontal.span}%`,
+                height: `${vertical.span}%`,
+              }}
+            />
+          </div>
+          <div className="ogm-map-text">
+            <div className="h3">{title}</div>
+            <div className="sub">{pack}</div>
+            {license && (
+              <div>
+                <LicenceBadge kind={license} className="lic" />
+              </div>
+            )}
+          </div>
+          <span className="t-num">{Math.round(zoom * 100)}%</span>
         </div>
-        <div className="ogm-map-text">
-          <div className="h3">{title}</div>
-          <div className="sub">{pack}</div>
-          {license && (
-            <div>
-              <LicenceBadge kind={license} className="lic" />
-            </div>
-          )}
-        </div>
-        <span className="t-num">{Math.round(zoom * 100)}%</span>
-      </div>
+      )}
     </div>
   );
 }

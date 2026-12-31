@@ -14,6 +14,7 @@ import {
 import type { CorePinBundle } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
 import { fill, isExecutable, readTemplate, WORKSPACE_ROOT } from './files.js';
+import { AGENTS_INDEX, CLAUDE_MD } from './own-game.js';
 import { LABELS, type TemplateLabel } from './labels.js';
 import { checkedVendoredFiles } from './vendored-files.js';
 import { checkedStandaloneInventory } from './standalone-inventory.js';
@@ -38,7 +39,7 @@ export function parseTemplateRef(ref: string): Engine {
 
 export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string = WORKSPACE_ROOT): RepoTemplate {
   const engine = parseTemplateRef(ref);
-  const values = { gameId: ctx.gameId };
+  const values = { gameId: ctx.gameId, index: AGENTS_INDEX };
   const scaffoldFiles = scaffold(engine, root, values);
   const scaffoldPaths = new Set(scaffoldFiles.map((file) => file.path));
 
@@ -47,7 +48,9 @@ export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string =
       ? [{ path: '.github/pull_request_template.md', content: readTemplate('pull_request_template.md') }]
       : []),
     { path: '.github/workflows/ci.yml', content: readTemplate('ci.yml') },
+    { path: '.github/workflows/ticket-roles.yml', content: readTemplate('ticket-roles.yml') },
     { path: 'AGENTS.md', content: fill(readTemplate('AGENTS.md'), values) },
+    { path: 'CLAUDE.md', content: CLAUDE_MD },
     ...(!scaffoldPaths.has('README.md')
       ? [{ path: 'README.md', content: fill(readTemplate('README.md'), values) }]
       : []),
@@ -68,7 +71,7 @@ export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string =
 }
 
 // `templates/game-<engine>/` from the workspace when OGM-023/024/055 have landed, else a `gm new`-shaped placeholder.
-function scaffold(engine: Engine, root: string, values: Record<string, string>): TemplateFile[] {
+export function scaffold(engine: Engine, root: string, values: Record<string, string>): TemplateFile[] {
   const dir = join(root, 'templates', `game-${engine}`);
   const paths = existsSync(dir)
     ? execFileSync('git', ['ls-files', '-z', '--cached', '--', '.'], { cwd: dir })
@@ -144,7 +147,7 @@ const LOCK_FIELDS = 'phase id sha256 path source files license rights credit met
 const RIGHTS_FIELDS = 'uses audience redistribution attribution'.split(' ');
 // The lock is committed, so no string in it names a host path, carries a signed or credentialed URL, or is a token.
 const PRIVATE_VALUE =
-  /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|PRIVATE KEY/i;
+  /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|oga1\.agt_|PRIVATE KEY/i;
 export const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -229,7 +232,8 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
       content: fill(readTemplate('standalone/aiur-config.example'), { repo, port: `${port}` }),
     },
     { path: '.aiur/prompt.md.liquid', content: renderDaemonFiles().prompt },
-    { path: 'AGENTS.md', content: fill(readTemplate('standalone/AGENTS.md'), { slug }) },
+    { path: 'AGENTS.md', content: fill(readTemplate('standalone/AGENTS.md'), { slug, index: AGENTS_INDEX }) },
+    { path: 'CLAUDE.md', content: CLAUDE_MD },
     { path: 'CREDITS.md', content: renderCredits(lock) },
     { path: 'assets.lock.json', content: json(lock) },
     { path: 'gm.manifest.json', content: json(manifest) },

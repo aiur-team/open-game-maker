@@ -81,17 +81,31 @@ export function launch(
   disableGpuCompositing = false,
   handleSIGINT = true,
   extraArgs: readonly string[] = [],
+  /** Chromium's own sandbox, which Playwright leaves off: for pages from outside the studio (#4698). */
+  chromiumSandbox = false,
 ): Promise<Browser> {
   const args = software
     ? [...SOFTWARE_ARGS, ...(disableGpuCompositing ? ['--disable-gpu-compositing'] : [])]
     : GPU_ARGS;
-  return launchScoped(chromium, { headless: true, args: [...args, ...MUTE_AUDIO_ARGS, ...extraArgs], handleSIGINT });
+  return launchScoped(chromium, {
+    headless: true,
+    args: [...args, ...MUTE_AUDIO_ARGS, ...extraArgs],
+    handleSIGINT,
+    chromiumSandbox,
+  });
 }
+
+/**
+ * WebKit on Linux paints pages with Skia on the GPU, which can write into a game's WebGL context: a blurred loading
+ * picture made Blobs draw one wrong texture everywhere (#3663). Painting pages on the CPU avoids it. Apple's WebKit has
+ * no Skia, so this hides nothing an iPhone would show.
+ */
+const WEBKIT_ENV = { ...MUTED_AUDIO_ENV, WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1' };
 
 /** Headless WebKit, the engine behind every iPhone browser, with no sound server so it plays nothing aloud. */
 export function launchWebkit(): Promise<Browser> {
   // eslint-disable-next-line no-restricted-properties -- the browser inherits the caller's whole environment (DISPLAY, PATH)
-  return launchScoped(webkit, { headless: true, env: { ...process.env, ...MUTED_AUDIO_ENV } });
+  return launchScoped(webkit, { headless: true, env: { ...process.env, ...WEBKIT_ENV } });
 }
 
 /**
@@ -103,7 +117,7 @@ export function launchWebkitProfile(profile: string, options: BrowserContextOpti
     ...options,
     headless: true,
     // eslint-disable-next-line no-restricted-properties -- the browser inherits the caller's whole environment (DISPLAY, PATH)
-    env: { ...process.env, ...MUTED_AUDIO_ENV },
+    env: { ...process.env, ...WEBKIT_ENV },
   });
 }
 

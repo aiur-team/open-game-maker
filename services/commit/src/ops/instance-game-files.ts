@@ -11,11 +11,11 @@ import { InstanceLockResolutionError, resolveInstanceLockImporter } from './inst
 import { prepareInstanceTemplate, readInstanceCorePin, type InstanceCorePin } from './instance-template.js';
 import { instanceCoreOverrides } from './instance-overrides.js';
 
-type InstanceBase = { request: GitHubRequest; repository: GameRepository; sha: string };
+export type InstanceBase = { request: GitHubRequest; repository: GameRepository; sha: string };
 
 type Content = { encoding?: string; content?: string };
 
-async function readInstanceFile(base: InstanceBase, path: string): Promise<string> {
+export async function readInstanceFile(base: InstanceBase, path: string): Promise<string> {
   const { request, repository, sha } = base;
   const { data } = await request<Content>('GET /repos/{owner}/{repo}/contents/{path}', {
     ...repository,

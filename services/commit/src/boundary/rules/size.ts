@@ -6,6 +6,7 @@ import { ogmMetadataPath } from '../overlay.js';
 import { gameRelative } from '../game-relative.js';
 import type { LockTransitionInput } from '../pinned-files.js';
 import type { BoundaryReason, BoundaryRule } from '../types.js';
+import { isVerifiedPinFile } from '../vendored-pins.js';
 
 const MIB = 1024 * 1024;
 const MAX_FILE_BYTES = 25 * MIB;
@@ -68,7 +69,7 @@ export const sizeRule: BoundaryRule = (input) => {
       reasons.push(reason(file.path, `file is larger than ${limit / MIB} MiB`));
     }
     const extension = posix.extname(file.path).slice(1).toLocaleLowerCase();
-    if (file.binary && !BINARY_EXTENSIONS.has(extension) && !input.verifiedCoreFiles?.has(file.path)) {
+    if (file.binary && !BINARY_EXTENSIONS.has(extension) && !isVerifiedPinFile(input, file)) {
       reasons.push(reason(file.path, 'file type not allowed in a game repository'));
     }
     if (

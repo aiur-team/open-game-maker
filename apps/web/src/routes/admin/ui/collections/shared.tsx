@@ -31,7 +31,8 @@ export function SegmentedDemo({
   block,
   variant,
   rim,
-}: Pick<ComponentProps<typeof GlassSegmented>, 'label' | 'tone' | 'block' | 'variant' | 'rim'>) {
+  material,
+}: Pick<ComponentProps<typeof GlassSegmented>, 'label' | 'tone' | 'block' | 'variant' | 'rim' | 'material'>) {
   const [value, setValue] = useState('a');
   return (
     <GlassSegmented
@@ -40,6 +41,7 @@ export function SegmentedDemo({
       block={block}
       variant={variant}
       rim={rim}
+      material={material}
       value={value}
       onValueChange={setValue}
       options={[

@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ENERGY_BINDING_SOURCE_PREFIX, EnergyAdminView, EnergyView } from '@ogm/contracts';
 
+import { envFileValue } from '../../src/energy/env-file.js';
 import {
   aiurReadings,
   elevenLabsReading,
-  envFileValue,
   falReading,
   aiurCapacityReadings,
   providerReadings,

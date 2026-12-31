@@ -1,0 +1,15 @@
+{
+  "id": "progress-on-open-tasks",
+  "date": "2026-12-22",
+  "quote": "again i’ve asked over multiple cards, queued and parked at bottom left like working, title in same position. always show progress bars and percent. N/A if an error occurred, but i also want you to identify if that ever happens and find the root.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2598#issuecomment-7963543923",
+  "scope": "role:ui",
+  "topic": "task-card-progress",
+  "value": "one-card-with-bar-percent-and-state-label-for-every-open-task",
+  "owner_ticket": 2598,
+  "check": {
+    "kind": "review-only",
+    "reason": "A browser test measures title, bar, percent and state label for every open state on Activity's List and Board. A reviewer must look at any other place that starts to show an open task."
+  },
+  "status": "active"
+}

@@ -305,6 +305,10 @@
         },
         "includeScope": {
           "type": "boolean"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -312,6 +316,333 @@
         "gameId",
         "additions",
         "removals"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_editor_files"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+          }
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "files",
+        "removed"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_version"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^branch\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "taken": {
+          "type": "object",
+          "properties": {
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "keep": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "sha",
+            "keep"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "branch",
+        "from",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "bring_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "waiting": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "read_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "compare_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer",
+        "sha",
+        "digest",
+        "from"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "land_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "boolean",
+          "const": true
+        },
+        "check": {
+          "type": "boolean",
+          "const": true
+        },
+        "take": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "seen": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "seen"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "sha"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "drop_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer"
       ],
       "additionalProperties": false
     },
@@ -558,6 +889,47 @@
                           "rows"
                         ],
                         "additionalProperties": false
+                      },
+                      "grid": {
+                        "type": "object",
+                        "properties": {
+                          "cols": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "rows": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "cell_px": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "origin_px": {
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "description": "x and y of the first square's top left corner."
+                          },
+                          "cut_off": {
+                            "type": "boolean",
+                            "const": true,
+                            "description": "The picture ends inside a square: cols and rows count the whole squares only."
+                          }
+                        },
+                        "required": [
+                          "cols",
+                          "rows",
+                          "cell_px",
+                          "origin_px"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Square play grid on a map or board picture, in the picture's own pixels: square (x, y) starts at origin_px + (x, y) * cell_px."
                       },
                       "sheet_index": {
                         "type": "integer",
@@ -2217,6 +2589,10 @@
             "sha": {
               "type": "string",
               "minLength": 1
+            },
+            "copyAllowed": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [
@@ -2224,6 +2600,10 @@
             "sha"
           ],
           "additionalProperties": false
+        },
+        "ownRepository": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -2232,6 +2612,28 @@
         "slug",
         "templateRef",
         "visibility"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "archive_game_repository"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "archived"
       ],
       "additionalProperties": false
     },
@@ -2268,6 +2670,14 @@
               "content"
             ],
             "additionalProperties": false
+          }
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "promotion": {
@@ -2336,6 +2746,10 @@
         "sha": {
           "type": "string",
           "minLength": 1
+        },
+        "privateInstance": {
+          "type": "boolean",
+          "const": true
         },
         "hostFileGrants": {
           "type": "boolean",
@@ -2468,6 +2882,112 @@
         "gameId",
         "branch",
         "sha"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "submit_change"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Zl}\\p{Zp}]+$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "ticket": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "change": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "minItems": 1,
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "content": {
+                    "type": "string",
+                    "format": "base64",
+                    "contentEncoding": "base64",
+                    "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "100644",
+                      "100755"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "removed": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "path",
+                  "removed"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "hostFileGrants": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "base",
+        "title",
+        "description",
+        "files"
       ],
       "additionalProperties": false
     }

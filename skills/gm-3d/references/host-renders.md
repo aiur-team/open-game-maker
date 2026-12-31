@@ -48,4 +48,4 @@ frames, so a freeze costs one chunk.
 
 Render PNG frames and encode them locally with FFmpeg: `ffmpeg -framerate 30 -i f_%04d.png -c:v libx264 -pix_fmt yuv420p
 -movflags +faststart out.mp4`. Then check the result with `ffprobe`: codec h264, `yuv420p`, the expected width, height
-and duration, and `moov` before `mdat` (that is what `+faststart` does). A phone plays nothing else reliably (gm-verify).
+and duration, and `moov` before `mdat` (that is what `+faststart` does). The one phone-safe profile and level: `gm-verify`.

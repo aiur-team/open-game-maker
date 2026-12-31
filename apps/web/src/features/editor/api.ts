@@ -17,6 +17,7 @@ import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 
 import { api, ApiError, apiFetch, optionalApi, sse, type OptionalCapability } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
+import type { EditorBaseline } from './defaults-of';
 import { saveAccountHeaders } from './save-api';
 import type { ListedScene } from './scenes/scene-api';
 
@@ -55,9 +56,8 @@ export async function requestSceneGrant(
   }
 }
 
-export type GameMetadata = {
+export type GameMetadata = import('../../routes/admin/guard').OwnedGame & {
   id: string;
-  ownerId: string;
   canEdit?: boolean;
   canManageRelease?: boolean;
   releaseState?: 'released' | 'coming_soon';
@@ -152,11 +152,8 @@ export async function getDesignSnapshot(gameId: string, branch: string, signal?:
   return { ...snapshot, buildId: snapshot.buildId ?? NO_BUILD_ID };
 }
 
-/** Shipped values plus creator-created entity baselines, at the current branch revision. */
-export function getEditorBaseline(
-  gameId: string,
-  branch: string,
-): Promise<{ rev: number; doc: DesignDoc; overrides: string[] }> {
+/** Shipped values plus creator-created entity baselines, at the current branch revision, and the live version's. */
+export function getEditorBaseline(gameId: string, branch: string): Promise<EditorBaseline> {
   return api(branchPath(gameId, branch, '/editor/baseline'));
 }
 
@@ -199,7 +196,7 @@ export function createEditorScene(
 export function saveEditorScene(
   gameId: string,
   scene: string,
-  body: { baseRev: number; doc: SceneDoc; label?: string },
+  body: { baseRev: number; doc: SceneDoc; label?: string; replaces?: number },
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
   return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
     method: 'POST',
@@ -347,15 +344,13 @@ export function getOptionalSaves(
   expectedUserId?: string,
   signal?: AbortSignal,
   branch?: string,
+  timeoutMs?: number,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
   const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
-  return withDeadline(signal, (requestSignal) =>
-    optionalApi(path, {
-      signal: requestSignal,
-      cache: 'no-store',
-      headers: { ...saveAccountHeaders(expectedUserId), ...(branch ? { 'x-save-branch': branch } : {}) },
-    }),
-  );
+  const headers = { ...saveAccountHeaders(expectedUserId), ...(branch ? { 'x-save-branch': branch } : {}) };
+  const request = (bounded: AbortSignal) =>
+    optionalApi<{ slots: SaveSlot[] }>(path, { signal: bounded, cache: 'no-store', headers });
+  return withDeadline(signal, request, timeoutMs);
 }
 
 export {

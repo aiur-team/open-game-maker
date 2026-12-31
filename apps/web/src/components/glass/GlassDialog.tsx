@@ -39,7 +39,8 @@ export function GlassDialog({
   placement?: 'bottom' | 'fullscreen';
   role?: 'dialog' | 'alertdialog';
   renderHeading?(title: ReactNode, id: string): ReactNode;
-  variant?: 'sheet' | 'live-voice';
+  /** `page` fills the screen with a canvas board's living background; its heading and body come from the caller. */
+  variant?: 'sheet' | 'page' | 'live-voice';
   heading?(titleId: string): ReactNode;
   inline?: boolean;
   part?: string;
@@ -53,14 +54,20 @@ export function GlassDialog({
       onClose={onClose}
       returnFocus={returnFocus}
       className={[
-        variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
+        variant === 'page' && 'ogm-board ogm-page-dialog',
+        variant === 'live-voice' && 'ogm-voice-dialog',
+        variant === 'sheet' && 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
         variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',
         variant === 'sheet' && placement === 'fullscreen' && 'ogm-fullscreen',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
-      backdropClassName={['ogm-glass-scrim', variant === 'live-voice' && 'ogm-voice-scrim', backdropClassName]
+      backdropClassName={[
+        variant !== 'page' && 'ogm-glass-scrim',
+        variant === 'live-voice' && 'ogm-voice-scrim',
+        backdropClassName,
+      ]
         .filter(Boolean)
         .join(' ')}
       gameOverlay={gameOverlay}
@@ -73,6 +80,14 @@ export function GlassDialog({
       part={part}
       theme={theme}
     >
+      {variant === 'page' ? (
+        <div className="glows" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      ) : null}
       {children}
     </Dialog>
   );

@@ -9,8 +9,14 @@ export function usePlayerSettings() {
     const sync = (event: StorageEvent) => {
       if (event.key === 'ogm.settings' || event.key === null) setSettings(loadSettings());
     };
+    // Another menu of this page: the loading menu can still be open over the running game's own (#3827).
+    const syncHere = (event: Event) => setSettings((event as CustomEvent<PlayerSettings>).detail);
     window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
+    window.addEventListener('ogm:player-settings', syncHere);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('ogm:player-settings', syncHere);
+    };
   }, []);
   const update = (patch: Partial<PlayerSettings>) => {
     let latest = settings;

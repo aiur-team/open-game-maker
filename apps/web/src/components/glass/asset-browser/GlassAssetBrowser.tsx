@@ -1,13 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
-import { CatalogueIcon } from '../CatalogueIcon';
 import { CatalogueSearch } from '../CatalogueSearch';
-import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
 import { BrowserAssetCard, BrowserCategoryCard } from './AssetBrowserCards';
 import { AssetBrowserCardGroup } from './AssetBrowserCardGroup';
+import { AssetBrowserTools } from './AssetBrowserTools';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
 import { AssetBrowserViewHead } from './AssetBrowserSelectAll';
@@ -15,13 +14,13 @@ import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
-import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { hasOwnPage, type AssetBrowserItem, type AssetBrowserReview, type GlassAssetBrowserProps } from './types';
+import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
   { value: 'all', label: 'All assets' },
 ];
-const sortLabels = { pack: 'Sort: pack order', az: 'Sort: A to Z', za: 'Sort: Z to A' };
 const sortOptions = [
   { value: 'pack', label: 'Pack' },
   { value: 'az', label: 'A–Z' },
@@ -30,6 +29,7 @@ const sortOptions = [
 
 export function GlassAssetBrowser({
   surface = 'catalogue',
+  startInBulk = false,
   game,
   scope = 'allowed',
   onScopeChange,
@@ -52,6 +52,7 @@ export function GlassAssetBrowser({
   facet,
   sort,
   selected,
+  covered,
   onToggle,
   onClear,
   selectionVote,
@@ -67,18 +68,20 @@ export function GlassAssetBrowser({
   const filterRef = useRef<HTMLButtonElement>(null);
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
   const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
-  const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
+  const selectedIds = useMemo(
+    () => new Set([...selected.map((item) => item.id), ...(covered ?? [])]),
+    [selected, covered],
+  );
   const crumbRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusBreadcrumb = useRef(false);
   const pathKey = breadcrumbs.map(({ id }) => id).join('/');
-  const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
+  const [bulkOn, setBulkOn] = useState(startInBulk);
+  // Something that is selected, such as by an earlier visit, must show where it is.
+  const bulk = bulkOn || selected.length > 0;
+  usePathEnd(crumbRef, breadcrumbs, packs || siblings, sort);
   useLayoutEffect(() => {
-    const nav = crumbRef.current;
-    if (nav) {
-      nav.scrollLeft = nav.scrollWidth;
-      if (focusBreadcrumb.current) nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-    }
+    if (focusBreadcrumb.current) crumbRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     focusBreadcrumb.current = false;
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
@@ -88,9 +91,10 @@ export function GlassAssetBrowser({
     <BrowserAssetCard
       key={item.id}
       item={item}
+      bulk={bulk}
       selected={selectedIds.has(item.id)}
       onToggle={() => onToggle(item)}
-      onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+      onOpen={onOpenAsset && hasOwnPage(item, surface, !!game) ? () => onOpenAsset(item) : undefined}
       review={itemReview(item)}
       onReview={openReview}
     />
@@ -129,6 +133,7 @@ export function GlassAssetBrowser({
             {sort?.onChange && (
               <GlassSegmented
                 label="Sort sound"
+                variant="catalogue"
                 value={sort.value}
                 options={sortOptions}
                 onValueChange={(value) => {
@@ -144,49 +149,24 @@ export function GlassAssetBrowser({
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
-            {(packs || siblings || sort) && (
-              <div className="asset-browser-tools">
-                {(packs || siblings) && (
-                  <GlassOrb
-                    ref={filterRef}
-                    size="sm"
-                    aria-haspopup="dialog"
-                    aria-label={activePacks ? `Filter, ${activePacks} selected` : 'Filter'}
-                    aria-expanded={showFilter}
-                    aria-pressed={showFilter}
-                    disabled={!siblings && !packs?.options.length}
-                    onClick={() => setShowFilter(true)}
-                  >
-                    <CatalogueIcon name="filter" />
-                    {activePacks > 0 && <span className="asset-browser-filter-indicator" />}
-                  </GlassOrb>
-                )}
-                {sort &&
-                  (sort.value === 'pack' ? (
-                    <GlassOrb size="sm" aria-label={sortLabels.pack} onClick={sort.onCycle}>
-                      <CatalogueIcon name="pack-order" />
-                    </GlassOrb>
-                  ) : (
-                    <GlassButton
-                      size="sm"
-                      className="asset-browser-sort-order"
-                      aria-label={sortLabels[sort.value]}
-                      onClick={sort.onCycle}
-                    >
-                      {sort.value === 'az' ? 'A–Z' : 'Z–A'}
-                    </GlassButton>
-                  ))}
-              </div>
-            )}
+            <AssetBrowserTools
+              {...{ packs, siblings, facet, sort, filterRef, showFilter }}
+              onFilter={() => setShowFilter(true)}
+              bulk={bulk}
+              onBulk={() => {
+                setBulkOn(!bulk);
+                if (bulk) onClear();
+              }}
+            />
           </div>
-          {facet && <AssetBrowserFacetRow facet={facet} />}
+          {facet && !facet.outer && <AssetBrowserFacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
-            {view ? (
-              <AssetBrowserViewHead view={view} onReview={openReview} />
+            {view && bulk ? (
+              <AssetBrowserViewHead view={view} />
             ) : (
               packs && <AssetBrowserFilterResults filter={packs} />
             )}
@@ -198,6 +178,7 @@ export function GlassAssetBrowser({
                   <BrowserCategoryCard
                     key={category.id}
                     category={category}
+                    bulk={bulk}
                     loadWaveform={loadWaveform}
                     onReview={openReview}
                     onOpen={(event) => {
@@ -216,6 +197,7 @@ export function GlassAssetBrowser({
                 key={pathKey}
                 tracks={tracks}
                 albums={albums}
+                bulk={bulk}
                 selected={selectedIds}
                 onToggle={onToggle}
                 onOpenAsset={onOpenAsset}
@@ -243,8 +225,8 @@ export function GlassAssetBrowser({
         }}
       />
       {notice && <GlassToast className="asset-browser-toast">{notice}</GlassToast>}
-      {showFilter && (packs || siblings) && (
-        <AssetBrowserFilterSheet packs={packs} siblings={siblings} trigger={filterRef} onClose={closeFilter} />
+      {showFilter && (packs || siblings || facet) && (
+        <AssetBrowserFilterSheet {...{ packs, siblings, facet }} trigger={filterRef} onClose={closeFilter} />
       )}
       {review && (
         <AssetBrowserReviewDialog review={review.details} anchor={review.anchor} onClose={() => setReview(undefined)} />

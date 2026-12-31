@@ -304,6 +304,17 @@ function registerBrowser(name: string, start: () => Promise<Browser>, available 
     afterAll(async () => {
       await browser?.close();
     });
+    test('changes a local two game functions share with debug.setupvalue', async () => {
+      const { page } = await openPage(browser);
+      try {
+        const printed = page.waitForEvent('console', (message) => message.text().startsWith('ogm-upvalue:'));
+        await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+        await page.evaluate(() => window.ogmEmscriptenFixtureHost.advance(1, false, 'scheduler-ready'));
+        expect((await printed).text()).toBe('ogm-upvalue:7:14');
+      } finally {
+        await page.close();
+      }
+    });
     registerShimConformance(test, {
       name: 'pinned LÖVE runtime',
       saved: sample,

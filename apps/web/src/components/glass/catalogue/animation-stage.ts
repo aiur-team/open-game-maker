@@ -118,7 +118,7 @@ export class AnimationStage {
     if (ground) {
       this.floor = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({ color: 0x41494d, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ color: 0x474c51, side: THREE.DoubleSide }),
       );
       this.floor.rotation.x = -Math.PI / 2;
       this.floor.rotation.z = Math.PI / 4;

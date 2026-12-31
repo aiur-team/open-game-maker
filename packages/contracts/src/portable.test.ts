@@ -34,7 +34,7 @@ const portable = {
 describe('portable contracts', () => {
   it.each(liveGames)('accepts the pinned %s manifest and validates its optional portable block', (game) => {
     const manifest = liveManifest(game);
-    expect(gameManifestSchema.parse(manifest).portable).toBeUndefined();
+    expect(gameManifestSchema.parse(manifest).portable).toEqual(manifest.portable);
     expect(gameManifestSchema.parse({ ...manifest, portable }).portable).toEqual(portable);
 
     const invalid = gameManifestSchema.safeParse({ ...manifest, portable: { ...portable, targets: ['psp'] } });

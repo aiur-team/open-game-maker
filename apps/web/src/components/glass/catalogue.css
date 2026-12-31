@@ -74,7 +74,8 @@
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  border-color: transparent;
+  position: relative;
   background: var(--ogm-component-button-fill);
   color: var(--ogm-ink-ink);
   box-shadow: var(--ogm-component-shadow-soft);
@@ -98,7 +99,7 @@
   align-items: center;
   gap: 6px;
   height: 52px;
-  padding: 0 14px;
+  padding: 0 6px 0 14px;
   border-radius: 26px;
   background: var(--ogm-component-field-fill);
   border: 1px solid var(--ogm-ink-rule);
@@ -106,13 +107,8 @@
 }
 
 .ogm-pinned-nav .catalogue-search {
-  background: color-mix(in srgb, var(--ogm-ground-night) 55%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-
-.ogm-pinned-nav .catalogue-search input::placeholder {
-  color: var(--ogm-ink-ink-2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
 }
 .catalogue-search input {
   flex: 1;
@@ -136,6 +132,12 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+/* It listens while it is held: the same light as the message box's microphone (chat-composer.css). */
+:is(.catalogue-dictate, .search .fb.ic)[data-listening][data-listening] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-role-chat);
+  box-shadow: 0 0 18px -2px var(--ogm-role-chat);
 }
 .catalogue-search:has(input:focus-visible),
 .catalogue-dictate:focus-visible,

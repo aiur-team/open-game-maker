@@ -114,6 +114,40 @@ defmodule OgmVoice.OpenAITranscriberTest do
     assert_receive {:voice_error, %{code: :provider_error, message: "OpenAI rate limit reached"}}, 2_000
   end
 
+  test "reads the cause from the type or the status when the code does not name it" do
+    {_session, socket} = ready!()
+    OpenAIStub.emit(socket, %{type: "error", error: %{code: nil, type: "insufficient_quota"}})
+    assert_receive {:voice_error, %{code: :provider_quota}}, 2_000
+
+    start!(refuse: {401, %{error: %{code: "some_new_code", type: "invalid_request_error"}}})
+    assert_receive {:voice_error, %{code: :provider_auth}}, 2_000
+  end
+
+  test "an error of an unknown shape is still reported" do
+    for error <- ["went wrong", nil, []] do
+      {_session, socket} = ready!()
+      OpenAIStub.emit(socket, %{type: "error", error: error})
+      assert_receive {:voice_error, %{code: :provider_error, message: "Speech-to-text failed"}}, 2_000
+      assert_receive {:voice_closed}, 2_000
+    end
+  end
+
+  test "a crash logs neither the key nor what was said" do
+    {session, socket} = ready!()
+    OpenAIStub.emit(socket, %{type: "#{@transcription}.delta", item_id: "i1", delta: "spoken words"})
+    assert_receive {:voice_transcript, :partial, "spoken words"}, 2_000
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        catch_exit(GenServer.call(session, :unknown))
+        assert_receive {:DOWN, _ref, :process, ^session, _reason}, 2_000
+      end)
+
+    assert log =~ "OpenAITranscriber"
+    refute log =~ "spoken words"
+    refute log =~ @key
+  end
+
   test "reports a failed transcription, a dropped connection and a transcript that never settles" do
     {_session, socket} = ready!()
     OpenAIStub.emit(socket, %{type: "#{@transcription}.failed", item_id: "i1", error: %{code: "audio_unintelligible"}})

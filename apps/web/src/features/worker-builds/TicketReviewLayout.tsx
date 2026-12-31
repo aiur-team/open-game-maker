@@ -184,6 +184,13 @@ function replyComposer(
   };
 }
 
+/** Whether a message bar holds a call, dictation or a message that is not sent. */
+export function composerInUse(bar: ComposerElement | null | undefined) {
+  return Boolean(
+    bar && (bar.value.trim() || bar.attachments.length || bar.matches('[data-recording], [data-live-call]')),
+  );
+}
+
 /** The task's fixed bar: the open request, or the message bar it folds over. */
 export function TicketComposerDock({
   composer,
@@ -206,17 +213,7 @@ export function TicketComposerDock({
   const ownRef = useRef<ComposerElement>(null);
   const bar = composer?.draftRef ?? ownRef;
   useEffect(() => {
-    barBusy.current = () => {
-      const element = bar.current;
-      return Boolean(
-        asking ||
-        (!open &&
-          element &&
-          (element.value.trim() ||
-            element.attachments.length ||
-            element.matches('[data-recording], [data-live-call]'))),
-      );
-    };
+    barBusy.current = () => asking || (!open && composerInUse(bar.current));
   }, [asking, bar, barBusy, open]);
   return (
     <GlassReviewDock

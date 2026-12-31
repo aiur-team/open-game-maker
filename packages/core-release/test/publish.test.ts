@@ -63,14 +63,14 @@ async function fixtureWorkspace(): Promise<{ root: string; order: string[] }> {
   return { root, order: ['@ogm/contracts', '@gm/sdk'] };
 }
 
-/** pnpm pack is replaced: it copies a marker file into the destination and prints the tarball path. */
+/** pnpm pack is replaced: it writes an empty archive into the destination and prints the tarball path. */
 const packRun: RunCommand = async (file, args, options) => {
   if (file !== 'pnpm' || args[0] !== 'pack') return { code: 1, stdout: '', stderr: 'unexpected command' };
   const destination = args[args.indexOf('--pack-destination') + 1] as string;
   const manifest = JSON.parse(await readFile(join(options.cwd, 'package.json'), 'utf8')) as Manifest;
   const name = String(manifest.name).replace(/[^a-z0-9]+/gi, '-');
   const tarball = join(destination, `${name}-${String(manifest.version)}.tgz`);
-  await writeFile(tarball, `${manifest.name}@${String(manifest.version)}`);
+  await writeFile(tarball, Buffer.from('H4sIAAAAAAAAA2NgGAWjYBSMVAAALq+17wAEAAA=', 'base64'));
   return { code: 0, stdout: `📦  ${tarball}\n`, stderr: '' };
 };
 

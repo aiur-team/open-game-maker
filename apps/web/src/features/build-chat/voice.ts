@@ -1,5 +1,7 @@
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 
+import { pausedByAdmin } from './composer-errors';
+
 import type { VoiceTarget, VoiceTokenRequest } from '@ogm/contracts';
 import { VoiceClientError, type DictationConnection, type FrameOf } from '@ogm/voice-client';
 
@@ -55,6 +57,7 @@ export async function voiceReconnectToken(target: VoiceTarget, probe: typeof pro
 
 /** Keeps why the token probe failed, so a later voice start can name it. */
 export function voiceProbeFailure(error: unknown): VoiceAvailability {
+  if (pausedByAdmin(error)) return { available: false, code: 'paused_by_admin' };
   return { available: false, code: error instanceof ApiError ? `api_${error.status}` : 'probe_failed' };
 }
 

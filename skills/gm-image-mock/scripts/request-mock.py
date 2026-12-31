@@ -19,7 +19,7 @@ ap.add_argument('--style', default='', help='v2 only: 0.0-1.0 style exaggeration
 ap.add_argument('--out', required=True, help='workspace-relative output directory')
 ap.add_argument('--ref', action='append', default=[], help='workspace-relative reference image; a pack file passes only when the pack rights include style-reference (references/broker.md)')
 ap.add_argument('--aspect', default='9:16', choices=['9:16', '2:3', '16:9', '3:2', '1:1'], help='the Codex route renders 1024x1536, 1536x1024 or 1024x1024; other ratios silently fell back to portrait')
-ap.add_argument('--game', default=None, help='game slug whose asset scope (docs/<slug>/assets.scope.json) limits pack refs; default: the games/<slug> folder you run from')
+ap.add_argument('--game', default=None, help='game slug whose asset scope (assets.scope.json in its folder) limits pack refs; default: the games/<slug> folder you run from')
 ap.add_argument('--any-scope', default='', metavar='REASON', help='send pack refs outside the game\'s asset scope; the broker logs the reason')
 ap.add_argument('--model', default=None, help='image model id (default: the broker\'s)')
 ap.add_argument('--name', default=None, help='file stem for the image (default: a random id)')
@@ -28,8 +28,9 @@ ap.add_argument('--bakeoff', default='auto', choices=['auto', 'on', 'off'],
 ap.add_argument('--no-look-log', action='store_true', help='do not update the still look gate')
 ap.add_argument('--wait', type=int, default=600, help='seconds to wait for the broker')
 a = ap.parse_args()
-if len(a.ref) > 8:
-    sys.exit('the broker sends at most 8 references; pick the 8 that matter (got %d)' % len(a.ref))
+most = 6 if a.kind == 'look' else 4  # MAX_LOOK_REFS and MAX_REFS in services/mock-broker/mock_broker.py
+if len(a.ref) > most:
+    sys.exit('the broker sends at most %d references; pick the %d that matter (got %d)' % (most, most, len(a.ref)))
 
 root = os.getcwd()
 while root != '/' and not os.path.isdir(os.path.join(root, '.git')):

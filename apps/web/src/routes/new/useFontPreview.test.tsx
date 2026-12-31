@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useFontPreview } from './useFontPreview';
 
@@ -169,4 +169,82 @@ it('reports failed previews and clears the failure while a different face loads'
   await act(async () => finish(new Response(new Uint8Array([1]))));
   await waitFor(() => expect(result.current).toMatch(/^ogm-preview-/));
   unmount();
+});
+
+describe('font tiles sharing one slow connection', () => {
+  const tileAt = (top: number) => {
+    const element = document.createElement('button');
+    element.getBoundingClientRect = () => new DOMRect(0, top, 160, 52);
+    return { current: element, move: (next: number) => (top = next) };
+  };
+  const connection = () => {
+    const started: string[] = [];
+    const finish = new Map<string, () => void>();
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { add: vi.fn(), delete: vi.fn() } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string, { signal }: RequestInit) =>
+          new Promise<Response>((resolve, reject) => {
+            const id = url.split('/')[4]!;
+            started.push(id);
+            finish.set(id, () => resolve(new Response(new Uint8Array([1]))));
+            signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+          }),
+      ),
+    );
+    return { started, finish: (id: string) => act(async () => finish.get(id)!()) };
+  };
+  const show = (id: string, tile: ReturnType<typeof tileAt>) =>
+    renderHook(() => useFontPreview(`/api/catalog/assets/${id}/media/source`, '400', 'normal', tile));
+  afterEach(() => vi.useRealTimers());
+
+  it('finishes a few tiles first instead of splitting the connection over all of them', async () => {
+    const { started, finish } = connection();
+    const views = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => show(id, tileAt(index * 52)));
+    await waitFor(() => expect(started).toEqual(['a', 'b', 'c', 'd']));
+    await finish('b');
+    await waitFor(() => expect(started).toEqual(['a', 'b', 'c', 'd', 'e']));
+    expect(views[1]!.result.current).toMatch(/^ogm-preview-/);
+    views.forEach((view) => view.unmount());
+  });
+
+  it('gives a free place to the tile in view, before tiles that were scrolled past or left the list', async () => {
+    const { started, finish } = connection();
+    const views = ['a', 'b', 'c', 'd'].map((id) => show(id, tileAt(0)));
+    const passed = tileAt(300);
+    views.push(show('passed', passed));
+    const left = show('left', tileAt(0));
+    views.push(show('in-view', tileAt(400)));
+    await waitFor(() => expect(started).toHaveLength(4));
+    passed.move(-2_000);
+    left.unmount();
+    await finish('a');
+    await waitFor(() => expect(started.slice(4)).toEqual(['in-view']));
+    await finish('b');
+    await waitFor(() => expect(started.slice(4)).toEqual(['in-view', 'passed']));
+    views.forEach((view) => view.unmount());
+  });
+
+  it('lets other tiles start when a download takes very long, and still uses its font', async () => {
+    vi.useFakeTimers();
+    const { started, finish } = connection();
+    const views = ['a', 'b', 'c', 'd', 'e'].map((id) => show(id, tileAt(0)));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(started).toHaveLength(4);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(started).toContain('e');
+    await finish('a');
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(views[0]!.result.current).toMatch(/^ogm-preview-/);
+    views.forEach((view) => view.unmount());
+  });
 });

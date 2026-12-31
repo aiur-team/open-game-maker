@@ -65,7 +65,7 @@ async function open(address: string) {
       welcome: stub('/welcome', 'Emailed invite', 'required'),
       game: stub('/g/:gameId', 'Game', 'required'),
       play: stub('/play/:ref', 'Game link', 'none'),
-      title: stub('/', 'Title', 'none'),
+      title: { route: { ...stub('/', 'Title', 'none').route, loading: <p>Poster</p> } },
       signin: stub('/signin', 'Sign in', 'none'),
     }),
     { initialEntries: [address] },
@@ -259,4 +259,26 @@ it('shows the title page without an answer', async () => {
   await open('/');
   await wait(1_100);
   expect(heading()).toBe('Title');
+});
+
+it('shows the title page when the account got no answer', async () => {
+  me = lost;
+  await open('/');
+  await wait(1_100);
+  expect(heading()).toBe('Title');
+  expect(message()).toBeUndefined();
+});
+
+it('keeps the title page that came up during the silence when the account check then fails', async () => {
+  let fail = () => {};
+  me = () => new Promise((_, reject) => (fail = () => reject(new TypeError('Load failed'))));
+  await open('/');
+  await wait(5_100);
+  const title = screen.getByRole('heading', { name: 'Title' });
+  fail();
+  await wait(1_100);
+  fail();
+  await wait(1_100);
+  expect(message()).toBeUndefined();
+  expect(screen.getByRole('heading', { name: 'Title' })).toBe(title);
 });

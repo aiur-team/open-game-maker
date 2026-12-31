@@ -19,7 +19,7 @@ export function SlotBrowser({
   onPick(items: readonly AssetBrowserItem[], value: NonNullable<ReturnType<typeof withPicks>>): void;
 }) {
   const { control } = slot;
-  const { assetKind, rigId } = control.widget as Extract<typeof control.widget, { kind: 'asset' }>;
+  const { assetKind, rigId, names } = control.widget as Extract<typeof control.widget, { kind: 'asset' }>;
   const animated = assetKind === 'animation';
   const pool = isPool(control);
   const label = `${pool ? 'Add to' : 'Use for'} ${control.label}`;
@@ -48,6 +48,7 @@ export function SlotBrowser({
       initialPath={animated ? [] : ['audio', assetKind]}
       editorKind={assetKind}
       editorRig={rigId}
+      names={names}
       onSelectionChange={(items) => setSelected(items[0]?.id)}
       preview={
         animated

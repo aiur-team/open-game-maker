@@ -83,7 +83,7 @@ The look commands and `gm decisions check` refuse a `review/decisions.json` that
 
 1. **Planning.** For a new game the Executor writes the inventory from the form, the conversation and every ticket's
    spec before queueing tickets (`gm-new-game`, `references/planning.md`). For a feature on an existing game, whoever scopes it adds the
-   feature's decisions first (`gm-scope-options`). Each ticket body lists its ids under `## Creator decisions`.
+   feature's decisions first (`gm-editor`). Each ticket body lists its ids under `## Creator decisions`.
 2. **Building.** At the start of a ticket, raise each of its `open` decisions (`gm decisions raise <id>`) as a
    non-blocking Command with media on every option, set it `asked`, build the recommendation, and continue. A decision
    you discover while building goes into the inventory first, then is raised the same way. What the options show and

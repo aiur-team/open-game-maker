@@ -18,7 +18,7 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { workerStatus } from '../../features/worker-builds/worker-status';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
+import { ActivityWorkViews, useActivityDesktop, workerPercent, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -29,13 +29,12 @@ import './activity.css';
 import { readList } from '../../lib/api/read-list';
 
 export function ActivityScreen() {
-  const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const requestedGame = params.get('game');
-  const scope = requestedGame ?? 'all';
+  const activity = useActivityGames(params.get('game') ?? 'all');
+  const { session, creatorId, admin, allGames, jobs, games, effectiveScope, refused } = activity;
   const requestedView = params.get('view');
   const view =
     requestedView === 'kanban' || requestedView === 'gantt' || requestedView === 'build' ? requestedView : 'list';
@@ -59,8 +58,6 @@ export function ActivityScreen() {
       else next.set(key, value);
     });
   };
-  const scopeReady = !jobs.isLoading && !(admin && allGames.isLoading);
-  const effectiveScope = scope !== 'all' && scopeReady && !games.some((game) => game.id === scope) ? 'all' : scope;
   const scopedGames = effectiveScope === 'all' ? games : games.filter((game) => game.id === effectiveScope);
   const scopedGameId = scopedGames.length === 1 ? scopedGames[0]?.id : undefined;
   const desktop = useActivityDesktop();
@@ -130,7 +127,7 @@ export function ActivityScreen() {
       time?: number;
       question?: string | null;
       issueUrl?: string | null;
-      worker?: { state?: string; percent: number | null };
+      worker?: (typeof workers.activity)[number]['worker'];
     }
   >();
   const updateCardMedia = (
@@ -182,7 +179,7 @@ export function ActivityScreen() {
           ? 'Cancelled'
           : 'Failed'
       : jobStatus(job),
-    percent: job.progressPercent,
+    ...workerPercent({ percent: job.progressPercent, old: job.progressOld }),
     queuePosition: job.position,
     start: activityTime(job.createdAt),
     end: activityTime(completed ? job.terminalAt : job.updatedAt),
@@ -202,7 +199,7 @@ export function ActivityScreen() {
         bucket,
         status: workerStatus(worker.state).label,
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
-        percent: worker.percent,
+        ...workerPercent(worker),
         image: card?.image,
         issueUrl: card?.issueUrl,
         note: card?.question ?? worker.last,
@@ -271,7 +268,7 @@ export function ActivityScreen() {
             presentEntry({ ...entry, key: `${entry.key}:${entry.bucket === 'closed' ? 'completed' : 'previous-run'}` }),
           )
       : [];
-  const scopedGame = games.find((game) => game.id === requestedGame);
+  const scopedGame = games.find((game) => game.id === effectiveScope);
   // Finished tasks that come late or fail are not worth a word while there is current work to look at (#3789).
   const ended = live.length > 0 ? undefined : past;
   const loading =
@@ -328,7 +325,7 @@ export function ActivityScreen() {
               openTicket={openTicket}
             />
           ) : view === 'build' ? (
-            scopedGameId ? (
+            scopedGameId && !refused ? (
               <BuildOrder
                 key={scopedGameId}
                 gameId={scopedGameId}
@@ -341,7 +338,10 @@ export function ActivityScreen() {
             ) : (
               !loading && (
                 <GlassEmptyState
-                  message={scopedGames.length ? 'Choose a game to view its build order' : 'Build order unavailable'}
+                  message={
+                    refused ??
+                    (scopedGames.length ? 'Choose a game to view its build order' : 'Build order unavailable')
+                  }
                   icon={<Icon name="activityBuildOrder" />}
                 />
               )

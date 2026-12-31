@@ -25,6 +25,7 @@ export const commandReviews = sqliteTable(
     decisionId: text('decision_id').notNull(),
     question: text('question').notNull(),
     // The option the Command was answered with: the tapped shortlist card, or the first like when it asks for many.
+    // Empty when a review of a job's Command liked nothing; the API reads it as null.
     optionId: text('option_id').notNull(),
     likes: text('likes').notNull(),
     dislikes: text('dislikes').notNull(),

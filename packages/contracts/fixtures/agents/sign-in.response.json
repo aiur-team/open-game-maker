@@ -1,0 +1,8 @@
+{
+  "deviceCode": "ogs1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "userCode": "BCDF-GHJK",
+  "verificationUri": "https://app.example.test/connect/agent",
+  "verificationUriComplete": "https://app.example.test/connect/agent?code=BCDF-GHJK",
+  "expiresIn": 600,
+  "interval": 5
+}

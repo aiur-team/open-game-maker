@@ -213,3 +213,19 @@ describe('a card on the level of a game with scenes', () => {
     expect(notice()).toBeNull();
   });
 });
+
+describe('a card dragged over the level of a game that draws it', () => {
+  it('asks the game about the spot as the drop will: snapped, and checked', async () => {
+    const holdThing = vi.fn(async () => ({ drawn: true, position: [2, 0, 3] as [number, number, number], ok: false }));
+    const editor = openLevel({ holds: { holdThing, releaseThing: vi.fn() } });
+    fireEvent.pointerDown(button('Crate'), { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 200, clientY: 244 });
+    await waitFor(() =>
+      expect(holdThing).toHaveBeenLastCalledWith(expect.objectContaining({ prefab: 'crate', check: true, grid: 1 })),
+    );
+    await waitFor(() => expect(ghost()).toHaveAttribute('data-refused'));
+    expect(editor.project).not.toHaveBeenCalled();
+    expect(editor.validatePlacement).not.toHaveBeenCalled();
+    expect(editor.things()).toEqual([]);
+  });
+});

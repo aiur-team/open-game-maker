@@ -1,16 +1,17 @@
 import { schema, type Db } from '@ogm/db';
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
-import { PUBLISH_ACTOR } from '../app/internal-auth.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
-import { hasPendingOperatorRelease } from './publish.js';
+import { refuseWhilePublishing } from './publish.js';
+import { requireUnreleasedNamed } from './unreleased-work.js';
 
 type Registration = {
   title: string;
   repo: { owner: string; name: string };
   repoVisibility: 'public' | 'private';
   visibility?: 'listed' | 'private';
+  unreleasedNamed?: true;
 };
 type Daemon = { port: number; checkoutPath: string; unit: string; envFile: string };
 
@@ -27,6 +28,8 @@ export function updateOperatorRegistration(
       const liveDaemon = tx.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, current.slug)).get();
       const liveGame = tx.select().from(schema.games).where(eq(schema.games.id, existing.id)).get();
       if (!liveDaemon || !liveGame) throw new HttpError(409, 'publish_binding_changed');
+      if (body.repoVisibility === 'public' && liveGame.repoVisibility === 'private' && !body.unreleasedNamed)
+        requireUnreleasedNamed(tx, body.repo);
       const changesDaemon =
         liveDaemon.port !== daemon.port ||
         liveDaemon.checkoutPath !== daemon.checkoutPath ||
@@ -41,19 +44,7 @@ export function updateOperatorRegistration(
           ? sql`lower(${schema.games.githubOwner}) = ${body.repo.owner.toLowerCase()}
                 AND lower(${schema.games.githubRepo}) = ${body.repo.name.toLowerCase()}`
           : eq(schema.games.id, liveGame.id);
-        const publishing = tx
-          .select({ id: schema.jobs.id })
-          .from(schema.jobs)
-          .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
-          .where(
-            and(
-              scope,
-              eq(schema.jobs.creatorId, PUBLISH_ACTOR),
-              notInArray(schema.jobs.state, ['done', 'failed', 'cancelled']),
-            ),
-          )
-          .get();
-        if (publishing || hasPendingOperatorRelease(tx, scope)) throw new HttpError(409, 'publish_binding_in_use');
+        refuseWhilePublishing(tx, scope);
       }
       tx.update(schema.gameDaemons)
         .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })

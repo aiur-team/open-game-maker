@@ -8,6 +8,7 @@ description: Load for any ticket that builds or tunes fighting - player attacks,
 Combat is frame data plus fairness plus feedback. Write every move as frames, make every enemy attack readable before
 it lands, bias close calls toward the player, and prove it by counting frames. Hit feedback (hit-stop, flash, shake,
 sound layers) and movement feel are in `gm-game-feel`; the scope still owns which moves, enemies and rules exist.
+Ideas to suggest for them: `gm skills search --kind mechanic role:combat <words>`.
 
 ## Translate the note first
 
@@ -34,9 +35,9 @@ buffer. Fetch `gm docs pattern attack-phases` for the state machine and its rang
 
 ## Enemy attacks are telegraphed
 
-- Wind-up (enemy startup) never below 28 frames (467 ms) for an ordinary attack the player must react to; human
-  reaction to a visual cue is about 250 ms, and phones add touch latency. Bosses 600-1000 ms; fast attacks get a
-  distinct, louder tell instead of a shorter one.
+- Wind-up (enemy startup) has a floor for every attack the player must react to. The frames per threat, and the two
+  exceptions, are in [encounters](references/encounters.md#telegraphs). A faster-looking attack gets a louder, more
+  distinct tell, never a shorter wind-up than that floor.
 - Tell on two channels at least: a held anticipation pose, plus a glint, ground decal or sound cue. It must read at
   390x844 (gm-verify).
 - Limit how many enemies may attack at once with tokens (`gm docs pattern attack-tokens`); the rest circle, approach
@@ -57,7 +58,7 @@ Fetch `gm docs pattern hurt-iframes` for the hurt state, i-frames, flicker and k
 ## Animation and timing
 
 - Frame data drives the animation, not the reverse: startup ends on the clip's contact frame, recovery covers the
-  follow-through. Mapping sheets onto frame data is gm-sprite-animation ("Sync frames to frame data"); 3D clips use
+  follow-through. Mapping sheets onto frame data is gm-sprite ("Sync frames to frame data"); 3D clips use
   the `contact-frame` card (`gm docs pattern contact-frame`).
 - A one-shot clip (swing, punch, hit) plays once and holds; slow clips with a rate for big creatures; crossfade about
   0.3 s between moves.
@@ -86,7 +87,7 @@ crowd rules: [encounters](references/encounters.md). Controls are host-drawn: de
 ## Tunables and the editor
 
 All frame data, windows, damage and AI timings live in `src/tunables.ts` and become one editor panel per system
-(gm-editor-tuning). Store seconds or frames consistently and label units. One working example: Open-Games
+(gm-tunables). Store seconds or frames consistently and label units. One working example: Open-Games
 `games/dusk-helm/src/tunables.ts` and `features/arena/tuning.ts` (its tuned values are in `docs/dusk-helm/CONTEXT.md`).
 
 ## Verify by frames

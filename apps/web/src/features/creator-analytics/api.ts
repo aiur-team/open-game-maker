@@ -4,7 +4,7 @@ import { api } from '../../lib/api/client';
 
 export type PlayEvent = Pick<
   AnalyticsEvent,
-  'ts' | 'branchId' | 'releaseId' | 'env' | 'sessionId' | 'name' | 'scope' | 'marker' | 'outcome'
+  'ts' | 'branchId' | 'releaseId' | 'env' | 'sessionId' | 'name' | 'scope' | 'marker' | 'outcome' | 'props'
 >;
 
 type AnalyticsRange = { from?: string; to?: string };

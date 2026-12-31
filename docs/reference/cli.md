@@ -1,7 +1,109 @@
 # `gm` command reference
 
-`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the installed command
-list and `gm help <command>` for flags.
+`gm` is the offline-safe command line used inside Game Maker repositories. Run `gm help` for the commands a
+developer uses, `gm help studio` for the rest, and `gm help <command>` for flags.
+
+## Start a game on your own machine
+
+```text
+gm start [<folder>] [--engine 3d|2d|multiplayer]
+```
+
+For a developer without a studio. It needs the [released `gm`](../ops/core-packages.md#the-install-file-works-before-npm-does),
+which carries the packages a game installs. It makes the game as a repository of its own, or opens the one that is there,
+installs the skills and prints the next steps. `gm help` lists what such a developer uses; `gm help studio` lists the rest.
+
+## Sign in to an app
+
+```text
+gm login [--app <address>] [--wait] [--for-cloud] [--key]
+gm whoami [--json]
+gm logout
+```
+
+`gm login` prints a link and a code and returns; `gm login --wait` finishes once the person approved. One sign-in serves
+every agent of that user on the computer, with exactly the person's rights. The credential is in the system keychain
+(`security` on macOS, `secret-tool` on Linux) or, without one, in `~/.config/ogm/agent/credential.json`, which only the user
+can read. Each use renews it. `gm login --for-cloud` makes a separate one, shown once and not kept: store it in the cloud
+service as the secret `OGM_AGENT_TOKEN`, with the address of the app as `OGM_APP_ORIGIN`. Where these are set, they win over
+the computer's own sign-in. `gm login --key` stores an access key that the person made in the app, in Settings > Agents or
+External agent support, instead of showing a link: it reads the key from standard input, or asks for it without showing it,
+and takes none as an argument. It is the same credential, starts with `oga1.`, and also works as `OGM_AGENT_TOKEN`. A sign-in
+that works already is kept. The person ends each of these in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
+
+These commands never use a studio's internal token, and the studio's commands never use this sign-in.
+
+## Tickets, chat and reviews of the app
+
+```text
+gm work list [--game <game>]
+gm work read <ticket> [--game <game>]
+gm work claim <ticket> [--game <game>]
+gm work start <ticket> [--game <game>] [--max-bytes <n>]
+gm work update <ticket> --percent <n> --reason "<text>" [--game <game>]
+gm work finish <ticket> [--game <game>]
+gm chat read <game>
+gm chat send <game> "<text>" [--ticket <number>]
+gm review ask <ticket> --question "<text>" --option "<label>[=<picture>]"... [--recommend <n>] [--many] [--blocking]
+gm review answer <ticket> <id> [--game <game>] [--wait <seconds>]
+gm inbox [--all] [--read <id>]
+```
+
+They need `gm login` and act with the user's rights; `<game>` is the short name that `gm whoami` shows. `--game` is needed
+only when two games have a ticket of that number, or the ticket is closed.
+
+- `claim` takes a ticket that waits. The labels `agent:in-progress` and `worker:external` then keep the studio's launcher
+  and `gm work ingest` away from it. The claim belongs to the sign-in, so all agents on a computer share it. A ticket that
+  somebody has, or that is on hold, is refused. Only its holder may `update` or `finish` it. `finish` closes it as completed
+  and publishes nothing. There are no claims while aiur hands out the tickets.
+- `start` prints the same text as `gm skills preload`, for the labels the app gives. Pass it on to the subagent that does
+  the ticket.
+- `review ask` puts a question among the requests of the instance's owner, who answers it as any other. Give every option
+  a png, jpg or webp, or none. `review answer` prints the answer; it exits 3 while there is none, and 4 when the owner
+  dismissed the question or the ticket was finished.
+- `inbox` marks nothing as read by itself: the notifications are the person's.
+
+## Hand in a new game
+
+```text
+gm new submit <plan.json> [--choices <choices.json>] [--json]
+```
+
+After `gm login`, it hands in the plan that an agent agreed with its owner. The plan is `scope.agreed.v1` and the choices are
+`scope.choices.v1`, the same as in New Game ([examples](../../skills/gm-new-game/references/hand-in.md)). The app then makes
+the game as it does for any other: it decides the quota, the name, the rights and the repository, and files the request and
+one ticket for each ticket of the plan. A plan holds up to 200 of them, and one may also wait for a ticket outside the plan
+(`#12`, `owner/name#12`). The command writes the draft's `session_id` into the plan file. To revise the plan,
+edit that file, add one to `revision` and run the command again; it needs no choices then. Running it again unchanged goes
+on where a lost connection stopped it.
+
+The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
+they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
+
+## Change a game that exists, from outside
+
+```text
+gm game open [<game>] [--dir <folder>]
+gm change submit --title "<what changed>" [--description "<text>"] [--ticket <number>] [--change <number>]
+gm change status [<change>] [--game <game>]
+```
+
+After `gm login`, for whoever may edit the game. No git address or credential is part of it: the source comes over the API,
+and the app makes a pull request of the change, with the same checks as any other.
+
+- `game open` writes the game into a new folder, as a git repository of its own without a remote. Originals whose licence
+  keeps them at the studio are named and missing. A game that shares its repository with others lies in `games/<game>` of
+  that folder; around it are the workspace files and the packages this `gm` carries, so that `pnpm install` works there. They
+  can be another version than the studio's, and are never handed in.
+- `change submit` hands in every file that differs from the opened source, committed or not, except what `.gitignore`
+  leaves out and `node_modules`, `dist`, `.gm`, `.env` and the skills `gm` installs. One change has at most 2,000 files and
+  about 36 MB. Without `--ticket` it gets a ticket of its own. Run again in the same folder it replaces its change while that
+  is open; `--change` names one from another folder. If the app refuses it, the command prints the reasons and exits with 1.
+- When main moved, `submit` names the files that changed there and exits with 1. `gm game open` in the folder then commits
+  your work there and merges main into it. It exits with 1 where both sides changed a file; put the two versions together,
+  `git add` the file and submit.
+- `change status` exits with 0 when all checks passed or it was merged, 1 when a check failed or main moved, 3 while checks
+  run and 4 when it was closed. It is not merged by `gm`.
 
 ## Initialize an instance repository
 
@@ -15,14 +117,14 @@ asset-reference-only ignore rules, and CI that typechecks, tests, and builds the
 ## Add a game
 
 ```text
-gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id>] [--pov <id>]
+gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id> [--instance <owner/name>]] [--pov <id>]
 ```
 
 `gm new --pov` accepts pack camera names (`isometric`, `top-down`, `third-person`, `first-person`) and writes the matching SDK point-of-view ID to the game lock. A generic `3d` tag defaults to `follow`; `undetermined` leaves the point of view unset.
 
 Run the command inside an initialized instance repository. It creates `games/<slug>/`, gives the game a unique
 `@game/<slug>` workspace package name, copies the scaffold-only engine template, records the creation choices in
-`gm.lock.json` and writes `AGENTS.md`. Skills are supplied by the platform to workers. It does not install
+`gm.lock.json` and writes `AGENTS.md` and a `CLAUDE.md` that imports it. Skills are supplied by the platform to workers. It does not install
 packages or add game entities. Install afterward from the instance repository with `pnpm install --offline`; that
 refreshes the instance `pnpm-lock.yaml`, so commit the result because CI installs with `--frozen-lockfile`.
 
@@ -30,6 +132,13 @@ refreshes the instance `pnpm-lock.yaml`, so commit the result because CI install
 reads. A set id (for example `limezu-modern`) is refused with its family named; sets stay nested under their family.
 `--set` must name a set in that registry and, when `--family` is present, belong to the chosen family. It records the
 set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
+
+When the operator names the instance's [shared repository](#shared-packages-of-an-instance), with `--instance` or
+`OGM_SHARED_REPO`, `gm new --set` asks it first. An adapter there wins over core's of the same name: the command builds
+it from that repository's main, vendors it in the game and records it on this host, as `gm games instance-pin --add`
+does. A set that only the instance knows needs no entry in the registry, but needs its skill in the shared repository
+(`skills/gm-set-<set>/SKILL.md`). A set the shared repository does not have comes from core. Nothing in the games
+repository can choose the shared repository. Without one, nothing changes.
 
 ## Import an external game
 
@@ -142,7 +251,138 @@ per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spen
 has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
 each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
 
+## Move a game to a repository of its own
+
+```text
+gm games split <slug> --repo <owner/name> [--apply] [--skip-build] [--source <checkout>] [--core <checkout>] [--out <dir>]
+```
+
+`gm games split` prepares a repository for a game that lives in `games/<slug>/` of a shared repository. It works in a
+fresh clone and only reads the checkout. The game's folder becomes the root, `docs/<slug>/` stays, and both keep their
+history without `review/` folders and media under `docs/`. It pins the same core commit, adds the standalone files the
+game lacks, builds the old and the new layout, and reports the differences together with what needs work before the
+move: imports from outside the folder, files the build leaves outside `dist/` and `generated/` (a release from a root
+repository refuses them), open pull requests, credentials and library files anywhere in the history, and the release
+gate's findings.
+
+A dry run keeps only `<out>/<slug>-report.json`. `--apply` also keeps `<out>/<slug>/repo` and
+`<out>/<slug>/repo-moves/<game-id>.json`. Neither pushes, creates a repository or changes the host.
+The two builds run the game's own scripts with a release build's variables, but outside its sandbox.
+
+The second file is the release commit map: every old main-line and released commit with its new id, and the commit that
+set the repository up. Install it as `~/.config/ogm/repo-moves/<game-id>.json` before the game's registration moves.
+`gm publish`, the API and the commit service then recognise the releases made before the move: an editor save can become
+a release, and an older release can be restored or copied. Restoring one leaves `docs/`, `.github/`, `.aiur/`, `vendor/`
+and the files that the set-up commit added or changed (such as `package.json`) as they are, so source that needs a
+dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
+their approved commits are not translated. The map is ignored while the game is registered at its old repository.
+
+### Point the registration at the new repository
+
+```text
+gm games rebind <slug> --repo <owner/repo> --folder <games/slug|.> --checkout <path> --json > preview.json
+gm games rebind <slug> --apply --plan preview.json [--allow-missing-access]
+```
+
+The first command changes nothing: it prints the move and checks what the new repository must give the platform:
+
+1. **Issues for the API's GitHub identity** (`OGM_INTAKE_GITHUB_TOKEN`), or review rounds wait.
+2. **Write access for the bot account** (`OGM_BUILDER_BOT_LOGIN`), which pushes branches and opens pull requests. An
+   invitation that the account has not accepted does not count.
+3. **The platform's GitHub App installed on the repository**, or commits and releases fail.
+
+The preview names each one that is missing, and `--json` carries all three in `access` as `ok`, `missing` or `unknown`
+(GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
+`missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
+
+## Give a game to another owner
+
+```text
+gm games owner <slug> --to <account id> [--api <url>]
+```
+
+On the studio host, `gm games owner` changes a game's owner and nothing else, on the studio and on production. It needs
+no new version of the game. The new owner must be a maker or admin who has signed up, on both. The change is refused while
+an operator publish or its release is open. Links to the game's files that the studio gave out stop working. Players'
+access, saves and versions stay, and administrators keep the owner's rights. It uses the studio's `OGM_PROMOTION_TOKEN`.
+
+The command prints the owner before as the command that goes back, and then where production stands:
+
+- `production has it`.
+- `production does not have this game`: no version of it went there yet. Its first one brings the owner along.
+- `this studio has no production server`.
+
+Production goes first, because the studio copies owners from there every five minutes. When production says no
+(`production_refused`, for example because the account is not a maker there) or does not answer
+(`production_unreachable`), the studio is not changed and the command exits with 1. After `production_unreachable`, run
+the same command again: production may have taken the change although its answer was lost. A repeated command changes
+nothing.
+
+## Record the terms of a game made by someone else
+
+```text
+gm games terms <slug> --copies <allowed|forbidden> --reason "<what the author says>" [--api <url>]
+```
+
+An imported game can't be forked until its author's terms are recorded. On the studio host, `gm games terms` records them:
+`allowed` when the licence of the code and of every asset lets others copy the game, otherwise `forbidden`. Makers read
+the reason of a forbidden game where they would fork it, so write it in plain words. Running the command again replaces
+the terms. A fork takes the terms of its original. `forbidden` works for every game.
+
+## Shared packages of an instance
+
+An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
+whose packages are named `@gm/<name>`. A game carries an exact copy, so it builds offline and a change in the shared
+repository reaches it only through a pull request of that game.
+
+```text
+gm games instance-pin --instance <owner/name> --folder <games/slug|.> --add <@gm/name,...> [--at <commit>]
+gm games instance-pin --instance <owner/name> --folder <games/slug|.> [--sha <game commit>]
+gm games instance-update --instance <owner/name> --games <owner/name,...> [--hold <slug,...>] [--apply]
+```
+
+`--checkout <path>` names the checkout (default: the current directory); `.` is a game with its own repository.
+
+- `instance-pin --add` builds the packages from the main of the shared repository in a disposable clone, writes
+  `vendor/instance.json` and `vendor/instance/<sha12>/*.tgz` beside the game's `package.json`, and updates
+  `package.json` and the lockfile. Name every shared package the game uses: the set replaces the one before. Commit the
+  result. A package that core also offers keeps its name, so the game's source does not change.
+  The lockfile is resolved in a private copy without the game's settings, hooks and package manager, so a game that
+  nobody has checked cannot run code on the host.
+- `instance-pin` without `--add` records this host's own build of the commit a game already pins, and exits 1 when the
+  committed files differ.
+- `instance-update` lists the games whose vendored code differs from the main of the shared repository. With `--apply`
+  it opens one pull request for each. A game that already has an open update, closed this one, or is named in
+  `--hold` is left alone.
+
+Both write `~/.config/ogm/instance-pins/<sha256-of-vendor/instance.json>.json`. The pull request check,
+`gm publish --check` and the release gate accept vendored instance packages only when every path, file mode and byte
+equals such a record, and never in a public repository. Record on the host that runs the commit service.
+
+A package holds code only: a build that would pack anything but JavaScript, types, JSON, CSS and Markdown is refused.
+Its `dependencies` are exact npm versions; `@gm/sdk` and other shared packages are `peerDependencies`, which the game
+must declare itself.
+
+### Try a local change
+
+```text
+gm shared link <@gm/name> --from <checkout>
+gm shared unlink
+```
+
+Run in the game's folder. `link` builds the package in a local checkout of its repository (the instance's or core) and
+puts the result where the installed copy is, so the game and every package beside it use one copy with the game's own
+engine. Run it again after each change. It writes only to `node_modules`, which git must ignore, and notes the link in
+the checkout's git folder, so no commit can hold it.
+
+Until `unlink`, `gm check`, `gm publish` (also `--check`) and `gm export` exit 2 in the whole checkout, for its other
+games too, and a worker's workspace uploads no build. A new install does not end that. `unlink` puts the pinned packages
+back and removes every game's `dist/`, which may hold the linked code. Previews such as `gm live-build` do show it, also
+those made before `unlink`. A change that needs another dependency has to be merged and pinned.
+
 ## Publish a game
+
+On the host of a studio. From any other machine see [below](#from-your-own-machine).
 
 ```text
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
@@ -153,6 +393,10 @@ publishing. Findings, including legacy asset-rights findings, fail the check; un
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+`gm games new-game-starter [--template <game-2d@1|game-3d@1>]` prepares and records the files New Game puts in
+[a new game's own repository](../../services/commit/README.md#a-repository-for-each-new-game).
+The instance's own shared packages in `vendor/instance/` need the same record from `gm games instance-pin`, in every
+repository ([below](#shared-packages-of-an-instance)).
 Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can
 [let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
 private.
@@ -179,13 +423,46 @@ The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `
 file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
 reports its deadline directly.
 
+### From your own machine
+
+```text
+gm publish <slug> [--checkout <game folder>] [--dry-run]
+gm publish <slug> --build <id> [--dry-run]
+gm versions <slug>
+gm rollback <slug> <version>
+```
+
+Signed in with `gm login`, and without a studio's internal token, `gm publish` builds the game in this folder and uploads
+the finished files through the app. The app never installs, builds or tests anything of it, so run `gm test` first.
+
+1. Every file has to be in a commit; the upload names it. The app cannot prove that the files were built from it.
+   In a folder of `gm game open` it names the commit on `main` that the source came from, so your change has to be merged
+   first, and `gm game open` run again.
+2. The app takes at most 256 MB packed (512 MB unpacked), 20 uploads an hour for each person and game, and only the kinds
+   of files a web game is made of: no hidden file, no `node_modules`, no program. Megabytes of scripts, pages and styles
+   times the number of files may be 20,000 at most (10 MB beside 2,000 files). An upload may take 15 minutes. The address
+   of the app can have a lower limit; Cloudflare's is 100 MB. While the app's disk is nearly full it takes no upload.
+3. The upload gets a build id and a preview that only the game's editors can open. It is no version yet. An upload that
+   broke off can be run again; a new one takes the place of your last one that was not released.
+4. The app checks the licences of the listed assets, then plays the files with touch, mouse, keyboard and controller in
+   browsers that reach nothing but the game. No result sent by an agent counts.
+5. `--build <id>` says where it is. A refusal (exit 1) names the check and saves its picture under `.gm/`. Exit 75 means
+   that the app is still at work; run it again later. Once it passed, the same command releases it, for whoever may publish
+   the game. Its commit has to be on the game's `main` and hold the commit of the newest build: after a squash merge, build
+   `main` and upload that.
+6. What nobody releases within 14 days is deleted, and a refused build's files at once.
+
+`gm versions` lists what players got, newest first; `gm rollback` gives them one of those again.
+
 ## Promote a game version to prod
 
 ```text
 gm promote <slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]
 ```
 
-On the studio host, `gm promote` makes prod serve a release that `gm publish` made. The command refuses a release whose
+On the studio host, `gm promote` makes prod serve a release. The studio brings its live version there by itself
+([runbook](../ops/runbook.md#bring-a-new-version-of-a-game-to-production)); without `--version` or `--rollback` the command
+asks it to do that now and exits 1 while prod does not serve it. With `--version` the command itself sends that release. It refuses a release whose
 build did not upload and HEAD-verify its objects on the asset CDN. It sends prod's `POST /internal/promotions` all that
 a player needs from the API to play that version: the rows of the game, its build and its release, the release's design,
 and the CDN manifest. Prod asks the games Worker for the build's file list and a sample of its files, then makes the
@@ -212,20 +489,22 @@ For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks t
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa chat-e2e editor|game|new-game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero
-new jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu, and
+new jobs or tickets using the fixed QA maker. `game` opens Ask for a change on a published QA game's Versions page, and
 `new-game` opens Talk. For a finished task, use `ticket --terminal-job <job-id|latest>` to check the Activity card and
 its own chat history; for one that has not finished, use `ticket --open-job <job-id|latest>` without `--game`. Add `--slow-reply` to `editor` or `game` to cut the send at the public app's 26-second limit.
 Add `--voice` to `editor`, `game` or `ticket --terminal-job` to check that private chat's Talk live call, completed speech
 of the saved reply and retained conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
-`gm qa editor [--game <id, slug or title>]` walks a game's whole editor with the fixed QA maker, at 390×844, 844×390 and
-1440×900. It reads the categories and chips from the running game's manifest. In each one it changes something, waits for
+`gm qa editor [--game <id, slug or title>]` walks a game's whole editor with the fixed QA maker, at 390×844, 844×390,
+1180×820 (iPad) and 1440×900. It reads the categories and chips from the running game's manifest. In each one it changes something, waits for
 the save, presses Play, reads the change back from the game's side of the bridge, and puts the old value back with Undo.
 It also picks from the catalogue, rates an asset and takes the rating back, writes in the chat, goes Back, and lays each
 screen next to its approved board. It exits 1 when a step fails. A step it could not do is listed as not covered with the
 reason, never as passed. A card goes on the first spot of the stage that the editor accepts; when it refuses them all, the
 step fails. Where a category has map scenes, the card goes on a draft scene of the check's own, which it saves, undoes,
-empties with Trash and plays. A new scene gets some floor before Try it. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+empties with Trash and plays. A new scene gets some floor before Try it. It also drags the placed thing and drags a card in, with a finger on touch
+sizes and the mouse on desktop. At the end
+it uses a test switch, changes a setting while playing, and pauses, steps and slows the game (`--only Play`). Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
 `--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
 board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
@@ -293,10 +572,12 @@ drawing 10 or more callbacks reports `inconclusive: host capture starvation` (ex
 call the game blank (#2260). Save writes (anything but `GET`/`HEAD`) are aborted so a check never overwrites a save, so the shell's
 "Save failed" toast in `menu.png` is expected. See the ops
 runbook for session provisioning and the hourly matrix.
-`gm qa catalogue-check [--app <origin>] [--browse-only]` verifies catalogue thumbnails and the Low poly pack filter in
-phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
+`gm qa catalogue-check [--app <origin>] [--browse-only] [--full]` verifies catalogue thumbnails and the Low poly pack
+filter in phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
 thumbnail route. The full audit records fallback covers as failures, checks the signed-in listings and samples audio
-playback, including items changed since the last successful audit. The post-deploy review hook queues the full audit
+playback: 3 items per category plus items changed since the last pass, stopping with a "partial" line (not a failure)
+after 5 minutes. `--full` plays every audio item with no time limit; `ogm-qa-catalogue-full.timer` runs it weekly. The
+post-deploy review hook queues the full audit
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
@@ -340,8 +621,9 @@ gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browse
 gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [--lane <creative|clone>] [--phase mock|prototype|build|polish] [--json]
 gm check static [--json]
 gm check hooks [--json]
-gm check controls [--json]
+gm check controls [--explain] [--json]
 gm check portable [--profile <profile>] [--json]
+gm check port [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
@@ -355,6 +637,12 @@ gm test [--inputs <script.json>] [--ticks <count>] [--deadline <seconds>] [--ser
 gm run [--verify-source] [--frame host|app|bare] [--viewport touch|all|<one>] [--inputs <script.json>] [--frames <seconds,...>] [--scenario <name>] [--seed <n>] [--probe-trace <seconds>] [--out <dir>]
 gm sim <game dir> [--scenario <name>] [--seconds 60] [--seed <n>] [--probe <name,...>] [--inputs <script.json>] [--dist <dir>] [--out <dir>]
 gm qa playtest <game dir> [--all-modes | --mode <id> | --scenario <name>] [--probe feel] [--seconds 15] [--seed 1]
+gm qa sound-resume <game dir> [--mode <id>] [--out <file>]
+gm qa two-devices <game dir> [--mode <id>] [--out <file>]
+gm qa inputs <built game dir> [--only <case,…>] [--out <dir>]
+gm qa inputs --game <slug> --build <id>
+gm qa inputs --exceptions
+gm qa reach <built game dir> [--by both|keyboard|touch] [--scenario <name>] [--seconds 60] [--out <dir>]
 gm qa drive --journey <file> [--app <play url> [--save-round-trip]] [--url <build>]
 gm design app-build
 gm design parity --game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]
@@ -383,6 +671,8 @@ gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
+gm work progress [<owner/name>#<issue>] --turn-end [--agent <name>]
+gm executor waiting | answer <number> "<text>" | status "<text>" [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -416,16 +706,24 @@ Labels may omit imported or also-affects memberships, and a review note may arri
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
 open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` alongside `agent:todo` and excluding any
-other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
+other `agent:` state, `hold`, `hold:*`, `pc:*` or `worker:external` label. Issues are listed oldest first within each repository. The
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
-`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took, whoever filed it, has
+`<!-- ogm-msg:<key> -->` comments it has not delivered: an answer to an in-app review card is one. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
 decide whether a ticket still needs a run.
+`gm work progress --turn-end` is an agent's `Stop` hook: it reads the hook's event and, when the agent has not reported
+for ten minutes on an open ticket that isn't on hold or waiting for the creator, answers with the question
+([when and how](../../skills/gm-core/references/progress.md)). The ticket is the one named, else the number in the
+branch. An agent that then ends its turn without a number is listed by `gm work progress --missing`. It never fails or
+holds a turn twice.
+`gm executor waiting` prints the owner's Executor messages that still need an answer, each with its number.
+`gm executor answer <number> "<text>"` puts the answer in the same chat, and `gm executor status "<text>"` replaces the
+note on what is being worked on, which the chat answers from. It reads `api.env` like `gm work messages`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.
@@ -442,11 +740,18 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
+between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
 source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
 `ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm check port` reads an imported game's `port.json` (`skills/gm-import-game/references/port-record.md`) and exits 1 while
+the stage it names, or one before it, is not finished. From stage `verticals` on, that includes every vertical that is
+neither done with evidence nor skipped with a reason. A pass also prints the verticals still open. `--json` gives `ok`,
+`stage`, `problems` and `open`.
 
 `gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
 `dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
@@ -492,7 +797,7 @@ loading art, or `images` slots pass without image checks.
 to its image-generation record and source image (`<composite>.provenance.json`; re-running replaces it). `gm review post`
 refuses a still whose sidecar no longer matches its files and carries verified provenance with the still.
 
-`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
+`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied: core's, then those of the instance (`OGM_SHARED_DIR`) and of the game you are in ([order and clashes](../layers.md#core-instance-game)). `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
 
 `gm decisions check` validates `docs/<slug>/decisions.json` and fails when its grouped `decisions.md` render is stale;
 `gm decisions render` refreshes it. `gm decisions next --ticket <n> --body <ticket-body.md>` prints the ticket's open
@@ -634,7 +939,7 @@ the animation because the metrics do not assess readability or motion quality. T
 
 Standalone forks use `--game <registered-slug> --build <id>` from the fork checkout, and `gm look check` matches the report to the scoped game or the checkout's directory name.
 
-`gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` or `role:design` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
+`gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
 
 For app screens, `gm design changed <base> --app` lists `app <screen>` for changed entries in
 `apps/web/design-parity/screens.json`; `--json` returns objects with `app: true` and `screen`. Build the app with
@@ -703,7 +1008,8 @@ evidence goes in `review/<ticket>/` in the game folder. URLs are not checked.
 
 `gm verify scene <game> <scene>` checks that a map is structurally coherent and prints a ranked list to fix from the
 top. `<scene>` is a Tiled-style isometric map file or a name under `<game>/maps/`. Pack facts (measured edges and alpha
-bounds) come from the adapter of the set in `gm.lock.json`; a derived asset uses the facts of its `derived_from` source.
+bounds) come from the adapter the game has installed for its set in `gm.lock.json` (`@gm/pack-<set>`); a derived asset
+uses the facts of its `derived_from` source. A set without an installed isometric adapter is refused with exit 2.
 A fence or wall piece with no measured edge is reported as `facts/unmeasured-edge` (high): an unchecked run never passes.
 Checks, each with a stable id: `connected-runs` (fence and wall runs end at a post, corner, building or tagged gate),
 `coherent-buildings` (closed shell, roof over the footprint, a door), `no-overlap` (shared cells, sprites overlapping in
@@ -730,45 +1036,81 @@ gm verify scene <game> <scene> [--under <map.json>@dx,dy] [--view WxH] [--zoom <
 ```text
 gm skills sync [--check] [--force]
 gm skills list
-gm skills search <words…>
+gm skills search <words…> [--kind role|skill|concept|mechanic]
 gm skills show <name>
+gm skills role <role or area>
 gm skills config
 gm skills route <ask text…>
+gm skills label (--ticket <number> [--removed <label>] | --sweep) [--apply]
+gm skills preload (--ticket <number> | --labels <a,b>) [--max-bytes <n>]
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
-and the vendored engine references under `.claude/skills/`. With no recorded set, it installs no set skill.
+and the vendored skills under `.claude/skills/vendor/`, which the gm skills link by path. With no recorded set, it installs no set skill. With
+`OGM_SHARED_DIR` it adds the skills of the instance's shared repository, by the same rules; without it, those installed
+earlier stay ([order and clashes](../layers.md#core-instance-game)).
 Workspace-only package metadata, TypeScript config, and skill tests stay in the platform repository. Relative links
 in `.codex/skills/` and `.agents/skills/` make the same skills discoverable to each worker; filesystems without symlink
-support receive copies and record `"linkMode": "copy"` in `skills.lock`.
+support receive copies and record `"linkMode": "copy"` in `skills.lock`. Claude Code reads `.claude/skills/` and Codex
+`.agents/skills/`; Codex also reads `.codex/skills/` in a project it trusts, and lists each skill once.
 
 The command preserves an installed file whose hash no longer matches the previous lock. Use `--check` to report any
 missing, outdated, or locally edited file without writing; it exits 1 when drift exists. `--force` refreshes locally
 edited pack files but still preserves files the pack did not install. `list` prints the discovery names currently
-recorded in the lock.
+recorded in the lock, core's before the instance's, then the game's own.
+
+The pack version in `skills.lock` follows every file of every skill, so a changed, added, renamed or removed skill gives
+a new one. A skill that got another name, or became a page of another skill, has a line in
+`skills/gm-core/references/aliases.json`: `"<old>": { "skill": "<new>", "page": "references/<page>.md" }`. `show`, the role
+table and `config` read it, so the old name keeps working.
+Its `labels` do the same for a ticket label that went: `"role:<old>": "role:<new>"`, or an `area:<name>` where the
+implementer picks the role.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
-pack when there is none). `search` lists skills whose name or description holds any of the words, most hits first (a hit in
-the name counts twice), and exits 1 when none match. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
+pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
+(also the words a creator uses, from `capabilities.json`), the skills whose name or description holds any of them, the
+design concepts with the file and heading that explains each (`gm-core/references/concepts.json`), and game mechanics
+with what the player does, an example game, their roles and a link (`mechanics.json` beside it). Each line says its kind.
+What has fewer of the words than the best match comes after everything that has as many. `--limit` counts roles and skills;
+at most five concepts and five mechanics are added, then `+N more` with the command for the rest. `--kind` lists one kind,
+and a label works as a word: `gm skills search --kind mechanic role:combat`. It exits 1 when nothing matches. In a checkout of this repository it
+reads the checkout's own `skills/`. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
 Discovery never replaces the skills a ticket's labels inline.
+
+`role` prints a role's skills, each with the file to read, or for `area:<name>` the area's roles and those that often go
+with it. A role ends with the number of mechanics that carry it and the command that lists them. `gm context` adds that same list to `gm-core` for a ticket with an area label.
 
 `config` prints aiur's `agent.skills` block from `skills/gm-core/references/roles.md`: `preload_max_bytes`, then
 `by_label` with one `game:<slug>` per `games/<slug>/gm.lock.json` under the current directory (`gm-core` plus
-`gm-set-<set>`), then every role label with its mandatory skills. Run it from the instance root and paste it into the
-instance's `.aiur/config`. The builder writes the role labels into each game daemon's config itself; it has no record
+`gm-set-<set>`), then every area label (`gm-core` only) and every role label with its mandatory skills. Run it from the instance root and paste it into the
+instance's `.aiur/config`. The builder writes the area and role labels into each game daemon's config itself; it has no record
 of a game's set, so the `game:<slug>` label is not in a daemon's config.
 
 `route` reads an ask (a ticket's title and body, a creator request) against the capability table in
-`skills/gm-core/references/capabilities.json` and prints the labels to file it with on the first line, then each kind
-of work it read as, with its labels and the words that matched. A filer adds those labels so the role's skills load
-without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
-`roles.md` by hand. `--json` prints `{ labels, routes }`.
+`skills/gm-core/references/capabilities.json` and prints the labels to file it with on the first line: the area and
+up to three roles. Each kind of work behind them follows, with its labels and the words that matched. A weak match, a
+word too broad for a role, gives the area only. It matches whole words only, and exits 1 when no kind matches; then pick
+an area from `roles.md` by hand. `--json` prints `{ area, labels, routes }`.
 
 The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
 supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
 when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
 preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
 limit.
+
+`label` gives a ticket the area it is missing and the roles its title names, with the same routing as `route`. Only when
+the title matches nothing, the body is read; it needs three words of one kind and gives the area alone. A ticket that has
+an area keeps its labels; one with only a role gets that role's area. No match gives `area:unsure`; an automatic failure
+report gives `area:check role:qa`. `--sweep` goes over the open tickets. Nothing is written without `--apply`. The
+workflow `ticket-roles.yml` runs it on every new or edited ticket, here and in a games repository.
+
+`preload` prints what an agent starts with: a first line with each included skill and the digest of its text, `gm-core`,
+the skills of the ticket's labels (the ones aiur inlines), the other roles of the area, and how to find more. A skill
+that does not fit `--max-bytes` (default: aiur's limit) is named with its file, to read first. An unknown label or a
+ticket without an area or role exits 1. In this repository a `UserPromptSubmit` hook (`scripts/roles/preload-hook.mjs`)
+gives the same text, at most 10,000 bytes of it, when a session's first prompt names a ticket. Project hooks run in a
+cloud session that started with one repository, not in one with several, nor in a cloud thread of a project: put the
+output in the first message there.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
@@ -798,7 +1140,8 @@ Gameplay, rules, feel and controls choices require `--play-link` with an HTTPS p
 `gm chat post` copies media into `.gm/outbox/media/` and prints the chat message id. `gm command request` requires
 an image, audio, or video attachment for each option, then prints
 the Command id and the `decision.requested` `emit_event` call the agent must make. `gm command wait` prints
-the selected option id, exits 3 on timeout, and exits 4 when the Command becomes moot.
+the selected option id (or, when the creator picked none, a sentence saying so with their reasons), then any words of the creator's review, exits 3 on timeout, and exits 4 when the Command becomes moot.
+It exits 1 with the app's reason when the app refused the question (for example a gameplay question without a play link), and exits 1 when a question that went through the outbox has no "stored" receipt after 30 seconds (or the timeout, if shorter): then no server reads this workspace's outbox.
 `gm command request` raises every creator Command with `blocking: true`. `gm decide` raises picks non-blocking
 (gm-design-review); pass `--blocking` only when the ticket cannot proceed without the answer. Boolean flags also
 accept `--no-<flag>`.
@@ -867,10 +1210,10 @@ the ticket should build on: sibling tickets with a creator approval (the latest 
 decision on the ticket, from an owner, member or collaborator, likes or approves something), their merged PRs and the files they touched, their review folders under
 `games/<slug>/review/` and `assets-local/review/<slug>/` with any generator scripts, answered entries in `docs/<slug>/decisions.json`
 with their picked media and `reuse` record, defaulted entries with the recommendation that stands, and approved screens in
-`review/decisions.json`. For a `role:ui`, `role:design` or `role:visual` ticket it also prints the game's UI library
+`review/decisions.json`. For a `role:ui` ticket, or one with `area:look` and no role, it also prints the game's UI library
 (**Game UI library**) from `games/<slug>/design/ui-library.json`: `gallery` (required, the browsable component page),
 `sources` (the files that implement the components) and `components` (names), paths relative to the game folder; a
-file without a `gallery` is skipped with a warning. It ranks siblings by shared `role:*` and `feature:*` labels, rare words shared in titles and
+file without a `gallery` is skipped with a warning. It ranks siblings by shared `role:*`, `area:*` and `feature:*` labels, rare words shared in titles and
 bodies, and folders touched; tickets with only rejections and no merged work are left out. The ticket defaults to the
 workspace's own (`AIUR_HOOK_TICKET_IDENTIFIER` or `.gm/context/ticket`); it reads GitHub through `gh`.
 `--inject <dir>` writes the list as a **Build on this approved work** block at the end of `<dir>/gm-core/SKILL.md`,
@@ -879,15 +1222,15 @@ leaves an old list standing. A sibling whose timeline cannot be read is skipped 
 (bounded to five minutes), so aiur's skill preload inlines the block in the worker's prompt; a failure never stops the
 turn. `--limit` caps the tickets and the decisions listed (default 10).
 
-## Check ticket roles
+## Check ticket areas and roles
 
 ```text
 gm plan check --tickets <issues.json> [--game <slug>] [--first-playable] [--max-tickets <count>]
 ```
 
 `gm plan check` reads `--tickets` (from `gh issue list --json number,title,labels`) and fails each ticket that lacks
-exactly one `game:<slug>` label or one or more `role:*` labels from `skills/gm-core/references/roles.md`, or that
-carries a role the table does not list. The roles come from the platform skill pack (`GM_SKILLS_DIR` overrides it),
+exactly one `game:<slug>` label or an `area:*` or `role:*` label from `skills/gm-core/references/roles.md`, or that
+carries an area or role the tables do not list. They come from the platform skill pack (`GM_SKILLS_DIR` overrides it),
 the same table the builder uses. The new-game parent (`request:new-game`) is skipped, and with `--game` so is a ticket
 carrying exactly one other game's label. It prints one line per failing ticket (or `plan ok`), `--json` prints the
 report, and it exits 1 on any failure or when no ticket was left to check.
@@ -1150,6 +1493,12 @@ the `--offset` shown on stderr when the catalogue has another page. With `--json
 per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
 that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
+On a machine without a library, `gm assets search`, `sheet`, `info` and `use` ask the app that it is signed in at
+([`gm login`](#sign-in-to-an-app)), with the results and rights that user has in the app. The game's family, scope and
+allowlist apply as usual. Filters that need the whole card (`--mood`, `--set`, `--pov`, `--rig-id`, `--same-rig-as`,
+`--include-draft`, `--generated`, `--tier`, `--directions`, `--collection`) are refused there. `gm assets info` ends each
+row with `original` or `stand-in`: what `gm assets use` would get on this machine.
+
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
 `--directions <count>` keeps only directional sprites whose card records exactly that many facings, so "orc that can
@@ -1192,10 +1541,10 @@ gm assets allow --remove <id...>
 gm assets allow --list [--json]
 ```
 
-Run these from a game workspace. The commands read or update `docs/<slug>/assets.allow.json`, the same versioned list
+Run these from a game workspace. The commands read or update the game's `assets.allow.json`, the same versioned list
 used by the app. Additions must exist in the catalogue. The
 allowlist records permitted choices; `assets.lock.json` separately records assets actually used by the game.
-When the app admits a whole pack, its rules live separately in `docs/<slug>/assets.pack-rules.json` and `--list` shows
+When the app admits a whole pack, its rules live separately in `assets.pack-rules.json` beside it and `--list` shows
 a `pack:` entry. Removing one of its assets records an `excluded:`
 exception; adding that asset again clears the exception. `assets search --allowed` respects both.
 Because those choices were explicitly approved, `--allowed` searches them even when they sit outside the game's initial
@@ -1208,7 +1557,7 @@ gm assets scope [--game <slug>] [--json]
 gm assets scope <include|exclude|drop> <artist|style|pack|subpack> <id...> [--game <slug>]
 ```
 
-A game's asset scope, `docs/<slug>/assets.scope.json` (the app's asset scope screen edits the same file), names the
+A game's asset scope, `assets.scope.json` in its folder (the app's asset scope screen edits the same file), names the
 artists, style sets, packs and sub-packs it draws from. A pack is in scope when it is included by id, has an included
 sub-pack (then only that sub-pack), or matches every non-empty one of the included artists and styles; with nothing
 included every pack is. Excludes always win. A pack's artist, styles and sub-packs come from `catalog.json`
@@ -1243,6 +1592,20 @@ absent fields from the asset or collection card. Explicit blank or invalid manif
 licence must agree with the card. Every accepted entry copies the combined metadata into the lock and regenerates
 `CREDITS.md`; incomplete combined metadata is refused. `gm check assets` rejects older or hand-edited entries that omit
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
+Without a library on the machine, the app writes the same lock entry, and `gm assets use` keeps the files outside the
+game, in `$XDG_CACHE_HOME/ogm/library` or `~/.cache/ogm/library`. The instance's **original files** setting decides which
+files come: with `members` every original, with `licence` only those whose licence lets them be passed on. For the others it
+makes a stand-in: the preview, marked in magenta, as a picture of the same size and frames, as a box with the bounds, joint
+names and clips of the model, or as a quiet sound of the same length. The places of the joints in the box are a guess, as
+the card has only their names. An asset with no measured size and a font have no stand-in, and are refused. Each finished
+download is checked against the lock and kept, so the command can be run again after a connection broke off; the game's
+lock changes only when everything is there.
+
+`gm build assets` builds with stand-ins, names each one, and marks it with `standIn` in `public/assets/manifest.json`.
+`gm check assets --publish` refuses such a game, from its source and as a finished build (`--artifact`), and says what to
+choose: another asset, or `members` and then `gm assets use <id>` again. Remove `public/a` before the build that follows,
+since a build leaves older files there.
+
 Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
 PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
 policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.
@@ -1287,10 +1650,12 @@ neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo file
 redistribution, be at most 25 MiB each and total at most 64 MiB per game. On the host, a game without a snapshot is
 checked directly: vendored files against every library file, derivative rights against current cards, and complete
 extractions only for the packs the game ships. `gm assets inventory` writes an optional `assets.inventory.json` that
-records the library inventory and source rights with a checksum so an offline build or vendor operation can check for
-copies and derivative rights. Once committed, every check with a host library compares it with the snapshot and reports
-a mismatch, so refresh and commit it after the library or source rights change; publishing refuses an invalid or
-mismatched snapshot.
+records the files and source rights of the packs the game's assets and their sources come from, with a checksum, so an
+offline build or vendor operation can check for copies and derivative rights. It reads no other pack and prints each one
+as it starts on it. Once committed, every check with a host library compares those packs with the snapshot and reports a
+mismatch, and also compares vendored files with the whole library. Refresh and commit it after one of those packs or its
+rights change, and when the game starts using another pack: a snapshot that does not cover a pack in the lock is
+refused. Publishing refuses an invalid or mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

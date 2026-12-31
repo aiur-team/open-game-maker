@@ -29,7 +29,7 @@ export type AdminAllowedUser = {
   addedAt: string;
   lastSignInAt: string | null;
   name?: string | null;
-  weeklyBudget?: { newGames: number | null; edits: number | null };
+  weeklyBudget?: { newGames: number | null };
 };
 
 export type AdminInvitation = {

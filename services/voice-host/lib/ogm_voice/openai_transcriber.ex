@@ -30,7 +30,9 @@ defmodule OgmVoice.OpenAITranscriber do
     insufficient_quota credit_balance_exhausted organization_spend_limit_exceeded project_spend_limit_exceeded
     api_key_spend_limit_exceeded organization_usage_limit_exceeded
   )
-  @rate_codes ~w(rate_limit_exceeded slow_down)
+  # Names from an error's body, or the status of a refused upgrade.
+  @auth_codes ["invalid_api_key", 401]
+  @rate_codes ["rate_limit_exceeded", "slow_down", 429]
 
   @impl VoiceTranscribe.Transcriber
   def start(opts) do
@@ -132,6 +134,10 @@ defmodule OgmVoice.OpenAITranscriber do
   def terminate(_reason, %{conn: nil}), do: :ok
   def terminate(_reason, state), do: Mint.HTTP.close(state.conn)
 
+  # A crash report prints the state and the last message, and both can hold what was said.
+  @impl true
+  def format_status(status), do: Map.new(status, fn {name, _value} -> {name, :redacted} end)
+
   defp response({:status, _ref, status}, state), do: {:noreply, %{state | status: status}}
   defp response({:headers, _ref, headers}, state), do: {:noreply, %{state | headers: headers}}
 
@@ -151,8 +157,8 @@ defmodule OgmVoice.OpenAITranscriber do
 
   defp response({:done, _ref}, %{websocket: nil} = state) do
     case Jason.decode(state.body) do
-      {:ok, %{"error" => %{"code" => code}}} when is_binary(code) -> provider_failed(state, code)
-      _other -> provider_failed(state, state.status)
+      {:ok, %{"error" => error}} -> provider_failed(state, error_names(error) ++ [state.status])
+      _other -> provider_failed(state, [state.status])
     end
   end
 
@@ -198,7 +204,7 @@ defmodule OgmVoice.OpenAITranscriber do
   end
 
   defp event(type, event, state) when type in ["error", "conversation.item.input_audio_transcription.failed"],
-    do: provider_failed(state, get_in(event, ["error", "code"]))
+    do: provider_failed(state, error_names(event["error"]))
 
   defp event(_type, _event, state), do: {:noreply, state}
 
@@ -253,16 +259,18 @@ defmodule OgmVoice.OpenAITranscriber do
     end)
   end
 
-  defp provider_failed(state, code) when code in @quota_codes,
-    do: fail(state, :provider_quota, "OpenAI quota exhausted")
+  # `code` can be null while `type` still names the cause.
+  defp error_names(%{} = error), do: [error["code"], error["type"]]
+  defp error_names(_error), do: []
 
-  defp provider_failed(state, code) when code in [401, "invalid_api_key"],
-    do: fail(state, :provider_auth, "OpenAI rejected the API key")
-
-  defp provider_failed(state, code) when code == 429 or code in @rate_codes,
-    do: fail(state, :provider_error, "OpenAI rate limit reached")
-
-  defp provider_failed(state, _code), do: fail(state, :provider_error, "Speech-to-text failed")
+  defp provider_failed(state, names) do
+    cond do
+      Enum.any?(names, &(&1 in @quota_codes)) -> fail(state, :provider_quota, "OpenAI quota exhausted")
+      Enum.any?(names, &(&1 in @auth_codes)) -> fail(state, :provider_auth, "OpenAI rejected the API key")
+      Enum.any?(names, &(&1 in @rate_codes)) -> fail(state, :provider_error, "OpenAI rate limit reached")
+      true -> fail(state, :provider_error, "Speech-to-text failed")
+    end
+  end
 
   defp dropped({:noreply, state}), do: connection_failed(state)
   defp dropped(stopped), do: stopped

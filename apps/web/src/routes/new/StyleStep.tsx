@@ -8,6 +8,7 @@ import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
 import { FamilyStep } from './FamilyStep';
 import { OtherTile } from './OtherTile';
+import './style-step.css';
 
 type View =
   { kind: 'families' } | { kind: 'grid'; familyId: string } | { kind: 'detail'; familyId: string; setId: string };
@@ -232,10 +233,19 @@ function SetTile({ choice, suggestedBy, onOpen }: { choice: StyleChoice; suggest
       data-style-set={choice.id}
       onClick={onOpen}
     >
-      {preview ? <img {...apiMediaProps(preview)} alt="" /> : <Icon name="other" className="new-option-icon" />}
-
+      {preview ? <img {...apiMediaProps(preview)} alt="" /> : <NoPicture label={choice.label} />}
       {suggestedBy ? <SuggestedBadge genre={suggestedBy} /> : null}
     </button>
+  );
+}
+
+/** A set without any picture says its name; otherwise every such tile looks the same (#3653). */
+function NoPicture({ label }: { label: string }) {
+  return (
+    <span className="new-style-no-picture">
+      <Icon name="other" className="new-option-icon" />
+      <span>{label}</span>
+    </span>
   );
 }
 
@@ -261,7 +271,11 @@ function ShowcaseDetail({
         <div className="new-style-showcase">
           <StyleArrow direction="previous" onClick={onPreviousStyle} />
           <div className="new-style-still new-style-region-track">
-            {preview ? <img {...apiMediaProps(preview)} alt={`${choice.label} preview`} /> : <Icon name="other" />}
+            {preview ? (
+              <img {...apiMediaProps(preview)} alt={`${choice.label} preview`} />
+            ) : (
+              <NoPicture label={choice.label} />
+            )}
           </div>
           <StyleArrow direction="next" onClick={onNextStyle} />
         </div>

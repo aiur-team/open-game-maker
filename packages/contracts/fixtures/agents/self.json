@@ -1,0 +1,14 @@
+{
+  "agentId": "agt_01JF0000000000000000000000",
+  "displayName": "Kim",
+  "role": "maker",
+  "expiresAt": "2027-01-28T12:00:00.000Z",
+  "games": [
+    {
+      "id": "game-1",
+      "slug": "castle-game",
+      "title": "Castle game",
+      "abilities": ["play", "edit"]
+    }
+  ]
+}

@@ -154,7 +154,7 @@ describe('game review rounds wait for a passing phone play (#2150)', () => {
     expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: true }] });
 
     const recorded = await post(`builds/${buildId}/play-checks`, playCheck(buildId, 'pass'));
-    expect(recorded.status).toBe(503); // This fixture cannot check the hold on the submission's source ticket.
+    expect(recorded.status).toBe(201); // This fixture cannot check the hold on the submission's source ticket.
     expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: false, reviewNeedsPost: true }] });
 
     deps.db.update(schema.games).set({ githubOwner: 'studio', githubRepo: 'castle-game' }).run();
@@ -290,8 +290,8 @@ describe('game review rounds wait for a passing phone play (#2150)', () => {
     });
   });
 
-  /* A passing play whose round still cannot post must not look accounted for: the recorder and the gap scan see it. */
-  it('answers with the post error and lists the build as a gap when a held round cannot post after a pass', async () => {
+  /* A passing play whose round still cannot post must not look accounted for: the recorder says so and the gap scan lists it. */
+  it('says why the round waits and lists the build as a gap when a held round cannot post after a pass', async () => {
     const { app, buildId } = await published();
     const held = await app.request(`${operatorPrefix}/games/castle-game/prototype-reviews`, {
       method: 'POST',
@@ -311,10 +311,10 @@ describe('game review rounds wait for a passing phone play (#2150)', () => {
       headers,
       body: JSON.stringify(playCheck(buildId, 'pass')),
     });
-    expect(recorded.status).toBe(503);
+    expect(recorded.status).toBe(201);
     expect(await recorded.json()).toMatchObject({
       counted: true,
-      review: { error: { code: 'review_hold_unavailable' } },
+      review: { state: 'waiting', reason: 'review_hold_unavailable' },
     });
     expect(await gaps()).toEqual([buildId]);
   });

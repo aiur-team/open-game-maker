@@ -407,7 +407,7 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
   });
 
   it('answers 500 rather than serve a token- or email-shaped value', async () => {
-    for (const title of ['ghp_abcdefghijkl', 'kevin@example.com']) {
+    for (const title of ['ghp_abcdefghijkl', 'oga1.agt_01JF0000000000000000000000', 'kit@example.com']) {
       const { deps, get } = await setup([job({ game: { ...job().game, title } })]);
       const response = await get('/internal/jobs/by-ticket/12/bundle', SECRET_A);
       expect(response.status).toBe(500);
@@ -471,7 +471,7 @@ describe('job attachments for the after_create hook', () => {
   });
 
   // The bundle refuses to serve anything token- or email-shaped, so a creator's file name must never stall the job.
-  it.each(['kevin@example.com.md', 'sk-learn notes.md', 'ghp_abcdefgh.txt'])(
+  it.each(['kit@example.com.md', 'sk-learn notes.md', 'ghp_abcdefgh.txt'])(
     'keeps serving the bundle when a file is named %s',
     async (name) => {
       const { deps, get } = await setup();

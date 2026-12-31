@@ -3,6 +3,8 @@ import type { RefObject } from 'react';
 
 import { getGame } from '../../features/editor/api';
 import { useCapability } from '../../lib/api/capability';
+import { ApiError } from '../../lib/api/client';
+import { useKeepsSession, useSignInEnded } from '../../lib/api/kept-session';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
 import { saysNow, untilAnswered, useLastAnswer } from '../admin/last-answer';
@@ -18,7 +20,8 @@ import { untilCreated } from './no-editor';
 export function useAccessChecks(gameId: string, awaitingEditor: RefObject<boolean>) {
   const { data: session } = useSession();
   const account = useCapability();
-  const role = useAdminMe(Boolean(session));
+  const keepsSession = useKeepsSession();
+  const role = useAdminMe(!useSignInEnded() && Boolean(session));
   // The account check forgets its last answer only when it is refused itself. Here any refusal ends that for every check.
   const me = { ...role, isError: Boolean(role.error), attested: role.attested && !role.error };
   const game = useQuery({
@@ -29,11 +32,16 @@ export function useAccessChecks(gameId: string, awaitingEditor: RefObject<boolea
     refetchOnMount: 'always',
     refetchInterval: (query) => untilCreated(awaitingEditor.current, query.state.data) || untilAnswered(query),
   });
+  /* A sign-in that ended says nothing about this player's access, and the running game keeps its player. */
+  const says: typeof saysNow = (check, answered) =>
+    keepsSession && [check.error, check.failureReason].some((why) => why instanceof ApiError && why.status === 401)
+      ? 'nothing'
+      : saysNow(check, answered);
   const stands = useLastAnswer(
     JSON.stringify([gameId, session?.user?.id, session?.session?.id]),
-    saysNow(account, account.isSuccess),
-    saysNow(me, me.attested),
-    saysNow(game, game.isSuccess && game.isFetchedAfterMount),
+    says(account, account.isSuccess),
+    says(me, me.attested),
+    says(game, game.isSuccess && game.isFetchedAfterMount),
   );
   const lastAnswer = <T extends { isError: boolean }>(check: T): T =>
     stands && check.isError ? { ...check, isError: false, ...('attested' in check && { attested: true }) } : check;

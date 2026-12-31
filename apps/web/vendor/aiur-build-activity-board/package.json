@@ -1,0 +1,26 @@
+{
+  "name": "@aiur/build-activity-board",
+  "version": "0.0.0-local",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "files": [
+    "dist/selection.js", "dist/selection.d.ts",
+    "dist/planning.js", "dist/planning.d.ts",
+    "dist/priority.js", "dist/priority.d.ts",
+    "dist/views.js", "dist/views.d.ts",
+    "dist/graph.js", "dist/graph.d.ts",
+    "NOTICE"
+  ],
+  "exports": {
+    "./selection": { "types": "./dist/selection.d.ts", "import": "./dist/selection.js" },
+    "./priority": { "types": "./dist/priority.d.ts", "import": "./dist/priority.js" },
+    "./planning": { "types": "./dist/planning.d.ts", "import": "./dist/planning.js" },
+    "./views": { "types": "./dist/views.d.ts", "import": "./dist/views.js" },
+    "./graph": { "types": "./dist/graph.d.ts", "import": "./dist/graph.js" }
+  },
+  "aiurTypes": {
+    "./views": "web",
+    "./graph": "web"
+  }
+}

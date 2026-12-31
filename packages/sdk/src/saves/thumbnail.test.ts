@@ -102,8 +102,8 @@ describe('save thumbnail', () => {
     expect(received).toHaveBeenCalledExactlyOnceWith(masked);
     expect(walk.mock.calls.filter(([selector]) => selector === 'canvas')).toHaveLength(1);
     expect(masked.close).not.toHaveBeenCalled();
-    expect(worker.terminate).toHaveBeenCalledOnce();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:report');
+    expect(worker.terminate).not.toHaveBeenCalled(); // One compositor serves every still (#4335).
+    expect(revokeObjectURL).not.toHaveBeenCalled();
   });
 
   it('keeps masked thumbnail-sized report history without OffscreenCanvas', async () => {

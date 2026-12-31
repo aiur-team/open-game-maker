@@ -4,10 +4,11 @@ import { join, resolve } from 'node:path';
 import { loadIndex, search, searchCatalogue } from '@ogm/asset-cards';
 import { CatalogSearchBusyError, withFullCatalogSearchLock } from '@ogm/asset-cards/catalogue-search';
 
-import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { inventoryCandidates, inventoryFile, inventoryRecords } from '../../decision-inventory.js';
 import { AmbiguousGameError, hasRootGame, workspaceRoot } from '../../outbox.js';
-import { readPreferences, validatePreferences, type Preference } from '../../preferences.js';
+import { activePreferences } from '../../preference-layers.js';
+import { readPreferences, type Preference } from '../../preferences.js';
 import { terms } from '../../related-work.js';
 import { matchesWorkTicket, pullFiles, workRead as run } from '../../work-io.js';
 import { preferencesDirectory } from '../prefs/list.js';
@@ -84,9 +85,8 @@ function readDecisions(root: string, words: Set<string>): unknown[] {
 
 /** Active creator preferences whose wording or topic mentions a search word. */
 export function matchingPreferences(entries: Preference[], words: Set<string>): Preference[] {
-  const { active, errors } = validatePreferences(entries);
-  if (errors.length) throw new CommandError(`invalid preference registry: ${errors.join('; ')}`);
-  return active.filter((entry) => {
+  return entries.filter((entry) => {
+    if (entry.status !== 'active') return false;
     const text = `${entry.topic} ${entry.value} ${entry.quote}`.toLowerCase();
     return [...words].some((word) => text.includes(word));
   });
@@ -227,7 +227,7 @@ export const command: GmCommand = {
       pulls: pullsWithFiles,
       branches,
       decisions: readDecisions(root, words),
-      preferences: matchingPreferences(readPreferences(preferencesDirectory), words),
+      preferences: matchingPreferences(activePreferences(ctx, readPreferences(preferencesDirectory)), words),
       paths,
       assets,
       limitations: [

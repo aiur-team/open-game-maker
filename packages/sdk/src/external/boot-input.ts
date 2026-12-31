@@ -2,6 +2,7 @@ import { MAX_PLAYERS, type ActionFrame } from '@ogm/contracts/input';
 import { createExternalInput } from './input.js';
 import type { ExternalSession } from './boot-session.js';
 import { installKeyboardGuard } from './boot-keyboard-guard.js';
+import { wholeFramePresses } from '../input/whole-frame.js';
 
 type Input = ReturnType<typeof createExternalInput>;
 type Canvas = { current?: HTMLCanvasElement };
@@ -56,7 +57,9 @@ function retireBatch(frames: ActionFrame[], retired: PointerRetirement[], input:
   }
 }
 
-function canvasControl<D>(session: ExternalSession<D>, input: Input, canPause: boolean) {
+type Presses = ReturnType<typeof wholeFramePresses>;
+
+function canvasControl<D>(session: ExternalSession<D>, input: Input, canPause: boolean, presses: Presses) {
   const { runtime, manifest } = session;
   const canvas: Canvas = {};
   let merger: ReturnType<typeof runtime.attachInput> | undefined;
@@ -75,6 +78,7 @@ function canvasControl<D>(session: ExternalSession<D>, input: Input, canPause: b
       escapeAsAction: !canPause,
       keyboardAlias: session.adapter.input.keyboardAlias,
       maxLocalPlayers: MAX_PLAYERS,
+      mapFrame: presses.mapFrame,
       mapping: { keyboard: manifest.controlBindings ?? {}, touch: 'tap', gamepad: {}, pointerLock: false },
     });
     canvas.current?.addEventListener('pointerdown', focus);
@@ -208,15 +212,13 @@ function listenControls<D>(session: ExternalSession<D>, input: Input, canvas: Ca
   };
 }
 
-function startClock<D>(session: ExternalSession<D>): () => void {
-  let last: number | undefined;
+function startClock<D>(session: ExternalSession<D>, presses: Presses): () => void {
   let frame = 0;
   const tick = (now: number) => {
     if (session.disposed) return;
     try {
       if (session.restoring) session.runtime.clock.pause();
-      session.runtime.clock.advance(last === undefined ? 0 : Math.min(50, Math.max(0, now - last)));
-      last = now;
+      presses.drawFrame(now, (ms) => session.runtime.clock.advance(ms));
       frame = requestAnimationFrame(tick);
     } catch (error) {
       session.reportFailure(error);
@@ -242,7 +244,8 @@ export function installExternalControls<D>(session: ExternalSession<D>): (canvas
   );
   session.release = input.release;
   session.flushInputResume = input.resumeNeutral;
-  const control = canvasControl(session, input, canPause);
+  const presses = wholeFramePresses();
+  const control = canvasControl(session, input, canPause, presses);
   try {
     control.attach(session.options.canvas);
   } catch (error) {
@@ -315,7 +318,7 @@ export function installExternalControls<D>(session: ExternalSession<D>): (canvas
     input.finishPointerStep();
   });
   const removeListeners = listenControls(session, input, control.canvas, canPause);
-  const stopClock = startClock(session);
+  const stopClock = startClock(session, presses);
   const previousCleanup = session.cleanup;
   session.cleanup = () => {
     stopClock();

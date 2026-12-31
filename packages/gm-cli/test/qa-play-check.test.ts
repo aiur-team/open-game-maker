@@ -13,7 +13,6 @@ import {
   judgePlay,
   moveKey,
   requiredReplayFailure,
-  settledBaseline,
   startsInPlay,
   tapErrorTail,
   tapStateLine,
@@ -21,6 +20,7 @@ import {
   type PlayObservation,
   type PlayTraceEntry,
 } from '../src/qa-play-check.js';
+import { settledBaseline } from '../src/qa-play-motion.js';
 import { stateInputChange, type StateSample } from '../src/qa-play-state.js';
 
 const booted: PlayTraceEntry[] = [
@@ -479,7 +479,6 @@ describe('qa play-check frames', () => {
       expect(baseline.idleChange).toBe(0);
       expect(baseline.settled).toBe(true);
     });
-
     // #2131: a falling piece moves on its own clock; one quiet window must not make a dead key look like it moved.
     it('keeps the largest idle change over more windows once the frame settled', async () => {
       const top = await split('#6b4f3a', '#e8c170');
@@ -489,6 +488,7 @@ describe('qa play-check frames', () => {
         async () => shots.shift() ?? dropped,
         async () => undefined,
         [],
+        { stillMs: 0 },
       );
       expect(baseline.idleChange).toBe(0);
       expect(baseline.idlePeak).toBeGreaterThan(0.25);
@@ -503,9 +503,9 @@ describe('qa play-check frames', () => {
         async () => frames[index++ % 2]!,
         async () => undefined,
         [],
-        { tries: 3 },
+        { tries: 3, stillMs: 0 },
       );
-      expect(index).toBe(4);
+      expect(index).toBe(14); // 4 for the baseline, 10 for the idle burst
       expect(baseline.settled).toBe(false);
       const verdict = judgePlay(
         played({ idleChange: baseline.idleChange, inputChange: baseline.idleChange, unsettled: !baseline.settled }),

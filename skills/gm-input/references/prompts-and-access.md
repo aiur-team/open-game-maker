@@ -6,13 +6,12 @@ icons it shows in its own HUD. Layout of prompts on screen (bottom centre, clear
 ## Control sets and icons
 
 - Each `inputs.controls` set lists at most five buttons in display order; each button names its `action`, an `icon`
-  from the contract's shared set, a spoken `label` and `tap` or `hold`. Put the most-used action first: the host draws it
-  largest (64 px; the rest 44 px). `inputs.touchGroups` splits gameplay buttons between the left and right edges.
+  from the contract's shared set, a spoken `label` and `tap` or `hold`. Where each stands, and how many sets a game has:
+  [choose the layout](choose-layout.md). (`inputs.touchGroups`, buttons at both edges, is only read when no set is declared.)
 - Pick the icon that means the action (`attack`, `block`, `roll`, `jump`, `use`, `talk`, `cast`, `potion`, `map`,
   `inventory`, `confirm`, `back`, `left`, `right`, `swap`, `rotate-cw`, `hard-drop` ...). When none fits, use `action` and file a core
   ticket for a new shared icon; never draw one in the game.
-- Switch sets by context, not by screen only: `host.controls?.set({ layout: 'talk' })` near an NPC, back to
-  `'gameplay'` when the context ends. A set change sends `cancelPending`; release held state on it.
+- A set change sends `cancelPending`; release held state on it.
 
 ## Prompts in the game's HUD
 
@@ -54,6 +53,18 @@ deadzone and menu repeat ranges are the [action-map card](cards/action-map.md). 
 - No simultaneous presses of more than two buttons on touch; chords map to one declared button.
 - Timing-critical inputs offer a slower game speed or wider window in `gameOptions` when the scope allows assists.
 - Every screen works with only a pad, only a keyboard, and only touch (the three-device default in SKILL.md).
+
+## When a press goes missing or happens twice
+
+Write one line per step for the failing sequence: device, which part has focus, the raw event, the action, who used it up, the tick,
+whether the game allowed it then, and what came of it. The first line that is wrong is the bug.
+
+- After losing focus (tab, call, controller unplugged) every held action is let go. When the controller comes back, what
+  was held before is not played again.
+- One confirm does one thing: the press that closes a dialog must not also press the button beneath it. Mark it as used, and wait
+  for release.
+
+(Ideas from `controls` in ndragun92/gamedev-craft, MIT.)
 
 ## Check
 

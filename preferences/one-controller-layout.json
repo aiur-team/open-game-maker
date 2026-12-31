@@ -1,0 +1,15 @@
+{
+  "id": "one-controller-layout",
+  "date": "2026-12-28",
+  "quote": "have the agent try determine which controller layout makes the most sense for the game and have it try and stick with that layout as much as possible. still allow for different layouts for things like a secondary menu UI vs the primary in-game UI, but if the primary can still be used well enough for the secondary, consider not introducing a secondary UI.",
+  "source": "https://github.com/aiur-team/open-game-maker/issues/4554",
+  "scope": "all",
+  "topic": "controller-layouts-per-game",
+  "value": "one-plus-shared-menu",
+  "owner_ticket": 4554,
+  "check": {
+    "kind": "review-only",
+    "reason": "gm check controls warns above two layouts and when confirm, back or the main action moves; whether the home layout works well enough for a menu is a design review call."
+  },
+  "status": "active"
+}

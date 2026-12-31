@@ -19,8 +19,8 @@ test('copies a fresh owner invite when the share sheet is unavailable', async ({
       roomsUrl: 'ws://127.0.0.1:9',
     }),
   );
-  await page.route('**/api/v1/rooms/room-1/invites', (route) =>
-    json(route, { url: 'http://127.0.0.1:43170/join/invite-1', code: 'ABCD' }),
+  await page.route(/\/api\/v1\/rooms\/[^/]+\/invites\?link=short$/u, (route) =>
+    json(route, { url: 'http://127.0.0.1:43170/castle-game/join/12bc34', code: '12bc34' }),
   );
   await page.goto('/g/game?test');
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
@@ -28,10 +28,10 @@ test('copies a fresh owner invite when the share sheet is unavailable', async ({
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Invite' }).click();
-  await expect(page.getByRole('dialog', { name: 'Invite' })).toContainText('ABCD');
+  await expect(page.getByRole('dialog', { name: 'Invite' })).toContainText('12bc34');
   await page.getByRole('button', { name: 'Share link' }).click();
   await expect(page.getByText('Copied')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('/join/');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('/castle-game/join/12bc34');
 });
 
 async function json(route: Route, body: unknown): Promise<void> {

@@ -10,6 +10,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { putCreatorImage } from '../build-chat/media.js';
 import { insertChatRow, getChatRow } from '../build-chat/store.js';
+import { userMayEdit } from '../games/review-admin.js';
 
 /** The log a bug request carries beside the player's words. */
 export const reportLog = (plan: JobPlan) =>
@@ -75,14 +76,15 @@ export async function prepareOwnerCaptures(deps: AppDeps, gameId: string, ownerI
     )
     .get();
   if (!report || report.approval !== null || (!report.capturesJson && !log)) return undefined;
-  if (game.ownerId !== ownerId) throw new HttpError(409, 'report_capture_conflict');
+  if (!userMayEdit(deps.db, game, ownerId)) throw new HttpError(409, 'report_capture_conflict');
   const prepared = await prepareFiles(deps, report.capturesJson, log);
   const bind = (jobId: string, created: boolean, samePlan: boolean) => {
     const currentGame = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
     const current = deps.db.select().from(schema.reports).where(eq(schema.reports.id, report.id)).get();
     if (
       !samePlan ||
-      currentGame?.ownerId !== ownerId ||
+      !currentGame ||
+      !userMayEdit(deps.db, currentGame, ownerId) ||
       !current ||
       current.reporterId !== ownerId ||
       current.gameId !== gameId ||

@@ -3,6 +3,10 @@ import type { Server } from 'node:http';
 import type { LogLine } from './types.js';
 
 export interface ShutdownPlan {
+  /** Build uploads and publishes to let finish while the API still serves everything; runs before `stop` (#3694). */
+  publishes?: () => Promise<unknown> | null;
+  /** Publishes get this long; one that is cut continues when it is sent again. */
+  publishGraceMs?: number;
   /** Halts timers and pollers; runs first, synchronously. */
   stop: () => void;
   /** Background work to let finish, by name, read after `stop` ran. */
@@ -21,11 +25,16 @@ export interface ShutdownPlan {
 const delay = (ms: number) => new Promise<'timeout'>((resolve) => setTimeout(resolve, ms, 'timeout').unref());
 
 /**
- * SIGTERM handling (#2377): stop taking requests, cut long-lived streams after a short grace, wait a bounded time
+ * SIGTERM handling (#2377): let running publishes finish, stop taking requests, cut long-lived streams after a short grace, wait a bounded time
  * for background work, then exit. Without the deadline and the explicit exit an open SSE stream or a stray timer kept
  * the API alive until systemd's SIGKILL 30 s later.
  */
 export async function shutdown(plan: ShutdownPlan): Promise<void> {
+  const publishes = plan.publishes?.();
+  if (publishes) {
+    const cut = await Promise.race([publishes, delay(plan.publishGraceMs ?? 180_000)]);
+    if (cut === 'timeout') plan.log({ event: 'shutdown_publish_cut' });
+  }
   const startedAt = Date.now();
   const requestGraceMs = plan.requestGraceMs ?? 2_000;
   const deadlineMs = plan.deadlineMs ?? 5_000;

@@ -7,6 +7,7 @@ import { withoutLinks, letterOf, isReviewDeck } from '../commands-inbox/review';
 import { CheckedPlayLink } from '../commands-inbox/review-play-gate';
 import { ReviewCard, type ReviewCardDraft } from './ReviewCard';
 import { commandCardDraft, commandCardItems } from './command-card-adapter';
+import { choiceTone } from './decision-choice';
 import { useCommandCardAnswer, type CommandAnswerCallbacks } from './useCommandCardAnswer';
 import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { RUNG_LABEL, ReviewPhases } from './ReviewPhases';
@@ -101,7 +102,11 @@ export function ReviewCommandCard({
           {withoutLinks(command.options.find(({ id }) => id === command.recommend)?.label ?? '')}
         </p>
       )}
-      {sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>}
+      {sending.takenBy ? (
+        <p role="status">{sending.takenBy}</p>
+      ) : (
+        sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>
+      )}
       {sending.advanceFailed && (
         <p role="alert" ref={scrollToMessage}>
           Answer saved. The phase advance is pending and will retry automatically.
@@ -132,7 +137,7 @@ export function ReviewHistoryRow({
         {choice &&
           (choice === 'Looks right' || choice === 'Approved' ? (
             <GlassReviewOutcome verdict="up" />
-          ) : choice === 'Needs changes' || choice === 'Needs work' ? (
+          ) : choiceTone(choice) === 'wait' ? (
             <GlassReviewOutcome verdict="changes" />
           ) : choice === 'Thumbs down' || choice === 'Stopped' ? (
             <GlassReviewOutcome verdict="down" />

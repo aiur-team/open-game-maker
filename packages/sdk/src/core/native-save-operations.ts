@@ -1,5 +1,7 @@
-import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
+import { OWNED_DATA_PLAY, REPORT_PICTURE } from '@ogm/contracts/owned-data';
 import type { SaveData } from '@ogm/contracts/game';
+
+import { REPORT_STILL_MAX_MS } from '../saves/report-frame-ring.js';
 
 export interface SaveFlushOptions {
   /** @internal Allow an external session to flush the save machine before teardown. */
@@ -52,8 +54,19 @@ function redactSaveForHost<T extends SaveData<unknown>>(save: T, ownedData: bool
 /** Imported games own their data and must not disclose their frames to the host. */
 export function savePrivacy(capabilities: string[], isMini: boolean) {
   const ownedData = capabilities.includes(OWNED_DATA_PLAY);
+  const canCaptureFrames = !isMini && !ownedData;
+  /* The host keeps the ring of frames off (#4335), but a bug report may ask for one picture. */
+  const canTakePicture = !isMini && ownedData && capabilities.includes(REPORT_PICTURE);
   return {
-    canCaptureFrames: !isMini && !ownedData,
+    canCaptureFrames,
+    canTakePicture,
+    /** What `ready` says about report pictures. */
+    reportSupport: isMini
+      ? {}
+      : {
+          reportCaptureAsync: canCaptureFrames || canTakePicture,
+          reportStillMaxMs: canTakePicture ? 0 : REPORT_STILL_MAX_MS,
+        },
     saveForHost: <T extends SaveData<unknown>>(save: T): T => redactSaveForHost(save, ownedData),
   };
 }

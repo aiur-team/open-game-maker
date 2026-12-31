@@ -17,7 +17,8 @@ export type EntrySource = NonNullable<LockEntry['source']>;
 export type ResolvedFile = { path: string; absolute: string; sha256: string };
 
 export type Resolution =
-  | { ok: true; primary: string; files: ResolvedFile[] }
+  /** `standIn`: this machine has no original, only a marked stand-in, whose files have their own hashes. */
+  | { ok: true; primary: string; files: ResolvedFile[]; standIn?: true }
   | { ok: false; rule: 'missing-file' | 'sha-mismatch'; detail: string; fix: string };
 
 export type Locations = {
@@ -26,6 +27,8 @@ export type Locations = {
   blobRoot: string | null;
   /** Collection cards by id, for packs whose manifest names a non-default folder. */
   collections?: Record<string, ResolvedCard>;
+  /** Where `gm assets use` keeps files from the app, on a machine without the library. */
+  downloads?: string;
 };
 
 /** Lock entries written before `source` existed hold repo copies. */
@@ -70,6 +73,16 @@ async function containedFile(root: string, path: string): Promise<string | null>
   }
 }
 
+async function resolveFetched(entry: LockEntry, downloads: string): Promise<Resolution> {
+  const found = await (await import('./library-app/store.js')).fetchedFiles(entry, downloads);
+  if (!found) {
+    const detail = `${entry.path} is not on this machine, which has no asset library`;
+    return { ok: false, rule: 'missing-file', detail, fix: `gm assets use ${entry.id}` };
+  }
+  const { files, standIn } = found;
+  return { ok: true, primary: files[0]!.absolute, files, ...(standIn ? { standIn } : {}) };
+}
+
 /** Find an entry's primary file and every companion, each sha256-verified against the lock. */
 export async function resolveEntry(entry: LockEntry, where: Locations): Promise<Resolution> {
   const source = entrySource(entry);
@@ -79,6 +92,7 @@ export async function resolveEntry(entry: LockEntry, where: Locations): Promise<
   if (source === 'vendored') root = where.cwd;
   else if (source === 'library') {
     if (where.assetsRoot === null) {
+      if (where.downloads) return resolveFetched(entry, where.downloads);
       return { ok: false, rule: 'missing-file', detail: 'no asset library: OGM_ASSETS_ROOT is unset', fix };
     }
     const collectionId = entry.id.replace(/\/.*@/, '@');

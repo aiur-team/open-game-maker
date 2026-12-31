@@ -92,6 +92,59 @@ test('loads font previews as their rows enter view', async ({ page }) => {
   );
 });
 
+test('fills the tiles in view with their own fonts first on a slow connection', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
+  });
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const font = readFileSync(new URL('../design-parity/fonts/Fredoka.ttf', import.meta.url));
+  // No font arrives until the test says so, so what is asked for first is what a slow connection carries first.
+  const waiting = new Map<string, () => void>();
+  await page.route('**/api/catalog/assets/*/media/source', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[4]!;
+    await new Promise<void>((resolve) => waiting.set(id, resolve));
+    await route.fulfill({ contentType: 'font/ttf', body: font });
+  });
+  await page.route('**/api/catalog/assets?kind=font&*', (route) => {
+    const assets = Array.from({ length: 100 }, (_, index) => {
+      const id = `font-${String(index).padStart(4, '0')}`;
+      return {
+        id,
+        title: id,
+        pack: { id: 'fixture', title: 'Fixture' },
+        license: 'OFL-1.1',
+        rights: { uses: ['in-game'] },
+        font: { family: id, style: 'Regular', weight: 400, categories: ['display'] },
+        previews: { source: `/api/catalog/assets/${id}/media/source` },
+      };
+    });
+    return route.fulfill({ json: { assets, nextCursor: null } });
+  });
+  await page.goto('/new?step=fonts');
+  const row = (id: string) => page.getByRole('button', { name: id, exact: true });
+  const sample = (id: string) => row(id).locator('.smp');
+  await expect(sample('font-0000')).toBeVisible({ timeout: 45_000 });
+  await expect(sample('font-0000')).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  await expect.poll(() => waiting.size).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  expect([...waiting.keys()].sort()).toEqual(['font-0000', 'font-0001', 'font-0002', 'font-0003']);
+
+  await sample('font-0034').evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(sample('font-0034')).toBeInViewport();
+  await page.waitForTimeout(500);
+  waiting.get('font-0000')!();
+  await expect.poll(() => waiting.size).toBe(5);
+  const next = [...waiting.keys()][4]!;
+  await expect(row(next)).toBeInViewport();
+  waiting.get(next)!();
+  await expect(sample(next)).toHaveCSS('font-family', /ogm-preview/);
+  await expect(sample(next)).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+});
+
 async function fontPreviewWidths(page: Page) {
   return page.evaluate(async () => {
     const sources = ['font-0000', 'font-0001'];

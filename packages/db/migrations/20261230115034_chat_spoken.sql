@@ -1,0 +1,1 @@
+ALTER TABLE `build_chat_messages` ADD `spoken` integer;

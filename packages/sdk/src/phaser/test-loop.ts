@@ -60,12 +60,37 @@ function frameDraws(renderer: DrawableRenderer): FrameDraws {
   };
 }
 
+/**
+ * Phaser runs tweens on the wall clock, whatever its loop is stepped with, so they would run on while a test is slowed
+ * or stands still. At full speed they keep that clock.
+ */
+function slowTweens(game: Phaser.Game, rate: () => number, frameMs: () => number): () => void {
+  const slowed = new WeakSet<Phaser.Tweens.TweenManager>();
+  return () => {
+    for (const { tweens } of game.scene?.scenes ?? []) {
+      if (!tweens || slowed.has(tweens)) continue;
+      slowed.add(tweens);
+      const wallMs = tweens.getDelta.bind(tweens);
+      tweens.getDelta = (tick) => {
+        const elapsed = wallMs(tick);
+        /* Only a single step draws with time while the rate is 0. */
+        return rate() === 0 ? frameMs() : elapsed * rate();
+      };
+    }
+  };
+}
+
 /** Phaser remains a view: the SDK clock decides when its update/render pass runs. */
 export function installSdkRenderLoop<D, S>(runtime: Runtime<D, S>, game: Phaser.Game): RenderLoop {
   let frameDrawCalls = 0;
   let elapsedMs = 0;
   let lastFrameMs = 0;
 
+  const tweens = slowTweens(
+    game,
+    () => runtime.timeRate,
+    () => lastFrameMs,
+  );
   const draws = frameDraws((game.renderer ?? {}) as DrawableRenderer);
 
   game.loop.sleep();
@@ -77,6 +102,7 @@ export function installSdkRenderLoop<D, S>(runtime: Runtime<D, S>, game: Phaser.
   const renderOnce = (dt = runtime.clock.dt) => {
     lastFrameMs = dt * 1000;
     elapsedMs += lastFrameMs;
+    tweens();
     draws.begin();
     game.loop.step(elapsedMs);
     frameDrawCalls = draws.end();

@@ -29,23 +29,31 @@ export function TaskDecisionRow({
     !command.decision_id.startsWith('report:') && !shared.readOnlyReviewGames.includes(command.game_id);
   const card = reviewCards([], [command], [])[0]!;
   const work = shared.taskImages.get(`${command.game_id}:${command.ticket}`);
-  const request = !command.report && !taskQuestionSession(command);
+  // A question that waits for a voice talk shows the board's Voice tile and still needs the player (#4919).
+  const voice = taskQuestionSession(command);
+  const request = !command.report && !voice;
   return (
     <GlassTaskCard
       optionCount={request ? command.options.filter((option) => !isOriginal(option)).length : undefined}
-      requestBadge={request ? roundLabel(command.taskRound) : undefined}
+      requestBadge={request || voice ? roundLabel(command.taskRound) : undefined}
       selected={shared.scope === 'chat'}
       data-decision-pending={!shared.readOnlyReviewGames.includes(command.game_id) ? '' : undefined}
       data-task-row-key={key}
       data-swipe={swiping || undefined}
       {...(dismissable ? shared.inboxSwipe(key, () => onDismiss(command)) : {})}
-      kind={cardKind(card, work)}
-      media={<ReviewThumbnail card={card} cover={shared.gameCovers.get(command.game_id)} work={work} />}
+      kind={voice ? 'Voice' : cardKind(card, work)}
+      media={
+        voice ? (
+          <TaskThumbnail cover={shared.gameCovers.get(command.game_id)} kind="Voice" />
+        ) : (
+          <ReviewThumbnail card={card} cover={shared.gameCovers.get(command.game_id)} work={work} />
+        )
+      }
       question={title}
       game={request ? undefined : game}
       gameId={gameDescription}
       age={reviewAge(command.opened_at, shared.now)}
-      meta={request ? undefined : decisionSub(command)}
+      meta={request ? undefined : voice ? `Quick voice chat · ${decisionSub(command)}` : decisionSub(command)}
       openLabel={[
         title,
         shared.multipleGames ? game : undefined,

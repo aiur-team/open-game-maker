@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
@@ -15,7 +15,7 @@ import {
   renameSync,
   rmSync,
 } from 'node:fs';
-import { availableParallelism, homedir, loadavg } from 'node:os';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +25,8 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
-import { request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
+import { publishVerdict } from '../../publish-verdict.js';
+import { playLink, request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';
@@ -44,6 +45,7 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { publishWork } from '../../publish-work.js';
 import { publishGrants } from '../../file-grants.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
@@ -54,9 +56,10 @@ import {
   copyStandaloneDependencySeed,
   resolvePublishPnpmStore,
 } from '../../publish-cache.js';
-import { publishAssetManifests } from '../../publish-inventory.js';
+import { publishAssetManifests, publishRepoFiles } from '../../publish-inventory.js';
+import { publishFromOutside } from '../../publish-upload.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
-import { publishSparsePaths } from '../../publish-worktree.js';
+import { assertPublishCheckout, publishSparsePaths } from '../../publish-worktree.js';
 import {
   committedOverlayDirectory,
   publishCaptureGuard,
@@ -67,13 +70,8 @@ import { assertPublishAppAbilities } from '../../publish-app-abilities.js';
 import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
-import {
-  failedTestFiles,
-  hostSaturated,
-  namesTestFiles,
-  onlyTimeouts,
-  retryTestArgs,
-} from '../../publish-test-retry.js';
+import { runLocalTests } from '../../publish-test-retry.js';
+import { testedElsewhere } from '../../publish-remote-tests.js';
 
 /*
  * The operator's publish for a game registered against a repository whose own tickets are not Game Maker jobs: no
@@ -95,10 +93,13 @@ const ENV = {
   OGM_PUBLISH_SATURATED_LOAD_PCT: { kind: 'int', default: '200' },
   // Test and hook timeout of that one rerun (core #2276).
   OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS: { kind: 'int', default: '300000' },
+  // A command that tests the game on a trusted machine instead, its label and wait (#4207; publish-remote-tests.ts).
+  OGM_PUBLISH_REMOTE_TESTS: { kind: 'string', required: false },
+  OGM_PUBLISH_REMOTE_TESTS_LABEL: { kind: 'string', default: 'another machine' },
+  OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS: { kind: 'int', default: '600000' },
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 /** `NAME=value` lines of one env file, read without sourcing it (the files also hold secrets). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -162,11 +163,12 @@ export { request };
 
 export const command: GmCommand = {
   name: 'publish',
-  summary: "build a registered game at its repository's main (or a commit) and publish it",
+  summary: 'build a game and publish it: here and through the app when signed in, or on the host of a studio',
   usage:
-    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>]',
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--build <id>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
+    build: { type: 'string', help: 'go on with a build uploaded with your sign-in: its state, then its release' },
     sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
     checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
     'expected-binding': { type: 'string', help: 'require the verified standalone registration through upload' },
@@ -188,9 +190,8 @@ export const command: GmCommand = {
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
       if (env[name] < 1)
         throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
-    if (!env.OGM_INTERNAL_TOKEN)
-      throw new UsageError('no internal token', 'set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env');
-    const token = env.OGM_INTERNAL_TOKEN;
+    const token = await publishFromOutside(ctx, slug, flags, env.OGM_INTERNAL_TOKEN);
+    if (typeof token === 'number') return token;
     let api = typeof flags.api === 'string' ? flags.api : '';
     if (!api) {
       if (!env.OGM_API_PORT) throw new UsageError('no API port', 'set OGM_API_PORT in api.env or pass --api <url>');
@@ -198,7 +199,7 @@ export const command: GmCommand = {
     }
     api = api.replace(/\/+$/, '');
     const say = (line: string) => (ctx.json ? undefined : ctx.out(line));
-    const facts = await readFacts(api, token, slug, request);
+    const facts = await readFacts(api, token, slug, request, home);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
       if (ctx.json) printJson(ctx, facts);
@@ -207,7 +208,7 @@ export const command: GmCommand = {
     }
     const checkout = typeof flags.checkout === 'string' ? flags.checkout : facts.checkout;
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
-    if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
+    assertPublishCheckout(checkout);
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
     const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
@@ -346,9 +347,9 @@ export const command: GmCommand = {
     const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
     const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], standalone && checkout, env, !!binding);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
-    mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
-    const scratch = mkdtempSync(join(workRoot, `${facts.slug}.`));
+    const files = publishWork(workRoot, facts.slug);
+    const { scratch } = files;
     const work = join(scratch, facts.slug);
     sandbox.profile = join(scratch, 'sandbox-profile');
     mkdirSync(sandbox.profile, { mode: 0o700 });
@@ -362,10 +363,16 @@ export const command: GmCommand = {
     } catch {
       publishIndexCache = null;
     }
-    const archive = join(workRoot, `${facts.slug}-${commit}.tgz`);
-    let stage: string | null = null;
+    const archive = files.add(join(workRoot, `${facts.slug}-${commit}.tgz`));
     let testArtifactSha256: string | undefined;
     let checkedSizes: string[] = [];
+    const cleanUp = () => {
+      if (!files.end(flags.keep === true ? [scratch, archive] : [])) return;
+      if (flags.keep === true) return ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
+      // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
+      sandbox.workspace = '';
+      git(['worktree', 'prune']);
+    };
     try {
       const overlay = committedOverlayDirectory(
         (args) => {
@@ -578,7 +585,7 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, publishRepoFiles, standalone);
         stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {
@@ -631,56 +638,36 @@ export const command: GmCommand = {
         testArtifactSha256 = createHash('sha256').update(readFileSync(testArchive)).digest('hex');
         testBuildHash = publishBuildHash(dist);
       }
-      const testReportArgs = standalone && needsTestBuild ? ['--out', join(npmCache, 'test-reports')] : [];
-      const testCommand = (args: string[] = []) => [
-        'run',
-        'test',
-        ...(recipe && (args.length || testReportArgs.length) ? ['--'] : []),
-        ...args,
-        ...testReportArgs,
-      ];
-      let test = exec(manager, testCommand(), game, buildEnv, buildTimeout, 'gametest');
-      /* Timeouts on a saturated host: run the timed-out files once more on one worker with a longer timeout (og#1641, #2276). */
-      const load = () => loadavg()[0] ?? 0;
-      const saturated = () => hostSaturated(load(), availableParallelism(), env.OGM_PUBLISH_SATURATED_LOAD_PCT);
-      if (!test.ok && !test.timedOut && onlyTimeouts(`${test.out}\n${test.err}`) && saturated()) {
-        const first = test.failure;
-        const files =
-          needsTestBuild || !namesTestFiles(testScript) ? null : failedTestFiles(`${test.out}\n${test.err}`, game);
-        /* A `gm test` script takes no vitest flags: it reruns on one worker only. */
-        const retryArgs = needsTestBuild ? [] : retryTestArgs(testScript, files, env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS);
-        ctx.err(
-          `the game's tests timed out at host load ${load().toFixed(0)} on ${availableParallelism()} cores; ` +
-            `running ${files ? files.join(' ') : 'them'} again on one worker` +
-            (retryArgs.length
-              ? ` with a ${Math.ceil(env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS / 1000)} s default test timeout`
-              : ''),
-        );
-        test = exec(
+      const elsewhere = await testedElsewhere({
+        env,
+        eligible: !standalone && !needsTestBuild && !recipe && manager === 'pnpm',
+        manager,
+        commit,
+        folder: relative(work, game),
+        childEnv,
+        say,
+        warn: ctx.err,
+        failCheck,
+      });
+      if (!elsewhere)
+        await runLocalTests({
           manager,
-          /* No `--`: pnpm 10 passes it on to the script, and `vitest run -- <files>` then runs every file. */
-          testCommand(retryArgs),
+          testScript,
+          needsTestBuild,
           game,
-          { ...buildEnv, VITEST_MAX_WORKERS: '1' },
-          buildTimeout,
-          'gametest',
-        );
-        /* The longer timeout can run the rerun into the build budget: on a saturated host that is still the host's. */
-        if (!test.ok && (test.timedOut || onlyTimeouts(`${test.out}\n${test.err}`)) && saturated()) {
-          await failCheck(`${manager} run test`);
-          throw new CommandError(
-            `inconclusive-host: the game's tests timed out twice at host load ${load().toFixed(0)} on ` +
-              `${availableParallelism()} cores; not a game failure, publish again when the host is quieter:\n${first}\n--- on one worker:\n${test.failure}`,
-          );
-        }
-      }
-      if (!test.ok) await failCheck(`${manager} run test`);
-      if (test.timedOut)
-        throw new CommandError(
-          `the game's tests timed out after ${Math.ceil(buildTimeout / 1000)} s:\n${test.failure}`,
-        );
-      if (!test.ok) throw new CommandError(`the game's tests failed:\n${test.failure}`);
-      checks.push({ name: `${manager} run test`, result: 'passed' });
+          recipe: Boolean(recipe),
+          reportArgs: standalone && needsTestBuild ? ['--out', join(npmCache, 'test-reports')] : [],
+          saturatedLoadPct: env.OGM_PUBLISH_SATURATED_LOAD_PCT,
+          retryTimeoutMs: env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS,
+          budgetMs: buildTimeout,
+          run: (args, extra = {}) => exec(manager, args, game, { ...buildEnv, ...extra }, buildTimeout, 'gametest'),
+          warn: ctx.err,
+          failCheck,
+        });
+      checks.push({
+        name: elsewhere ? `${manager} run test on ${elsewhere}` : `${manager} run test`,
+        result: 'passed',
+      });
       try {
         validateForkOutput();
       } catch (error) {
@@ -761,7 +748,7 @@ export const command: GmCommand = {
         },
       });
 
-      stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
+      const stage = files.add(mkdtempSync(join(workRoot, `${facts.slug}-stage.`)));
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
@@ -856,55 +843,12 @@ export const command: GmCommand = {
         if (usedIn && assetsRoot) await saveMain(assetsRoot, usedIn, revParse('refs/remotes/origin/main'), ctx.err);
         const buildId = String(answer.buildId ?? '');
         const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
-        const play = `${env.OGM_APP_ORIGIN?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
-        if (answer.publishResult === 'pending') {
-          const result = await new Promise<{ publishResult: string; skipReason?: 'private' }>((done) => {
-            const child = spawn(
-              process.execPath,
-              [
-                join(coreRoot, 'ops/bin/ogm-qa-release-check.ts'),
-                '--repo',
-                coreRoot,
-                '--api',
-                api,
-                '--game',
-                facts.gameId,
-                '--build',
-                buildId,
-              ],
-              {
-                cwd: coreRoot,
-                env: { ...childEnv, HOME: home, OGM_INTERNAL_TOKEN: token },
-                stdio: ['ignore', 'pipe', 'pipe'],
-                timeout: 4_000_000,
-              },
-            );
-            let output = '';
-            child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-              output += chunk;
-            });
-            child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-              ctx.err(chunk.trimEnd());
-            });
-            const pending = { publishResult: 'pending' };
-            child.once('error', () => done(pending));
-            child.once('close', (code) => {
-              try {
-                const result = code === 0 ? JSON.parse(output) : null;
-                if (['published', 'skipped', 'failed'].includes(result?.publishResult)) {
-                  done({
-                    publishResult: result.publishResult,
-                    ...(result.skipReason === 'private' ? { skipReason: 'private' } : {}),
-                  });
-                } else done(pending);
-              } catch {
-                done(pending);
-              }
-            });
-          });
-          answer.publishResult = result.publishResult;
-          answer.skipReason = result.skipReason;
-        }
+        const play = playLink(env.OGM_APP_ORIGIN, facts.gameId, answer);
+        const verdict = await publishVerdict(ctx, answer, {
+          ...{ api, token, coreRoot, gameId: facts.gameId, buildId },
+          env: { ...childEnv, HOME: home, OGM_INTERNAL_TOKEN: token },
+        });
+        Object.assign(answer, verdict.answer);
         if (answer.publishResult === 'failed') {
           if (ctx.json)
             printJson(ctx, {
@@ -916,7 +860,7 @@ export const command: GmCommand = {
               jobId: answer.jobId,
               publishResult: 'failed',
             });
-          else ctx.err(`release check failed for ${facts.slug} build ${buildId}`);
+          else ctx.err(verdict.refusal(facts.slug));
           return EXIT.failed;
         }
         const awaitingRelease = answer.publishResult === 'pending';
@@ -1095,7 +1039,7 @@ export const command: GmCommand = {
             { kind: 'build', ref: buildId, ...(review.scenario ? { scenario: review.scenario } : {}) },
           ];
           let clipStatus: 'captured' | 'unchecked' = 'unchecked';
-          const captureDir = join(workRoot, `${facts.slug}.review-${buildId}`);
+          const captureDir = files.add(join(workRoot, `${facts.slug}.review-${buildId}`));
           const uploadMedia = async (path: string, mime: 'video/mp4' | 'image/png') => {
             try {
               const uploaded = await request(
@@ -1248,6 +1192,8 @@ export const command: GmCommand = {
           else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
           return EXIT.host;
         }
+        // Whoever started this publish may end it during the long play check, which needs none of these files.
+        cleanUp();
         const hook = join(coreRoot, 'ops/bin/ogm-qa-review-hook');
         const hookArgs = ['--game-publish', facts.slug, buildId, '--api', api, '--repo', coreRoot];
         if (noReviewRecorded) hookArgs.push('--skip-review-check');
@@ -1265,7 +1211,6 @@ export const command: GmCommand = {
         if (checked.ok && checked.out.trim() && !ctx.json && ctx.env?.OGM_QA_GM !== 'true') ctx.out(checked.out.trim());
         if (!checked.ok && !publishAttention)
           ctx.err(`attention: ${checked.err.trim() || `prototype review hook failed for ${buildId}`}`);
-        rmSync(join(workRoot, `${facts.slug}.review-${buildId}`), { recursive: true, force: true });
         if (ctx.json) {
           printJson(ctx, {
             state: 'done',
@@ -1314,16 +1259,7 @@ export const command: GmCommand = {
       }
       throw new CommandError(`the API answered HTTP ${upload.status}: ${upload.body || 'no answer'}`);
     } finally {
-      if (stage) rmSync(stage, { recursive: true, force: true });
-      if (flags.keep === true) {
-        ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
-      } else {
-        // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
-        rmSync(scratch, { recursive: true, force: true });
-        sandbox.workspace = '';
-        git(['worktree', 'prune']);
-        rmSync(archive, { force: true });
-      }
+      cleanUp();
     }
   },
 };

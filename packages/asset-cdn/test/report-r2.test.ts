@@ -91,4 +91,18 @@ describe('R2 hourly report', () => {
     expect(lines.at(-1)).toContain('egress_24h=n/a requests_24h=n/a');
     expect(request.mock.calls.every(([url]) => new URL(String(url)).hostname !== 'api.cloudflare.com')).toBe(true);
   });
+
+  it('writes the estimated cost for the admin page, and nothing without prices', async () => {
+    mockProvider();
+    output();
+    const state = join(await scratch(), 'nested', 'report.json');
+    expect(await runAssetCdnCli(['report', '--state', state], now)).toBe(0);
+    await expect(readFile(state, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    mockProvider();
+    expect(await runAssetCdnCli(['report', '--pricing', pricing, '--state', state], now)).toBe(0);
+    expect(JSON.parse(await readFile(state, 'utf8'))).toEqual({
+      at: '2026-11-16T00:00:00.000Z',
+      r2MonthToDateUsd: 0.15,
+    });
+  });
 });

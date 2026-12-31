@@ -2,6 +2,8 @@ import { gameToHostSchema, hostToGameSchema, type HostToGame } from '@ogm/contra
 import { SceneDocSchema, type SceneDoc, type SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { HostBridge } from './bridge.js';
+import type { EditorRing, HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
+import { editorTools, type EditorTools } from './editor-tools.js';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
 import { createLiveSceneQueue } from './live-scene-queue.js';
 
@@ -92,9 +94,15 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
   };
 }
 
-export interface LiveEditFrame {
+export interface LiveEditFrame extends EditorTools {
   /** Ask for `editor.screen` about these things from now on, instead of the last ones. False if the build cannot. */
   track(ids: readonly string[]): boolean;
+  /** The build draws what the creator holds over it. */
+  drawsHeld(): boolean;
+  holdThing(thing: HeldMove): Promise<HeldAnswer> | undefined;
+  releaseThing(hold: number, end: HeldEnd): void;
+  /** Has the game draw these rings instead of the last ones, and says whether it did. Undefined in a build that cannot. */
+  drawRings(rings: readonly EditorRing[]): Promise<boolean> | undefined;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   applyScene(doc: SceneDoc): Promise<void>;
   applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
@@ -105,12 +113,19 @@ export function liveEditFrameControls(
   changed: () => void,
   setMode: (mode: 'play' | 'edit') => void,
 ): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
-  let canTrack = false;
-  bridge.on('ready', ({ screenTracking }) => {
-    canTrack = screenTracking === true;
-  });
+  const tools = editorTools(bridge, changed);
   return {
-    track: (ids) => canTrack && bridge.send('editor.track', { ids: [...ids] }),
+    ...tools,
+    track: (ids) => tools.supports('track') && bridge.send('editor.track', { ids: [...ids] }),
+    drawsHeld: () => tools.supports('hold'),
+    holdThing: (thing) => bridge.hold(thing),
+    releaseThing: (hold, end) => {
+      if (tools.supports('hold')) bridge.send('editor.hold', { hold, end });
+    },
+    drawRings: (rings) =>
+      tools.supports('rings')
+        ? bridge.ask('editor.rings', { rings }, 'editor.ringsDrawn', 1_000).then(({ drawn }) => drawn)
+        : undefined,
     loadScene: (opening) => {
       changed();
       return bridge.liveEdit.loadScene(opening);

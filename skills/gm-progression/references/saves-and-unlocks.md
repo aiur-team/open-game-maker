@@ -1,8 +1,8 @@
 # Saves and unlocks
 
 The host owns saving and loading: its pause menu, slots and storage. The game owns what a save contains and when the
-state is safe to keep. Background practice (atomic writes, versioning, migration patterns) is in
-`vendor/gamedev/save-systems`; this page is the OGM contract.
+state is safe to keep. Never write to
+`localStorage` or IndexedDB yourself.
 
 ## The contract (`@ogm/contracts` game.ts)
 
@@ -42,6 +42,19 @@ state is safe to keep. Background practice (atomic writes, versioning, migration
 Keep data, rebuild objects from it on `restore`. Store the run's seed and rng state so a resumed run continues the
 same sequence.
 
+## Read a save as if a stranger wrote it
+
+`restore` and `migrate` get data from an older build, another device or a damaged file. Check before use:
+
+- the fields are there and have the right type; numbers are finite and inside their range;
+- every id (item, level, upgrade) still exists in this build. If not, use a stated replacement or drop it and say so in the log;
+- references agree: the equipped item is in the bag, the current level is unlocked.
+
+What fails is refused with a clear error, never half applied: build the new state first, then swap it in.
+
+Two traps in JSON: `NaN` and `Infinity` are written as `null`, and whole numbers above 2^53 lose digits (keep them as
+text). Never run anything from a save as code.
+
 ## Changing the shape
 
 1. Bump the save schema version the instance writes.
@@ -62,6 +75,13 @@ same sequence.
 
 ## Verify
 
+- Before a release: `gm-qa` "Old saves on a new build".
+
 - `gm test`: round trip, migration fixture, and a checkpoint test (state after the checkpoint is what reload gives).
 - On a normal boot in the app shell (`gm-qa` `--app` drive, or the creator's phone), earn an unlock, reload, and
   confirm it is still there; record it in the playtest notes. A scenario cannot prove persistence.
+
+## Source
+
+The checks on reading: ideas from `save-systems` in gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0,
+Copyright 2026 Abhishek Barali; licence and list of changes in `vendor/gamedev/`).

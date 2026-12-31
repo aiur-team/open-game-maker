@@ -6,6 +6,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
+import { stopTarget } from '../../src/costs/controls.js';
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
 import * as logoBroker from '../../src/new-game/logo-broker.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from '../helpers.js';
@@ -117,4 +118,15 @@ it('reports a malformed receipt and a timed-out queue without guessing on later 
     .run();
   expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({ status: 'failed', reason: 'timed_out' });
   expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({ status: 'failed', reason: 'not_completed' });
+});
+
+it('queues no picture while images are stopped, and says why (#3721)', async () => {
+  const { deps, post } = await setup();
+  const enqueue = vi.spyOn(logoBroker, 'enqueueLogoRequest');
+  deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+  stopTarget(deps.db, 'images', { userId: 'u-admin' }, new Date());
+  const answer = await post(wizard, { title: 'Lantern Bay', refresh: true });
+  expect(await answer.json()).toMatchObject({ reason: 'paused_by_admin' });
+  expect(enqueue).not.toHaveBeenCalled();
+  enqueue.mockRestore();
 });

@@ -116,10 +116,10 @@
   place-items: center;
   font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   color: var(--dark);
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
 }
 .history-part .choice[aria-pressed='true'] .k {
-  background: var(--gloss), var(--orange);
+  background: var(--orange);
 }
 .history-part .choice img {
   width: 100%;
@@ -157,27 +157,6 @@
 }
 
 /* The approved window is `.rim` at every size (glass.css lines 235-244). */
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) {
-  --gloss: var(--ogm-glass-gloss);
-}
-.ogm-board.history-part .pane::before,
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
-  background: var(--resources-art-5);
-}
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb {
-  border-color: transparent;
-}
-.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
-}
 /* A button's count stands on the rim, not under its line. */
 .ogm-board.history-part .orb > .dot {
   z-index: 1;
@@ -213,7 +192,7 @@
 .ogm-glass-sheet.ogm-board.tkm::before {
   z-index: 1;
   display: block;
-  background: var(--resources-art-1);
+  box-shadow: var(--ogm-component-rim);
 }
 /* chat.css .ticket-image-nav: the picture of the conversation fills its header (Kevin 2026-12-22, at every size). A
    game's own logo stands under the title, in the 30px the board's header leaves free there. */
@@ -290,7 +269,7 @@
   height: 48px;
   padding: 0 14px;
   border-radius: 24px;
-  background: var(--gloss), var(--ticket-art-4);
+  background: var(--ticket-art-4);
   color: var(--green);
   font: 800 calc(14px * var(--ogm-text-scale, 1)) var(--body);
 }

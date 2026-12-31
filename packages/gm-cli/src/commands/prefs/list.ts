@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { EXIT, type GmCommand } from '../../command.js';
 import { creatorPreferencesReference } from '../../preference-paths.js';
-import { readPreferences, validatePreferences } from '../../preferences.js';
+import { layeredPreferences } from '../../preference-layers.js';
+import { readPreferences } from '../../preferences.js';
 
 export const bundledPreferences = fileURLToPath(new URL('../../../preferences/', import.meta.url));
 export const bundledSkill = fileURLToPath(new URL('../../../preferences-worker.md', import.meta.url));
@@ -24,11 +25,11 @@ export const preferenceSkill = preferencesDirectory === corePreferences ? coreSk
 
 export const command: GmCommand = {
   name: 'prefs list',
-  summary: 'list active creator preferences',
+  summary: "list active creator preferences: core's, then the instance's, then the game's",
   usage: '[--scope <scope>]',
   flags: { scope: { type: 'string', help: 'scope to include alongside all-game preferences' } },
   async run(ctx, _args, flags) {
-    const result = validatePreferences(readPreferences(preferencesDirectory));
+    const result = layeredPreferences(ctx, readPreferences(preferencesDirectory));
     if (result.errors.length) {
       result.errors.forEach(ctx.err);
       return EXIT.failed;
@@ -39,7 +40,7 @@ export const command: GmCommand = {
     else
       entries.forEach((entry) =>
         ctx.out(
-          `${entry.id} (${entry.date}, ${entry.scope}, #${entry.owner_ticket}): ${entry.quote} — ${entry.source}`,
+          `${entry.id} (${entry.layer ? `${entry.layer}, ` : ''}${entry.date}, ${entry.scope}, #${entry.owner_ticket}): ${entry.quote} — ${entry.source}`,
         ),
       );
     return EXIT.ok;

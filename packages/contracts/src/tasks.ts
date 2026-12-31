@@ -9,7 +9,11 @@ const identity = {
   // GitHub repository identity is case-insensitive; producers emit the lowercase spelling.
   repo: z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/u),
   ticket: z.string().regex(/^[1-9]\d{0,18}$/u),
-  command_id: z.string().regex(/^dec_[a-f0-9]{16}$/u),
+  // An Aiur decision id, or the id the app gives a question it keeps itself where Aiur is off (#4919).
+  command_id: z.union([
+    z.string().regex(/^dec_[a-f0-9]{16}$/u),
+    z.string().regex(/^app_cp_[0-7][0-9A-HJKMNP-TV-Z]{25}$/u),
+  ]),
 };
 
 export const GameTaskIdentity = z.strictObject({

@@ -17,7 +17,7 @@ const BOARD_ICONS: Record<string, ReactNode> = {
 
 /** A detail tag's icon: the board's line icon where the board draws one, else the shared tag artwork. */
 export function DetailTagIcon({ tag }: { tag: string }) {
-  if (!Object.hasOwn(BOARD_ICONS, tag)) return <Icon name={tagArtwork(tag)} />;
+  if (!Object.hasOwn(BOARD_ICONS, tag)) return <Icon name={tagArtwork(tag)} uncentred />;
   return (
     <span className="icon">
       <svg
@@ -34,3 +34,12 @@ export function DetailTagIcon({ tag }: { tag: string }) {
     </span>
   );
 }
+
+/** The boards' play triangle, filled (Kevin 2026-12-18). */
+export const PlaysIcon = () => (
+  <span className="icon">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  </span>
+);

@@ -75,7 +75,7 @@ describe('game frame adapter', () => {
     const progress = { t: 'load.progress', payload: { phase: 'ready', loaded: 1, total: 4, cachedBytes: 0 } } as const;
     options?.onLoad?.(progress);
     options?.onReady?.({ ...manifest, saves: true }, [], true);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(55_000);
     expect(controller.state()).toMatchObject({
       bridgeState: 'error',
       errorCode: 'startup-restore-failed',
@@ -746,7 +746,7 @@ describe('game frame adapter', () => {
       build: 'draft',
       mode: 'play',
       // A slow but live entry module (7-12 s over Funnel under load) must not hit "Try again" before hello.
-      readyTimeoutMs: 30_000,
+      readyTimeoutMs: 60_000,
     });
     frameOptions?.onReady?.(manifest, []);
     listeners.get('design.applied')?.({ rev: 4, result: 'live' } as never);
@@ -1345,7 +1345,7 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
-  it('tracks load progress and fails only after twenty seconds without progress', async () => {
+  it('tracks load progress and fails only after a minute without progress', async () => {
     vi.useFakeTimers();
     let frameOptions: GameFrameOptions | undefined;
     const onLoadStalled = vi.fn();
@@ -1381,12 +1381,12 @@ describe('game frame adapter', () => {
     });
     expect(controller.state().load).toEqual({ phase: 'ready', loaded: 25, total: 100, done: false });
 
-    await vi.advanceTimersByTimeAsync(19_000);
+    await vi.advanceTimersByTimeAsync(59_000);
     frameOptions?.onLoad?.({
       t: 'load.progress',
       payload: { phase: 'ready', loaded: 50, total: 100, cachedBytes: 10 },
     });
-    await vi.advanceTimersByTimeAsync(19_999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(controller.state().bridgeState).toBe('ready');
 
     await vi.advanceTimersByTimeAsync(1);
@@ -1460,7 +1460,7 @@ describe('game frame adapter', () => {
     });
     opts?.onReady?.(manifest, []);
     opts?.onLoad?.({ t: 'load.progress', payload: { phase: 'ready', loaded: 950, total: 1000, cachedBytes: 0 } });
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'load-stalled' });
     opts?.onLoad?.({ t: 'load.frame', payload: {} });
     opts?.onLoad?.({
@@ -1530,7 +1530,7 @@ describe('game frame adapter', () => {
         t: 'load.done',
         payload: { ms: 1, fetchedBytes: 1, cachedBytes: 0, fetchedFiles: 1, cachedFiles: 0, persisted: false },
       });
-    await vi.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(119_999);
     expect(controller.state().bridgeState).toBe('ready');
     await vi.advanceTimersByTimeAsync(1);
     expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'first-frame-stalled' });
@@ -1540,8 +1540,8 @@ describe('game frame adapter', () => {
   });
 
   it.each([
-    { phase: 'connecting', timeout: 20_000, code: 'load-stalled' },
-    { phase: 'ready', timeout: 60_000, code: 'first-frame-stalled' },
+    { phase: 'connecting', timeout: 60_000, code: 'load-stalled' },
+    { phase: 'ready', timeout: 120_000, code: 'first-frame-stalled' },
   ])('pauses the startup timer while text entry is open during $phase', async ({ phase, timeout, code }) => {
     vi.useFakeTimers();
     let opts: GameFrameOptions | undefined;
@@ -1576,7 +1576,7 @@ describe('game frame adapter', () => {
       });
     else progress(2);
 
-    await vi.advanceTimersByTimeAsync(61_000);
+    await vi.advanceTimersByTimeAsync(240_000);
     expect(controller.state().bridgeState).toBe(phase);
     opts?.onTextEntryChange?.(false);
     await vi.advanceTimersByTimeAsync(timeout - 1);

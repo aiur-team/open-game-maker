@@ -13,7 +13,9 @@ import { AttachThing } from './attach';
 import type { PlaceCard } from './cards';
 import { useFigure, type Figure } from './figure';
 import { useMapPresses } from './map-presses';
+import { keepHeld, useGameHeld } from './game-held';
 import { aimAt, emptyHand, usePlacing, type Spot } from './placing';
+import { useSway } from './sway';
 import { usePlaceTarget, type PlaceTarget } from './target';
 
 /** A game on an older core gets 120 messages a second through, and a drag is not all it reports. */
@@ -26,7 +28,7 @@ const ASK_MS = 33;
  */
 export function PlaceLayer() {
   const { dragging, editor, tool } = useEditorShell();
-  const { near, held, aim, spot } = usePlacing();
+  const { near, held, aim, spot, drawn } = usePlacing();
   const target = usePlaceTarget();
   const onMap = useOpenMap((open) => open.map !== undefined);
   const studio = useRef<HTMLCanvasElement>(null);
@@ -34,6 +36,7 @@ export function PlaceLayer() {
   const figure = useFigure(near ?? card, studio);
   useOpenArena();
   useSpot(target, card, aim);
+  useGameHeld(target, card);
   useMapPresses(target, onMap && card !== undefined);
   usePutDownKey(target, card !== undefined && !dragging);
   usePutDownWithCards();
@@ -45,16 +48,19 @@ export function PlaceLayer() {
       {card ? null : <AttachThing />}
       {card && target ? (
         <FocusZone id={EDITOR_FOCUS_ZONES.canvas} focusable={focusable}>
-          {dragging ? null : (
+          {dragging ? (
+            /* A second finger on the game gives the thing up, so while the game draws it, the game gets no presses. */
+            target.draws && <div className="surface" aria-hidden="true" />
+          ) : (
             /* Hand moves the picture with a card in hand, and an open map takes its own presses. */
             <Surface card={card} target={target} focusable={focusable} through={onMap || tool === 'hand'} />
           )}
           {aim && (spot || !onMap) ? (
-            <Ghost aim={aim} spot={spot} painting={target.brush !== undefined}>
-              <Thing card={card} figure={figure} />
+            <Ghost aim={aim} spot={spot} painting={target.brush !== undefined} hangs={!held}>
+              {drawn ? null : <Thing card={card} figure={figure} />}
             </Ghost>
           ) : null}
-          {held ? (
+          {held && !drawn ? (
             <EditorOverlay>
               <Held card={card} figure={figure} at={held} />
             </EditorOverlay>
@@ -84,7 +90,10 @@ function Surface({
   };
   const press = (point: PagePoint) => {
     if (target.brush) target.brush(point).end(point);
-    else void target.land(point);
+    else {
+      const release = keepHeld();
+      void target.land(point).then((landed) => release(landed ? 'dropped' : 'cancelled'));
+    }
   };
   return (
     <div
@@ -117,14 +126,34 @@ function Surface({
   );
 }
 
-/** The mark's box on the page and its shape: the cell the card is for, or the boards' diamond with its middle on the spot. */
-function markOf(aim: PagePoint, cell?: readonly PagePoint[]) {
-  if (!cell) return { x: aim.x - 50, y: aim.y - 25, width: 100, height: 50, points: '50,1 99,25 50,49 1,25' };
+/**
+ * The mark's box on the page and its shape: the boards' diamond with its middle on the spot, or the cell the card is for.
+ * A brush fills the cell (V2SceneFloors). A thing stands on it, a little inside (V2SceneCrypt).
+ */
+function markOf(aim: PagePoint, painting: boolean, cell?: readonly PagePoint[]) {
+  if (!cell)
+    return {
+      x: aim.x - 50,
+      y: aim.y - 25,
+      width: 100,
+      height: 50,
+      box: { wide: 100, high: 50 },
+      points: '50,1 99,25 50,49 1,25',
+    };
   const xs = cell.map((corner) => corner.x);
   const ys = cell.map((corner) => corner.y);
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  const points = cell.map((corner) => `${corner.x - x},${corner.y - y}`).join(' ');
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, points };
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const [wide, high] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  const share = painting ? 1 : 7 / 8;
+  const [width, height] = [wide * share, high * share];
+  /* The line is drawn inside the shape, as on the boards. A thing's is drawn 100 wide, like the diamond. */
+  const box = { wide: painting ? width : 100, high: painting ? height : (100 * height) / width };
+  const along = (part: number, size: number) => 1 + part * (size - 2);
+  const points = cell.map(
+    (corner) => `${along((corner.x - left) / wide, box.wide)},${along((corner.y - top) / high, box.high)}`,
+  );
+  const [x, y] = [left + (wide - width) / 2, top + (high - height) / 2];
+  return { x, y, width, height, box, points: points.join(' ') };
 }
 
 /** The mark on the floor: V2PlaceDrag's, with the thing standing on it, or V2SceneFloors' cell under the brush. */
@@ -132,19 +161,24 @@ function Ghost({
   aim,
   spot,
   painting,
+  hangs,
   children,
 }: {
   aim: PagePoint;
   spot?: Spot;
   painting: boolean;
+  /** It is the only picture of the thing in hand, not where a dragged one would land. */
+  hangs: boolean;
   children: ReactNode;
 }) {
   const stage = useEditorShell().editor.compareRoot;
+  const element = useSway(aim, hangs && !painting);
   // The layer is inside the stage's border.
   const { left, top } = stage?.getBoundingClientRect() ?? { left: 0, top: 0 };
-  const { x, y, width, height, points } = markOf(aim, spot?.cell);
+  const { x, y, width, height, box, points } = markOf(aim, painting, spot?.cell);
   return (
     <div
+      ref={element}
       className="gst"
       data-refused={(spot && !spot.place) || undefined}
       aria-hidden="true"
@@ -155,7 +189,7 @@ function Ghost({
         height: width,
       }}
     >
-      <svg viewBox={`0 0 ${width} ${height}`}>
+      <svg viewBox={`0 0 ${box.wide} ${box.high}`}>
         <polygon
           points={points}
           fill="var(--acc)"
@@ -171,7 +205,7 @@ function Ghost({
 }
 
 function Held({ card, figure, at }: { card: PlaceCard; figure?: Figure; at: PagePoint }) {
-  const element = useRef<HTMLDivElement>(null);
+  const element = useSway(at);
   const [origin, setOrigin] = useState({ left: 0, top: 0 });
   useEffect(() => {
     const overlay = element.current?.parentElement;
@@ -253,6 +287,8 @@ function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, a
       for (;;) {
         const { card, aim, spot } = usePlacing.getState();
         if (!latest.current || !card || !aim) return;
+        /* A thing that the game draws is asked about with its picture (useGameHeld). */
+        if (latest.current.draws) return;
         const { contents, look } = latest.current;
         if (spot?.x === aim.x && spot.y === aim.y && spot.contents === contents) return;
         const said = await look(card, aim);

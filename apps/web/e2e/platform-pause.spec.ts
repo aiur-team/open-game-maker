@@ -42,12 +42,12 @@ for (const viewport of viewports) {
       const style = getComputedStyle(element);
       return {
         backdropFilter: style.backdropFilter,
-        backgroundImage: style.backgroundImage,
+        edge: getComputedStyle(element, '::after').boxShadow,
         borderTopWidth: style.borderTopWidth,
       };
     });
     expect(glass.backdropFilter).not.toBe('none');
-    expect(glass.backgroundImage).toContain('gradient');
+    expect(glass.edge).toContain('inset');
     expect(glass.borderTopWidth).toBe('1px');
 
     const gameBox = await page.locator('.game-frame iframe').boundingBox();
@@ -133,7 +133,7 @@ for (const viewport of viewports) {
     await expect.poll(async () => (await more.boundingBox())!.height - card!.height).toBeGreaterThanOrEqual(-1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
-    for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
+    for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem', 'Versions', 'Releases']) {
       await expect(menuRow.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await artifactShot(page, {

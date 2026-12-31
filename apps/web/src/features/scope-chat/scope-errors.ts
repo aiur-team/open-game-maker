@@ -39,7 +39,7 @@ export function describeScopeFailure(cause: unknown): { status: ScopeStatus; err
         dateStyle: 'medium',
         timeStyle: 'short',
       });
-      return { status: 'unavailable', error: `The interim new-game limit is exhausted. The limit resets ${reset}.` };
+      return { status: 'unavailable', error: `This week’s new games are used up. The limit resets ${reset}.` };
     }
   }
   if (isTransient(cause) || (cause instanceof ApiError && [402, 404, 503].includes(cause.status)))

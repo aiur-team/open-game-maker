@@ -1,14 +1,19 @@
 import { AdminError } from './AdminError';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
 import { formatUnits } from '../../features/build-chat/units';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OriginalsSetting } from './OriginalsSetting';
 import { UserBudgetSettings } from './UserBudgetSettings';
 import type { AdminBudget, AdminBudgetAccount, AdminSettings } from './types';
-import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
-import { GlassSelect } from '../../components/glass/GlassForms';
+import { GlassButton, GlassField, GlassInput, GlassMenuItem, GlassPane, GlassSelect } from '../../components/glass';
+import { useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { CostIcon, PATHS } from './costs/icons';
+import { ProviderCosts } from './costs/ProviderCosts';
+import { useAdminCosts } from './costs/useCosts';
+import './costs/costs.css';
 
 export function parseUnits(text: string, microUsdPerUnit: number): number | null {
   const value = text.trim();
@@ -71,12 +76,32 @@ export function buildSettingsPatch({
 export function Budgets() {
   const settings = useAdminSettings();
   const budget = useAdminBudget();
-  if (settings.isPending || budget.isPending) return <p className="admin-state">Loading budgets…</p>;
-  if (settings.isError || budget.isError) return <AdminError errors={[settings.error, budget.error]} />;
-  return <BudgetContent budget={budget.data} settings={settings.data} />;
+  const costs = useAdminCosts();
+  if (settings.isPending || budget.isPending || costs.isPending) return <p className="admin-state">Loading budgets…</p>;
+  if (settings.isError || budget.isError || costs.isError)
+    return <AdminError errors={[settings.error, budget.error, costs.error]} />;
+  const allowances = <BuildAllowances settings={settings.data} />;
+  return (
+    <section>
+      {costs.data ? (
+        <ProviderCosts costs={costs.data}>{allowances}</ProviderCosts>
+      ) : (
+        <>
+          <h2>Budgets</h2>
+          {allowances}
+        </>
+      )}
+      <OriginalsSetting />
+      <UserBudgetSettings />
+      <AccountAllowances budget={budget.data} settings={settings.data} />
+    </section>
+  );
 }
 
-function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: AdminBudget }) {
+/** Build slots, the platform's cap and when the day resets (AdminCosts.dc.html `.ac-alw`): folded on a phone. */
+function BuildAllowances({ settings }: { settings: AdminSettings }) {
+  const [open, setOpen] = useState(useApprovedDesktopLayout());
+  const id = useId();
   const [resetZone, setResetZone] = useState(settings.resetZone);
   const [newSlots, setNewSlots] = useState(String(settings.slots.new_game));
   const [editSlots, setEditSlots] = useState(String(settings.slots.edit));
@@ -112,78 +137,106 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
       setConfirmSettings(false);
     },
   });
-  const saveAllowance = useMutation({
-    mutationFn: ({ userId, dailyMicroUsd }: { userId: string; dailyMicroUsd: number }) =>
-      adminRequest(`/admin/allowances/${encodeURIComponent(userId)}`, { method: 'PUT', json: { dailyMicroUsd } }),
-    onSuccess: () => invalidateAdmin(adminKeys.settings(), adminKeys.budget()),
-  });
   const settingsValid = settingsPatch !== null;
   const zones = [settings.resetZone, 'UTC', ...Intl.supportedValuesOf('timeZone')].filter(
     (zone, index, all) => all.indexOf(zone) === index,
   );
 
   return (
-    <section>
-      <p className="admin-kicker">Instance</p>
-      <h2>Budgets</h2>
-      <UserBudgetSettings />
-      <GlassPane className="admin-card admin-settings-grid">
-        <label>
-          Reset zone
-          <GlassSelect value={resetZone} onChange={(event) => setResetZone(event.target.value)}>
-            {zones.map((zone) => (
-              <option key={zone}>{zone}</option>
-            ))}
-          </GlassSelect>
-        </label>
-        <label>
-          Creation slots
-          <GlassInput
-            max="8"
-            min="0"
-            type="number"
-            value={newSlots}
-            onChange={(event) => setNewSlots(event.target.value)}
-          />
-        </label>
-        <label>
-          Edit slots
-          <GlassInput
-            max="8"
-            min="0"
-            type="number"
-            value={editSlots}
-            onChange={(event) => setEditSlots(event.target.value)}
-          />
-        </label>
-        <label>
-          Platform cap ({settings.unitLabel})
-          <GlassInput
-            inputMode="decimal"
-            value={cap}
-            onChange={(event) => {
-              setCap(event.target.value);
-              setCapDirty(true);
-            }}
-          />
-        </label>
-        <p>
-          In use: {budget.inUse.new_game} creation · {budget.inUse.edit} edit
-        </p>
-        <p>Resets {new Date(budget.resetsAt).toLocaleString()}</p>
-        <GlassButton
-          tone="go"
-          size="lg"
-          disabled={!settingsValid || saveSettings.isPending}
-          onClick={() => {
-            saveSettings.reset();
-            setConfirmSettings(true);
-          }}
+    <>
+      <GlassPane className="costs-allowances" data-part="allowances">
+        <GlassMenuItem
+          className="costs-more"
+          aria-expanded={open}
+          aria-controls={`${id}-fields`}
+          onClick={() => setOpen(!open)}
         >
-          Save settings
-        </GlassButton>
+          <span>Build allowances</span>
+          <CostIcon d={PATHS.down} size={20} />
+        </GlassMenuItem>
+        {open && (
+          <div className="costs-fields" id={`${id}-fields`}>
+            <GlassField id={`${id}-new`} label="Creation slots">
+              <GlassInput
+                id={`${id}-new`}
+                inputMode="numeric"
+                value={newSlots}
+                aria-invalid={parseSlot(newSlots) === null}
+                onChange={(event) => setNewSlots(event.target.value)}
+              />
+            </GlassField>
+            <GlassField id={`${id}-edit`} label="Edit slots">
+              <GlassInput
+                id={`${id}-edit`}
+                inputMode="numeric"
+                value={editSlots}
+                aria-invalid={parseSlot(editSlots) === null}
+                onChange={(event) => setEditSlots(event.target.value)}
+              />
+            </GlassField>
+            <GlassField id={`${id}-cap`} label="Platform cap">
+              <GlassInput
+                id={`${id}-cap`}
+                inputMode="decimal"
+                value={cap}
+                aria-invalid={parseUnits(cap, settings.microUsdPerUnit) === null}
+                onChange={(event) => {
+                  setCap(event.target.value);
+                  setCapDirty(true);
+                }}
+              />
+            </GlassField>
+            <GlassField id={`${id}-zone`} label="Reset zone">
+              <GlassSelect id={`${id}-zone`} value={resetZone} onChange={(event) => setResetZone(event.target.value)}>
+                {zones.map((zone) => (
+                  <option key={zone}>{zone}</option>
+                ))}
+              </GlassSelect>
+            </GlassField>
+            <GlassButton
+              tone="go"
+              disabled={!settingsValid || saveSettings.isPending}
+              onClick={() => {
+                saveSettings.reset();
+                setConfirmSettings(true);
+              }}
+            >
+              Save settings
+            </GlassButton>
+          </div>
+        )}
       </GlassPane>
-      <div className="admin-table-wrap">
+      {confirmSettings ? (
+        <ConfirmDialog
+          busy={saveSettings.isPending}
+          error={saveSettings.isError ? 'Change could not be saved. Try again.' : undefined}
+          title="Save budget settings?"
+          onCancel={() => setConfirmSettings(false)}
+          onConfirm={() => saveSettings.mutate()}
+        >
+          <p>
+            {cap} {settings.unitLabel}
+          </p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
+/** What each account may use a day, and how much of it is left. */
+function AccountAllowances({ settings, budget }: { settings: AdminSettings; budget: AdminBudget }) {
+  const saveAllowance = useMutation({
+    mutationFn: ({ userId, dailyMicroUsd }: { userId: string; dailyMicroUsd: number }) =>
+      adminRequest(`/admin/allowances/${encodeURIComponent(userId)}`, { method: 'PUT', json: { dailyMicroUsd } }),
+    onSuccess: () => invalidateAdmin(adminKeys.settings(), adminKeys.budget()),
+  });
+  return (
+    <>
+      <p>
+        In use: {budget.inUse.new_game} creation · {budget.inUse.edit} edit · Resets{' '}
+        {new Date(budget.resetsAt).toLocaleString()}
+      </p>
+      <GlassPane surface="card" className="admin-table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
@@ -207,21 +260,8 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
             ))}
           </tbody>
         </table>
-      </div>
-      {confirmSettings ? (
-        <ConfirmDialog
-          busy={saveSettings.isPending}
-          error={saveSettings.isError ? 'Change could not be saved. Try again.' : undefined}
-          title="Save budget settings?"
-          onCancel={() => setConfirmSettings(false)}
-          onConfirm={() => saveSettings.mutate()}
-        >
-          <p>
-            {cap} {settings.unitLabel}
-          </p>
-        </ConfirmDialog>
-      ) : null}
-    </section>
+      </GlassPane>
+    </>
   );
 }
 

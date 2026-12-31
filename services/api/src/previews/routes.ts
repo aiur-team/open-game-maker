@@ -19,7 +19,7 @@ import {
   authorizedReviewGame,
   isCurrentGameEditor,
 } from '../games/authorize.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
 import { bindPreview, canAccessDraft, canPlayPreview } from '../artifacts/grants.js';
@@ -31,7 +31,7 @@ import type { GameRow } from '../games/games.js';
 import { issueLiveAccess } from './live.js';
 import { rememberLiveBinding } from './live-bindings.js';
 import { captureRoundTrack } from '../review-rounds/capture-track.js';
-import { requireCommandOwner } from '../commands/owner.js';
+import { requireCommandOwner, requireReviewOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from '../review-rounds/older-feedback.js';
 import { isTaskRetired } from '../review-rounds/task-links.js';
 import {
@@ -109,7 +109,7 @@ export default new Hono<ApiBindings>()
       game: {
         id: game.id,
         owner:
-          principal.userId === game.ownerId &&
+          hasOwnerRights(deps, game, principal) &&
           principal.capability === 'creator' &&
           principal.platformRole !== 'qa' &&
           canEdit,
@@ -283,8 +283,7 @@ export default new Hono<ApiBindings>()
     return c.json({ rev: 0, doc: JSON.parse(rawDesign) as unknown, ...(wasmRuntime ? { wasmRuntime } : {}) });
   })
   .post('/games/:gameId/previews/:ticket/:buildId/dismiss', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const ticket = c.req.param('ticket');
     if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new HttpError(400, 'invalid_ticket');
     const at = await dismissStandalonePreview(c.get('deps'), game.id, ticket, c.req.param('buildId'));
@@ -292,8 +291,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'dismissed', remainingMs: Math.max(0, dismissalDeadline(at) - Date.now()) });
   })
   .delete('/games/:gameId/previews/:ticket/:buildId/dismiss', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const ticket = c.req.param('ticket');
     if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new HttpError(400, 'invalid_ticket');
     if (!(await restoreStandalonePreview(c.get('deps'), game.id, ticket, c.req.param('buildId'))))
@@ -301,8 +299,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'restored' });
   })
   .post('/games/:gameId/previews/:ticket/answer', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const { buildId, verdict, note, reReview } = await parseBody(c, Verdict);
     const ticket = c.req.param('ticket');
     if (!/^[1-9]\d{0,15}$/u.test(ticket)) throw new HttpError(400, 'invalid_ticket');

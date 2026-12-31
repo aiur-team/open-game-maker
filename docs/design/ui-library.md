@@ -36,15 +36,16 @@ example only.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
 - Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/admin/ui#edit-icon`.
-- **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
+- **Glass or flat.** Chrome is glass (controls, navigation, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
-- One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom
-  (`component.rim`), soft gloss. Inactive controls are glass; the active one is solid (accent fill).
+  Every input box is flat too, the composer included.
+- One glass recipe for every shape (circle, pill, panel): frosted fill, a 1 px edge, light at the top and bottom with
+  dark thin sides (`component.rim`, #5022), and no wide shine. Inactive controls are glass; the active one is solid (accent fill).
 
 ## Deprecated
 
 - `components/Pill` → `GlassTag`.
-- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its dark rim already reads `component.rim`.
+- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its edge already reads `component.rim`.
 - A raw `<button>`, `<input>`, `<select>` or `role="progressbar"` styled by a screen stylesheet.
 
 ## The gate

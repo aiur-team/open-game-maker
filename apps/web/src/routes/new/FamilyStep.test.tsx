@@ -129,10 +129,10 @@ it('falls back to the icon if its approved scene fails, preserving access to the
   expect(onOpen).toHaveBeenCalledWith('pixel-art');
 });
 
-it('shows a zero pack count when a family has no packs', () => {
+it('shows no count on a look without packs, as on the board', () => {
   renderFamilies([{ ...catalog[1]!, packs: [], sets: [] }]);
   const tile = screen.getByRole('button', { name: 'Pixel art' });
-  expect(within(tile).getByLabelText('0 packs')).toBeVisible();
+  expect(within(tile).queryByLabelText('0 packs')).not.toBeInTheDocument();
   expect(tile).toHaveAccessibleDescription('0 packs');
 });
 

@@ -57,6 +57,11 @@ describe('New Game draft conversation', () => {
     expect(parseDraftReply('not json')).toBeNull();
   });
 
+  it('keeps a good plan when only the line for its card is too long', () => {
+    const reply = JSON.stringify({ reply: 'Agreed.', scope: { ...scope, tagline: 'x'.repeat(121) } });
+    expect(parseDraftReply(reply)?.scope).toMatchObject({ title: scope.title, tagline: undefined });
+  });
+
   it('parses concise answer choices alongside the actual question', () => {
     const reply = { reply: 'How should combat work?', options: ['Real-time', 'Turn-based', 'You pick'] };
     expect(parseDraftReply(JSON.stringify(reply))).toEqual(reply);

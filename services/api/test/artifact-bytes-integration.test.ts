@@ -80,8 +80,8 @@ it('rejects an actual session cookie after sign-out', async () => {
   const { app } = await makeApp(deps);
   const outbox = () =>
     deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-  const { session } = await signIn(app, outbox, 'kevin@example.com');
-  const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+  const { session } = await signIn(app, outbox, 'kit@example.com');
+  const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
   deps.db.update(schema.games).set({ ownerId: user.id }).where(eq(schema.games.id, ids.game)).run();
   const fetch = vi.fn(async () => new Response('asset', { headers: { 'x-ogm-transformed-integrity': 'identity' } }));
   vi.stubGlobal('fetch', fetch);

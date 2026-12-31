@@ -30,6 +30,21 @@ describe('controller focus', () => {
     expect(next).toHaveFocus();
   });
 
+  it('steps onto a control that waits for its answer, but not onto one that is off', () => {
+    document.body.innerHTML =
+      '<button>First</button><button aria-disabled="true">Off</button><button aria-disabled="true" aria-busy="true">Waiting</button>';
+    const [first, off, waiting] = document.querySelectorAll('button');
+    place(first!, 0, 0);
+    place(off!, 0, 50);
+    place(waiting!, 0, 100);
+    dispose = installControllerFocus();
+    first!.focus();
+
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+
+    expect(waiting).toHaveFocus();
+  });
+
   it('keeps focus inside the active dialog', () => {
     document.body.innerHTML =
       '<button>Outside</button><section role="dialog" aria-modal="true"><button>First</button><button>Last</button></section>';
@@ -217,4 +232,158 @@ it('does not hand a dialog edge to the page-level spatial navigator', () => {
   } finally {
     window.removeEventListener('keydown', pageHandler);
   }
+});
+
+function box(element: HTMLElement, left: number, top: number, width: number, height: number) {
+  const rect = { x: left, y: top, left, top, right: left + width, bottom: top + height, width, height, toJSON() {} };
+  element.getBoundingClientRect = () => rect;
+  element.getClientRects = () => [rect] as unknown as DOMRectList;
+}
+
+describe('controller focus direction', () => {
+  it('goes to the control straight across, not to a nearer one mostly below', () => {
+    document.body.innerHTML = '<button>Reply</button><textarea></textarea><button>Copy link</button>';
+    const [reply, link] = document.querySelectorAll('button');
+    const message = document.querySelector('textarea')!;
+    box(reply!, 1000, 450, 24, 24);
+    box(message, 528, 782, 776, 52); // the wide message box under the conversation
+    box(link!, 395, 290, 36, 36); // the side column, far to the left
+    dispose = installControllerFocus();
+    reply!.focus();
+
+    fireEvent.keyDown(reply!, { key: 'ArrowLeft' });
+
+    expect(link).toHaveFocus();
+  });
+
+  it('counts a wide control overlapping the row as straight ahead, measured from the edges', () => {
+    document.body.innerHTML = '<button>Here</button><button>Wide row</button><button>Small, nearer centre</button>';
+    const [here, wide, small] = document.querySelectorAll('button');
+    box(here!, 0, 0, 40, 40);
+    box(wide!, 0, 60, 1000, 40); // its centre is far right, its edge right below
+    box(small!, 200, 50, 40, 40);
+    dispose = installControllerFocus();
+    here!.focus();
+
+    fireEvent.keyDown(here!, { key: 'ArrowDown' });
+
+    expect(wide).toHaveFocus();
+  });
+
+  it('still reaches a control off the 45° cone when nothing lies inside it', () => {
+    document.body.innerHTML = '<button>Here</button><button>Low left</button>';
+    const [here, low] = document.querySelectorAll('button');
+    box(here!, 500, 0, 40, 40);
+    box(low!, 440, 400, 40, 40);
+    dispose = installControllerFocus();
+    here!.focus();
+
+    fireEvent.keyDown(here!, { key: 'ArrowLeft' });
+
+    expect(low).toHaveFocus();
+  });
+});
+
+describe('controller focus on long pages and lists', () => {
+  it('walks on down the scrolling page before a pinned bar, and reaches the bar after the last row', () => {
+    document.body.innerHTML =
+      '<button>Row</button><button>Tab below the fold</button><div style="position: fixed"><button>Chat bar</button></div>';
+    const [row, tab, bar] = document.querySelectorAll('button');
+    box(row!, 0, 600, 200, 40);
+    box(bar!, 0, 790, 390, 50); // pinned to the bottom of the screen
+    box(tab!, 0, 1100, 200, 40); // further down the page, off screen
+    dispose = installControllerFocus();
+    row!.focus();
+
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(tab).toHaveFocus();
+
+    fireEvent.keyDown(tab!, { key: 'ArrowDown' });
+    expect(tab).toHaveFocus(); // nothing of the page below, and the bar lies above now
+    row!.focus();
+    tab!.remove();
+    fireEvent.keyDown(row!, { key: 'ArrowDown' });
+    expect(bar).toHaveFocus();
+  });
+
+  it('does not jump from the end of a row to a pinned bar far off to the side', () => {
+    document.body.innerHTML = '<button>Save</button><div style="position: sticky"><button>Far tab</button></div>';
+    const [save, tab] = document.querySelectorAll('button');
+    box(save!, 300, 600, 60, 40);
+    box(tab!, 700, 85, 100, 44); // pinned at the top, well to the right
+    dispose = installControllerFocus();
+    save!.focus();
+
+    fireEvent.keyDown(save!, { key: 'ArrowRight' });
+
+    expect(save).toHaveFocus();
+  });
+
+  it('goes up and down between list rows, and reaches a row side control only sideways', () => {
+    document.body.innerHTML =
+      '<ul><li><button>Row 1</button><button>Remove 1</button></li><li><button>Row 2</button><button>Remove 2</button></li></ul>';
+    const [row1, remove1, row2, remove2] = document.querySelectorAll('button');
+    box(row1!, 0, 0, 300, 60);
+    box(remove1!, 250, 40, 40, 30);
+    box(row2!, 0, 100, 300, 60);
+    box(remove2!, 250, 140, 40, 30);
+    dispose = installControllerFocus();
+    row1!.focus();
+
+    fireEvent.keyDown(row1!, { key: 'ArrowDown' });
+    expect(row2).toHaveFocus();
+    fireEvent.keyDown(row2!, { key: 'ArrowRight' });
+    expect(remove2).toHaveFocus();
+    fireEvent.keyDown(remove2!, { key: 'ArrowLeft' });
+    expect(row2).toHaveFocus();
+    fireEvent.keyDown(row2!, { key: 'ArrowUp' });
+    expect(row1).toHaveFocus();
+  });
+
+  it('goes down a column of controls inside one list item', () => {
+    document.body.innerHTML = '<ul><li><button>Select</button><button>Hand</button><button>Draw</button></li></ul>';
+    const [select, hand, draw] = document.querySelectorAll('button');
+    box(select!, 0, 0, 48, 48);
+    box(hand!, 0, 56, 48, 48);
+    box(draw!, 0, 112, 48, 48);
+    dispose = installControllerFocus();
+    select!.focus();
+
+    fireEvent.keyDown(select!, { key: 'ArrowDown' });
+    expect(hand).toHaveFocus();
+    fireEvent.keyDown(hand!, { key: 'ArrowDown' });
+    expect(draw).toHaveFocus();
+  });
+});
+
+describe('controller focus over controls that overlap', () => {
+  it('goes down a tool column, not to a canvas the tools sit on', () => {
+    document.body.innerHTML =
+      '<div tabindex="0" aria-label="Canvas"></div><button>Select</button><button>Hand</button>';
+    const canvas = document.querySelector<HTMLElement>('[aria-label="Canvas"]')!;
+    const [select, hand] = document.querySelectorAll('button');
+    box(canvas, 0, 0, 1280, 720);
+    box(select!, 21, 101, 44, 44);
+    box(hand!, 21, 149, 44, 44);
+    dispose = installControllerFocus();
+    select!.focus();
+
+    fireEvent.keyDown(select!, { key: 'ArrowDown' });
+
+    expect(hand).toHaveFocus();
+  });
+
+  it('goes up from a card to the button inside its corner before a control above the card', () => {
+    document.body.innerHTML = '<button>Collapse</button><button>Open B</button><button>B, thumbs up</button>';
+    const [collapse, card, thumb] = document.querySelectorAll('button');
+    box(collapse!, 1031, 202, 40, 40);
+    box(card!, 725, 254, 346, 150);
+    box(thumb!, 733, 262, 36, 36);
+    dispose = installControllerFocus();
+    card!.focus();
+
+    fireEvent.keyDown(card!, { key: 'ArrowUp' });
+
+    expect(thumb).toHaveFocus();
+  });
 });

@@ -13,6 +13,7 @@ import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount } from './activity-order';
+import './activity-table.css';
 
 export { useActivityDesktop } from '../../features/worker-builds/useActivityDesktop';
 export type ActivityEntry = {
@@ -27,6 +28,10 @@ export type ActivityEntry = {
   bucket: Bucket | 'closed';
   status: string;
   percent?: number | null;
+  /** An error hid the percent. */
+  percentUnread?: boolean;
+  /** The percent is an old report. */
+  old?: boolean;
   image?: string;
   note?: string | null;
   issueUrl?: string | null;
@@ -45,6 +50,34 @@ export function statusTone(entry: ActivityEntry) {
   if (entry.bucket === 'closed') return entry.status === 'Done' ? 'done' : 'wait';
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
 }
+
+export const workerPercent = ({
+  percent,
+  source,
+  old,
+}: {
+  percent?: number | null;
+  source?: string;
+  old?: boolean;
+}) => ({
+  percent,
+  percentUnread: source === 'failed',
+  old,
+});
+/** An open task always shows a percent (Kevin, #2598): 0 until somebody reports one, unknown only after an error. */
+export const openPercent = (entry: ActivityEntry) =>
+  entry.percent ?? (entry.percentUnread || entry.status === 'Status unknown' ? 'unknown' : 0);
+/** A closed task that was never done has none. */
+const shownPercent = (entry: ActivityEntry) => (entry.bucket === 'closed' ? entry.percent : openPercent(entry));
+export const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
+const progressTone = ({ bucket, old, status }: ActivityEntry) =>
+  status === 'Done'
+    ? 'done'
+    : bucket === 'you'
+      ? 'you'
+      : bucket === 'next' || bucket === 'closed' || old
+        ? 'wait'
+        : 'work';
 
 export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
@@ -90,6 +123,10 @@ const boardPages = [0, 1, 2].map((page) => ({
     .join(' and '),
   label: null,
 }));
+
+/** As on the board: a card shows no label where its column already says the same. */
+const columnSaysStatus = (entry: ActivityEntry) =>
+  entry.bucket === 'you' || (entry.bucket === 'work' && entry.status === 'Working');
 
 const columnFor = (entry: ActivityEntry): BoardColumn =>
   entry.boardColumn ??
@@ -146,9 +183,7 @@ export function ActivityWorkViews({
               </h2>
               <div className="activity-board-cards">
                 {rows.map((entry, index) => {
-                  const active = entry.bucket === 'work' || entry.bucket === 'you';
-                  const progress = active || entry.status === 'Stopped' ? entry.percent : undefined;
-                  const showState = !active || progress == null || entry.status === 'Waiting for checks';
+                  const progress = entry.bucket === 'closed' ? undefined : openPercent(entry);
                   const status = entry.bucket === 'you' ? 'Waiting on you' : entry.status;
                   return (
                     <div className="activity-board-item" key={entry.key}>
@@ -159,14 +194,14 @@ export function ActivityWorkViews({
                         fallbackLook={looks[index]}
                         variant="board"
                         progress={progress}
-                        progressTone={entry.bucket === 'you' ? 'you' : 'work'}
-                        status={showState ? <ActivityStatus entry={entry} /> : undefined}
+                        progressTone={progressTone(entry)}
+                        status={!columnSaysStatus(entry) && <ActivityStatus entry={entry} />}
                         blocked={entry.ticket != null && blocked.has(entry.ticket)}
                         onSelect={entry.open}
                         aria-label={[
                           entry.title,
                           status,
-                          progress == null ? undefined : `${Math.round(progress)}%`,
+                          progress == null ? undefined : percentText(progress),
                           entry.gameTitle,
                         ]
                           .filter(Boolean)
@@ -236,19 +271,17 @@ export function ActivityWorkViews({
               {heading} <GlassTag size="sm">{rows.length}</GlassTag>
             </h2>
             {rows.map((entry, index) => {
-              const active = entry.bucket === 'work' || entry.bucket === 'you';
               return (
                 <div className="activity-work-item" key={entry.key}>
                   <GlassWorkCard
-                    compact={!active}
                     title={entry.title}
                     detail={entry.note ?? entry.gameTitle}
                     image={entry.image}
                     fallbackKey={entry.ticket ?? entry.key}
                     fallbackLook={looks[index]}
                     variant="activity"
-                    progress={active ? entry.percent : undefined}
-                    progressTone={entry.bucket === 'you' ? 'you' : 'work'}
+                    progress={shownPercent(entry)}
+                    progressTone={progressTone(entry)}
                     status={<ActivityStatus entry={entry} />}
                     onSelect={entry.open}
                   />
@@ -263,22 +296,23 @@ export function ActivityWorkViews({
   );
 }
 
-/** The table's bar and percent; a ticket still waiting in the plan has made no progress, which the board shows as 0%. */
+/** The table's bar and percent. */
 function ActivityTableProgress({ entry }: { entry: ActivityEntry }) {
-  const waiting = entry.status === 'Queued' || entry.status === 'Planned';
-  const percent = entry.percent ?? (waiting ? 0 : undefined);
+  const percent = shownPercent(entry);
   if (percent == null) return null;
+  const unknown = percent === 'unknown';
   return (
     <span className="activity-table-progress">
       <GlassProgress
         as="span"
         size="lg"
-        value={percent}
+        value={unknown ? 0 : percent}
+        aria-valuetext={unknown ? percentText(percent) : undefined}
         label={`${entry.title} progress`}
         tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
       />
-      <span className="activity-number" data-tone={statusTone(entry)}>
-        {Math.round(percent)}%
+      <span className="activity-number" data-tone={unknown ? 'wait' : statusTone(entry)}>
+        {percentText(percent)}
       </span>
     </span>
   );

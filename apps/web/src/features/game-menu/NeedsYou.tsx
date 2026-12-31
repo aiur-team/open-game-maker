@@ -14,6 +14,7 @@ import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import type { Round } from '../../routes/review/RoundReviews';
 import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
+import { focusInto } from '../../lib/input/controller-focus';
 import { RequestListRows, ScopedRequestRows } from './RequestListRows';
 import { RequestListFrame } from './RequestListFrame';
 import { RequestsEntry } from './RequestsEntry';
@@ -36,7 +37,7 @@ import { RequestWorkRows } from './RequestWorkRows';
 export function NeedsYou({
   workers,
   pastTasks = [],
-  pastTasksError = false,
+  unreadTasks,
   gameRounds,
   reviews,
   commands,
@@ -74,7 +75,7 @@ export function NeedsYou({
 }: {
   workers: WorkerBuild[];
   pastTasks?: readonly PastTicket[];
-  pastTasksError?: boolean;
+  unreadTasks?: string;
   gameRounds?: readonly Round[];
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
@@ -269,9 +270,8 @@ export function NeedsYou({
     );
     const questionSession = eligible && !hasMedia ? taskQuestionSession(eligible) : undefined;
     if (questionSession) onQuestions(questionSession);
-    else {
-      setSelected(card);
-    }
+    // The pressed row gives way to the card: a controller or keyboard would be left on the page, so go into the card.
+    else focusInto(page.current, '.review-request-frame', () => setSelected(card));
   };
   const openDecision = (command: CreatorCommand) => {
     const session = taskQuestionSession(command);
@@ -537,10 +537,10 @@ export function NeedsYou({
                   {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
                     <>
                       {workRows}
-                      {pastTasksError && (
+                      {unreadTasks && (
                         <GlassTaskMessage
                           alert
-                          title="Could not load past tasks"
+                          title={`Could not load ${unreadTasks}`}
                           detail="Check your connection and try again."
                           onRetry={onRetry}
                         />

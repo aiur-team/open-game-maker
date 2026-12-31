@@ -2,17 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import sharp from 'sharp';
 import { EXIT, type GmContext } from '../command.js';
 import { rejectSymlinkDirectories } from '../commands/capture/shell.js';
 import { appScreens, type AppScreen } from './app-screens.js';
 import { APP_BUILD_RECEIPT, verifiedAppBuild } from './parity-app-build.js';
 import { buildFingerprint } from './parity-build.js';
-import { captureDesign, designFile, designPath, designUrl, serveDesign } from './parity-design.js';
-import { captureApp, FONT_STYLESHEET, serveApp } from './parity-app-live.js';
-import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
+import { designFile, designPath, designUrl, serveDesign } from './parity-design.js';
+import { designSource } from './parity-design-page.js';
+import { captureApp, serveApp } from './parity-app-live.js';
+import { captureMock } from './parity-app-mock.js';
+import { paritySheet } from './parity-app-sheet.js';
+import { SAME_LETTERS, measuredParts, scoreScreen } from './parity-app-score.js';
+import type { ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
-import { image } from './score.js';
 
 type Size = { width: number; height: number };
 
@@ -77,23 +79,12 @@ export async function appParity(
       if (!entry) throw new Error('app screen has no approved design source');
       if (entry.pendingDesignUpdate)
         errors.add(`app design source needs an approved update: ${entry.pendingDesignUpdate}`);
-      const parts = entry.parts;
-      if (
-        !parts ||
-        typeof parts !== 'object' ||
-        !Object.keys(parts).length ||
-        Object.values(parts).some(
-          (part) => !part || typeof part.design !== 'string' || typeof part.live !== 'string',
-        ) ||
-        !Array.isArray(entry.viewports) ||
-        !entry.viewports.length ||
-        entry.viewports.some((size) => typeof size !== 'string' || !/^\d+x\d+$/.test(size))
-      )
-        throw new Error('app screen needs parts and supported viewports');
+      const parts = measuredParts(entry);
       if (entry.source === 'assets-local' || entry.source.startsWith('assets-local/'))
         throw new Error('app design source is in the host-local asset library');
       const source = designFile(root, `/${entry.source.split('/').map(encodeURIComponent).join('/')}`);
-      designUrl('http://127.0.0.1/', root, source);
+      const opened = entry.picture ? undefined : designSource(root, entry.source, entry.page);
+      if (opened) designUrl('http://127.0.0.1/', root, opened.file);
       sourceHash = hash(source);
       const dist = typeof flags.dist === 'string' ? resolve(ctx.cwd, flags.dist) : join(root, 'apps/web/dist');
       distHash = buildFingerprint(dist, APP_BUILD_RECEIPT);
@@ -106,22 +97,20 @@ export async function appParity(
       try {
         designServer = await serveDesign(root);
         appServer = await serveApp(root, dist, entry.route);
-        // Use the same software renderer in CI and local app captures.
-        browser = await verify.launch(true, true);
-        const design = designUrl(designServer.url, root, source);
+        // Use the same software renderer and lettering in CI and local app captures.
+        browser = await verify.launch(true, true, true, SAME_LETTERS);
+        const design = {
+          url: opened ? designUrl(designServer.url, root, opened.file) : '',
+          state: opened?.state,
+        };
         const live = new URL(entry.route, appServer.url).href;
         const clock = { time: Date.parse('2026-12-01T12:00:00Z'), ms: 0 };
         for (const { width, height } of sizes) {
-          if (!entry.viewports.includes(`${width}x${height}`)) {
+          if (!entry.viewports!.includes(`${width}x${height}`)) {
             notDesigned.push(`${width}x${height}`);
             continue;
           }
-          const mock = await captureDesign(browser, design, width, height, clock, {
-            fontStylesheet: FONT_STYLESHEET,
-            parts: Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.design])),
-            strictResources: true,
-            requiredFonts: entry.fonts,
-          });
+          const mock = await captureMock(browser, root, entry, design, width, height, parts, clock);
           for (const error of mock.errors) errors.add(error);
           if (!mock.assetsVerified) errors.add('design assets could not be verified');
           for (const [path, digest] of Object.entries(mock.assets)) {
@@ -142,21 +131,10 @@ export async function appParity(
             entry.fonts,
           );
           for (const error of actual.errors) errors.add(error);
-          const [a, b] = await Promise.all([image(mock.image), image(actual.image)]);
           const sheet = `parity-${screen}-${width}x${height}.png`;
-          const labels = Buffer.from(
-            `<svg width="${width * 2}" height="30"><rect width="100%" height="100%" fill="#111"/><g fill="white" font-family="sans-serif" font-size="16"><text x="8" y="21">Design</text><text x="${width + 8}" y="21">App</text></g></svg>`,
-          );
-          await sharp({ create: { width: width * 2, height: height + 30, channels: 3, background: '#000' } })
-            .composite([
-              { input: labels, left: 0, top: 0 },
-              { input: mock.image, left: 0, top: 30 },
-              { input: actual.image, left: width, top: 30 },
-            ])
-            .png()
-            .toFile(join(stage, sheet));
+          writeFileSync(join(stage, sheet), await paritySheet(mock.image, actual.image, width, height));
           frames.push({
-            ...scoreParityFrame(mock.parts, actual.parts, a, b),
+            ...(await scoreScreen(entry, mock, actual, width, height)),
             sheet,
             sheetHash: hash(join(stage, sheet)),
           });

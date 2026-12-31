@@ -267,7 +267,7 @@ it('does not stop the match again when a forfeited player closes his page', asyn
   await waitFor(() => seatOf(room, 'guest')?.connected === false, 'silent page sent away', 4_000);
   const page = await enter(room, 'guest');
   await waitFor(() => seatOf(room, 'guest')?.forfeited === true, 'forfeited', 2_000);
-  await waitFor(() => room.state.pausedAt === 0, 'the others play on');
+  await waitFor(() => room.state.pausedAt === 0, 'the others play on after the countdown', 5_000);
   await drops(room, page);
   await sleep(700);
   expect(room.state).toMatchObject({ epoch, pausedAt: 0 });

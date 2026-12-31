@@ -123,11 +123,34 @@ export function matchRow(row: LayoutRow, q: RowQuery): { hard: boolean; score: n
   return { hard: true, score };
 }
 
+/** `t1:vtt-maps/layout/variation@v1`: rows with the same layout draw one floor plan by day, by night, in snow. */
+export function layoutKey(row: LayoutRow): string {
+  return /^t1:vtt-maps\/[^/]+(?=\/)/.exec(row.id)?.[0] ?? row.id;
+}
+
+/** Keep each layout's best-ranked variation and count the others, so twenty looks of one inn are one answer. */
+export function collapseVariations<T extends { row: LayoutRow; score: number }>(
+  ranked: T[],
+): (T & { others: number })[] {
+  const plain = ({ row }: T) => Number(row.id.includes('/original'));
+  const best = new Map<string, T & { others: number }>();
+  for (const match of ranked) {
+    const key = layoutKey(match.row);
+    const kept = best.get(key);
+    if (!kept) best.set(key, { ...match, others: 0 });
+    else if (match.score === kept.score && plain(match) > plain(kept))
+      Object.assign(kept, match, { others: kept.others + 1 });
+    else kept.others += 1;
+  }
+  return [...best.values()];
+}
+
 const dash = (value: string | number | null) => (value === null ? '-' : String(value));
 
 /** One row of layout facts, followed by vision-authorized thumbnail and source information when available. */
 export function layoutLine(row: LayoutRow): string {
-  const grid = row.grid === null ? '-' : `${row.grid}${row.cell_px === null ? '' : `@${row.cell_px}`}`;
+  const squares = row.cols === null || row.rows === null ? '' : `:${row.cols}x${row.rows}`;
+  const grid = row.grid === null ? '-' : `${row.grid}${squares}${row.cell_px === null ? '' : `@${row.cell_px}`}`;
   const graph = [row.rooms, row.loops, row.secrets].map(dash).join('/');
   return [
     row.id,

@@ -1,0 +1,251 @@
+{
+  "source": "The facts an isometric pack adapter measured on seven real tiles, and the gate and house it assembled from them, on 2026-12-27; only the asset names are changed.",
+  "adapter": {
+    "conventions": { "tile": { "value": { "footprint": [128, 64] } } },
+    "structuralImageBounds": {
+      "value": {
+        "pack:fence-b1@1": { "size": [128, 256] },
+        "pack:stone-a14@1": { "size": [256, 256] },
+        "pack:wall-c1@1": { "size": [256, 256] },
+        "pack:wall-c6@1": { "size": [256, 256] },
+        "pack:door-a1@1": { "size": [256, 256] },
+        "pack:roof-a1@1": { "size": [256, 256] },
+        "pack:wall-f6@1": { "size": [256, 256] }
+      }
+    },
+    "inspectedGatePost": {
+      "value": {
+        "asset": "pack:stone-a14@1",
+        "facing": "E",
+        "scale": 0.4,
+        "elevation": 0.5,
+        "socket": { "x": 0, "y": 0 },
+        "fenceAsset": "pack:fence-b1@1",
+        "fenceEdge": "yMax"
+      }
+    }
+  },
+  "cards": {
+    "pack:fence-b1@1": {
+      "E": { "alpha_bounds": { "value": [0, 92, 81, 240] }, "edges": { "value": ["yMax"] } },
+      "N": { "alpha_bounds": { "value": [47, 92, 127, 239] }, "edges": { "value": ["xMax"] } },
+      "S": { "alpha_bounds": { "value": [0, 67, 79, 216] }, "edges": { "value": ["xMin"] } },
+      "W": { "alpha_bounds": { "value": [46, 67, 127, 215] }, "edges": { "value": ["yMin"] } }
+    },
+    "pack:stone-a14@1": {
+      "E": { "alpha_bounds": { "value": [69, 9, 174, 236] } },
+      "N": { "alpha_bounds": { "value": [69, 9, 174, 236] } },
+      "S": { "alpha_bounds": { "value": [69, 9, 174, 236] } },
+      "W": { "alpha_bounds": { "value": [70, 9, 174, 236] } }
+    },
+    "pack:wall-c1@1": {
+      "E": { "alpha_bounds": { "value": [112, 73, 194, 239] }, "edges": { "value": ["xMax"] } },
+      "N": { "alpha_bounds": { "value": [110, 51, 192, 215] }, "edges": { "value": ["yMin"] } },
+      "S": { "alpha_bounds": { "value": [63, 75, 145, 240] }, "edges": { "value": ["yMax"] } },
+      "W": { "alpha_bounds": { "value": [61, 51, 144, 215] }, "edges": { "value": ["xMin"] } }
+    },
+    "pack:wall-c6@1": {
+      "E": { "alpha_bounds": { "value": [107, 73, 194, 161] }, "edges": { "value": ["xMax"] } },
+      "N": { "alpha_bounds": { "value": [108, 51, 195, 138] }, "edges": { "value": ["yMin"] } },
+      "S": { "alpha_bounds": { "value": [60, 75, 147, 161] }, "edges": { "value": ["yMax"] } },
+      "W": { "alpha_bounds": { "value": [61, 51, 148, 137] }, "edges": { "value": ["xMin"] } }
+    },
+    "pack:door-a1@1": {
+      "E": { "alpha_bounds": { "value": [128, 115, 182, 228] } },
+      "N": { "alpha_bounds": { "value": [113, 91, 174, 212] } },
+      "S": { "alpha_bounds": { "value": [73, 114, 127, 228] } },
+      "W": { "alpha_bounds": { "value": [81, 91, 142, 212] } }
+    },
+    "pack:roof-a1@1": {
+      "E": { "alpha_bounds": { "value": [43, 103, 209, 253] } },
+      "N": { "alpha_bounds": { "value": [42, 134, 210, 219] } },
+      "S": { "alpha_bounds": { "value": [46, 103, 213, 255] } },
+      "W": { "alpha_bounds": { "value": [46, 134, 212, 221] } }
+    },
+    "pack:wall-f6@1": {
+      "E": { "alpha_bounds": { "value": [107, 72, 194, 161] }, "edges": { "value": ["xMax"] } },
+      "N": { "alpha_bounds": { "value": [108, 49, 195, 138] }, "edges": { "value": ["yMin"] } },
+      "S": { "alpha_bounds": { "value": [60, 72, 147, 161] }, "edges": { "value": ["yMax"] } },
+      "W": { "alpha_bounds": { "value": [61, 48, 148, 137] }, "edges": { "value": ["xMin"] } }
+    }
+  },
+  "gate": [
+    { "cell": { "x": 2, "y": 2 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "S", "solid": true },
+    { "cell": { "x": 2, "y": 2 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "W", "solid": true },
+    { "cell": { "x": 3, "y": 2 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "W", "solid": true },
+    { "cell": { "x": 4, "y": 2 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "N", "solid": true },
+    { "cell": { "x": 4, "y": 2 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "W", "solid": true },
+    { "cell": { "x": 2, "y": 3 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "S", "solid": true },
+    { "cell": { "x": 4, "y": 3 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "N", "solid": true },
+    { "cell": { "x": 2, "y": 4 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "S", "solid": true },
+    { "cell": { "x": 2, "y": 4 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "E", "solid": true },
+    { "cell": { "x": 4, "y": 4 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "N", "solid": true },
+    { "cell": { "x": 4, "y": 4 }, "layer": "wall", "asset": "pack:fence-b1@1", "facing": "E", "solid": true },
+    {
+      "cell": { "x": 3, "y": 5 },
+      "layer": "decor",
+      "asset": "pack:stone-a14@1",
+      "facing": "E",
+      "scale": 0.4,
+      "elevation": 0.5,
+      "role": "post",
+      "solid": false
+    },
+    {
+      "cell": { "x": 4, "y": 5 },
+      "layer": "decor",
+      "asset": "pack:stone-a14@1",
+      "facing": "E",
+      "scale": 0.4,
+      "elevation": 0.5,
+      "role": "post",
+      "solid": false
+    }
+  ],
+  "house": [
+    {
+      "cell": { "x": 0, "y": 0 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "W",
+      "solid": true,
+      "depthOffset": -16
+    },
+    {
+      "cell": { "x": 0, "y": 0 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "N",
+      "solid": true,
+      "depthOffset": -16
+    },
+    {
+      "cell": { "x": 1, "y": 0 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "N",
+      "solid": true,
+      "depthOffset": -16
+    },
+    {
+      "cell": { "x": 2, "y": 0 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "E",
+      "solid": true,
+      "depthOffset": 16
+    },
+    {
+      "cell": { "x": 2, "y": 0 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "N",
+      "solid": true,
+      "depthOffset": -16
+    },
+    {
+      "cell": { "x": 0, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "W",
+      "solid": true,
+      "depthOffset": -16
+    },
+    {
+      "cell": { "x": 0, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "S",
+      "solid": true,
+      "depthOffset": 16
+    },
+    {
+      "cell": { "x": 2, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "E",
+      "solid": true,
+      "depthOffset": 16
+    },
+    {
+      "cell": { "x": 2, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:wall-c1@1",
+      "facing": "S",
+      "solid": true,
+      "depthOffset": 16
+    },
+    {
+      "cell": { "x": 1, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:wall-c6@1",
+      "facing": "S",
+      "solid": false,
+      "depthOffset": 16,
+      "role": "opening"
+    },
+    {
+      "cell": { "x": 1, "y": 1 },
+      "layer": "wall",
+      "asset": "pack:door-a1@1",
+      "facing": "S",
+      "solid": false,
+      "depthOffset": 16,
+      "role": "door"
+    },
+    {
+      "cell": { "x": 0, "y": 0 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "N",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    },
+    {
+      "cell": { "x": 1, "y": 0 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "N",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    },
+    {
+      "cell": { "x": 2, "y": 0 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "N",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    },
+    {
+      "cell": { "x": 0, "y": 1 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "S",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    },
+    {
+      "cell": { "x": 1, "y": 1 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "S",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    },
+    {
+      "cell": { "x": 2, "y": 1 },
+      "layer": "roof",
+      "asset": "pack:roof-a1@1",
+      "facing": "S",
+      "solid": false,
+      "elevation": 1.75,
+      "depthOffset": 64
+    }
+  ]
+}

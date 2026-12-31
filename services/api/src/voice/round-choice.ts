@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { assignCommandAnswer, releaseCommandAttempt } from '../commands/round-answer.js';
 import { deliverVerifiedReview, queueReviewDelivery, type ReviewDelivery } from '../commands/review-delivery.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { getRound } from '../review-rounds/store.js';
 import { readTaskSource } from '../review-rounds/task-provenance.js';
@@ -37,7 +38,7 @@ export async function answerVoiceRoundChoice(
   if (
     !game?.githubOwner ||
     !game.githubRepo ||
-    game.ownerId !== input.principal ||
+    !userHasOwnerRights(deps.db, game, input.principal) ||
     !daemon ||
     !round ||
     round.ticket !== input.ticket ||
@@ -52,7 +53,7 @@ export async function answerVoiceRoundChoice(
   if (!(await ticketOpenForDelivery(deps, `game:${game.id}`, input.ticket))) throw new Error('review_ticket_not_open');
   const { delivery, deliveryId } = deps.db.transaction((tx) => {
     const assignment =
-      assignCommandAnswer(tx, round, decision, game.ownerId, input.principal, input.option, undefined) ?? 'direct';
+      assignCommandAnswer(tx, round, decision, game, input.principal, input.option, undefined) ?? 'direct';
     const delivery: ReviewDelivery = {
       source: { kind: 'game', id: game.id },
       repo: { owner: game.githubOwner!, name: game.githubRepo! },

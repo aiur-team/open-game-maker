@@ -177,11 +177,13 @@ export function AssetBrowserPackRail({ filter }: { filter: AssetBrowserPackFilte
 export function AssetBrowserFilterSheet({
   packs,
   siblings,
+  facet,
   trigger,
   onClose,
 }: {
   packs?: AssetBrowserPackFilter;
   siblings?: AssetBrowserFacet;
+  facet?: AssetBrowserFacet;
   trigger: RefObject<HTMLElement | null>;
   onClose(): void;
 }) {
@@ -226,6 +228,7 @@ export function AssetBrowserFilterSheet({
           }}
         />
       )}
+      {facet?.outer && <AssetBrowserFacetRow facet={facet} />}
       {packs && (
         <>
           <PackChecks

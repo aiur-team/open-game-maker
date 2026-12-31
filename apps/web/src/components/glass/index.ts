@@ -1,4 +1,4 @@
-export { GlassUserList, GlassUserRow } from './GlassUserList';
+export { GlassUserChevron, GlassUserList, GlassUserRow, userInitial } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
 export { GlassRequestButton } from './GlassRequestButton';
 export {
@@ -24,6 +24,7 @@ export {
   GlassMenu,
   GlassMenuItem,
   GlassResourceChip,
+  resourceWarning,
   GlassResourceMeter,
   GlassTag,
   GlassToast,
@@ -33,6 +34,7 @@ export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
 export { GlassComposerCost } from './GlassComposerCost';
+export { GlassCostBar } from './GlassCostBar';
 export { GlassHostPointerPreview } from './GlassHostPointerPreview';
 export { GlassSelectionDots } from './GlassSelectionDots';
 export {
@@ -76,6 +78,7 @@ export { GlassScrollParallax } from './GlassScrollParallax';
 export { GlassPinnedFoot, GlassPinnedNav } from './GlassPinnedNav';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
 export { GlassLoadingRows } from './GlassLoadingRows';
+export { GlassSpinner } from './GlassSpinner';
 export { GlassFontPreview, GlassFontStyles, GlassPickCapacity, GlassStepDots } from './GlassNewGame';
 export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
 export { GlassBackgroundPreview, GlassLogoLoading, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
@@ -89,6 +92,7 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassWaitingDot } from './GlassWaitingDot';
 export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {

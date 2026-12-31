@@ -24,9 +24,17 @@ type PastTask = Task & { outcome: string; note?: string };
 type TaskStatus = ReturnType<typeof workerStatus>;
 const DONE: TaskStatus = { tone: 'done', label: 'Done' };
 
-function workerTask({ ticket: key, title }: WorkerBuild): Task {
-  const split = key.lastIndexOf(':');
-  return { key, gameId: key.slice(0, split), ticket: key.slice(split + 1), title };
+function workerTask({ ticket: id, title, listed }: WorkerBuild): Task {
+  const split = id.lastIndexOf(':');
+  // A pull request in a game's own repository can have the number of one of its tickets.
+  const key = listed?.kind === 'pull' ? `pull:${id}` : id;
+  return { key, gameId: id.slice(0, split), ticket: id.slice(split + 1), title };
+}
+
+/** What a row opens: its task's window. A pull request opens its ticket's, and one without a ticket opens nothing. */
+function opens(task: Task, { listed }: WorkerBuild): ConversationTarget | undefined {
+  if (!listed) return taskTarget(task);
+  return listed.opens && taskTarget({ ...task, ...listed.opens });
 }
 
 function taskTarget({ gameId, ticket, title }: Task): ConversationTarget {
@@ -58,17 +66,15 @@ export function RequestWorkRows({
   creatorId?: string;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
+  const chatKey = `${context?.gameId}:${context?.ticket}`;
   const shown = workers
     .map((worker) => ({ worker, task: workerTask(worker) }))
     .filter(
-      ({ task }) =>
-        scope === 'all' || (task.gameId === context?.gameId && (scope === 'game' || task.ticket === context.ticket)),
+      ({ task }) => scope === 'all' || (task.gameId === context?.gameId && (scope === 'game' || task.key === chatKey)),
     )
     .map((item) => ({
       ...item,
-      requests: cards.filter(
-        (card) => taskCardGame(card) === item.task.gameId && taskCardTicket(card) === item.task.ticket,
-      ),
+      requests: cards.filter((card) => `${taskCardGame(card)}:${taskCardTicket(card)}` === item.task.key),
     }));
   // A finished task that still waits on an answer stays with the active ones.
   const finished = ({ worker, requests }: (typeof shown)[number]) => worker.percent === 100 && !requests.length;
@@ -87,7 +93,8 @@ export function RequestWorkRows({
             }))
             .filter(({ key }) => !known.has(key)),
         ];
-  const detail = (task: Task, note?: string) => (scope === 'all' ? gameTitles.get(task.gameId) : note);
+  const detail = (task: Task, note?: string, gameTitle?: string) =>
+    scope === 'all' ? (gameTitles.get(task.gameId) ?? gameTitle) : note;
   const images = active.map(({ task, requests }) => {
     const image = taskImages.get(task.key);
     return (
@@ -106,9 +113,11 @@ export function RequestWorkRows({
         image={images[index]}
         look={looks[index]}
         percent={worker.percent}
+        old={worker.old}
         status={worker.percent === 100 ? DONE : workerStatus(worker.state)}
-        detail={detail(task, worker.last)}
+        detail={detail(task, worker.last, worker.listed?.gameTitle)}
         waiting={scope === 'all' ? 0 : requests.length}
+        target={opens(task, worker)}
         onOpen={setConversation}
       />
     ),
@@ -154,9 +163,11 @@ function TaskRow({
   image,
   look,
   percent,
+  old,
   status,
   detail,
   waiting = 0,
+  target,
   rowRef,
   onOpen,
 }: {
@@ -164,9 +175,11 @@ function TaskRow({
   image?: string | null;
   look?: PlaceholderLook;
   percent?: number | null;
+  old?: boolean;
   status: TaskStatus;
   detail?: string;
   waiting?: number;
+  target?: ConversationTarget;
   rowRef?: Ref<HTMLSpanElement>;
   onOpen(target: ConversationTarget): void;
 }) {
@@ -179,7 +192,7 @@ function TaskRow({
       fallbackKey={task.ticket}
       fallbackLook={look}
       progress={percent}
-      progressTone={percent === 100 ? 'done' : 'work'}
+      progressTone={percent === 100 ? 'done' : old ? 'wait' : 'work'}
       status={
         <GlassStatus ref={rowRef} tone={status.tone}>
           {status.label}
@@ -187,7 +200,7 @@ function TaskRow({
       }
       detail={detail}
       titleBadge={waiting > 0 ? <span className="cnt ask">{waiting}</span> : undefined}
-      onSelect={() => onOpen(taskTarget(task))}
+      onSelect={target && (() => onOpen(target))}
     />
   );
 }
@@ -222,6 +235,7 @@ function PastTaskRow({
       percent={done ? 100 : undefined}
       status={done ? DONE : { tone: 'wait', label: task.outcome }}
       detail={detail}
+      target={taskTarget(task)}
       onOpen={onOpen}
     />
   );

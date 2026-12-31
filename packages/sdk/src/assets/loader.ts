@@ -353,9 +353,12 @@ export class AssetLoader {
     }
   }
 
+  async bytes(id: string): Promise<ArrayBuffer> {
+    return this.#fetchFile(this.resolve(id).file);
+  }
+
   async audio(id: string): Promise<AudioBuffer> {
-    const resolved = this.resolve(id);
-    const bytes = await this.#fetchFile(resolved.file);
+    const bytes = await this.bytes(id);
     const context = this.#audioContext ?? offlineAudioContext();
     return context.decodeAudioData(bytes.slice(0));
   }

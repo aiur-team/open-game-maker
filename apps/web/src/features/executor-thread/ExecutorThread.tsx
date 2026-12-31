@@ -90,9 +90,14 @@ export function ExecutorThread({
   // Read before passive effect cleanup clears draftRef so an unsent draft survives collapsing the dialog.
   useLayoutEffect(() => {
     if (!open) return;
-    return () => {
+    const keep = () => {
       const box = composerRef.current;
       if (box) setThreadDraft(creatorId, box.value);
+    };
+    window.addEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      keep();
     };
   }, [creatorId, open]);
 
@@ -281,7 +286,8 @@ function ThreadRow({ message }: { message: ThreadMessage }) {
   const actor = message.role === 'operator' ? 'creator' : message.role === 'executor' ? 'agent' : 'system';
   const pictures = message.attachments.filter((media) => media.kind !== 'audio');
   const sounds = message.attachments.filter((media) => media.kind === 'audio');
-  const waiting = message.local === 'sending' || message.delivery === 'queued';
+  const unanswered = useThreadStore((state) => message.pos != null && state.waiting.includes(message.pos));
+  const waiting = message.local === 'sending' || message.delivery === 'queued' || unanswered;
   return (
     <>
       {text ? (

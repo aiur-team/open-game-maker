@@ -121,3 +121,21 @@
   border-radius: 12px;
   object-fit: contain;
 }
+
+/* NewGameChat.dc.html: `.wave` above a spoken answer, with the bubble's 6px gap under it. */
+.ogm-message-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  margin-bottom: 6px;
+}
+.ogm-message-wave > i {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ogm-ink-dark);
+}
+/* VoiceLive.dc.html: the agent's own words carry the mark in the chat's blue. */
+.ogm-message-agent .ogm-message-wave > i {
+  background: var(--ogm-role-chat);
+}

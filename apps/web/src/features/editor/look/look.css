@@ -1,0 +1,148 @@
+/* The Look panel (issue 4455), from prototypes/ui/editor-look (prototype.html): the looks as pictures, the light's tabs
+   with the split button, rows of chips, and the split's line and words. */
+.ev .presets.looks {
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  outline: 0;
+}
+.ev .looks .rail {
+  gap: 8px;
+  padding: 3px;
+  border-radius: 0;
+}
+.ev .looks .look-pic {
+  flex: 0 0 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.ev .looks .look-pic:disabled {
+  opacity: 0.4;
+}
+.ev .looks .im {
+  display: grid;
+  place-items: center;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 14px;
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+  background: var(--catalogue-control-fill);
+}
+.ev .looks .im img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ev .looks [aria-pressed='true'] .im {
+  outline: 3px solid var(--acc);
+  outline-offset: 0;
+}
+.ev .looks .nm {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1.2 var(--body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ev .looks > .fb.ic {
+  border-radius: 22px;
+  background: var(--catalogue-control-fill);
+}
+.ev .light-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ev .light-tabs .seg {
+  flex: 1;
+  min-width: 0;
+  gap: 0;
+  padding: 2px;
+}
+.ev .light-tabs .seg button {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+}
+.ev .light-tabs .gb {
+  flex: none;
+}
+.ev .light-tabs .gb:disabled {
+  opacity: 0.4;
+}
+.ev .light-tabs .gb[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, var(--catalogue-control-fill));
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+/* The name stands over its chips, with the way back beside it. */
+.ev .set .ogm-dev-control:has(> .light-chips) {
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding: 8px 4px 0;
+}
+.ev .set .ogm-dev-control:has(> .light-chips) .ogm-dev-control-label {
+  flex: 1;
+  padding-left: 10px;
+}
+.ev .light-chips {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.ev .light-chips button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev .light-chips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--dark);
+}
+.dev-compare.is-board .dev-compare-line {
+  bottom: var(--split-end);
+}
+.dev-compare.is-board .dev-compare-tag {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ogm-ink-dark) 78%, transparent);
+  color: var(--ogm-ink-ink);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  letter-spacing: 0.06em;
+  left: auto;
+  right: auto;
+  top: calc(var(--safe-t, 0px) + 134px);
+}
+.dev-compare.is-board .dev-compare-tag.is-saved {
+  right: calc(100% - var(--split-x) + 12px);
+}
+.dev-compare.is-board .dev-compare-tag.is-now {
+  left: calc(var(--split-x) + 12px);
+}
+@media (orientation: landscape) {
+  .dev-compare.is-board .dev-compare-tag {
+    top: calc(var(--safe-t, 0px) + 66px);
+  }
+}
+@media (min-width: 1024px) {
+  .dev-compare.is-board .dev-compare-tag {
+    top: calc(var(--safe-t, 0px) + 84px);
+  }
+}

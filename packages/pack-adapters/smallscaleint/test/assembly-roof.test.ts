@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 
-import { assemblyMap } from '../src/assembly-map.js';
+import { assemblyMap, IsoMap } from '@gm/sdk/iso';
 import { stoneGable } from '../src/assembly-roof.js';
-import { IsoMap } from '../src/map.js';
 
 it('covers both rows of a rectangular shell with elevated opposed roof bays', () => {
   const cells = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3) }));

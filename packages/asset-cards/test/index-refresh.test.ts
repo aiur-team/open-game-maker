@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { INDEX_PATH, buildIndex, loadIdIndex, loadIndex, type CardIndex } from '../src/index.js';
+import { INDEX_PATH, buildIndex, loadIdIndex, loadIndex, writeIndex, type CardIndex } from '../src/index.js';
 import { ID_INDEX_PATH, readPublishedCards } from '../src/id-index.js';
 import { libraryCopy } from './helpers.js';
 
@@ -179,6 +179,52 @@ describe('per-pack index refresh', () => {
     const rebuilt = await loadIndex(root);
     restore();
     expect(rebuilt.errors.map((error) => error.path)).toContain(TILE_FILE);
+  });
+});
+
+describe('imported thumbnails', () => {
+  const MINI = 't1:kenney-mini-dungeon@2.0';
+  const thumb = `sha256:${'a'.repeat(64)}`;
+  type Imported = { previews?: { blob?: Record<string, string> }; visibility?: string };
+
+  /** An index as `gm packs index --import-previews` writes it: the mapping lives here, in no card file. */
+  async function imported(): Promise<string> {
+    const root = library();
+    const index = await buildIndex(root);
+    const card = index.collections[MINI] as unknown as Imported;
+    card.previews!.blob = { thumb };
+    card.visibility = 'library';
+    await writeIndex(root, index);
+    return root;
+  }
+
+  /** The mapping must reach the caller, the saved index and the published rows the catalogue reads. */
+  async function expectKept(root: string): Promise<void> {
+    const kept = { previews: { blob: { thumb } }, visibility: 'library' };
+    expect((await loadIndex(root)).collections[MINI]).toMatchObject(kept);
+    const saved = JSON.parse(readFileSync(join(root, INDEX_PATH), 'utf8')) as CardIndex;
+    expect(saved.collections[MINI]).toMatchObject(kept);
+    expect((await loadIdIndex(root, [MINI])).collections[MINI]).toMatchObject(kept);
+  }
+
+  it('survive an edit to a card in the same pack', async () => {
+    const root = await imported();
+    await edit(root, ORC_FILE, (card) => (card.title = 'Orc Chief'));
+    await expectKept(root);
+  });
+
+  it('survive a full rebuild when the sidecar does not belong to the index', async () => {
+    const root = await imported();
+    rmSync(join(root, ID_INDEX_PATH));
+    await edit(root, ORC_FILE, (card) => (card.title = 'Orc Chief'));
+    await expectKept(root);
+  });
+
+  it('survive a full rebuild when the saved index has an older format', async () => {
+    const root = await imported();
+    const saved = JSON.parse(readFileSync(join(root, INDEX_PATH), 'utf8')) as CardIndex;
+    writeFileSync(join(root, INDEX_PATH), JSON.stringify({ ...saved, version: 'older' }));
+    await expectKept(root);
   });
 });
 

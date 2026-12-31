@@ -70,6 +70,7 @@ function openSettings({
     defaults: { schemaVersion: 1, globals: {}, entities } as never,
     frame,
     onCommand,
+    onPanelSave: vi.fn(),
     ...props,
   });
   if (category.settings) fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -282,7 +283,13 @@ describe('the buttons under the settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     expect(ids(onPanelRevert)).toEqual(['game.speed', 'game.floors']);
     fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
-    expect(ids(onPanelSave)).toEqual(['game.speed', 'game.floors']);
+    expect(onPanelSave).toHaveBeenCalledOnce();
+  });
+
+  it('has no Save as default where players have no version to replace', () => {
+    openSettings({ globals: { 'game.speed': 3 }, onPanelSave: undefined });
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
   });
 
   it('has nothing to revert or save while nothing is changed', () => {
@@ -310,7 +317,31 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('moves between Revert and Save as default with Left and Right', () => {
+  it('has the board’s buttons first, then what the board does not draw', () => {
+    const arena = { active: true, pending: 0, layout: [], close: vi.fn() } as unknown as ArenaControls;
+    openSettings({ category: gear(['game.speed', 'game.floors'], { canvas: 'arena' }), arena });
+    const names = () =>
+      [...document.querySelectorAll('.set :is(button, input)')].map(
+        (item) => item.getAttribute('aria-label') ?? item.textContent,
+      );
+    expect(names()).toEqual([
+      ...['Speed', 'Floors', 'Reset layout', 'Load layout', 'Revert', 'Save layout'],
+      ...['Snap', 'Grid size', 'Clear all', 'Compare', 'Save as default', 'Keep these values as a preset'],
+    ]);
+    expect(screen.getByRole('button', { name: 'Save layout' })).toHaveClass('ogm-tone-go');
+  });
+
+  it('takes a slider back on its yellow value, with nothing beside the track', () => {
+    openSettings({ globals: { 'game.speed': 3, 'game.ai': false }, onPanelRevert: vi.fn() });
+    const reset = screen.getByRole('button', { name: 'Reset Speed' });
+    expect(reset).toHaveTextContent('3x');
+    expect(reset.parentElement?.tagName).toBe('OUTPUT');
+    expect(reset.closest('.ogm-dev-control')!.querySelector('svg')).toBeNull();
+    /* A switch has no value to press. */
+    expect(screen.getByRole('button', { name: 'Reset Enemy AI' })).toHaveClass('ogm-glass-reset');
+  });
+
+  it('moves between Revert and Save as default with Left and Right, and has Compare under them', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
@@ -319,6 +350,8 @@ describe('the buttons under the settings', () => {
     expect(revert).toHaveFocus();
     fireEvent.keyDown(revert, { key: 'ArrowRight' });
     expect(save).toHaveFocus();
+    const compare = screen.getByRole('button', { name: 'Compare' });
+    expect(save.compareDocumentPosition(compare) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -367,10 +400,16 @@ it('draws the same list for a chip, with the actions of the game', () => {
     { id: 'run.new', label: 'New run' },
   ];
   const chip = { id: 'run', label: 'Run', kind: 'controls' as const, controls: ['game.speed'], actions };
-  openSettings({ category: gear([], { settings: undefined, subcategories: [chip] }), onPanelAction });
+  const category = gear([], { settings: undefined, subcategories: [chip] });
+  const { unmount } = openSettings({ category, onPanelAction });
   expect(slider('Speed')).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'New run' }));
   fireEvent.click(screen.getByRole('button', { name: 'Clear save' }));
   expect(onPanelAction.mock.calls).toEqual([['run.new'], ['run.clear']]);
-  expect(screen.getByRole('button', { name: 'Revert' })).toBeVisible();
+  /* The list ends with the game's own buttons until Revert has something to do (V2LokiTuning). */
+  const tucked = () => screen.getByRole('button', { name: 'Revert' }).closest('.set')!.matches('[data-tucked]');
+  expect(tucked()).toBe(true);
+  unmount();
+  openSettings({ category, globals: { 'game.speed': 3 } });
+  expect(tucked()).toBe(false);
 });

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiMediaProps } from '../../../lib/api/origin';
+import { listen } from '../../../lib/sound/listen';
 import { CatalogueWaveform } from '../Catalogue';
 import type { AssetBrowserItem, AssetBrowserWaveformLoader } from './types';
 
@@ -14,7 +16,24 @@ export function trackTime(duration: number | undefined, shortEffect: boolean) {
 }
 
 /* The list that is playing: a track started in one list stops the track of another, such as the sheet over it. */
-let sounding: HTMLAudioElement | undefined;
+let sounding: { element: HTMLAudioElement; item: AssetBrowserItem } | undefined;
+const taken = new WeakSet<HTMLAudioElement>();
+
+/** Takes the music that plays now, so that it goes on after its list closes. The caller stops it. */
+export function takeMusic() {
+  if (!sounding || sounding.element.paused || sounding.item.kind !== 'music') return undefined;
+  const music = sounding;
+  sounding = undefined;
+  taken.add(music.element);
+  return music;
+}
+
+/** Another origin's sound is silent in Web Audio unless the element asks for it with CORS, before it has a source. */
+export function setTrackSource(element: HTMLAudioElement, url: string) {
+  const { src, crossOrigin = null } = apiMediaProps(url);
+  element.crossOrigin = crossOrigin;
+  element.src = src!;
+}
 
 /**
  * Plays the tracks of a list, one at a time. The list renders `audio` once. Every row needs an id of its own, also when
@@ -23,13 +42,13 @@ let sounding: HTMLAudioElement | undefined;
 export function useTrackPlayer(tracks: readonly AssetBrowserItem[]) {
   const player = useRef<HTMLAudioElement>(null);
   const [playback, setPlayback] = useState<TrackPlayback>();
-  const playingSource = tracks.find((item) => item.id === playback?.id)?.audio?.src;
+  const playingSource = apiMediaProps(tracks.find((item) => item.id === playback?.id)?.audio?.src).src;
 
   useEffect(() => {
     const element = player.current;
     return () => {
-      if (sounding === element) sounding = undefined;
-      if (!element?.hasAttribute('src')) return;
+      if (sounding?.element === element) sounding = undefined;
+      if (!element?.hasAttribute('src') || taken.has(element)) return;
       element.pause();
       element.removeAttribute('src');
       element.load();
@@ -47,17 +66,18 @@ export function useTrackPlayer(tracks: readonly AssetBrowserItem[]) {
 
   const toggle = (item: AssetBrowserItem) => {
     const element = player.current;
-    const src = item.audio?.src;
+    const { src } = apiMediaProps(item.audio?.src);
     if (!element || !src) return;
     if (element.getAttribute('src') !== src || playback?.id !== item.id) {
-      element.src = src;
+      setTrackSource(element, src);
+      listen(element, item.kind === 'sfx' || item.kind === 'voice' ? item.kind : 'music', item.audio?.sound);
       setPlayback({ id: item.id, progress: 0, playing: false, failed: false });
     } else if (!element.paused) {
       element.pause();
       return;
     }
-    if (sounding !== element) sounding?.pause();
-    sounding = element;
+    if (sounding?.element !== element) sounding?.element.pause();
+    sounding = { element, item };
     void element.play().catch(() => {
       if (element.getAttribute('src') !== src || !element.paused) return;
       setPlayback((current) => (current?.id === item.id ? { ...current, playing: false, failed: true } : current));

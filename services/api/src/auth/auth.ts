@@ -43,13 +43,13 @@ export interface Auth {
   api: {
     getSession(input: { headers: Headers; query?: { disableRefresh?: boolean } }): Promise<{
       user: { id: string; name: string; email: string; emailVerified?: boolean };
-      session: { id: string; createdAt: Date };
+      session: { id: string; createdAt: Date; expiresAt: Date };
     } | null>;
   };
   // The QA account (#859) is created and signed in on the host, with no mail round trip.
   $context: Promise<{
     secret: string;
-    authCookies: { sessionToken: { name: string } };
+    authCookies: { sessionToken: { name: string; attributes: import('hono/utils/cookie').CookieOptions } };
     internalAdapter: {
       createUser(
         user: { email: string; name: string; emailVerified: boolean },
@@ -162,5 +162,5 @@ function createAuthInstance(
     logger: createAuthLogger(log),
   });
 
-  return guardQaSessions(db, auth);
+  return guardQaSessions(db, auth, isAllowed);
 }

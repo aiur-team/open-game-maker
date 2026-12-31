@@ -52,7 +52,7 @@ Order: create → edit → play, then chat and voice, review, settings and theme
 | NgMusicA/B/C (+ landscape) | Sound round 1 variants | not built | superseded | — | superseded by round 2 (canvas note "Round 1 · Superseded"); do not build | — |
 | Games, GamesLandscape | Games list, one game per row; landscape grid and rail | `/all`: `routes/games/GamesScreen.tsx`, `Tile.tsx`, `GameCell.tsx`, `games-list.css`, `games-responsive.css` | shipped-differs | prod | the canvas was changed to match prod (#2551). Landscape: tags may wrap to more rows where they fit. | #2483 |
 | GamesOpen, GamesOpenPlayer | Opened game: X, tags, Play/Edit/cog | `routes/games/GameDetail.tsx` (Close game, tags, Play, Edit, settings cog) | shipped-matches | — | `GameDetail.tsx` lines 128–215 | — |
-| AccessEntry | Game settings behind the cog | `features/game-menu/family/GameTools.tsx` | shipped-differs | prod | prod ships the approved settings design (#2041, approved 2026-12-08) | #2041 |
+| AccessEntry | Game settings behind the cog | `features/game-menu/family/GameTools.tsx` | shipped-matches | prod | the board draws prod's grid (creator 2026-12-15, #3037; #4861) | #2041 |
 | Access, AccessLandscape | Per-user Hide/Play/Edit | `features/game-menu/family/GameTools.tsx` | shipped-differs | prod layout, canvas user list | prod ships the approved settings design (#2041). Wave 4: the shared user list was approved by Kevin (#2583, 2026-12-12). | #2041, #2583 |
 | Versions | Versions + publish | `routes/game/versions/VersionsScreen.tsx`, `PublishSection.tsx`, `family/VersionsTool.tsx` | shipped-differs | prod | approved settings design #2041 supersedes it | #2041 |
 | Review | Review question (A/B cards, note, send) | `/:slug/review`: `routes/review/ReviewScreen.tsx`, `features/commands-inbox/ReviewDeck.tsx`, `GlassPictureChoice`, `GlassNoteField` | shipped-differs | canvas | prod is a review deck (swipe/matrix), the artboard one question per screen | #1426 |
@@ -122,7 +122,7 @@ the tickets show; the prod column was not re-audited.
 | NgAdjust, NgAdjustPacks, NgAdjustAssets (+ landscape, desktop) | New Game adjust: sets, packs, assets | `routes/new/AdjustStep.tsx`, `AdjustAssetGrid.tsx` | shipped-matches | built after the 12-02 mirror |
 | NgSummary | Start with | Retired by Kevin 2026-12-20 | superseded | #3366, shared browser shows picks in each step |
 | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked (+ landscape, desktop) | Fonts step | `routes/new/FontsStep.tsx`, `font-catalog.ts` | shipped-matches | `step=fonts` |
-| NewGameChat | Interview | `step=talk`: `features/scope-chat/ScopeChat.tsx` | shipped-matches | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | Interview with the finished game card | `step=talk`: `features/scope-chat/ScopeChat.tsx` | shipped-matches | — |
 | CatAnim, CatAudio, CatModel, CatMap | Catalogue asset previews | `components/glass/catalogue/{Animation,Audio,Model,Map}Preview.tsx` | shipped-matches | CSS files cite these artboards |
 | CatFlag | Useful for a game | `components/glass/GlassAssetFlag.tsx`, `routes/catalogue-detail/FlagForGame.tsx` | shipped-matches | ogm-glass/components.md |
 | CatEditorAnim, CatEditorMusic | Editor asset pickers | replaced by the shared asset browser (`features/editor/SlotBrowser.tsx`) | superseded | #1525, #3620 |

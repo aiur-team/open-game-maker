@@ -5,7 +5,12 @@ import { GlassButton, GlassOrb, GlassPane } from '../Glass';
 import { BrowserImage, BrowserReviewCount, itemArtKey, itemImage } from './AssetBrowserCards';
 import { AssetBrowserRatingsDialog } from './AssetBrowserRatings';
 import { AssetBrowserVoteButtons } from './AssetBrowserVoteButtons';
-import type { AssetBrowserOpenReview, AssetBrowserReviewTotals, GlassAssetBrowserProps } from './types';
+import type {
+  AssetBrowserItem,
+  AssetBrowserOpenReview,
+  AssetBrowserReviewTotals,
+  GlassAssetBrowserProps,
+} from './types';
 
 type Props = Pick<
   GlassAssetBrowserProps,
@@ -57,6 +62,10 @@ function ReviewTotals({
   );
 }
 
+/** A whole category counts for every asset in it. */
+export const assetTotal = (selected: readonly AssetBrowserItem[]) =>
+  selected.reduce((sum, { count = 1 }) => sum + count, 0);
+
 const nothingRated: AssetBrowserReviewTotals = { up: 0, down: 0, notes: 0 };
 
 /** The selection and its actions, or, with nothing selected, what has been rated so far. */
@@ -101,7 +110,7 @@ export function AssetBrowserSelection({
                 ))}
             </span>
             <span className="asset-browser-selection-count" aria-live="polite">
-              <b>{selected.length}</b>
+              <b>{assetTotal(selected)}</b>
               <span> selected</span>
             </span>
             <GlassOrb className="asset-browser-clear" aria-label="Clear the selection" onClick={onClear}>

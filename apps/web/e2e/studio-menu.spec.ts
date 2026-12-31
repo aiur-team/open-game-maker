@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
-import { capturePhone } from './support/capture-phone';
+import { capturePhone, openGamesPage } from './support/capture-phone';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { installReviewTaskFixtures, linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
@@ -496,7 +496,7 @@ for (const [orientation, viewport] of [
     await installAuthRoutes(page, { signedIn: true });
     await stubBrandArt(page);
     await installGamesMenuApi(page, blobsDecisions().slice(1));
-    await page.goto('/all');
+    await openGamesPage(page);
 
     const trigger = page.getByRole('button', { name: 'Menu', exact: true });
     await expect(trigger).toHaveAttribute('data-building', 'true');
@@ -522,8 +522,7 @@ test('opens game tools from the editor menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await menu.getByRole('button', { name: /^Versions/ }).click();
-  await menu.getByRole('button', { name: /^Other versions/ }).click();
-  await expect(menu.getByRole('link', { name: 'Manage versions' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Versions' })).toBeVisible();
   await expect(page).toHaveURL(/mode=edit/);
   await menu.getByRole('button', { name: 'Back' }).click();
   await expect(menu.getByRole('button', { name: /^Activity/ })).toBeVisible();

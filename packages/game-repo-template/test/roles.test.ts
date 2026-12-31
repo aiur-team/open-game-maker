@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { WORKSPACE_ROOT } from '../src/files.js';
 import { parseRoles, readRoles, skillPack, skillsConfig } from '../src/index.js';
 
-/* A role may name a vendored skill (impeccable): `gm skills sync` installs it flat under its discovery name. */
+/* A role may name a vendored skill (gamedev-craft-*): `gm skills sync` installs it flat under its discovery name. */
 const TARGETS = new Map(skillPack().discovery.map((skill) => [skill.name, skill.target]));
 const skillFile = (skill: string) => join(WORKSPACE_ROOT, 'skills', TARGETS.get(skill) ?? skill, 'SKILL.md');
 
@@ -15,16 +15,7 @@ const skillFile = (skill: string) => join(WORKSPACE_ROOT, 'skills', TARGETS.get(
 describe('ticket roles', () => {
   it('emits the roles from gm-core/references/roles.md in by_label', () => {
     expect(skillsConfig(readRoles()).by_label).toMatchObject({
-      'role:visual': [
-        'gm-core',
-        'impeccable',
-        'gm-verify',
-        'gm-pixel-art',
-        'gm-ui-hud',
-        'gm-image-mock',
-        'gm-dream-loop',
-      ],
-      'role:3d': ['gm-core', 'gm-3d', 'gm-reference-qa', 'gm-verify'],
+      'role:3d': ['gm-core', 'gm-3d', 'gm-verify'],
       'role:gameplay': [
         'gm-core',
         'gm-input',
@@ -34,8 +25,8 @@ describe('ticket roles', () => {
         'gm-game-feel',
         'gm-playtest',
       ],
-      'role:combat': ['gm-core', 'gm-combat', 'gm-game-feel', 'gm-input', 'gm-editor-tuning', 'gm-verify', 'gm-qa'],
-      'role:progression': ['gm-core', 'gm-progression', 'gm-editor-tuning', 'gm-playtest', 'gm-qa'],
+      'role:combat': ['gm-core', 'gm-combat', 'gm-game-feel', 'gm-input', 'gm-tunables', 'gm-verify', 'gm-qa'],
+      'role:progression': ['gm-core', 'gm-progression', 'gm-tunables', 'gm-playtest', 'gm-qa'],
       'role:setting': [
         'gm-core',
         'gm-map-inspiration',
@@ -46,17 +37,9 @@ describe('ticket roles', () => {
         'gm-image-mock',
       ],
       'role:concept': ['gm-core', 'gm-design-mock', 'gm-image-mock', 'gm-assets', 'gm-verify'],
-      'role:sprite': ['gm-core', 'gm-sprite-animation', 'gm-pixel-art', 'gm-asset-variants', 'gm-verify'],
-      'role:design': ['gm-core', 'gm-design-implement', 'gm-design-loop', 'impeccable', 'gm-ui-hud', 'gm-verify'],
+      'role:sprite': ['gm-core', 'gm-sprite', 'gm-pixel-art', 'gm-asset-variants', 'gm-verify'],
       'role:game-design': ['gm-core', 'gm-research', 'gm-new-game', 'gm-image-mock'],
-      'role:assets': [
-        'gm-core',
-        'gm-verify',
-        'gm-asset-variants',
-        'gm-pack-adapter',
-        'gm-asset-showcase',
-        'gm-dream-loop',
-      ],
+      'role:assets': ['gm-core', 'gm-verify', 'gm-assets', 'gm-asset-variants'],
       'role:import-game': ['gm-core', 'gm-import-game'],
     });
   });
@@ -95,13 +78,12 @@ describe('ticket roles', () => {
   });
 
   it('maps game:<slug> to gm-core and the set skill from gm.lock.json, before the roles', () => {
-    const config = skillsConfig(parseRoles('| `role:qa` | play | gm-core, gm-qa |'), [
-      { slug: 'castle', set: 'kaykit' },
-      { slug: 'bare' },
-    ]);
+    const games = [{ slug: 'castle', set: 'kaykit' }, { slug: 'bare' }];
+    const config = skillsConfig(parseRoles('| `role:qa` | play | gm-core, gm-qa |'), games);
     expect(config.by_label).toEqual({
       'game:bare': ['gm-core', 'gm-design-review'],
       'game:castle': ['gm-core', 'gm-design-review', 'gm-set-kaykit'],
+      'area:unsure': ['gm-core'],
       'role:qa': ['gm-core', 'gm-qa'],
       'phase:mock': ['gm-design-loop', 'gm-design-review', 'gm-design-mock', 'gm-image-mock'],
       'phase:prototype': ['gm-design-loop', 'gm-design-review', 'gm-design-prototype'],

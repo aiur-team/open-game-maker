@@ -1,7 +1,9 @@
 import {
   inventorySources,
+  libraryMatches,
   packOf,
   parseLibraryInventory,
+  uncoveredPacks,
   verifiedAssetSources,
   verifyInventoryHashes,
   verifyLibraryHashes,
@@ -91,7 +93,11 @@ async function withCurrentSources(input: BoundaryInput, assetsRoot: string | nul
   }
 }
 
-/** A release must check the committed snapshot against the host, even after a cached check. */
+/**
+ * A release must check the committed snapshot against the host, even after a cached check. The snapshot knows only the
+ * packs the game uses, so on the host the files to check are also compared with the whole library. A commit check asks
+ * only about the files it changes, and with none of them nothing is read.
+ */
 export async function withVerifiedSources(
   input: BoundaryInput,
   assetsRoot?: string | null,
@@ -115,6 +121,15 @@ export async function withVerifiedSources(
     return { ...input, inventoryFailure: 'asset inventory manifest is invalid or its hash does not match' };
   }
   input = { ...input, inventoryHashPayload: inventory.hashes };
+  const assets = input.lockfile?.assets ?? [];
+  const uncovered = uncoveredPacks(
+    inventory,
+    assets.flatMap((entry) => [entry.id, ...derivativeSourceIds(entry)]),
+  );
+  if (uncovered.length) {
+    const inventoryFailure = `asset inventory does not cover ${uncovered.join(', ')}; run gm assets inventory`;
+    return { ...input, inventoryFailure };
+  }
   if (!assetsRoot && options.requireHost) {
     return { ...input, inventoryFailure: 'host asset library verification is unavailable', inventoryUnavailable: true };
   }
@@ -133,9 +148,24 @@ export async function withVerifiedSources(
     }
   }
   const { hashes, sizes } = candidateHashes(input);
+  let hostMatches: ReadonlySet<string> | undefined;
+  if (assetsRoot) {
+    const unavailable = {
+      ...input,
+      inventoryFailure: 'host asset library verification is unavailable',
+      inventoryUnavailable: true,
+    };
+    // As in withHostSources: without sizes the scan would hash every library file.
+    if (!sizes) return unavailable;
+    try {
+      hostMatches = await libraryMatches(assetsRoot, hashes, sizes, assets, new Set(inventory.packs));
+    } catch {
+      return unavailable;
+    }
+  }
   return {
     ...input,
-    libraryVerification: verifyInventoryHashes(inventory, hashes, sizes, input.lockfile?.assets ?? []),
+    libraryVerification: verifyInventoryHashes(inventory, hashes, sizes, assets, hostMatches),
     verifiedSources: inventorySources(inventory),
   };
 }

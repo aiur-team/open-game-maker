@@ -1,4 +1,5 @@
 import { AdminError } from './AdminError';
+import { GlassPane } from '../../components/glass';
 import { useIntake } from './api';
 import type { IntakeStatus } from './types';
 
@@ -21,7 +22,6 @@ export function IntakeSummary({ data, now = Date.now() }: { data: IntakeStatus; 
   const stale = observedAt ? now - Date.parse(observedAt) > 15 * 60_000 : false;
   return (
     <section>
-      <p className="admin-kicker">Drive listener</p>
       <h2>Intake</h2>
       {observedAt ? (
         <p>
@@ -33,13 +33,13 @@ export function IntakeSummary({ data, now = Date.now() }: { data: IntakeStatus; 
       )}
       <div className="admin-stat-grid">
         {Object.entries(counts).map(([label, value]) => (
-          <article className="admin-stat" key={label}>
+          <GlassPane className="admin-stat" key={label}>
             <span>{label}</span>
             <strong>{value}</strong>
-          </article>
+          </GlassPane>
         ))}
       </div>
-      <div className="admin-table-wrap">
+      <GlassPane surface="card" className="admin-table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
@@ -62,7 +62,7 @@ export function IntakeSummary({ data, now = Date.now() }: { data: IntakeStatus; 
             ))}
           </tbody>
         </table>
-      </div>
+      </GlassPane>
     </section>
   );
 }

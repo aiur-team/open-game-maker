@@ -42,6 +42,11 @@ describe('probeVoice', () => {
     await expect(probeVoice(target)).resolves.toEqual({ available: false, code: 'api_503' });
   });
 
+  it('says so when an admin has stopped voice', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'paused_by_admin' }, { status: 503 })));
+    await expect(probeVoice(target)).resolves.toEqual({ available: false, code: 'paused_by_admin' });
+  });
+
   it('requests fresh sign-in for an explicit voice start while background probes stay silent', async () => {
     const assign = vi.fn();
     const dispatchEvent = vi.fn();

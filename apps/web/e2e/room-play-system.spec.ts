@@ -2,9 +2,10 @@ import { fileURLToPath } from 'node:url';
 
 import { expect as baseExpect, type Page } from '@playwright/test';
 
+import { derivedShortCode } from '../../../services/api/src/short-codes/codes';
 import { GRANT_SECRET, INTERNAL_SECRET, defaultTimings, startHarness } from '../../../services/rooms/test/helpers';
 import type { GameRoom } from '../../../services/rooms/src/game-room';
-import { forwardSystemApi, signIn, test } from './support/auth-system';
+import { forwardSystemApi, signIn, test, type System } from './support/auth-system';
 import { bridgeOrigin } from './support/visibility';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -65,7 +66,7 @@ test('a play-only guest can ready and start a published room from a shell invite
       });
       system.configureRooms(`http://127.0.0.1:${address.port}`, INTERNAL_SECRET, GRANT_SECRET);
       await Promise.all([forwardGameHost(host, game.origin), forwardGameHost(guest, game.origin)]);
-      await exercisePublishedInvite(host, guest, game, relay.testServer);
+      await exercisePublishedInvite(host, guest, game, relay.testServer, system);
     } finally {
       await relay.testServer.shutdown();
     }
@@ -74,11 +75,27 @@ test('a play-only guest can ready and start a published room from a shell invite
   }
 });
 
+/** Opens the room's link without an account signed in, and signs in on the way. */
+async function openSignedOut(page: Page, link: string, system: System) {
+  await page.context().clearCookies();
+  await page.goto(link, { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftest-game%2Fjoin%2F/);
+  const sent = system.outbox().length;
+  await page.getByLabel('Email').fill('peer@example.test');
+  await page.getByRole('button', { name: 'Join', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const mail = system.outbox()[sent]?.text.match(/https?:\/\/\S+/)?.[0];
+  if (!mail) throw new Error('local outbox has no magic link');
+  await page.goto(mail, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Not now' }).tap();
+}
+
 async function exercisePublishedInvite(
   host: Page,
   guest: Page,
   game: { gameId: string; buildId: string },
   relay: Awaited<ReturnType<typeof startHarness>>['testServer'],
+  system: System,
 ) {
   const gamePath = `/g/${game.gameId}`;
   const branchesPath = `/api/v1/games/${game.gameId}/branches/`;
@@ -92,7 +109,9 @@ async function exercisePublishedInvite(
   });
 
   await host.bringToFront();
-  await host.goto(`${gamePath}?mode=play`, { waitUntil: 'domcontentloaded' });
+  // The short link of the build that the game shows anyway.
+  await host.goto(`/test-game/build/${derivedShortCode(game.buildId)}?mode=play`, { waitUntil: 'domcontentloaded' });
+  await expect(host).toHaveURL((url) => url.pathname === gamePath && url.searchParams.get('build') === game.buildId);
   await expect(host.frameLocator('.game-frame iframe').locator('#canvas')).toHaveText('Bridge fixture', {
     timeout: 60_000,
   });
@@ -103,7 +122,9 @@ async function exercisePublishedInvite(
     host.getByRole('button', { name: 'Invite', exact: true }).click(),
   ]);
   expect(invite.status()).toBe(201);
-  const invitation = (await invite.json()) as { url: string };
+  const invitation = (await invite.json()) as { url: string; code: string };
+  expect(invitation.code).toMatch(/^[0-9a-z]{6}$/);
+  expect(new URL(invitation.url).pathname).toBe(`/test-game/join/${invitation.code}`);
   const roomId = new URL(invite.url()).pathname.split('/').at(-2);
   if (!roomId) throw new Error('invitation response has no room ID');
   const room = relay.getRoomById<GameRoom>(roomId);
@@ -112,12 +133,20 @@ async function exercisePublishedInvite(
   // Connected, the host still has the link (#3897).
   const inviteDialog = host.getByRole('dialog', { name: 'Invite' });
   await expect(inviteDialog).toBeVisible();
+  await expect(inviteDialog).toContainText(invitation.code);
   await inviteDialog.getByRole('button', { name: 'Close' }).click();
 
   await guest.bringToFront();
+  await openSignedOut(guest, invitation.url, system);
+  await expect(guest).toHaveURL((url) => url.searchParams.get('room') === roomId);
+  // The code alone, as somebody types it who heard it.
+  await guest.goto('/join', { waitUntil: 'domcontentloaded' });
+  await guest
+    .getByRole('textbox', { name: 'Room code or invite link' })
+    .fill(` ${invitation.code.slice(0, 3).toUpperCase()}-${invitation.code.slice(3).toUpperCase()} `);
   const [joined] = await Promise.all([
-    guest.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/api/v1/join/')),
-    guest.goto(invitation.url, { waitUntil: 'domcontentloaded' }),
+    guest.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/join/${invitation.code}`),
+    guest.getByRole('button', { name: 'Join room' }).tap(),
   ]);
   expect(joined.status()).toBe(200);
   expect(await joined.json()).toMatchObject({

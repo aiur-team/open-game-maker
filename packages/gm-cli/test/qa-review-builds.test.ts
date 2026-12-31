@@ -28,6 +28,7 @@ it('waits for a slow menu when opening Reviews directly', async () => {
     const detail = { waitFor: async () => {} };
     const card = { or: () => ({ first: () => detail }), isVisible: async () => false };
     const page = {
+      viewportSize: () => ({ width: 390, height: 844 }),
       locator: (selector: string) => (selector.includes('data-review-card') ? card : menu),
       getByRole: (role: string, options: { name: unknown }) =>
         role === 'dialog' ? (options.name === 'Tasks' ? group : detail) : row,
@@ -62,6 +63,7 @@ it('opens Activity when the menu mounts after a slow load', async () => {
     const panel = { waitFor: async () => {} };
     const activity = { click: async () => {} };
     const page = {
+      viewportSize: () => ({ width: 390, height: 844 }),
       locator: () => button,
       getByRole: (role: string, options: { name: string }) =>
         role === 'region' ? panel : options.name === 'Menu' ? button : activity,

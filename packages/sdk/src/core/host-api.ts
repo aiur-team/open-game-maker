@@ -210,7 +210,7 @@ export class SdkHostApi implements HostApi {
     emit: (kind, payload) => {
       this.recordEvent(kind, payload);
       if (this.capabilities.has('events') || this.capabilities.has(kind) || this.capabilities.has(`events.${kind}`)) {
-        this.send('event', { kind, payload });
+        if (this.send('event', { kind, payload }) === false) return false;
       }
       if (kind === 'checkpoint') this.saveHandler?.();
     },
@@ -279,9 +279,13 @@ export class SdkHostApi implements HostApi {
     this.send('host.pause.visible', { visible });
   }
 
-  requestPause(): void {
+  setInPlay(inPlay: boolean): void {
+    this.send('host.inPlay', { inPlay });
+  }
+
+  requestPause(page?: 'more'): void {
     if (this.textEntryActive) return;
-    this.send('host.pause', {});
+    this.send('host.pause', page ? { page } : {});
   }
 
   readonly external: NonNullable<HostApi['external']> = {

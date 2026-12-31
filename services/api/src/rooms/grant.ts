@@ -34,7 +34,7 @@ export async function grantResponse(
 ): Promise<RoomGrantResponse> {
   if (room.endedAt) throw new HttpError(410, 'room_ended');
   requireDevicePaired(deps, principal);
-  const { userId, deviceId, displayName } = principal;
+  const { userId, deviceId, displayName, agent } = principal;
   return {
     roomId: room.id,
     grant: await signGrant(
@@ -45,6 +45,7 @@ export async function grantResponse(
         role,
         name: requireName(displayName),
         ...(deviceId === undefined ? {} : { deviceId, buildId: room.buildId }),
+        ...(agent ? { agentId: agent.id } : {}),
       },
       deps.config.roomGrantSecret,
       nowMs,

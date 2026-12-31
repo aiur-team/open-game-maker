@@ -290,21 +290,22 @@ it.each([false, true])('reconciles %s whole-album selection across navigation an
     </QueryClientProvider>
   );
   const { rerender } = render(browser(musicPath));
-  const album = () => screen.findByRole('button', { name: 'Select all of Chip Album' });
+  fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+  const album = () => screen.findByRole('checkbox', { name: 'Select all of Chip Album' });
   if (wholeAlbum) fireEvent.click(await album());
-  else fireEvent.click(await screen.findByRole('button', { name: 'Select old' }));
+  else fireEvent.click(await screen.findByRole('checkbox', { name: 'Select old' }));
   const pressed = wholeAlbum ? 'true' : 'mixed';
-  await waitFor(async () => expect(await album()).toHaveAttribute('aria-pressed', pressed));
+  await waitFor(async () => expect(await album()).toHaveAttribute('aria-checked', pressed));
   rerender(browser(['audio']));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select all of Chip Album' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select all of Chip Album' })).toBeNull());
   rerender(browser(musicPath));
-  expect(await album()).toHaveAttribute('aria-pressed', pressed);
+  expect(await album()).toHaveAttribute('aria-checked', pressed);
 
   generation = 'second';
   currentTrack = 'new';
   await client.invalidateQueries({ queryKey: ['asset-browser'] });
-  await screen.findByRole('button', { name: 'Select new' });
-  expect(await album()).toHaveAttribute('aria-pressed', 'false');
+  await screen.findByRole('checkbox', { name: 'Select new' });
+  expect(await album()).toHaveAttribute('aria-checked', 'false');
   fireEvent.click(await album());
   await waitFor(() =>
     expect(onSelectionChange).toHaveBeenLastCalledWith([

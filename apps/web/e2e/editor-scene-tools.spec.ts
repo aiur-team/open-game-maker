@@ -33,7 +33,10 @@ async function placed(page: Page, touch: boolean) {
 }
 
 test('Select moves and turns the pieces of a scene, and Undo takes each step back', async ({ page }, { project }) => {
-  const { cell, hand, saved } = await placed(page, project.name === 'phone');
+  const touch = project.name === 'phone';
+  const { cell, hand, saved } = await placed(page, touch);
+  /* A finger moves only what is selected (#4432). */
+  if (touch) await hand.tap(await cell(6, 9));
   await hand.drag(await cell(6, 9), await cell(8, 9));
   expect(await saved()).toEqual([floor, wall(8, 9)]);
   await button(page, 'Undo').click();
@@ -47,14 +50,16 @@ test('Select moves and turns the pieces of a scene, and Undo takes each step bac
   await hand.drag(handle, { x: around.x, y: around.y + handle.x - around.x });
   expect(await saved()).toEqual([floor, wall(8, 9, 270)]);
 
-  /* A box around both, from empty ground, and one drag onto Trash deletes them as one step. */
+  /* The mouse draws a box around both, from empty ground, and one drag onto Trash deletes them as one step. A finger
+     draws no box, and drags the one it selected there. */
   const [left, right] = [await cell(8, 9), await cell(10, 6)];
-  await hand.drag({ x: right.x + 52, y: right.y - 36 }, { x: left.x - 30, y: left.y + 8 });
+  if (touch) await hand.tap(right);
+  else await hand.drag({ x: right.x + 52, y: right.y - 36 }, { x: left.x - 30, y: left.y + 8 });
   await hand.down(right);
   await hand.move(await middle(tool(page, 'Trash')));
   await expect(tool(page, 'Trash')).toHaveAttribute('aria-pressed', 'true');
   await hand.up();
-  expect(await saved()).toEqual([]);
+  expect(await saved()).toEqual(touch ? [wall(8, 9, 270)] : []);
   await button(page, 'Undo').click();
   expect(await saved()).toEqual([floor, wall(8, 9, 270)]);
 });
@@ -82,7 +87,7 @@ test('Trash, Hand and Edit work on a scene, and a piece goes to the chat', async
 
   await tool(page, 'Edit').click();
   await hand.tap(await cell(6, 9));
-  const opened = touch ? page.getByRole('navigation', { name: 'Breadcrumbs' }) : page.locator('.ev .sect');
+  const opened = page.getByRole('button', { name: /^Name: / });
   await expect(opened).toContainText('Wall');
   const facing = page.getByRole('group', { name: 'Facing' });
   await expect(facing.getByRole('button', { name: 'E' })).toHaveAttribute('aria-pressed', 'true');

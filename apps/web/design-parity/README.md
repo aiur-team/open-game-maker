@@ -8,27 +8,44 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
-The New Game entry uses the approved [Genre canvas](../../../docs/design/ux-canvas/project/NgGenre.dc.html) at
-390×844. Its tracked `support.js` renders the artboard with `glass.css`, `catalogue.css` and the local fonts described
-below. The export includes the “Pick up to 3” label and selection circles. [Kevin's Genre approval in #2551](https://github.com/its-everdred/open-game-maker/issues/2551#issuecomment-7647427195)
+Every address of the app is in `screens.json`: as the `route` of a screen, under `waiting` with the boards it still has
+to be tied to (also when another of its boards is tied already), or under `none` with the reason it has no design. A
+test of the web app compares the three with the router, so a new page has to say which one it is. Move an address from
+`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/`, one `parity-app-*.ts` for each part of the
+app) and one part per thing a person would notice. One entry has one board, so a landscape or
+desktop board gets its own entry. A board is compared at the size it was drawn for.
+When a board draws several pages side by side, `page` is the selector of the one to compare. When the source is a
+`design.json` of `prototypes/ui/`, `page` is the name of one of its pages; the check opens it with that page's own steps.
+
+`only` names the part that is compared in place of the whole frame, for a design approved for that part and not for the
+page around it. With `from`, the parts are measured from a box that the app shows at another place on its page.
+The other parts are compared as always. An entry with `only` does not hold what no part names: say so on the PR.
+
+`known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
+difference (black where they are the same). It is the check's own sheet, `parity-<screen>-<size>.png`, saved as WebP.
+Remove it together with the screen's last `known` entry.
+
+The New Game entry uses the five pictures of the Genre step that [Kevin approved on 2026-12-21](https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7919635205),
+in `prototypes/ui/new-game/`. The board `NgGenre` is older.
 
 The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
-artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster
+approved pictures. The fixture removes the initial title-screen poster
 and its preloads from the served app shell because they require host-local title-town assets and disappear before `/new` is visible. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
-missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
-the resource capture.
+missing parts are errors. Inline image data is rejected, except in CSS when the browser can decode it.
+The castle town behind the title is only on the host, so the boards' picture of it stands in.
 
 The `new-game-logo` entry uses the [NgLogo canvas](../../../docs/design/ux-canvas/project/NgLogo.dc.html) at
 390×844 ([Kevin approved the board in #3049](https://github.com/its-everdred/open-game-maker/issues/3049#issuecomment-7806440433)).
 Its fixture visits `/new?step=logo` and reaches the board's sample state: it generates
 from "Chunky storybook letters, warm orange and gold", and answers with
 the two "Cozy Adventure" word marks. The board draws them as live text at each slot's size, so `new-game-logo/` has
-one image per slot (preview, option 1, option 2) for the 390 and 1440 boards, each rendered from the board's
+one image per slot (preview, option 1, option 2) for the 390, 844 and 1440 boards, each rendered from the board's
 `.lgo-t a` / `.lgo-t d` at that slot's content box (whole pixels, 1x, transparent), and the fixture shows each slot its
 own image unscaled. The app path for generated logos is unchanged: one image per option. The opening request stays
-pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header, preview, composer and Skip/Next row; the composer part differs from the board until the
-canvas carries Kevin's 2026-12-20 form (one field with + and mic, Generate, no fonts).
+pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header,
+its Back, title and switch, the preview, the options, the composer and Skip/Next. Sideways the options are not a part of their own:
+the board's AI badges, which the creator had removed, are too large a share of the smaller tiles.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the
@@ -54,9 +71,17 @@ the captured build. Design resources must be committed files. A `pendingDesignUp
 returns 1 for visual differences and tool errors.
 
 Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
-**App design parity (advisory)** job builds the app once and compares each selected screen at its declared viewports.
-Look for warnings in the job and download the JSON reports and available comparison sheets from the `app-design-parity` artifact. Parity
-results and job failures are advisory. Pull requests with an empty selection skip the job.
+**Design check** job builds the app once (about 3 minutes in all), compares each selected screen at its declared
+viewports and decides with `scripts/design/gate.mjs`. It is part of `required`, so a screen that left its design, or
+could not be captured, blocks the merge. A change to a screen's `own` files must also name the design in a `Design:`
+line. `known` lists what main already differs in (`390x844 header`); those parts may stay as they are until the screen
+or its design is brought up to date, every other part must match. Take an entry out when it matches again, and never add
+one to get a change through: a new difference needs Kevin's words in a `Design exception:` line
+([how](../../../skills/gm-core/references/design-port.md)). A new request the app makes on a captured screen needs a mock
+in the fixtures beside `packages/gm-cli/src/look/parity-app-fixtures.ts`. The reports and comparison sheets are in the `app-design-parity`
+artifact. An address under `waiting` or `none` is not looked at; pull requests that touch no
+listed screen and no design skip the job. An entry with `picture` is compared with the pictures Kevin approved instead
+of a board.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.

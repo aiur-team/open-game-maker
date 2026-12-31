@@ -49,12 +49,8 @@ if (mode === '--recover') {
     };
     const choices = { genre: 'platformer', vibe: 'cozy', family: 'chunky-low-poly', world: 'floating islands', players: 'single', pov: 'isometric' };
     const resets = [await check('/api/v1/game-drafts', { choices })];
-    for (const kind of ['new_game', 'feature']) resets.push(await check('/api/v1/jobs', { gameId: session.gameId, branchId: 'main', kind, complexity: 1, start: 'now', plan }));
-    const report = { gameId: session.gameId, buildHash: '0'.repeat(64), text: `qa-energy-probe:${id}`, error: { type: 'QaEnergyProbe', message: 'Energy probe', frames: [{ file: `/g/${session.gameId}/qa/probe-${id}.js`, line: 1, fn: id }] } };
-    const repair = await fetch(base + '/api/v1/reports', { method: 'POST', headers, body: JSON.stringify(report), signal: AbortSignal.timeout(30000) });
-    const result = await repair.json().catch(() => ({}));
-    if (repair.status !== 201 || result.pendingBudget !== true || result.budgetReason !== 'weekly_user' || !result.resetsAt) throw new Error(`report did not return a personal weekly refusal (status ${repair.status})`);
-    console.log(`qa-energy-budget: draft, new game, edit and repair refused; resets ${resets[0]}`);
+    resets.push(await check('/api/v1/jobs', { gameId: session.gameId, branchId: 'main', kind: 'new_game', complexity: 1, start: 'now', plan }));
+    console.log(`qa-energy-budget: draft and new game refused; resets ${resets[0]}`);
   } finally {
     await end(id);
   }

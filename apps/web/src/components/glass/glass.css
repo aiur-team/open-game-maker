@@ -74,8 +74,8 @@
   align-items: center;
   justify-content: center;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss), var(--ogm-component-button-fill);
-  border: 1px solid var(--ogm-component-button-edge);
+  background: var(--ogm-component-button-fill);
+  border: 1px solid transparent;
   border-radius: var(--ogm-radius-pill);
   box-shadow: var(--ogm-component-button-shadow);
 }
@@ -163,18 +163,14 @@
 }
 .ogm-glass-button:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger) {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-action-color);
-  border-color: var(--ogm-component-action-edge);
+  background: var(--ogm-action-color);
 }
 .ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-action-color);
-}
-.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create) {
-  border-color: var(--ogm-component-action-edge);
+  background: var(--ogm-action-color);
 }
 .ogm-glass-orb.ogm-tone-live {
-  background: var(--ogm-glass-gloss), var(--ogm-component-live-fill);
+  background: var(--ogm-component-live-fill);
 }
 .ogm-glass-button.ogm-tone-glassy {
   color: var(--ogm-ink-ink);
@@ -192,13 +188,7 @@
   border-radius: inherit;
   pointer-events: none;
   background: var(--ogm-component-glassy-edge);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-glass-button.ogm-tone-ghost {
   color: var(--ogm-ink-ink-2);
@@ -238,8 +228,7 @@
   width: var(--ogm-orb-md);
   height: var(--ogm-orb-md);
   padding: 0;
-  background: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
-  border-color: var(--ogm-component-orb-edge);
+  background: var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: var(--ogm-component-orb-blur);
   backdrop-filter: var(--ogm-component-orb-blur);
@@ -264,12 +253,12 @@
 }
 .ogm-glass-button.ogm-tone-light {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--access-art-9, var(--ogm-component-white));
+  background: var(--access-art-9, var(--ogm-component-white));
 }
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ground-night);
-  background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+  background: var(--ogm-ink-ink);
 }
 .ogm-glass-badge {
   position: absolute;
@@ -302,17 +291,9 @@
   position: absolute;
   inset: 0;
   content: '';
-  padding: 1px;
   border-radius: inherit;
-  background: var(--ogm-glass-edge);
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
 }
 .ogm-glass-pane.ogm-strong {
   background: var(--ogm-glass-fill-strong);
@@ -373,12 +354,9 @@
   height: 64px;
   padding: 0;
   border-radius: 50%;
-  background-image: var(--ogm-glass-gloss);
 }
 .ogm-status-emblem.ogm-status-done {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--ogm-component-white) 60%, transparent),
-    0 14px 34px -10px var(--ogm-role-go);
+  box-shadow: 0 14px 34px -10px var(--ogm-role-go);
 }
 .ogm-status-emblem .icon {
   display: inline-flex;
@@ -427,7 +405,8 @@
 .ogm-glass-input.ogm-input-flat {
   border: 0;
   box-shadow: none;
-  background: var(--ogm-component-field-flat-fill);
+  /* The one field fill, which each theme sets to suit its ink (issue 3913). */
+  background: var(--ogm-component-field-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -453,16 +432,16 @@ textarea.ogm-glass-input {
   width: 24px;
   height: 24px;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-switch-knob);
+  background: var(--ogm-component-switch-knob);
   box-shadow: var(--ogm-component-switch-shadow);
   content: '';
 }
 .ogm-glass-switch[aria-checked='true'] {
-  background: var(--ogm-glass-gloss), var(--ogm-role-go);
+  background: var(--ogm-role-go);
 }
 .ogm-glass-switch[aria-checked='true']::after {
   left: 23px;
-  background: var(--ogm-glass-gloss), var(--ogm-component-white);
+  background: var(--ogm-component-white);
 }
 .ogm-glass-progress {
   display: block;
@@ -558,11 +537,11 @@ textarea.ogm-glass-input {
   gap: 6px;
   height: 40px;
   padding: 0 12px 0 8px;
-  border: 1px solid var(--ogm-component-resource-edge);
+  position: relative;
+  border: 1px solid transparent;
   border-radius: var(--ogm-component-resource-radius);
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss), var(--ogm-component-resource-fill);
-  box-shadow: var(--ogm-component-resource-shadow);
+  background: var(--ogm-component-resource-fill);
   -webkit-backdrop-filter: var(--ogm-component-resource-blur);
   backdrop-filter: var(--ogm-component-resource-blur);
   font: var(--ogm-component-resource-font);
@@ -575,16 +554,10 @@ textarea.ogm-glass-input {
   height: 22px;
   object-fit: contain;
 }
-.ogm-resource-separator {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--ogm-ink-rule);
-}
-.ogm-glass-resources.ogm-low {
+:is(.ogm-glass-resources, .ev .res).ogm-low {
   border-color: var(--ogm-role-needs-you);
 }
-.ogm-glass-resources.ogm-out {
+:is(.ogm-glass-resources, .ev .res).ogm-out {
   border-color: var(--ogm-role-danger);
 }
 .ogm-glass-banner {
@@ -615,13 +588,7 @@ textarea.ogm-glass-input {
   border-radius: inherit;
   background: var(--ogm-component-banner-edge);
   pointer-events: none;
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-banner-pulse {
   flex: none;
@@ -706,9 +673,7 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone, .ogm-shape-screenshot),
 .ogm-glass-orb {
-  border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
+  border: 1px solid transparent;
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-no-action-glow):is(
     .ogm-tone-go,
@@ -831,7 +796,7 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ground-night);
-  background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+  background: var(--ogm-ink-ink);
 }
 .ogm-glass-segmented > button:disabled {
   opacity: var(--ogm-component-disabled-opacity);
@@ -888,7 +853,7 @@ textarea.ogm-glass-input {
   margin-top: var(--ogm-component-slider-knob-offset);
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-white);
+  background: var(--ogm-component-white);
   box-shadow: var(--ogm-component-slider-shadow);
 }
 .ogm-glass-slider::-moz-range-track {
@@ -901,7 +866,7 @@ textarea.ogm-glass-input {
   height: var(--ogm-component-slider-height);
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-white);
+  background: var(--ogm-component-white);
   box-shadow: var(--ogm-component-slider-shadow);
 }
 .ogm-glass-slider:disabled {
@@ -972,6 +937,9 @@ textarea.ogm-glass-input {
 }
 .ogm-progress-gas > span {
   background: var(--ogm-component-gas-gradient);
+}
+.ogm-progress-combined > span {
+  background: var(--ogm-component-resources-gradient);
 }
 .ogm-glass-meter {
   display: flex;
@@ -1053,18 +1021,9 @@ textarea.ogm-glass-input {
   content: '';
   position: absolute;
   inset: 0;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-glass-edge);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-glass-option[aria-pressed='true'] {
   background: color-mix(
@@ -1074,8 +1033,11 @@ textarea.ogm-glass-input {
   );
   box-shadow: var(--ogm-component-option-shadow);
 }
-.ogm-glass-option[aria-pressed='true']::before {
+.ogm-glass-option:not(.ogm-option-catalogue)[aria-pressed='true']::before {
+  padding: 1px;
   background: var(--ogm-component-option-edge);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-glass-option:disabled,
 .ogm-glass-option[aria-disabled='true'] {
@@ -1094,9 +1056,6 @@ textarea.ogm-glass-input {
   padding: 14px 8px;
   font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
 }
-.ogm-option-device::before {
-  background: var(--ogm-component-rim);
-}
 .ogm-option-device .ogm-option-icon {
   color: inherit;
 }
@@ -1107,16 +1066,13 @@ textarea.ogm-glass-input {
   height: 22px;
 }
 .ogm-option-device:is(:disabled, [aria-disabled='true']) {
-  opacity: 1;
+  opacity: 0.55;
   cursor: default;
 }
-.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) {
-  opacity: 0.55;
-}
-.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
+.ogm-option-device:is(:disabled, [aria-disabled='true']) .ogm-option-icon {
   color: var(--ogm-ink-muted);
 }
-.ogm-option-device:focus {
+:root:not([data-focus-input='pointer']) .ogm-option-device:focus {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
 }
@@ -1132,7 +1088,6 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-option.ogm-option-catalogue::before {
   inset: -1px;
-  background: var(--ogm-component-option-catalogue-edge);
 }
 .ogm-glass-option.ogm-option-catalogue[aria-pressed='true'] {
   color: var(--ogm-component-white);
@@ -1263,24 +1218,19 @@ div.ogm-choice-picture {
   position: absolute;
   inset: 0;
   content: '';
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-glass-edge);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 .ogm-choice-picture[aria-pressed='true'] {
   opacity: 1;
   box-shadow: var(--ogm-component-choice-shadow);
 }
 .ogm-choice-picture[aria-pressed='true']::before {
+  padding: 1px;
   background: var(--ogm-role-needs-you);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-choice-media {
   display: block;
@@ -1357,20 +1307,19 @@ div.ogm-choice-picture {
 }
 
 /*
- * One glass rim for every glass control and panel (core 2422, against Kevin's iOS glass references): a thin ring that
- * is brightest at the top and bottom and shades softly at the sides. It replaces the per-side border colours, which
- * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
+ * One glass edge for every glass control and panel (ticket 5022, the creator's picture of 2026-12-30): light at the top and
+ * bottom that fades round the corners, dark thin sides. The token is a list of inset shadows, so it follows any corner.
+ * A colored edge (needs you, selected, blocked) sets a background with `--ogm-component-edge-ring` as its mask instead.
+ * Change the look in tokens.json (`component.rim`), never per screen; glass-edge.test.ts holds that.
  */
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
-.ogm-glass-orb,
-.ogm-glass-select {
+.ogm-glass-orb {
   border-color: transparent;
 }
-.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
+.ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-tone-glassy, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after,
 .ogm-work-card-illustrated::after,
 .ogm-work-card-activity::after,
 .ogm-work-card-board::after,
@@ -1378,23 +1327,9 @@ div.ogm-choice-picture {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
   content: '';
-  padding: var(--ogm-component-rim-width);
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-component-rim);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
-}
-.ogm-glass-pane::before {
-  background: var(--ogm-component-rim);
-}
-.glass-controls:not([data-theme='light']) {
-  --control-rim: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 
 /* Content is flat, chrome is glass: a message bubble is a solid fill with no gloss, rim or blur. */
@@ -1402,18 +1337,18 @@ div.ogm-choice-picture {
   background: var(--ogm-role-chat);
 }
 
+/* A picker is an input box, and as flat as the others (issue 3913; SettingsModels2158.dc.html `select.input`). */
 .ogm-glass-select {
   position: relative;
   display: inline-flex;
   width: 100%;
-  border: 1px solid transparent;
+  border: 1px solid var(--ogm-ink-rule);
   border-radius: var(--ogm-radius-md);
   background: var(--ogm-component-field-fill);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select > select {
   flex: 1;
-  height: var(--ogm-pill-md);
+  height: calc(var(--ogm-pill-md) - 2px); /* with its edge, as tall as every other field */
   padding: 0 40px 0 16px;
   border: 0;
   border-radius: inherit;
@@ -1448,7 +1383,7 @@ div.ogm-choice-picture {
   pointer-events: none;
   border-radius: 50%;
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-action-color);
+  background: var(--ogm-action-color);
   font: var(--ogm-component-resource-font);
 }
 .ogm-glass-select:has(> select[aria-invalid='true']) {

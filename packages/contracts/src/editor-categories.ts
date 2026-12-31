@@ -4,12 +4,13 @@ import { lockAssetIdSchema } from './assets.js';
 import {
   assetWidgetSchema,
   choiceWidgetSchema,
-  CONTROL_ID_PATTERN,
+  controlIdSchema,
   editorActionSchema,
   sliderWidgetSchema,
   toggleWidgetSchema,
+  valueDeclSchema,
 } from './game-editor.js';
-import { manifestLabelSchema as label } from './game-manifest-fields.js';
+import { manifestLabelSchema as label, scenarioNameSchema } from './game-manifest-fields.js';
 
 /*
  * The editor a game asks for (#3012). The game declares it and the host draws it; no game draws editor chrome.
@@ -85,15 +86,46 @@ export const editorItemSchema = z.looseObject({
 });
 export type EditorItem = z.infer<typeof editorItemSchema>;
 
+/** Values to set together, in one step. */
+const presetSchema = z.looseObject({
+  id,
+  label,
+  /** By control id. */
+  values: z.record(controlIdSchema, z.unknown()),
+  picture: buildPicture.optional(),
+  /** Only on a `look` chip: laid over the scene's HD-2D document. */
+  hd2d: z.unknown().optional(),
+});
+export type EditorPreset = z.infer<typeof presetSchema>;
+
+/** One slider that moves several. It has no value of its own. */
+const dialSchema = z.looseObject({
+  id,
+  label,
+  targets: z
+    .array(z.looseObject({ control: controlIdSchema, from: z.number().finite(), to: z.number().finite() }))
+    .min(2)
+    .max(8),
+});
+export type EditorDial = z.infer<typeof dialSchema>;
+
 const controlSet = {
   /** Ids of the game's declared `controls`, in the order they are drawn. */
-  controls: z.array(z.string().max(64).regex(CONTROL_ID_PATTERN)).max(100).refine(isUnique, 'IDs must be unique'),
+  controls: z.array(controlIdSchema).max(100).refine(isUnique, 'IDs must be unique'),
   /** Buttons the game runs, such as "New run". */
   actions: listOf(editorActionSchema, 100).optional(),
+  presets: listOf(presetSchema, 40).optional(),
+  dials: listOf(dialSchema, 12).optional(),
 };
 
 /** `icon` is for the collapsed panel's strip and for cards without a picture; without one the category's is used. */
 const chip = { id, label, icon: icon.optional() };
+
+/**
+ * What a drop from a chip means in this game: a thing that stays at its spot always, one that starts there once, one
+ * that joins what may appear in such a room, or one for this test only. The game does what it says; no screen shows it.
+ */
+const dropSchema = z.enum(['always', 'once', 'room', 'test']);
 
 /** Cards to put on the category's canvas: the game's own items, then the approved assets the catalogue query finds. */
 const assetsSchema = z
@@ -113,6 +145,12 @@ const assetsSchema = z
       .optional(),
     /** Adds the brush, which paints the picked card. */
     brush: z.boolean().optional(),
+    drop: dropSchema.optional(),
+    /** The smallest and largest factor a thing from here can be sized to. Without it there is no size handle. */
+    size: z
+      .tuple([z.number().positive(), z.number().positive()])
+      .refine(([min, max]) => min < max, 'The smallest size comes first')
+      .optional(),
     /** The properties of a thing placed from here. The host adds its position. */
     fields,
   })
@@ -140,12 +178,16 @@ const testSchema = z.looseObject({
 
 const controlsSchema = z.looseObject({ ...chip, kind: z.literal('controls'), ...controlSet });
 
+/** How the game looks: its light, camera and filters. */
+const lookSchema = z.looseObject({ ...chip, kind: z.literal('look'), ...controlSet });
+
 export const editorSubcategorySchema = z.discriminatedUnion('kind', [
   assetsSchema,
   groupSchema,
   scenesSchema,
   testSchema,
   controlsSchema,
+  lookSchema,
 ]);
 export type EditorSubcategory = z.infer<typeof editorSubcategorySchema>;
 
@@ -181,6 +223,37 @@ export const editorCategoriesSchema = z
   .max(6)
   .refine((categories) => isUnique(categories.map((category) => category.id)), 'IDs must be unique');
 
+/** A switch or number for one test. It never reaches the design document, and nothing is saved while it is on. */
+const testValueSchema = valueDeclSchema.extend({
+  /** Starts with `test.`. `test.safe`, `test.still` and `test.unseen` are toggles that start off. */
+  id: controlIdSchema,
+  applies: z.enum(['live', 'restart']).optional(),
+});
+export type TestValue = z.infer<typeof testValueSchema>;
+
+/** What the editor needs to know of the whole game. New manifest data for the editor goes here. */
+export const editorDeclSchema = z.looseObject({
+  /** The game's word for when a value with `applies: 'next'` shows, such as "Next floor". */
+  next: label.optional(),
+  /** Global live controls, test values and actions kept at hand while playing. */
+  play: z.array(controlIdSchema).max(7).refine(isUnique, 'IDs must be unique').optional(),
+  /** Tags the game acts on. `items` limits one to these kinds of things. */
+  tags: listOf(
+    z.looseObject({ id, label, items: z.array(z.string().min(1).max(200)).min(1).max(100).optional() }),
+    24,
+  ).optional(),
+  test: listOf(testValueSchema, 12).optional(),
+  /** The arena plays `ArenaPlacement.wave`. */
+  waves: z.literal(true).optional(),
+  /** The scenarios worth showing to people, by name. */
+  moments: z
+    .array(z.looseObject({ scenario: scenarioNameSchema, label }))
+    .min(1)
+    .max(24)
+    .optional(),
+});
+export type EditorDecl = z.infer<typeof editorDeclSchema>;
+
 type Subcategories = { subcategories: readonly EditorSubcategory[] };
 
 /** A category's subcategories with the grouped ones opened out. */
@@ -197,6 +270,6 @@ export function editorItems(category: Subcategories): EditorItem[] {
 
 /** Every list of controls and actions in a category, its settings last. */
 export function editorControlSets(category: EditorCategory) {
-  const sets = editorSubcategories(category).filter((entry) => entry.kind === 'controls');
+  const sets = editorSubcategories(category).filter((entry) => entry.kind === 'controls' || entry.kind === 'look');
   return category.settings ? [...sets, category.settings] : sets;
 }

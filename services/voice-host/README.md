@@ -38,6 +38,8 @@ Set `OGM_API_INTERNAL_URL` to the loopback API base URL and `OGM_VOICE_WS_URL` t
 To run the voice button on OpenAI instead, after accepting its charges, set `OGM_VOICE_PROVIDER=openai_realtime`, `OPENAI_API_KEY`, `OGM_VOICE_LLM` (a realtime model such as `gpt-realtime-2.1`) and `OGM_VOICE_CLEANUP_ROOT`. Dictation then uses `gpt-live-transcribe` and live talk uses `OGM_VOICE_LLM`, both on that one key; no ElevenLabs key is needed. OpenAI [retains realtime content for up to 30 days](https://developers.openai.com/api/docs/guides/your-data) for abuse monitoring by default, and the host cannot delete it.
 
 The host never falls back to the other provider: a spent OpenAI account reports `provider_quota` for dictation, as a spent ElevenLabs one does.
+Admin > Resources reads no OpenAI spend, so set a spend limit on the OpenAI project. Its "ElevenLabs voice" stop refuses
+new voice sessions for either provider.
 
 With ElevenLabs, one-way dictation consumes transcription credits while its press-to-talk session is active. Two-way voice consumes conversational-AI credits until the call ends. Batch narration consumes text-to-speech credits only when separately enabled below. The host requests `record_voice: false`, keeps no audio or provider transcript, and stores only bounded final text through the API's normal chat history. The cleanup root holds provider-conversation cleanup work, not transcript text, so it must survive service restarts.
 

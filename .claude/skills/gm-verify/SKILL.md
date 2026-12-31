@@ -1,6 +1,6 @@
 ---
 name: gm-verify
-description: Verify visual game changes against their references and shipping gates.
+description: Use before showing a creator any visual game change. Run deterministic gates, look at the evidence, and report the binary checklist.
 ---
 
 # Verify a game

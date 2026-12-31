@@ -19,6 +19,7 @@ export async function mockGamesRoutes(page: Page): Promise<void> {
     route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' }),
   );
   await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: gamesForPage(page) } }));
+  await page.route('**/api/v1/forkable-games', (route) => route.fulfill({ json: { games: [] } }));
   await page.route('**/api/v1/jobs?state=active', (route) => route.fulfill({ json: { jobs: fixture.jobs } }));
   // The game spotlight's Commands inbox (M3) polls this route; an empty inbox keeps the prototype comparison stable.
   await page.route('**/api/v1/games/*/commands', (route) => route.fulfill({ json: { commands: [] } }));

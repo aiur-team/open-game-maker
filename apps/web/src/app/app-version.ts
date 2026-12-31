@@ -79,3 +79,18 @@ export function watchForNewDeploy({
     if (waiting !== undefined) clearInterval(waiting);
   };
 }
+
+/**
+ * A script that no longer loads belongs to an older release when the site now serves another one: open the address
+ * again in the new one, once per release. False when that is not the reason, such as a dropped connection.
+ */
+export async function reloadForMissingScript(
+  reload = () => window.location.reload(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const deployed = await deployedBuild(fetchImpl).catch(() => undefined);
+  if (!deployed || deployed === currentBuild() || readReloaded() === deployed) return false;
+  markReloaded(deployed);
+  reload();
+  return true;
+}

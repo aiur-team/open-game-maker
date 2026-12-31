@@ -13,8 +13,8 @@
   padding-inline: 6px;
   letter-spacing: 0;
 }
-/* Access.dc.html's `.sg`: the words on a dark pill without a border, the chosen one blue. The board's 54px minimum is
-   left out, so the name keeps room inside the game's card. */
+/* Access.dc.html's `.sg`: the words on a dark pill without a border, the chosen one blue. In a
+   menu's narrow panel the board's 54px minimum is left out, so the name keeps room. */
 .mf-seg {
   flex: none;
 }
@@ -30,4 +30,108 @@
 }
 .mf-seg .ogm-glass-segmented > button:disabled {
   opacity: 0.3;
+}
+
+/* The page (Access.dc.html:41-52, AccessLandscape.dc.html:41-58): one column, or two beside each other sideways. */
+.mf-access-top {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  height: calc(76px + var(--safe-t));
+  padding: calc(14px + var(--safe-t)) max(14px, var(--safe-r)) 0 max(16px, var(--safe-l));
+}
+.mf-access-top .h1 {
+  flex: 1;
+  font-size: calc(26px * var(--ogm-text-scale, 1));
+  line-height: 40px;
+}
+.mf-access-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: calc(76px + var(--safe-t)) max(14px, var(--safe-r)) max(24px, var(--safe-b)) max(14px, var(--safe-l));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.mf-access-body > * {
+  flex: none;
+}
+.mf-access-page .mf-access-section {
+  gap: 8px;
+  padding-inline: 6px;
+  color: var(--muted);
+}
+.mf-access-page .mf-access-section > .ogm-glass-tag {
+  justify-content: center;
+  min-width: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--access-art-38);
+  color: var(--ink);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.mf-access-page .ogm-glass-pane.ogm-user-list-canvas {
+  background: var(--card-fill);
+}
+.mf-access-page .mf-seg .ogm-glass-segmented > button {
+  min-width: 54px;
+}
+.mf-access-page .mf-seg .ogm-glass-segmented > button:not([aria-pressed='true']) {
+  color: var(--muted);
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .mf-access-top {
+    height: calc(64px + var(--safe-t));
+    padding-top: calc(12px + var(--safe-t));
+  }
+  .mf-access-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+    padding-top: calc(64px + var(--safe-t));
+  }
+  .mf-access-body > div {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+/* No board: the width and the place of the other computer pages (Users). */
+@media (width >= 900px) and (height > 600px) {
+  .mf-access-top {
+    padding: calc(38px + var(--safe-t)) 40px 0;
+  }
+  .mf-access-body {
+    align-items: center;
+    padding-top: calc(106px + var(--safe-t));
+  }
+  .mf-access-body > * {
+    width: min(100%, 640px);
+  }
+}
+
+/* A small question in the middle of the screen, in the shape of the Versions dialogs. */
+.ogm-glass-scrim.access-invite-scrim {
+  display: grid;
+  place-items: center;
+  padding: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
+}
+
+.ogm-glass-scrim.access-invite-scrim > .ogm-dialog {
+  position: relative;
+  inset: auto;
+  width: min(540px, 100%);
+  max-height: 100%;
+}
+
+.access-invite {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
 }

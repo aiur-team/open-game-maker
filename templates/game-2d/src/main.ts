@@ -3,6 +3,7 @@ import { createAssetLoader, pickTier } from '@gm/sdk/assets';
 import { defaultInputMapping } from '@gm/sdk/camera';
 
 import { connectPhaserLifecycle, game, getGameContext } from './game.js';
+import { startMusic } from './music.js';
 import { installStandaloneHost } from './standalone.js';
 
 /* The games host's offline cache worker. It registers from the bundle: the host's CSP refuses inline scripts. */
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
   });
   await loader.prepare();
   getGameContext().sceneryAssets = loader;
+  getGameContext().updateMusic = startMusic(runtime.host, loader, () => getGameContext().design.globals['sound.music']);
   runtime.onStep((dt, frames) => getGameContext().advance(dt, frames));
   getGameContext().editing = () => runtime.mode === 'edit';
 

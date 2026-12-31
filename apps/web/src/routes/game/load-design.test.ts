@@ -40,3 +40,9 @@ it('opens the draft for its maker where drafts are kept', async () => {
   vi.mocked(getDesignSnapshot).mockResolvedValue(snapshot);
   expect(await loadGameDesign({ ...maker, wantsEdit: false })).toEqual({ snapshot, release: undefined });
 });
+
+it('opens the live version from a link without a mode while the studio does not answer', async () => {
+  vi.mocked(getDesignSnapshot).mockRejectedValue(new ApiError(503, { error: 'studio_unavailable' }));
+  expect(await loadGameDesign({ ...maker, wantsEdit: false })).toEqual({ snapshot, release });
+  await expect(loadGameDesign({ ...maker, wantsEdit: true })).rejects.toThrow(ApiError);
+});

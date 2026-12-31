@@ -1,13 +1,13 @@
-import { JobPlan, type BuildChatMessage, type JobState } from '@ogm/contracts';
+import { JobPlan, MAX_STUDIO_STEPS, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
 
-import type { EditorView } from './creator-edit.js';
+import type { ChatSetting } from './settings-list.js';
 
 export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
     complexity: z.number().int().min(1).max(5),
-    plan: JobPlan,
+    plan: JobPlan.omit({ context: true }).extend({ tickets: JobPlan.shape.tickets.max(MAX_STUDIO_STEPS) }),
   })
   .strict();
 
@@ -17,6 +17,10 @@ export const ConversationAnswer = z
     proposal: WorkProposal.optional(),
     /** The person asked to stop the work this chat started ("stop", "never mind"). */
     stop: z.boolean().optional(),
+    /** Short (~6-word) summary title for a newly filed bug report. */
+    title: z.string().trim().min(1).max(120).optional(),
+    /** What the settings on the list should become. `fitChange` reads it: a wrong one must not cost a second call. */
+    change: z.unknown().optional(),
   })
   .strict();
 
@@ -40,6 +44,8 @@ export type TaskFacts = {
 // Implementations must use a ticketless, budget-fenced transport. Use turnId as the idempotency key and order turns
 // per threadKey. Don't use Aiur's current plain or private-held starts: both file a backing issue.
 export interface GameConversationAdapter {
+  /** This person has the editor's chat open, and may write soon. It is said again while that is so. */
+  expect?(userId: string): void;
   answer(input: {
     threadKey: string;
     turnId: string;
@@ -50,12 +56,16 @@ export interface GameConversationAdapter {
     /** The thread's last answered turns before this one, oldest first. */
     recent: { message: string; reply: string }[];
     task?: TaskFacts;
-    view?: EditorView;
+    context?: EditorContext;
+    /** The settings the answer may change. Without them every change request is work. */
+    settings?: ChatSetting[];
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;
     /** The answer cannot start work: in a task's own chat, a change request is for that task's worker. */
     replyOnly?: boolean;
+    /** Opening turn of a bug report: summarize the title (~6 words) and state what is checked first. */
+    bugReport?: boolean;
     signal: AbortSignal;
   }): Promise<z.output<typeof ConversationAnswer>>;
 }

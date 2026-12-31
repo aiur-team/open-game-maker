@@ -16,6 +16,7 @@
     "pretest": "tsc -b && pnpm run build:starters",
     "build:starters": "pnpm --filter @gm/sdk build && pnpm --filter '@gm/template-game-*' exec vite build --mode draft --base ./ --outDir starter/dist",
     "test": "vitest run",
+    "chat-wishes": "node evals/chat-wishes.mjs",
     "lint": "eslint src test vitest.config.ts",
     "rollup": "node dist/creator-analytics/rollup.js",
     "start": "node dist/main.js",

@@ -28,6 +28,18 @@ export function saveAccountHeaders(expectedUserId: string | undefined): Record<s
   return expectedUserId === undefined ? {} : { 'x-ogm-expected-user-id': expectedUserId };
 }
 
+/** The save arrived but cannot be used: its bytes do not decode, or the game's restore threw on them. */
+export class UnreadableSave extends Error {
+  constructor(
+    readonly reason: 'decode-failed' | 'restore-threw',
+    /** The cloud revision that would not decode, when known. */
+    readonly revision?: number,
+  ) {
+    super(`unreadable save: ${reason}`);
+    this.name = 'UnreadableSave';
+  }
+}
+
 function saveRequest<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return withDeadline(new AbortController().signal, request);
 }
@@ -73,14 +85,25 @@ export async function getSaveWithRevision(
       const revision = revisionHeader === null ? undefined : Number(revisionHeader);
       if (revision !== undefined && (!Number.isSafeInteger(revision) || revision <= 0))
         throw new Error('invalid save revision');
+      // A body that does not arrive is a network fault; one that arrives and does not decode is unreadable.
       if (response.headers.get('x-save-format') === 'ogm-imported-v1') {
         const data = new Uint8Array(await response.arrayBuffer());
-        const bundle = await unpackImportedSave(data);
+        const bundle = await unpackImportedSave(data).catch(() => {
+          throw new UnreadableSave('decode-failed', revision);
+        });
         if (String(bundle.saveSchemaVersion) !== response.headers.get('x-save-schema'))
           throw new Error('save schema mismatch');
         return { save: { saveSchemaVersion: bundle.saveSchemaVersion, data }, revision };
       }
-      return { save: JSON.parse(await response.text()) as SaveData<unknown>, revision };
+      const text = await response.text();
+      let save: SaveData<unknown> | null;
+      try {
+        save = JSON.parse(text) as SaveData<unknown> | null;
+      } catch {
+        throw new UnreadableSave('decode-failed', revision);
+      }
+      if (typeof save !== 'object' || save === null) throw new UnreadableSave('decode-failed', revision);
+      return { save, revision };
     },
     timeoutMs,
   );

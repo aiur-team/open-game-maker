@@ -6,8 +6,10 @@ import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { OrthographicCamera, type Camera } from 'three';
 
 import { createGame, type GameSave, type LevelDesign } from './game.js';
+import { carriedBy, startMusic } from './music.js';
 import { createScene, type SceneHandle } from './scene.js';
 import { attachScenery } from './scenery.js';
+import { drawWalkers } from './walkers.js';
 
 /* The games host's offline cache worker. It registers from the bundle: the host's CSP refuses inline scripts. */
 try {
@@ -97,14 +99,8 @@ async function start() {
       channel: runtime.build,
     });
     await loader.prepare();
-    controller.setSceneryAssetValidator((id) => {
-      try {
-        loader.resolve(id);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    controller.setSceneryAssetValidator(carriedBy(loader));
+    const updateMusic = startMusic(runtime.host, loader, () => controller.design().globals['sound.music']);
     const isSceneryImage = (id: string) => {
       try {
         return /\.(?:png|jpe?g|webp)(?:\?|$)/i.test(loader.resolve(id).url);
@@ -127,8 +123,10 @@ async function start() {
     });
     sceneHandle = createScene(controller.design());
     loader.attachRenderer(rendererHandle.renderer);
+    const syncWalkers = drawWalkers(sceneHandle.scene);
     const scenery = attachScenery(sceneHandle.scene, loader, controller.design().globals['level.size']);
     const offDesign = controller.onDesignChange((design) => {
+      updateMusic();
       void scenery.update(design).catch((error: unknown) => console.error('scenery update failed', error));
     });
     stopScenery = () => {
@@ -245,6 +243,7 @@ async function start() {
     runtime.onFrame(() => {
       sceneHandle?.setCamera(viewCamera());
       sceneHandle?.sync(controller.state());
+      syncWalkers(controller.walkers());
       if (sceneHandle) scenery.draw(sceneHandle.camera.position.x, sceneHandle.camera.position.z);
       if (rendererHandle && sceneHandle) rendererHandle.renderer.render(sceneHandle.scene, sceneHandle.camera);
     });

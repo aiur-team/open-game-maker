@@ -13,6 +13,8 @@ export type CorePinBuild = {
   /** The commit and core packages a game pins. Both only select what to build. */
   sha: string;
   packages: readonly string[];
+  /** Core's own new-game template, pinned in the same build: its manifest and lock are left in `<scratch>/game`. */
+  template?: { manifest: string; lock: string } | undefined;
   /** An empty private directory. The build runs in its own clone here, never in the host's core checkout. */
   scratch: string;
   coreRoot?: string;
@@ -27,6 +29,7 @@ export type CorePinBuild = {
 export async function buildCorePinRecord({
   sha,
   packages,
+  template,
   scratch,
   coreRoot = WORKSPACE_ROOT,
   repository = CORE_REPOSITORY,
@@ -56,8 +59,9 @@ export async function buildCorePinRecord({
 
   await mkdir(game);
   const dependencies = Object.fromEntries([...packages].sort().map((name) => [name, '*']));
-  await writeFile(join(game, 'package.json'), JSON.stringify({ name: 'core-pin', private: true, dependencies }));
-  await writeFile(join(game, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+  const manifest = template?.manifest ?? JSON.stringify({ name: 'core-pin', private: true, dependencies });
+  await writeFile(join(game, 'package.json'), manifest);
+  await writeFile(join(game, 'pnpm-lock.yaml'), template?.lock ?? "lockfileVersion: '9.0'\n");
   await must('node', [join(core, 'packages/game-repo-template/dist/bump-standalone.js'), sha, game], core);
   const vendored = await readdir(join(game, 'vendor'), { recursive: true, withFileTypes: true });
   return corePinRecord(

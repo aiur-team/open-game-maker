@@ -2,6 +2,7 @@ import type { GamepadSystemInput } from '@gm/host';
 
 import { isTyping, openModals } from '../../lib/input/focus-dom';
 import { dispatchGamepadEscape, menuHandledStart, registerGamepadStartOwner } from '../../lib/input/gamepad';
+import { sayAgain } from './say-again';
 
 /** A held key repeats sooner than this, so a later keydown is a new press even if the keyup in between got lost. */
 const REPEATS_WITHIN_MS = 1_000;
@@ -42,5 +43,42 @@ export function ownPauseKeys(plays: () => boolean, ready: () => boolean, openMen
       window.removeEventListener('keyup', onKey);
       stopStart();
     },
+  };
+}
+
+type Lifecycle = 'lifecycle.pause' | 'lifecycle.resume';
+
+/**
+ * Sends the game its pauses and resumes, and tells whoever listens (the frame timer stops while paused). A new
+ * listener hears the current state at once.
+ */
+export function pauseSignal(send: (type: Lifecycle) => void) {
+  const listeners = new Set<(paused: boolean) => void>();
+  const again = sayAgain();
+  let paused = false;
+  const heard = (type: string) => {
+    if (type !== 'lifecycle.pause' && type !== 'lifecycle.resume') return;
+    paused = type === 'lifecycle.pause';
+    for (const listener of listeners) listener(paused);
+  };
+  return {
+    send(type: Lifecycle) {
+      send(type);
+      again.said(type, {}, () => send(type));
+      heard(type);
+    },
+    /** A room's own messages to the game, which pause it for a host or at the end too. */
+    relay<T extends string>(sendRoom: (type: T, payload: unknown) => void, type: T, payload: unknown) {
+      sendRoom(type, payload);
+      again.said(type, payload, sendRoom as (type: string, payload: unknown) => void);
+      heard(type);
+    },
+    on(listener: (paused: boolean) => void) {
+      listeners.add(listener);
+      listener(paused);
+      return () => void listeners.delete(listener);
+    },
+    /** The game's faults: after it lost messages it hears the current state again. */
+    faultsTo: again.faultsTo,
   };
 }

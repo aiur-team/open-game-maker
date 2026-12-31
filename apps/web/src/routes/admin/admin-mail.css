@@ -2,6 +2,13 @@
   min-height: 68px;
   padding-inline-end: 10px;
 }
+/* The board's rows are 68 px each with the hairline over them, not in their height. */
+.ogm-menu-list > .admin-mail-row + .admin-mail-row {
+  padding-block-end: 11px;
+}
+.admin-mail-count {
+  margin-inline-start: 4px;
+}
 .admin-mail-envelope {
   display: grid;
   flex: none;
@@ -45,12 +52,6 @@
   font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
 }
-.admin-mail-unopened {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-role-working);
-}
 .admin-mail-message {
   display: flex;
   flex-direction: column;
@@ -59,13 +60,13 @@
   overflow-wrap: anywhere;
 }
 .admin-mail-message h2 {
-  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
 }
 .admin-mail-details {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px 16px;
-  margin: 15px 0 14px;
+  margin: 14px 0;
   font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
 }
 .admin-mail-details dt {

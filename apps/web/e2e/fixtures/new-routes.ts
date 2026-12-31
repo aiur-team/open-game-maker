@@ -6,7 +6,7 @@ const catalog = JSON.parse(readFileSync(new URL('./style-families.json', import.
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const sessionId = 's_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const scopeJobId = `draft:${sessionId}`;
-const knight = {
+const sprite = {
   id: 'e2e:smallscaleint-knight',
   title: 'Knight',
   kind: 'sprite',
@@ -30,7 +30,8 @@ export type NewRouteState = {
   allowlistChanges: Array<{ method: string; ids: string[] }>;
 };
 
-export async function installNewRoutes(page: Page): Promise<NewRouteState> {
+export async function installNewRoutes(page: Page, knightKind = 'sprite'): Promise<NewRouteState> {
+  const knight = { ...sprite, kind: knightKind };
   const state: NewRouteState = {
     admissions: [],
     gameCreations: 0,

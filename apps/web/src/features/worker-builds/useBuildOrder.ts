@@ -1,20 +1,22 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api/client';
-import { useCheckStands } from '../../routes/admin/last-answer';
+import { readList } from '../../lib/api/read-list';
+import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
+    readList<{ features: string[]; plan?: string; source?: 'off'; access_generation?: string }>(orderPath(gameId), {
+      signal,
+    }),
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
 const documentQuery = (gameId: string | undefined, creatorId: string | undefined, feature: string | undefined) => ({
   queryKey: ['build-order', creatorId, gameId, feature],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    api<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
+    readList<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
   enabled: Boolean(creatorId && gameId && feature),
   staleTime: 15_000,
 });
@@ -22,17 +24,20 @@ const documentQuery = (gameId: string | undefined, creatorId: string | undefined
 /**
  * A game's published build orders and the selected one. While aiur is off none are published, and `plan` reads the steps
  * the game's planner filed instead (#3661). Only Build order asks for them: the other views count every task of a game.
- * `live` keeps that plan current while the view stays open, as the other Activity views are.
+ * `live` keeps that plan current while the view stays open, as the other Activity views are. `held` reads nothing and
+ * gives what another view has read.
  */
 export function useBuildOrder(
   gameId: string | undefined,
   creatorId: string | undefined,
   selected: string | undefined,
-  { plan = false, live = false }: { plan?: boolean; live?: boolean } = {},
+  { plan = false, live = false, held = false }: { plan?: boolean; live?: boolean; held?: boolean } = {},
 ) {
   const features = useQuery({
     ...featuresQuery(gameId, creatorId),
-    refetchInterval: ({ state }) => (live && state.data?.source === 'off' ? 30_000 : false),
+    ...(held && { enabled: false }),
+    /* A read without an answer is asked again, or Activity would speak of the gap for good (#3890). */
+    refetchInterval: (query) => untilAnswered(query) || (live && query.state.data?.source === 'off' ? 30_000 : false),
   });
   const off = features.data?.source === 'off';
   const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
@@ -42,7 +47,8 @@ export function useBuildOrder(
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
     ...documentQuery(gameId, creatorId, feature),
-    refetchInterval: live && off ? 30_000 : false,
+    ...(held && { enabled: false }),
+    refetchInterval: (query) => untilAnswered(query) || (live && off ? 30_000 : false),
   });
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
   const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
@@ -52,6 +58,11 @@ export function useBuildOrder(
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
+    /* What the server said, for the comparison that also takes an answer this reader refuses (#4797). */
+    answer: known ? order.data : undefined,
+    /* Which stretch of access the reader has now; the plan names the one it was read under (#4799). */
+    grant: listKnown ? features.data?.access_generation : undefined,
+    unreadable: parsed?.ok === false && !features.isError && !order.isError,
     /* With no game picked the reads are switched off, which counts as pending too. */
     loading: plan ? waiting : Boolean(gameId) && waiting,
     error: features.isError || order.isError || parsed?.ok === false,

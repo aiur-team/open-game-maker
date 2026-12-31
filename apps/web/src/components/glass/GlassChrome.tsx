@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
+import { combinedPercent } from './combined-percent';
 import { Icon } from '../Icon';
 import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
@@ -50,12 +51,19 @@ export function GlassMenuItem({
 }
 
 type ResourceChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
-  /** Percent remaining; null when the reading is unknown (shown as a dash, never as zero). */
+  /** Percent remaining; null when the reading is unknown (left out of the figure, never counted as zero). */
   minerals: number | null;
   gas: number | null;
   mineralIcon: ReactNode;
   gasIcon: ReactNode;
 };
+/** The meter's warning border, once Minerals or Gas has 10% or nothing left. */
+export function resourceWarning(minerals: number | null, gas: number | null) {
+  const low = Math.min(minerals ?? 100, gas ?? 100);
+  return low <= 0 ? 'ogm-out' : low <= 10 ? 'ogm-low' : undefined;
+}
+
+/** Minerals and Gas as one combined figure (#4035); the border warns as soon as either of them runs low. */
 export function GlassResourceChip({
   minerals,
   gas,
@@ -70,8 +78,6 @@ export function GlassResourceChip({
     value === null ? null : Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   const min = percent(minerals);
   const remainingGas = percent(gas);
-  const known = [min, remainingGas].filter((value) => value !== null);
-  const low = known.length ? Math.min(...known) : null;
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value}%`);
   return (
     <button
@@ -79,17 +85,12 @@ export function GlassResourceChip({
       type={type}
       onClick={glassActivation(props['aria-disabled'], onClick)}
       aria-label={props['aria-label'] ?? `Minerals ${spoken(min)}, Gas ${spoken(remainingGas)}`}
-      className={classes(
-        'ogm-glass-resources',
-        low === null ? undefined : low === 0 ? 'ogm-out' : low <= 10 ? 'ogm-low' : undefined,
-        className,
-      )}
+      className={classes('ogm-glass-resources', resourceWarning(min, remainingGas), className)}
     >
-      <span aria-hidden="true">{mineralIcon}</span>
-      <span>{min ?? '–'}</span>
-      <span className="ogm-resource-separator" aria-hidden="true" />
-      <span aria-hidden="true">{gasIcon}</span>
-      <span>{remainingGas ?? '–'}</span>
+      {/* A lone reading shows its own icon only, so it is not taken for both. */}
+      {(min !== null || remainingGas === null) && <span aria-hidden="true">{mineralIcon}</span>}
+      {(remainingGas !== null || min === null) && <span aria-hidden="true">{gasIcon}</span>}
+      <span>{combinedPercent(min, remainingGas) ?? '–'}</span>
     </button>
   );
 }
@@ -149,13 +150,16 @@ export function GlassActivityRow({ title, detail, progress, state, status, child
 /**
  * `failed`: a message that did not send keeps its text, outlined in danger instead of filled.
  * `text`: words someone wrote, shown with their Markdown formatted above any `children` (#3518).
+ * `spoken`: the words were dictated, so NewGameChat.dc.html's voice mark stands above them.
  */
 type MessageProps = HTMLAttributes<HTMLDivElement> & {
   tone: 'agent' | 'self' | 'system';
   failed?: boolean;
   text?: string;
+  spoken?: boolean;
 };
-export function GlassChatMessage({ tone, failed, text, className, children, ...props }: MessageProps) {
+const SPOKEN_BARS = [6, 14, 10, 16, 8, 12];
+export function GlassChatMessage({ tone, failed, text, spoken, className, children, ...props }: MessageProps) {
   return (
     <div
       {...props}
@@ -166,6 +170,13 @@ export function GlassChatMessage({ tone, failed, text, className, children, ...p
         className,
       )}
     >
+      {spoken && (
+        <span className="ogm-message-wave" aria-hidden="true">
+          {SPOKEN_BARS.map((height) => (
+            <i key={height} style={{ height }} />
+          ))}
+        </span>
+      )}
       {text?.trim() ? <GlassMessageText text={text} /> : null}
       {children}
     </div>

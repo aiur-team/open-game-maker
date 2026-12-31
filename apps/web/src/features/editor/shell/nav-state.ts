@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { EditorSize } from './size';
 
-export type EditorNav = 'categories' | 'tools' | 'panel';
+export type EditorNav = 'categories' | 'tools' | 'panel' | 'play';
 
 /** What the creator folded away, per screen size. A nav they never touched is missing, and follows the board. */
 type NavState = Record<EditorSize, Partial<Record<EditorNav, boolean>>>;
@@ -18,7 +18,7 @@ function loadNavState(gameId: string): NavState {
     for (const size of ['portrait', 'landscape', 'desktop'] as const) {
       const navs = saved[size];
       if (!isRecord(navs)) continue;
-      for (const nav of ['categories', 'tools', 'panel'] as const) {
+      for (const nav of ['categories', 'tools', 'panel', 'play'] as const) {
         const collapsed = navs[nav];
         if (typeof collapsed === 'boolean') state[size][nav] = collapsed;
       }

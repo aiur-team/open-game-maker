@@ -19,6 +19,7 @@ import {
 } from '@ogm/core-release';
 
 import { cleanBuild } from './clean-build.js';
+import { INSTANCE_PIN } from './instance-pin-record.js';
 
 const ROOTS = ['@gm/sdk', '@ogm/contracts'];
 const KIT = 'packages/gm-verify/src/shims/conformance.ts';
@@ -74,12 +75,18 @@ export async function assembleCorePin(input: {
   coreRoot: string;
   manifest: PinnedManifest;
   lock?: string;
+  /** The game's vendored instance packages. They stay as they are; the lockfile needs their bytes. */
+  instance?: readonly { path: string; content: Uint8Array }[];
   run?: RunCommand;
 }): Promise<CorePinBundle> {
   const { coreRoot, run = runCommand } = input;
   const sha = (await must(run, 'git', ['rev-parse', 'HEAD'], coreRoot)).trim();
   const folder = `vendor/core/${shortCoreSha(sha)}`;
-  const declared = SECTIONS.flatMap((section) => Object.keys(input.manifest[section] ?? {}));
+  const declared = SECTIONS.flatMap((section) =>
+    Object.entries(input.manifest[section] ?? {}).flatMap(([name, value]) =>
+      value.startsWith(`file:${INSTANCE_PIN.folder}/`) ? [] : [name],
+    ),
+  );
   const workspace = await loadWorkspace(coreRoot, run);
   const order = releaseOrder(workspace, [...ROOTS, ...declared.filter(isCorePackageName)]);
   // These paths are vendored under `sha`'s name, so none of them may differ from the commit.
@@ -131,7 +138,7 @@ export async function assembleCorePin(input: {
 
     const manifest = pinManifest(input.manifest, specifiers, `file:${kitFile}`);
     const project = join(work, 'project');
-    for (const file of files) {
+    for (const file of [...files, ...(input.instance ?? [])]) {
       await mkdir(dirname(join(project, file.path)), { recursive: true });
       await writeFile(join(project, file.path), file.content);
     }

@@ -205,7 +205,28 @@ async function frameList(buildRoot: string, build: FrameBuild) {
     files[path] = { key, bytes: bytes.length, ...(integrity ? { integrity } : {}) };
     objects.push({ key, bytes });
   }
-  return { files, objects, entry, entries };
+  return { files, objects, entry, entries, stored };
+}
+
+/** A file list's exact bytes: its hash is its name. */
+const listBytes = (files: FrameList['files']) =>
+  Buffer.from(`${JSON.stringify({ version: 1, files } satisfies FrameList)}\n`);
+
+/**
+ * What the games Worker answers for a build, straight from the build's folder, for one that was never uploaded (#4795).
+ * `read` gives only what the build's own list names.
+ */
+export async function localFrame(buildRoot: string, build: FrameBuild) {
+  const { files, objects, entry, stored } = await frameList(buildRoot, build);
+  const list = listBytes(files);
+  const made = new Map(objects.filter((object) => object !== entry).map(({ key, bytes }) => [key, bytes]));
+  return {
+    entry: entry.bytes,
+    list,
+    listHash: sha256(list).toString('hex'),
+    read: async (key: string): Promise<Buffer | null> =>
+      made.get(key) ?? (stored.has(key) ? firstReadable(stored.get(key)!.files) : null),
+  };
 }
 
 /** What a device that holds one version of a game downloads for the next one. */
@@ -254,8 +275,8 @@ export async function publishFrameObjects(
   build: FrameBuild & { manifest: string },
 ): Promise<BuildRef & { key: string }> {
   const { files, objects, entry } = await frameList(buildRoot, build);
-  const listBytes = Buffer.from(`${JSON.stringify({ version: 1, files } satisfies FrameList)}\n`);
-  const list = { key: `${sha256(listBytes).toString('hex')}.json`, bytes: listBytes };
+  const bytes = listBytes(files);
+  const list = { key: `${sha256(bytes).toString('hex')}.json`, bytes };
   objects.push(list);
   await Promise.all(objects.map((object) => putVerified(target, object)));
   const ref: BuildRef = {

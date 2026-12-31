@@ -114,6 +114,30 @@ pinned version, which refuses granted files if it is older than this feature. Pr
 grants: they still refuse a library copy, and `gm build assets` in them refuses files that forbid redistribution.
 Changes to the asset lock made in the app read none either, so they stay refused while the lock lists such files.
 
+### Old files that may go along with a copy
+
+A copy of a game with its own repository gets the original's history if the check of that history finds nothing. Whoever
+runs the host can list old files they have looked at, such as a library with its authors' addresses, in
+`~/.config/ogm/reviewed-history/<game-id>.json`, with the same owner and modes as a grant file:
+
+```json
+{
+  "version": 1,
+  "gameId": "g_fixture",
+  "files": [
+    {
+      "path": "lib/example.patch",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "basis": "contact line of the published patch's author"
+    }
+  ]
+}
+```
+
+It lifts personal data and random strings in exactly these bytes at this path. A key or an asset that may not be passed on
+still counts. The list belongs to one game, so a copy of the copy is checked without it. It is no grant: releases don't
+read it, and it doesn't keep a game private.
+
 Add the grants before the pull request opens: a posted check, passed or refused, is final for that head.
 
 Granted files must not leave the game, so the host refuses to:
@@ -160,7 +184,8 @@ and about 1.5 GB of free space for a minute or two. One record serves every game
 
 The pull request check, `gm publish --check` and the release gate accept `vendor/core.json` and `vendor/core/` only when
 every path, file mode and byte equals a record. Every package in the game's lockfile must also match the npm registry or
-a recorded archive. Any other archive, extra file or unconfirmed digest is refused.
+a recorded archive. Packages of the instance's own shared repository work the same way in `vendor/instance/`, recorded by
+[`gm games instance-pin`](../reference/cli.md#shared-packages-of-an-instance). Any other archive, extra file or unconfirmed digest is refused.
 
 Record the pin before opening the pull request. A refused check is final for that head, so a pin recorded later needs a
 new commit. An unreadable record or an npm outage gives no verdict, and the check runs again.

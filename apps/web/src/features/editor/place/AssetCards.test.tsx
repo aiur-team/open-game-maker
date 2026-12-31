@@ -80,6 +80,15 @@ describe('the cards', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('say nothing of that in a chip that asks for no approved asset', async () => {
+    stubAssets({ failing: ['/scope'] });
+    openEditor();
+    await screen.findByRole('alert');
+    fireEvent.click(card('Props'));
+    expect(names()).toEqual(['Crate']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('ask nothing of the catalogue when nothing in scope is approved', async () => {
     const requests = stubAssets({ assets: [ghost], approved: [ghost.id], scope: ['dungeon'] });
     openEditor();
@@ -112,6 +121,21 @@ describe('the cards', () => {
     openEditor({ size: 'portrait' });
     expect(document.querySelector('.tiles')).toHaveClass('tray');
   });
+});
+
+it('shows approved effects among the cards, which have a category of their own', async () => {
+  const boom = asset('t1:dungeon/boom@1', 'Boom', { kind: 'effect' });
+  const library = asset('t1:dungeon/library@1', 'Library', { kind: 'tool' });
+  const requests = stubAssets({
+    assets: ({ path }) => ((path as string[])[0] === 'vfx' ? [boom, library] : [orc]),
+    approved: [orc.id, boom.id, library.id],
+  });
+  const [arena] = arenaCategories;
+  const chip = { id: 'all', label: 'All', kind: 'assets', items: [], catalogue: {} } satisfies EditorSubcategory;
+  openEditor({ categories: [{ ...arena!, subcategories: [chip] }] });
+  expect(await screen.findByRole('button', { name: 'Boom' })).toBeVisible();
+  expect(names()).toEqual(['Orc', 'Boom', 'More from the catalogue']);
+  expect(requests.filter(({ use }) => use === 'in-game').map(({ path }) => path)).toEqual([['visual'], ['vfx']]);
 });
 
 describe('the cards of files the game made itself', () => {

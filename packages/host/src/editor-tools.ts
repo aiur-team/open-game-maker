@@ -1,0 +1,73 @@
+import { arenaDeclares } from '@ogm/contracts/browser';
+import type { EditorLine, PlacementResult } from '@ogm/contracts/game';
+
+import type { HostBridge, ReadyPayload } from './bridge.js';
+
+/**
+ * What the editor can do with a build, by the names of `ready.editor`. Builds from before that list say it with flags
+ * and capabilities; for them this is worked out here and nowhere else, until the last one is republished.
+ */
+export function supportsOf(ready: ReadyPayload): ReadonlySet<string> {
+  if (ready.editor) return new Set(ready.editor);
+  const { capabilities } = ready.manifest;
+  const old: Record<string, unknown> = {
+    live: capabilities.includes('live-edit'),
+    project: capabilities.includes('editor.project'),
+    track: ready.screenTracking,
+    hold: ready.heldDrawing,
+    scene: ready.sceneLoading,
+    'scene.try': ready.sceneTry,
+    /* These were never announced: such a build answers a tap with nothing and refuses the others with a message. */
+    pick: true,
+    /* Also a category that only tests cards, without a canvas. */
+    arena: arenaDeclares(ready.manifest) !== undefined,
+    action: true,
+  };
+  return new Set(Object.keys(old).filter((name) => old[name]));
+}
+
+type Rate = 0 | 0.25 | 0.5 | 1;
+
+/** What the editor asks of a running test. A build that doesn't name the tool is not asked: false, or no promise. */
+export interface EditorTools {
+  supports(name: string): boolean;
+  /** Every value of the manifest's `editor.test`. */
+  setTest(values: Record<string, unknown>): boolean;
+  /** `step` runs that many steps and needs rate 0. */
+  setTime(rate: Rate, step?: number): boolean;
+  mark(): Promise<PlacementResult> | undefined;
+  startAt(at: 'mark' | { x: number; y: number }): Promise<PlacementResult> | undefined;
+  lines(ids?: readonly string[]): Promise<EditorLine[]> | undefined;
+}
+
+/** `changed` hears of what makes a replay of this run impossible. */
+export function editorTools(bridge: HostBridge, changed: () => void): EditorTools {
+  let names: ReadonlySet<string> = new Set();
+  bridge.on('ready', (ready) => {
+    names = supportsOf(ready);
+  });
+  const supports = (name: string) => names.has(name);
+  return {
+    supports,
+    setTest(values) {
+      if (!supports('test')) return false;
+      changed();
+      return bridge.send('editor.test', { values });
+    },
+    setTime(rate, step) {
+      if (!supports('time')) return false;
+      changed();
+      return bridge.send('editor.time', step === undefined ? { rate } : { rate, step });
+    },
+    mark: () => (supports('mark') ? bridge.ask('editor.mark', {}, 'editor.marked') : undefined),
+    startAt(at) {
+      if (!supports(at === 'mark' ? 'mark' : 'from')) return undefined;
+      changed();
+      return bridge.ask('editor.start', { at }, 'editor.started');
+    },
+    lines: (ids) =>
+      supports('lines')
+        ? bridge.ask('editor.lines', ids ? { ids: [...ids] } : {}, 'editor.linesFound').then(({ lines }) => lines)
+        : undefined,
+  };
+}

@@ -1,7 +1,7 @@
 # Motion, determinism and sizes
 
 Adapted in part from pixelcore (MIT); see [sources.md](sources.md). Sprite frame counts and timing per action are in
-[gm-sprite-animation](../../gm-sprite-animation/SKILL.md). This file covers the rules every moving pixel follows.
+[gm-sprite](../../gm-sprite/SKILL.md). This file covers the rules every moving pixel follows.
 
 ## The laws of motion
 

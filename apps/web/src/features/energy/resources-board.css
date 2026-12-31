@@ -23,18 +23,6 @@
   padding-left: calc(var(--wk-w, 56%) * 0.4);
   border: 0;
 }
-.ogm-board .wk.pic::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: var(--resources-art-5);
-  -webkit-mask: var(--resources-art-2);
-  -webkit-mask-composite: xor;
-  mask: var(--resources-art-3);
-}
 .ogm-board .wk.pic::before {
   content: '';
   position: absolute;
@@ -63,7 +51,10 @@
   background: var(--resources-art-8);
 }
 .ogm-board .wk.pic.on::after {
+  padding: 1px;
   background: var(--blue);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 .ogm-board .wk-ph {
   display: block;
@@ -79,7 +70,6 @@
 }
 .ogm-board .rs-top {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .ogm-board .rs-card {
@@ -87,12 +77,6 @@
   flex-direction: column;
   gap: 6px;
   padding: 12px 14px;
-}
-.ogm-board .rs-card.min {
-  background: color-mix(in srgb, var(--mineral-2) 12%, var(--glass-fill));
-}
-.ogm-board .rs-card.gas {
-  background: color-mix(in srgb, var(--gas-2) 12%, var(--glass-fill));
 }
 .ogm-board .rs-card .hd {
   display: flex;
@@ -119,12 +103,7 @@
 }
 .ogm-board .rs-card .bar > b {
   border-radius: 5px;
-}
-.ogm-board .rs-card.min .bar > b {
-  background: var(--ogm-component-minerals-gradient);
-}
-.ogm-board .rs-card.gas .bar > b {
-  background: var(--ogm-component-gas-gradient);
+  background: var(--ogm-component-resources-gradient);
 }
 .ogm-board .rs-reset {
   font: 700 calc(12px * var(--ogm-text-scale, 1))/1.3 var(--body);
@@ -235,7 +214,7 @@
   flex: none;
   font: 700 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--dark);
-  background: var(--gloss), var(--aqua);
+  background: var(--aqua);
 }
 .ogm-board .rs-kind {
   width: 36px;

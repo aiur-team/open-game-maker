@@ -3,6 +3,8 @@ import { isAbsolute, resolve, sep } from 'node:path';
 
 import sharp from 'sharp';
 
+import { servedPublicDir } from './context.js';
+
 /** Validate optional loading artwork against the publishable source-image contract. */
 export async function checkLoading(game: string): Promise<string[]> {
   let manifest: unknown;
@@ -23,7 +25,7 @@ export async function checkLoading(game: string): Promise<string[]> {
       errors.push(`gm.manifest.json: loading.${orientation} must be a PNG, WebP or AVIF path directly under media/`);
       continue;
     }
-    const root = resolve(game, 'public');
+    const root = servedPublicDir(resolve(game));
     const file = resolve(root, path);
     if (!file.startsWith(root + sep)) {
       errors.push(`gm.manifest.json: loading.${orientation} must be inside public`);

@@ -74,3 +74,23 @@
     top: calc(96px + var(--safe-t, 0px));
   }
 }
+/* One picture filling the full-screen viewer: the whole image at 100%, the zoom group at the bottom. */
+.ogm-map-preview[data-picture] {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
+.ogm-map-preview[data-picture] .ogm-map-image {
+  object-fit: contain;
+}
+.ogm-map-preview[data-picture='pixelated'] .ogm-map-image {
+  image-rendering: pixelated;
+}
+.cat .ogm-map-preview[data-picture] .ogm-map-controls {
+  top: auto;
+  right: auto;
+  bottom: calc(12px + var(--safe-b, 0px));
+  left: 50%;
+  translate: -50%;
+  flex-direction: row;
+}

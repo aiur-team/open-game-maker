@@ -6,6 +6,9 @@ import { usePlayerSettings } from './usePlayerSettings';
 
 const key = (gameId: string) => `ogm.game-text-scale.${gameId}`;
 const layoutKey = (gameId: string) => `ogm.controller.${gameId}`;
+/** A change of one game's own settings, for every menu of this page. */
+const CHANGED = 'ogm:game-settings';
+type Change = { gameId: string; change: Partial<PlayerSettings> };
 
 /** A game's own text size (its Accessibility menu); 1 until the player changes it. Never the app's scale. */
 export function loadGameTextScale(gameId: string): number {
@@ -54,24 +57,31 @@ export function useGameSettings(gameId: string) {
     const onStorage = (event: StorageEvent) => {
       if (event.key === key(gameId) || event.key === layoutKey(gameId) || event.key === null) sync();
     };
+    const onChanged = (event: Event) => {
+      const { gameId: changed, change } = (event as CustomEvent<Change>).detail;
+      if (changed !== gameId) return;
+      if (change.textScale !== undefined) setTextScale(change.textScale);
+      /* Present as undefined is Reset: the game's own controls. */
+      if ('controllerLayout' in change) setControllerLayout(change.controllerLayout);
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener(CHANGED, onChanged);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(CHANGED, onChanged);
+    };
   }, [gameId]);
   const update = (all: Partial<PlayerSettings>) => {
     const { textScale: next, controllerLayout: layout, ...patch } = all;
     if (next !== undefined) {
-      setTextScale(next);
       try {
         localStorage.setItem(key(gameId), String(next));
       } catch {
         /* Storage is optional. */
       }
     }
-    /* Present as undefined is Reset: the game's own controls. */
-    if ('controllerLayout' in all) {
-      setControllerLayout(layout);
-      storeControllerLayout(gameId, layout);
-    }
+    if ('controllerLayout' in all) storeControllerLayout(gameId, layout);
+    window.dispatchEvent(new CustomEvent<Change>(CHANGED, { detail: { gameId, change: all } }));
     if (Object.keys(patch).length) updateShared(patch);
   };
   const settings = useMemo(() => ({ ...shared, textScale, controllerLayout }), [shared, textScale, controllerLayout]);

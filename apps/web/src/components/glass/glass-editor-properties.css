@@ -1,0 +1,166 @@
+/* A thing's place (prototypes/ui/editor-properties): − value + for each axis, the first at the left and the last at the
+   right. In a narrow panel they take a second line, so a number is never cut off. */
+.ev .set .axes {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0;
+}
+.ev .set .axis {
+  display: flex;
+  align-items: center;
+}
+.ev .set .axis > span[aria-hidden] {
+  color: var(--ink);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev .set .ogm-dev-control:has(.stepper) {
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 4px;
+}
+.ev .set .stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+.ev .set .stepper > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+}
+.ev .set .stepper > button:disabled {
+  opacity: 0.4;
+}
+.ev .set .stepper > .ogm-glass-input {
+  width: 44px;
+  height: 36px;
+  /* A field rounds the middle of its line down, plain words as on V2PlaceEdit round it up. */
+  padding: 0 2px 1px;
+  border-color: transparent;
+  background: transparent;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+.ev .set .stepper > .ogm-glass-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+/* What a locked thing keeps. */
+.ev .set .fixed {
+  display: contents;
+}
+.ev .set .fixed[data-locked] .ogm-dev-control {
+  opacity: 0.45;
+}
+.ev .set .two > :has(svg) {
+  gap: 6px;
+  padding: 0 8px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.ev .set .two > .ogm-glass-button.ogm-button-canvas:is(.ogm-tone-ghost, .ogm-tone-glass)[aria-pressed='true'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-strong));
+  box-shadow: inset 0 0 0 2px var(--acc);
+}
+
+/* A thing's name and tags (prototypes/ui/editor-properties, board.css .hd and prototype.html .labels). */
+.ev .hd .title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--display);
+  text-align: left;
+}
+.ev .hd .title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ev .hd .title svg {
+  flex: none;
+  color: var(--muted);
+}
+.ev .drawer .hd,
+.ev .rp > .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 10px 4px 16px;
+}
+.ev .hd > .h3 {
+  flex: 1;
+  min-width: 0;
+}
+.ev .hd > .naming {
+  flex: 1;
+  min-width: 0;
+  /* As far from the panel's edge as the rows under it. */
+  margin-left: -4px;
+}
+.ev .hd > .naming > * {
+  height: 44px;
+}
+.ev .labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--card-fill-hi);
+}
+.ev .labels button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev .labels button.round {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.ev .labels button[aria-pressed='true'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-strong));
+  box-shadow: inset 0 0 0 2px var(--acc);
+  color: var(--ink);
+}
+/* V2PlaceEdit has no scroll box, so the glow of Done reaches the panel's edge. The boards of the settings have
+   one, which cuts it. */
+.ev[data-shows='properties']:not([data-size='desktop']) :is(.drawer, .rp) > .scr:last-child:not(.found) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
+}
+/* Under the panel's edge until they are scrolled to, and 12px above it at the end. */
+.ev[data-shows='properties'] .drawer .set.beyond > :first-child {
+  margin-top: 12px;
+}
+.ev[data-shows='properties'] .drawer .set.beyond::after {
+  content: '';
+  flex: none;
+  height: 4px;
+}

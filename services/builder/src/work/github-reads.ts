@@ -42,13 +42,24 @@ export async function hasComment(request: GitHubRequest, ref: WorkRef, marker: s
   return false;
 }
 
-export async function linkedPr(
+/**
+ * The PR that names a ticket and which opening of the ticket this is, from one read of its timeline. `isLate` when the
+ * ticket was closed or reopened between its own read, which said `state`, and this one: its opening is not known then.
+ */
+export async function ticketTimeline(
   request: GitHubRequest,
   ref: WorkRef,
-): Promise<{ number: number; merged: boolean; mergedAt?: string } | undefined> {
-  let found: { number: number; merged: boolean; mergedAt?: string } | undefined;
+  state: 'open' | 'closed',
+): Promise<Pick<WorkFacts, 'pr' | 'generation'> & { isLate: boolean }> {
+  let found: WorkFacts['pr'];
+  let events = 0;
+  let reopened = 0;
+  let last: 'open' | 'closed' = 'open';
   const route = 'GET /repos/{owner}/{repo}/issues/{issue_number}/timeline';
   for await (const event of pages(request, route, { ...split(ref), issue_number: ref.issue })) {
+    events += 1;
+    if (event.event === 'reopened') reopened += 1;
+    if (event.event === 'reopened' || event.event === 'closed') last = event.event === 'closed' ? 'closed' : 'open';
     const source = record(record(event.source).issue);
     const pull = record(source.pull_request);
     const home = record(source.repository).full_name;
@@ -58,7 +69,11 @@ export async function linkedPr(
     if (!found?.merged || merged)
       found = { number: source.number, merged, ...(merged ? { mergedAt: pull.merged_at as string } : {}) };
   }
-  return found;
+  /* A cut-off timeline may lack the newest reopening, and reading it again would not help. */
+  const isWhole = events < MAX_PAGES * 100;
+  const isLate = isWhole && last !== state;
+  const isKnown = isWhole && !isLate;
+  return { isLate, ...(found && { pr: found }), ...(isKnown && { generation: reopened + 1 }) };
 }
 
 /**
@@ -87,6 +102,7 @@ export async function track(
     {
       ...(facts.outcome ? { outcome: facts.outcome } : {}),
       ...(facts.pr ?? {}),
+      ...(facts.landed ? { landed: facts.landed } : {}),
       ...(launchedAt ? { launchedAt } : {}),
     },
     kind === 'ticket.closed' && closedAt ? notBeforeCancel(events, ref, closedAt) : undefined,

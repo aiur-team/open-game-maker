@@ -70,13 +70,13 @@
   place-items: center;
   border-radius: 50%;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss), var(--ogm-ink-rule);
+  background: var(--ogm-ink-rule);
   font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
 }
 
 .ogm-user-avatar:is([data-role='admin'], [data-role='maker'], [data-role='player'], [data-role='owner']) {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-user-role-fill);
+  background: var(--ogm-user-role-fill);
 }
 
 .ogm-user-avatar[data-role='admin'] {
@@ -93,4 +93,14 @@
 
 .ogm-user-avatar[data-role='owner'] {
   --ogm-user-role-fill: var(--ogm-role-create);
+}
+
+/* The glowing dot of an unopened row (AdminMail.dc.html `.nd`). */
+.ogm-unread-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ogm-role-working);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ogm-role-working) 60%, transparent);
 }

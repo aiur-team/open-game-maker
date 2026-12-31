@@ -1,69 +1,89 @@
 import { useState } from 'react';
 
-import { GlassDevControl, GlassInput } from '../../../components/glass';
+import { GlassBoardButton, GlassDevControl, GlassInput } from '../../../components/glass';
+import { EditorIcon } from '../shell';
+import type { PlacedThing, Position } from '../tools/placed-things';
 
-type Position = readonly [number, number, number];
-export type Axis = 0 | 1 | 2;
 const names = ['X', 'Y', 'Z'] as const;
 
-/** Where a thing stands, one box for each way it can move. */
+/** Where a thing stands: a box between − and + for each way it can go, and how high in a row of its own. */
 export function PositionRow({
-  position,
-  axes,
+  spot,
   disabled,
   onMove,
 }: {
-  position: Position;
-  axes: readonly Axis[];
+  spot: PlacedThing['spot'];
   disabled?: boolean;
-  onMove(position: [number, number, number]): void;
+  /** From where it is by then: a second press may come before the first is saved. */
+  onMove(to: (from: Position) => Position): void;
 }) {
+  const { position, ground, raise, step } = spot;
+  const stepper = (axis: 0 | 1 | 2, name: string, label: string) => (
+    <Stepper
+      {...{ name, label, step, disabled }}
+      value={position[axis]}
+      onChange={(change) =>
+        onMove((from) => from.map((value, at) => (at === axis ? change(value) : value)) as Position)
+      }
+    />
+  );
   return (
-    <GlassDevControl label="Position">
-      <div className="axes" role="group" aria-label="Position">
-        {axes.map((axis) => (
-          <AxisInput
-            key={axis}
-            name={names[axis]}
-            value={position[axis]}
-            disabled={disabled}
-            onChange={(value) => {
-              const next: [number, number, number] = [...position];
-              next[axis] = value;
-              onMove(next);
-            }}
-          />
-        ))}
-      </div>
-    </GlassDevControl>
+    <>
+      {ground.length ? (
+        <div className="ogm-dev-control axes" role="group" aria-label="Position">
+          {ground.map((axis) => (
+            <span key={axis} className="axis">
+              <span aria-hidden="true">{names[axis]}</span>
+              {stepper(axis, names[axis], `Position ${names[axis]}`)}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {raise === undefined ? null : <GlassDevControl label="Raise">{stepper(raise, 'Raise', 'Raise')}</GlassDevControl>}
+    </>
   );
 }
 
-function AxisInput({
+const rounded = (value: number) => Number(value.toFixed(6));
+
+function Stepper({
   name,
+  label,
   value,
+  step,
   disabled,
   onChange,
 }: {
   name: string;
+  label: string;
   value: number;
+  step: number;
   disabled?: boolean;
-  onChange(value: number): void;
+  onChange(change: (value: number) => number): void;
 }) {
   /** What is typed, which is not always a number yet: "", "-", "1.". */
   const [typed, setTyped] = useState<string>();
   const shown = String(Number(value.toFixed(2)));
   const settle = () => {
     setTyped(undefined);
-    if (typed && Number(typed) !== Number(shown)) onChange(Number(typed));
+    if (typed && Number(typed) !== Number(shown)) onChange(() => Number(typed));
   };
+  const button = (way: 'less' | 'more', by: number) => (
+    <GlassBoardButton
+      aria-label={`${name} ${way}`}
+      disabled={disabled}
+      onClick={() => onChange((now) => rounded(now + by))}
+    >
+      <EditorIcon name={`step-${way}`} size={16} stroke={2.4} />
+    </GlassBoardButton>
+  );
   return (
-    <label className="axis">
-      <span aria-hidden="true">{name}</span>
+    <span className="stepper">
+      {button('less', -step)}
       <GlassInput
         type="number"
         step="any"
-        aria-label={`Position ${name}`}
+        aria-label={label}
         value={typed ?? shown}
         disabled={disabled}
         onChange={(event) => setTyped(event.currentTarget.value)}
@@ -72,6 +92,7 @@ function AxisInput({
           if (event.key === 'Enter') settle();
         }}
       />
-    </label>
+      {button('more', step)}
+    </span>
   );
 }

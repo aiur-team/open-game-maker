@@ -15,6 +15,7 @@ import {
 import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import { findGame } from '../games/games.js';
+import { userMayEdit } from '../games/review-admin.js';
 import { findReport } from './store.js';
 
 // One message per report, even if approval or recovery is retried after a lost response.
@@ -25,15 +26,14 @@ function messageId(reportId: string): string {
 export async function deliverReportCaptures(deps: AppDeps, reportId: string): Promise<void> {
   const report = findReport(deps.db, reportId);
   if (!report.jobId || !report.capturesJson) return;
+  const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, report.jobId)).get();
+  const game = findGame(deps.db, report.gameId);
   if (report.approval !== 'approved') {
-    const game = deps.db.select().from(schema.games).where(eq(schema.games.id, report.gameId)).get();
-    const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, report.jobId)).get();
     if (
       report.approval !== null ||
-      !game ||
       !job ||
-      game.ownerId !== report.reporterId ||
-      job.creatorId !== game.ownerId ||
+      !userMayEdit(deps.db, game, report.reporterId) ||
+      job.creatorId !== report.reporterId ||
       job.gameId !== game.id ||
       job.kind !== 'feature' ||
       job.branchId !== 'main' ||
@@ -54,7 +54,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
     return;
   }
   const captures = JSON.parse(report.capturesJson) as { label: string; image: string }[];
-  const owner = findGame(deps.db, report.gameId).ownerId;
+  const creatorId = job?.creatorId ?? game.ownerId;
   const uploads: AttachmentRow[] = [];
   let unreadable = false;
   let row: ReturnType<typeof getChatRow>;
@@ -81,7 +81,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         uploads.push(
           await storeAttachment(deps.sqlite, deps.blobStore, {
             jobId,
-            creatorId: owner,
+            creatorId,
             type: 'image',
             name: `report-${index + 1}-${label
               .replace(/[^a-z0-9]+/giu, '-')
@@ -109,7 +109,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         claimAttachments(deps.sqlite, {
           ids: uploads.map((attachment) => attachment.id),
           jobId,
-          creatorId: owner,
+          creatorId,
           messageId: id,
         });
       return inserted.row;

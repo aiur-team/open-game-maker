@@ -203,13 +203,24 @@ export function GlassReviewChoice({
   voteDisabled?: boolean;
   single?: boolean;
   children: ReactNode;
-  onOpen(): void;
+  /** `choice`: the picture that was pressed. */
+  onOpen(choice: HTMLElement): void;
   onPick(): void;
 }) {
-  const face = verdict ? <ReviewGlyph name={verdict} /> : single ? <ReviewGlyph name="up" /> : letter;
+  const face = verdict ? (
+    <ReviewGlyph name={verdict} size={verdict === 'changes' ? 17 : 18} />
+  ) : single ? (
+    <ReviewGlyph name="up" />
+  ) : (
+    letter
+  );
   return (
     <div className={`cell ${verdict ?? ''}`}>
-      <GlassBoardButton className="choice" aria-label={`Open ${letter}: ${label}`} onClick={onOpen}>
+      <GlassBoardButton
+        className="choice"
+        aria-label={`Open ${letter}: ${label}`}
+        onClick={({ currentTarget }) => onOpen(currentTarget)}
+      >
         {children}
       </GlassBoardButton>
       {original ? (
@@ -246,14 +257,17 @@ export function GlassReviewChoice({
 export function GlassReviewViewer({
   title,
   onClose,
+  backdropClassName,
   children,
 }: {
   title: string;
   onClose(): void;
+  backdropClassName?: string;
   children: ReactNode;
 }) {
   return (
     <GlassDialog
+      backdropClassName={backdropClassName}
       title={title}
       onClose={onClose}
       placement="fullscreen"

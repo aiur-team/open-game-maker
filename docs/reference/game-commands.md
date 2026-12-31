@@ -64,10 +64,20 @@ answer within 5 seconds, or that fails to list, is left out of that read rather 
 A product question is a creator Command in plain words with no media (rules, scope, audience). `gm ask` raises one with
 Game Maker's creator marker and its text-only marker (`CREATOR_TEXT_ONLY_MARKER`); a look, sound or feel question is a
 review-deck decision (`gm decide`) and carries the thing itself on every option. Product questions carry
-`text_only: true` and are never shown one by one: both inboxes leave them out of `commands`. When a game has at least
-`OGM_VOICE_QUESTIONS_AT` (default 5) queued, `GET /api/v1/me/commands` lists it once in `question_sessions`
-(`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a quick voice chat. It is never
-pushed or opened on its own.
+`text_only: true` and, while they wait for a voice talk, are not shown one by one: both inboxes leave them out of
+`commands`. When a game has at least `OGM_VOICE_QUESTIONS_AT` (default 1) waiting, `GET /api/v1/me/commands` lists it
+once in `question_sessions` (`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a
+quick voice chat, counted in Needs you. It is never pushed or opened on its own.
+
+A product question stops waiting and shows as a normal card (#4919) when voice is not set up, when a voice call failed
+in the last 6 hours for a reason other than the person's own microphone (reported to `POST /api/v1/voice/client-error`),
+or when it has waited 4 hours (30 minutes if it blocks).
+
+In a build job `gm ask` also writes the question to the job outbox. Where Aiur is off (or the job has no Aiur link)
+the app owns it (#4919): it gets the id `app_<command id>`, is answered once by the people who may answer Commands,
+and the answer, with the review's words, lands in the agent's inbox for `gm command wait`. The relay first writes a
+`stored` receipt there, or `refused` with the reason when nothing could show the question; where Aiur is on, Aiur
+owns it as before.
 
 For a look or sound pick, `gm decide` and `gm command request` require at least eight options; aim for ten.
 Use `--choice-kind gameplay` for gameplay-feel choices, or `--choice-kind confirmation` for two responses to the
@@ -85,6 +95,9 @@ Answer through the job's command route, not the inbox route:
 against the job's Command and calls aiur's canonical Decision API with the Command's `version`, so an answer
 from the inbox, from the job conversation modal and from an inline Command card are the same operation. A `409`
 means another writer answered first and the returned status is the winner's.
+
+A review (`{ "review": { "likes": [], "dislikes": [...] } }`) without a like picks nothing. It needs no `option_id`, and one
+sent beside it is ignored: the stored Command and the worker's inbox name no option, and aiur gets the review itself.
 
 ## Builds review inbox
 
@@ -157,6 +170,7 @@ it affects and what it superseded. An answer on an edit's feature ticket is not 
   keeps the answer the Command was first given; the decision history carries the later choice, and the Executor is
   messaged with the decision id and affected tickets so it can re-plan with `gm-new-game`. The answer route returns
   `200` with `status: "superseded"` and the earlier decision's id in `supersedes`.
+- **None of these.** A review that likes no option is a decision too: `chosen` is `null`, in both reads.
 - A repeat of the same answer for the same Command records nothing and answers `200` with the answer already standing.
 
 `GET /internal/games/:gameId/design-decisions` returns the whole history, oldest first, to the shared internal secret

@@ -504,6 +504,28 @@
         "properties": {
           "t": {
             "type": "string",
+            "const": "match.away.vote"
+          },
+          "epoch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "t",
+          "epoch",
+          "yes"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "string",
             "const": "net.pause.ack"
           },
           "epoch": {

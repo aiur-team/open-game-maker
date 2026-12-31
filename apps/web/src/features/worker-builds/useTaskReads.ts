@@ -55,7 +55,7 @@ export const threadUnavailable = (error: Error | null) =>
  * An answer that takes back what was read. A server that is away says nothing about it, so a restart keeps the chat and
  * its call (#3825), and the chat asks the same person to confirm a missing sign-in.
  */
-const refuses = (error: Error) => !isTransientAdminError(error) && !needsChatConfirmation(error);
+export const refuses = (error: Error) => !isTransientAdminError(error) && !needsChatConfirmation(error);
 
 /**
  * What this visit's read last said. A lost connection or server keeps the data it already has; an answer that refuses
@@ -68,7 +68,8 @@ export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { ke
   if (last.current.visit !== visit || isSuccess) last.current = { visit, error: null, refused: false };
   if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
     last.current = { visit, error, refused: last.current.refused || refuses(error) };
-  return { data: last.current.refused ? undefined : data, error: last.current.error };
+  const { refused } = last.current;
+  return { data: refused ? undefined : data, error: last.current.error, refused };
 }
 
 export function useTaskDetail(read: TaskRead) {
@@ -77,8 +78,8 @@ export function useTaskDetail(read: TaskRead) {
     // Media still copying arrives on a later read.
     refetchInterval: ({ state }) => (state.data?.mediaPending ? 5_000 : 30_000),
   });
-  const { data, error } = useAnswer(detail, read);
-  return { data, failed: error !== null, retry: () => void detail.refetch() };
+  const { data, error, refused } = useAnswer(detail, read);
+  return { data, failed: error !== null, refused, readAt: detail.dataUpdatedAt, retry: () => void detail.refetch() };
 }
 
 type TaskStills = { stills: { id: string; at: string; lane: string; blobId: string }[]; pending: number };

@@ -130,3 +130,12 @@ function literal(expression: ts.Expression): unknown {
   }
   throw new Error('inputs must be static');
 }
+
+/** The host maps a controller from `externalGamepadMappings` alone once it exists, so a set without an entry gets a dead controller. */
+export function setsWithoutPadMapping(inputs: unknown, sets: string[]): string[] {
+  const mappings = (inputs as { externalGamepadMappings?: unknown }).externalGamepadMappings;
+  if (!mappings || typeof mappings !== 'object') return [];
+  return sets
+    .filter((name) => !Object.hasOwn(mappings, name))
+    .map((name) => `inputs.externalGamepadMappings: ${name} has no entry, so a controller does nothing there`);
+}

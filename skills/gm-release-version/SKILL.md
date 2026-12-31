@@ -1,6 +1,6 @@
 ---
 name: gm-release-version
-description: Classify a player-facing game change and add the release note in the same PR.
+description: Load before merging a game ticket. Classify a player-facing game change and add the release note in the same PR.
 ---
 
 # Release version and changelog

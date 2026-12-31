@@ -112,6 +112,7 @@ it('holds prebuilt main during startup pause, installs payloads, and resets the 
     resumeMainLoop: vi.fn(),
     ogmPause: vi.fn(),
     ogmResetFrameTime: vi.fn(),
+    ogmSetVolumes: vi.fn(),
     ogmDispose: vi.fn(),
   };
   let dependencies = 0;
@@ -161,6 +162,7 @@ it('holds prebuilt main during startup pause, installs payloads, and resets the 
   runtime.setPaused(false);
   await runtime.startup;
   expect(main).toHaveBeenCalledOnce();
+  expect(module.ogmSetVolumes).toHaveBeenLastCalledWith(1, 1);
   runtime.setPaused(true);
   runtime.setPaused(false);
   expect(module.ogmPause).toHaveBeenCalledOnce();

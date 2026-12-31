@@ -38,6 +38,11 @@ export const games = sqliteTable(
     forkedFromGameId: text('forked_from_game_id'),
     forkedFromReleaseId: text('forked_from_release_id'),
     forkable: integer('forkable', { mode: 'boolean' }).notNull().default(true),
+    // What the author of a game made elsewhere says about copies, as the operator recorded it (#4714). Such a game has no
+    // fork while this is null; a fork takes the terms of its original.
+    copyTerms: text('copy_terms', { mode: 'json' }).$type<{ copies: 'allowed' | 'forbidden'; reason: string }>(),
+    /** The owner lets everyone read what isn't released yet, when the repository is public (#4912). */
+    unreleasedInGit: integer('unreleased_in_git', { mode: 'boolean' }).notNull().default(false),
     demo: integer('demo', { mode: 'boolean' }).notNull().default(false),
     // Made by a QA account (#2950): no other account's lists show it.
     test: integer('test', { mode: 'boolean' }).notNull().default(false),

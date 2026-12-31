@@ -241,6 +241,7 @@ export function FontsBoardRow({
   sample,
   detail,
   sampleStyle,
+  loading = false,
   selected = false,
   restriction,
   onSelect,
@@ -251,6 +252,8 @@ export function FontsBoardRow({
   sample: string;
   detail: string;
   sampleStyle?: CSSProperties;
+  /** The sample's font is on its way: hold its place rather than draw it in another font. */
+  loading?: boolean;
   selected?: boolean;
   restriction?: string;
   onSelect(): void;
@@ -268,7 +271,7 @@ export function FontsBoardRow({
       onFocus={onFocus}
     >
       <span className="ftx">
-        <span className="smp" style={sampleStyle}>
+        <span className="smp" data-loading={loading || undefined} style={sampleStyle}>
           {sample}
         </span>
         <span className="nm">

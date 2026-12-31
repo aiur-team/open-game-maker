@@ -63,6 +63,15 @@ it.each(['queued', 'todo'])('lists a task that is %s as waiting, not as working'
   expect(screen.queryByText('Working')).toBeNull();
 });
 
+// Kevin on #2598: "always show progress bars and percent. N/A if an error occurred".
+it.each([
+  ['nobody has reported', 'unknown', '0%'],
+  ['could not be read', 'failed', 'N/A'],
+])('shows a running task whose percent %s', async (_, source, shown) => {
+  await open([{ ...running, source }], async () => ({ tickets: [] }));
+  expect(screen.getByRole('button', { name: /Running task/ })).toHaveTextContent(`Running task${shown}Working`);
+});
+
 describe('Activity while finished tasks are missing', () => {
   it.each([
     ['late', never],

@@ -25,7 +25,7 @@ function seededHost() {
       .values({ id: `s_${id}`, token: id, userId: id, expiresAt: now, createdAt: now, updatedAt: now })
       .run();
   };
-  account('u_owner', 'kevin@example.test', 'env', 'admin');
+  account('u_owner', 'kit@example.test', 'env', 'admin');
   account('u_old', 'qa@app.example.test', 'qa');
   account('u_player', 'qa-player@app.example.test', 'u_owner');
   account('u_maker', 'qa-health-maker@app.example.test', 'qa-health');
@@ -53,7 +53,7 @@ function seededHost() {
   db.insert(schema.invitations)
     .values([
       { ...invitation, id: 'i_to_qa', email: 'qa-player@app.example.test', inviterId: 'u_owner', tokenHash: 'a' },
-      { ...invitation, id: 'i_from_qa', email: 'kevin@example.test', inviterId: 'u_old', tokenHash: 'b' },
+      { ...invitation, id: 'i_from_qa', email: 'kit@example.test', inviterId: 'u_old', tokenHash: 'b' },
     ])
     .run();
   // A doomed account's accepted invite, and a person's access that rests on an invite from a QA account.

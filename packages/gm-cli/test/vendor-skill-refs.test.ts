@@ -6,9 +6,14 @@ import { describe, expect, it } from 'vitest';
 
 const SKILLS = fileURLToPath(new URL('../../../skills/', import.meta.url));
 const read = (path: string) => readFileSync(join(SKILLS, path), 'utf8');
-// Workers only open a vendored skill the prompt names exactly; a bare `vendor/threejs` was loaded almost never (#658).
+// Workers only open a manual or vendored skill the prompt names exactly; a bare `vendor/threejs` was loaded almost
+// never (#658).
 const exactRefs = (text: string) =>
-  [...text.matchAll(/`(?:\.claude\/skills\/)?(vendor\/[a-z-]+\/[a-z0-9-]+\/SKILL\.md)`/gu)].map((m) => m[1]!);
+  [
+    ...text.matchAll(
+      /`(?:\.claude\/skills\/)?(vendor\/[a-z-]+\/[a-z0-9-]+\/SKILL\.md|gm-(?:phaser|three)\/references\/[a-z0-9-]+\.md)`/gu,
+    ),
+  ].map((m) => m[1]!);
 const bareRefs = (text: string) =>
   [...text.matchAll(/`(?:\.claude\/skills\/)?(vendor\/[a-z0-9/-]+)`/gu)].map((m) => m[1]!);
 
@@ -19,49 +24,46 @@ function roleSection(roles: string, role: string): string {
   return roles.slice(start, next === -1 ? undefined : next);
 }
 
-describe('recommended vendored skills', () => {
+describe('recommended manuals and vendored skills', () => {
   it('gives each role the exact vendored skills it needs, and every path exists', () => {
     const roles = read('gm-core/references/roles.md');
     const expected: Record<string, string[]> = {
       'role:3d': [
-        'threejs/threejs-lighting',
-        'threejs/threejs-materials',
-        'threejs/threejs-textures',
-        'threejs/threejs-postprocessing',
-        'threejs/threejs-performance',
-        'gamedev/threejs-scene-setup',
-        'gamedev/threejs-materials-lighting',
-        'gamedev/camera-systems',
+        'gm-three/references/lighting.md',
+        'gm-three/references/materials.md',
+        'gm-three/references/textures.md',
+        'gm-three/references/postprocessing.md',
+        'gm-three/references/performance.md',
+        'gm-three/references/scene-setup.md',
+        'gm-three/references/materials-lighting.md',
       ],
-      'role:visual': ['gamedev/game-ui-ux', 'threejs/threejs-postprocessing', 'phaser/scale-and-responsive'],
-      'role:gameplay': ['gamedev/game-feel', 'gamedev/input-systems', 'phaser/input-keyboard-mouse-touch'],
-      'role:audio': ['gamedev/audio-design', 'phaser/audio-and-sound'],
-      'role:game-design': [
-        'gamedev/prototype-fast',
-        'gamedev/level-design',
-        'gamedev-craft/gamedev-craft-vertical-slice',
+      'role:gameplay': ['gm-phaser/references/input-keyboard-mouse-touch.md', 'gm-phaser/references/physics-arcade.md'],
+      'role:audio': ['gm-phaser/references/audio-and-sound.md'],
+      'role:game-design': ['gm-phaser/references/tilemaps.md'],
+      'role:combat': ['gm-phaser/references/physics-arcade.md'],
+      'role:setting': ['gm-phaser/references/tilemaps.md'],
+      'role:ui': ['gm-phaser/references/scale-and-responsive.md', 'gm-phaser/references/input-keyboard-mouse-touch.md'],
+      'role:vfx': [
+        'gm-three/references/performance.md',
+        'gm-three/references/postprocessing.md',
+        'gm-phaser/references/particles.md',
       ],
-      'role:qa': ['gamedev-craft/gamedev-craft-shipping', 'gamedev-craft/gamedev-craft-vertical-slice'],
-      'role:combat': ['gamedev/game-feel', 'gamedev/physics-tuning', 'phaser/physics-arcade'],
-      'role:progression': ['gamedev/save-systems', 'gamedev/procedural-gen'],
-      'role:setting': ['gamedev/level-design', 'phaser/tilemaps'],
-      'role:ui': ['gamedev/game-ui-ux', 'gamedev/input-systems'],
-      'role:vfx': ['threejs/threejs-performance', 'phaser/particles'],
     };
     for (const [role, skills] of Object.entries(expected)) {
       const refs = exactRefs(roleSection(roles, role));
-      expect(refs, role).toEqual(expect.arrayContaining(skills.map((skill) => `vendor/${skill}/SKILL.md`)));
+      expect(refs, role).toEqual(expect.arrayContaining(skills));
     }
     for (const ref of exactRefs(roles)) expect(existsSync(join(SKILLS, ref)), ref).toBe(true);
-    expect(read('gm-core/SKILL.md')).toContain('`.claude/skills/gm-core/references/roles.md`');
+    expect(roles).not.toMatch(/vendor\/(?:phaser|threejs|gamedev\/(?:phaser|threejs)-)/u);
+    expect(read('gm-core/SKILL.md')).toContain('](references/roles.md)');
   });
 
   it('has gm-3d, gm-ui-hud, gm-verify and gm-set-kaykit name exact, existing vendored skills', () => {
     const named: Record<string, string> = {
-      'gm-3d': 'vendor/threejs/threejs-lighting/SKILL.md',
-      'gm-ui-hud': 'vendor/gamedev/game-ui-ux/SKILL.md',
-      'gm-verify': 'vendor/gamedev/threejs-materials-lighting/SKILL.md',
-      'gm-set-kaykit': 'vendor/gamedev/threejs-gltf-loading/SKILL.md',
+      'gm-3d': 'gm-three/references/lighting.md',
+      'gm-ui-hud': 'gm-phaser/references/scale-and-responsive.md',
+      'gm-verify': 'gm-three/references/materials-lighting.md',
+      'gm-set-kaykit': 'gm-three/references/gltf-loading.md',
     };
     for (const [name, ref] of Object.entries(named)) {
       const text = read(`${name}/SKILL.md`);

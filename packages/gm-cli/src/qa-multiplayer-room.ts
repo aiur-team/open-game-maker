@@ -53,7 +53,7 @@ async function seated(page: QaPage, game: Game, room: string) {
 export function inviteOnOrigin(raw: unknown, origin: string): string {
   if (typeof raw !== 'string') throw new RoomFailure('invalid room invite');
   const source = new URL(raw);
-  if (!/^\/join\/[A-Za-z0-9_-]+$/u.test(source.pathname) || source.search || source.hash)
+  if (!/^\/(?:[a-z0-9-]+\/)?join\/[A-Za-z0-9_-]+$/u.test(source.pathname) || source.search || source.hash)
     throw new RoomFailure('invalid room invite');
   return new URL(source.pathname, origin).href;
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Icon } from '../../components/Icon';
-import { GlassOrb, GlassToast } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassToast } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 
 import { dismissToast, useNotify, type Toast } from './slice';
@@ -47,6 +47,25 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+    >
+      {toast.text}
+    </GlassToast>
+  ) : toast.choices ? (
+    <GlassToast
+      announce={false}
+      className="notify-stays notify-choices"
+      action={toast.choices.map(({ label, choose }) => (
+        <GlassButton
+          key={label}
+          size="sm"
+          onClick={() => {
+            dismissToast(toast.id);
+            choose();
+          }}
+        >
+          {label}
+        </GlassButton>
+      ))}
     >
       {toast.text}
     </GlassToast>

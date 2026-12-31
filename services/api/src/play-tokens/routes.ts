@@ -9,6 +9,7 @@ import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { authorizedGame } from '../games/authorize.js';
+import { roomHoldsBuild } from '../rooms/room-build.js';
 import { heldPlayToken, playTokenSecret, signPlayToken } from './token.js';
 
 export const prefix = '/api/v1/games';
@@ -33,6 +34,7 @@ const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => 
   const playable = () =>
     canAccessDraft(deps, game, principal) ||
     servesBuild(deps, game.id, buildId) ||
+    roomHoldsBuild(deps, game.id, buildId, principal.userId) ||
     (!!held && heldPlayToken(secret, player, held) && recentlySupersededBuild(deps, game.id, buildId));
   if (!findGrantableBuild(deps, game.id, buildId) || !playable()) throw new HttpError(404, 'build_not_found');
   const { token, exp } = signPlayToken(secret, player, Math.floor(Date.now() / 1000));

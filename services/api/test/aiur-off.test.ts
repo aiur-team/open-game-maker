@@ -83,7 +83,10 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     const thread = await app.request('/api/v1/me/executor/thread', { headers: asUser(ids.owner) });
     expect([thread.status, await thread.json()]).toMatchObject([200, { source: 'ogm', can_send: true }]);
     const messages = await app.request('/api/v1/me/executor/thread/messages', { headers: asUser(ids.owner) });
-    expect([messages.status, await messages.json()]).toEqual([200, { messages: [], next_after: 0, queued: [] }]);
+    expect([messages.status, await messages.json()]).toEqual([
+      200,
+      { messages: [], next_after: 0, queued: [], waiting: [] },
+    ]);
   });
 
   it('the NEW TICKETS default reads as off with the saved value kept', async () => {
@@ -347,6 +350,7 @@ describe('aiur switched off: the Energy reader sends nothing to aiur', () => {
     const readings = hostProviderReadings({
       aiur: aiurEndpoint(false, ...legacy),
       voiceEnvFile: '/nonexistent/voice.env',
+      openRouterEnvFile: '/nonexistent/openrouter.env',
       falLedger: '/nonexistent/fal-ledger.json',
       usageWatch: '/nonexistent/usage-watch.state.json',
       fetcher,

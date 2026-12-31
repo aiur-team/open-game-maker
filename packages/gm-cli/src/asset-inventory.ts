@@ -12,6 +12,7 @@ import {
   libraryMatches,
   packOf,
   parseLibraryInventory,
+  uncoveredPacks,
   verifiedAssetSources,
   verifyLibraryInventory,
   type LibraryInventory,
@@ -26,6 +27,8 @@ import { readInventoryText } from './inventory-io.js';
 export const STAGED_INVENTORY_MARKER = '.ogm-verified-inventory';
 
 type GameInventory = { inventory: LibraryInventory; digest: string; text: string };
+/** `host` is the library the snapshot was compared with, when there was one. */
+type CheckedInventory = GameInventory & { host?: string };
 const git = promisify(execFile);
 const gitEnv = {
   PATH: '/usr/bin:/bin',
@@ -148,7 +151,7 @@ export async function checkedGameInventory(
     pinned?: boolean;
     committedRoot?: string;
   } = {},
-): Promise<GameInventory> {
+): Promise<CheckedInventory> {
   const snapshot = await readGameInventory(cwd);
   const staged = root && !options.requireHost && (await isStagedLibrary(root, options.stagedRoot, snapshot.digest));
   if (!options.pinned) await requireCommittedInventory(options.committedRoot ?? cwd, snapshot.text, Boolean(staged));
@@ -168,7 +171,7 @@ export async function checkedGameInventory(
   } catch (error) {
     throw new Error(`asset inventory mismatch: ${error instanceof Error ? error.message : ''}`, { cause: error });
   }
-  return snapshot;
+  return { ...snapshot, host: root };
 }
 
 export function hasGameInventory(cwd: string): Promise<boolean> {
@@ -207,6 +210,45 @@ export async function hostGameCheck(
   filesRoot: string,
 ): Promise<HostGameCheck> {
   const vendored = assets.filter(isVendored);
+  const sizes = await vendoredSizes(vendored, filesRoot);
+  const sourceIds = assets.flatMap(derivativeSourceIds);
+  const packs = new Set(
+    [...assets.map((entry) => entry.id), ...sourceIds].flatMap((id) => {
+      const pack = packOf(id);
+      return pack ? [pack] : [];
+    }),
+  );
+  const sources = await verifiedAssetSources(root, sourceIds);
+  const matches = await libraryMatches(root, new Set(vendored.flatMap(lockedHashes)), sizes, vendored, packs);
+  return { sources, matches };
+}
+
+/**
+ * What a checked snapshot says about a game's assets. It knows only the packs of `locked`, the entries it was made
+ * from, so where there is a library the files are also compared with all of it.
+ */
+export async function snapshotGameCheck(
+  { inventory, host }: CheckedInventory,
+  locked: readonly LockEntry[],
+  files: { hashes: ReadonlySet<string>; sizes: () => Promise<ReadonlySet<number>>; entries: readonly LockEntry[] },
+): Promise<HostGameCheck> {
+  const uncovered = uncoveredPacks(
+    inventory,
+    locked.flatMap((entry) => [entry.id, ...derivativeSourceIds(entry)]),
+  );
+  if (uncovered.length)
+    throw new Error(`${LIBRARY_INVENTORY_FILE} does not cover ${uncovered.join(', ')}; run gm assets inventory`);
+  const matches = inventoryMatches(inventory, files.hashes, files.entries);
+  if (host) {
+    const packs = new Set(inventory.packs);
+    for (const hash of await libraryMatches(host, files.hashes, await files.sizes(), files.entries, packs))
+      matches.add(hash);
+  }
+  return { sources: inventorySources(inventory), matches };
+}
+
+/** The sizes of a game's own files, so that a library search only hashes files of those sizes. */
+export async function vendoredSizes(vendored: readonly LockEntry[], filesRoot: string): Promise<Set<number>> {
   const sizes = new Set<number>();
   for (const entry of vendored) {
     for (const path of [entry.path, ...(entry.files ?? []).map((file) => file.path)]) {
@@ -219,16 +261,7 @@ export async function hostGameCheck(
       sizes.add(info.size);
     }
   }
-  const sourceIds = assets.flatMap(derivativeSourceIds);
-  const packs = new Set(
-    [...assets.map((entry) => entry.id), ...sourceIds].flatMap((id) => {
-      const pack = packOf(id);
-      return pack ? [pack] : [];
-    }),
-  );
-  const sources = await verifiedAssetSources(root, sourceIds);
-  const matches = await libraryMatches(root, new Set(vendored.flatMap(lockedHashes)), sizes, vendored, packs);
-  return { sources, matches };
+  return sizes;
 }
 
 /** Without a snapshot, check the host; null when publish staging already checked these exact assets. */
@@ -280,10 +313,14 @@ export async function checkedPublishInventory(
     await requireNoCopies(vendored, matches, filesRoot, grants);
     return hostCheckDigest(gameAssets);
   }
-  const { inventory, digest } = await checkedGameInventory(cwd, root, { fresh: true, requireHost: true, pinned: true });
-  const failures = derivativeFailures(assets, [], inventorySources(inventory));
+  const checked = await checkedGameInventory(cwd, root, { fresh: true, requireHost: true, pinned: true });
+  const { sources, matches } = await snapshotGameCheck(checked, gameAssets, {
+    hashes: new Set(vendored.flatMap(lockedHashes)),
+    sizes: () => vendoredSizes(vendored, filesRoot),
+    entries: vendored,
+  });
+  const failures = derivativeFailures(assets, [], sources);
   if (failures.length) throw new Error(failures[0]!.detail);
-  const matches = inventoryMatches(inventory, new Set(vendored.flatMap(lockedHashes)), vendored);
-  await requireNoCopies(vendored, new Set(matches), filesRoot, grants);
-  return digest;
+  await requireNoCopies(vendored, matches, filesRoot, grants);
+  return checked.digest;
 }

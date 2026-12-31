@@ -227,7 +227,7 @@ it('keeps game editor access, used-in data, and the asset decision views consist
 
   const files = new Map([
     [
-      'docs/sample/assets.pack-rules.json',
+      'games/sample/assets.pack-rules.json',
       JSON.stringify({ version: 1, packs: [{ id: atlas, addedBy: creator }], excluded: [] }),
     ],
   ]);

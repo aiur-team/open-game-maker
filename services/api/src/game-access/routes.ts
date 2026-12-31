@@ -13,6 +13,7 @@ import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
+import { hasOwnerRights } from '../games/review-admin.js';
 import { memberGames } from '../games/member-games.js';
 import { invitedAddresses } from '../invites/invites.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
@@ -23,9 +24,10 @@ const bodySchema = z.object({ access: z.enum(['hide', 'play', 'edit']) }).strict
 const routes = new Hono<ApiBindings>()
   .get('/:gameId/access', (c) => {
     const principal = requirePrincipal(c, ['user']);
-    const { db } = c.get('deps');
+    const deps = c.get('deps');
+    const { db } = deps;
     const game = findVisibleGame(db, c.req.param('gameId'), actorFromPrincipal(principal));
-    if (game.ownerId !== principal.userId) throw new HttpError(403, 'not_owner');
+    if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'not_owner');
     const users = db
       .select({
         email: schema.allowedUsers.email,
@@ -91,7 +93,7 @@ const routes = new Hono<ApiBindings>()
     let targetUserId: string | undefined;
     db.transaction((tx) => {
       const game = findVisibleGame(tx, c.req.param('gameId'), actorFromPrincipal(principal));
-      if (game.ownerId !== principal.userId) throw new HttpError(403, 'not_owner');
+      if (!hasOwnerRights(c.get('deps'), game, principal)) throw new HttpError(403, 'not_owner');
       const target = tx.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).get();
       if (!target) throw new HttpError(404, 'user_not_found');
       const account = tx
@@ -101,6 +103,8 @@ const routes = new Hono<ApiBindings>()
         .get();
       targetUserId = account?.id;
       if (account?.id === game.ownerId) throw new HttpError(409, 'owner_immutable');
+      // An administrator may do everything on every game; no game's owner can take that away.
+      if (target.role === 'admin') throw new HttpError(409, 'admin_immutable');
       if (access === 'edit' && target.role === 'player') throw new HttpError(400, 'editor_required');
       const previous = tx
         .select({ access: schema.gameAccess.access })

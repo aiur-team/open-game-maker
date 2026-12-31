@@ -5,19 +5,23 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FocusZone } from '../../lib/input';
+import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
 import type { EditorBar } from '../../features/editor/GameEditor';
+import { ComposerAway } from '../../features/build-chat/stop-composer-voice';
+import { ReviewDrafts } from '../../features/worker-builds/review-drafts';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
+import { EditChange } from './EditChange';
 import { EditConversation } from './EditConversation';
 import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
@@ -31,6 +35,8 @@ type EditWorkspaceProps = {
   /** Editor v2: `editor` is the shell over the game, and the message bar is always pinned under it. */
   shell?: boolean;
   ticketChat?: boolean;
+  /** The game's name, over the messages of its own chat. A task's chat has a header with the task's name. */
+  chatTitle?: string;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -42,6 +48,10 @@ type EditWorkspaceProps = {
   barUntilSent?: boolean;
   /** Whether the creator has sent a message in this conversation, now or before. */
   hasSent?: boolean;
+  /** Editor v2: the creator's change, over the message bar while the chat is folded. */
+  change?: ReactNode;
+  /** Its open request has the message bar's place. */
+  reviewOpen?: boolean;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -50,6 +60,7 @@ const SWIPE_CLOSE = 48;
  * How far the host's touch controls rise from the bottom of the game in the bubble's column, so the bubble sits above
  * them. The host lays them out at fixed sizes (packages/host overlay.ts) and hides their layer on non-touch screens.
  * Editor panels over the game (the map maker's library) mark themselves `data-bubble-clear` and count the same way.
+ * The message bar stands in the bubble's place when there is no bubble, and clears those panels too (#3828).
  */
 function useTouchControlsRise(editing: boolean) {
   const gameRef = useRef<HTMLDivElement>(null);
@@ -63,9 +74,11 @@ function useTouchControlsRise(editing: boolean) {
       /* The bubble's own column, so a notch inset that moves it inward moves the column too. */
       const bubble = bubbleRef.current?.getBoundingClientRect();
       let top = box.bottom;
-      for (const control of bubble ? game.querySelectorAll('[data-action], [data-stick], [data-bubble-clear]') : []) {
+      const clear = bubble ? '[data-action], [data-stick], [data-bubble-clear]' : '[data-bubble-clear]';
+      const column = bubble ?? box;
+      for (const control of game.querySelectorAll(clear)) {
         const rect = control.getBoundingClientRect();
-        if (rect.height > 0 && rect.right > bubble!.left && rect.left < bubble!.right) top = Math.min(top, rect.top);
+        if (rect.height > 0 && rect.right > column.left && rect.left < column.right) top = Math.min(top, rect.top);
       }
       setRise(Math.max(0, Math.round(box.bottom - top)));
     };
@@ -104,6 +117,7 @@ export function EditWorkspace({
   shell = false,
   panelChat = shell,
   ticketChat = false,
+  chatTitle,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
@@ -111,6 +125,8 @@ export function EditWorkspace({
   lastSent = 0,
   barUntilSent = false,
   hasSent = false,
+  change,
+  reviewOpen = false,
 }: EditWorkspaceProps) {
   const firstMessageBar = barUntilSent && !hasSent;
   const [open, setOpen] = useState(false);
@@ -134,6 +150,15 @@ export function EditWorkspace({
   const pinnedChat = usePinnedChat(shell && composerOnly, () => {
     if (!chatDisabledReason) setOpen(true);
   });
+  /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
+  const minimiseOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    setOpen(false);
+    /* The Minimise orb and the messages go; the message bar stays. */
+    const bar = event.currentTarget.querySelector('aiur-composer');
+    if (bar instanceof HTMLElement && !bar.contains(event.target as Node)) bar.focus({ preventScroll: true });
+  };
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -174,6 +199,12 @@ export function EditWorkspace({
             data-ogm-theme={ticketChat && !composerOnly ? 'dark' : undefined}
             hidden={!chatOpen && !composerOnly}
             placement="bottom"
+            /* The message bar ends a dictation with Escape, which is over by the time the key comes back up. */
+            onKeyDownCapture={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.querySelector('[data-recording]'))
+                event.preventDefault();
+            }}
+            onKeyDown={shell && chatOpen && !ticketChat ? minimiseOnEscape : undefined}
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
@@ -192,8 +223,8 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
-            {shell && chatOpen && !ticketChat ? <ChatHead onMinimise={() => setOpen(false)} /> : null}
-            {chat}
+            {shell && chatOpen && !ticketChat ? <ChatHead title={chatTitle} onMinimise={() => setOpen(false)} /> : null}
+            <ComposerAway value={reviewOpen}>{chat}</ComposerAway>
           </GlassSheet>
         )}
         {editing && !panelChat && !firstMessageBar && !(chatOpen && ticketChat) && (
@@ -211,6 +242,7 @@ export function EditWorkspace({
             <Icon name={chatOpen ? 'close' : 'chat'} />
           </GlassOrb>
         )}
+        {shell && composerOnly && !chatDisabledReason ? change : null}
         {editing && shell ? editor : null}
         {editing && !shell && editor != null && (
           <details className="edit-workspace-editor">
@@ -267,6 +299,10 @@ export function GameEditWorkspace({
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
   const [tasks, setTasks] = useState<readonly string[]>([]);
+  /* A half-made review goes with the request when the chat opens over it, and back. */
+  const [reviewDrafts] = useState(() => new Map());
+  const reviewFolded = useRef(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
@@ -285,44 +321,58 @@ export function GameEditWorkspace({
     [openedAt],
   );
   return (
-    <EditWorkspace
-      game={game}
-      editor={editor}
-      editing={editing}
-      shell={shell}
-      panelChat={shell || panelChat}
-      /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
-      ticketChat={
-        privateGameConversationEnabled()
-          ? tasks.length > 0
-          : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
-      }
-      chatDisabledReason={chatDisabledReason}
-      onPanelMap={onPanelMap}
-      onPanelMapClose={onPanelMapClose}
-      lastReply={lastReply}
-      lastSent={lastSent}
-      barUntilSent={barUntilSent}
-      hasSent={hasSent}
-      chat={
-        chatDisabledReason ? (
-          (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
-        ) : (
-          <EditConversation
-            {...conversation}
-            placeholder={shell ? 'Ask for a change' : undefined}
-            onMessages={noteReplies}
-            onReply={noteReplyAt}
-            onSent={noteSent}
-            onHistory={noteHistory}
-            historyWhileClosed={barUntilSent}
-            tasks={tasks}
-            onTasks={setTasks}
-            suspendEditorPortals={suspendEditorPortals}
-          />
-        )
-      }
-    />
+    <ReviewDrafts value={reviewDrafts}>
+      <EditWorkspace
+        game={game}
+        editor={editor}
+        editing={editing}
+        shell={shell}
+        panelChat={shell || panelChat}
+        /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
+        ticketChat={
+          privateGameConversationEnabled()
+            ? tasks.length > 0
+            : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+        }
+        chatTitle={conversation.title}
+        chatDisabledReason={chatDisabledReason}
+        onPanelMap={onPanelMap}
+        onPanelMapClose={onPanelMapClose}
+        lastReply={lastReply}
+        lastSent={lastSent}
+        barUntilSent={barUntilSent}
+        hasSent={hasSent}
+        change={
+          conversation.job && (
+            <EditChange
+              key={conversation.job.id}
+              job={conversation.job}
+              folded={reviewFolded}
+              onReviewOpen={setReviewOpen}
+            />
+          )
+        }
+        reviewOpen={reviewOpen}
+        chat={
+          chatDisabledReason ? (
+            (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
+          ) : (
+            <EditConversation
+              {...conversation}
+              placeholder={shell ? 'Ask for a change' : undefined}
+              onMessages={noteReplies}
+              onReply={noteReplyAt}
+              onSent={noteSent}
+              onHistory={noteHistory}
+              historyWhileClosed={barUntilSent}
+              tasks={tasks}
+              onTasks={setTasks}
+              suspendEditorPortals={suspendEditorPortals}
+            />
+          )
+        }
+      />
+    </ReviewDrafts>
   );
 }
 
@@ -426,4 +476,10 @@ export function useEditorFrameMode(
     // The arena manages its own hold (#2521).
     if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
   }, [frame, mode, playing, arenaActive]);
+  /* The keys and the controller go to the game that plays, not to the button that started it. The arena does so itself.
+     A message that somebody types goes on. */
+  const plays = mode === 'edit' && playing && !arenaActive;
+  useEffect(() => {
+    if (plays && !writes()) frame?.focusGame?.();
+  }, [frame, plays]);
 }

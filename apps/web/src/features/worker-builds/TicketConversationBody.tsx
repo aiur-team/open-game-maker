@@ -12,6 +12,7 @@ import { TaskThread } from './TaskThread';
 import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 import { useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
 import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { useShownTask } from './useShownTask';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketConversationData } from './useTicketConversationData';
 import { WindowMenuLink } from './WindowMenuLink';
@@ -49,15 +50,15 @@ export function TicketConversationBody({
   if (desktop && openTab !== 'chat') setTab('chat');
   const tab = desktop || !task ? 'chat' : openTab;
   const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
-  const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId, showArtifacts);
-  const detail = useTaskDetail(read);
+  const conversation = useTicketConversationData(ticket, creatorId, tab === 'chat');
+  const { detail, data } = useShownTask(task, read, useTaskDetail(read), conversation);
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);
   const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
   const count = useRequestsElsewhere(ticket, creatorId);
   const canRead = data.loading ? undefined : data.canReadReviews;
   const picture = useTaskPicture(ticket, creatorId, { read, detail, rows, canRead });
-  const title = detail.data?.title ?? ticket.title;
+  const title = detail.data?.title ?? job?.plan.title ?? ticket.title;
   const game = task && `/g/${encodeURIComponent(task.gameId)}`;
   const details = task && (
     <TaskDetails
@@ -92,6 +93,7 @@ export function TicketConversationBody({
   );
   return (
     <TaskScope
+      keeps
       layout={layout}
       thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null, settling: !ready }}
     >

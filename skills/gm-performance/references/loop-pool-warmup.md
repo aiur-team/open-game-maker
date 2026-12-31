@@ -3,7 +3,9 @@
 ## Fixed step with render interpolation
 
 The SDK runtime owns the loop: `FixedClock` steps at `STEP_MS` (1000/60) and the live loop clamps each real frame to
-50 ms, so at most three steps run per frame. Simulation goes in `onStep`, drawing in `onFrame`.
+50 ms, so at most three steps run per frame. In an online room the cap is 500 ms, because the other seats wait for this
+one's input, and catching up may take only half the time of the last frame.
+Simulation goes in `onStep`, drawing in `onFrame`.
 
 ```ts
 type Body = { prevX: number; prevY: number; x: number; y: number; sprite: { setPosition(x: number, y: number): void } };
@@ -23,8 +25,8 @@ function teleport(b: Body, x: number, y: number) { b.x = b.prevX = x; b.y = b.pr
 
 Outside `onFrame`, `runtime.clock.alpha` is the same value. Rotation interpolates on the short
 arc (or slerp in 3D). Hit-stop pauses the step for the frozen actors only, counted in ticks (gm-game-feel), and the
-render keeps drawing at the frozen positions. Detail on step size and tunnelling: `vendor/gamedev/physics-tuning`,
-`references/timestep-and-ccd.md`.
+render keeps drawing at the frozen positions. Step size, bodies that pass through walls and
+unstable stacks: [physics](physics.md).
 
 ## Pools with hard caps
 

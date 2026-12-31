@@ -10,6 +10,7 @@ import { useTaskThread, type TaskThreadData } from '../worker-builds/TaskScope';
 import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
 import { useReviewLayout, useTicketReviewLayout, type TaskTab } from '../worker-builds/TicketReviewLayout';
 import { useRequestsElsewhere, useTaskPicture } from '../worker-builds/useTaskHeader';
+import { useShownTask } from '../worker-builds/useShownTask';
 import { useTaskDetail, useTaskRead } from '../worker-builds/useTaskReads';
 import { useTicketConversationData } from '../worker-builds/useTicketConversationData';
 import { openTask } from './conversation';
@@ -40,9 +41,9 @@ export function useJobTicketViews(
       : { gameId: job.gameId, ticket: String(job.aiurIssueNumber), title: job.plan.title };
   const [tab, setTab] = useState<TaskTab>('chat');
   const layout = useTicketReviewLayout(task ? tab : 'chat', setTab);
-  const data = useTicketConversationData(task, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId);
-  const detail = useTaskDetail(read);
+  const conversation = useTicketConversationData(task, creatorId, tab === 'chat');
+  const { detail, data } = useShownTask(task, read, useTaskDetail(read), conversation);
   const picture = useTaskPicture(task, creatorId, {
     read,
     detail,

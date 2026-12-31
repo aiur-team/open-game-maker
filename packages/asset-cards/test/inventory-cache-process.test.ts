@@ -39,7 +39,7 @@ for (const { mode, root, cacheDir, text } of JSON.parse(checks)) {
   hashed = [];
   let error;
   try {
-    if (mode === 'refresh') await createLibraryInventory(root, [], { cacheDir });
+    if (mode === 'refresh') await createLibraryInventory(root, [], { cacheDir, assetIds: ['t1:example/file@1'] });
     else await verifyLibraryInventory(root, parseLibraryInventory(text),
         { cacheDir, fresh: mode === 'fresh' || mode === 'changed' });
   } catch (caught) {
@@ -69,7 +69,7 @@ async function cachedLibrary(mode: string) {
   );
   writeFileSync(asset, 'original');
   writeFileSync(join(root, 'packs/example/1/hash-manifest.txt'), `${digest('original')}  8  file.txt\n`);
-  const text = await createLibraryInventory(root, [], { cacheDir });
+  const text = await createLibraryInventory(root, [], { cacheDir, assetIds: ['t1:example/file@1'] });
   const cacheFile = join(
     cacheDir,
     readdirSync(cacheDir).find((name) => name.endsWith('.cache'))!,

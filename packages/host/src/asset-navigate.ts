@@ -42,7 +42,7 @@ export function openBootstrap(
   frame: HTMLIFrameElement,
   binding: { proof: string; connected: Promise<boolean>; arm(): void },
   page: URL,
-  onProgress?: () => void,
+  onProgress?: (opening: number) => void,
 ): () => void {
   const stopRuntime = serveFrameRuntime(frame, page.origin, binding.proof, onProgress);
   void binding.connected.then((connected) => connected || stopRuntime());
@@ -71,7 +71,7 @@ export function navigateAssetFrame(
     gameId: string;
     buildId: string;
     params?: URLSearchParams;
-    onProgress?: () => void;
+    onProgress?: (opening: number) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;

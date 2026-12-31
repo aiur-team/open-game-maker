@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { BUILD_LINK } from './published-play-link.ts';
+
 type Rect = { x: number; y: number; w: number; h: number };
 type Score = { ssim: number; meanColour: number; pass: boolean };
 interface Frame {
@@ -151,6 +153,8 @@ function verdict(input: {
   if (report.version !== 1 || !Array.isArray(report.frames) || !report.frames.length)
     return advise('parity report is incomplete');
   if (!report.build) return advise('parity report is not for a published build');
+  if (input.play && BUILD_LINK.test(new URL(input.play).pathname))
+    return advise('the round plays a short link, which does not say its build: give the link with ?build=');
   const playBuild = input.play ? new URL(input.play).searchParams.get('build') : null;
   if (playBuild && playBuild !== report.build)
     return advise(`parity report is for build ${report.build}, the round plays ${playBuild}`);

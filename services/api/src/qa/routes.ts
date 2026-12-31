@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
 import { hasInternalCredential } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
@@ -103,15 +104,14 @@ async function commitQa(
   owner?: string,
 ) {
   if (!/^g_[A-Za-z0-9_-]{1,126}$/u.test(id)) throw new HttpError(400, 'qa_game_invalid');
-  const response = await fetch(
-    `${deps.config.commitInternalUrl.replace(/\/$/u, '')}/internal/qa/${action}/${encodeURIComponent(id)}`,
-    {
-      method,
-      headers: { authorization: `Bearer ${deps.config.commitServiceToken}`, 'content-type': 'application/json' },
-      ...(owner ? { body: JSON.stringify({ owner }) } : {}),
-      signal: AbortSignal.timeout(30_000),
-    },
-  ).catch(() => null);
+  const commit = commitService(deps);
+  if (!commit) throw new HttpError(409, 'qa_commit_service_unavailable');
+  const response = await fetch(`${commit.baseUrl}/internal/qa/${action}/${encodeURIComponent(id)}`, {
+    method,
+    headers: { authorization: `Bearer ${commit.token}`, 'content-type': 'application/json' },
+    ...(owner ? { body: JSON.stringify({ owner }) } : {}),
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => null);
   if (!response?.ok) throw new HttpError(409, 'qa_commit_service_unavailable');
   const value = (await response.json().catch(() => null)) as unknown;
   if (typeof value !== 'object' || value === null || Array.isArray(value))

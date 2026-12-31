@@ -2,18 +2,23 @@ import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, Link, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../lib/api/client';
 import { startGamepadPoller } from '../../lib/input';
 import { AdminLayout } from './AdminLayout';
+import { AdminMoreLinks } from './AdminSections';
 import { adminRequest } from './api';
+import { loadScreens } from '../../test/load-screens';
 import { route } from './route';
+
+beforeAll(() => loadScreens(route));
 
 const directory = vi.hoisted(() => ({ failed: false }));
 
 const access = vi.hoisted(() => ({ error: undefined as Error | undefined }));
 
+vi.mock('./costs/useCosts', () => ({ useAdminCosts: () => ({ isPending: false, isError: false, data: null }) }));
 vi.mock('./api', () => ({
   adminRequest: vi.fn(),
   useAdminMe: (() => {
@@ -40,6 +45,7 @@ vi.mock('./api', () => ({
   useAdminBuilds: () => ({ isPending: true }),
   useAdminSettings: () => ({ isPending: true }),
   useAdminUnopenedMailCount: () => ({ data: 2, isError: false }),
+  useIntake: () => ({ isPending: true }),
 }));
 vi.mock('./AdminImport', () => ({ AdminImport: () => <h1>Import a game</h1> }));
 vi.mock('./AdminMail', () => ({ AdminMail: () => <h1>Outbox</h1> }));
@@ -332,13 +338,12 @@ it('lets an open outbox navigate between its list and detail during a temporary 
   }
 });
 
-it('links to mail, Resources and repository imports below All agents on People', async () => {
+it('links to mail and repository imports below All agents on People', async () => {
   const router = renderAdmin();
   const tools = screen.getByRole('navigation', { name: 'Admin tools' });
   expect(Array.from(tools.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
     '/all/activity',
     '/admin/mail',
-    '/admin/resources',
     '/admin/import',
   ]);
   expect(screen.getAllByRole('link', { name: 'All agents' })).toHaveLength(1);
@@ -346,6 +351,39 @@ it('links to mail, Resources and repository imports below All agents on People',
   fireEvent.click(screen.getByRole('link', { name: 'Import a game' }));
   expect(router.state.location.pathname).toBe('/admin/import');
   expect(await screen.findByRole('heading', { name: 'Import a game' })).toBeVisible();
+});
+
+it.each([
+  ['/admin', 'People'],
+  ['/admin/budgets', 'Resources'],
+  ['/admin/energy', 'Resources'],
+  ['/admin/builds', 'Work'],
+  ['/admin/intake', 'Intake'],
+])('shows the same four tabs on a computer at %s', (path, tab) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const router = renderAdmin(path);
+  const tabs = within(screen.getByRole('group', { name: 'Admin sections' })).getAllByRole('button');
+  expect(tabs.map((button) => button.textContent)).toEqual(['People', 'Resources', 'Work', 'Intake']);
+  expect(tabs.filter((button) => button.getAttribute('aria-pressed') === 'true')).toEqual([
+    screen.getByRole('button', { name: tab }),
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: tab === 'People' ? 'Work' : 'People' }));
+  expect(router.state.location.pathname).toBe(tab === 'People' ? '/admin/builds' : '/admin');
+});
+
+it('keeps the pages without a tab one press away on Work', () => {
+  render(
+    <MemoryRouter>
+      <AdminMoreLinks />
+    </MemoryRouter>,
+  );
+  const links = within(screen.getByRole('navigation', { name: 'More admin pages' })).getAllByRole('link');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '/admin/invites',
+    '/admin/resources',
+    '/admin/energy',
+    '/admin/ui',
+  ]);
 });
 
 it('moves controller focus into Admin tools and activates the focused link', async () => {

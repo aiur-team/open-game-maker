@@ -7,7 +7,6 @@ export function useEntryHold({
   accessFailed,
   accessPending,
   canEdit,
-  roomPeer,
   shown,
 }: {
   holdingList: boolean;
@@ -15,14 +14,13 @@ export function useEntryHold({
   accessFailed: boolean;
   accessPending: boolean;
   canEdit: boolean;
-  roomPeer: boolean;
   /** The editor shows its game, a settled no-build stage or the coming-soon state, or the game failed to load. */
   shown: boolean;
 }) {
   useEffect(() => {
     if (!holdingList) return;
     if (accessFailed) onEntryReady?.('ready');
-    else if (!accessPending && !canEdit && !roomPeer) onEntryReady?.('denied');
+    else if (!accessPending && !canEdit) onEntryReady?.('denied');
     else if (shown) onEntryReady?.('ready');
-  }, [holdingList, onEntryReady, accessFailed, accessPending, canEdit, roomPeer, shown]);
+  }, [holdingList, onEntryReady, accessFailed, accessPending, canEdit, shown]);
 }

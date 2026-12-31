@@ -18,8 +18,14 @@ type CanvasView = {
   places: ReadonlyMap<string, NormalizedPoint>;
   /** Things in the creator's hand, this many pixels from their places. */
   held?: { ids: readonly string[]; x: number; y: number };
+  /** Each tap of Select adds a thing to what is selected, or takes it away. */
+  adding?: boolean;
+  /** The one thing that was picked in the list of what is placed: its values wait until it is pressed again. */
+  listed?: string;
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
+  /** What is in hand cannot stand here. */
+  refused?: boolean;
 };
 
 /** What is on the canvas now. The panel, the tool nav and the canvas are separate places of the one open editor. */
@@ -90,7 +96,8 @@ export function useThingBox(id: string | undefined): CSSProperties | undefined {
   const by = held?.ids.includes(id) ? held : { x: 0, y: 0 };
   return {
     left: `calc(${place.x * zoom * 100}% + ${x + by.x - px / 2}px)`,
-    top: `calc(${place.y * zoom * 100}% + ${y + by.y - px * RING}px)`,
+    /* The game can end above the bottom of the layer (glass-editor-board.css). */
+    top: `calc(${place.y * zoom} * var(--edit-game-height, 100%) + ${y + by.y - px * RING}px)`,
     width: px,
     height: px,
   };
@@ -98,27 +105,47 @@ export function useThingBox(id: string | undefined): CSSProperties | undefined {
 
 /** The boxes of the things in view, by their middles on the page. */
 function boxes(stage: HTMLElement, size: EditorSize) {
-  const { x, y, zoom, places } = useCanvasView.getState();
-  const page = stage.getBoundingClientRect();
+  const { zoom, places } = useCanvasView.getState();
+  const picture = pictureOf(stage)!;
   const px = BOX_PX[size] * zoom;
   return Array.from(places, ([id, place]) => ({
     id,
     reach: px / 2,
-    x: page.left + x + place.x * page.width * zoom,
-    y: page.top + y + place.y * page.height * zoom + (0.5 - RING) * px,
+    x: picture.left + place.x * picture.width,
+    y: picture.top + place.y * picture.height + (0.5 - RING) * px,
   }));
 }
 
-/** The thing whose box holds a page point; of several, the one whose middle is nearest. */
-export function thingAt(stage: HTMLElement, point: PagePoint, size: EditorSize): string | undefined {
+/** The thing whose box holds a page point; of several, or of those `among` them, the one whose middle is nearest. */
+export function thingAt(stage: HTMLElement, point: PagePoint, size: EditorSize, among?: readonly string[]) {
   let nearest: { id: string; far: number } | undefined;
   for (const box of boxes(stage, size)) {
+    if (among && !among.includes(box.id)) continue;
     const across = Math.abs(box.x - point.x);
     const down = Math.abs(box.y - point.y);
     const far = Math.hypot(across, down);
     if (across <= box.reach && down <= box.reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
   }
   return nearest?.id;
+}
+
+/** The thing whose middle is nearest a page point, and no further from it than `reach` pixels. */
+export function thingNear(stage: HTMLElement, { x, y }: PagePoint, size: EditorSize, reach: number) {
+  let nearest: { id: string; far: number } | undefined;
+  for (const box of boxes(stage, size)) {
+    const far = Math.hypot(box.x - x, box.y - y);
+    if (far <= reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
+  }
+  return nearest?.id;
+}
+
+/** The middle of a thing in view, on the page. */
+export function middleOf(stage: HTMLElement | null | undefined, id: string): PagePoint | undefined {
+  const place = useCanvasView.getState().places.get(id);
+  const picture = pictureOf(stage);
+  return place && picture
+    ? { x: picture.left + place.x * picture.width, y: picture.top + place.y * picture.height }
+    : undefined;
 }
 
 /** Whether a point is in the rectangle between two others. */

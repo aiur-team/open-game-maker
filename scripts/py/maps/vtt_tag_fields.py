@@ -90,3 +90,33 @@ def coerce(raw: dict) -> tuple[dict, list]:
             out[k] = None
     out["description"] = str(raw.get("description") or "")[:300]
     return out, dropped
+
+
+# A variation named after a place really is redrawn as that place: `Desert`, `Frozen`, `Overgrown`.
+LOOK_PLACES = {"desert": "desert", "sand": "desert", "snow": "snow", "snowy": "snow", "winter": "snow", "frozen": "snow",
+               "ice": "snow", "arctic": "snow", "jungle": "jungle", "forest": "forest", "swamp": "swamp", "beach": "beach",
+               "underwater": "underwater", "ruins": "ruins", "ruined": "ruins", "abandoned": "ruins", "graveyard": "graveyard",
+               "sewer": "sewer", "cave": "cave", "sky": "sky"}
+
+
+def apply_look(tags: dict, look_words) -> list:
+    """The variation's file name says Day, Night, Winter, Flood...: code knows these, so they override any model.
+    Returns the fields code set."""
+    set_by_code = []
+    for word in look_words:
+        w = SYN.get(word, word)
+        for k in ("time_of_day", "season"):
+            if w in VOCAB[k] and tags.get(k) != w:
+                tags[k] = w
+                set_by_code.append(k)
+        if w in VOCAB["weather"] and w not in tags.get("weather", []):
+            tags["weather"] = [w, *[x for x in tags.get("weather", []) if x != "clear"]][:MULTI["weather"]]
+            set_by_code.append("weather")
+        place = LOOK_PLACES.get(word)
+        if place and place not in tags.get("environments", []):
+            tags["environments"] = [place, *tags.get("environments", [])][:MULTI["environments"]]
+            set_by_code.append("environments")
+        if w == "night" and "sunlight" in tags.get("light_sources", []):
+            tags["light_sources"] = ["moonlight", *[x for x in tags["light_sources"] if x not in ("sunlight", "moonlight")]]
+            set_by_code.append("light_sources")
+    return set_by_code

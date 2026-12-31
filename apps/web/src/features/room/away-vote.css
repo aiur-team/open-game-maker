@@ -1,0 +1,26 @@
+.away-vote {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+/* The names stand under each other with their boxes in one column. */
+.away-vote > .ogm-glass-checkbox {
+  width: min(100%, 220px);
+}
+.away-vote > .ogm-glass-checkbox > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.away-vote > .ogm-glass-checkbox:has(> input:disabled) {
+  cursor: default;
+}
+.away-vote > .ogm-glass-checkbox:has(> input:disabled:not(:checked)) > span {
+  opacity: var(--ogm-component-disabled-opacity);
+}
+/* Somebody else's tick has to be seen, although only he can change it. */
+.away-vote > .ogm-glass-checkbox > input:disabled:checked {
+  opacity: 1;
+}
+.away-vote-seconds {
+  font-variant-numeric: tabular-nums;
+}

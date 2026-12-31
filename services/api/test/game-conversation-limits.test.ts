@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { stopTarget } from '../src/costs/controls.js';
 import { hasNoLimit, hasNoLimitNow, requireDailyRoom } from '../src/game-conversation/limits.js';
 import { GENERATION, beginTurn } from '../src/game-conversation/store.js';
 import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
@@ -172,4 +173,14 @@ it('tells the host once when somebody without a limit passes 500 answers in a da
   expect([(await send(owner, 'm501')).status, (await send(owner, 'm502')).status]).toEqual([200, 200]);
   expect(busy()).toEqual([{ event: 'conversation_sender_busy', userId: owner, answersInADay: 500 }]);
   expect(JSON.stringify(deps.lines)).not.toContain('secret');
+});
+
+it('asks no model and stores no message while an admin has stopped the agents (#3721)', async () => {
+  const { deps, send, upload } = await setup();
+  stopTarget(deps.db, 'agents', { userId: 'u-admin' }, new Date());
+  const refused = await send(maker, 'm1');
+  expect([refused.status, await refused.json()]).toMatchObject([503, { error: 'paused_by_admin' }]);
+  expect(deps.gameConversation!.answer).not.toHaveBeenCalled();
+  // Nothing else of the game stops: a picture is still stored for the message to come.
+  expect((await upload(maker)).status).toBe(201);
 });

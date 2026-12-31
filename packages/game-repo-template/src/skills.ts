@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { isExecutable, listFiles, TEMPLATES, WORKSPACE_ROOT } from './files.js';
+import { instanceSkillNames, SkillLayerError } from './instance-skills.js';
 
 export type SkillPack = {
   version: string;
@@ -13,9 +14,10 @@ export type SkillPack = {
 };
 
 // The `gm-*` pack from `<root>/skills` (OGM-091) when it exists, else the placeholder shipped in this package.
-export function skillPack(root: string = WORKSPACE_ROOT): SkillPack {
+// `shared` is the host's checkout of the instance's shared repository; its skills follow core's.
+export function skillPack(root: string = WORKSPACE_ROOT, shared?: string): SkillPack {
   const real = join(root, 'skills');
-  if (hasPack(real)) return workspaceSkillPack(root, real);
+  if (hasPack(real)) return workspaceSkillPack(root, real, shared);
   const source = join(TEMPLATES, 'skills');
   const rawLock = readFileSync(join(source, 'skills.lock'), 'utf8');
   const parsed = JSON.parse(rawLock) as { pack?: unknown };
@@ -43,33 +45,30 @@ function hasPack(dir: string): boolean {
   return existsSync(dir) && skillNames(dir).length > 0;
 }
 
-/** Shared preferences and asset policy participate in the pack version used by workers and local sync. */
+/* What an install or a build leaves in a skill folder: a fresh checkout has the same skills without it. */
+const BUILT = /(?:^|\/)(?:node_modules|dist|__pycache__)\/|\.tsbuildinfo$/u;
+
+/** Workers and local sync take the pack again when this changes, so it follows every file of every skill in it. */
 export function skillPackVersion(dir: string, baseVersion: string): string {
-  const core = join(dir, 'gm-core');
-  const file = join(core, 'SKILL.md');
-  const preferenceReference = 'references/creator-preferences.md';
-  const reference = join(core, preferenceReference);
-  const hasReference = existsSync(reference);
-  const content = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const preferences = hasReference ? readFileSync(reference, 'utf8') : content;
-  const section = /<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/.exec(preferences)?.[0] ?? '';
-  const assetPolicy = /<!-- game-owned-assets:start -->[\s\S]*?<!-- game-owned-assets:end -->/.exec(content)?.[0];
-  const releaseSkill = join(dir, 'gm-release-version', 'SKILL.md');
   const hash = createHash('sha256');
-  // Workers use the version to decide whether to download the relocated files.
-  if (hasReference) hash.update(preferenceReference).update('\0');
-  hash.update(section);
-  if (assetPolicy) hash.update('\0').update(assetPolicy);
-  if (existsSync(releaseSkill)) hash.update('\0').update(readFileSync(releaseSkill, 'utf8'));
-  const digest = hash.digest('hex').slice(0, 16);
-  return `${baseVersion}+${digest}`;
+  for (const root of workspacePackRoots(dir))
+    for (const path of listFiles(join(dir, root)).filter((file) => !BUILT.test(file))) {
+      const content = createHash('sha256')
+        .update(readFileSync(join(dir, root, path)))
+        .digest('hex');
+      hash.update(`${root}/${path}\0${content}\n`);
+    }
+  return `${baseVersion}+${hash.digest('hex').slice(0, 16)}`;
 }
 
-function workspacePackFiles(dir: string): SkillPack['files'] {
-  const roots = readdirSync(dir, { withFileTypes: true })
+function workspacePackRoots(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && (entry.name.startsWith('gm-') || entry.name === 'vendor'))
     .map((entry) => entry.name)
     .sort();
+}
+
+function workspacePackFiles(dir: string, roots: readonly string[]): SkillPack['files'] {
   const files = roots.flatMap((name) =>
     listFiles(join(dir, name)).map((path) => {
       const content = readFileSync(join(dir, name, path), 'utf8');
@@ -83,9 +82,24 @@ function workspacePackFiles(dir: string): SkillPack['files'] {
   return files;
 }
 
-function workspaceSkillPack(root: string, dir: string): SkillPack {
-  const files = workspacePackFiles(dir);
-  const version = skillPackVersion(dir, packVersion(root, dir));
+function sharedSkillFiles(shared: string | undefined, core: SkillPack['files']): SkillPack['files'] {
+  if (shared === undefined) return [];
+  if (!existsSync(shared)) throw new SkillLayerError(`${shared} is no checkout of the instance's shared repository`);
+  const taken = new Set([
+    ...discoverySkills(core).map(({ name }) => name),
+    ...core.map(({ path }) => path.split('/')[0]!),
+  ]);
+  const dir = join(shared, 'skills');
+  return workspacePackFiles(dir, instanceSkillNames(dir, taken));
+}
+
+function workspaceSkillPack(root: string, dir: string, shared?: string): SkillPack {
+  const core = workspacePackFiles(dir, workspacePackRoots(dir));
+  const own = sharedSkillFiles(shared, core);
+  const files = [...core, ...own];
+  const instance = createHash('sha256').update(JSON.stringify(own)).digest('hex').slice(0, 16);
+  // Workers download the pack again when its version changes, so the instance's files are part of it.
+  const version = `${skillPackVersion(dir, packVersion(root, dir))}${own.length ? `.${instance}` : ''}`;
   const lock = `${JSON.stringify(
     {
       v: 1,

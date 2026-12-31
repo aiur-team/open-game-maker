@@ -167,11 +167,6 @@
 }
 
 /* The Resources page. */
-.resource-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
 .resource-tile {
   display: flex;
   min-width: 0;
@@ -200,16 +195,18 @@
 .resource-icon-newGames {
   color: var(--ogm-role-create);
 }
-.resource-icon-edits {
-  color: var(--ogm-role-needs-you);
-}
-.resource-icon-voice {
+.resource-icon-voice,
+.resource-icon-elevenlabs {
   color: var(--ogm-role-agents);
 }
-.resource-icon-images {
+.resource-icon-images,
+.resource-icon-openrouter {
   color: var(--ogm-role-focus);
 }
 .settings-row.resource-quality {
   flex-direction: column;
   align-items: stretch;
+}
+.energy-history .admin-toggle-row > .ogm-glass-segmented {
+  flex: 0 0 160px;
 }

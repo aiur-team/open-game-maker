@@ -1,6 +1,6 @@
 ---
 name: gm-glass
-description: Load when changing the Open Game Maker web app itself (apps/web): shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
+description: Load when changing the Open Game Maker web app itself (apps/web), its shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
 ---
 
 # OGM Glass web work
@@ -24,8 +24,8 @@ Match the artboard exactly: layout, spacing, sizes, colours, type, radii and gla
 `apps/web/src/glass-tokens.css` and `apps/web/public/glass-pointer-tokens.css` (`--check` verifies both). Never create
 a competing design system or change a game's own art to match app chrome.
 
-For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `audit`, `polish`,
-`layout`, `typeset`, `adapt`; gm-core sets its environment). The artboard and the creator's decisions win over its
+For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `polish`,
+`layout`, `typeset`, `adapt`; `gm-core` ([build-offline.md](../gm-core/references/build-offline.md)) sets its environment). The artboard and the creator's decisions win over its
 suggestions.
 
 ## Library upkeep
@@ -44,6 +44,13 @@ A PR that adds or changes a reusable app UI component (a shared control, card, s
 `screens.md`, and writes `Executor: canvas <component>` in the workpad: workers have no canvas tool, so the Executor
 carries it to the canvas and the export. Building from an exported design is [gm-design-implement](../gm-design-implement/SKILL.md).
 
+## Glass or flat
+
+Read [glass-or-flat.md](references/glass-or-flat.md) before you choose the look of a part. Glass is for what you press
+and what floats: buttons, calls to action, cards that open something, sheets and menus. Flat is for what you read or
+type into: information, lists, rows, labels, input boxes, chat bubbles. Glass never sits on glass, and a flat area
+inside glass stays flat.
+
 ## Creator rules for app UI
 
 - One accent per context; chat is blue (preference `context-accent-colour`). It supersedes older artboards that show
@@ -56,11 +63,13 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - No buttons, toggles, badges or accessible labels for AI-generated assets in app screens (preferences
   `ai-asset-controls`, `ai-asset-markers`, 2026-12-01); the metadata still records it.
 - No licence label on asset tiles or rows (catalogue, editor drawer, picks, New Game assets, sound rows, review and
-  selection windows; preference `asset-licence-labels`, 2026-12-20). The licence stays in the asset data and in its
-  detail preview.
+  selection windows) or on an asset's own page; preference `asset-licence-labels`, 2026-12-20. The licence stays in the
+  asset data; only a map for reference alone says so on its page.
 - Every asset view is the shared `AssetBrowser` and follows Kevin's 2026-12-21 rules: rows fill the width, never a fixed
   column count (`asset-view-columns`); filter and sort are separate controls with the same choices at every size
-  (`asset-filter-sort`); one control selects a whole album, category or filtered list (`asset-select-all`); colour marks
+  (`asset-filter-sort`); a picture goes into a category or opens an asset, the corner button reviews either, and bulk
+  select turns the corners into checkboxes that work across categories (`asset-open-review-bulk`); in it, one control
+  selects a whole album, category or filtered list (`asset-select-all`); colour marks
   only a chosen thumb (`asset-selection-thumbs`); the rating totals open a list to edit them (`asset-ratings-list`);
   audio without a cover gets a varied gradient design (`asset-audio-art`).
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in

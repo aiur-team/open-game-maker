@@ -21,18 +21,18 @@ type Props = {
   shipped: DesignDoc;
   propertyBaseline?: DesignDoc;
   overrideKeys?: string[];
+  liveKeys?: readonly string[];
   selectedIds: readonly string[];
   readOnly: boolean;
   saving?: boolean;
   saveDisabled?: boolean;
-  agentEditDisabledReason?: string;
   error?: string;
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onAction(id: string): void;
   arena?: ArenaControls;
   onRevert(changes: readonly PanelChange[]): void;
-  onSave(changes: readonly PanelChange[]): void;
+  onSave?(): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
   /** A still of the running game, for the saved side of the before/after split. */
   captureLook?(): Promise<string | undefined>;
@@ -57,11 +57,11 @@ export function DevPanelHost({
   shipped,
   propertyBaseline = shipped,
   overrideKeys = [],
+  liveKeys,
   selectedIds,
   readOnly,
   saving = false,
   saveDisabled = false,
-  agentEditDisabledReason,
   error,
   onCommand,
   onInstanceCount,
@@ -110,6 +110,7 @@ export function DevPanelHost({
     shipped,
     propertyBaseline,
     overrideKeys,
+    liveKeys,
     selectedIds,
     selectedEntity,
     lastEntity: lastEntity.current,
@@ -175,11 +176,10 @@ export function DevPanelHost({
           changed={changed.length}
           saving={readOnly || saving}
           saveDisabled={saveDisabled}
-          saveDisabledReason={agentEditDisabledReason}
           error={error}
           onCollapse={panel.id === 'arena' && panel.arena ? arena?.close : undefined}
           onRevert={() => onRevert(changed)}
-          onSave={() => onSave(changed)}
+          onSave={onSave}
           compare={savedLook && compareRoot ? { on: split, onChange: setSplit } : undefined}
         >
           {(expanded) => (
@@ -219,7 +219,7 @@ export function DevPanelHost({
         <UiLibraryPanel gallery={uiLibrary} onClose={() => setSelected(undefined)} />
       ) : null}
       {panel && split && unsaved && savedLook && compareRoot ? (
-        <SplitCompare before={savedLook} root={compareRoot} />
+        <SplitCompare before={savedLook} root={compareRoot} panel={document.querySelector('.dev-panel')} />
       ) : null}
     </>
   );

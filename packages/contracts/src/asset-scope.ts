@@ -29,7 +29,7 @@ export const AssetScopeRules = z
 export type AssetScopeRules = z.infer<typeof AssetScopeRules>;
 
 /**
- * `docs/<slug>/assets.scope.json`: which artists, styles, packs and sub-packs a game draws from (#2382).
+ * `assets.scope.json` in the game's folder: which artists, styles, packs and sub-packs a game draws from (#2382).
  * A pack is in scope when it is listed, has a listed sub-pack (then only those sub-packs), or matches every
  * non-empty one of `artists` and `styles`. With nothing included every pack is in scope. Excludes always win.
  */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { ReviewCardDraft } from '../worker-builds/ReviewCard';
 import type { GameCommand } from '@ogm/contracts';
 import { ReviewCommandCard } from '../worker-builds/ReviewCommandCard';
@@ -6,13 +6,12 @@ import { rememberScopedAnswer } from '../worker-builds/useAnsweredReviews';
 import { beginDeckSend, finishDeckSend, useReviewDraft, keepCardDraft, useServerDrafts } from './drafts';
 
 /** The legacy review URL and decision walk use the same card as the ticket and request list. */
-type ReviewDeckProps = {
+type ReviewDeckProps = Pick<ComponentProps<typeof ReviewCommandCard>, 'round' | 'onSendingChange'> & {
   gameId: string;
   command: GameCommand;
   onAnswered?(choice?: string): void;
   voice?: ReactNode;
   owner?: { creatorId: string; sessionId?: string };
-  onSendingChange?(sending: boolean): void;
   correcting?: boolean;
   readOnly?: boolean;
 };
@@ -42,9 +41,9 @@ function ReviewDeckCard({
   onAnswered,
   voice,
   owner,
-  onSendingChange,
   correcting = false,
   readOnly = false,
+  ...card
 }: ReviewDeckProps) {
   const draftLoading = useServerDrafts(gameId);
   const prior = useReviewDraft(command);
@@ -92,7 +91,7 @@ function ReviewDeckCard({
       onDraftChange={(draft) => {
         if (correcting || !prior.sent) keepCardDraft(gameId, command, draft);
       }}
-      onSendingChange={onSendingChange}
+      {...card}
       onSend={{
         start() {
           token.current = beginDeckSend(command);

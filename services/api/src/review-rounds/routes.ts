@@ -9,12 +9,12 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
-import { editorBuildUrl, sliceUrl } from '../games/editor-url.js';
+import { editorBuildUrl, longBuildLink, sliceUrl } from '../games/editor-url.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode, roundDecisions } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
 import { logReviewFeedRefresh } from './feed-log.js';
-import { requireCommandOwner } from '../commands/owner.js';
+import { requireReviewOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
@@ -40,7 +40,7 @@ export default new Hono<ApiBindings>()
     if (!isTrustedAppOrigin(deps.config, asked.origin) || asked.username || asked.password || asked.hash)
       throw new HttpError(400, 'invalid_play_url');
     /* The private preview is this app at its other address: a link stored there opens the same build. */
-    const target = new URL(`${new URL(deps.config.appOrigin).origin}${asked.pathname}${asked.search}`);
+    const target = longBuildLink(deps, game, asked.pathname + asked.search);
     const gamePath = `/g/${encodeURIComponent(game.id)}`;
     const livePrefix = game.slug ? `/live/${encodeURIComponent(game.slug)}/` : '';
     const playPath = game.slug ? `/play/${encodeURIComponent(game.slug)}` : '';
@@ -317,8 +317,7 @@ export default new Hono<ApiBindings>()
     });
   })
   .post('/games/:gameId/review-rounds/:id/answer', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const answer = await parseBody(c, Answer);
     const deps = c.get('deps');
     const round = getRound(deps.db, game.id, c.req.param('id'));
@@ -375,8 +374,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'answered' });
   })
   .post('/games/:gameId/review-rounds/:id/dismiss', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const deps = c.get('deps');
     const dismissedAt = deps.db.transaction((tx) => {
       const round = getRound(tx, game.id, c.req.param('id'));
@@ -395,8 +393,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'dismissed', remainingMs });
   })
   .delete('/games/:gameId/review-rounds/:id/dismiss', (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const deps = c.get('deps');
     deps.db.transaction((tx) => {
       const round = getRound(tx, game.id, c.req.param('id'));

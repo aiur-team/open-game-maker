@@ -33,11 +33,11 @@ describe('gm-game-feel skill', () => {
     for (const file of linkedFiles(text, ROOT)) expect(existsSync(file), file).toBe(true);
   }, 300_000);
 
-  it('keeps one rule in one place: combat rules live in gm-combat, platformer cards stay in the platformer route', () => {
+  it('keeps one rule in one place: combat rules live in gm-combat, movement cards live here', () => {
     const text = readFileSync(SKILL, 'utf8');
     expect(text).toContain('`gm-combat`');
-    expect(existsSync(join(SKILLS, 'gm-genre-platformer/references/cards/jump-buffer-coyote.md'))).toBe(true);
-    expect(existsSync(join(SKILLS, 'gm-genre-platformer/references/cards/hit-feedback-tiers.md'))).toBe(false);
+    for (const card of ['jump-buffer-coyote', 'run-accel-turn', 'deadzone-camera', 'one-way-platforms'])
+      expect(existsSync(join(ROOT, `references/cards/${card}.md`)), card).toBe(true);
   });
 
   it('cites the standing creator preferences it relies on by their registry ids', () => {
@@ -49,9 +49,62 @@ describe('gm-game-feel skill', () => {
     }
   });
 
+  it('names camera and motion techniques with numbers, and credits a source it may only link to', () => {
+    const page = readFileSync(join(ROOT, 'references/camera-and-motion.md'), 'utf8');
+    for (const heading of ['Say it with the right name', 'Camera', 'Motion', 'The usual mistakes', 'Prove it'])
+      expect(page).toContain(`## ${heading}`);
+    expect(page).toContain('https://gamedev-cheatsheet.com/');
+    for (const file of linkedFiles(page, join(ROOT, 'references'))) expect(existsSync(file), file).toBe(true);
+  });
+
   it('states feel in frames so a worker can measure it', () => {
     const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
     expect(tiers).toMatch(/\| Hit-stop \(both fighters\) \| 2-3 f \|/);
     expect(readFileSync(SKILL, 'utf8')).toContain('--record-fps 60');
+  });
+
+  it('flashes with calls Phaser 4 still has: setTintFill only logs an error', () => {
+    const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
+    expect(tiers).not.toContain('(`setTintFill`)');
+    expect(tiers).toContain('setTintMode(Phaser.TintModes.FILL)');
+  });
+
+  it('gives the movement cards ranges that reach every value in controls-feel', () => {
+    const controls = readFileSync(join(ROOT, 'references/controls-feel.md'), 'utf8');
+    const card = (name: string) => readFileSync(join(ROOT, `references/cards/${name}.md`), 'utf8');
+    const range = (text: string, knob: string) =>
+      text
+        .match(new RegExp(`name: ${knob}, range: \\[([\\d.]+), ([\\d.]+)\\]`))!
+        .slice(1)
+        .map(Number);
+    const air = controls.match(/\| Air control \| [\d.]+-([\d.]+) \| .* \| ([\d.]+)-[\d.]+ \|/)!;
+    expect(range(card('run-accel-turn'), 'airControl')).toEqual([Number(air[2]), Number(air[1])]);
+    for (const [row, knob] of [
+      ['Coyote time', 'coyoteMs'],
+      ['Jump buffer', 'jumpBufferMs'],
+    ] as const) {
+      const window = controls.match(new RegExp(`\\| ${row} \\| [^|(]*\\((\\d+)-(\\d+) ms\\)`))!;
+      expect(range(card('jump-buffer-coyote'), knob), row).toEqual(window.slice(1).map(Number));
+    }
+  });
+
+  it('gives the camera card the box and the smoothing of camera-and-motion', () => {
+    const page = readFileSync(join(ROOT, 'references/camera-and-motion.md'), 'utf8');
+    const card = readFileSync(join(ROOT, 'references/cards/deadzone-camera.md'), 'utf8');
+    const range = (knob: string) =>
+      card
+        .match(new RegExp(`name: ${knob}, range: \\[([\\d.]+), ([\\d.]+)\\]`))!
+        .slice(1)
+        .map(Number);
+    const box = page.match(/\*\*Deadzone:\*\* (\d+)-(\d+) % of the screen wide; in a side view (\d+)-(\d+) % high/)!;
+    const [wideFrom, wideTo, highFrom, highTo] = box.slice(1).map((share) => Number(share) / 100);
+    expect(range('deadzoneWidth')).toEqual([wideFrom, wideTo]);
+    expect(range('deadzoneHeight')).toEqual([highFrom, highTo]);
+    const [short, long] = page
+      .match(/half the distance every (\d+)-(\d+) f/)!
+      .slice(1)
+      .map(Number);
+    const perTick = (frames: number) => Number((1 - 0.5 ** (1 / frames)).toFixed(2));
+    expect(range('followLerp')).toEqual([perTick(long!), perTick(short!)]);
   });
 });

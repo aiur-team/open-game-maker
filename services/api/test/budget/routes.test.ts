@@ -18,7 +18,7 @@ describe('GET /api/v1/budget/status', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       dailyLimitActive: false,
-      weeklyJobs: { newGames: 2, edits: 19, resetsAt: '2026-11-02T08:00:00.000Z' },
+      weeklyJobs: { newGames: 2, resetsAt: '2026-11-02T08:00:00.000Z' },
       remainingPercent: 40,
       unitLabel: 'energy',
       resetsAt: RESETS_AT,
@@ -94,7 +94,7 @@ describe('POST /api/v1/budget/estimate', () => {
     });
   });
 
-  it('keeps the daily balance warning off when only the weekly edit limit is exhausted', async () => {
+  it('fits an edit whatever weekly edit limit was saved before (#4034)', async () => {
     const deps = worked();
     const email = 'c@example.test';
     seedAccounts(deps, [{ kind: 'user', userId: ids.creator, platformRole: 'none', capability: 'creator', email }]);
@@ -103,7 +103,7 @@ describe('POST /api/v1/budget/estimate', () => {
     const { app } = await makeApp(deps);
     const response = await request(app, 'fix the jump');
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ fits: false, allowance: { overBalance: false } });
+    expect(await response.json()).toMatchObject({ fits: true, allowance: { overBalance: false } });
   });
 
   it('reports an overage even when the estimate and remaining balance round to the same percentage', async () => {

@@ -251,6 +251,18 @@ it('offers a compatible rig from another pack and uses a model as fallback for m
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('modelRig=rig%3Ashared'), expect.anything());
 });
 
+it.each([
+  [['in-game', 'style-reference'], false],
+  [['style-reference'], true],
+])('labels a map with rights to %j only when it is for reference', async (uses, labelled) => {
+  const map = { ...item('town', 'map'), rights: { uses, attribution: null }, license: labelled ? 'Reference' : 'CC0' };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(map)));
+  mount('town');
+  expect(await screen.findByRole('heading', { name: 'town' })).toBeVisible();
+  expect(screen.queryByText('Reference') !== null).toBe(labelled);
+  expect(screen.queryByText('CC0')).toBeNull();
+});
+
 it('compares audio with another accessible catalogue track', async () => {
   vi.stubGlobal(
     'fetch',
@@ -286,6 +298,23 @@ it('does not play a different track when the selected audio has no accessible me
   expect(await screen.findByText('Preview unavailable')).toBeInTheDocument();
   expect(screen.getByText('Tracks:')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'other' })).not.toBeInTheDocument();
+});
+
+it('plays the sounds of an audio collection card that has none of its own', async () => {
+  const collection = { ...item('playlist', 'music'), cardType: 'collection', previews: {} };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (!url.includes('?')) return new Response(JSON.stringify(collection));
+    const pack = new URL(url, 'https://app.test').searchParams.get('pack');
+    const assets =
+      // The pack's page can list the collection card itself; it has no sound, so it never plays or lists.
+      pack === 'pack' ? [collection, item('track-1', 'music'), item('track-2', 'music')] : [item('elsewhere', 'music')];
+    return new Response(JSON.stringify({ assets, facets: {}, nextCursor: null }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  mount('playlist');
+  expect(await screen.findByText('Tracks: track-1, track-2')).toBeInTheDocument();
+  expect(screen.queryByText('Preview unavailable')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'playlist' })).not.toBeInTheDocument();
 });
 
 it('can return to music after switching to an empty audio category', async () => {

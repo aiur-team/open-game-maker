@@ -57,6 +57,39 @@ class DropReaders(unittest.TestCase):
             sheet = drop_contact_sheets.write(pack).read_text()
             self.assertIn('Click 01 — 0.50s', sheet)
 
+    def test_audio_rebuild_keeps_the_clip_until_the_sound_changes(self):
+        def tone(level):
+            output = io.BytesIO()
+            with wave.open(output, 'wb') as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(8000)
+                wav.writeframes(level * 4000)
+            return output.getvalue()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pid = 'caseportman-cute-cozy-ui-sfx'
+            files = {'WAV/Click/Click_01.wav': tone(b'\x00\x40'), 'OGG/Click/Click_01.ogg': b'ogg'}
+            pack = fixtures.add_pack(root, pid, 'caseportman', 'caseportman-royalty-free', files)
+            self.assertEqual(builder.run(root, only=pid)['failures'], {})
+            path, = (pack / 'cards').rglob('*.card.json')
+            card = json.loads(path.read_text())
+            card['previews'] = {'clip': 'private/previews/ab/abcdef0123456789-clip.ogg'}
+            card['provenance']['previews.clip'] = {'by': 'code', 'tool': 'music_clips@0.1', 'at': '2026-12-26T00:00:00Z'}
+            path.write_text(json.dumps(card))
+
+            self.assertEqual(builder.run(root, only=pid)['failures'], {})
+            rebuilt = json.loads(path.read_text())
+            self.assertEqual(rebuilt['previews'], card['previews'])
+            self.assertEqual(rebuilt['provenance']['previews.clip'], card['provenance']['previews.clip'])
+
+            (pack / '1.0/extracted/WAV/Click/Click_01.wav').write_bytes(tone(b'\x00\x20'))
+            self.assertEqual(builder.run(root, only=pid)['failures'], {})
+            rebuilt = json.loads(path.read_text())
+            self.assertEqual(rebuilt['previews'], {})
+            self.assertNotIn('previews.clip', rebuilt['provenance'])
+
     def test_missing_ogg_fails_without_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

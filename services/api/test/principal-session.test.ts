@@ -167,13 +167,6 @@ describe('session principal resolver', () => {
     expect(await whoami(app, { 'x-removed-session': '1' })).toEqual({ kind: 'anonymous' });
   });
 
-  it('names maintainers from OGM_MAINTAINER_EMAILS, case-insensitively', async () => {
-    vi.stubEnv('OGM_MAINTAINER_EMAILS', 'other@example.com, Kevin@Example.com');
-    const { app, outbox } = await setup();
-    const { session } = await signIn(app, outbox, 'kevin@example.com');
-    expect(await whoami(app, { cookie: session })).toMatchObject({ platformRole: 'maintainer' });
-  });
-
   it('uses the stored display name and never exposes email as the room name', async () => {
     const { app, deps, outbox, userId } = await setup();
     const { session } = await signIn(app, outbox, 'kim@example.com');

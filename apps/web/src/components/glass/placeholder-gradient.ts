@@ -1,21 +1,24 @@
-/* The leading and second light of each gradient in glass-work-card-gradients.css, where `warm` and `cool` are both `sun`:
-   beside a progress bar they can be the same colour. */
-const LIGHTS = [
-  ['plum', 'sun'],
-  ['rose', 'pink'],
-  ['sun', 'plum'],
-  ['pink', 'violet'],
-  ['violet', 'rose'],
-  ['sun', 'pink'],
-  ['plum', 'sun'],
-  ['rose', 'sun'],
-  ['sun', 'violet'],
-  ['pink', 'sun'],
-  ['violet', 'pink'],
-  ['sun', 'rose'],
-] as const;
+/* The leading and second colour of each gradient in glass-work-card-gradients.css, as places on the colour wheel. Beside a
+   progress bar they all move clear of the bar's own colour and keep their order. */
+const LIGHTS = Array.from({ length: 12 }, (_, pair) => [pair * 30, (pair * 30 + (pair % 2 ? 270 : 90)) % 360] as const);
 
-const STYLES = ['glow', 'silk', 'dawn', 'aurora', 'halo', 'beams', 'horizon', 'bokeh'] as const;
+/** How far apart two places on the wheel are, in degrees. */
+const apart = (one: number, other: number) => 180 - Math.abs(Math.abs(one - other) - 180);
+
+const STYLES = [
+  'glow',
+  'silk',
+  'dawn',
+  'aurora',
+  'halo',
+  'beams',
+  'horizon',
+  'bokeh',
+  'nebula',
+  'dunes',
+  'mesh',
+  'eclipse',
+] as const;
 
 /** The attributes glass-work-card-gradients.css paints a placeholder from. */
 export type PlaceholderLook = {
@@ -39,11 +42,11 @@ const styleHash = (id: string) => {
 
 /**
  * The style and colours of every row in a list, fixed by the rows' ids. Pass the ids in order, with `undefined` for a row
- * that has a picture. Neighbours never share a style or a leading colour: under a row it would match, a row takes its
- * id's second style, or keeps its two colours and lets the second one lead.
+ * that has a picture. Neighbours never share a style, and their leading colours are at least 60 degrees apart: under a row
+ * it would match, a row takes its id's second style, or keeps its two colours and lets the second one lead.
  */
 export function placeholderLooks(ids: (string | undefined)[]): (PlaceholderLook | undefined)[] {
-  let above: { style: string; lead: string } | undefined;
+  let above: { style: string; lead: number } | undefined;
   return ids.map((id) => {
     if (id === undefined) {
       above = undefined;
@@ -51,7 +54,7 @@ export function placeholderLooks(ids: (string | undefined)[]): (PlaceholderLook 
     }
     const pair = colours(id);
     const [lead, second] = LIGHTS[pair]!;
-    const turned = lead === above?.lead;
+    const turned = above !== undefined && apart(lead, above.lead) < 60;
     const hash = styleHash(id);
     const first = hash % STYLES.length;
     const spare = (first + 1 + (Math.floor(hash / STYLES.length) % (STYLES.length - 1))) % STYLES.length;

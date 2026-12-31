@@ -3,6 +3,7 @@ import type { Bridge } from '@ogm/iframe-bridge';
 
 import { api } from '../lib/api/client';
 import { attachBridgeForwarding, type BridgeForwarding } from './bridge-forwarding';
+import { keepMatchWaiting } from './match-waiting';
 import { RoomClient, type RoomClientOptions, type RoomGrant } from './room-client';
 import { createRoomStore, type RoomStoreApi } from './room-store';
 import { installRoomTestHandle, type RoomTestHandle } from './test-handle';
@@ -101,7 +102,10 @@ export function createRoomConnection(options: CreateRoomConnectionOptions): Room
     if (message.t === 'design.tx') watcher.onTransaction(message.tx);
     if (message.t === 'resync') void watcher.onResync(message.fromRev);
   });
-  const forwarding = attachBridgeForwarding({ bridge: options.bridge, client, store, watcher });
+  const forwarding = keepMatchWaiting(
+    attachBridgeForwarding({ bridge: options.bridge, client, store, watcher }),
+    store,
+  );
   const testHandle = typeof window === 'undefined' ? undefined : installRoomTestHandle(client, store);
 
   return {

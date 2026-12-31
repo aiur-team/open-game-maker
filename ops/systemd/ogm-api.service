@@ -16,7 +16,8 @@ RestartSec=5
 UMask=0077
 NoNewPrivileges=yes
 KillMode=mixed
-TimeoutStopSec=30
+# A running publish may take up to 3 minutes to finish before the API stops (#3694, shutdown.ts).
+TimeoutStopSec=210
 LogRateLimitIntervalSec=30
 LogRateLimitBurst=1000
 

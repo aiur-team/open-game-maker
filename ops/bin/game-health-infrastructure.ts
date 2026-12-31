@@ -2,7 +2,7 @@ export function frameStarved(failures: unknown[]): boolean {
   return (
     failures.some((failure) => /^inconclusive: host (?:frame|capture) /u.test(String(failure))) &&
     failures.every((failure) =>
-      /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?|browser (?:context )?did not close)$/u.test(
+      /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|(?:the link to the )?game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?|browser (?:context )?did not close)$/u.test(
         String(failure),
       ),
     )
@@ -65,11 +65,13 @@ export function healthInfrastructure(
   deniedGameResponse: (item: unknown) => boolean,
 ): boolean {
   const browserDeadline = failures.includes('health check exceeded its browser deadline');
+  // The same session had just opened the game from the list, so a refusal of its link is the game's fault.
+  const deadLink = failures.includes('the link to the game shows Try again');
+  const unavailable =
+    /^(?:health check exceeded its browser deadline|HTTP (?:429|5\d\d) |game asset HTTP (?:429|5\d\d):)/u;
   return (
-    failures.some((item) =>
-      /^(?:health check exceeded its browser deadline|HTTP (?:401|403|429|5\d\d) |game asset HTTP (?:429|5\d\d):)/u.test(
-        String(item),
-      ),
+    failures.some(
+      (item) => unavailable.test(String(item)) || (!deadLink && /^HTTP (?:401|403) /u.test(String(item))),
     ) ||
     (failures.length > 0 &&
       failures.every(

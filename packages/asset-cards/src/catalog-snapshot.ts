@@ -67,7 +67,7 @@ export const CATALOG_SNAPSHOT_PATH = join('index', 'catalog-search.sqlite');
 const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
-const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
+const SNAPSHOT_VERSION = '10'; // 10: measured loudness, peak and loop points of audio.
 const TOOL_PROJECTION_VERSION = '4';
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 

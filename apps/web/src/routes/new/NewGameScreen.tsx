@@ -77,7 +77,7 @@ export function NewGameScreen({
   const lookLabel = pickedLook(catalog.data ?? [], choices.family?.picks[0], lookPickerFamilyId)?.label;
   const titleSuggestion = suggestedGameTitle(choices);
   const logoLook = newGameLogoLook(choices, assets.visualWants);
-  const logo = useNewGameImages(step === 'logo' && visible, titleSuggestion, logoLook);
+  const logo = useNewGameImages((step === 'logo' || step === 'talk') && visible, titleSuggestion, logoLook);
   const { finishing, finish } = useNewGameFinish(choices, assets, adjustStyles, logo);
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
@@ -265,11 +265,10 @@ export function NewGameScreen({
             choices={choices}
             scopeChoices={activeScopeChoices}
             lookLabel={lookLabel}
+            art={logo.art}
             canAnswerCommands={canAnswerCommands}
             onFinish={finish}
-            onSession={(sessionId) => {
-              testState.sessionId = sessionId;
-            }}
+            onSession={(sessionId) => void (testState.sessionId = sessionId)}
           />
         ) : assetStep ? (
           <NewGameAssetStep

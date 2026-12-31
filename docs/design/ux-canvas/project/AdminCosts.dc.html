@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Admin: budgets and costs (#3721)</title>
 <script src="./support.js"></script>
+<script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
 </head>
 <body>
@@ -22,7 +23,7 @@
 .ac-tabs{flex:none}
 .ac-tabs>a,.ac-tabs>span{display:grid;place-items:center;flex:1;min-width:0;height:44px;border-radius:var(--r-pill);font:700 15px var(--body)}
 .g .ac-tabs>a{color:var(--muted)}
-.ac-tabs>[aria-current="page"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.ac-tabs>[aria-current="page"]{background:var(--ink);color:var(--dark)}
 .ac-col{display:flex;flex-direction:column;gap:14px;flex:none}
 .ac-h{display:flex;align-items:baseline;justify-content:space-between;padding:0 6px}
 .ac-h span{font:700 14px/1 var(--body);color:var(--muted)}
@@ -61,7 +62,7 @@
 .ac-mt{grid-area:mt;display:flex;gap:0 10px;flex-wrap:wrap}
 .ac-rd{grid-area:rd;text-align:right}
 .ac-ch{grid-area:ch;color:var(--muted)}
-.ac-more{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;width:100%;border:0;background:transparent;font:600 17px/1 var(--display)!important;text-align:left;border-radius:var(--r-lg)}
+.ac-more{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;width:100%;border:0;background:transparent;font:600 17px/18px var(--display)!important;text-align:left;border-radius:var(--r-lg)}
 .ac-more[aria-expanded="true"] svg{transform:rotate(180deg)}
 .ac-al{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:4px 16px 16px}
 .ac-al .w{grid-column:1/-1}

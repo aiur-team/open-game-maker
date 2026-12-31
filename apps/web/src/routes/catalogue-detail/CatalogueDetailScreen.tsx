@@ -66,9 +66,12 @@ export function CatalogueDetailScreen({
       }),
     [asset.data?.sourceResources],
   );
+  // An audio collection card (a playlist or pack) has no sound of its own; it plays its pack's sounds.
+  const collectionPack =
+    asset.data?.cardType === 'collection' && audioKind === kind && !audioSource(asset.data) ? asset.data.pack.id : '';
   const alternatives = useQuery({
-    queryKey: ['catalogue-audio-alternatives', audioKind],
-    queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: audioKind }, null, signal),
+    queryKey: ['catalogue-audio-alternatives', audioKind, collectionPack],
+    queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: audioKind, pack: collectionPack }, null, signal),
     enabled: audioKinds.has(kind),
   });
   const models = useQuery({
@@ -94,11 +97,10 @@ export function CatalogueDetailScreen({
   if (asset.isPending) return <p>Loading…</p>;
   if (!asset.data) return <p role="alert">Could not load the asset.</p>;
   const item = asset.data;
-  const license = assetLicence(item);
   const source = catalogueMediaUrl(item.previews.source);
   const image = catalogueMediaUrl(item.previews.sheet) ?? previewUrl(item);
   const availableAudio = (alternatives.data?.assets ?? []).filter((entry) => audioSource(entry));
-  const firstAudio = audioKind === kind ? (audioSource(item) ? item : undefined) : availableAudio[0];
+  const firstAudio = audioKind === kind && !collectionPack ? (audioSource(item) ? item : undefined) : availableAudio[0];
   const requestedAudio =
     audioChoice?.assetId === assetId && audioChoice.kind === audioKind ? audioChoice.selected : undefined;
   const alternative =
@@ -108,7 +110,6 @@ export function CatalogueDetailScreen({
     url: audioSource(entry)!,
     title: entry.title,
     pack: entry.pack.title,
-    license: assetLicence(entry),
     duration: entry.durationSeconds,
   });
   const sheet = item.sprite?.sheet;
@@ -144,7 +145,6 @@ export function CatalogueDetailScreen({
         key={item.id}
         source={source}
         clips={clips}
-        license={license}
         resources={resources}
         {...previewRigs}
         mannequin={item.mannequin}
@@ -158,7 +158,6 @@ export function CatalogueDetailScreen({
         source={source}
         camera={camera === 'iso' || camera === 'topdown' || camera === 'follow' ? camera : undefined}
         title={item.title}
-        license={license}
         resources={resources}
         idle={idle}
         related={[item, ...(models.data?.assets ?? []).filter((entry) => entry.id !== item.id)].map((entry) => ({
@@ -179,7 +178,14 @@ export function CatalogueDetailScreen({
       />
     );
   else if (kind === 'map' && (source || image))
-    player = <MapPreview source={(source ?? image)!} title={item.title} pack={item.pack.title} license={license} />;
+    player = (
+      <MapPreview
+        source={(source ?? image)!}
+        title={item.title}
+        pack={item.pack.title}
+        license={assetLicence(item) === 'Reference' ? 'Reference' : undefined}
+      />
+    );
   else if (audioKinds.has(kind))
     player = (
       <>

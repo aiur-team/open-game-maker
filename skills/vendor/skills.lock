@@ -5,12 +5,12 @@
     "phaserjs/phaser": {
       "sha": "f84916099a9fac952679fc71a978fea2e60eafcb",
       "license": "MIT",
-      "path": "phaser"
+      "path": "../gm-phaser"
     },
     "CloudAI-X/threejs-skills": {
       "sha": "0e181866f095b5f06d005133876e926515390d95",
       "license": "MIT",
-      "path": "threejs"
+      "path": "../gm-three"
     },
     "gamedev-skills/awesome-gamedev-agent-skills": {
       "sha": "184b72be02884f782a0058f2eeae2ce4277453e4",
@@ -29,13 +29,6 @@
       "license": "MIT",
       "path": "video-to-game",
       "partial": true
-    },
-    "anthropics/claude-plugins-official": {
-      "sha": "30202c767cfaf325212b3921ab484f83adaec850",
-      "version": "1.1.1",
-      "license": "Apache-2.0",
-      "path": "frontend-design",
-      "modified": true
     },
     "pbakaus/impeccable": {
       "sha": "d41d9860b0094dcb68030657da63461212835aaa",
@@ -63,24 +56,6 @@
       "license": "MIT",
       "path": "sprite-stacking",
       "partial": true
-    },
-    "EveryInc/compound-engineering-plugin": {
-      "sha": "13f95ba6392f86aa8dd9b4430b84f0b7523c6c89",
-      "version": "2.68.1",
-      "license": "MIT",
-      "path": "ce-design-iterator",
-      "modified": true,
-      "partial": true
-    },
-    "its-everdred/skills": {
-      "sha": "03373dd465b7729483ff54cac8ddfde0b6ec28ba",
-      "license": "MIT",
-      "path": "everdred"
-    },
-    "ndragun92/gamedev-craft": {
-      "sha": "3657dd668099efae6ab61447f7cbbc8040020cee",
-      "license": "MIT",
-      "path": "gamedev-craft"
     }
   }
 }
