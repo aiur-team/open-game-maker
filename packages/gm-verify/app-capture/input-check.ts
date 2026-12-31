@@ -416,7 +416,7 @@ async function playCase(
     /* What still runs then ends with the browser. */
     const reason = await Promise.race([playThrough(item, server, browser, plan, health, longer), cut.late]);
     if (health.crashed || (await pageExceededMemory(browser))) throw new Error('the browser crashed');
-    return { id: item.id, verdict: 'pass', reason: reason + where };
+    return { id: item.id, verdict: 'pass', reason: where + reason };
   } catch (error) {
     /* A tab that dies in the middle of a step looks like a button that does nothing. Its own event can come just after. */
     await new Promise((settle) => setTimeout(settle, 1_000));
@@ -433,10 +433,10 @@ async function playCase(
         ?.screenshot({ path: resolve(out, `${item.id}-failed.png`), scale: 'css', timeout: screenshotTimeout })
         .catch(() => undefined);
       if (error instanceof NothingMoved) unsure.add(item.id);
-      return { id: item.id, verdict: 'fail', reason: reason + where };
+      return { id: item.id, verdict: 'fail', reason: where + reason };
     }
     const load = `load ${loadavg()[0]!.toFixed(0)}`;
-    return { id: item.id, verdict: 'inconclusive', reason: `could not play (${load}): ${reason}${where}` };
+    return { id: item.id, verdict: 'inconclusive', reason: `${where}could not play (${load}): ${reason}` };
   } finally {
     cut.clear();
     browser.off('disconnected', lost);

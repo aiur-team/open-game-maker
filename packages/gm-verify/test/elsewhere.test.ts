@@ -30,7 +30,7 @@ describe.each([
   it('plays on the other computer, which reaches the page through this one only', async () => {
     const connect = vi.spyOn(engine, 'connect').mockResolvedValue('remote' as unknown as Browser);
     const opened = await openBrowser(browser, own, `ws://100.64.0.7:9323/${SECRET}`);
-    expect(opened).toEqual({ browser: 'remote', where: `; ${name} on another computer` });
+    expect(opened).toEqual({ browser: 'remote', where: `${name} on another computer; ` });
     expect(connect.mock.calls[0]![1]).toMatchObject({ exposeNetwork: '<loopback>' });
   });
 
@@ -44,8 +44,8 @@ describe.each([
     const server = await refusing();
     const refused = await openBrowser(browser, own, `ws://127.0.0.1:${server.port}/${SECRET}`);
     server.close();
-    expect(off).toEqual({ browser: 'local', where: `; ${name} on this computer, as the other one did not answer` });
+    expect(off).toEqual({ browser: 'local', where: `${name} on this computer, as the other one did not answer; ` });
     expect(cut).toEqual(off);
-    expect(refused).toEqual({ browser: 'local', where: `; ${name} on this computer, as the other one refused` });
+    expect(refused).toEqual({ browser: 'local', where: `${name} on this computer, as the other one refused; ` });
   });
 });
