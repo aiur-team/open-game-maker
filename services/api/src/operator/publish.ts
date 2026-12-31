@@ -232,7 +232,6 @@ function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed' = 'failed
       { db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults: budgetDefaults(deps) },
       jobId,
       state,
-      { deferRelease: true },
     );
   } catch (error) {
     deps.log({
