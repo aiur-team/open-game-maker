@@ -119,7 +119,6 @@ async function filePlan(
       .map((row) => [row.key, row]),
   );
   const rowOf = (key: string) => and(eq(schema.jobTickets.jobId, job.id), eq(schema.jobTickets.key, key));
-
   const ensureLabels = labelsOnce(issues, repo);
 
   async function file(key: string, issue: Issue & { sig: string }, blockedBy: number[]): Promise<number> {
@@ -192,8 +191,7 @@ async function filePlan(
     .set({
       state: 'filed',
       failureReasons: null,
-      // The work runner reads and cancels these tickets whatever `deps.backend` is, and no aiur daemon ever reports a cost.
-      backend: 'github',
+      backend: 'github', // The work runner reads and cancels these, whatever `deps.backend` is; aiur never does.
       aiurRepo: repo,
       aiurIssueNumber: parentNumber,
       updatedAt: now().toISOString(),
