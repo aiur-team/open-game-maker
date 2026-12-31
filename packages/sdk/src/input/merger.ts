@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type ActionFrame, type ActionValue, type RigInputMapping } from '@ogm/contracts/input';
 
-import { KeyboardInput, type RawKey } from './keyboard.js';
+import { KeyboardInput, MAX_PRESS_AGE_MS, type RawKey } from './keyboard.js';
 import { PointerInput } from './pointer.js';
 import { TouchInput } from './touch.js';
 
@@ -27,6 +27,8 @@ export interface InputMergerOptions {
   keyboardAlias?: (code: string) => string | undefined;
   bridge?: InputBridge;
   hotkeys?: string[];
+  /** Buttons that count once however often they are pressed while a match waits (the manifest's `oncePerWait`). */
+  oncePerWait?: readonly string[];
   maxLocalPlayers?: number;
   pointerAim?: (clientX: number, clientY: number) => ActionValue | null;
   mapFrame?: (frame: ActionFrame) => ActionFrame;
@@ -43,6 +45,22 @@ function mergeInto(target: Actions, source: Actions): void {
     if (!active(value) && active(target[action])) continue;
     target[action] = structuredClone(value);
   }
+}
+
+/** Whether `pending` presses an action exactly as `last` already showed it. */
+function repeatsLast(last: Actions | undefined, pending: Actions): boolean {
+  return Object.entries(pending).some(
+    ([action, value]) => active(value) && JSON.stringify(last?.[action]) === JSON.stringify(value),
+  );
+}
+
+/** Whether every button of `presses` counts once per wait (`once`) and already waits in the queue. */
+function waitsAlready(queue: readonly Actions[], presses: Actions, once: ReadonlySet<string>): boolean {
+  const buttons = Object.entries(presses).filter(([, value]) => value === true);
+  return (
+    buttons.length > 0 &&
+    buttons.every(([action]) => once.has(action) && queue.some((queued) => queued[action] === true))
+  );
 }
 
 function hasActivity(actions: Actions | undefined): boolean {
@@ -63,10 +81,22 @@ export function seatFrame(frames: readonly ActionFrame[], seat: number): ActionF
   return { ...first, playerIndex: seat, source, actions };
 }
 
+/** A long wait queues at most this many presses per source; more would play on long after the player stopped. */
+const MAX_QUEUED_PRESSES = 32;
+
 export class InputMerger {
   dropped = 0;
   private readonly held = new Map<number, Map<Source, Actions>>();
-  private readonly pendingPresses = new Map<number, Map<Source, Actions>>();
+  /** Presses since the last sample, oldest first: a sample takes one, so none merge or vanish while sampling waits. */
+  private readonly pendingPresses = new Map<number, Map<Source, Actions[]>>();
+  /** Off where a consumer takes every host frame as it comes (an external game): it already sees each press. */
+  queuePresses = true;
+  private readonly once: ReadonlySet<string>;
+  private readonly fresh = new WeakSet<Actions>();
+  private readonly born = new WeakMap<Actions, number>();
+  private readonly waited = new WeakSet<Actions>();
+  /** The actions each player's last sample showed. */
+  private readonly lastOut = new Map<number, Actions>();
   private readonly transient = new Map<number, Map<Source, Actions>>();
   private readonly maxLocalPlayers: number;
   private readonly keyboard?: KeyboardInput;
@@ -79,6 +109,7 @@ export class InputMerger {
 
   constructor(private readonly options: InputMergerOptions) {
     this.maxLocalPlayers = Math.min(MAX_PLAYERS, options.maxLocalPlayers ?? 4);
+    this.once = new Set(options.oncePerWait ?? []);
     this.localPlayerIndex = options.localPlayerIndex;
     if (!this.validPlayer(options.localPlayerIndex))
       throw new RangeError('localPlayerIndex is outside the local player count');
@@ -88,12 +119,14 @@ export class InputMerger {
       this.keyboard = new KeyboardInput(
         options.canvas,
         options.mapping.keyboard,
-        (actions) => this.setHeld(this.localPlayerIndex, 'keyboard', actions),
+        // The keyboard keeps its own taps in order (buttons and directions alike), so its presses are not queued here.
+        (actions) => this.setHeld(this.localPlayerIndex, 'keyboard', actions, false, this.queuePresses),
         (key) => options.bridge?.send('input.rawKey', key),
         options.hotkeys,
         options.escapeAsAction,
         options.keyboardAlias,
       );
+      this.keyboard.oncePerWait = this.once;
       if (options.capturePointer !== false)
         this.pointer = new PointerInput({
           canvas: options.canvas,
@@ -116,6 +149,7 @@ export class InputMerger {
       return;
     }
     if (frame.cancelPending) {
+      this.lastOut.delete(frame.playerIndex);
       this.pendingPresses.get(frame.playerIndex)?.delete(frame.source);
       this.transient.get(frame.playerIndex)?.delete(frame.source);
     }
@@ -146,13 +180,16 @@ export class InputMerger {
   }
 
   clearHostActions(playerIndex: number, source: Source, names: readonly string[]): void {
-    for (const state of [this.held, this.pendingPresses, this.transient]) {
+    for (const state of [this.held, this.transient]) {
       const actions = state.get(playerIndex)?.get(source);
       if (actions) for (const name of names) delete actions[name];
     }
+    for (const actions of this.pendingPresses.get(playerIndex)?.get(source) ?? [])
+      for (const name of names) delete actions[name];
   }
 
   discardTransient(): void {
+    this.lastOut.clear();
     this.transient.clear();
     this.pendingPresses.clear();
     this.keyboard?.clearPending();
@@ -162,6 +199,7 @@ export class InputMerger {
   resetLocalInput(allPlayers = false): void {
     this.pointer?.reset();
     this.keyboard?.reset();
+    this.lastOut.clear();
     for (const state of [this.held, this.pendingPresses, this.transient]) {
       for (const [playerIndex, sources] of state) {
         if (!allPlayers && playerIndex !== this.localPlayerIndex) continue;
@@ -203,6 +241,15 @@ export class InputMerger {
   }
 
   sample(tick: number): ActionFrame[] {
+    // Presses older than that are of a freeze long past; whole presses go, never half of one.
+    const since = performance.now() - MAX_PRESS_AGE_MS;
+    for (const sources of this.pendingPresses.values()) {
+      for (const [source, queue] of sources) {
+        const kept = queue.filter((presses) => (this.born.get(presses) ?? Infinity) >= since);
+        if (kept.length) sources.set(source, kept);
+        else sources.delete(source);
+      }
+    }
     const keyboardTaps = this.keyboard?.sample();
     const keyboardSample = this.localInputHeld ? undefined : keyboardTaps;
     const players = new Set<number>([
@@ -221,10 +268,23 @@ export class InputMerger {
         for (const candidate of sourceOrder) {
           const held = this.held.get(playerIndex)?.get(candidate);
           const transient = this.transient.get(playerIndex)?.get(candidate);
-          if (held) mergeInto(actions, held);
-          if (candidate === 'keyboard' && playerIndex === this.localPlayerIndex && keyboardSample)
-            mergeInto(actions, keyboardSample);
-          const pending = this.pendingPresses.get(playerIndex)?.get(candidate);
+          // A keyboard sample is its held keys and taps, and may show a key let go that is held again since.
+          const sampled = candidate === 'keyboard' && playerIndex === this.localPlayerIndex && keyboardSample;
+          if (held && !sampled) mergeInto(actions, held);
+          if (sampled) mergeInto(actions, keyboardSample);
+          let pending = this.pendingPresses.get(playerIndex)?.get(candidate)?.[0];
+          // A fresh press of what the last sample showed waits a sample, shown let go, so it is not one long press.
+          if (
+            pending &&
+            this.queuePresses &&
+            candidate !== 'network' &&
+            this.fresh.has(pending) &&
+            repeatsLast(this.lastOut.get(playerIndex), pending)
+          ) {
+            for (const action of Object.keys(pending)) delete actions[action];
+            this.waited.add(pending);
+            pending = undefined;
+          }
           if (pending) mergeInto(actions, pending);
           if (transient) mergeInto(actions, transient);
           if (held && active(held.look)) lookSource = candidate;
@@ -249,10 +309,17 @@ export class InputMerger {
           source: lookSource ?? activeSource ?? source,
           actions,
         } satisfies ActionFrame;
+        this.lastOut.set(playerIndex, structuredClone(actions));
         return this.options.mapFrame?.(frame) ?? frame;
       });
     this.transient.clear();
-    this.pendingPresses.clear();
+    for (const [playerIndex, sources] of this.pendingPresses) {
+      for (const [source, queue] of sources) {
+        if (!this.waited.delete(queue[0]!)) queue.shift();
+        if (!queue.length) sources.delete(source);
+      }
+      if (!sources.size) this.pendingPresses.delete(playerIndex);
+    }
     return frames;
   }
 
@@ -286,12 +353,12 @@ export class InputMerger {
     );
   }
 
-  private setHeld(playerIndex: number, source: Source, actions: Actions, cancelPending = false): void {
+  private setHeld(playerIndex: number, source: Source, actions: Actions, cancelPending = false, ownTaps = false): void {
     if (this.isHeld(playerIndex, source)) return;
     const bySource = this.held.get(playerIndex) ?? new Map<Source, Actions>();
     const previous = bySource.get(source) ?? {};
     const presses: Actions = {};
-    const pushed = this.pendingPresses.get(playerIndex)?.get(source);
+    const pushed = this.pendingPresses.get(playerIndex)?.get(source)?.at(-1);
     for (const [action, value] of Object.entries(actions)) {
       if (cancelPending) continue;
       if (value === true && previous[action] !== true) presses[action] = true;
@@ -301,9 +368,21 @@ export class InputMerger {
       const began = !active(previous[action]) || pushed?.[action] !== undefined;
       if (source === 'touch' || (source === 'gamepad' && began)) presses[action] = value;
     }
-    if (Object.keys(presses).length) {
-      const pending = this.pendingPresses.get(playerIndex) ?? new Map<Source, Actions>();
-      pending.set(source, { ...pending.get(source), ...presses });
+    if (Object.keys(presses).length && !ownTaps) {
+      const pending = this.pendingPresses.get(playerIndex) ?? new Map<Source, Actions[]>();
+      const queue = pending.get(source) ?? [];
+      const last = queue.at(-1);
+      // A fresh press is its own, after the ones before it: Left, Rotate, Left, Drop stay in that order. What one poll
+      // presses together stays one chord, and a stick still moving updates its newest push.
+      const again =
+        this.queuePresses && source !== 'pointer' && Object.keys(presses).some((action) => !active(previous[action]));
+      if (last && !again) Object.assign(last, presses);
+      else if (queue.length < MAX_QUEUED_PRESSES && !waitsAlready(queue, presses, this.once)) {
+        queue.push(presses);
+        this.born.set(presses, performance.now());
+        if (Object.keys(presses).some((action) => !active(previous[action]))) this.fresh.add(presses);
+      }
+      pending.set(source, queue);
       this.pendingPresses.set(playerIndex, pending);
     }
     bySource.set(source, structuredClone(actions));

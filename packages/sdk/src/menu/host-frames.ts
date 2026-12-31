@@ -43,6 +43,11 @@ export function setMenuControlInputs(next: GameManifest['inputs']): void {
   setMenuControlLayout('gameplay');
 }
 
+/** The booted game's buttons that count once per wait (`inputs.oncePerWait`). */
+export function oncePerWaitActions(): readonly string[] | undefined {
+  return inputs?.oncePerWait;
+}
+
 export function hasMenuControlInputs(): boolean {
   return inputs !== undefined;
 }
