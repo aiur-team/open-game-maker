@@ -25,7 +25,7 @@ export async function blocker(call: Call, repo: string, number: number) {
   return { id: value.id, state: value.state };
 }
 
-export async function containsBlocker(call: Call, repo: string, issueNumber: number, id: number): Promise<boolean> {
+async function blockers(call: Call, repo: string, issueNumber: number): Promise<Record<string, unknown>[]> {
   const parts = splitRepo(repo);
   const result = await call('GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by', {
     owner: parts.owner,
@@ -35,5 +35,17 @@ export async function containsBlocker(call: Call, repo: string, issueNumber: num
     headers: { 'X-GitHub-Api-Version': '2026-03-10' },
   });
   if (!Array.isArray(result.data)) throw new Error('invalid blocker response');
-  return result.data.some((item) => record(item).id === id);
+  return result.data.map(record);
+}
+
+export async function containsBlocker(call: Call, repo: string, issueNumber: number, id: number): Promise<boolean> {
+  return (await blockers(call, repo, issueNumber)).some((item) => item.id === id);
+}
+
+/** The numbers of the blockers that are issues of `repo`; one elsewhere can have the same number. */
+export async function blockerNumbers(call: Call, repo: string, issueNumber: number): Promise<number[]> {
+  const home = `/repos/${repo}`.toLowerCase();
+  return (await blockers(call, repo, issueNumber)).flatMap(({ number, repository_url: url }) =>
+    typeof number === 'number' && typeof url === 'string' && url.toLowerCase().endsWith(home) ? [number] : [],
+  );
 }

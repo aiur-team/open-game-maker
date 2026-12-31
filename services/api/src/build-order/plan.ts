@@ -130,13 +130,14 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const needs = stepNeeds(deps.db, repository, issues);
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
   const [rows, reads] = await Promise.all([
-    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => trackerRow(deps, repo, String(issue))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);
   const landed = reads.flatMap((read) => (read.status === 'fulfilled' && read.value.landed) || []);
   const live = await liveCommits(deps, runner, repository, game.id, landed);
   const tickets = issues.map((issue, index) => {
-    const row = rows[index] ?? null;
+    const found = rows[index]!;
+    const row = found.status === 'fulfilled' ? found.value : null;
     const read = reads[index]!;
     const facts = read.status === 'fulfilled' ? read.value : undefined;
     return {
