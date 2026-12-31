@@ -21,9 +21,9 @@ jobs:
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
       - run: pnpm --filter @ogm/gm-cli run pretest:browser
       - run: sudo apt-get install -y gdb
-      - run: bash probe/loop.sh 35 3
+      - run: bash probe/loop.sh 30 3
       - if: always()
-        run: cd "$RUNNER_TEMP/close-probe" && for f in $(find . -name 'hang-*' | sort | head -4); do echo "::group::$f"; cat "$f"; echo "::endgroup::"; done; for f in $(grep -l 'FAIL' run-*.log | head -4); do echo "::group::$f"; grep -v 'pw:browser' "$f" | tail -60; echo "::endgroup::"; done
+        run: cd "$RUNNER_TEMP/close-probe/new" && for f in $(find . -name 'hang-*' | sort | head -4); do echo "::group::$f"; cat "$f"; echo "::endgroup::"; done; for f in $(grep -l 'FAIL' run-*.log | head -4); do echo "::group::$f"; grep -v 'pw:browser' "$f" | tail -60; echo "::endgroup::"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'close-probe-${{ matrix.machine }}', path: '${{ runner.temp }}/close-probe' }
