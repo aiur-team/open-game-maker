@@ -37,7 +37,8 @@ Work down each list in order and record why you moved down a step.
 All scripts live in `scripts/` and use `sharp` already installed in the workspace (no extra packages):
 
 ```sh
-# 1) Find logo and map candidates in a repo and inspect them side by side
+# 1) Find logo and map candidates in a repo and inspect them side by side. When the game's media live in the asset
+#    store (assets.lock.json `source: blob`), point --repo at its built dist/ (`gm build`); skip old review/ options.
 node .claude/skills/gm-game-card/scripts/find-assets.mjs --repo <game-repo> --out review/<ticket>/sheet.png --json review/<ticket>/assets.json
 
 # 2) Render a Tiled map (.tmx with external .tsx or embedded tilesets, csv or base64/zlib, flips) at integer scale
