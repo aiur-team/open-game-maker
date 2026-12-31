@@ -4,10 +4,11 @@ import { restoredScene } from '@ogm/design-log';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { WaitingSave } from '../editor-commits/waiting.js';
-import { creatorAuthor, readScene, writeScene } from '../scenes/store.js';
+import { creatorAuthor, readScene, writeScene, type SceneStore } from '../scenes/store.js';
 import { itemOf, savedStates } from './saved-states.js';
 
 type Maker = { displayName: string };
+type Settings = typeof schema.sceneSettings.$inferSelect;
 type Item = Pick<ReplacedSave, 'kind' | 'id' | 'name'>;
 const { editorSaved, mergePlans, sceneHeads, sceneRevisions, sceneSettings, uncommittedSaves } = schema;
 
@@ -104,7 +105,7 @@ function restoreNamed(db: Db, gameId: string, each: ReplacedSave & { kind: 'pres
 
 function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: { by: Maker; now: Date }): void {
   const { id: scene, rev } = each;
-  const settings = each.row as typeof sceneSettings.$inferSelect | null;
+  const settings = each.row as Settings | null;
   if (rev === undefined) {
     db.delete(sceneRevisions)
       .where(and(eq(sceneRevisions.gameId, gameId), eq(sceneRevisions.scene, scene)))
@@ -116,8 +117,17 @@ function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: {
   db.delete(sceneSettings).where(settingsKey(gameId, scene)).run();
   if (settings) db.insert(sceneSettings).values(settings).run();
   const store = readScene(db, gameId, scene);
-  if (rev === undefined || !store || store.head.rev === rev) return asInGit(db, gameId, each);
-  const { head, log } = store;
+  if (rev !== undefined && store && store.head.rev !== rev) goBack(db, gameId, store, { rev, by, now, settings });
+  asInGit(db, gameId, each);
+}
+
+function goBack(
+  db: Db,
+  gameId: string,
+  { head, log }: SceneStore,
+  { rev, by, now, settings }: { rev: number; by: Maker; now: Date; settings: Settings | null },
+): void {
+  const { scene } = head.doc;
   const doc = restoredScene(head, log, rev);
   const back = { doc, baseRev: head.rev, author: creatorAuthor(by.displayName), source: 'editor' as const };
   const written = writeScene(db, gameId, { ...back, label: `Back to revision ${rev}`, now });

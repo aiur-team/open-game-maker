@@ -109,6 +109,8 @@ it('shows the owner which files clash, and undoes the merge so that everything i
 it('gives a scene back with its settings and its check, and keeps what somebody changed since', async () => {
   const { deps, ownCrypt, clash, undo, named, waiting } = await clashing();
   ownCrypt();
+  /* Main in git has it. */
+  deps.sqlite.prepare('DELETE FROM uncommitted_saves').run();
   const planId = await clash();
   const scene = () => readScene(deps.db, ids.game, 'crypt')!.head;
   expect([scene().doc.layers.extra, savedSceneSettings(deps.db, ids.game, 'crypt')!.name]).toMatchObject([
@@ -118,7 +120,7 @@ it('gives a scene back with its settings and its check, and keeps what somebody 
   deps.sqlite.prepare(`UPDATE editor_saved SET label = 'Faster', updated_at = 'later' WHERE id = 'fast'`).run();
   expect(await undo(planId)).toMatchObject({ status: 200, body: { kept: ['Fast'] } });
   expect(scene().doc.layers.extra).toMatchObject({ order: 7 });
-  expect(waiting()).toEqual(['preset/fast', 'scene/crypt']);
+  expect(waiting()).toEqual(['preset/fast']);
   expect(savedSceneSettings(deps.db, ids.game, 'crypt')).toMatchObject({ name: 'My crypt', checkedRev: scene().rev });
   expect(named('preset', 'fast')!.label).toBe('Faster');
 });

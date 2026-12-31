@@ -5,7 +5,6 @@ import type {
   GameManifest,
   MergeConflict,
   MergePlan,
-  Patch,
   Transaction,
 } from '@ogm/contracts';
 import { MergePlanSchema } from '@ogm/contracts';
@@ -16,6 +15,7 @@ import type { BaseDocSource } from '../design/base-doc.js';
 import { assertLeaseForWrite } from '../design/lease.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { appendTransaction, findTransaction, readTransactions, resolveBranch, stableId } from '../design/store.js';
+import { patchesWithInverse, stillMerged } from './patches.js';
 import { setStatus } from './service.js';
 
 type Resolution = NonNullable<MergeConflict['resolution']>;
@@ -317,33 +317,6 @@ export async function previewMergePlan(
     .immediate();
 }
 
-function previousValue(doc: DesignDoc, path: Patch['path']): unknown {
-  let value: unknown = doc;
-  for (const part of path) {
-    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, part)) return undefined;
-    value = (value as Record<string | number, unknown>)[part];
-  }
-  return value;
-}
-
-function patchesWithInverse(doc: DesignDoc, patches: Patch[]): { patches: Patch[]; inverse: Patch[] } {
-  let current = structuredClone(doc);
-  const inverse: Patch[] = [];
-  for (const patch of patches) {
-    const before = previousValue(current, patch.path);
-    const path = structuredClone(patch.path);
-    if (patch.op === 'remove') {
-      if (before !== undefined) inverse.unshift({ op: 'add', path, value: structuredClone(before) });
-    } else if (before === undefined) {
-      inverse.unshift({ op: 'remove', path });
-    } else {
-      inverse.unshift({ op: 'replace', path, value: structuredClone(before) });
-    }
-    current = apply(current, [patch]);
-  }
-  return { patches, inverse };
-}
-
 export async function landMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
@@ -421,28 +394,39 @@ export function abandonMergePlan(sqlite: Sqlite, gameId: string, planId: string)
   return plan;
 }
 
-export function rollbackMergePlan(
+/** Undoes what of the merge is still as it was merged, in the design as it is now; `kept` names what changed since. */
+export async function rollbackMergePlan(
   sqlite: Sqlite,
+  source: BaseDocSource,
   gameId: string,
   planId: string,
   lease: MergeLease,
-  options: { now?: Date; onUndone?: ((plan: MergePlan) => void) | undefined } = {},
-): Transaction {
+  /** `onUndone` gives back what the merge brought besides the design, and names what it left. */
+  options: { now?: Date; onUndone?: ((plan: MergePlan) => string[]) | undefined } = {},
+): Promise<{ transaction: Transaction; kept: string[] }> {
+  const undoable = () => {
+    const row = planRow(sqlite, gameId, planId);
+    const plan = parsedPlan(row);
+    if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) throw new WrongMergeStatus(plan.status);
+    const { carries } = plan;
+    if (carries?.onMain && (carries.rebuild || carries.saves)) throw new MergeBroughtOffer();
+    if (carries && !carries.onMain && !carries.clashes) throw new OfferOnItsWay();
+    const landed = findTransaction(sqlite, row.landed_tx_id);
+    if (!landed) throw new MergePlanNotFound();
+    const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
+    if (!target.latestBuildId) throw new MergeBuildMissing();
+    return { plan, landed, target, buildId: target.latestBuildId };
+  };
+  const { landed, target: read } = undoable();
+  const { doc: current } = await snapshotAt(sqlite, source, read.id, read.headRev);
+  const { patches, kept } = stillMerged(current, landed);
+  /* Applied here first: a change that the design can't take is never saved. */
+  const prepared = patchesWithInverse(current, patches);
   const now = options.now ?? new Date();
   return sqlite
     .transaction(() => {
-      const row = planRow(sqlite, gameId, planId);
-      const plan = parsedPlan(row);
-      if (plan.status !== 'landed' || !row.landed_tx_id || row.rolled_back_tx_id) {
-        throw new WrongMergeStatus(plan.status);
-      }
-      const { carries } = plan;
-      if (carries?.onMain && (carries.rebuild || carries.saves)) throw new MergeBroughtOffer();
-      if (carries && !carries.onMain && !carries.clashes) throw new OfferOnItsWay();
-      const landed = findTransaction(sqlite, row.landed_tx_id);
-      if (!landed) throw new MergePlanNotFound();
-      const target = resolveBranch(sqlite, gameId, plan.targetBranchId);
-      if (!target.latestBuildId) throw new MergeBuildMissing();
+      const { plan, target, buildId } = undoable();
+      if (target.headRev !== read.headRev || buildId !== read.latestBuildId) throw new TargetMoved();
       assertLeaseForWrite(
         sqlite,
         {
@@ -454,8 +438,8 @@ export function rollbackMergePlan(
         },
         now,
       );
-      const sourceBranch = sourceBranchOf(sqlite, plan);
-      const transaction = appendTransaction(
+      const version = sourceBranchOf(sqlite, plan);
+      const undone = appendTransaction(
         sqlite,
         {
           gameId,
@@ -464,19 +448,18 @@ export function rollbackMergePlan(
           leaseToken: 0,
           actor: lease.actor,
           kind: 'merge',
-          label: `Undid merge of ${sourceBranch.name}`,
-          baseBuildId: target.latestBuildId,
+          label: `Undid merge of ${version.name}`,
+          baseBuildId: buildId,
           commands: [{ op: 'invoke', command: 'merge.rollback', args: { planId } }],
-          patches: landed.inverse,
-          inverse: landed.patches,
+          patches: prepared.patches,
+          inverse: prepared.inverse,
         },
         { now },
       );
-      sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(transaction.id, planId);
-      options.onUndone?.(plan);
+      sqlite.prepare('UPDATE merge_plans SET rolled_back_tx_id = ? WHERE id = ?').run(undone.id, planId);
       /* Main has nothing of the offer, so its version can be merged again. */
-      if (carries?.clashes && sourceBranch.status === 'merged') setStatus(sqlite, sourceBranch.id, 'active');
-      return transaction;
+      if (plan.carries?.clashes && version.status === 'merged') setStatus(sqlite, version.id, 'active');
+      return { transaction: undone, kept: [...kept, ...(options.onUndone?.(plan) ?? [])] };
     })
     .immediate();
 }

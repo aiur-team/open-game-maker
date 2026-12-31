@@ -307,19 +307,14 @@ const routes = new Hono<ApiBindings>()
     try {
       planForTarget(c, game.id);
       const { db, sqlite } = c.get('deps');
-      let kept: string[] = [];
-      const transaction = rollbackMergePlan(
-        sqlite,
-        game.id,
-        routeParam(c, 'planId'),
-        { actor: userId, sessionId: body.sessionId, token: body.token },
-        {
-          onUndone: ({ carries }) => {
-            kept = restoreReplaced(db, game.id, carries?.undo ?? [], { by: { displayName }, now: new Date() });
-          },
-        },
-      );
-      getDesignRuntime(c.get('deps')).stream.publish(transaction.branchId, transaction);
+      const { source, stream } = getDesignRuntime(c.get('deps'));
+      const lease = { actor: userId, sessionId: body.sessionId, token: body.token };
+      const planId = routeParam(c, 'planId');
+      const { transaction, kept } = await rollbackMergePlan(sqlite, source, game.id, planId, lease, {
+        onUndone: ({ carries }) =>
+          restoreReplaced(db, game.id, carries?.undo ?? [], { by: { displayName }, now: new Date() }),
+      });
+      stream.publish(transaction.branchId, transaction);
       return c.json({ rev: transaction.rev, ...(kept.length ? { kept } : {}) });
     } catch (error) {
       return mergeError(c, error);

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { GlassButton } from '../../../components/glass';
+import { refusal } from '../../../lib/api/client';
 import { retryMerge, undoMerge, useClashingOffers, type ClashingOffer } from '../../../routes/game/merge/api';
 import { mergeErrorMessage, withLease } from '../../../routes/game/merge/use-merge';
 
@@ -41,7 +42,7 @@ function OfferClash({
     try {
       setError(await action());
     } catch (reason) {
-      setError(mergeErrorMessage(reason));
+      setError(refusal(reason, 'target_moved') ? 'The game changed just now. Try again.' : mergeErrorMessage(reason));
     }
     await queries.invalidateQueries({ queryKey: ['game', gameId] });
     setWork(undefined);
