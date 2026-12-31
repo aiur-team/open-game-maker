@@ -265,7 +265,7 @@ describe('roll back', () => {
     fireEvent.click(button('Roll back'));
     expect(await title('Versions')).toBeVisible();
     expect(bodyOf('/rollback')).toEqual({ releaseId: 'r1' });
-    expect(at).toBe('/g/g1/versions');
+    await waitFor(() => expect(at).toBe('/g/g1/versions'));
   });
 
   it('does not speak of saves when none stop loading, and leaves a double press without effect', async () => {
