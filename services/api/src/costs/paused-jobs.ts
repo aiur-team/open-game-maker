@@ -4,7 +4,6 @@ import { and, eq, isNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
-import { isWorkBacked } from '../jobs/repo.js';
 import { markPaused, markRunning, type LifecycleDeps } from '../jobs/spend-cap.js';
 import { isStopped } from './stops.js';
 
@@ -27,7 +26,7 @@ function openTickets({ db }: Deps, job: Job): WorkRef[] {
 
 /** What runs the job's tickets: the work runner, or its game's aiur daemon for a job from before that. */
 async function handsOf(deps: Deps, job: Job) {
-  if (isWorkBacked(deps.db, job)) {
+  if (job.backend === 'github') {
     const runner = deps.registry.workRunner;
     // Without it nothing is known about the workers: throw, so the next pass asks again.
     if (!runner?.pause) throw new Error('work_runner_unavailable');

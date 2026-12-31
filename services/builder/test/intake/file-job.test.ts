@@ -136,9 +136,7 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    refresh: vi.fn(async () => {
-      calls.push('refresh');
-    }),
+    refresh: vi.fn(async () => void calls.push('refresh')),
   };
   const alerts: unknown[] = [];
   const failJob = vi.fn((jobId: string) => {
@@ -165,6 +163,7 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
   const aiurForGame = vi.fn<(daemonSlug: string) => Promise<typeof aiur>>(async () => aiur);
   const intake = createIntake({
     db,
+    backend: 'aiur',
     fleet,
     issues,
     aiurForGame,

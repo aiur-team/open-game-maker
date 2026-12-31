@@ -66,17 +66,18 @@ async function metadataFolderAt(root: string, sha: string): Promise<string> {
   return (await runFile('git', args, { timeout: 5_000 })).stdout.trim() ? 'ogm/' : '';
 }
 
-async function sceneUpdatedAt(root: string, path: string): Promise<string> {
+/** When the scene was last changed. No date when `git` is too slow to say: the file's own is the checkout's. */
+async function sceneUpdatedAt(root: string, path: string): Promise<string | undefined> {
   const modified = (await stat(path)).mtime.toISOString();
   try {
     const args = ['-C', root];
-    const status = await runFile('git', [...args, 'status', '--porcelain', '--', 'scenery.json'], { timeout: 2_000 });
+    const status = await runFile('git', [...args, 'status', '--porcelain', '--', 'scenery.json'], { timeout: 5_000 });
     if (status.stdout.trim()) return modified;
-    const log = await runFile('git', [...args, 'log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 2_000 });
+    const log = await runFile('git', [...args, 'log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 5_000 });
     const timestamp = Date.parse(log.stdout.trim());
     return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : modified;
-  } catch {
-    return modified;
+  } catch (error) {
+    return (error as { killed?: boolean }).killed ? undefined : modified;
   }
 }
 

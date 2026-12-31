@@ -79,6 +79,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-sprite | Any 2D sprite or animation: a new walking character from words, frame counts and timing, attacks and hit reactions on sprites, pixel standards, sheet export. |
 | gm-pixel-art | Pixel-art craft for any pixel scene, setting, screen or sprite: laws, plan and frame spec, light, ramps, depth planes, motion, look rounds. |
 | gm-trailer | Making or refreshing a game's gameplay trailer: inventory, shot list on the music, capture, self-check. Also a short title card, trailer beat or motion graphic rendered locally. |
+| gm-game-card | Making or refreshing a game's logo and thumbnail: existing-art order, Tiled map render, logo trim, platform sizes, checks and phone review card. |
 | gm-voiceover | Voice samples and lines: voice options, generation, captions. |
 | gm-hd2d | Turning on HD-2D lighting, focus or particles, or editing an HD-2D scene document. |
 | gm-vfx | Any visual effect, screen effect or post pass: fire, torch, cast, hit, aura; which SDK effect system to use. |

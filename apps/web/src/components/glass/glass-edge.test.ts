@@ -98,6 +98,31 @@ it("draws the thin lines of the edge without blur in Safari's engine at density 
   }
 });
 
+/* The games' cards draw the edge in parts, since the engine's work grows with the surface under each line. The parts must
+   stay the same edge: every line of it is in a part, and the painted sides are as dark as the lines they stand for. */
+it("gives a big card the same edge in parts in Safari's engine", () => {
+  const css = readFileSync(resolve(root, 'apps/web/src/glass-edge-tokens.css'), 'utf8').replace(/\s+/g, ' ');
+  const read = (name: string) =>
+    [...css.matchAll(new RegExp(`--ogm-component-${name}: ([^;]+);`, 'g'))].map(([, v]) => v!);
+  const lines = (edge: string) => edge.split(/, ?(?=inset)/);
+  const [whole, top, bottom, sides] = ['rim', 'rim-top', 'rim-bottom', 'rim-sides'].map(read);
+  expect(whole).toHaveLength(6);
+  for (const [index, edge] of whole!.entries()) {
+    const [above, below] = [lines(top![index]!), lines(bottom![index]!)];
+    expect(new Set([...above, ...below])).toEqual(new Set(lines(edge)));
+    const both = above.filter((line) => below.includes(line));
+    const clear = both
+      .filter((line) => line.startsWith('inset 3px 0'))
+      .reduce((rest, line) => rest * (1 - Number(/([\d.]+)\)$/.exec(line)![1])), 1);
+    /* The outermost column has every line of its side over it; each side starts with it. */
+    const darkest = [...sides![index]!.matchAll(/to (?:left|right), rgba\([^)]*, ([\d.]+)\) 0 /g)].map(([, v]) =>
+      Number(v),
+    );
+    expect(darkest).toHaveLength(2);
+    for (const dark of darkest) expect(dark).toBeCloseTo(1 - clear, 2);
+  }
+});
+
 it('notices an own copy and a flat part that turned to glass', () => {
   const found = (css: string) => rulesOf('x.css', css).flatMap(own).length;
   expect(found('.a { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }')).toBe(1);

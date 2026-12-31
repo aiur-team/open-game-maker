@@ -15,30 +15,9 @@ import { activeJobsForSlug } from '../../src/jobs/repo.js';
 import { markTerminal } from '../../src/jobs/spend-cap.js';
 import { markJobTerminal } from '../../src/jobs/terminal.js';
 import { makeDeps } from '../helpers.js';
+import { usage } from './ticket-usage.js';
 
 const NOW = new Date('2026-11-01T22:00:00.000Z');
-
-function usage(total = '0.734512', coverage = 'complete', session = total): TicketUsage {
-  const measure = (amount: string) => ({
-    tokens: 184_210,
-    provider_reported: { USD: '0.000000' },
-    api_equivalent: { amount: { USD: amount }, coverage: { status: coverage, known: 1, unknown: 0 } },
-  });
-  return {
-    contract: 'aiur.ticket_usage',
-    contract_version: 1,
-    schema_version: 1,
-    ticket: { owner: 'owner', repository: 'game', identifier: '142' },
-    currency: 'USD',
-    state: 'available',
-    authority: {},
-    freshness: {},
-    totals: measure(total),
-    by_model: [],
-    by_provider: [],
-    sessions: [{ ...measure(session), run_id: 'r_8f3c', by_model: [], by_provider: [] }],
-  };
-}
 
 function setup(input: { usage?: () => Promise<TicketUsage>; applyUsage?: ApplyUsage } = {}) {
   const base = makeDeps();
@@ -78,6 +57,7 @@ function setup(input: { usage?: () => Promise<TicketUsage>; applyUsage?: ApplyUs
       reservation: '{"amountMicroUsd":4000000,"sizeClass":"medium","confidence":"low"}',
       hardCapMicroUsd: 4_000_000,
       aiurRepo: 'owner/game',
+      backend: 'aiur',
       aiurIssueNumber: 142,
       createdAt: NOW.toISOString(),
       updatedAt: NOW.toISOString(),
@@ -287,8 +267,8 @@ describe('aiur usage reconciliation', () => {
     });
     expect(activeJobsForSlug(base.db, 'owner-game')).toEqual([{ kind: 'feature' }]);
     const lifecycle = { ...deps, events: base.events };
-    markTerminal(lifecycle, 'j_1', 'done', { deferRelease: true });
-    markTerminal(lifecycle, 'j_1', 'done', { deferRelease: true });
+    markTerminal(lifecycle, 'j_1', 'done');
+    markTerminal(lifecycle, 'j_1', 'done');
     expect(base.db.select().from(schema.jobs).get()?.releasedAt).toBeNull();
 
     const reconciler = startUsageReconciler(deps, 60_000);
@@ -318,7 +298,7 @@ describe('aiur usage reconciliation', () => {
     const report = usage();
     report.ticket = { owner: 'Owner', repository: 'Other-Game', identifier: '142' };
     const { base, deps } = setup({ usage: async () => report });
-    markTerminal({ ...deps, events: base.events }, 'j_1', 'done', { deferRelease: true });
+    markTerminal({ ...deps, events: base.events }, 'j_1', 'done');
 
     const reconciler = startUsageReconciler(deps);
     await reconciler.idle();
@@ -342,7 +322,7 @@ describe('aiur usage reconciliation', () => {
     report.state = state;
     if (state === 'partial') report.freshness = { status: 'stale' };
     const { base, deps, applyUsage } = setup({ usage: async () => report });
-    markTerminal({ ...deps, events: base.events }, 'j_1', 'done', { deferRelease: true });
+    markTerminal({ ...deps, events: base.events }, 'j_1', 'done');
 
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const reconciler = startUsageReconciler(deps);
@@ -405,7 +385,7 @@ describe('aiur usage reconciliation', () => {
 
   it('releases a terminal job that was never filed', async () => {
     const { base, deps } = setup();
-    base.db.update(schema.jobs).set({ aiurRepo: null, aiurIssueNumber: null }).run();
+    base.db.update(schema.jobs).set({ backend: null, aiurRepo: null, aiurIssueNumber: null }).run();
     markJobTerminal({ ...deps, events: base.events }, 'j_1', 'failed');
 
     expect(base.db.select().from(schema.jobs).get()).toMatchObject({ state: 'failed', releasedAt: NOW.toISOString() });

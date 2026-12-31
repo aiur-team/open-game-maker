@@ -105,4 +105,10 @@ describe('PlatformHud credits', () => {
     expect(screen.queryByRole('button', { name: /download/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /download/i })).not.toBeInTheDocument();
   });
+
+  // A game drawn all in code has nobody else to credit: the page says so instead of opening empty.
+  it('says when a game has no credits', async () => {
+    const credits = await openCredits(vi.fn().mockResolvedValue({ version: 1, packs: [] }));
+    expect(await within(credits).findByText('No credits for this game')).toBeVisible();
+  });
 });

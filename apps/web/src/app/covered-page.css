@@ -1,0 +1,30 @@
+/* A phone's chat fills the screen, yet the page under it was drawn on: Safari's engine took twice as long for a picture
+   of the chat, and the page's drifting background kept it busy. So the page is not drawn while such a chat covers it.
+   It stays mounted, with its scroll place, and transparent rather than hidden, so focus and screen readers find it as
+   before. It goes only once the chat has slid in. It is back at once when the chat closes, when a call shows the page
+   through it, and when the screen turns and leaves room beside the chat. The limits are those at which each chat fills
+   the screen (ticket-chat.css, edit-workspace.css, dock.css). A page with a running game is left alone, and so is a
+   review, which hides the dock's chat. */
+@media (max-width: 699px) {
+  body:not(:has(> .ogm-voice-scrim)):has(> .job-conversation-backdrop > .ticket-chat:not([inert]))
+    > #root
+    > .app-chrome:not(.is-game-playing)
+    > :not(.notify-stack, .notify-announcements),
+  body:not(:has(> .ogm-voice-scrim))
+    .edit-workspace:has(> .edit-workspace-chat.ticket-chat:not([hidden]) .ticket-chat-header)
+    > :not(.edit-workspace-chat) {
+    opacity: 0;
+    transition: opacity 0s var(--ogm-motion-spring-duration);
+  }
+}
+
+@media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
+  body:not(:has(> .ogm-voice-scrim))
+    .app-chrome:not(.is-game-playing, :has(.review-screen)):has(
+      > #chat-dock-slot > .build-chat-dock[data-state='chat'] > .ticket-chat
+    )
+    > :is(main, .studio-backdrop) {
+    opacity: 0;
+    transition: opacity 0s var(--ogm-motion-spring-duration);
+  }
+}
