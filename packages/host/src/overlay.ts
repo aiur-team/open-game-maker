@@ -80,9 +80,11 @@ export class TouchOverlay {
   private buttonViews: (() => void)[] = [];
   private clusterObserver: ResizeObserver | undefined;
   private shortcutDrop: string | undefined;
-  /** Where each button stood before the last change of set, while a quick second tap could still be meant for it. */
+  /** Where each button a finger had just used stood before the last change of set, while a quick tap could still be meant for it. */
   private formerPlaces: { action: string; box: DOMRect }[] = [];
   private formerUntil = 0;
+  /** When each button was last pressed or let go. */
+  private readonly touchedAt = new Map<string, number>();
   private pointer: PointerOverlay | undefined;
   private readonly touches: TouchSurface;
   private readonly areas: ControlAreas;
@@ -161,11 +163,13 @@ export class TouchOverlay {
   /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. */
   setLayout(layout: ControlsLayout): void {
     if (layout === this.layout) return;
+    const now = this.now();
     this.formerPlaces = [...this.options.layer.querySelectorAll<HTMLElement>('[data-action]')]
+      .filter((button) => now - (this.touchedAt.get(button.dataset.action!) ?? -Infinity) <= style.SWAP_GUARD_MS)
       .filter((button) => this.shown(button))
       .map((button) => ({ action: button.dataset.action!, box: button.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0 && box.height > 0);
-    this.formerUntil = this.now() + style.SWAP_GUARD_MS;
+    this.formerUntil = now + style.SWAP_GUARD_MS;
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     style.placeLayer(this.options.layer, (this.layout = layout));
@@ -678,6 +682,7 @@ export class TouchOverlay {
       event.preventDefault();
       if (!this.shown(button) || button.hasAttribute('aria-disabled') || pointerId !== undefined) return;
       if (this.meantForFormer(action, event.clientX, event.clientY)) return;
+      this.touchedAt.set(action, this.now());
       pointerId = event.pointerId;
       dragX = event.clientX;
       dragY = event.clientY;
@@ -718,6 +723,7 @@ export class TouchOverlay {
         this.touches.pace(() => this.emit());
       });
     const letGo = (cancelled: boolean) => {
+      if (pointerId !== undefined) this.touchedAt.set(action, this.now());
       pointerId = undefined;
       if (dragStick && dragging) this.actions[dragStick] = { x: 0, y: 0 };
       dragging = false;
@@ -785,7 +791,7 @@ export class TouchOverlay {
     });
   }
 
-  /** A tap just after the set changed, where another action stood: meant for that one, so it presses nothing (#4927). */
+  /** A tap just after the set changed, where another action a finger had just used stood: meant for that one (#4927). */
   private meantForFormer(action: string, x: number, y: number): boolean {
     if (this.now() >= this.formerUntil) return false;
     return this.formerPlaces.some(

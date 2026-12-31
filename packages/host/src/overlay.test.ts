@@ -87,7 +87,7 @@ describe('TouchOverlay', () => {
     overlay.dispose();
   });
 
-  it('drops a quick tap meant for the button that stood there before the set changed (#4927)', () => {
+  it('drops a quick tap meant for the button a finger had just used there before the set changed (#4927)', () => {
     const layer = document.createElement('div');
     document.body.append(layer);
     const onFrame = vi.fn();
@@ -117,11 +117,24 @@ describe('TouchOverlay', () => {
       back.dispatchEvent(pointer('pointerdown', { pointerId: 1, clientX: 330, clientY: 730 }));
       back.dispatchEvent(pointer('pointerup', { pointerId: 1, clientX: 330, clientY: 730 }));
     };
+    const backPressed = () => onFrame.mock.calls.some(([frame]) => frame.actions.back === true);
+    /* Nobody touched Attack: Back works at once. */
     overlay.setLayout('menu');
-    press(1_300);
-    expect(onFrame.mock.calls.some(([frame]) => frame.actions.back === true)).toBe(false);
-    press(1_600);
-    expect(onFrame.mock.calls.some(([frame]) => frame.actions.back === true)).toBe(true);
+    press(1_100);
+    expect(backPressed()).toBe(true);
+    /* Attack tapped just before the change: a tap there right after was meant for Attack. */
+    overlay.setLayout('gameplay');
+    onFrame.mockClear();
+    time = 2_000;
+    const attack = layer.querySelector<HTMLButtonElement>('[data-action="attack"]')!;
+    attack.dispatchEvent(pointer('pointerdown', { pointerId: 2, clientX: 330, clientY: 730 }));
+    attack.dispatchEvent(pointer('pointerup', { pointerId: 2, clientX: 330, clientY: 730 }));
+    time = 2_200;
+    overlay.setLayout('menu');
+    press(2_400);
+    expect(backPressed()).toBe(false);
+    press(2_800);
+    expect(backPressed()).toBe(true);
     overlay.dispose();
   });
 
