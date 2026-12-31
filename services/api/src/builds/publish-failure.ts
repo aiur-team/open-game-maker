@@ -16,6 +16,7 @@ import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { isStopped } from '../costs/stops.js';
 import { noteAttention } from './attention.js';
 import { mayUseCdn } from './cdn-games.js';
 
@@ -108,7 +109,7 @@ async function checkUpdate(
 /**
  * The upload before a build goes live, for the games that may leave this host. When the store still fails after its
  * retries, the build goes live anyway: without its ref the games Worker does not know it, so frames get it from the games
- * host. The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
+ * host. So it does while an admin has stopped uploads (#3721). The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
  */
 export async function uploadOrServeLocally(
   deps: AppDeps,
@@ -120,6 +121,7 @@ export async function uploadOrServeLocally(
   await checkUpdate(deps, files, gameId, buildId, goingBack);
   if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
+    if (isStopped(deps.db, 'cloudflare')) throw new CdnStoreFailure('cdn_paused_by_admin');
     await uploadBuildObjects(deps, files, gameId, buildId);
   } catch (error) {
     if (!(error instanceof CdnStoreFailure)) throw error;

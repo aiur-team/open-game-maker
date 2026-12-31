@@ -47,6 +47,7 @@ const resultSchema = z.discriminatedUnion('ok', [
 
 export type LogoFailureReason =
   | 'not_configured'
+  | 'paused_by_admin'
   | 'service_unavailable'
   | 'hourly_limit'
   | 'daily_limit'

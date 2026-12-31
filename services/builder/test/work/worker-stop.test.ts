@@ -21,16 +21,16 @@ function setup(code = 0, unit = UNIT) {
 
 it("stops the unit the launcher recorded for this repository's ticket, and no other worker", async () => {
   const { run, log, stop } = setup();
-  await stop(ref);
+  expect(await stop(ref)).toBe(true);
   expect(run.mock.calls).toEqual([['systemctl', ['--user', 'stop', '--no-block', UNIT]]]);
-  await stop({ repo: 'owner/game', issue: 13 });
+  expect(await stop({ repo: 'owner/game', issue: 13 })).toBe(false);
   expect(run).toHaveBeenCalledOnce();
   expect(log).not.toHaveBeenCalled();
 });
 
 it('treats a worker that already ended as stopped', async () => {
   const { log, stop } = setup(5);
-  await stop(ref);
+  expect(await stop(ref)).toBe(false);
   expect(log).not.toHaveBeenCalled();
 });
 

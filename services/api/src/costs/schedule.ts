@@ -24,11 +24,19 @@ export async function readDueCosts(
   );
 }
 
-/** Looks each minute for a provider that is due. Opening the page reads only what this saved. */
-export function startCostReadings(deps: Deps, readers: Record<ReadProvider, CostReader>) {
+/**
+ * Looks each minute for a provider that is due. Opening the page reads only what this saved. `after` compares the
+ * figures with the limits, also in a minute without a new reading: a limit or a period can change by itself.
+ */
+export function startCostReadings(
+  deps: Deps,
+  readers: Record<ReadProvider, CostReader>,
+  after: (now: Date) => Promise<void>,
+) {
   let pending: Promise<void> | null = null;
   const tick = () => {
     pending ??= readDueCosts(deps, readers, new Date())
+      .then(() => after(new Date()))
       .catch((error: unknown) => deps.log({ event: 'cost_readings_error', error: (error as Error).name }))
       .finally(() => {
         pending = null;

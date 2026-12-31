@@ -1,12 +1,16 @@
-import type { Db } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
+import { inArray } from 'drizzle-orm';
 
 import { readCaps } from '../energy/store.js';
+import { controlRows, eventsOf } from './controls.js';
+import { type CostBasis, type CostTarget, type ProviderId, PROVIDERS, TOTAL } from './providers.js';
 import { monthOf } from './reading.js';
 import { type CostRow, costRows } from './store.js';
 
+type CostEvent = { at: string; by: string } & (
+  { kind: 'limit'; fromUsd: number | null; toUsd: number | null } | { kind: 'stopped' | 'resumed' }
+);
 /** What `GET /admin/costs` answers; the page's own copy is apps/web/src/routes/admin/costs/costs.ts. */
-export type ProviderId =
-  'agents' | 'openrouter' | 'elevenlabs' | 'netlify' | 'railway' | 'images' | 'cloudflare' | 'actions';
 type Cost = {
   spentUsd: number | null;
   forecastUsd: number | null;
@@ -14,32 +18,19 @@ type Cost = {
   resetsAt: string;
   autoStop: boolean;
   stopped: { at: string; by: string } | null;
-  history: never[];
+  history: CostEvent[];
 };
 type ProviderCost = Cost & {
   id: ProviderId;
-  basis: 'fixed' | 'reported' | 'estimated';
+  basis: CostBasis;
   readAt: string | null;
   failedAt: string | null;
   billUrl: string | null;
 };
 export type AdminCosts = { total: Cost & { estimatedUsd: number }; providers: ProviderCost[] };
 
-/** In the page's order. `basis` is what a figure would be, for a provider that has none yet. */
-const PROVIDERS: readonly { id: ProviderId; basis: ProviderCost['basis']; billUrl: string | null }[] = [
-  { id: 'agents', basis: 'fixed', billUrl: null },
-  { id: 'openrouter', basis: 'reported', billUrl: 'https://openrouter.ai/activity' },
-  { id: 'elevenlabs', basis: 'estimated', billUrl: 'https://elevenlabs.io/app/subscription' },
-  { id: 'netlify', basis: 'reported', billUrl: 'https://app.netlify.com/' },
-  { id: 'railway', basis: 'reported', billUrl: 'https://railway.com/workspace/usage' },
-  { id: 'images', basis: 'estimated', billUrl: 'https://fal.ai/dashboard/billing' },
-  { id: 'cloudflare', basis: 'reported', billUrl: 'https://dash.cloudflare.com/?to=/:account/billing' },
-  { id: 'actions', basis: 'reported', billUrl: 'https://github.com/settings/billing' },
-];
-
 const DAY_MS = 86_400_000;
 const usd = (micro: number) => micro / 1_000_000;
-const NO_CONTROLS = { limitUsd: null, autoStop: false, stopped: null, history: [] };
 
 /** The spend goes on as it did until the reading. In the first day of a period a single charge is not taken as a rate. */
 function forecastMicro(row: CostRow, spent: number): number {
@@ -77,9 +68,42 @@ const sum = (amounts: (number | null)[]): number | null => {
 };
 const usdOrNull = (micro: number | null) => (micro === null ? null : usd(micro));
 
+/** Limit, stop and history of every line. `viewer` reads "you" where they did it themselves. */
+function controlsOf(db: Db, viewer?: string) {
+  const rows = controlRows(db);
+  return (id: CostTarget, suggestedUsd: number | null) => {
+    const row = rows.get(id);
+    const events = eventsOf(db, id);
+    const names = new Map(
+      db
+        .select({ id: schema.user.id, name: schema.user.name })
+        .from(schema.user)
+        .where(inArray(schema.user.id, [...events.map(({ by }) => by), row?.stoppedBy ?? '']))
+        .all()
+        .map((user) => [user.id, user.name]),
+    );
+    const by = (who: string) => (who === 'limit' ? who : who === viewer ? 'you' : names.get(who) || 'Another admin');
+    return {
+      limitUsd: usdOrNull(row?.limitMicroUsd ?? null) ?? suggestedUsd,
+      autoStop: row?.autoStop ?? false,
+      stopped: row?.stoppedAt ? { at: row.stoppedAt, by: by(row.stoppedBy!) } : null,
+      history: events.flatMap((event): CostEvent[] => {
+        const head = { at: event.at, by: by(event.by) };
+        if (event.kind === 'limit')
+          return [
+            { ...head, kind: event.kind, fromUsd: usdOrNull(event.fromMicroUsd), toUsd: usdOrNull(event.toMicroUsd) },
+          ];
+        // The page has no words for the switch of the automatic stop; the table and the API log keep it.
+        return event.kind === 'stopped' || event.kind === 'resumed' ? [{ ...head, kind: event.kind }] : [];
+      }),
+    };
+  };
+}
+
 /** Built from the database alone: opening the page never asks a provider. */
-export function costsView(db: Db, now: Date): AdminCosts {
+export function costsView(db: Db, now: Date, viewer?: string): AdminCosts {
   const rows = new Map(costRows(db).map((row) => [row.provider, row]));
+  const controls = controlsOf(db, viewer);
   const monthEnd = monthOf(now).periodEnd.toISOString();
   const lines = PROVIDERS.map((provider) => {
     const reading = readingFields(rows.get(provider.id), now, monthEnd);
@@ -94,7 +118,7 @@ export function costsView(db: Db, now: Date): AdminCosts {
       forecastUsd: usdOrNull(sum(lines.map(({ forecast }) => forecast))),
       estimatedUsd: usd(sum(estimated.map(({ spent }) => spent)) ?? 0),
       resetsAt: monthEnd,
-      ...NO_CONTROLS,
+      ...controls('total', TOTAL.suggestedUsd),
     },
     providers: lines.map(({ provider, spent, forecast, basis, resetsAt, readAt, failedAt }) => ({
       id: provider.id,
@@ -105,7 +129,7 @@ export function costsView(db: Db, now: Date): AdminCosts {
       readAt,
       failedAt,
       billUrl: provider.billUrl,
-      ...NO_CONTROLS,
+      ...controls(provider.id, provider.suggestedUsd),
     })),
   };
 }

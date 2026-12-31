@@ -34,12 +34,19 @@ const PLAYABLE = `
      AND (b.id = br.latest_build_id OR EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
    ORDER BY live DESC, b.created_at DESC, b.id`;
 
+// As costs/stops.ts, for the read-only connection of this command.
+const STOPPED = `SELECT 1 FROM cost_controls WHERE provider IN ('cloudflare', 'total') AND stopped_at IS NOT NULL`;
+
 export async function uploadLive(
   deps: Parameters<typeof uploadBuildObjects>[0],
   db: { prepare(sql: string): { all(...values: string[]): unknown[] } },
   options: { liveOnly?: boolean; dryRun?: boolean },
   print: (line: string) => void,
 ): Promise<{ uploaded: number; failed: number }> {
+  if (!options.dryRun && db.prepare(STOPPED).all().length) {
+    print('Uploads are paused by an admin (Admin > Resources, Cloudflare); nothing was sent.');
+    return { uploaded: 0, failed: 1 };
+  }
   const total = { uploaded: 0, failed: 0 };
   const held = new Map<string, number>();
   for (const row of db.prepare(PLAYABLE).all(JSON.stringify(privateCdnGames()), releaseCheckPrefix) as Row[]) {

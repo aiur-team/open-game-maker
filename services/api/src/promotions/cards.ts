@@ -10,6 +10,7 @@ import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
 import { ensureSocialImage } from '../builds/display-images.js';
+import { isStopped } from '../costs/stops.js';
 import { buildControls } from '../game-controls/controls.js';
 import { gameMedia, gameMediaBuilds, type GameMedia } from '../games/media.js';
 import { storeCard, storedCards, type PublishedCard } from '../games/published-card.js';
@@ -68,6 +69,8 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
       const path = decodeURIComponent(new URL(url).pathname).slice(1);
       return path.startsWith('a/') ? blobPath(gamesRoot, path.slice(2)) : join(folder, ...path.split('/').slice(3));
     });
+    // Uploads are stopped: prod keeps the card it has.
+    if (isStopped(deps.db, 'cloudflare')) return undefined;
     const keys = await publishCardFiles(target, folder, files);
     const media = text.replace(LOCAL, (url) => `card/${keys[urls.indexOf(url)]!}`);
     return { buildId, source, media, controls: await buildControls(folder) };

@@ -1,7 +1,7 @@
 /**
  * Closed to every agent (#4691): the host's own routes, and the account itself, which stays with the person: signing in,
- * passkeys and sessions, pairing, approving and ending agents, voice tokens, the outbox that holds sign-in links, and push
- * subscriptions, which would go on after the agent ends.
+ * passkeys and sessions, pairing, approving and ending agents, voice tokens, the outbox that holds sign-in links, push
+ * subscriptions, which would go on after the agent ends, and cost limits and stops: no agent may lift a stop on agents.
  */
 export const neverForAgents: readonly string[] = [
   '/internal/',
@@ -16,6 +16,7 @@ export const neverForAgents: readonly string[] = [
   '/api/v1/voice/',
   '/api/v1/push/subscriptions',
   '/api/v1/admin/mail',
+  '/api/v1/admin/costs/',
 ];
 
 /**

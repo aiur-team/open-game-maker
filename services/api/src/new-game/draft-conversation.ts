@@ -119,6 +119,7 @@ export function parseDraftReply(text: string): DraftReply | null {
 
 export function createHeadlessDraftConversation(options: {
   transports: Transport[];
+  stopped?: () => boolean;
   log: (line: LogLine) => void;
   identity?: string[];
 }): DraftConversation {

@@ -9,7 +9,11 @@ import { finishRun, startBuildSweep } from '../builds/publish.js';
 import { warmStyleFamilies } from '../catalog/routes.js';
 import { reconcileAdvances } from '../commands/advance.js';
 import { hostCostReaders } from '../costs/readers.js';
+import { connectCostStops } from '../costs/connect.js';
+import { checkLimits } from '../costs/limits.js';
 import { startCostReadings } from '../costs/schedule.js';
+import { isStopped } from '../costs/stops.js';
+import { syncStops } from '../costs/sync.js';
 import { createDecisionWaitPoller } from '../decision-waits/poller.js';
 import { createWaitTickets } from '../decision-waits/tickets.js';
 import { startEditorCommits } from '../editor-commits/worker.js';
@@ -94,6 +98,7 @@ function studioIntake(studio: Studio, seams: ReturnType<typeof createWorkDispatc
     ...seams,
     skillPack: workerSkillPack(),
     plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
+    stopped: () => isStopped(db, 'agents'),
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
     failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
     cancelJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'cancelled'),
@@ -299,7 +304,10 @@ async function startAfterRoutes(
   const { decisionWaits } = early;
   const qaReportDelivery = startQaReportDelivery(deps);
   const resourceMail = startResourceMail(deps, maintainers);
-  const costReadings = startCostReadings(deps, hostCostReaders(env));
+  const costReadings = startCostReadings(deps, hostCostReaders(env), async (now) => {
+    await checkLimits(deps, now, maintainers);
+    await syncStops(deps);
+  });
   const reviewNotifications = startReadyReviewNotifier(
     createReadyReviewNotifier(deps, {
       deliver: (notification) => getNotifyRuntime(deps).deliverStored(notification, { retryFailures: true }),
@@ -383,6 +391,8 @@ export async function startStudio(deps: AppDeps, env: StudioEnv, maintainers: Re
   const stopTracker = startTracker(deps, env.OGM_INTAKE_GITHUB_TOKEN);
   startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));
   const studio: Studio = { deps, env, ...clients, ...jobLifecycle(deps) };
+  // Before the workers: a stop from before the restart holds the first job already.
+  connectCostStops(deps, env, studio.lifecycleDeps);
   const early = await startBeforeRoutes(studio);
   deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
   deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);

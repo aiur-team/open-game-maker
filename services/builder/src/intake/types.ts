@@ -7,7 +7,7 @@ import type { DaemonKey } from '../fleet/types.js';
 
 export type FileResult =
   | { filed: true; issues: number[] }
-  | { deferred: 'capacity' | 'github' | 'aiur' | 'triage' }
+  | { deferred: 'capacity' | 'github' | 'aiur' | 'triage' | 'stopped' }
   | { skipped: string }
   | { failed: 'preflight'; reasons: string[] };
 
@@ -37,6 +37,8 @@ export type IntakeDeps = {
   skillPack: SkillPack;
   plannerTicketLimit?: number;
   coreRepo?: string;
+  /** Agents are stopped (#3721): nothing is filed, and the sweep tries again once they are back. */
+  stopped?: () => boolean;
   failJob: (jobId: string) => void;
   cancelJob?: (jobId: string) => void;
   subscribeAdmitted?: (listener: (jobId: string) => void) => () => void;

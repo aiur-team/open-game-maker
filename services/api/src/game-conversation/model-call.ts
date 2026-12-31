@@ -13,19 +13,27 @@ function reportedMicroUsd(costUsd: number | undefined): number | undefined {
   return microUsd >= 0 && Number.isSafeInteger(Math.round(microUsd)) ? microUsd : undefined;
 }
 
+export type ModelCallOptions = {
+  transports: Transport[];
+  log: (line: LogLine) => void;
+  /** Agents are stopped (#3721): no backend is asked and nothing is charged. */
+  stopped?: () => boolean;
+};
+
 /**
  * The one tool-free model call every ticketless chat shares (the game chats and the Executor thread). Backends are
  * tried in order, so a login at its usage floor hands the call to the next; `charge` gets each attempt's cost.
  * Every prompt starts with the content rule, so no chat can be built without it.
  * A failed attempt without a reported cost, or an invalid cost report, carries an unknown flag with the estimate.
  */
-export function createModelCall(options: { transports: Transport[]; log: (line: LogLine) => void }) {
+export function createModelCall(options: ModelCallOptions) {
   return async function call(
     instructions: string,
     signal: AbortSignal,
     charge: (microUsd: number, unknown?: true) => void,
     images?: PromptImage[],
   ) {
+    if (options.stopped?.()) throw new Error('paused_by_admin');
     const prompt = `${CONTENT_RULE}\n\n${instructions}`;
     let last: unknown = new Error('no_conversation_backend');
     for (const [index, transport] of options.transports.entries()) {
