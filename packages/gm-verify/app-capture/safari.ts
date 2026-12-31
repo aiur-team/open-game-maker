@@ -4,22 +4,24 @@ import { launchWebkit } from '../src/browser';
 
 /** A computer that is off, or on which somebody plays, does not answer at all. */
 const CONNECT_MS = 15_000;
+const SILENT = /ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|Timeout \d+ms/u;
 
 /**
  * `OGM_INPUT_CHECK_WEBKIT` is the address of a server as in `ops/webkit-server`. The page still comes from this computer:
- * the other one reaches this one's loopback, and only for as long as the browser is connected. `where` is for the result.
+ * the other one reaches this one's loopback, and only for as long as the browser is connected. `where` is for the
+ * result, which others can read: it never holds the address.
  */
 export async function openSafari(
   // eslint-disable-next-line no-restricted-properties -- not among the arguments, as its path is a secret that `ps` would show
   address = process.env.OGM_INPUT_CHECK_WEBKIT,
 ): Promise<{ browser: Browser; where: string }> {
   if (!address) return { browser: await launchWebkit(), where: '' };
-  const host = URL.canParse(address) ? new URL(address).hostname : 'the other computer';
   try {
     const browser = await webkit.connect(address, { exposeNetwork: '<loopback>', timeout: CONNECT_MS });
-    return { browser, where: `; Safari's engine on ${host}` };
-  } catch {
-    /* Its message holds the whole address. */
-    return { browser: await launchWebkit(), where: `; Safari's engine on this computer, as ${host} did not answer` };
+    return { browser, where: "; Safari's engine on another computer" };
+  } catch (error) {
+    /* A wrong path or another version of Playwright stays wrong, so it must not look like a computer that is off. */
+    const did = SILENT.test(String(error)) ? 'did not answer' : 'refused';
+    return { browser: await launchWebkit(), where: `; Safari's engine on this computer, as the other one ${did}` };
   }
 }

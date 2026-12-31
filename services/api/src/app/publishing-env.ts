@@ -4,6 +4,8 @@ export const publishingEnvSpec = {
   OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
   OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
   OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
+  // For the input check, which inherits it from the API: ops/webkit-server.
+  OGM_INPUT_CHECK_WEBKIT: { kind: 'secret', required: false },
   OGM_INSTANCE_AUDIENCE: { kind: 'string', default: 'public' },
   OGM_UPLOAD_MIN_FREE_GB: { kind: 'int', default: '50' },
 } as const;
