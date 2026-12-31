@@ -105,6 +105,11 @@ class ZipNames(unittest.TestCase):
         self.assertEqual(member_look("GL_TidePool_Original.png"), "Original")
         self.assertEqual(member_look("GL_TidePool_Low_Tide.png.png"), "Low Tide")
 
+    def test_a_folder_name_ending_in_an_exclamation_mark_is_no_zip(self):
+        """Its maps would silently get no game copy."""
+        self.assertEqual(G.zip_member("Maps/Ships!/Deck.uvtt"), ("Maps/Ships!/Deck.uvtt", None))
+        self.assertEqual(G.zip_member("Maps/Ships!/All.zip!/Deck.png"), ("Maps/Ships!/All.zip", "Deck.png"))
+
 
 class Rights(unittest.TestCase):
     def test_no_copies_without_the_owners_permission_for_games(self):
