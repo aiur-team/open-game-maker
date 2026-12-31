@@ -19,7 +19,6 @@
   --card-fill: var(--ogm-glass-card-fill);
   --card-fill-hi: var(--ogm-glass-card-fill-hi);
   --glass-blur: var(--ogm-glass-blur);
-  --gloss: var(--access-art-1);
   --r-lg: var(--ogm-radius-lg);
   --r-pill: var(--ogm-radius-pill);
   --display: var(--ogm-font-display);
@@ -115,24 +114,13 @@
   color: var(--muted);
 }
 
-.external-game .pane {
-  --edge: var(--exg-pane-edge);
-}
 .external-game .pane::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
   pointer-events: none;
-  background: var(--edge);
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
+  box-shadow: var(--ogm-component-rim);
 }
 .external-game .pane {
   position: relative;
@@ -144,8 +132,15 @@
 }
 .external-game .pane.tint {
   --k: var(--purple);
-  --edge: var(--exg-update-edge);
   background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
+}
+
+/* `.pane.tint`: an update's own blue edge. */
+.external-game .pane.tint::before {
+  padding: 1px;
+  background: var(--exg-update-edge);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 
 .external-game .orb {
@@ -158,11 +153,9 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--ogm-component-orb-edge);
-  background: var(--gloss), var(--ogm-component-orb-fill);
-  box-shadow:
-    inset 0 1px 0 var(--access-art-36),
-    0 8px 22px var(--access-art-37);
+  border: 1px solid transparent;
+  background: var(--ogm-component-orb-fill);
+  box-shadow: 0 8px 22px var(--access-art-37);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
 }
@@ -182,11 +175,9 @@
   border-radius: var(--r-pill);
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
-  border: 1px solid var(--ogm-component-button-edge);
-  background: var(--gloss), var(--card-fill-hi);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 40%, transparent),
-    0 6px 18px color-mix(in srgb, black 25%, transparent);
+  border: 1px solid transparent;
+  background: var(--ogm-component-button-fill);
+  box-shadow: 0 6px 18px color-mix(in srgb, black 25%, transparent);
   text-decoration: none;
 }
 .external-game .btn.sm {
@@ -196,14 +187,11 @@
 }
 .external-game .btn.info {
   color: var(--dark);
-  border-color: var(--ogm-component-action-edge);
-  box-shadow:
-    inset 0 1px 0 var(--games-button-highlight),
-    0 12px 30px -10px var(--c);
+  box-shadow: 0 12px 30px -10px var(--c);
 }
 .external-game .btn.info {
   --c: var(--blue);
-  background: var(--gloss), var(--blue);
+  background: var(--blue);
 }
 .external-game .btn.ghost {
   background: transparent;

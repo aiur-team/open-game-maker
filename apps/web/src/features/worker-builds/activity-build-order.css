@@ -55,6 +55,28 @@
   width: 100%;
   height: 100%;
 }
+/* What a step of the ranked order waits for stands under its card, in the size of the board's small words. */
+.activity-build-noted {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.activity-build-noted > .ogm-work-card {
+  height: auto;
+}
+.activity-build-noted > .ogm-work-card + .activity-build-note {
+  margin-block-start: 4px;
+}
+.activity-build-note {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.activity-build-note:is(:hover, :focus-visible) {
+  color: var(--ogm-ink-ink);
+}
 .activity-build-path {
   display: flex;
   align-items: center;

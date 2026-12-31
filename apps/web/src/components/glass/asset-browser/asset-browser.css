@@ -351,7 +351,7 @@
 }
 .glass-asset-browser .asset-browser-album::before {
   inset: calc(-1 * var(--ogm-component-rim-width));
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 .asset-browser-album-head {
   display: flex;

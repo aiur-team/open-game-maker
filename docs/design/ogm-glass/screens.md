@@ -167,7 +167,7 @@ Chat's plus orb opens the shared asset browser in a bottom drawer (`ABChat`, cor
 
 ### Approved canvas picks (#2551)
 
-The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Studio menu rows. The playable build toast has a glossy rim and a green Play orb that opens the game’s play view.
+The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Studio menu rows. The playable build toast has the glass edge and a green Play orb that opens the game’s play view.
 
 In New Game, Genre shows “Pick up to 3” and three selection dots above Next. At the limit, the remaining genre tiles dim and disable. Sound and Catalogue share album browsing, including breadcrumbs, album art and real waveforms. New Game can allow or dislike tracks for the new game. Skip and Next float at the bottom of Sound, with Next beside Search in short landscape.
 

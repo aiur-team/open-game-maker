@@ -126,7 +126,7 @@
   left: max(10px, var(--safe-l));
   z-index: 7;
   max-height: calc(100% - 10px - var(--safe-t) - var(--users-sheet-bottom));
-  padding: 24px 16px 16px;
+  padding: 25px 17px 17px;
   align-items: center;
   gap: 16px;
 }
@@ -142,7 +142,7 @@
 .glass-users-large {
   width: 64px;
   height: 64px;
-  background: var(--access-art-40), var(--access-art-52);
+  background: var(--access-art-52);
   font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 .glass-users-sheet-actions {

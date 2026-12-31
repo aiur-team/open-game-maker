@@ -36,25 +36,6 @@
     var(--games-card-shadow);
 }
 
-.games-screen .game-tile::after,
-.games-screen .games-spotlight-media::after {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  padding: 0.5px;
-  border-radius: inherit;
-  background: var(--control-rim);
-  content: '';
-  pointer-events: none;
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
-}
-
 .games-screen .game-cover::after {
   display: none;
 }

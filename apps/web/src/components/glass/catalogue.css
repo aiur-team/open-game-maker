@@ -74,7 +74,8 @@
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  border-color: transparent;
+  position: relative;
   background: var(--ogm-component-button-fill);
   color: var(--ogm-ink-ink);
   box-shadow: var(--ogm-component-shadow-soft);
@@ -135,10 +136,8 @@
 /* It listens while it is held: the same light as the message box's microphone (chat-composer.css). */
 :is(.catalogue-dictate, .search .fb.ic)[data-listening][data-listening] {
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
-  box-shadow:
-    var(--ogm-component-composer-glow-rim),
-    0 0 18px -2px var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
+  box-shadow: 0 0 18px -2px var(--ogm-role-chat);
 }
 .catalogue-search:has(input:focus-visible),
 .catalogue-dictate:focus-visible,

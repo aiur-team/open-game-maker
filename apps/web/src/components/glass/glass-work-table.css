@@ -1,13 +1,8 @@
 /* The desktop list's rows (Activity.dc.html lines 111-119 and glass.css lines 98-112): rows of one group are one glass
-   card. The rim is drawn per row, clipped where rows meet, so a row that waits on the player keeps its orange edge. */
+   card. The edge is drawn per row: it runs on past a joined side and is cut there. */
 .ogm-work-table-group tr:has(> td) {
-  --ogm-work-row-rim: var(--ogm-component-rim);
   position: relative;
   height: 62px;
-}
-
-.ogm-work-table-group tr[data-tone='you'] {
-  --ogm-work-row-rim: var(--ogm-component-work-card-attention-rim);
 }
 
 .ogm-work-table-group td {
@@ -21,20 +16,20 @@
 
 .ogm-work-table-group td:first-child::after {
   position: absolute;
-  inset: 0;
-  padding: var(--ogm-component-rim-width);
+  inset: -31px 0;
   border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
   pointer-events: none;
-  background: var(--ogm-work-row-rim);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
-  clip-path: inset(var(--ogm-component-rim-width) 0);
+  clip-path: inset(31px 0);
   content: '';
+}
+
+/* A row that waits on the creator keeps its orange edge. */
+.ogm-work-table-group tr[data-tone='you'] > td:first-child::after {
+  padding: var(--ogm-component-rim-width);
+  background: var(--ogm-component-work-card-attention-rim);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-table-group tr:nth-child(2) > td:first-child {
@@ -53,12 +48,14 @@
 .ogm-work-table-group tr:nth-child(2) > td:first-child::after {
   border-start-start-radius: var(--ogm-component-row-radius);
   border-start-end-radius: var(--ogm-component-row-radius);
-  clip-path: inset(0 0 var(--ogm-component-rim-width));
+  top: 0;
+  clip-path: inset(0 0 31px);
 }
 .ogm-work-table-group tr:last-child > td:first-child::after {
   border-end-start-radius: var(--ogm-component-row-radius);
   border-end-end-radius: var(--ogm-component-row-radius);
-  clip-path: inset(var(--ogm-component-rim-width) 0 0);
+  bottom: 0;
+  clip-path: inset(31px 0 0);
 }
 .ogm-work-table-group tr:nth-child(2):last-child > td:first-child::after {
   clip-path: none;

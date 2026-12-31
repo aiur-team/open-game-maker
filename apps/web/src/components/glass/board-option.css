@@ -36,22 +36,10 @@
   content: '';
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-component-rim);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
-.cat.rim .qt {
-  background-image: var(--ogm-glass-card-gloss);
-}
-/* catalogue.css loads after glass.css on the boards, so a picked tile drops the gloss. */
 .cat .qt[aria-pressed='true'] {
   background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-hi));
   color: var(--ogm-component-white);
