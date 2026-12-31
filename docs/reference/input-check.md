@@ -49,6 +49,11 @@ judged first: pushed right and left in turn, the hero has to go with it ten time
 goes on in his next life, so rounds may be as short as they like. In rounds under 15 seconds a stick that he does not
 follow, in 16 pushes over four of them, fails the build.
 
+In a game that reports a state without a hero, such as one of falling pieces, the stick is pushed right and left in random
+order. Sixteen pushes pick the number that goes its way most often; then 20 more that change this number have to prove it,
+18 of them the right way. Pushes that change nothing, as while a piece lands, are left out and named in the reason; more
+than 20 of them prove nothing. What is not proven like this is left to the judgment by the state.
+
 Whether a press changed the game is judged from photographs of the game's frame. The squares under the app's own controls
 and notices do not count, as those move by themselves. The page is never changed to take a photograph.
 
@@ -121,11 +126,14 @@ each version that `gm promote` or the studio brings. There is no setting that tu
   `.input-checks/<build>` in the games folder: `inputs.json` and a picture of the moment it failed.
 - **When the host could not play it** (inconclusive), nothing opens and nothing counts as failed. The API tries again
   every quarter of an hour, four times, then writes a line for the operator and waits to be asked.
-- **Safari's engine on another computer:** a host without a graphics chip draws too slowly to play some games in it. With
-  `OGM_INPUT_CHECK_WEBKIT=ws://127.0.0.1:9323/<secret path>` in `api.env`, the two Safari parts use the browser that
-  `ops/webkit-server/serve.sh` serves there, through the SSH tunnel of `ogm-webkit-tunnel.service`; the page and the judging stay on the API's host. Without the setting,
-  or when that computer is off or somebody plays on it, they use the host's own browser. The reason says which one it
-  was, and whether the other computer did not answer or refused (a wrong path, or another version of Playwright). A connection lost in the middle is no result. Uploaded builds always play on the host, cut off from any network.
+- **Browsers on another computer:** a host without a graphics card draws too slowly to play some games. With
+  `OGM_INPUT_CHECK_WEBKIT=ws://127.0.0.1:9323/<secret path>` in `api.env`, every part is played in the browsers that
+  `ops/webkit-server/serve.sh` serves there, through the SSH tunnel of `ogm-webkit-tunnel.service`: Safari's engine in a
+  container, Chromium with that computer's graphics card. The page and the judging stay on the API's host. Without the
+  setting, or when that computer is off or somebody plays on it, the parts use the host's own browsers. Each reason says
+  which one it was, and whether the other computer did not answer or refused (a wrong path, or another version of
+  Playwright). A connection lost in the middle is no result. Uploaded builds always play on the host, cut off from any
+  network.
 - **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
   stopped, whatever a later check said.
 - **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an

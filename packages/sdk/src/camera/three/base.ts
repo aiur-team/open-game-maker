@@ -91,6 +91,9 @@ export function makeThreeRig(
     return Math.atan2(pose.target[0] - pose.position[0], pose.position[2] - pose.target[2]);
   };
 
+  /* A turn by a multiple of 90 degrees leaves float noise (sin(PI) is 1.2e-16) where the push had none; a game that reads
+   * a direction from the sign would take it as a push, so a straight push stays straight. */
+  const exact = (value: number): number => (Math.abs(value) < 1e-9 ? 0 : value);
   const mapInput = (frame: ActionFrame): ActionFrame => {
     const move = frame.actions.move;
     if (!move || typeof move !== 'object' || id === 'side') return frame;
@@ -103,8 +106,8 @@ export function makeThreeRig(
       actions: {
         ...frame.actions,
         move: {
-          x: move.x * cos - move.y * sin,
-          y: move.x * sin + move.y * cos,
+          x: exact(move.x * cos - move.y * sin),
+          y: exact(move.x * sin + move.y * cos),
         },
       },
     };

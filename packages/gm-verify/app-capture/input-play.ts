@@ -22,6 +22,8 @@ import {
   PLAY_MS,
   FAIR_PRESSES,
   LONGEST_PLAY_MS,
+  NEXT_ROUND_MS,
+  backWithin,
   QUIET_LOOKS,
   SETTLE_MS,
   SETTLED_CELLS,
@@ -153,18 +155,16 @@ export class InputPlay {
     if (await hand.textBox()) return this.#roundEnded(name);
     if (this.#brief) return true;
     const lasted = Date.now() - this.#roundAt;
+    if (!(await this.player.titleBack()) && (await backWithin(this.player, NEXT_ROUND_MS))) return true;
     const set = await controlSet(page);
     console.error(`${item.id}: "${name}" opened the "${set}" screen`);
     const title = await this.player.titleBack();
     for (const close of title ? [] : hand.closers(name)) {
-      if (!(await close())) continue;
-      for (const end = Date.now() + CLOSE_MS; Date.now() < end; await page.waitForTimeout(250))
-        if (await this.player.inPlay()) {
-          /* Once may be a round that ended just then, and a confirmation that began the next one. */
-          if (this.#closed.has(name)) this.#left.add(name);
-          this.#closed.add(name);
-          return true;
-        }
+      if (!(await close()) || !(await backWithin(this.player, CLOSE_MS))) continue;
+      /* Once may be a round that ended just then, and a confirmation that began the next one. */
+      if (this.#closed.has(name)) this.#left.add(name);
+      this.#closed.add(name);
+      return true;
     }
     if (this.#life !== undefined) return true;
     if (await this.#endsByItself(lasted)) return true;
@@ -434,7 +434,7 @@ export class InputPlay {
         this.#roundAt = Date.now();
         return lives;
       },
-      brief: () => this.#brief,
+      ...{ brief: () => this.#brief, inRound: () => this.#inRound(), away: (from) => this.#clock.away(from) },
     });
     if (steered) return steered;
     while (!over()) {
@@ -487,7 +487,7 @@ export class InputPlay {
     }
     const lost = this.#life === undefined && !(await this.player.inPlay());
     throw noAnswer({
-      presses: this.#tally.presses,
+      ...{ presses: this.#tally.presses, mostly: this.#tally.mostly },
       tried: this.#tally.tried || this.#state.answered || this.#life !== undefined || !!this.#left.size,
       ahead: ahead || !!search.ahead,
       lost,
