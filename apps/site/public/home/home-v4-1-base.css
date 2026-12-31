@@ -309,6 +309,8 @@
   position: absolute;
   top: 16px;
   left: 50%;
+  /* Without a width of its own, a bar placed at 50% may only fill the other half: it squeezed the logo and broke "Try it". */
+  width: max-content;
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
