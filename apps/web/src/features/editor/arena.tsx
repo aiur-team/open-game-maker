@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArenaPlacement } from '@ogm/contracts/browser';
-import { FocusZone, useFocusable } from '../../lib/input';
-import { writes } from '../../lib/input/focus-dom';
+import { FocusZone, useFocusable, writes } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
 import type { ArenaControls, ArenaListener, Enemy } from './arena-controls';

@@ -8,8 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FocusZone } from '../../lib/input';
-import { writes } from '../../lib/input/focus-dom';
+import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
