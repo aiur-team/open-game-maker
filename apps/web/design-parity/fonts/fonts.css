@@ -22,6 +22,85 @@
   src: url('./LuckiestGuy.ttf') format('truetype');
 }
 
+/* The sample fonts of the Fonts step's boards: Latin letters only, in the one weight the boards show. */
+@font-face {
+  font-family: 'Alegreya';
+  src: url('./Alegreya.woff2') format('woff2');
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: 'Almendra';
+  src: url('./Almendra.woff2') format('woff2');
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('./Cinzel.woff2') format('woff2');
+  font-weight: 600;
+}
+
+@font-face {
+  font-family: 'Grenze Gotisch';
+  src: url('./GrenzeGotisch.woff2') format('woff2');
+  font-weight: 600;
+}
+
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('./IMFellEnglish.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'MedievalSharp';
+  src: url('./MedievalSharp.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'Patrick Hand';
+  src: url('./PatrickHand.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'Pirata One';
+  src: url('./PirataOne.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('./PressStart2P.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'Spectral';
+  src: url('./Spectral.woff2') format('woff2');
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: 'Uncial Antiqua';
+  src: url('./UncialAntiqua.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'UnifrakturMaguntia';
+  src: url('./UnifrakturMaguntia.woff2') format('woff2');
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'VT323';
+  src: url('./VT323.woff2') format('woff2');
+  font-weight: 400;
+}
+
 /* The canvas's own click-through controls are not part of a design. */
 [data-proto-chrome] {
   display: none !important;

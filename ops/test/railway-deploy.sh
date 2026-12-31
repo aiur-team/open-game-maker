@@ -147,6 +147,20 @@ assert_grep '[dry-run] would note the current rooms deployment, then: railway up
 assert_grep '[dry-run] would check prod, up to playing one real game' "$scratch/out"
 [[ ! -e $calls ]] || fail 'the dry run called the CLI'
 
+# An admin paused Railway, or the file of the stops cannot be read: no CLI call. The dry run still plans.
+stops=$HOME/.local/share/ogm/cost-stops.json
+mkdir -p "$(dirname "$stops")"
+for written in '{"stopped":["railway"]}' 'half a fi'; do
+  printf '%s\n' "$written" > "$stops"
+  run "$sha2"
+  assert_eq 3 "$code" 'a paused Railway is refused'
+  assert_grep 'paused by an admin' "$scratch/out"
+  [[ ! -e $calls ]] || fail 'a paused deploy called the CLI'
+done
+run "$sha2" --dry-run
+assert_eq 0 "$code" 'the dry run passes while Railway is paused'
+printf '{"stopped":["netlify"]}\n' > "$stops"
+
 # The very first deploy: there is no container to take a snapshot in and nothing to go back to.
 touch "$scratch/nothing-deployed" "$scratch/down-game"
 run "$sha2"

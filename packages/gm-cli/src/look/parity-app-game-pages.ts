@@ -1,16 +1,15 @@
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { runningGame } from './parity-app-running-game.js';
-import { EDITOR_FIXTURES } from './parity-app-editor.js';
 import type { AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
 
-const base = EVERYDAY_FIXTURES['game-page']!;
+export const base = EVERYDAY_FIXTURES['game-page']!;
 const { games: owned } = base.get!['/api/v1/games'] as { games: Record<string, unknown>[] };
 
 /** GamesOpenPlayer.dc.html: the same four games, for somebody who only plays them. */
-const played = owned.map((game) => ({
+export const played = owned.map((game) => ({
   ...game,
   ownerId: 'u9',
   canEdit: false,
@@ -45,7 +44,7 @@ const unpublished = {
   coverUrl: '/_blob/a131695640ad1f3d6bef0ab38ad78371',
 };
 
-async function openCog(page: Page) {
+export async function openCog(page: Page) {
   await base.arrive(page);
   await page.getByRole('button', { name: 'Blobs VS Blocks settings' }).click(timeout);
 }
@@ -56,10 +55,11 @@ async function leaveCog(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
-/** A sheet's board stands over a picture alone; the app has a page behind it, which is not what the board is about. */
-const overPicture = (page: Page, picture: string) =>
+/** A sheet's board stands over a picture; of the app's page behind it, only what the board draws there is `shown`. */
+const overPicture = (page: Page, picture: string, shown?: string) =>
   page.addStyleTag({
-    content: `#root{opacity:0}body{background:url('/_blob/${picture}') center/cover}`,
+    content: `body{background:url('/_blob/${picture}') center/cover}
+      ${shown ? `#root{background:none}#root *{visibility:hidden}#root :is(${shown}){visibility:visible}` : '#root{opacity:0}'}`,
   });
 
 async function openDownload(page: Page) {
@@ -192,23 +192,6 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       });
       await page.getByRole('button', { name: 'Steam Deck' }).click(timeout);
       await page.getByText('Back to Gaming Mode').waitFor(timeout);
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    },
-  },
-  /* LimitReached.dc.html: the request that was turned away in the editor's chat, over the board's picture. */
-  'limit-reached': {
-    ...EDITOR_FIXTURES['editor-scenes']!,
-    async arrive(page) {
-      await page.locator('.ogm-board.ev').waitFor(timeout);
-      await page.evaluate(() =>
-        localStorage.setItem(
-          'ogm.limit-request.edit-g_cellar-main',
-          JSON.stringify({ text: 'Make the torches warmer', resetsAt: new Date(2026, 11, 3, 9).toISOString() }),
-        ),
-      );
-      await page.reload();
-      await page.getByRole('dialog', { name: 'Out of Minerals' }).waitFor(timeout);
-      await overPicture(page, CELLAR);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     },
   },

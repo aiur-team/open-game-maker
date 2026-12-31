@@ -99,17 +99,6 @@
       ]
     },
     {
-      "name": "nothing",
-      "shows": "Edit is on and nothing is selected: play from here",
-      "at": "?state=nothing",
-      "sizes": [
-        "1180x820",
-        "844x390",
-        "390x844",
-        "1440x900"
-      ]
-    },
-    {
       "name": "one-end",
       "shows": "The last rows",
       "at": "?state=one&end",
@@ -136,5 +125,5 @@
     "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
   },
   "date": "2026-12-27",
-  "version": "8c9b4762621d"
+  "version": "d7b070de00d4"
 }

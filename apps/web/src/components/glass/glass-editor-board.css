@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-height.css';
 @import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from
@@ -89,7 +90,7 @@
   background: transparent;
 }
 .ev .mode [aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev .res {
@@ -99,11 +100,11 @@
   height: 48px;
   padding: 0 12px 0 8px;
   border-radius: 24px;
-  border: 1px solid var(--editor-art-9);
-  background: var(--gloss), var(--editor-art-10);
+  position: relative;
+  border: 1px solid transparent;
+  background: var(--ogm-component-resource-fill);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  box-shadow: var(--editor-art-11);
   color: var(--ink);
   font: 700 calc(17px * var(--ogm-text-scale, 1))/1 var(--display);
   font-variant-numeric: tabular-nums;
@@ -174,7 +175,7 @@
   opacity: 0.72;
 }
 .ev .ctile[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev .ctile.shot[aria-pressed='true'] {
@@ -260,14 +261,14 @@
   background: transparent;
 }
 .ev .pick[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
   box-shadow: var(--editor-art-7);
 }
 /* Folded while each tap adds or takes away (prototypes/ui/editor-select-many, "folded"). */
 .ev .orb.adding {
   color: var(--dark);
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
 }
 .ev .tools .navx {
   width: 42px;
@@ -356,6 +357,23 @@
   aspect-ratio: var(--stage-ratio);
   border-radius: 20px;
 }
+/* Without the tools the picture has their room (V2LokiArena and V2LokiTuning, each with its Landscape and Desktop). */
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='portrait']) .game-stage {
+  top: calc(var(--safe-t) + 150px);
+  height: 260px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='landscape']) .game-stage {
+  --stage-height: calc(100cqh - var(--safe-t) - var(--safe-b) - 98px);
+  left: max(8px, var(--safe-l));
+  /* The boards' frames are whole steps wide. */
+  width: round(up, calc(var(--stage-height) * var(--stage-ratio)), 8px);
+  height: var(--stage-height);
+  max-height: none;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='desktop']) .game-stage {
+  left: max(16px, var(--safe-l));
+  width: calc(100cqw - max(16px, var(--safe-l)) - max(16px, var(--safe-r)) - 416px);
+}
 
 /* The workspace's message bar, pinned under the navs: V2CellarArena's .stack, and .chat on the other two boards. */
 .edit-workspace:has(> .ogm-board.ev) > .edit-workspace-chat.library-composer {
@@ -380,19 +398,21 @@
 .edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
   --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
 }
-/* In Edit the game fills the screen and shows through the bar, as on V2CellarArena. In Play it ends above the bar, which
-   then covers none of the game's own buttons (issue 4271). Its touch controls stay where they were: they add the safe
-   area themselves, and still take touches only on themselves. A framed game already stands clear of the bar. */
-.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed])):has(> .library-composer) {
+/* In Edit the game fills the screen and shows through the bar, as on V2CellarArena. In Play a game that
+   keeps its buttons in the safe area runs on under the bar, as on V2PlacePlay, and hears of the bar in safe.bottom, in
+   Edit as in Play. Any other game ends above the bar, which then covers none of its own buttons (issue 4271). Its touch
+   controls stay where they were: they add the safe area themselves, and still take touches only on themselves. A framed
+   game already stands clear of the bar. */
+.edit-workspace:has(> .ogm-board.ev[data-safe-area]:not([data-framed])):has(> .library-composer) .game-frame {
+  --game-cover-bottom: calc(16px + var(--edit-chat-height, 52px));
+}
+.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed], [data-safe-area])):has(> .library-composer) {
   --edit-game-height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
 }
-.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed])):has(> .library-composer) .game-frame {
+.edit-workspace:has(> .ogm-board.ev[data-playing]:not([data-framed], [data-safe-area])):has(> .library-composer)
+  .game-frame {
   height: var(--edit-game-height);
   --ogm-controls-bottom: calc(-1 * var(--safe-b));
-}
-/* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
-  --ogm-component-rim: var(--board-rim);
 }
 /* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
 @media (orientation: landscape) and (max-height: 500px) {

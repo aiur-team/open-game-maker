@@ -44,7 +44,16 @@ export function ComposerVoiceTranscript({
           className="build-chat-show-voice"
           onClick={onShowVoice}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
             <path d="M4 12h1M8 8v8M12 5v14M16 8v8M20 12h-1" />
           </svg>
         </GlassOrb>
@@ -66,6 +75,7 @@ export function ComposerVoiceTranscript({
               className={`build-chat-row text ${speaker === 'user' ? 'creator' : 'agent'}`}
               key={id}
               tone={speaker === 'user' ? 'self' : 'agent'}
+              spoken
               aria-label={speaker === 'user' ? 'you' : 'agent'}
             >
               {text}

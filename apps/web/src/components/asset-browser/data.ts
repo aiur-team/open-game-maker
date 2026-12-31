@@ -36,7 +36,7 @@ export type BrowseParams = {
   names?: Readonly<Record<string, string>>;
 };
 export type BrowserNode = { id: string; label: string };
-export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number };
+export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number; ours?: true };
 export type BrowserPage = {
   trail: BrowserNode[];
   categories: BrowserCategory[];
@@ -121,6 +121,8 @@ async function readPage(input: BrowseParams, cursor?: string, signal?: AbortSign
 }
 
 const audioKinds = new Set(['music', 'sfx', 'voice']);
+/** Kinds whose own page plays or turns them; any other plain picture is seen in full from its rating window. */
+const pageKinds = new Set([...audioKinds, 'model', 'animation', 'map']);
 
 export function asBrowserItem(
   asset: Asset,
@@ -142,6 +144,7 @@ export function asBrowserItem(
     license: license === 'In-game' ? undefined : license,
     ours: asset.id.startsWith('t3:') || asset.pack.id.endsWith('-generated'),
     canAllow: asset.rights.uses.includes('in-game'),
+    plain: !pageKinds.has(asset.kind ?? '') && !asset.previews.sheet,
     state: dislike ? 'disliked' : allowed ? 'allowed' : approved ? 'unallowed' : undefined,
     ...(audio
       ? {

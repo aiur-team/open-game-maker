@@ -7,8 +7,16 @@
       "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
     },
     "gameId": {
-      "type": "string",
-      "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^g_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      ]
     },
     "branchId": {
       "type": "string"
@@ -135,7 +143,7 @@
         },
         "tickets": {
           "minItems": 1,
-          "maxItems": 12,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",

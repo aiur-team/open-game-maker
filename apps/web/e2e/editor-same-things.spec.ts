@@ -23,6 +23,11 @@ const monsters = {
   ],
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** A controller's arrows are the app's own events. */
+const press = (page: Page, key: string) =>
+  page.evaluate((key) => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }, key);
 
 test('a placed thing goes in steps, is copied beside itself, and stays when it is locked', async ({ page }, {
   project,
@@ -61,6 +66,14 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
   expect(await spots()).toEqual([[3, 4]]);
 
   await edit(3);
+  if (isPhone) {
+    /* Copy is under what V2PlaceEdit draws, so it comes up on the way down to it. */
+    await expect(button(page, 'Copy')).not.toBeInViewport();
+    await button(page, 'Done').focus();
+    for (let row = 0; row < 2; row += 1) await press(page, 'ArrowDown');
+    await expect(button(page, 'Copy')).toBeFocused();
+    await expect(button(page, 'Copy')).toBeInViewport({ ratio: 1 });
+  }
   await button(page, 'Copy').click();
   await expect.poll(async () => (await spots()).length).toBe(2);
   const [first, copy] = await spots();
@@ -101,4 +114,26 @@ test('all of a kind get one size and one health, and Undo takes each back at onc
     [undefined, undefined],
     [undefined, undefined],
   ]);
+});
+
+test("the glow of Done reaches the panel's edge, and the last row ends above it", async ({ page }, { project }) => {
+  test.skip(project.name !== 'phone', 'On a computer the properties have no Done.');
+  const hand = await creator(page, true);
+  await openArena(page, monsters);
+  await card(page, 'Goblin Brute').click();
+  await hand.tap(await cell(page, 2, 4));
+  await choose(page, 'Edit');
+  await hand.tap(await cell(page, 2, 4));
+  await expect(button(page, 'Done')).toBeVisible();
+  const ends = () =>
+    page.locator('.drawer > .scr').evaluate((scroll) => {
+      const bottom = (element: Element) => element.getBoundingClientRect().bottom;
+      const rows = [...scroll.querySelectorAll('.set > *')].map(bottom);
+      const drawer = scroll.parentElement!;
+      const edge = drawer.getBoundingClientRect().top + drawer.clientTop + drawer.clientHeight;
+      return { box: Math.round(edge - bottom(scroll)), last: Math.round(edge - Math.max(...rows)) };
+    });
+  expect((await ends()).box).toBe(0);
+  await page.locator('.drawer > .scr').evaluate((scroll) => scroll.scrollTo(0, scroll.scrollHeight));
+  await expect.poll(ends).toEqual({ box: 0, last: 12 });
 });

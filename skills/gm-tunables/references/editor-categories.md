@@ -23,8 +23,6 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
 - `label` is a plain word of the game. Where many cards look alike, give each its own `asset` or `thumbnail`.
 - `editor.play` names up to 7 values to change while playing, `editor.test` switches for one test (`setTest`), and
   `editor.moments` the scenarios worth jumping to. With `rewinds: true` the creator can play the same again.
-- `playFrom(position)` gives the creator "Play from here" in the level: stand the player there, still, or say in a few
-  words why not, such as "Outside the level" (`src/play-from.ts` of `templates/game-3d`). A `tryScene` gets it as `from`.
 - Transient actions stand in a chip's `actions`; implement `GameInstance.editorAction`.
 
 ## The arena

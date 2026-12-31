@@ -195,7 +195,7 @@
   place-items: center;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-component-account-avatar-fill);
+  background: var(--ogm-component-account-avatar-fill);
   font: 700 calc(20px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
 }
 .settings-name {
@@ -311,9 +311,6 @@
   margin-top: 0;
 }
 /* The board's sharp gloss (glass.css `--gloss`), on the avatar here. */
-.settings-account {
-  --ogm-glass-gloss: var(--access-art-1);
-}
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
@@ -340,6 +337,14 @@
   position: relative;
   padding-block-start: calc(var(--safe-t) + var(--admin-tool-top));
   padding-inline: max(var(--admin-tool-inset), var(--safe-l)) max(var(--admin-tool-inset), var(--safe-r));
+}
+.settings-glass.settings-admin-tool > .settings-glass-header {
+  top: calc(var(--safe-t, 0px) + var(--admin-tool-top));
+}
+/* This header starts below the screen's edge and beside its padding; once rows pass, its blur covers both. */
+.settings-admin-tool > .settings-glass-header.ogm-pinned-nav::before {
+  top: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--safe-t, 0px) + var(--admin-tool-top)));
+  inset-inline: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--admin-tool-inset)));
 }
 .settings-admin-tool > .settings-glass-header {
   min-height: var(--ogm-pill-sm);
@@ -406,14 +411,6 @@
   text-transform: uppercase;
 }
 /* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
-.settings-glass .settings-resources {
-  align-items: flex-start;
-}
-.settings-resources .settings-grow {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
 .settings-resource-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 40px;

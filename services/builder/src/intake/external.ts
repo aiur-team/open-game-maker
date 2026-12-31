@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { EXTERNAL_WORKER_LABEL, JobPlan } from '@ogm/contracts';
+import { EXTERNAL_WORKER_LABEL, JobPlan, ticketReference } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
@@ -35,6 +35,31 @@ async function ensureIssue(
   }
 }
 
+/** Every ticket of a plan has the same labels, and each write counts towards GitHub's hourly limit. */
+function labelsOnce(issues: IntakeDeps['issues'], repo: string) {
+  const ensured = new Set<string>();
+  return async (labels: string[]) => {
+    for (const label of labels) {
+      if (ensured.has(label)) continue;
+      await issues.ensureLabel(repo, label);
+      ensured.add(label);
+    }
+  };
+}
+
+/**
+ * What a step waits for outside its plan. Others can read the ticket, so one in another repository is not named. Nothing
+ * is linked on GitHub: the studio never starts these tickets, and the reference may name a ticket we cannot read.
+ */
+function outsideWaits(ticket: JobPlan['tickets'][number]): string[] {
+  const lines = ticket.dependsOn.flatMap((need) => {
+    const outside = ticketReference(need);
+    if (!outside) return [];
+    return [outside.repo ? 'Waits for a ticket in another repository' : `Waits for #${outside.number}`];
+  });
+  return lines.length ? [[...new Set(lines)].join('\n')] : [];
+}
+
 function externalIssue(input: {
   job: Job;
   plan: JobPlan;
@@ -53,6 +78,7 @@ function externalIssue(input: {
     scopeSection(plan),
     acceptanceSection(ticket),
     ...(input.blockedBy.length ? [input.blockedBy.map((number) => `Blocked by #${number}`).join('\n')] : []),
+    ...outsideWaits(ticket),
     `Refs #${input.parent}`,
     skillsSection(ticket, input.shippedSkills),
   ].join('\n\n');
@@ -94,12 +120,14 @@ async function filePlan(
   );
   const rowOf = (key: string) => and(eq(schema.jobTickets.jobId, job.id), eq(schema.jobTickets.key, key));
 
+  const ensureLabels = labelsOnce(issues, repo);
+
   async function file(key: string, issue: Issue & { sig: string }, blockedBy: number[]): Promise<number> {
     let row = rows.get(key);
     let reopen = false;
     let current = false;
     if (!row) {
-      for (const label of issue.labels) await issues.ensureLabel(repo, label);
+      await ensureLabels(issue.labels);
       const found = await ensureIssue(issues, repo, job.id, key, issue);
       // One that an earlier revision dropped was closed.
       reopen = !found.created;
@@ -116,15 +144,17 @@ async function filePlan(
     }
     const number = row.issueNumber;
     if (row.sig === issue.sig) return number;
-    if (!issues.blockBy || !issues.unblockBy || !issues.update) throw new Error('GitHub issue updates are unavailable');
+    if (!issues.blockBy || !issues.unblockBy || !issues.blockers || !issues.update)
+      throw new Error('GitHub issue updates are unavailable');
     if (!current) {
       await issues.update(repo, number, {
         title: issue.title,
         body: issue.body,
         ...(reopen ? { state: 'open' as const } : {}),
       });
+      const linked = await issues.blockers(repo, number);
       for (const { key: other, issueNumber } of rows.values())
-        if (other !== key && other !== PARENT_TICKET_KEY && !blockedBy.includes(issueNumber))
+        if (other !== PARENT_TICKET_KEY && linked.includes(issueNumber) && !blockedBy.includes(issueNumber))
           await issues.unblockBy(repo, number, issueNumber);
     }
     for (const blocker of blockedBy) await issues.blockBy(repo, number, blocker, { skipClosed: true });
@@ -135,8 +165,8 @@ async function filePlan(
   const parentSig = createHash('sha256').update(`${parent.title}\n${parent.sig}`).digest('hex');
   const parentNumber = await file(PARENT_TICKET_KEY, { ...parent, sig: parentSig }, []);
   const filed = [parentNumber];
-  for (const ticket of dependencyOrder(plan.tickets)) {
-    const blockedBy = ticket.dependsOn.map((key) => rows.get(key)!.issueNumber);
+  for (const ticket of dependencyOrder(plan.tickets, { outside: true })) {
+    const blockedBy = ticket.dependsOn.flatMap((need) => (ticketReference(need) ? [] : [rows.get(need)!.issueNumber]));
     const issue = externalIssue({
       ...input,
       plan,
@@ -180,6 +210,7 @@ export async function fileByWorker(
   now: () => Date,
   studio: (jobId: string) => Promise<FileResult>,
 ): Promise<FileResult> {
+  if (deps.stopped?.()) return { deferred: 'stopped' };
   const found = deps.db
     .select({ job: schema.jobs, game: schema.games })
     .from(schema.jobs)

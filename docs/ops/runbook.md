@@ -226,6 +226,13 @@ Set it to a positive integer in `api.env` and restart the API to change it. Admi
 Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_OFFERS_AS_COMMITS=true` lets a copy offer its scenes, presets, fights, assets and code with its design (#4912). Off until
+the full run is accepted: leave it unset. Any other value is off too, and a copy then offers design changes only, as before.
+Turning it off stops new offers only. One that was sent while it was on can still be taken, and what was taken still goes
+into Main; its owner declines it to stop it.
+Merging a taken offer in git and undoing that merge exclude each other within one API and one commit service. Run one of
+each for a database: a systemd restart ends the old process before it starts the new one, so never start a second one by
+hand beside it.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
@@ -607,7 +614,7 @@ else changes — the game appears in the games picker and opens from its play li
 
 ## Register an existing game as an operator
 
-Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. To change only the owner, on production too, use [`gm games owner`](../reference/cli.md#give-a-game-to-another-owner). Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
+Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. To change only the owner, on production too, use [`gm games owner`](../reference/cli.md#give-a-game-to-another-owner). Before you make a repository public on GitHub, run the command with `--repo-visibility public`: from then on unreleased work stays in the studio, and the command stops with the versions and draft scenes that the repository already holds. Name them to the games' owners, then repeat it with `--unreleased-named` and change the repository. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
 
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
 
@@ -1099,6 +1106,64 @@ once per resource and reset period; unavailable or stale readings do not trigger
 and verifies the draft and job routes return the personal weekly-limit refusal and reset. Its fence prevents dispatch even
 if a limit check fails. The command restores the prior QA budget. If the command is interrupted, run
 `ops/bin/qa-energy-budget --recover` before the next check.
+
+## Costs per provider
+
+Admin → Resources shows what each provider costs this billing period (#3721). The studio API reads each provider at most
+once an hour and keeps the figure in `cost_readings`; opening the page reads only the database. After a failed read the
+last figure stays with its age, and the next tries wait 1, 2, 4 … hours, a day at most; the API logs `cost_read_failed`
+with the provider and the HTTP status. A provider with no key or no readable bill shows "No reading", never $0.
+
+All settings are optional, belong in the studio's `api.env`, and are refused in the prod role. Give each key only what
+the table names; a restart of the API picks them up.
+
+| Line | Read from | Setting and smallest permission |
+| --- | --- | --- |
+| Agent plans | the monthly plan prices entered in Resources | none |
+| OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
+| ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
+| Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |
+| Railway | nothing, so the line keeps "No reading": Railway has no read-only token, and one that reads the bill can also change things | none; leave `OGM_COSTS_RAILWAY_TOKEN` and `OGM_COSTS_RAILWAY_WORKSPACE_ID` empty |
+| Image generation | the calls booked in `OGM_FAL_LEDGER` this month at list price, an estimate | none |
+| Cloudflare R2 and Workers | billable usage of the period, without a plan's base fee | `OGM_COSTS_CLOUDFLARE_TOKEN` with Billing Read, and `OGM_ASSET_CDN_R2_ACCOUNT_ID`. Without the token: the R2 estimate of the hourly CDN report (`docs/ops/asset-cdn.md`), with no Workers in it |
+| GitHub Actions | the month's Actions charges after included minutes | `OGM_COSTS_GITHUB_TOKEN` with organization Administration read (Plan read for a user account), and `OGM_COSTS_GITHUB_ACCOUNT` as `orgs/<organization>` or `users/<user>` |
+
+### Limits and emergency stops
+
+Only administrators change these, on the same page; an administrator's agent can read the costs, but not change a limit
+or lift a stop. A limit shown before anyone saved one is a suggestion: it alerts nobody. For a saved limit, each admin
+gets one mail per period from 80 %. At the limit the provider stops by itself only where an admin turned that on.
+Every change is kept in `cost_events` with who and when. A stop is kept in `cost_controls`, so it survives a restart.
+
+The API asks the database before each paid call. Host scripts read `OGM_COST_STOPS_FILE` (default
+`~/.local/share/ogm/cost-stops.json`), which the API writes at its start, after each change and every minute. If you set
+that name, set it for the API, the image broker, the fleet tick and your deploy shell alike. No file means nothing was
+stopped; a file that cannot be read stops everything that reads it. With the API down, a script obeys the last file.
+
+| Stop | What it stops | What goes on |
+| --- | --- | --- |
+| Agent plans | job admission and filing, the fleet tick's launches, game chat, New Game talk, look checks; workers of running builds are stopped, their work is kept | workers of tickets the app did not file, until they finish |
+| OpenRouter | the image bake-off, the only call to it in this repository | |
+| ElevenLabs voice | new calls and dictation, new narration lines, voice samples | a call that is open now; lines made before |
+| Netlify | uploads by `apps/web/tools/deploy.sh` and `apps/site/tools/deploy.sh` | the site that is live, its traffic and its bill |
+| Railway | `ogm-railway-deploy <sha>` | the API and rooms that run, and their bill; `rollback` |
+| Image generation | logos, backgrounds, image mocks, `fal3d.py` | pictures already queued with the provider |
+| Cloudflare | uploads to R2 by builds, cards and `ogm-games-upload`; `ogm-app-deploy` and `ogm-games-cdn-deploy` | published games, the app, their reads; `rollback`. A new build plays from the studio host: run `ogm-games-upload` afterwards |
+| GitHub Actions | every active workflow of the instance and core repositories is disabled, and only those are enabled again | runs that have started |
+
+The Actions stop needs Actions write on the account of `OGM_INTAKE_GITHUB_TOKEN`. Without it that stop fails and the page
+keeps the line on. Stop all still stops everything else, and logs an `admin-alert` with `cost_stop_sync_failed` each minute.
+
+A build that was running shows "Paused by an admin". When the agents are back, the API posts one message on each ticket
+whose worker it stopped, and the worker goes on from there.
+
+The fleet tick needs [its patch](../../ops/patches/fleet-tick-cost-stop.patch) once, after the two under "App work while
+Aiur is paused" and with the same commands. Without it no app work starts while agents are stopped, but rows already in
+the queue do.
+
+A host that still starts the Executor's own `mock-broker.py` instead of the `ogm-mock-broker` unit
+([why](../../ops/patches/ogm-mock-broker-scope.md)) does not ask the stops there: workers' mocks, voice samples and look
+checks go on. Move it to the unit, or stop that broker by hand.
 
 ## Review cards without aiur
 

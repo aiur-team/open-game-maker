@@ -97,7 +97,8 @@ describe('without a pointer', () => {
     };
     const [A, RB, UP, DOWN] = [0, 5, 12, 13] as const;
     try {
-      const editor = await openTools({ placed: { one: [0.5, 0.5] } });
+      /* An upright phone folds the tools for the list of what is placed. */
+      const editor = await openTools({ size: 'landscape', placed: { one: [0.5, 0.5] } });
       tools().forEach((tool, index) => {
         const box = new DOMRect(8, 200 + index * 50, 44, 44);
         tool.getBoundingClientRect = () => box;

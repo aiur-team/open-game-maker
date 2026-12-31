@@ -35,7 +35,8 @@ import {
   updateBuild,
   type ReleaseRuntime,
 } from './service.js';
-import { publishPreview, rollbackPreview } from './preview.js';
+import { missingOffer } from './merged-offers.js';
+import { publishPreview, requireMainBuild, rollbackPreview } from './preview.js';
 import { musicAdded } from './music-added.js';
 import { proofOf } from '../input-checks/gate.js';
 import { isInstanceOwner } from '../input-checks/owner.js';
@@ -254,7 +255,10 @@ const routes = new Hono<ApiBindings>()
         const input = { gameId: c.req.param('gameId'), buildId: query.buildId };
         const preview = await publishPreview(c.get('deps'), runtime(c), input);
         const music = await musicAdded(c.get('deps'), runtime(c), input);
-        return { ...preview, ...(music ? { music } : {}) };
+        const { build } = requireMainBuild(c.get('deps'), input.gameId, input.buildId);
+        /* When nobody can say now, publishing asks once more. */
+        const missing = await missingOffer(c.get('deps'), build).catch(() => undefined);
+        return { ...preview, ...(music ? { music } : {}), ...(missing ? { missing } : {}) };
       },
       200,
     );

@@ -24,9 +24,10 @@ import { loadBindings } from './control-bindings';
 import { GameControlsSheet } from './GameControlsSheet';
 import { storeGamePreference, usePlayerGameOptions } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
+import { RunSheet } from './RunSheet';
 import { useSignInToKeepSaving } from './SignInToKeepSaving';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
-import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
+import { AccessibilityPage, GameOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
@@ -148,7 +149,6 @@ export function PlatformHud({
   const secondsLeft = useSecondsLeft(resumeAt, room?.serverOffsetMs);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
-  const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const signIn = useSignInToKeepSaving(saves, [resumeRef, moreRef]);
   const saveModel = usePlatformSaves({
@@ -228,9 +228,6 @@ export function PlatformHud({
   useEffect(() => {
     if (runOptionsUnknown) onRunOptionsClose?.(false);
   }, [runOptionsUnknown, onRunOptionsClose]);
-  useEffect(() => {
-    if (runSheet) playRef.current?.focus();
-  }, [runSheet]);
 
   usePausedFrame(frame, paused);
   useEffect(() => {
@@ -318,30 +315,18 @@ export function PlatformHud({
     <div className="platform-hud">
       {signIn.step}
       {runSheet ? (
-        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
-          <MenuPanel
-            className="platform-pause-dialog"
-            label={runOptions.title}
-            title={runOptions.title}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || event.defaultPrevented) return;
-              event.preventDefault();
-              onRunOptionsClose?.(false);
-            }}
-          >
-            <RunOptionsPage
-              options={runOptionList}
-              values={playerOptions.shown}
-              playRef={playRef}
-              onChange={playerOptions.change}
-              onPlay={() => {
-                /* Play confirms what the sheet showed, and the game hears it before the run starts. */
-                sendSettings(playerOptions.confirm(runOptionList.map(({ id }) => id)));
-                onRunOptionsClose?.(true);
-              }}
-            />
-          </MenuPanel>
-        </div>
+        <RunSheet
+          title={runOptions.title}
+          options={runOptionList}
+          values={playerOptions.shown}
+          onChange={playerOptions.change}
+          onCancel={() => onRunOptionsClose?.(false)}
+          onPlay={() => {
+            /* Play confirms what the sheet showed, and the game hears it before the run starts. */
+            sendSettings(playerOptions.confirm(runOptionList.map(({ id }) => id)));
+            onRunOptionsClose?.(true);
+          }}
+        />
       ) : null}
       {visible && page === 'bug' && bug ? (
         <BugReportSheet
@@ -402,7 +387,7 @@ export function PlatformHud({
           }}
         >
           <MenuPanel
-            className="platform-pause-dialog"
+            className="platform-pause-dialog is-pause"
             label={label}
             title={page === 'pause' ? (gameTitle ?? label) : label}
             onBack={page === 'pause' ? undefined : back}

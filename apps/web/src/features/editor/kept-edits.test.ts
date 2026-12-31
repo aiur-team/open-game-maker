@@ -4,6 +4,7 @@ import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { forgetUnsavedEdits, UNSAVED_EDITS } from '../../lib/unsaved-edits';
 import { doc } from './session-test-fixtures';
 import { open, REFUSED, toasts } from './unsent-edits-test-fixture';
+import { CANNOT_SAVE, LAST_LOST, MOVED_AWAY } from './unsent-edits';
 
 const BRANCH = 'game/main';
 const asAccount = (userId: string) =>
@@ -172,7 +173,7 @@ describe('edits that wait', () => {
     void editor.store.getState().loseLease(how === 'taken' ? 'other-device' : undefined);
     await editor.later();
     expect(onDevice()).toEqual([]);
-    expect(toasts()).toContain('Not saved');
+    expect(toasts()).toContain(`${how === 'taken' ? MOVED_AWAY : CANNOT_SAVE} ${LAST_LOST}`);
     editor.server.is = 'well';
     expect((await editor.next()).left).toBeUndefined();
     expect(editor.server.log).toEqual([]);

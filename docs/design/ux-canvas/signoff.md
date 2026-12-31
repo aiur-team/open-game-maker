@@ -100,7 +100,8 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 | NgVibe, NgWorld, NgPlayers (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | New Game steps 2, 4 and 5 (#2580) | held |
 | NgLogo, NgLogoLandscape, NgLogoDesktop | changes requested, applied (r7); awaiting his look | "the logo UX should have a separate client chat so user can describe it and have image mock generate it on a transparent bg. player can optionally asset catalogue select fonts they like and dislike and send those in the chat, but all logos should be image generated" | applied: a logo chat; the generated logo on a transparent ground, fonts liked and disliked from the catalogue in a message, generated options in the reply (#2590) | held, r7 |
 | NgLook | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) (#2580) | — | changed in the held pass | held |
-| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat | no verdict yet | — | — | — |
+| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked | no verdict yet | — | — | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | approved 2026-12-31, all three pictures, no note | the finished game card at the end of New Game: picture, name, one line, tags | the card takes the place of the row of picks once the plan is ready | #5032 |
 | Prod* (6) | no verdict yet | — | prod stills | — |
 
 ## New Game: sound
@@ -275,3 +276,11 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
 decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
 link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.
+
+## The game's own chat in the drawings (#4051, 2026-12-31)
+
+AgentChat, VoiceLive, ComposerCost and ComposerCostOver show the game's own chat that makers have, with the editor's bar of Editor v2 behind it ("replace message button with menu top right", 2026-12-22). VoiceLive has the "Show live voice" button, the way back to the call page; that button has no word from the creator yet. ComposerCost and ComposerCostOver wait for #4992 and are not in the design check until it is built. ForksTree uses the invented names and square screen corners. None of these is a new approval.
+
+## Rating and selecting in the Catalogue (#4051, 2026-12-31)
+
+ABCatalogueStates shows a game's assets with a rating being given and with several selected, on the phone. It follows what the creator said and approved after AssetBrowser was first drawn: both thumbs match until one is chosen and one check applies them (New Game round 3 notes, 2026-12-21; approved 2026-12-22, #3481), a selected list has Select all (round 4, #3366), and the asset's picture stands above its rating (2026-12-25, #4048). The bar and the rating window have the sizes of that approved build. The app takes three things back from the drawing: the coloured ring round a selected and a disliked asset, the dimmed words under an asset that isn't allowed yet, and the heavier check in a corner circle. A picture's rating window has no Details button ("don't need a details button", 2026-12-23, #4048); it stays for an asset whose page plays or turns it, on Allowed assets, whose page says where the game uses it, and in the Catalogue without a game, whose page sends it to one of the creator's games. This is not a new approval.

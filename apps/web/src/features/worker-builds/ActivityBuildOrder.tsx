@@ -6,10 +6,8 @@ import { BuildOrderConnections } from './BuildOrderConnections';
 import type { WorkerBuild } from './BuildTracker';
 import './activity-build-order.css';
 
-export type ActivityBuildMedia = ReadonlyMap<
-  string,
-  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent' | 'source' | 'old'> }
->;
+type ActivityBuildCard = { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent' | 'source' | 'old'> };
+export type ActivityBuildMedia = ReadonlyMap<string, ActivityBuildCard>;
 
 type Props = {
   order: BuildOrderDocument;
@@ -41,9 +39,51 @@ const BUILD_STATUS: Record<string, { tone: 'work' | 'you' | 'done' | 'fail' | 'w
 export const buildStatus = (status: string) =>
   BUILD_STATUS[status] ?? { tone: 'wait' as const, label: 'Status unknown' };
 
+/** What a card says of its ticket: the plan's own status, or the live state of the worker on it. */
+export function cardState(ticket: BuildOrderTicket, running: ActivityBuildCard['worker']) {
+  const state = running?.state;
+  const status = state && LIVE.has(state) ? state : ticket.status;
+  // As in Activity's other views (#2598): 0% until one is reported, N/A when it could not be read.
+  const unreported = running && (running.source === 'failed' ? 'unknown' : 0);
+  return {
+    status,
+    progress:
+      status === 'human-review' || status === 'running'
+        ? (running?.percent ?? ticket.progress_percent ?? unreported)
+        : undefined,
+    progressTone: status === 'human-review' ? 'you' : running?.old ? 'wait' : 'work',
+  } as const;
+}
+
+/* The board's `look` (Activity.dc.html, line 326): a card without a bar keeps its gradient clear of the ticket's bar
+   too, a blue one while the ticket is queued. Only a queued card of the computer's waves does not. */
+export function gradientTone({ status, progress, progressTone }: ReturnType<typeof cardState>) {
+  if (['queued', 'planned', 'open'].includes(status)) return 'work';
+  return progress == null ? undefined : progressTone === 'you' ? 'you' : 'work';
+}
+
 function TicketState({ status }: { status: string }) {
   const { tone, label } = buildStatus(status);
   return <GlassStatus tone={tone}>{label}</GlassStatus>;
+}
+
+export function BuildOrderTotals({ progress }: Pick<BuildOrderDocument, 'progress'>) {
+  const metrics = [
+    ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
+    ['Total', progress.total ?? 'N/A', undefined],
+  ] as const;
+  return (
+    <dl className="activity-build-metrics">
+      {metrics.map(([label, value, tone]) => (
+        <div key={label}>
+          <dt className="activity-caption">{label}</dt>
+          <dd className="activity-number" data-tone={tone}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Props) {
@@ -81,11 +121,6 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       .filter((edge) => edge.kind === 'depends_on' && edge.fromKind === 'ticket' && incompleteDependency(edge.state))
       .map((edge) => edge.from),
   );
-  const { progress } = order;
-  const metrics = [
-    ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
-    ['Total', progress.total ?? 'N/A', undefined],
-  ] as const;
   const cover = (ticket: BuildOrderTicket) => ({
     image: media?.get(`${gameId}:${ticket.number}`)?.image,
     fallbackKey: ticket.number == null ? ticket.id : String(ticket.number),
@@ -98,6 +133,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       }),
     );
   const criticalLooks = coverLooks(critical);
+  const work = (ticket: BuildOrderTicket) => cardState(ticket, media?.get(`${gameId}:${ticket.number}`)?.worker);
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
     <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
@@ -121,11 +157,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
               </h3>
               <div className="activity-build-cards">
                 {wave.tickets.map((ticket, row) => {
-                  const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
-                  const state = running?.state;
-                  const status = state && LIVE.has(state) ? state : ticket.status;
-                  // As in Activity's other views (#2598): 0% until one is reported, N/A when it could not be read.
-                  const unreported = running && (running.source === 'failed' ? 'unknown' : 0);
+                  const { status, ...bar } = work(ticket);
                   return (
                     <div key={ticket.id} data-build-ticket={ticket.id}>
                       <GlassWorkCard
@@ -136,12 +168,8 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                         detail={estimate(ticket.estimate_hours)}
                         critical={ticket.critical}
                         blocked={waiting.has(ticket.id)}
-                        progress={
-                          status === 'human-review' || status === 'running'
-                            ? (running?.percent ?? ticket.progress_percent ?? unreported)
-                            : undefined
-                        }
-                        progressTone={status === 'human-review' ? 'you' : running?.old ? 'wait' : 'work'}
+                        {...bar}
+                        gradientTone={desktop ? undefined : gradientTone(work(ticket))}
                         status={<TicketState status={status} />}
                         onSelect={open(ticket)}
                       />
@@ -167,8 +195,9 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
               {index > 0 && (
                 <>
                   <Icon name="pathArrow" />
+                  {/* The phone's path is one line of text, with that text's own spaces. */}
                   <span className="activity-build-path-separator" aria-hidden="true">
-                    →
+                    {' → '}
                   </span>
                 </>
               )}
@@ -177,6 +206,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 fallbackLook={criticalLooks[index]}
                 variant="build-order-path"
                 compact
+                gradientTone={gradientTone(work(ticket))}
                 title={ticket.title}
                 onSelect={open(ticket)}
               />
@@ -197,16 +227,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {order.status !== 'known' && (
         <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
       )}
-      <dl className="activity-build-metrics">
-        {metrics.map(([label, value, tone]) => (
-          <div key={label}>
-            <dt className="activity-caption">{label}</dt>
-            <dd className="activity-number" data-tone={tone}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <BuildOrderTotals progress={order.progress} />
       {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );

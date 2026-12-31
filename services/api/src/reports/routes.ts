@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   CreateReport,
   CompleteTriage,
+  GameId,
   Id,
   IsoTime,
   type CreateReportResponse,
@@ -151,7 +152,6 @@ export async function routeRepair(
   };
 }
 
-const listQuery = z.object({ gameId: Id }).strict();
 const claimBody = z.strictObject({ now: IsoTime, staleBefore: IsoTime });
 const dedupeQuery = z.strictObject({ signature: z.string().regex(/^[0-9a-f]{64}$/), exclude: Id });
 
@@ -273,7 +273,7 @@ const routes = new Hono<ApiBindings>()
   .get('/', (c) => {
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
-    const { gameId } = parseQuery(c, listQuery);
+    const { gameId } = parseQuery(c, z.strictObject({ gameId: GameId }));
     const actor = actorFromPrincipal(principal);
     requireViewer(actor, findGame(deps.db, gameId));
     return c.json({ reports: listReports(deps.db, gameId, actor.platformRole === 'admin' ? undefined : actor.userId) });

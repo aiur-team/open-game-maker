@@ -487,6 +487,8 @@ export class Outbox {
     return copies.sort((left, right) => left.createdAt - right.createdAt);
   }
 
+  readonly localCopy = (key: string): Promise<LocalSaveCopy | undefined> => this.database.get('copies', key);
+
   async removeLocalCopy(key: string): Promise<void> {
     await this.database.delete('copies', key);
   }

@@ -2,8 +2,9 @@ import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listCommands, listSince } from '../../src/build-chat/store.js';
+import { stopTarget } from '../../src/costs/controls.js';
 import type { DraftReply } from '../../src/new-game/draft-conversation.js';
-import { DRAFT_LIMIT_TEXT, DRAFT_TURN_MAX_MICRO_USD } from '../../src/new-game/draft-budget.js';
+import { DRAFT_LIMIT_TEXT, DRAFT_PAUSED_TEXT, DRAFT_TURN_MAX_MICRO_USD } from '../../src/new-game/draft-budget.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
 import { agreedBody, choices, headers, setup } from './ticketless-setup.js';
 
@@ -231,4 +232,14 @@ describe('New Game draft creation preferences', () => {
     expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
     expect(answer).not.toHaveBeenCalled();
   });
+});
+
+it('answers a new game idea without a model while an admin has stopped the agents (#3721)', async () => {
+  const { deps, answer, start, say, agentTexts } = await setup([{ reply: 'Hi!' }, { reply: 'More?' }]);
+  const { jobId } = await start();
+  await vi.waitFor(() => expect(agentTexts(jobId)).toEqual(['Hi!']));
+  stopTarget(deps.db, 'agents', { userId: 'u-admin' }, new Date());
+  expect((await say(jobId, 'A bakery.')).status).toBe(201);
+  await vi.waitFor(() => expect(agentTexts(jobId)).toEqual(['Hi!', DRAFT_PAUSED_TEXT]));
+  expect(answer).toHaveBeenCalledOnce();
 });

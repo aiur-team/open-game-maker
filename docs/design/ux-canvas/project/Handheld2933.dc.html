@@ -145,16 +145,8 @@
             position: absolute;
             inset: 0;
             border-radius: inherit;
-            padding: 0.5px;
-            background: var(--rim-grad);
+            box-shadow: var(--edge-light);
             pointer-events: none;
-            -webkit-mask:
-              linear-gradient(#000 0 0) content-box,
-              linear-gradient(#000 0 0);
-            -webkit-mask-composite: xor;
-            mask:
-              linear-gradient(#000 0 0) content-box exclude,
-              linear-gradient(#000 0 0);
           }
           .hh .cover img {
             position: absolute;
@@ -597,7 +589,7 @@
             margin-top: 12px;
           }
           .hh .si-card .btn.light {
-            background: var(--gloss), var(--ink);
+            background: var(--ink);
             color: var(--dark);
           }
           .hh .si-or {
@@ -649,7 +641,7 @@
             gap: 4px;
           }
           .hh .keyboard .btn:not(.go) {
-            background: var(--gloss), rgba(57, 54, 67, 0.6);
+            background: rgba(57, 54, 67, 0.5);
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
           }
           .hh .keyboard .btn {

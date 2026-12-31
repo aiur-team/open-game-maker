@@ -189,7 +189,7 @@ describe('RealBoundaryGate', () => {
       gameId: 'game-1',
       repository,
       sha: 'base-sha',
-      files: [{ path: 'docs/sample/assets.allow.json', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }],
+      files: [{ path: 'games/sample/assets.allow.json', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }],
     });
     expect(verdict).toMatchObject({ allowed: false, reasons: [expect.objectContaining({ code: 'secret' })] });
   });

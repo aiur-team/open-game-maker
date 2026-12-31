@@ -2,6 +2,7 @@
 
 import { noteSessionUser } from './asset-pass';
 import { apiUrl } from './origin';
+import { noteServerTime } from './server-clock';
 
 export type ApiInit = RequestInit & {
   json?: unknown;
@@ -19,6 +20,12 @@ export class ApiError extends Error {
     super(`api ${status}`);
     this.name = 'ApiError';
   }
+}
+
+/** The details of the answer that refused a request with this code; undefined for any other failure. */
+export function refusal(error: unknown, code: string): Record<string, unknown> | undefined {
+  const body = error instanceof ApiError ? (error.body as { error?: unknown; details?: object } | null) : null;
+  return body?.error === code ? { ...body.details } : undefined;
 }
 
 /** The server of the makers' work didn't answer. Playing goes on without it (#4734). */
@@ -71,6 +78,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     credentials: 'include',
     headers,
   });
+  noteServerTime(response.headers);
   if (reauthenticate && response.status === 401 && typeof window !== 'undefined') {
     const body: unknown = await response
       .clone()

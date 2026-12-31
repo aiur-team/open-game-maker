@@ -309,6 +309,7 @@ it('shows the logo as soon as it is ready, before its request reports done', asy
 // Kevin, 2026-12-20: "A failure gives one plain line plus a retry, keeping the text and attachment."
 it.each([
   ['not_configured', /logo images are not set up on this server/i],
+  ['paused_by_admin', /paused by an admin/i],
   ['service_unavailable', /image service is unavailable/i],
   ['hourly_limit', /hourly image limit/i],
   ['daily_limit', /daily image limit/i],

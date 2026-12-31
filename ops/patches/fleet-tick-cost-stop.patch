@@ -1,0 +1,36 @@
+--- a/fleet-tick.py
++++ b/fleet-tick.py
+@@ -17,6 +17,7 @@
+ APP_MESSAGE = ["--resume", "--app-message"]  # marks a row for a ticket with new app messages; codex-launch never sees the marker
+ APP_GATE = 200  # 12-22 #3756: app work never waits for load; memory and Zomboid checks still apply
+ APP_PLACES = 2  # and may use this many places over MAX_RUNNING
++COST_STOPS = os.environ.get("OGM_COST_STOPS_FILE") or os.path.expanduser("~/.local/share/ogm/cost-stops.json")  # what an admin stopped (#3721); the API writes it
+ NOW = time.time()
+ 
+ 
+@@ -184,6 +185,16 @@
+     log(f"tick done: load15={l15} running={len(live_units())} launched={launched} queue={len(keep)}")
+ 
+ 
++def agents_stopped():
++    """An admin stopped the agents. No file: nothing was ever stopped; one that cannot be read counts as stopped."""
++    try:
++        return "agents" in json.load(open(COST_STOPS))["stopped"]
++    except FileNotFoundError:
++        return False
++    except (OSError, ValueError, KeyError, TypeError):
++        return True
++
++
+ def launch(units, skip, track, app_only=False):
+     # 4. Launch from the queue while the gate passes. Intake is under the tick's existing lock,
+     # after requeues so they cannot displace creator work; the final queue writer persists held rows.
+@@ -200,6 +211,8 @@
+     keep, launched = [], 0
+     pc_live = None
+     for i, line in enumerate(lines):
++        if agents_stopped():  # asked for each row: a stop can come while a worker starts
++            keep += lines[i:]; log(f"STOPPED by an admin: {len(lines) - i} queued"); break
+         if app_only and i >= len(app_rows):
+             keep += lines[i:]; break
+         try:

@@ -235,6 +235,26 @@ it.each([
   expect(layout).toHaveLength(1);
 });
 
+it('keeps Load layout and its focus while it tries again to read the saved ones', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const reads = () => api.mock.calls.filter(([url]) => String(url).endsWith('/editor/saved/fight')).length;
+  let down = true;
+  api.mockImplementation((url: string) => {
+    if (!url.endsWith('/editor/saved/fight')) return answer(url);
+    return down ? Promise.reject(new ApiError(404, {})) : new Promise(() => {});
+  });
+  openGear([thing('a')]);
+  await waitFor(() => expect(button('Load layout')).toBeEnabled(), { timeout: 10_000 });
+  button('Load layout').focus();
+  down = false;
+  const before = reads();
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
+  expect(reads()).toBeGreaterThan(before);
+  expect(button('Load layout')).toBeEnabled();
+  expect(button('Load layout')).toHaveFocus();
+});
+
 it('has nothing to load before the first save, and nothing to save in an empty arena', async () => {
   openGear([]);
   await waitFor(() =>

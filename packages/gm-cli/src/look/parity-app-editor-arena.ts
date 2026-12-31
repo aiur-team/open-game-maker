@@ -1,22 +1,18 @@
-import { BoardPicture, type AppFixture } from './parity-app-logo.js';
+import type { AppFixture } from './parity-app-logo.js';
+import {
+  asset,
+  control,
+  gameEditor,
+  items,
+  options,
+  pick,
+  rest,
+  slider,
+  timeout,
+  type BoardGame,
+} from './parity-app-editor-game.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
-const timeout = { timeout: 10_000 };
-const BOARDS = '/docs/design/ux-canvas/project/assets';
-const BUILD = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
-
-async function rest(page: Page) {
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-}
-
-const pick = (name: string) => `t1:example-pack/${name}@1`;
-const items = (...labels: string[]) => labels.map((label) => ({ id: label.toLowerCase().replaceAll(' ', '-'), label }));
-const options = (...labels: string[]) => labels.map((label) => ({ value: label.toLowerCase(), label }));
-const slider = (min: number, max: number, unit?: string, step?: number) => ({ kind: 'slider', min, max, unit, step });
-const control = (id: string, label: string, widget: object, value: unknown, help?: string) => ({
-  ...{ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value, help },
-});
 const music = { kind: 'asset', assetKind: 'music' };
 
 /** The editor that V2CellarArena.dc.html and the boards beside it draw for Goblin Cellar. */
@@ -45,6 +41,7 @@ const manifest = {
             id: name.toLowerCase(),
             label: `Goblin ${name}`,
             asset: pick(`goblin-${name.toLowerCase()}`),
+            thumbnail: `media/editor/goblin-${name.toLowerCase()}.png`,
           })),
           catalogue: { path: ['visual', 'lowpoly', 'kenney-colormap', 'monsters'] },
           /* What V2CellarArenaDesktop.dc.html says of its Goblin Brute. */
@@ -68,7 +65,19 @@ const manifest = {
     },
     {
       ...{ id: 'map', label: 'Map', icon: 'map-folded', screenshot: 'media/editor/map.jpg', canvas: 'scene' },
-      subcategories: [{ id: 'floors', label: 'Floors & walls', kind: 'assets', items: items('Floor', 'Wall') }],
+      /* V2SettingsMap.dc.html. */
+      subcategories: [
+        { id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Dungeon pool', note: 'Floors 1–9' } },
+        ...items('Floors and walls', 'Set dressing', 'Mechanics', 'Interactables', 'Start area').map((chip) => ({
+          ...{
+            ...chip,
+            label: chip.label.replace('and', '&'),
+            kind: 'assets',
+            items: [{ id: `${chip.id}-1`, label: chip.label }],
+          },
+        })),
+      ],
+      settings: { controls: ['map.floors', 'map.shown', 'map.scenes', 'map.torches'] },
     },
     {
       ...{ id: 'sound', label: 'Sound', icon: 'music-note' },
@@ -95,48 +104,13 @@ const manifest = {
     control('music.boss', 'Boss floor', music, { id: pick('cursed-kingdoms') }),
     control('music.menus', 'Menus', music, { id: pick('a-moment-of-reflection') }),
     control('sfx.sword', 'Sword', { kind: 'asset', assetKind: 'sfx' }, { id: pick('sword') }),
+    control('map.floors', 'Floors', slider(-6, 14), 5),
+    control('map.shown', 'Floor shown', slider(1, 5), 2),
+    control('map.scenes', 'Scenes', slider(0, 2, '×', 0.1), 1),
+    { ...control('map.torches', 'Torches', { kind: 'toggle' }, true), scope: 'instance', path: '/props/map.torches' },
     control('volume.music', 'Music', slider(0, 100, '%'), 80),
   ],
 };
-
-/** A game that says it is ready and shows the boards' picture of it: the editor over it is the design. */
-const FRAME = `<!doctype html><meta charset="utf-8"><title>Game</title>
-<style>html{overflow:hidden}img{position:fixed;top:0;object-fit:cover}</style>
-<script>
-  const app = new URL(document.referrer).origin;
-  let port, id = 0;
-  // Where V2CellarArenaDesktop has its Goblin Brute.
-  const isDesktop = screen.width === 1440;
-  const brute = Object.assign(new Image(), { hidden: true, src: '/frame-bootstrap${BOARDS}/ev2/goblin-brute.png' });
-  brute.style = 'left:330px;top:360px;width:150px;height:150px;object-fit:contain';
-  const envelope = (t, payload, replyTo) => JSON.stringify({ v: 1, id: 'game-' + ++id, t, payload, replyTo });
-  const send = (...message) => port.postMessage(envelope(...message));
-  const answer = ({ t, id, payload }) => {
-    if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
-    if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
-    if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...(isDesktop ? { x: 405 / 1440, y: 485 / 900 } : { offscreen: true }) })) });
-    if (t === 'editor.arena') brute.hidden = !isDesktop || !payload.layout?.length;
-    if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);
-    if (t === 'editor.arena' && /^(reset|close)$/.test(payload.phase))
-      send('editor.arenaApplied', { phase: payload.phase, operationId: payload.operationId }, id);
-  };
-  addEventListener('message', ({ data, ports }) => {
-    if (port || !ports[0] || typeof data !== 'string') return;
-    port = ports[0];
-    port.onmessage = (event) => typeof event.data === 'string' && answer(JSON.parse(event.data));
-    const manifest = ${JSON.stringify(manifest)};
-    send('ready', { protocol: 1, manifest, marks: [], screenTracking: true }, JSON.parse(data).id);
-    send('load.frame', {});
-  });
-  const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));
-  addEventListener('DOMContentLoaded', () => {
-    // Where each board has it: under all of the screen, also under the message bar.
-    const [name, left, width] = { 390: ['scene-390x844', 0, 390], 844: ['scene-844x390', -200, 1044] }[screen.width] ?? ['ev2/gc-desktop', 0, 1440];
-    const picture = Object.assign(new Image(), { src: '/frame-bootstrap${BOARDS}/' + name + '.jpg' });
-    document.body.append(Object.assign(picture, { style: \`left:\${left}px;width:\${width}px;height:\${screen.height}px\` }), brute);
-    hello();
-  });
-</script>`;
 
 /** V2CellarSound.dc.html's tracks. A letter of the last text is the height of one bar of the board's wave. */
 const track = (title: string, durationSeconds: number, picture: string, wave: string) => {
@@ -150,11 +124,6 @@ const track = (title: string, durationSeconds: number, picture: string, wave: st
     waveform: { url: `/api/catalog/media/${name}`, peaks: [...wave].map((bar) => (bar.charCodeAt(0) - 48) / 48) },
   };
 };
-const asset = (id: string, title: string, kind: string, previews: object) => ({
-  ...{ id, title, kind, previews, pack: { id: 'pack', title: 'Example pack' }, license: 'CC0' },
-  ...{ rights: { uses: ['in-game'], attribution: null }, aiGenerated: false, usedIn: [] },
-});
-const media = `/api/v1/artifacts/media/d/cellar/${BUILD}/media/editor`;
 const catalogue = [
   ...['Scout', 'Brute', 'Chief'].map((name) => {
     const id = `goblin-${name.toLowerCase()}`;
@@ -190,91 +159,65 @@ const catalogue = [
 const released = { schemaVersion: 1, globals: {}, entities: {} };
 /** V2SettingsArena.dc.html: two settings differ from the version players have. */
 const doc = { ...released, globals: { 'combat.damage': 1.4, 'combat.hitstop': 90 } };
-/** The boards' menu says that something in another game waits for an answer. */
-const id = 'dec_0000000000000001';
-export const waiting = {
-  identity: {
-    ...{ source: 'game', daemon: 'game', repo: 'example/game', ticket: '42', command_id: id },
-    game_id: 'g_00000000-0000-4000-8000-000000000002',
+/* The game ends above the message bar while it runs, and its picture stays as large. */
+export const filled = (width: number, height: number) =>
+  `left:0;top:0;width:${width}px;height:${height}px;object-fit:cover`;
+/** Goblin Cellar as V2CellarArena.dc.html and the boards beside it show it. */
+export const cellar: BoardGame = {
+  id: 'cellar',
+  manifest,
+  pictures: {
+    390: { file: 'scene-390x844.jpg', css: filled(390, 844) },
+    844: { file: 'scene-844x390.jpg', css: 'left:-200px;top:0;width:1044px;height:390px;object-fit:cover' },
+    1440: { file: 'ev2/gc-desktop.jpg', css: filled(1440, 900) },
   },
-  command: {
-    ...{ job_id: null, ticket: '42', title: 'Question', command_id: id, decision_id: id, version: 1 },
-    ...{ question: 'Which one?', blocking: false, opened_at: '2026-11-20T12:00:00.000Z' },
-    options: items('A', 'B'),
-  },
-  game_title: 'Another game',
-};
-const own = '/api/v1/games/cellar';
-const files = `/api/v1/artifacts/bytes/cellar/${BUILD}`;
-const left = (id: string, usedPercent: number) => ({
-  ...{ id, label: id, usedPercent, resetsAt: null, basis: 'measured', observedAt: null, stale: false },
-});
-const editor = (arrive: AppFixture['arrive']): AppFixture => ({
-  head: '.ogm-board.ev',
-  frame: FRAME,
-  post: {
-    '/api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
-    '/api/catalog/browser': ({ allowed }: { allowed?: { ids: string[] } }) => ({
-      ...{ trail: [], categories: [], packs: {}, nextCursor: null, editorFilterApplied: true },
-      assets: catalogue.filter(({ id }) => !allowed || allowed.ids.includes(id)),
-    }),
-    '/api/v1/artifacts/access': { allowed: true },
-    '/api/v1/artifacts/frame-bindings': { binding: `fixture.${'a'.repeat(43)}`, renewInMs: 3_600_000 },
-    [`${own}/branches/main/lease`]: { token: 1, expiresAt: '2099-01-01T00:00:00.000Z' },
-    [`${own}/branches/main/lease/heartbeat`]: { token: 1, expiresAt: '2099-01-01T00:00:00.000Z' },
-  },
-  get: {
-    '/api/v1/me/review-games': { games: [] },
-    ...Object.fromEntries(catalogue.map((entry) => [`/api/catalog/assets/${encodeURIComponent(entry.id)}`, entry])),
-    '/api/v1/jobs': { jobs: [] },
-    '/api/v1/me/tasks': { tasks: [waiting], incomplete: false },
-    '/api/v1/energy': {
-      ...{ level: 'healthy', preference: 'balanced', windows: [], services: [] },
-      sources: [left('claude:max', 38), left('fal', 60)],
+  placed: {
+    1440: {
+      ...{ at: [405, 485], file: 'ev2/goblin-brute.png' },
+      css: 'left:330px;top:360px;width:150px;height:150px;object-fit:contain',
     },
-    [own]: { id: 'cellar', ownerId: 'u1', title: 'Goblin Cellar', canEdit: true, visibility: 'private' },
-    [`${own}/branches`]: { branches: [] },
-    [`${own}/published`]: { buildId: BUILD, releaseId: 'r1', version: '1.0.0' },
-    [`${own}/assets/allowlist`]: { assets: catalogue.map(({ id }) => ({ id })) },
-    [`${own}/assets/scope`]: { resolved: { packs: ['pack'], only: [], excluded: [] } },
-    [`${own}/scene-access`]: { grant: 'g' },
-    [`${own}/editor/saved/preset`]: { saved: [] },
-    [`${own}/editor/saved/fight`]: {
+  },
+  design: { doc, released, overrides: ['combat.damage@global', 'combat.hitstop@global'] },
+  assets: catalogue,
+  media: Object.fromEntries(
+    ['cat-gc-arena.jpg', 'cat-gc-map.jpg', 'goblin-scout.png', 'goblin-brute.png', 'goblin-chief.png'].map((file) => [
+      file.replace('cat-gc-', ''),
+      `ev2/${file}`,
+    ]),
+  ),
+  get: {
+    '/api/v1/games/cellar/editor/saved/fight': {
       saved: [{ id: 'f1', label: 'Fight 1', body: [], createdBy: 'u1', updatedAt: '2026-11-20T12:00:00.000Z' }],
     },
-    [`${media}/arena.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-arena.jpg`),
-    [`${media}/map.jpg`]: new BoardPicture(`${BOARDS}/ev2/cat-gc-map.jpg`),
-    ...Object.fromEntries(
-      ['scout', 'brute', 'chief'].map((name) => [
-        `/api/catalog/media/goblin-${name}`,
-        new BoardPicture(`${BOARDS}/ev2/goblin-${name}.png`),
-      ]),
-    ),
-    [`${own}/workers`]: { workers: [] },
-    [`${own}/editor/fallback`]: { mode: 'request', palette: { categories: [], items: [] } },
-    [`${own}/editor/scenes`]: { scenes: [] },
-    [`${own}/editor/library`]: { groups: [], packs: [], items: [] },
-    [`${own}/builds/${BUILD}/design`]: { rev: 4, buildId: BUILD, doc },
-    [`${own}/branches/main/design`]: { rev: 4, buildId: BUILD, doc },
-    [`${own}/branches/main/editor/baseline`]: {
-      ...{ rev: 4, buildId: BUILD, doc: released, released: true, live: null },
-      overrides: ['combat.damage@global', 'combat.hitstop@global'],
-    },
-    [`${files}/manifest.json`]: manifest,
   },
-  streams: { [`${own}/branches/main/transactions`]: [] },
-  async arrive(page) {
-    await page.locator('.ogm-board.ev').getByRole('navigation', { name: 'Categories' }).waitFor(timeout);
+};
+/** The editor over a running game. */
+export const editor = (arrive: AppFixture['arrive'], more?: Partial<BoardGame>) =>
+  gameEditor({ ...cellar, ...more }, async (page) => {
     await arrive(page);
     await rest(page);
-  },
-});
+  });
 
-async function placeBrute(page: Page, x: number, y: number) {
+export async function placeBrute(page: Page, x: number, y: number) {
   await page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Brute', exact: true }).click(timeout);
   const canvas = page.getByRole('application', { name: 'Place Goblin Brute' });
   await canvas.click({ position: { x, y }, ...timeout });
   await canvas.waitFor({ state: 'detached', ...timeout });
+}
+
+/** The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
+export async function showTrack(page: Page, title: string) {
+  await page.evaluate(() => {
+    const say = (type: 'play' | 'pause') =>
+      function (this: HTMLMediaElement) {
+        Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
+        this.dispatchEvent(new Event(type));
+        return Promise.resolve();
+      };
+    Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
+  });
+  for (const press of ['Play', 'Pause']) await page.getByRole('button', { name: `${press} ${title}` }).click(timeout);
+  await page.getByRole('button', { name: `Play ${title}` }).waitFor(timeout);
 }
 
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
@@ -287,19 +230,7 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
   }),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
-    /* The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
-    await page.evaluate(() => {
-      const say = (type: 'play' | 'pause') =>
-        function (this: HTMLMediaElement) {
-          Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
-          this.dispatchEvent(new Event(type));
-          return Promise.resolve();
-        };
-      Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
-    });
-    for (const press of ['Play', 'Pause'])
-      await page.getByRole('button', { name: `${press} Dark Whispers` }).click(timeout);
-    await page.getByRole('button', { name: 'Play Dark Whispers' }).waitFor(timeout);
+    await showTrack(page, 'Dark Whispers');
   }),
   'editor-settings': editor(async (page) => {
     /* The board's Save layout has something to save. */

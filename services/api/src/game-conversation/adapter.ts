@@ -1,4 +1,4 @@
-import { JobPlan, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
+import { JobPlan, MAX_STUDIO_STEPS, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { ChatSetting } from './settings-list.js';
@@ -7,7 +7,7 @@ export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
     complexity: z.number().int().min(1).max(5),
-    plan: JobPlan.omit({ context: true }),
+    plan: JobPlan.omit({ context: true }).extend({ tickets: JobPlan.shape.tickets.max(MAX_STUDIO_STEPS) }),
   })
   .strict();
 

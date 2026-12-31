@@ -2,6 +2,7 @@ import { ConfigError } from '@ogm/config';
 
 import { loadRoleEnv } from '../app/role-env.js';
 import type { AppDeps } from '../app/types.js';
+import { isStopped } from '../costs/stops.js';
 import { gameFacts } from './facts.js';
 import { createExecutorConversation } from '../executor-thread/answer.js';
 import { createHeadlessDraftConversation } from '../new-game/draft-conversation.js';
@@ -50,15 +51,17 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   // The first message should not wait for the copy. A test, which gives its own environment, makes none.
   if (!source && backends.some(({ kind }) => kind === 'claude')) void claude();
   const transports = backends.map((backend) => transportFor(backend, claude));
+  const stopped = () => isStopped(deps.db, 'agents');
   const identity = backends.flatMap(loginIdentity);
   deps.gameConversation = createHeadlessConversation({
     transports,
     facts: (gameId) => gameFacts(deps, gameId),
     charge: (turnId, microUsd) => chargeTurn(deps.db, turnId, microUsd),
     log: deps.log,
+    stopped,
     identity,
   });
   // The owner's Executor thread answers on the same backends while aiur is off (#3431).
-  deps.executorConversation = createExecutorConversation({ transports, log: deps.log, identity });
-  deps.draftConversation = createHeadlessDraftConversation({ transports, log: deps.log, identity });
+  deps.executorConversation = createExecutorConversation({ transports, log: deps.log, stopped, identity });
+  deps.draftConversation = createHeadlessDraftConversation({ transports, log: deps.log, stopped, identity });
 }

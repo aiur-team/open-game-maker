@@ -30,7 +30,7 @@
 .ogm-glass-timeline-span > span {
   display: block;
   height: 100%;
-  background: var(--ogm-glass-gloss), var(--ogm-timeline-color);
+  background: var(--ogm-timeline-color);
 }
 .ogm-glass-timeline-span[data-blocked='true'] {
   border: 2px solid color-mix(in srgb, var(--ogm-role-danger) 85%, transparent);

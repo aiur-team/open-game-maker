@@ -37,7 +37,7 @@ it('shows a carried thing in the game where it would land, and lets it go on the
   const holds = drawingGame();
   const { editor, hand } = await carry(holds);
   const [thing] = holds.holdThing.mock.calls.at(-1)!;
-  expect(thing).toMatchObject({ prefab: 'brute', x: 0.5, y: 0.25 });
+  expect(thing).toMatchObject({ id: 'one', prefab: 'brute', x: 0.5, y: 0.25 });
   expect(isRed()).toBe(false);
   expect(editor.positions().one).toEqual([2.5, 0, 5]);
   hand.up(...on(0.5, 0.25));

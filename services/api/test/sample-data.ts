@@ -30,6 +30,9 @@ export const sampleQuestions = [
   { jobId: taskJob(42), rowId: 'm_door' },
   { jobId: taskJob(43), rowId: 'm_bats' },
 ];
+/** The task whose worker can ask from a workspace (serve-sample-app.ts); no Aiur stand-in links it, so the app owns
+ * its questions (#4919). */
+export const sampleTaskJob = taskJob(41);
 const picture = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 
 type Task = {

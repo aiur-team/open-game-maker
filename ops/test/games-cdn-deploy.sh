@@ -119,6 +119,16 @@ expect 1 'an account that does not say its workers.dev name'
 assert_not_grep 'uploaded' "$scratch/out"
 mv "$OGM_ENV_DIR/web.env.bak" "$OGM_ENV_DIR/web.env"
 
+# An admin paused Cloudflare on Admin > Resources: nothing is sent.
+stops=$HOME/.local/share/ogm/cost-stops.json
+mkdir -p "$(dirname "$stops")"
+printf '{"stopped":["cloudflare"]}\n' > "$stops"
+run "$sha1"
+expect 3 'a paused Cloudflare'
+assert_grep 'paused by an admin' "$scratch/out"
+assert_not_grep 'uploaded 1' "$scratch/out"
+printf '{"stopped":["netlify"]}\n' > "$stops"
+
 # The first deploy creates the Worker, then checks the version on its own address with every live game, then switches.
 run "$sha1"
 expect 0 'the first deploy'

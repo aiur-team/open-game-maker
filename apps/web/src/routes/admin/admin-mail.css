@@ -76,11 +76,6 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-/* The board's plain `.btn` under its rim. */
-.admin-mail-mark {
-  --ogm-component-button-fill: var(--ogm-glass-card-fill-hi);
-  --ogm-component-shadow-soft: var(--ogm-component-button-shadow);
-}
 .admin-mail-text {
   padding: 14px 2px 2px;
   border-block-start: 1px solid var(--ogm-ink-rule);

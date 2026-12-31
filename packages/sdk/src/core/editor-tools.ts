@@ -3,6 +3,7 @@ import type { EditorLine, GameManifest } from '@ogm/contracts/game';
 
 import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
+import { clearRings } from './editor-pointing.js';
 import type { SendEnvelope } from './host-api.js';
 import { neutralActions } from './neutral-actions.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
@@ -83,9 +84,7 @@ export function createEditorTools<D, S>(options: {
     }) as SendEnvelope,
     /** Play that begins is a moment to come back to. */
     setMode(active: RuntimeImpl<D, S>, mode: GameMode): void {
-      const starts = active.mode === 'edit' && mode === 'play';
-      active.setMode(mode);
-      if (!starts) return;
+      if (!startsPlay(active, mode)) return;
       moments.forget();
       moments.mark(active);
     },
@@ -120,4 +119,12 @@ export function createEditorTools<D, S>(options: {
       }
     },
   };
+}
+
+/** Switches the mode. Whether that begins play, which has no rings under the things. */
+function startsPlay<D, S>(active: RuntimeImpl<D, S>, mode: GameMode): boolean {
+  const starts = active.mode === 'edit' && mode === 'play';
+  if (starts) clearRings(active);
+  active.setMode(mode);
+  return starts;
 }

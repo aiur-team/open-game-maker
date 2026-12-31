@@ -78,7 +78,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
-    'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
+    'desktop: ui-library.spec.ts: uses the shared edge on tinted cards as well as ordinary cards',
   ])
     expect(blockingTests).toContain(entry);
   const failure = spawnSync(process.execPath, [runner], {

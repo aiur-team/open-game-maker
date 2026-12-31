@@ -61,6 +61,7 @@ it('answers a picture by its id, one of a build, a saved draft and the town, and
   expect(await ask('PUT', '/api/v1/draft', 'review', { 'POST /api/v1/draft': { saved: true } })).toEqual({
     status: 200,
     json: { saved: true },
+    headers: { 'x-ogm-user-id': 'u1' },
   });
   const tile = '/api/v1/artifacts/media/d/g/b/media/map.jpg';
   expect(await ask('GET', tile, 'editor-scenes', { [tile]: new BoardPicture('/docs/map.jpg') })).toEqual({

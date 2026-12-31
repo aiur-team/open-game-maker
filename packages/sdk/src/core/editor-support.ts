@@ -25,6 +25,7 @@ export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>
     track: instance.worldToScreen,
     pick: instance.pick,
     hold: instance.drawHeld,
+    rings: instance.drawRings && instance.worldToScreen,
     arena: instance.editorArena,
     scene: instance.loadScene,
     'scene.try': instance.loadScene && tryScene,

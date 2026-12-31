@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
@@ -24,6 +24,7 @@ import {
   type FontGroup,
   type FontSelection,
 } from './font-catalog';
+import { fontFaceStyle, fontStyle, fontWeightRange } from './font-style';
 import { useFontPreview } from './useFontPreview';
 import { useFontWindow } from './useFontWindow';
 import { useNearViewport } from '../../lib/useNearViewport';
@@ -260,23 +261,4 @@ function FontRow({
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function fontWeightRange(face: FontAsset | undefined): string {
-  return face?.font.weight_range?.join(' ') ?? String(face?.font.weight ?? 400);
-}
-
-function fontFaceStyle(face: FontAsset | undefined): string {
-  return face?.font.italic ? 'italic' : 'normal';
-}
-
-function fontStyle(family: string | null | undefined, selection?: FontSelection): CSSProperties | undefined {
-  return family
-    ? {
-        fontFamily: `"${family}"`,
-        fontWeight: selection?.bold ? 700 : 400,
-        fontStyle: selection?.italic ? 'italic' : 'normal',
-        fontSynthesis: 'none',
-      }
-    : undefined;
 }

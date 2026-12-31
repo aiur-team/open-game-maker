@@ -1,4 +1,5 @@
 import { Fragment, useEffect } from 'react';
+import { GlassButton } from '../../components/glass';
 import { MessageRows } from '../build-chat/MessageList';
 import type { StreamedChatMessage } from '../build-chat/stream';
 import { ConversationReviews } from './ConversationReviews';
@@ -73,6 +74,14 @@ export function TaskThread({
         <p role="alert">
           {messages.length ? 'Some messages could not be loaded.' : 'Could not load this conversation.'}
         </p>
+      )}
+      {data.reloadOlder && (
+        <div role="alert">
+          <p>Earlier messages could not be loaded.</p>
+          <GlassButton size="sm" aria-label="Reload earlier messages" onClick={data.reloadOlder}>
+            Reload
+          </GlassButton>
+        </div>
       )}
       {history.loadingOlder && <p role="status">Loading earlier messages…</p>}
       {chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
