@@ -45,11 +45,11 @@ function mergedValue(patches: readonly Patch[], path: Patch['path']): unknown {
     if (patch.path.slice(0, shared).some((part, index) => String(part) !== String(path[index]))) continue;
     const whole = { at: patch.op === 'remove' ? undefined : patch.value } as unknown as DesignDoc;
     if (patch.path.length <= path.length) value = previousValue(whole, ['at', ...path.slice(shared)]);
-    else if (typeof value === 'object' && value !== null)
-      value = previousValue(
-        apply({ at: value } as unknown as DesignDoc, [{ ...patch, path: ['at', ...patch.path.slice(shared)] }]),
-        ['at'],
-      );
+    else if (typeof value === 'object' && value !== null) {
+      const inside = ['globals', 'at', ...patch.path.slice(shared)];
+      const design = { schemaVersion: 1, globals: { at: value }, entities: {} } as unknown as DesignDoc;
+      value = apply(design, [{ ...patch, path: inside }]).globals.at;
+    }
   }
   return value;
 }

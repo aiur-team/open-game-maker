@@ -409,8 +409,9 @@ export async function rollbackMergePlan(
   const { landed, target: read } = undoable();
   const { doc: current } = await snapshotAt(sqlite, source, read.id, read.headRev);
   const { patches, kept } = stillMerged(current, landed);
-  /* Applied here first: a change that the design can't take is never saved. */
   const prepared = patchesWithInverse(current, patches);
+  /* As every later read will, all at once: a change that the design can't take, or is too big, is never saved. */
+  apply(current, prepared.patches);
   const now = options.now ?? new Date();
   const transaction = sqlite
     .transaction(() => {

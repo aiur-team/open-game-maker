@@ -34,7 +34,11 @@ const at = (...path: string[]) => ['entities', id, ...path];
 const set = (path: string[], value: unknown): Patch => ({ op: 'replace', path, value });
 
 /** Main after a merge that set the door's `hp` from 1 to 2 and gave it a `label`. */
-async function merged() {
+async function merged(
+  before = design(1),
+  changes: Patch[] = [set(at('props', 'hp'), 2), { op: 'add', path: at('props', 'label'), value: 'Gate' }],
+  after = design(2, { label: 'Gate' }),
+) {
   const deps = makeDeps();
   installUsers(deps, [
     { kind: 'user', userId: owner, email: 'o@example.test', platformRole: 'none', capability: 'creator' },
@@ -51,7 +55,7 @@ async function merged() {
     await writeFile(join(root, 'design', 'design.json'), JSON.stringify(doc));
     await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
   };
-  await build(first, design(1));
+  await build(first, before);
   const source = new FsBaseDocSource(deps.config.gamesRoot);
   const main = ensureMainBranch(sqlite, gameId);
   sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(first, main.id);
@@ -62,10 +66,7 @@ async function merged() {
   });
   const change = (...patches: Patch[]) =>
     appendTransaction(sqlite, row(main.id, patches, resolveBranch(sqlite, gameId, main.id).latestBuildId!));
-  appendTransaction(
-    sqlite,
-    row(version.id, [set(at('props', 'hp'), 2), { op: 'add', path: at('props', 'label'), value: 'Gate' }]),
-  );
+  appendTransaction(sqlite, row(version.id, changes));
   const lease = () => ({
     ...{ actor: owner, sessionId: 's' },
     token: acquireLease(sqlite, { gameId, branchId: main.id, userId: owner, sessionId: 's' }).token,
@@ -75,7 +76,7 @@ async function merged() {
   await previewMergePlan(sqlite, source, gameId, planId);
   await landMergePlan(sqlite, source, gameId, planId, lease());
   const head = async () => (await snapshotAt(sqlite, source, main.id)).doc;
-  expect(await head()).toEqual(design(2, { label: 'Gate' }));
+  expect(await head()).toEqual(after);
   const undo = () => rollbackMergePlan(sqlite, source, gameId, planId, lease());
   const switchTo = async (doc: DesignDoc) => {
     await build(second, doc);
@@ -150,4 +151,30 @@ it('brings back what the merge deleted, unless it is there again', () => {
   const empty = { ...design(1), entities: {} };
   expect(stillMerged(empty, landed)).toEqual({ patches: landed.inverse, kept: [] });
   expect(stillMerged(design(7), landed)).toEqual({ patches: [], kept: ['door'] });
+});
+
+it('refuses an undo that is too big for one change, and the design stays readable', async () => {
+  const ids = ['B', 'C', 'D'].map((end) => `e_01K8Z6Y7X8P9Q0R1S2T3V4W5X${end}`);
+  const things = ids.map((each) => [each, { ...door(1, { text: 'x'.repeat(100 * 1024) }), id: each }]);
+  const empty = { ...design(1), entities: {} };
+  const before = { ...design(1), entities: Object.fromEntries(things) } as DesignDoc;
+  const removed = ids.map((each) => ({ op: 'remove' as const, path: ['entities', each] }));
+  const { deps, main, planId, lease, head } = await merged(before, removed, empty);
+  const { app } = await makeApp(deps);
+  const { sessionId, token } = lease();
+  const response = await app.request(`/api/v1/games/${gameId}/branches/${main.id}/merges/${planId}/rollback`, {
+    ...{ method: 'POST', body: JSON.stringify({ sessionId, token }) },
+    headers: { ...asUser(owner), 'content-type': 'application/json' },
+  });
+  expect(response.status).toBe(413);
+  expect(await head()).toEqual(empty);
+});
+
+it('undoes a merge that replaced a thing and then changed a part of it', () => {
+  const landed = {
+    patches: [set(at(), door(2, { label: 'Gate' })), { op: 'remove' as const, path: at('props', 'label') }],
+    inverse: [{ op: 'add' as const, path: at('props', 'label'), value: 'Gate' }, set(at(), door(1))],
+  };
+  expect(stillMerged(design(2), landed)).toEqual({ patches: landed.inverse, kept: [] });
+  expect(stillMerged(design(3), landed)).toEqual({ patches: [landed.inverse[0]], kept: ['door'] });
 });
