@@ -1,6 +1,6 @@
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 import { cellar, filled, placeBrute } from './parity-app-editor-arena.js';
-import { gameEditor, NO_TURNS, rest, timeout, type BoardGame } from './parity-app-editor-game.js';
+import { control, gameEditor, NO_TURNS, rest, slider, timeout, type BoardGame } from './parity-app-editor-game.js';
 
 /** V2SettingsMap.dc.html: another part of the game's own picture, and a torch out of view that was changed. */
 const map: BoardGame = {
@@ -122,10 +122,20 @@ const CHAT = '/prototypes/ui/editor-chat-context/assets';
 const BOX = { 390: [212, 186, 90], 844: [330, 150, 90], 1280: [300, 330, 150] } as const;
 const HEIGHT = { 390: 844, 844: 390, 1280: 800 } as const;
 const widths = [390, 844, 1280] as const;
-const foot = (width: keyof typeof BOX): [x: number, y: number] => {
-  const [left, top, size] = BOX[width];
+type Boxes = Record<keyof typeof BOX, readonly [left: number, top: number, size: number]>;
+const foot = (width: keyof typeof BOX, boxes: Boxes = BOX): [x: number, y: number] => {
+  const [left, top, size] = boxes[width];
   return [left + size / 2, top + 0.83 * size];
 };
+const standsAt = (boxes: Boxes, assets: string): BoardGame['placed'] =>
+  Object.fromEntries(
+    widths.map((width) => {
+      const [left, top, size] = boxes[width];
+      const css = `left:${left + size / 10}px;bottom:${HEIGHT[width] - top - size + 10}px;width:${size * 0.8}px`;
+      return [width, { at: foot(width, boxes), file: `${assets}/goblin-brute.png`, css }];
+    }),
+  );
+const sized = (chip: object) => ('items' in chip ? { ...chip, size: [0.15, 2.65] } : chip);
 const chats: BoardGame = {
   ...turns,
   design: undefined,
@@ -134,13 +144,7 @@ const chats: BoardGame = {
     844: { file: `${CHAT}/scene-844x390.jpg`, css: 'left:-200px;top:0;width:1044px;height:390px;object-fit:cover' },
     1280: { file: `${CHAT}/gc-desktop.jpg`, css: filled(1280, 800) },
   },
-  placed: Object.fromEntries(
-    widths.map((width) => {
-      const [left, top, size] = BOX[width];
-      const css = `left:${left + size / 10}px;bottom:${HEIGHT[width] - top - size + 10}px;width:${size * 0.8}px`;
-      return [width, { at: foot(width), file: `${CHAT}/goblin-brute.png`, css }];
-    }),
-  ),
+  placed: standsAt(BOX, CHAT),
   get: {
     ...cellar.get,
     '/api/v1/games/cellar/conversation/messages': { ...NO_TURNS, takes: ['context'] },
@@ -151,6 +155,54 @@ const chats: BoardGame = {
       ]),
     ),
   },
+};
+/** prototypes/ui/editor-properties: the third of twelve brutes in a level, with a value of its own and two tags. */
+const ONE = '/prototypes/ui/editor-properties/assets';
+const third = 'brute-3';
+const SPOTS: Boxes = { ...BOX, 390: [212, 150, 90] };
+const brute = (id: string, health: number) => ({
+  ...{ id, prefab: 'goblin-brute', level: 'yard', origin: 'creator' },
+  props: {
+    pose: id === third ? { position: [12, 0, 7] } : { position: [0, 0, 0] },
+    'goblin.health': health,
+    ...(id === third ? { thing: { tags: ['has-key'] } } : id === 'brute-1' ? { thing: { tags: ['Gate'] } } : {}),
+  },
+});
+const brutes = (health: number) => ({
+  ...{ schemaVersion: 1, globals: {} },
+  entities: Object.fromEntries(
+    Array.from({ length: 12 }, (_, index) => `brute-${index + 1}`).map((id) => [
+      id,
+      brute(id, id === third ? health : 4),
+    ]),
+  ),
+});
+const ones: BoardGame = {
+  ...level,
+  manifest: {
+    ...level.manifest,
+    editor: { tags: [{ id: 'has-key', label: 'Has the key' }] },
+    gizmos: { 'goblin-brute': ['rotateYaw', 'elevate'] },
+    editorCategories: (
+      level.manifest as unknown as { editorCategories: { subcategories: object[] }[] }
+    ).editorCategories.map((category, at) =>
+      at ? category : { ...category, subcategories: category.subcategories.map(sized) },
+    ),
+    controls: [
+      {
+        ...control('goblin.health', 'Health', slider(0, 20), 4),
+        ...{ scope: 'instance', path: '/props/goblin.health' },
+      },
+    ],
+  } as never,
+  editor: ['action', 'arena', 'rings', 'track'],
+  pictures: {
+    390: { file: `${ONE}/scene-390x844.jpg`, css: filled(390, 844) },
+    844: { file: `${ONE}/scene-844x390.jpg`, css: 'left:-200px;top:0;width:1044px;height:390px;object-fit:cover' },
+    1280: { file: `${ONE}/gc-desktop.jpg`, css: filled(1280, 800) },
+  },
+  placed: standsAt(SPOTS, ONE),
+  design: { doc: brutes(6), released: brutes(4), overrides: [`goblin.health@${third}`] },
 };
 const talks = (before: AppFixture['arrive']) =>
   gameEditor(chats, async (page) => {
@@ -183,6 +235,29 @@ const finds = (then: AppFixture['arrive']) =>
     await then(page);
     await rest(page);
   });
+/** A thing that is tapped with Edit in the hand. The game shows it: its picture is not one of the arena's. */
+const changes = (then: AppFixture['arrive']) =>
+  gameEditor(ones, async (page) => {
+    await page.getByRole('button', { name: 'Edit', exact: true }).last().click(timeout);
+    const placed = page.getByRole('region', { name: 'Placed' });
+    await placed.getByRole('button', { name: 'Show each Goblin Brute', exact: true }).click(timeout);
+    /* Once selects it and moves the game to where it is in sight, twice opens its values. */
+    const row = placed.getByRole('button', { name: /^Goblin Brute 3/ });
+    await row.click(timeout);
+    await row.click(timeout);
+    await page.getByRole('button', { name: 'Name: Goblin Brute 3' }).waitFor(timeout);
+    /* All the way out, the game is back where it was. */
+    await page.mouse.move(...foot(page.viewportSize()!.width as keyof typeof BOX, SPOTS));
+    await page.mouse.wheel(0, 400);
+    await page
+      .frames()
+      .at(-1)!
+      .evaluate(() => {
+        for (const image of document.images) image.hidden = false;
+      });
+    await then(page);
+    await rest(page);
+  });
 
 /** The gear of the map, and a monster from its card into the game. */
 export const PLACE_FIXTURES: Record<string, AppFixture> = {
@@ -195,6 +270,8 @@ export const PLACE_FIXTURES: Record<string, AppFixture> = {
   }),
   'editor-find': finds(async () => {}),
   'editor-find-tag': finds((page) => page.getByRole('textbox', { name: 'Find what is placed' }).fill('key', timeout)),
+  'editor-one': changes(async () => {}),
+  'editor-one-all': changes((page) => page.getByRole('button', { name: 'All 12', exact: true }).click(timeout)),
   'editor-settings-map': gameEditor(map, async (page) => {
     await page.getByRole('button', { name: 'Map', exact: true }).click(timeout);
     await page.getByRole('button', { name: 'Settings', exact: true }).click(timeout);
