@@ -54,8 +54,17 @@ async function holdPlainArtUntilLiveList(page: Page) {
   page.on('request', (request) => isGames(request) && asked.add(request));
   page.on('response', (response) => asked.delete(response.request()));
   page.on('requestfailed', (request) => asked.delete(request));
-  // What the page before a reload still asked is never answered, and no event says so.
-  page.on('domcontentloaded', () => asked.clear());
+  // What the page before a reload still asked is never answered, and no event says so. The new page may ask before any
+  // of its scripts is there (public/theme-init.js), so the line between them is when it takes over, not when it is read.
+  let opening = false;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) opening = true;
+  });
+  page.on('framenavigated', (frame) => {
+    if (!opening || frame !== page.mainFrame()) return;
+    opening = false;
+    asked.clear();
+  });
   await page.route('https://example.test/cover.png', async (route) => {
     await Promise.all([...asked].map((request) => request.response().catch(() => null)));
     await route.fulfill({ contentType: 'image/png', body: pixel }).catch(() => undefined);
