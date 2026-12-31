@@ -154,6 +154,18 @@ it.each([
   },
 );
 
+it("leaves an agent's draft where it is when the offer changed only the scene's settings", async () => {
+  const settingsOnly = { ...crypt(), files: crypt().files.filter(({ path }) => path.endsWith('settings.json')) };
+  const { deps, clash, undo } = await clashing([settingsOnly]);
+  const by = { source: 'editor' as const, label: '', now: new Date(now) };
+  writeScene(deps.db, ids.game, { doc: extra(7), baseRev: 0, author: 'creator', ...by });
+  writeScene(deps.db, ids.game, { doc: extra(3), baseRev: 1, author: 'agent:7', ...by });
+  const before = readScene(deps.db, ids.game, 'crypt');
+  const { status, body } = await undo(await clash());
+  expect([status, body]).toEqual([200, { rev: expect.any(Number) }]);
+  expect(readScene(deps.db, ids.game, 'crypt')).toEqual(before);
+});
+
 it('commits no part of an offer to Main before git has all of it', async () => {
   const { deps, commit, operations, clash, joins, tick, waiting } = await clashing();
   await clash();

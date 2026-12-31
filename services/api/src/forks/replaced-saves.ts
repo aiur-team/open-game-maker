@@ -111,12 +111,14 @@ function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: {
   db.delete(sceneSettings).where(settingsKey(gameId, scene)).run();
   if (settings) db.insert(sceneSettings).values(settings).run();
   const store = readScene(db, gameId, scene);
-  /* What a creator goes back to counts as the creator's, and an agent's draft comes to Main only with its pull request. */
-  const own = store?.log.filter((revision) => revision.rev <= rev && !isAgent(revision.author)).at(-1)?.rev;
-  if (store && store.head.rev !== rev) {
-    if (own) goBack(db, gameId, store, { rev: own, by, now, settings });
-    else cutAfter(db, gameId, store, rev);
+  if (!store || store.head.rev === rev) {
+    asInGit(db, gameId, each);
+    return true;
   }
+  /* What a creator goes back to counts as the creator's, and an agent's draft comes to Main only with its pull request. */
+  const own = store.log.filter((revision) => revision.rev <= rev && !isAgent(revision.author)).at(-1)?.rev;
+  if (own) goBack(db, gameId, store, { rev: own, by, now, settings });
+  else cutAfter(db, gameId, store, rev);
   asInGit(db, gameId, each);
   return !own || own === rev;
 }
