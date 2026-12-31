@@ -212,7 +212,6 @@ function Settings({ ids, disabled }: { ids: readonly string[]; disabled: boolean
         changed={changes.length > 0}
         onReset={() => editor.onPanelRevert?.(changes)}
         resetDisabled={list.disabled}
-        hasButton
       />
     );
   });

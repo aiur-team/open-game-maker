@@ -193,7 +193,8 @@ jobs:
 
   app_parity:
     # Compares every screen the pull request touches with its approved design, and blocks one that left it (#3945).
-    # Skipped when no screen in apps/web/design-parity/screens.json and no design is touched. Takes about 4 minutes.
+    # Skipped when no screen in apps/web/design-parity/screens.json and no design is touched. Takes about 4 minutes,
+    # and 12 to 16 when a shared file has every screen compared (some 240).
     name: Design check
     needs: pr_body
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.pr_body.outputs.design_touches == 'true' || (needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]')) }}
@@ -202,7 +203,7 @@ jobs:
       issues: read
       pull-requests: write
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       SCREENS: ${{ needs.pr_body.outputs.app_parity_screens || '[]' }}
       GH_TOKEN: ${{ github.token }}
@@ -247,7 +248,7 @@ jobs:
             node packages/gm-cli/dist/index.js design parity --app --screen "$1" --sizes "$sizes" --out "$RUNNER_TEMP/app-parity/$1" || true
           }
           export -f compare
-          # Three at a time: a change to a shared file compares every screen, and the job stays under 5 minutes.
+          # Three at a time: a change to a shared file compares every screen.
           jq -r '.[].screen' <<< "$SCREENS" | xargs -P 3 -I {} bash -c 'compare "$1"' _ {}
       - name: Upload the comparison
         if: ${{ !cancelled() && env.SCREENS != '[]' }}
