@@ -205,6 +205,21 @@ export async function placeBrute(page: Page, x: number, y: number) {
   await canvas.waitFor({ state: 'detached', ...timeout });
 }
 
+/** The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
+export async function showTrack(page: Page, title: string) {
+  await page.evaluate(() => {
+    const say = (type: 'play' | 'pause') =>
+      function (this: HTMLMediaElement) {
+        Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
+        this.dispatchEvent(new Event(type));
+        return Promise.resolve();
+      };
+    Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
+  });
+  for (const press of ['Play', 'Pause']) await page.getByRole('button', { name: `${press} ${title}` }).click(timeout);
+  await page.getByRole('button', { name: `Play ${title}` }).waitFor(timeout);
+}
+
 /** The editor over a running game: its first category, another one, its settings, and everything folded away. */
 export const ARENA_FIXTURES: Record<string, AppFixture> = {
   'editor-arena': editor(async (page) => {
@@ -215,19 +230,7 @@ export const ARENA_FIXTURES: Record<string, AppFixture> = {
   }),
   'editor-sound': editor(async (page) => {
     await page.getByRole('button', { name: 'Sound', exact: true }).click(timeout);
-    /* The boards' first track is the picked one, and paused. There is no sound here, so the player only says so. */
-    await page.evaluate(() => {
-      const say = (type: 'play' | 'pause') =>
-        function (this: HTMLMediaElement) {
-          Object.defineProperty(this, 'paused', { value: type === 'pause', configurable: true });
-          this.dispatchEvent(new Event(type));
-          return Promise.resolve();
-        };
-      Object.assign(HTMLMediaElement.prototype, { play: say('play'), pause: say('pause') });
-    });
-    for (const press of ['Play', 'Pause'])
-      await page.getByRole('button', { name: `${press} Dark Whispers` }).click(timeout);
-    await page.getByRole('button', { name: 'Play Dark Whispers' }).waitFor(timeout);
+    await showTrack(page, 'Dark Whispers');
   }),
   'editor-settings': editor(async (page) => {
     /* The board's Save layout has something to save. */

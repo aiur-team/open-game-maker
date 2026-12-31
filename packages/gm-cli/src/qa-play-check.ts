@@ -1,6 +1,6 @@
 import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
-import type { StateInputChange } from './qa-play-state.js';
+import { stateMoved, type StateInputChange } from './qa-play-state.js';
 import { THUMB, thumbnail } from './qa-play-thumbnail.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
@@ -63,6 +63,8 @@ export type PlayObservation = {
   /** The game's own state across the input, against its idle samples (#2143); null when the game reports none. */
   stateChange?: StateInputChange | null;
   input: PlayInput | null;
+  /** A number in the game's own state went up and down with the host's stick (see `followsStick`). */
+  followed?: boolean;
   /** WebKit's Playwright API cannot synthesize a touch drag in a game canvas. */
   mouseSwipe?: boolean;
   /** The host stick was driven with synthetic pointer events, not a physical touchscreen. */
@@ -189,21 +191,6 @@ export function gameApiAnswer(input: {
 }
 
 /**
- * The input moved the game by its own state: it changed a field no idle sample changed, the idle samples covered at
- * least `INPUT_OVER_IDLE` times the input's ticks (time for the game's own periodic changes, such as a piece landing,
- * to show), and the frame visibly changed. Short idle cover proves nothing, so it does not pass.
- */
-export function stateMoved(change: StateInputChange | null | undefined, inputChange: number): boolean {
-  return (
-    !!change &&
-    change.novel.length > 0 &&
-    change.inputTicks > 0 &&
-    change.idleTicks >= INPUT_OVER_IDLE * change.inputTicks &&
-    inputChange >= MIN_SMALL_INPUT_CHANGE
-  );
-}
-
-/**
  * The game's own state says the input did nothing: it changed no field the idle samples left alone, over idle samples
  * long enough (`INPUT_OVER_IDLE` times the input's ticks) to have seen the game's periodic changes. A falling piece can
  * still change the frame by the small-change rule while a dead key is held (Blobs phone, #2166), so this vetoes a
@@ -319,6 +306,7 @@ export function judgePlay(
     const vetoed = frameMoved && stateUnmoved(state) && !state?.still; // A still state can be a save (RestoreBound).
     // To verify release input from pixels, require a settled frame and account for every sampled idle window.
     const moved =
+      observation.followed ||
       (frameMoved && !ambiguousFrameMove && !vetoed && (!requireInputEvidence || !observation.unsettled)) ||
       stateMoved(state, observation.inputChange);
     // Without a host stick or a move key the swipe is a guess at the game's controls: a still frame is not proof it broke.

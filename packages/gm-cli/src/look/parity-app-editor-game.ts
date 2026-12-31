@@ -5,7 +5,7 @@ export const timeout = { timeout: 10_000 };
 export const BOARDS = '/docs/design/ux-canvas/project/assets';
 const BUILD = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 
-/** One of the boards' files, and where it lies on their page. */
+/** One of the boards' files, or a path that starts with a slash, and where it lies on their page. */
 type Picture = { file: string; css: string };
 /** A game as the editor's boards show it, with the board's own words, numbers and pictures. By the width of the board. */
 export type BoardGame = {
@@ -50,7 +50,7 @@ const frame = ({ manifest, pictures, placed = {}, played = {} }: BoardGame) => `
   let port, count = 0;
   const [picture, placed, played] = ${JSON.stringify([pictures, placed, played])}.map((boards) => boards[screen.width]);
   const show = (picture) =>
-    picture && Object.assign(new Image(), { src: '/frame-bootstrap${BOARDS}/' + picture.file, style: picture.css });
+    picture && Object.assign(new Image(), { src: '/frame-bootstrap' + (picture.file[0] === '/' ? '' : '${BOARDS}/') + picture.file, style: picture.css });
   const [game, thing, running] = [picture, placed, played].map(show);
   for (const image of [thing, running]) if (image) image.hidden = true;
   let layout = [];

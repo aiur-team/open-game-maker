@@ -244,7 +244,7 @@ describe('heart and flame buttons at mid-left and mid-right', () => {
       '[data-ogm-mid-controls] > [data-ogm-stick-zone] {\n  max-height: calc(var(--ogm-mid-ceiling) - 84px);',
     );
     expect(css).toContain(
-      '[data-ogm-mid] {\n  bottom: min(max(calc(50% - 28px), calc(var(--ogm-mid-floor) + 84px)), var(--ogm-mid-ceiling));',
+      '[data-ogm-mid] {\n  bottom: min(max(calc(50% - 28px), calc(var(--ogm-mid-floor) + 84px)), calc(var(--ogm-mid-ceiling) - max(0px, var(--game-cover-top, 0px) - 18px)));',
     );
     expect(css).toContain('[data-ogm-mid="left"] { transform: translateX(env(safe-area-inset-left, 0px)); }');
     expect(css).toContain(
