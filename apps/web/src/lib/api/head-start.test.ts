@@ -66,6 +66,13 @@ it.each(['/', '/all/catalogue', '/g/game', '/signin'])('asks nothing ahead on %s
   expect(asked).toEqual([]);
 });
 
+it('asks nothing ahead when the API is at another address', () => {
+  document.documentElement.dataset.ogmApiElsewhere = '';
+  openPage('/all');
+  delete document.documentElement.dataset.ogmApiElsewhere;
+  expect(asked).toEqual([]);
+});
+
 it('asks again when an early question failed', async () => {
   let first = true;
   answers['/api/v1/me'] = () => {
