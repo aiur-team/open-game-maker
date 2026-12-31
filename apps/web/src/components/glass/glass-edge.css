@@ -65,6 +65,36 @@
 .games-screen .games-spotlight-media::after {
   z-index: 5;
 }
+/* The games' cards are big, and Safari's engine works through a card's whole surface for each line of its edge. There the
+   edge is a low strip at the top and one at the bottom, with the sides painted in between (tools/pixel-rows.mjs). */
+@supports (background: -webkit-named-image(i)) {
+  @media (resolution: 2dppx), (resolution: 3dppx) {
+    .games-screen .game-tile {
+      --edge-strip: min(50%, 28px);
+    }
+    .games-screen .game-tile::before {
+      position: absolute;
+      z-index: 5;
+      inset: 0 0 auto;
+      height: var(--edge-strip);
+      content: '';
+      border-radius: var(--r-lg) var(--r-lg) 0 0;
+      box-shadow: var(--ogm-component-rim-top);
+      pointer-events: none;
+    }
+    .games-screen .game-tile::after {
+      top: auto;
+      height: var(--edge-strip);
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+      box-shadow: var(--ogm-component-rim-bottom);
+    }
+    .games-screen .game-tile .game-cover::after {
+      display: block;
+      inset: 28px 0;
+      background: var(--ogm-component-rim-sides);
+    }
+  }
+}
 /* A colored edge carries meaning and takes the glass edge's place. */
 .ogm-work-card.ogm-work-card-selected::after,
 .ogm-work-card:is(.ogm-work-card-attention, .ogm-work-card-critical, .ogm-work-card-blocked)::after {

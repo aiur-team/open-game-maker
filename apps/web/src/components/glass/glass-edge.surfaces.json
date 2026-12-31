@@ -26,6 +26,7 @@
   "components/glass/glass-edge.css: .game-access-back::after",
   "components/glass/glass-edge.css: .game-access-card::after",
   "components/glass/glass-edge.css: .games-screen .game-tile::after",
+  "components/glass/glass-edge.css: .games-screen .game-tile::before",
   "components/glass/glass-edge.css: .games-screen .games-spotlight-media::after",
   "components/glass/glass-edge.css: .glass-control::after",
   "components/glass/glass-edge.css: .ogm-asset-flag::after",
