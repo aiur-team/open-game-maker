@@ -116,7 +116,7 @@ it('says that a version was changed on GitHub, and what its maker can do', async
   const row = screen.getByRole('button', { name: 'forest Changed on GitHub' });
   expect(row.closest('li')).toHaveTextContent('your changes stay safe here');
   expect(screen.getByRole('button', { name: 'New version from here' })).toBeEnabled();
-  /* The mark goes once the version was looked at, and comes back with the next push from outside. */
+  /* The mark goes once the version was looked at, and comes back when it is changed outside again after a save. */
   changed('2026-12-30T10:00:00.000Z');
   expect(await screen.findByRole('button', { name: 'Other versions forest' })).toBeInTheDocument();
   changed('2026-12-30T11:00:00.000Z');

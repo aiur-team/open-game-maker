@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { EditorCategory } from '@ogm/contracts/browser';
@@ -49,6 +49,18 @@ it('marks the category of an agent’s draft until it was opened, and again once
   await editor(draft());
   expect(tile()).not.toHaveAccessibleDescription();
   await editor(draft({ rev: 2 }));
+  await waitFor(() => expect(tile()).toHaveAccessibleDescription('A scene from an agent waits here'));
+});
+
+it('marks a draft whose scene the address still names while another category is open', async () => {
+  let answer!: (list: { scenes: ListedScene[] }) => void;
+  api.mockImplementation((url: string) =>
+    url.endsWith('/editor/scenes') ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({}),
+  );
+  renderEditor({ categories: [...testCategories, map], editorSearch: 'scene=attic' });
+  await waitFor(() => expect(answer).toBeDefined());
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  await act(async () => answer({ scenes: [draft()] }));
   await waitFor(() => expect(tile()).toHaveAccessibleDescription('A scene from an agent waits here'));
 });
 

@@ -22,10 +22,10 @@ export function useLookedAt(gameId: string) {
   const [marks, setMarks] = useState(() => load(gameId));
   const look = useCallback(
     (thing: string, state: string) => {
-      const next = { ...load(gameId), [thing]: state };
-      setMarks(next);
+      const saved = load(gameId);
+      setMarks((marks) => ({ ...marks, ...saved, [thing]: state }));
       try {
-        localStorage.setItem(storageKey(gameId), JSON.stringify(next));
+        localStorage.setItem(storageKey(gameId), JSON.stringify({ ...saved, [thing]: state }));
       } catch {
         // See load.
       }
