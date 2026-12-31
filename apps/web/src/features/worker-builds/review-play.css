@@ -51,8 +51,9 @@
     transition: none;
   }
 }
-/* The closed message box floats over every overlay, so a viewer ends above it. */
-body:has(.executor-chat-bar:not([hidden])):not(:has(.ticket-chat aiur-composer)) .review-viewer-root.ogm-fullscreen {
+/* The closed message box floats over every overlay, so a game that plays from its card ends above it. */
+body:has(.executor-chat-bar:not([hidden])):not(:has(.ticket-chat aiur-composer))
+  .review-viewer-root.ogm-fullscreen:has(.review-play-stage) {
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 /* Only names the button's place on its card. */
