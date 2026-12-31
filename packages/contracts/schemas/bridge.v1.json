@@ -1964,6 +1964,10 @@
                       "type": "string",
                       "minLength": 1
                     },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "x": {
                       "type": "number",
                       "minimum": 0,

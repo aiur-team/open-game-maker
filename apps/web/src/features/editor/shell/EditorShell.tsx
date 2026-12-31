@@ -192,6 +192,7 @@ export function EditorShell({
           className="ogm-board cat ev"
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
+          data-dragging={dragging || undefined}
           data-shows={shows}
           data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}

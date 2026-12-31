@@ -78,6 +78,7 @@ function createHeldThings(send: SendEnvelope) {
     const thing: HeldThing = {
       prefab: move.prefab,
       ...(move.asset === undefined ? {} : { asset: move.asset }),
+      ...(move.id === undefined ? {} : { id: move.id }),
       screen: { x: move.x, y: move.y },
       position,
       state: ok ? 'over' : 'refused',
