@@ -3,6 +3,7 @@ import { useEffect, useRef, type ComponentProps } from 'react';
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { GlassSheet } from '../../components/glass';
 import { EditorAssetOverlay } from './EditorAssetOverlay';
+import { usePanelHeight } from './shell/panel-height';
 import type { EditorGame } from './UiLibraryPanel';
 import './editor.css';
 
@@ -44,9 +45,10 @@ export function EditorAssetBrowser({
   onClose(): void;
 }) {
   useOnlySheet(onClose);
+  const height = usePanelHeight({ onFold: onClose });
   return (
     <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
-      <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label}>
+      <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label} {...height}>
         <div className="editor-asset-browser-grab" aria-hidden="true" />
         <AssetBrowser
           {...browser}

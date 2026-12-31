@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MergePlan } from '@ogm/contracts/browser';
 
 import { versionsRoutes } from '../../../routes/game/versions/route';
 import { rawControls } from '../../../test/library-controls';
+import { loadScreens } from '../../../test/load-screens';
 import { useDock } from '../../build-chat/dock';
 
 const session = vi.hoisted(() => ({ user: 'owner' }));
@@ -58,6 +59,8 @@ const sent = (end: string) => fetcher.mock.calls.filter(([url, init]) => url.end
 const bodyOf = (end: string) => JSON.parse(String(sent(end)[0]![1]!.body)) as unknown;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+beforeAll(() => Promise.all(versionsRoutes.map(loadScreens)));
 
 beforeEach(() => {
   session.user = 'owner';

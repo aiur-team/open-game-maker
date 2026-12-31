@@ -92,3 +92,8 @@ export function reportComposerError(
     },
   }).catch(() => {});
 }
+
+/** A voice call that could not start, so the server shows queued product questions as cards until voice works (#4919). */
+export function reportVoiceFailure(error: unknown, targetKind: string) {
+  reportComposerError('voice', describeComposerError({ action: 'voice', error }), targetKind);
+}

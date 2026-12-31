@@ -1,0 +1,25 @@
+/* The height the creator gave a drawer with its line or its head (features/editor/shell/panel-height.ts, issue 4939).
+   It ends under the bar's two rows, and under the tools or their orb where there are any. */
+.ev[data-size='portrait'] .drawer[data-height] {
+  --drawer-top: 190px;
+  height: var(--panel-height);
+  max-height: calc(100cqh - var(--safe-t) - var(--drawer-top) - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
+}
+.ev[data-size='portrait'][data-tools='open'] .drawer[data-height] {
+  --drawer-top: 374px;
+}
+.ev[data-size='portrait']:is([data-playing], [data-framed='wide']) .drawer[data-height] {
+  --drawer-top: 134px;
+}
+/* A finger finds the line: the whole strip over the head is its handle. */
+.ev .grab {
+  position: relative;
+}
+.ev .grab::before {
+  content: '';
+  position: absolute;
+  inset: -8px -50vw -4px;
+}
+.ev .drawer .hd {
+  touch-action: pan-x;
+}

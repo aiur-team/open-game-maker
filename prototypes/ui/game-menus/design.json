@@ -11,9 +11,13 @@
     "url": "https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf"
   },
   "date": "2026-12-08",
-  "version": "dbe192a60110",
+  "version": "caad1c4c1638",
   "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved.",
   "changes": [
+    {
+      "words": "Make sure eye icons (and all icons) in circle buttons are always centered, enforced at a UI library level.",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2190"
+    },
     {
       "words": "this is the menu i expect on esc or menu button click",
       "url": "https://github.com/its-everdred/open-game-maker/issues/3774#issuecomment-7963116058"
