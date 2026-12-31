@@ -1555,7 +1555,12 @@
       "fixture": "new-game-talk",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/new/TalkStep.tsx", "apps/web/src/features/scope-chat/"],
+      "own": [
+        "apps/web/src/routes/new/TalkStep.tsx",
+        "apps/web/src/features/scope-chat/",
+        "apps/web/src/routes/new/FinishedCard.tsx",
+        "apps/web/src/routes/new/finished-card.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -1596,20 +1601,12 @@
           "design": ".top .dots",
           "live": ".new-game-head [aria-label^='Step']"
         },
-        "picks": {
-          "design": ".g > div:nth-child(3)",
-          "live": ".talk-picks"
-        },
-        "question": {
-          "design": ".thread > :nth-child(1)",
-          "live": ".talk-message:nth-child(1)"
-        },
         "answer": {
           "design": ".thread > .me",
           "live": ".talk-message.me"
         },
         "replies": {
-          "design": ".thread > :nth-child(5)",
+          "design": ".thread > .qrs",
           "live": ".talk-replies"
         },
         "message-box": {
@@ -1619,6 +1616,236 @@
         "make-the-plan": {
           "design": ".btn.new",
           "live": ".scope-controls .btn.new"
+        },
+        "question": {
+          "design": ".thread > .q",
+          "live": ".talk-message.a"
+        },
+        "card": {
+          "design": ".fin",
+          "live": ".finished-card"
+        },
+        "picture": {
+          "design": ".fart",
+          "live": ".finished-card-art"
+        },
+        "logo": {
+          "design": ".fart .lg",
+          "live": ".finished-card-logo"
+        },
+        "name": {
+          "design": ".finfo h2",
+          "live": ".finished-card h2"
+        },
+        "line": {
+          "design": ".finfo p",
+          "live": ".finished-card p"
+        },
+        "picks": {
+          "design": ".ftags",
+          "live": ".finished-card-picks"
+        }
+      }
+    },
+    "new-game-talk-landscape": {
+      "source": "docs/design/ux-canvas/project/NewGameChatLandscape.dc.html",
+      "route": "/new?step=talk",
+      "fixture": "new-game-talk",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "own": [
+        "apps/web/src/routes/new/TalkStep.tsx",
+        "apps/web/src/features/scope-chat/",
+        "apps/web/src/routes/new/FinishedCard.tsx",
+        "apps/web/src/routes/new/finished-card.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/public/brand/gm.webp",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/features/commands-inbox/review-glass.css",
+        "apps/web/src/features/settings/text-scale.ts",
+        "apps/web/src/features/editor/hud/settings.ts",
+        "apps/web/src/routes/new/",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/scope-chat/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/NewGameChat.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".top .dots",
+          "live": ".new-game-head [aria-label^='Step']"
+        },
+        "answer": {
+          "design": ".thread > .me",
+          "live": ".talk-message.me"
+        },
+        "replies": {
+          "design": ".thread > .qrs",
+          "live": ".talk-replies"
+        },
+        "message-box": {
+          "design": ".cbox",
+          "live": "aiur-composer"
+        },
+        "make-the-plan": {
+          "design": ".btn.new",
+          "live": ".scope-controls .btn.new"
+        },
+        "question": {
+          "design": ".thread > .q",
+          "live": ".talk-message.a"
+        },
+        "card": {
+          "design": ".fin",
+          "live": ".finished-card"
+        },
+        "picture": {
+          "design": ".fart",
+          "live": ".finished-card-art"
+        },
+        "logo": {
+          "design": ".fart .lg",
+          "live": ".finished-card-logo"
+        },
+        "name": {
+          "design": ".finfo h2",
+          "live": ".finished-card h2"
+        },
+        "line": {
+          "design": ".finfo p",
+          "live": ".finished-card p"
+        },
+        "picks": {
+          "design": ".ftags",
+          "live": ".finished-card-picks"
+        }
+      }
+    },
+    "new-game-talk-desktop": {
+      "source": "docs/design/ux-canvas/project/NewGameChatDesktop.dc.html",
+      "route": "/new?step=talk",
+      "fixture": "new-game-talk-desktop",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["1440x900"],
+      "own": [
+        "apps/web/src/routes/new/TalkStep.tsx",
+        "apps/web/src/features/scope-chat/",
+        "apps/web/src/routes/new/FinishedCard.tsx",
+        "apps/web/src/routes/new/finished-card.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/public/brand/gm.webp",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/features/commands-inbox/review-glass.css",
+        "apps/web/src/features/settings/text-scale.ts",
+        "apps/web/src/features/editor/hud/settings.ts",
+        "apps/web/src/routes/new/",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css",
+        "apps/web/src/features/build-chat/",
+        "apps/web/src/features/scope-chat/"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "apps/web/design-parity/fonts/",
+        "docs/design/ux-canvas/project/ChatComposer.dc.html",
+        "docs/design/ux-canvas/project/NewGameChat.dc.html"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".new-game-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".new-game-head h1"
+        },
+        "progress": {
+          "design": ".top .dots",
+          "live": ".new-game-head [aria-label^='Step']"
+        },
+        "answer": {
+          "design": ".thread > .me",
+          "live": ".talk-message.me"
+        },
+        "replies": {
+          "design": ".thread > .qrs",
+          "live": ".talk-replies"
+        },
+        "message-box": {
+          "design": ".cbox",
+          "live": "aiur-composer"
+        },
+        "make-the-plan": {
+          "design": ".btn.new",
+          "live": ".scope-controls .btn.new"
+        },
+        "question": {
+          "design": ".thread > .q",
+          "live": ".talk-message.a:nth-child(3)"
+        },
+        "card": {
+          "design": ".fin",
+          "live": ".finished-card"
+        },
+        "picture": {
+          "design": ".fart",
+          "live": ".finished-card-art"
+        },
+        "logo": {
+          "design": ".fart .lg",
+          "live": ".finished-card-logo"
+        },
+        "name": {
+          "design": ".finfo h2",
+          "live": ".finished-card h2"
+        },
+        "line": {
+          "design": ".finfo p",
+          "live": ".finished-card p"
+        },
+        "picks": {
+          "design": ".ftags",
+          "live": ".finished-card-picks"
+        },
+        "opening": {
+          "design": ".thread > :nth-child(1)",
+          "live": ".talk-message:nth-child(1)"
         }
       }
     },

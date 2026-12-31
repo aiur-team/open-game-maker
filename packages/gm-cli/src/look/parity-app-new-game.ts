@@ -1,4 +1,4 @@
-import type { AppFixture } from './parity-app-logo.js';
+import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 import { newGameAssets } from './parity-app-new-assets.js';
 import { newGameFonts } from './parity-app-new-fonts.js';
 
@@ -35,12 +35,13 @@ const step = (
   choices: Record<string, { picks: string[] }>,
   ready: (page: Page) => Promise<void>,
   mocks: Partial<AppFixture> = {},
+  made: Record<string, unknown> = {},
 ): AppFixture => ({
   head,
   post: {},
   get: { '/api/catalog/style-families': LOOKS },
   ...mocks,
-  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', values: { choices } }) },
+  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', values: { choices, ...made } }) },
   async arrive(page) {
     await ready(page);
     await page.mouse.move(0, 0);
@@ -52,41 +53,76 @@ const picked =
     for (const name of names) await page.getByRole('button', { name, exact: true, pressed: true }).waitFor(timeout);
   };
 
-/** NewGameChat.dc.html: the builder has asked its question, and enough is known to make the plan. */
+/**
+ * NewGameChat.dc.html with its landscape and desktop boards: enough is known to make the plan, so the finished card shows
+ * what the steps before it made.
+ */
 const said = [
   { actor: 'agent', text: 'Tell me about the game in your own words.' },
   {
     actor: 'creator',
-    text: 'Two friends run a tiny bakery in a forest village and fight off goblins at night.',
+    text: 'A lone hero goes down into a dark cellar. The boss waits at the bottom.',
     spoken: true,
   },
   {
     actor: 'agent',
-    text: 'Is the fighting real-time or turn-based?',
+    text: 'How many goblins at once?',
     command: {
       decision_id: '',
-      options: ['Real-time', 'Turn-based', 'You pick'].map((label, index) => ({ id: `${index}`, label })),
+      options: ['A few', 'A horde', 'You pick'].map((label, index) => ({ id: `${index}`, label })),
     },
   },
 ];
-const talk: Partial<AppFixture> = {
+const image = (id: string, picture: string) => ({
+  id,
+  status: 'ready',
+  options: [{ index: 0, url: `/_blob/${picture}`, meta: { aiGenerated: true, source: 'parity fixture' } }],
+});
+const LILITA = '/api/catalog/media/LilitaOne';
+const talk = (messages: typeof said): Partial<AppFixture> => ({
   post: {
     '/api/v1/game-drafts': { draftId: 'd1', jobId: 'draft:d1' },
+    '/api/v1/new-game/logos': (body: unknown) =>
+      (body as { kind?: string } | null)?.kind === 'background'
+        ? image('background', '33655e496ef4fd332a1df4deee09c1b8')
+        : image('logo', '954b7a9a34c799cbc545d0485c349390'),
     // A probe only: the capture never starts a call.
     '/api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
   },
   get: {
-    // The board's chip for the look says 16-bit.
-    '/api/catalog/style-families': [look('pixel-art', '16-bit', '809544ab3918ea74706c715480763b72', 1)],
+    // The board's tag for the look names its pack.
+    '/api/catalog/style-families': [look('chunky-low-poly', 'KayKit', '7bf7f1b74ce8842e594ea7e98e34007a', 1)],
+    '/api/catalog/assets': {
+      assets: [
+        {
+          id: 'lilita',
+          title: 'Lilita One',
+          kind: 'font',
+          license: 'OFL-1.1',
+          aiGenerated: false,
+          pack: { id: 'google-fonts', title: 'Google Fonts' },
+          rights: { uses: ['in-game'], attribution: null },
+          font: { family: 'Lilita One', categories: ['display'], weight: 400, italic: false },
+          previews: { source: LILITA },
+        },
+      ],
+      nextCursor: null,
+    },
+    [LILITA]: new BoardPicture('/apps/web/design-parity/fonts/LilitaOne.ttf'),
     '/api/v1/game-drafts/d1': {
       sessionId: 'd1',
       status: 'agreed',
       chatJobId: 'draft:d1',
-      scope: { session_id: 'd1', revision: 1, title: 'Goblin bakery' },
+      scope: {
+        session_id: 'd1',
+        revision: 1,
+        title: 'Goblin Cellar',
+        tagline: 'Fight your way down a cellar full of goblins.',
+      },
     },
   },
   streams: {
-    '/api/v1/jobs/draft%3Ad1/chat': said.map((message, index) => ({
+    '/api/v1/jobs/draft%3Ad1/chat': messages.map((message, index) => ({
       id: `m${index}`,
       job_id: 'draft:d1',
       kind: 'text',
@@ -94,7 +130,39 @@ const talk: Partial<AppFixture> = {
       ...message,
     })),
   },
+});
+/** What the Fonts and Logo steps keep in the tab. A thread belongs to its title, look and vibe. */
+const thread = (name: string) => ({
+  key: JSON.stringify(['Spooky Action', 'chunky-low-poly', 'Spooky']),
+  requests: [{ id: 1, requestKey: name, text: name, messages: [name] }],
+});
+const made = {
+  fonts: { gameText: { assetId: 'lilita', family: 'Lilita One', bold: false, italic: false } },
+  logo: thread('logo'),
+  background: thread('background'),
+  chosenBackground: 'background',
 };
+
+const finished = (messages: typeof said): AppFixture =>
+  step(
+    '.new-game-head',
+    {
+      genre: { picks: ['Action', 'rpg'] },
+      vibe: { picks: ['Spooky'] },
+      family: { picks: ['chunky-low-poly'] },
+      players: { picks: ['multi'] },
+    },
+    async (page) => {
+      await page.getByRole('button', { name: 'Make the plan' }).waitFor(timeout);
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('.finished-card img').length === 2 &&
+          getComputedStyle(document.querySelector('.finished-card h2')!).fontFamily.includes('ogm-preview'),
+      );
+    },
+    talk(messages),
+    made,
+  );
 
 /** The steps of New Game that have a board, except Genre (compared with pictures) and Logo (its own file). */
 export const NEW_GAME_FIXTURES: Record<string, AppFixture> = {
@@ -104,16 +172,7 @@ export const NEW_GAME_FIXTURES: Record<string, AppFixture> = {
   'new-game-look': step('.new-game-head', { family: { picks: ['isometric-2d'] } }, picked('Isometric')),
   'new-game-world': step('.new-game-head', { world: { picks: ['dungeon', 'forest'] } }, picked('Dungeon', 'Forest')),
   'new-game-players': step('.new-game-head', { players: { picks: ['single'] } }, picked('Solo')),
-  'new-game-talk': step(
-    '.new-game-head',
-    {
-      genre: { picks: ['adventure', 'rpg'] },
-      vibe: { picks: ['cozy'] },
-      family: { picks: ['pixel-art'] },
-      world: { picks: ['forest'] },
-      players: { picks: ['multi'] },
-    },
-    (page) => page.getByRole('button', { name: 'Make the plan' }).waitFor(timeout),
-    talk,
-  ),
+  // The board's phone and landscape threads begin after the agent's first message.
+  'new-game-talk': finished(said.slice(1)),
+  'new-game-talk-desktop': finished(said),
 };

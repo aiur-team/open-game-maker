@@ -12,7 +12,8 @@ export const DraftScopeBody = AgreedScope.omit({ session_id: true, revision: tru
 export const DraftReply = z
   .object({
     reply: z.string().trim().min(1).max(8_000),
-    scope: DraftScopeBody.optional(),
+    // A line that is too long is left out: the plan is good without it.
+    scope: DraftScopeBody.extend({ tagline: AgreedScope.shape.tagline.catch(undefined) }).optional(),
     options: z.array(z.string().trim().min(1).max(40)).max(4).optional(),
   })
   .strict();
@@ -33,7 +34,7 @@ export interface DraftConversation {
 }
 
 const SCOPE_SHAPE =
-  '"scope": {"title": "<=120 chars", "summary": "...", "scope": {"included": ["..."], "excluded": ["..."]}, ' +
+  '"scope": {"title": "<=120 chars", "tagline": "<=60 chars", "summary": "...", "scope": {"included": ["..."], "excluded": ["..."]}, ' +
   '"tickets": [{"key": "short-id", "title": "...", "skills": [], "dependsOn": [], "acceptanceCriteria": ["..."]}], ' +
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
@@ -83,6 +84,7 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'tickets for the first playable build, each with acceptance criteria a builder can check, even if the player has not explicitly approved.',
     'A genre, mood and world alone usually need a gameplay goal or loop before they are enough to plan.',
     'The player approves by tapping Make the plan. Tell them it is ready when you supply a scope; never say building has started.',
+    'The tagline tells a player in one plain sentence of at most 60 characters what they do in the game, without its title or a font name.',
     'Reconsider readiness and update the scope each turn from everything the player has said, including corrections.',
     'If a consequential gameplay detail is still missing, ask one specific question and omit the scope until it is resolved.',
     'If that question has two to four natural short answers, include them as "options": ["Real-time", "Turn-based", "You pick"].',

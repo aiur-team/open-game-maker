@@ -332,7 +332,11 @@
    "board": "NewGameChat",
    "name": "New Game 11: interview",
    "group": "New Game",
-   "route": "/new (talk)"
+   "route": "/new (talk)",
+   "variants": {
+    "landscape": "NewGameChatLandscape",
+    "desktop": "NewGameChatDesktop"
+   }
   },
   {
    "board": "PlayView",
