@@ -111,7 +111,7 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
       head={
         <>
           <h1>Reviews</h1>
-          <CloseButton onClose={() => navigate(`/all?spotlight=${encodeURIComponent(gameId)}`)} />
+          <CloseButton onClose={() => navigate(`/all?spotlight=${encodeURIComponent(gameId)}`, { flushSync: true })} />
         </>
       }
     >
@@ -217,7 +217,11 @@ function ReviewScreen({
   // A review sent earlier (moved away from, then back to) stays sent: no second deck to answer it again.
   const sentBefore = useIsSent(command);
   // A short link closes to the game's rows; a legacy link, with no slug to build them from, closes to the game.
-  const back = () => navigate(slug === undefined ? `/all?spotlight=${encodeURIComponent(gameId)}` : reviewsPath(slug));
+  // The screen changes with the address, in the press itself: left on screen, this X would take the next press too.
+  const back = () =>
+    navigate(slug === undefined ? `/all?spotlight=${encodeURIComponent(gameId)}` : reviewsPath(slug), {
+      flushSync: true,
+    });
   const here = command?.review_number ?? number;
   const order = slug === undefined || here === undefined ? [] : numbered(commands);
   const before = order.filter((other) => other.review_number! < here!).at(-1);

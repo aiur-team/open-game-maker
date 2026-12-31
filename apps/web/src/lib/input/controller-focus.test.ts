@@ -30,6 +30,21 @@ describe('controller focus', () => {
     expect(next).toHaveFocus();
   });
 
+  it('steps onto a control that waits for its answer, but not onto one that is off', () => {
+    document.body.innerHTML =
+      '<button>First</button><button aria-disabled="true">Off</button><button aria-disabled="true" aria-busy="true">Waiting</button>';
+    const [first, off, waiting] = document.querySelectorAll('button');
+    place(first!, 0, 0);
+    place(off!, 0, 50);
+    place(waiting!, 0, 100);
+    dispose = installControllerFocus();
+    first!.focus();
+
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+
+    expect(waiting).toHaveFocus();
+  });
+
   it('keeps focus inside the active dialog', () => {
     document.body.innerHTML =
       '<button>Outside</button><section role="dialog" aria-modal="true"><button>First</button><button>Last</button></section>';
