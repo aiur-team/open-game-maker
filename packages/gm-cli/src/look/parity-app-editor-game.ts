@@ -203,6 +203,8 @@ export function gameEditor(game: BoardGame, arrive: AppFixture['arrive']): AppFi
     },
     streams: { [`${own}/branches/main/transactions`]: [] },
     async arrive(page) {
+      /* The editor starts again once the app knows that this build is the released one (issue 5067). */
+      await page.waitForLoadState('networkidle', timeout);
       await page.locator('.ogm-board.ev').getByRole('navigation', { name: 'Categories' }).waitFor(timeout);
       await arrive(page);
     },
