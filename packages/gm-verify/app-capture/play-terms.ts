@@ -92,11 +92,12 @@ export class PlayClock {
     this.#startedAt = Date.now();
   }
 
-  /** Out of play from then until now. */
-  away(from: number): void {
+  /** Out of play from then until now, which it gives back. */
+  away(from: number): number {
     const ms = Date.now() - from;
     this.awayMs += ms;
     this.tell(ms);
+    return from + ms;
   }
 
   get playedMs(): number {
