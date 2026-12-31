@@ -17,7 +17,7 @@ export function OfferClashes({ gameId, owner }: { gameId: string; owner: boolean
       ))}
       {kept?.length ? (
         <p className="mf-note" role="status">
-          Changed since the merge, so left as it is now: {kept.join(', ')}
+          Not as before the merge, because of other changes: {kept.join(', ')}
         </p>
       ) : null}
     </>

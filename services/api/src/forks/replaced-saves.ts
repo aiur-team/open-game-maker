@@ -1,7 +1,7 @@
 import type { ReplacedSave } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { restoredScene } from '@ogm/design-log';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { isAgent, restoredScene, sceneAt } from '@ogm/design-log';
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { WaitingSave } from '../editor-commits/waiting.js';
 import { creatorAuthor, readScene, writeScene, type SceneStore } from '../scenes/store.js';
@@ -69,7 +69,7 @@ export function heldSaves(db: Db, gameId: string): (save: Pick<WaitingSave, 'kin
 
 /**
  * Gives the editor back what it had before the merge, in the transaction that undoes it. What somebody changed since
- * stays as it is now: the names of those.
+ * stays as it is now. The names of those, and of the scenes that an agent had changed since their creator did.
  */
 export function restoreReplaced(
   db: Db,
@@ -79,12 +79,13 @@ export function restoreReplaced(
 ): string[] {
   const states = savedStates(db, gameId);
   const changed = (each: ReplacedSave) => states.get(itemOf(each)) !== each.after;
+  const named: ReplacedSave[] = [];
   for (const each of replaced) {
-    if (changed(each)) continue;
-    if (each.kind === 'scene') restoreScene(db, gameId, each, { by, now });
-    else restoreNamed(db, gameId, each as ReplacedSave & { kind: 'preset' | 'fight' });
+    if (changed(each)) named.push(each);
+    else if (each.kind !== 'scene') restoreNamed(db, gameId, each as ReplacedSave & { kind: 'preset' | 'fight' });
+    else if (!restoreScene(db, gameId, each, { by, now })) named.push(each);
   }
-  return replaced.filter(changed).map(({ name, id }) => name || id);
+  return named.map(({ name, id }) => name || id);
 }
 
 /** It is what git has again, because git never got the offer's. */
@@ -103,22 +104,36 @@ function restoreNamed(db: Db, gameId: string, each: ReplacedSave & { kind: 'pres
   asInGit(db, gameId, each);
 }
 
-function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: { by: Maker; now: Date }): void {
-  const { id: scene, rev } = each;
+/** False when an agent's draft on top of the creator's scene is only in the scene's history now. */
+function restoreScene(db: Db, gameId: string, each: ReplacedSave, { by, now }: { by: Maker; now: Date }): boolean {
+  const { id: scene, rev = 0 } = each;
   const settings = each.row as Settings | null;
-  if (rev === undefined) {
-    db.delete(sceneRevisions)
-      .where(and(eq(sceneRevisions.gameId, gameId), eq(sceneRevisions.scene, scene)))
-      .run();
-    db.delete(sceneHeads)
-      .where(and(eq(sceneHeads.gameId, gameId), eq(sceneHeads.scene, scene)))
-      .run();
-  }
   db.delete(sceneSettings).where(settingsKey(gameId, scene)).run();
   if (settings) db.insert(sceneSettings).values(settings).run();
   const store = readScene(db, gameId, scene);
-  if (rev !== undefined && store && store.head.rev !== rev) goBack(db, gameId, store, { rev, by, now, settings });
+  /* What a creator goes back to counts as the creator's, and an agent's draft comes to Main only with its pull request. */
+  const own = store?.log.filter((revision) => revision.rev <= rev && !isAgent(revision.author)).at(-1)?.rev;
+  if (store && store.head.rev !== rev) {
+    if (own) goBack(db, gameId, store, { rev: own, by, now, settings });
+    else cutAfter(db, gameId, store, rev);
+  }
   asInGit(db, gameId, each);
+  return !own || own === rev;
+}
+
+/** For a scene that no creator had saved: any later revision of a creator would go to Main. */
+function cutAfter(db: Db, gameId: string, { head, log }: SceneStore, rev: number): void {
+  const { scene } = head.doc;
+  const key = and(eq(sceneHeads.gameId, gameId), eq(sceneHeads.scene, scene));
+  db.delete(sceneRevisions)
+    .where(and(eq(sceneRevisions.gameId, gameId), eq(sceneRevisions.scene, scene), gt(sceneRevisions.rev, rev)))
+    .run();
+  if (rev === 0) db.delete(sceneHeads).where(key).run();
+  else
+    db.update(sceneHeads)
+      .set({ rev, doc: JSON.stringify(sceneAt(head, log, rev)) })
+      .where(key)
+      .run();
 }
 
 function goBack(

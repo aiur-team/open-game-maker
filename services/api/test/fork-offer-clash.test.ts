@@ -2,6 +2,7 @@ import type { CommitOp, CommitResult } from '@ogm/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { resolveBranch } from '../src/design/store.js';
+import { filesOf } from '../src/editor-commits/files.js';
 import { offerLander } from '../src/editor-commits/offers.js';
 import { editorCommitter } from '../src/editor-commits/worker.js';
 import { missingOffer } from '../src/releases/merged-offers.js';
@@ -124,6 +125,34 @@ it('gives a scene back with its settings and its check, and keeps what somebody 
   expect(savedSceneSettings(deps.db, ids.game, 'crypt')).toMatchObject({ name: 'My crypt', checkedRev: scene().rev });
   expect(named('preset', 'fast')!.label).toBe('Faster');
 });
+
+it.each([
+  ['whose creator has saved it', true, ['Old crypt'], 7],
+  ['that no creator has saved', false, [], undefined],
+])(
+  "undoes a merge without taking an agent's draft of a scene %s for the creator's",
+  async (_name, own, kept, order) => {
+    const { deps, ownCrypt, clash, undo } = await clashing();
+    if (own) ownCrypt();
+    const by = { author: 'agent:7' as const, source: 'cli' as const, label: '', now: new Date(now) };
+    const draft = extra(7);
+    const layers = { ...draft.layers, more: { kind: 'objects' as const, order: 9 } };
+    writeScene(deps.db, ids.game, { doc: { ...draft, layers }, baseRev: own ? 1 : 0, ...by });
+    const before = readScene(deps.db, ids.game, 'crypt');
+    const committed = () => {
+      const { files } = filesOf(deps.db, { gameId: ids.game, kind: 'scene', id: 'crypt' });
+      const head = files.find(({ path }) => path.endsWith('crypt.scene.json'));
+      return head && (JSON.parse(head.content) as { doc: ReturnType<typeof extra> }).doc.layers;
+    };
+    expect(committed()?.extra.order).toBe(order);
+    expect(await undo(await clash())).toMatchObject({ status: 200, body: kept.length ? { kept } : {} });
+    expect(committed()?.extra.order).toBe(order);
+    expect(committed() ?? {}).not.toHaveProperty('more');
+    const after = readScene(deps.db, ids.game, 'crypt')!;
+    if (own) expect(after.log[1]!.author).toBe('agent:7');
+    else expect(after).toEqual(before);
+  },
+);
 
 it('commits no part of an offer to Main before git has all of it', async () => {
   const { deps, commit, operations, clash, joins, tick, waiting } = await clashing();

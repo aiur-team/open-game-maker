@@ -104,7 +104,7 @@ export function retryMerge(gameId: string, targetBranchId: string, planId: strin
   return api(`${mergePath(gameId, targetBranchId, planId)}/retry`, { method: 'POST' });
 }
 
-/** `kept` names what stayed, because somebody changed it since the merge. */
+/** `kept` names what is not as before the merge, because of other changes. */
 export function undoMerge(
   gameId: string,
   targetBranchId: string,
