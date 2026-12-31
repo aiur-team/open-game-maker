@@ -30,8 +30,8 @@ docker build --quiet --tag "$name" . >/dev/null
 chromium=
 stop() {
   docker rm --force "$name" >/dev/null 2>&1 || true
-  # Its browsers are in groups of their own, and go when it does.
-  [[ -z $chromium ]] || kill "$chromium" 2>/dev/null || true
+  # On a plain TERM it closes its browser and serves the next one. A browser goes when its server is gone.
+  [[ -z $chromium ]] || kill -KILL "$chromium" 2>/dev/null || true
   chromium=
 }
 trap 'stop; kill $(jobs -p) 2>/dev/null || true' EXIT
