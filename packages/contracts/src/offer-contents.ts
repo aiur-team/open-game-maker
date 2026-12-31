@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const Digest = z.string().regex(/^[0-9a-f]{64}$/u);
+
 const named = z.strictObject({
   kind: z.enum(['scene', 'preset', 'fight']),
   name: z.string(),
@@ -19,6 +21,8 @@ export const OfferContents = z.strictObject({
     commits: z.array(z.strictObject({ subject: z.string(), at: z.string() })),
     count: z.number().int().nonnegative(),
   }),
+  /** All files of an offer that was sent, in one name. */
+  digest: Digest.optional(),
 });
 export type OfferContents = z.infer<typeof OfferContents>;
 

@@ -68,6 +68,9 @@ export async function gameFolderExists(options: {
   return entries.length > 0;
 }
 
+/** One file before and after a change; each side is missing where there is none. */
+export type FileChange = Record<'was' | 'is', { mode: string; sha: string } | undefined> & { path: string };
+
 /** The files that differ between two states of a game's folder. */
 export function changedPaths(before: FolderEntry[], after: FolderEntry[]): string[] {
   const facts = (entries: FolderEntry[]) => new Map(entries.map(({ path, mode, sha }) => [path, `${mode} ${sha}`]));

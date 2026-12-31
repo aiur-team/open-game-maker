@@ -10,13 +10,14 @@ import { awaitCommit } from '../src/editor-commits/waiting.js';
 import { offersAsCommits } from '../src/forks/offer-switch.js';
 import { forker, viewer } from './forks-offer-fixtures.js';
 import { asUser } from './helpers.js';
-import { OFFERED, ownRepositories } from './own-repositories.js';
+import { DIGEST, OFFERED, ownRepositories } from './own-repositories.js';
 import { ids, now } from './release-fixtures.js';
 
 const contents: OfferContents = {
   ...{ values: 1, assets: false, saved: [{ kind: 'scene', name: 'Well', change: 'new' }] },
   code: { files: ['src/main.js'], count: 1 },
   history: { commits: [{ subject: 'editor: save spooky', at: now }], count: 1 },
+  digest: DIGEST,
 };
 const refusal: CommitResult = { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail: 'no' }] } };
 
@@ -90,7 +91,7 @@ it('keeps one offer when the same is sent again', async () => {
   expect(brought()[1]).toMatchObject({ waiting: OFFERED });
   expect(rows()).toHaveLength(1);
 
-  answers.bring_offer = { ok: true, sha: 'f'.repeat(40) };
+  answers.bring_offer = { ...answers.bring_offer!, sha: 'f'.repeat(40) } as CommitResult;
   await offer();
   expect(rows()).toHaveLength(2);
 });
@@ -205,7 +206,7 @@ it('says which offers the original took, so that the next one goes on from there
   await offer();
   expect(brought()[0]).not.toHaveProperty('taken');
   deps.db.update(schema.forkOffers).set({ status: 'declined', decidedAt: now }).run();
-  answers.bring_offer = { ok: true, sha: 'f'.repeat(40) };
+  answers.bring_offer = { ...answers.bring_offer!, sha: 'f'.repeat(40) } as CommitResult;
   await offer();
   expect(brought()[1]).not.toHaveProperty('taken');
   const [, second] = rows();

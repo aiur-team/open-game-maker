@@ -30,6 +30,8 @@ export type Keep = (clash: SavedClash) => boolean;
 
 /** A workflow of somebody else would run with this repository's secrets as soon as its branch is pushed. */
 export const isAutomation = (path: string) => path.startsWith('.github/');
+/** What a copy and its original give each other. The rest stays as each has it. */
+export const travels = (path: string) => !excludedFromCopy(path) && !isAutomation(path);
 const isCredits = (path: string) => /^(?:ogm\/)?CREDITS\.md$/u.test(path);
 const isPlainFile = (entry: FolderEntry | undefined) => entry?.type === 'blob' && entry.mode !== '120000';
 
@@ -176,7 +178,7 @@ export async function mergeFiles(
   );
   const stays = new Set(design.flat().map(({ path }) => path));
   const changed = changedPaths(states.before.entries, states.offered.entries).filter(
-    (path) => !stays.has(path) && !excludedFromCopy(path) && !isAutomation(path),
+    (path) => !stays.has(path) && travels(path),
   );
   const { entries: saves, saved } = await mergeSaved(states, changed.filter(isEditorSave), keep);
   const entries: (TreeEntry | InlineEntry)[] = [...saves];

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   ASSET_CHOICE_FILES,
   isEditorSave,
@@ -8,7 +10,7 @@ import {
 
 import type { GameRepository, GitHubRequest } from '../types.js';
 import { canonical, designFiles } from './distribute-design.js';
-import { changedPaths, excludedFromCopy, readGameFolder, type FolderEntry } from './game-folder.js';
+import { readGameFolder, type FileChange, type FolderEntry } from './game-folder.js';
 import { gitBlobSha, readText, type TreeEntry } from './git-data.js';
 
 const FILES_SHOWN = 100;
@@ -20,17 +22,18 @@ export const isAssetFile = (path: string) =>
 const SAVED = /^(?:ogm\/)?(?:(scenes)\/([^/.]+)\.|editor\/(preset|fight)s\/([^/.]+)\.)/u;
 
 export type State = { entries: FolderEntry[]; text(entry: FolderEntry): Promise<string> };
+/** The files of one repository at one time. */
+export type Side = { request: GitHubRequest; repository: GameRepository; state: State };
 type Offered = {
-  request: GitHubRequest;
-  copy: GameRepository;
-  /** The last commit that the original has too. */
-  ancestor: string;
-  /** Where the commits start that are not in the original yet. */
+  /** The commit of the original that the offer goes on top of. */
+  before: Side;
+  /** What the copy offers. */
+  after: Side;
+  /** The files that differ. */
+  changed: string[];
+  /** Where the commits of the copy start that are not in the original yet, and where they end. */
   since: string;
   base: string;
-  /** What is offered beside what stands at `base`. */
-  files: { path: string; content: string }[];
-  saves: TreeEntry[];
 };
 
 export async function stateAt(request: GitHubRequest, repository: GameRepository, sha: string): Promise<State> {
@@ -39,7 +42,17 @@ export async function stateAt(request: GitHubRequest, repository: GameRepository
   return { entries, text: (entry) => readText(request, repository, entry.sha) };
 }
 
-function withChanges(state: State, { files, saves }: Offered): State {
+/** All files that an offer changes in one name: what is taken must be what its owner was shown. */
+export const digestOf = (changes: FileChange[]): string =>
+  createHash('sha256')
+    .update(JSON.stringify(changes.map(({ path, is }) => [path, is?.mode, is?.sha].join(' ')).sort()))
+    .digest('hex');
+
+/** A state with what is offered beside it. */
+export function withChanges(
+  state: State,
+  { files, saves }: { files: { path: string; content: string }[]; saves: TreeEntry[] },
+): State {
   const contents = new Map(files.map(({ content }) => [gitBlobSha(Buffer.from(content)), content]));
   const entries = new Map(state.entries.map((entry) => [entry.path, entry]));
   for (const { path, content } of files)
@@ -104,7 +117,11 @@ async function savedChanges(paths: string[], before: State, after: State): Promi
   );
 }
 
-async function historyOf({ request, copy, since, base }: Offered): Promise<OfferContents['history']> {
+async function historyOf({
+  after: { request, repository: copy },
+  since,
+  base,
+}: Offered): Promise<OfferContents['history']> {
   const at = { owner: copy.owner, repo: copy.name, basehead: `${since}...${base}`, per_page: 100 };
   const route = 'GET /repos/{owner}/{repo}/compare/{basehead}';
   type Page = { total_commits: number; commits: { commit: { message: string; author: { date: string } } }[] };
@@ -137,18 +154,18 @@ async function onlyBudgets(path: string, before: State, after: State): Promise<b
   }
 }
 
-/** Compares what is offered with the last commit that the original has too. */
+/** Says in the words of its makers what an offer changes. */
 export async function offerContents(offered: Offered): Promise<OfferContents> {
-  const { request, copy } = offered;
-  const before = await stateAt(request, copy, offered.ancestor);
-  const after = withChanges(await stateAt(request, copy, offered.base), offered);
-  /* A copy starts without what never travels, which is no change of its maker. */
-  const changed = changedPaths(before.entries, after.entries).filter((path) => !excludedFromCopy(path));
-  const [was, is] = [valuesOf(await designOf(request, copy, before)), valuesOf(await designOf(request, copy, after))];
+  const { before: from, after: to, changed } = offered;
+  const [before, after] = [from.state, to.state];
+  const [was, is] = [
+    valuesOf(await designOf(from.request, from.repository, before)),
+    valuesOf(await designOf(to.request, to.repository, after)),
+  ];
   const design = new Set(
     [
-      ...(await designFiles(request, copy, before.entries)).entries,
-      ...(await designFiles(request, copy, after.entries)).entries,
+      ...(await designFiles(from.request, from.repository, before.entries)).entries,
+      ...(await designFiles(to.request, to.repository, after.entries)).entries,
     ].map(({ path }) => path),
   );
   const scenery = 'scenery.json';

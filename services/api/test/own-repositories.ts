@@ -1,4 +1,4 @@
-import type { CommitOp, CommitResult } from '@ogm/contracts';
+import type { CommitOp, CommitResult, OfferContents } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
@@ -13,6 +13,11 @@ import { ids } from './release-fixtures.js';
 
 type BringOffer = Extract<CommitOp, { kind: 'bring_offer' }>;
 export const OFFERED = 'e'.repeat(40);
+export const DIGEST = 'd'.repeat(64);
+const contents: OfferContents = {
+  ...{ values: 1, saved: [], assets: false, code: { files: [], count: 0 }, history: { commits: [], count: 1 } },
+  digest: DIGEST,
+};
 /** Where the original's Main stands. */
 export const MAIN = 'a'.repeat(40);
 
@@ -33,7 +38,7 @@ export async function ownRepositories() {
   const { doc } = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, ids.main);
   vi.spyOn(forkSha, 'forkGitShaFor').mockResolvedValue(MAIN);
   const answers: Partial<Record<CommitOp['kind'], CommitResult>> = {
-    bring_offer: { ok: true, sha: OFFERED },
+    bring_offer: { ok: true, sha: OFFERED, contents },
     compare_offer: { ok: true, sha: OFFERED, comparison: { design: JSON.stringify(doc), saved: [] } },
   };
   commit.mockImplementation(async (op) => {
