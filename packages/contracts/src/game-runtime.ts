@@ -189,6 +189,11 @@ export type Viewport = {
   h: number;
   dpr: number;
   orientation: 'landscape' | 'portrait';
+  /**
+   * Keep everything a player reads or presses inside this, on every screen. A game that does says `safe-area` in the
+   * manifest's `capabilities`: the app may then lay a bar over its bottom edge, which counts here. Any other game's
+   * frame ends at that bar.
+   */
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;

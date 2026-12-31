@@ -4,8 +4,6 @@ import { blobUrl } from '../../lib/blob-url';
 
 import './command-card.css';
 
-export type CommandBudget = { used: number; max: 1 | 3 };
-
 type CommandMessage = {
   id: string;
   command?: BuildChatMessage['command'];
@@ -14,7 +12,6 @@ type CommandMessage = {
 export type CommandCardProps = {
   message: CommandMessage;
   mediaById?: (id: string) => Pick<BuildChatMessage, 'media'> | undefined;
-  budget?: CommandBudget;
   busy?: boolean;
   onAnswer: (optionId: string) => void;
 };
@@ -31,7 +28,7 @@ function optionMedia(option: Option, mediaById: CommandCardProps['mediaById']) {
   );
 }
 
-export function CommandCard({ message, mediaById, budget, busy = false, onAnswer }: CommandCardProps) {
+export function CommandCard({ message, mediaById, busy = false, onAnswer }: CommandCardProps) {
   const command = message.command;
   if (!command) return null;
   const options = [...command.options].sort(
@@ -42,7 +39,7 @@ export function CommandCard({ message, mediaById, budget, busy = false, onAnswer
 
   return (
     <article className={`build-chat-row command command-${command.status}`} aria-labelledby={`command-${message.id}`}>
-      <strong id={`command-${message.id}`}>{command.question}</strong>
+      <p id={`command-${message.id}`}>{command.question}</p>
       {command.blocking && command.status === 'open' && <p className="command-note">The builder is waiting on this</p>}
       {command.status === 'moot' && <p className="command-state">No longer needed</p>}
       {command.status === 'open' && !linked && <p className="command-state">Waiting for the builder to ask</p>}
@@ -51,9 +48,10 @@ export function CommandCard({ message, mediaById, budget, busy = false, onAnswer
       )}
       {showOptions && (
         <div className="build-chat-options">
-          {options.map((option) => (
+          {options.map((option, index) => (
             <GlassPictureChoice
               key={option.id}
+              letter={String.fromCharCode(65 + index)}
               label={option.label}
               media={optionMedia(option, mediaById)}
               detail={option.id === command.recommend ? <>Builder&apos;s pick</> : undefined}
@@ -65,11 +63,6 @@ export function CommandCard({ message, mediaById, budget, busy = false, onAnswer
             />
           ))}
         </div>
-      )}
-      {budget && (
-        <p className="command-budget">
-          Question {budget.used} of {budget.max}
-        </p>
       )}
     </article>
   );

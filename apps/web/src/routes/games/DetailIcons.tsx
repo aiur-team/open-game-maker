@@ -17,7 +17,7 @@ const BOARD_ICONS: Record<string, ReactNode> = {
 
 /** A detail tag's icon: the board's line icon where the board draws one, else the shared tag artwork. */
 export function DetailTagIcon({ tag }: { tag: string }) {
-  if (!Object.hasOwn(BOARD_ICONS, tag)) return <Icon name={tagArtwork(tag)} />;
+  if (!Object.hasOwn(BOARD_ICONS, tag)) return <Icon name={tagArtwork(tag)} uncentred />;
   return (
     <span className="icon">
       <svg

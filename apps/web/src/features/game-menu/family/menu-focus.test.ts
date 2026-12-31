@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { keepTabInside, moveMenuFocus } from './menu-focus';
 
@@ -114,6 +114,35 @@ it('lets Tab go on from a picker instead of jumping back to the first control', 
   picker.focus();
   // Inside the list Tab is left to the browser, so the handler must not take it.
   expect(fireEvent.keyDown(picker, { key: 'Tab' })).toBe(true);
+  expect(picker).toHaveFocus();
+  panel.remove();
+});
+
+it('stops a controller on a picker going up and down, and leaves its left and right to the picker', () => {
+  const panel = document.createElement('div');
+  panel.innerHTML = '<button>Back</button><select aria-label="Edit"><option>One</option><option>Two</option></select>';
+  document.body.append(panel);
+  panel.addEventListener('keydown', (event) => moveMenuFocus(event, true));
+  const back = panel.querySelector('button')!;
+  const picker = panel.querySelector('select')!;
+  back.focus();
+  fireEvent.keyDown(back, { key: 'ArrowDown' });
+  expect(picker).toHaveFocus();
+  const outside: string[] = [];
+  const hear = (event: KeyboardEvent) => outside.push(event.key);
+  document.addEventListener('keydown', hear);
+  fireEvent.keyDown(picker, { key: 'ArrowRight' });
+  document.removeEventListener('keydown', hear);
+  expect(picker).toHaveFocus();
+  expect(outside).toEqual(['ArrowRight']);
+  fireEvent.keyDown(picker, { key: 'ArrowDown' });
+  expect(back).toHaveFocus();
+  // A real keyboard's arrows choose in the picker.
+  picker.focus();
+  const preventDefault = vi.fn();
+  const real = { key: 'ArrowDown', isTrusted: true, currentTarget: panel, preventDefault, stopPropagation: vi.fn() };
+  moveMenuFocus(real as unknown as KeyboardEvent, true);
+  expect(preventDefault).not.toHaveBeenCalled();
   expect(picker).toHaveFocus();
   panel.remove();
 });

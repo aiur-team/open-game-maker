@@ -64,10 +64,14 @@ answer within 5 seconds, or that fails to list, is left out of that read rather 
 A product question is a creator Command in plain words with no media (rules, scope, audience). `gm ask` raises one with
 Game Maker's creator marker and its text-only marker (`CREATOR_TEXT_ONLY_MARKER`); a look, sound or feel question is a
 review-deck decision (`gm decide`) and carries the thing itself on every option. Product questions carry
-`text_only: true` and are never shown one by one: both inboxes leave them out of `commands`. When a game has at least
-`OGM_VOICE_QUESTIONS_AT` (default 5) queued, `GET /api/v1/me/commands` lists it once in `question_sessions`
-(`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a quick voice chat. It is never
-pushed or opened on its own.
+`text_only: true` and, while they wait for a voice talk, are not shown one by one: both inboxes leave them out of
+`commands`. When a game has at least `OGM_VOICE_QUESTIONS_AT` (default 1) waiting, `GET /api/v1/me/commands` lists it
+once in `question_sessions` (`game_id`, `game_title`, `count`), and the menu shows that game as one entry offering a
+quick voice chat, counted in Needs you. It is never pushed or opened on its own.
+
+A product question stops waiting and shows as a normal card (#4919) when voice is not set up, when a voice call failed
+in the last 6 hours for a reason other than the person's own microphone (reported to `POST /api/v1/voice/client-error`),
+or when it has waited 4 hours (30 minutes if it blocks).
 
 In a build job `gm ask` also writes the question to the job outbox. Where Aiur is off (or the job has no Aiur link)
 the app owns it (#4919): it gets the id `app_<command id>`, is answered once by the people who may answer Commands,
