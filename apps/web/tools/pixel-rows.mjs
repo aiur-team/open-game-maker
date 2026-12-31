@@ -1,4 +1,5 @@
-const SHADOW = /^inset (-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? ([\d.]+)px (-?[\d.]+)px rgba\((\d+, \d+, \d+), ([\d.]+)\)$/;
+const SHADOW =
+  /^inset (-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? ([\d.]+)(?:px)? (-?[\d.]+)px rgba\((\d+, \d+, \d+), ([\d.]+)\)$/;
 const split = (rim) => rim.split(/,\s*(?![^(]*\))/);
 const px = (value) => (Math.abs(value) < 0.001 ? '0' : `${Number(value.toFixed(3))}px`);
 
@@ -45,4 +46,35 @@ export function pixelRows(rim, density) {
       });
     })
     .join(', ');
+}
+
+/**
+ * The same edge in three parts, for a big card: the engine's work for a shadow grows with the whole surface it lies in,
+ * however thin the line. So the lines at the top and the bottom get a low strip each, and the sides between the strips
+ * are painted as the columns of pixels that their shadows give.
+ */
+export function edgeParts(rim, density) {
+  const shadows = split(pixelRows(rim, density)).map((shadow) => ({ shadow, parts: SHADOW.exec(shadow) }));
+  const [side, top, bottom] = [(x) => x !== 0, (x, y) => y > 0, (x, y) => y < 0].map((match) =>
+    shadows.filter(({ parts }) => match(Number(parts[1]), Number(parts[2]))),
+  );
+  const left = side.filter(({ parts }) => Number(parts[1]) > 0);
+  const [color] = left.map(({ parts }) => parts[5]);
+  const widths = left.map(({ parts }) => Math.round((Number(parts[1]) + Number(parts[4])) * density));
+  const count = Math.max(...widths);
+  const at = (column) => px(column / density);
+  const columns = Array.from({ length: count }, (_, column) => {
+    const clear = left.reduce(
+      (rest, { parts }, index) => (widths[index] > column ? rest * (1 - Number(parts[6])) : rest),
+      1,
+    );
+    return `rgba(${color}, ${Number((1 - clear).toFixed(3))}) ${at(column)} ${at(column + 1)}`;
+  }).join(', ');
+  const size = `${at(count)} 100% no-repeat`;
+  const list = (...groups) => groups.flatMap((group) => group.map(({ shadow }) => shadow)).join(', ');
+  return {
+    top: list(top, side),
+    bottom: list(bottom, side),
+    sides: `linear-gradient(to right, ${columns}) left / ${size}, linear-gradient(to left, ${columns}) right / ${size}`,
+  };
 }
