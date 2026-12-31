@@ -13,6 +13,7 @@ type Page = Parameters<typeof tapGameStep>[0];
 export type ScreenResult = { id: string; back: boolean | null; why?: string; unreached?: boolean };
 
 const BACK = '.studio-back-button';
+const NAME_CANCEL = 'dialog[data-gm-text-entry][open] button[aria-label="Cancel"]';
 const MENU = '.studio-menu-button:not(.studio-back-button)';
 const BACK_WAIT_MS = 10_000;
 
@@ -106,6 +107,12 @@ export async function walkBackScreens(
   return results;
 }
 
+/** A run that ended meanwhile may ask for the player's name, over the menu button and the controls (#4988). */
+export async function cancelName(page: Page, timeoutMs: number): Promise<void> {
+  const cancel = page.locator(NAME_CANCEL).first();
+  if (await cancel.isVisible()) await cancel.tap({ timeout: timeoutMs });
+}
+
 /**
  * Open the game menu the way a player does and look for Leave game; false also when there is no menu to open. Leave game
  * is found by its accessible name, a button or a link, so the menu's markup can change without breaking the check.
@@ -118,6 +125,7 @@ export async function menuHasLeaveGame(page: Page, timeoutMs: number): Promise<b
     .first();
   if (await leave.isVisible()) return true;
   if (!(await shown(page, MENU, timeoutMs))) return false;
+  await cancelName(page, timeoutMs);
   await page.locator(MENU).first().tap({ timeout: timeoutMs });
   return leave.waitFor({ state: 'visible', timeout: timeoutMs }).then(
     () => true,

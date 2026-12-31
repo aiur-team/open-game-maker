@@ -813,6 +813,27 @@
       "when": 1798648230537,
       "tag": "20261230163030_version_branches",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "6",
+      "when": 1798655135742,
+      "tag": "20261230182535_offer_commit",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "6",
+      "when": 1798656298861,
+      "tag": "20261230184458_offer_contents",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "6",
+      "when": 1798658338013,
+      "tag": "20261230191858_offer_without_design",
+      "breakpoints": true
     }
   ]
 }

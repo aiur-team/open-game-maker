@@ -10,6 +10,7 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { vec3Schema } from './input.js';
 import type { EditorLine } from './editor-line.js';
 import type { HeldThing } from './held.js';
+import type { EditorRing } from './rings.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
@@ -114,6 +115,12 @@ export interface GameInstance<D, S> {
    */
   drawHeld?(thing: HeldThing): boolean;
   /**
+   * Draw these rings on the floor under the selected things, and no others, and say whether they were drawn; where they
+   * were not, the editor lays its own over the picture. A picture only: not in the rules, the save or the design. Needs
+   * `worldToScreen`.
+   */
+  drawRings?(rings: readonly EditorRing[]): boolean;
+  /**
    * Every value of the manifest's `editor.test`, whole each time: before a fight in the arena, when one changes, and with
    * their defaults when the test is over. They are for this run only: keep them out of the save and the design. A value
    * with `applies: 'restart'` starts the game over.
@@ -189,6 +196,11 @@ export type Viewport = {
   h: number;
   dpr: number;
   orientation: 'landscape' | 'portrait';
+  /**
+   * Keep everything a player reads or presses inside this, on every screen. A game that does says `safe-area` in the
+   * manifest's `capabilities`: the app may then lay a bar over its bottom edge, which counts here. Any other game's
+   * frame ends at that bar.
+   */
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;

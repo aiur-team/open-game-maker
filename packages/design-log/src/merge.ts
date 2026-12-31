@@ -183,6 +183,28 @@ export function externalSideDelta(baseDoc: DesignDoc, targetDoc: DesignDoc, ours
   return result;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What differs between two designs, whoever changed it and however: one side of a merge by a common ancestor. */
+export function docDelta(before: DesignDoc, after: DesignDoc): SideDelta {
+  const result: SideDelta = {};
+  const compare = (path: string[], was: unknown, is: unknown): void => {
+    if (isDeepStrictEqual(was, is)) return;
+    const pointer = toPointer(path);
+    if (path.length === 2 && path[0] === 'entities' && is === undefined) {
+      result[pointer] = 'deleted';
+    } else if (isRecord(was) && isRecord(is) && path.at(-2) !== 'chunks') {
+      for (const key of new Set([...Object.keys(was), ...Object.keys(is)])) compare([...path, key], was[key], is[key]);
+    } else {
+      result[pointer] = { path: pointer, before: cloneValue(was), after: cloneValue(is), txId: OUTSIDE_TX_ID };
+    }
+  };
+  compare(['globals'], before.globals, after.globals);
+  compare(['entities'], before.entities, after.entities);
+  return result;
+}
+
 function controlForPath(manifest: GameManifest, pointer: string): ControlDecl | undefined {
   const controls = (manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? [];
   return controls.find((control) => pointer === control.path || pointer.endsWith(control.path));
@@ -372,6 +394,8 @@ export function applyResolutions(
   for (const conflict of plan.conflicts) {
     const resolution = conflict.resolution;
     if (resolution === undefined) throw new UnresolvedConflict(conflict.id);
+    /* A scene, preset or fight is not in the design. */
+    if (conflict.saved) continue;
     if (resolution === 'theirs') continue;
     if (resolution === 'ours') {
       const patch = sourceResolutionPatch(conflict);

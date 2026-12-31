@@ -10,6 +10,8 @@ export type ScreenRoute = {
   auth: 'none' | 'required';
   /** Shown while the app finds out who is signed in; on the title, also while an optional session is read. */
   loading?: React.ReactNode;
+  /** Fetches the screen's script while a visit that opens here still asks who is signed in. */
+  load?: () => Promise<void>;
   children?: ScreenChild[];
 };
 

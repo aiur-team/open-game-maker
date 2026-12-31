@@ -90,6 +90,7 @@ const sdkExports = {
     canSaveNow: 1,
     canRestoreNow: 1,
     drawHeld: 1,
+    drawRings: 1,
     setTest: 1,
     setTime: 1,
     rewinds: 1,

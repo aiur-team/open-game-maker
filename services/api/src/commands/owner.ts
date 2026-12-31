@@ -7,6 +7,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { authorizedCreatorReviewGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
 import { hasOwnerRights } from '../games/review-admin.js';
+import { isAppDecision } from '../job-commands/app-owned.js';
 
 // Command answers can steer an agent and are reserved for the configured instance owner.
 export function isCommandOwner(deps: AppDeps, user: Extract<Principal, { kind: 'user' }>): boolean {
@@ -36,4 +37,12 @@ export function requireReviewOwner(c: Context<ApiBindings>): GameRow {
   if (!hasOwnerRights(c.get('deps'), game, user)) throw new HttpError(403, 'forbidden');
   if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
   return game;
+}
+
+/** Who may answer a Command: a question the app keeps itself takes #4914's rule (`requireReviewOwner`); aiur's keep the
+ * instance owner until #4915 moves them too. */
+export function requireAnswerer(c: Context<ApiBindings>, decisionId: string): GameRow {
+  if (isAppDecision(decisionId)) return requireReviewOwner(c);
+  requireCommandOwner(c);
+  return authorizedCreatorReviewGame(c);
 }

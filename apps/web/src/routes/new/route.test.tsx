@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { cloneElement, useEffect, type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const access = vi.hoisted(() => ({ capability: 'player' as 'player' | 'creator', failed: false, attested: true }));
 const abandonDraft = vi.hoisted(() => vi.fn());
@@ -25,7 +25,9 @@ vi.mock('./NewGameScreen', () => ({
   },
 }));
 
-import { route } from './route';
+import { NewGameScreen, route } from './route';
+
+beforeAll(() => NewGameScreen.load());
 
 let client: QueryClient;
 let newGames: { limit: number | null; remaining: number | null };

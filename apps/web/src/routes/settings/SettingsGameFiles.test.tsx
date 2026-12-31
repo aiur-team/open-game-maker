@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
 import {
@@ -10,8 +10,11 @@ import {
   type OwnedDataStoreDependencies,
 } from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
+import { loadScreens } from '../../test/load-screens';
 import { route } from './route';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
+
+beforeAll(() => loadScreens(route));
 
 const local = vi.hoisted(() => ({
   account: { user: { id: 'player-one' }, session: { id: 'session-one' } },
