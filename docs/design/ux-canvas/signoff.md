@@ -287,3 +287,7 @@ ABCatalogueStates shows a game's assets with a rating being given and with sever
 ## A placed thing's values (#4438, 2026-12-31)
 
 V2PlaceEdit and the values on V2CellarArenaDesktop follow `prototypes/ui/editor-properties`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554) on 2026-12-31: the name with its pencil instead of the path, Position and Raise first, tags, Copy, Lock and Delete in one row, and the handles while Edit is in the hand.
+
+## The arena's settings (#4442, 2026-12-31)
+
+V2SettingsArena, its Landscape and V2SettingsMap follow `prototypes/ui/editor-presets`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4442#issuecomment-8258470774) on 2026-12-31: a changed value has its arrow beside it, Reset layout, Clear all, Load layout and Save layout stand in two rows, and Revert, Compare and Save as default in one. In the arena Snap and Grid are a scroll away under them.

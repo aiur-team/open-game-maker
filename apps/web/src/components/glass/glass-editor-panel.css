@@ -351,13 +351,12 @@
 .ev .tiles + .set {
   padding-top: 10px;
 }
-/* What no board draws ends a list. It is a scroll away, and the drawer is as high as its board without it. */
-.ev .drawer .set.beyond,
-.ev .rp .set.beyond[data-tucked] {
+/* What no drawing has ends a list. It is a scroll away, and the panel is as high as its drawing without it. */
+.ev .beyond {
+  display: flow-root;
   height: 0;
-  margin-top: 0;
 }
-.ev .drawer .set.beyond > :first-child {
+.ev .beyond > .set:not(:empty) {
   margin-top: 8px;
 }
 /* Then the list ends in the game's own buttons, whose glow reaches the panel's edge (V2LokiTuning). */
@@ -365,7 +364,7 @@
   margin-bottom: -12px;
   padding-bottom: 12px;
 }
-.ev .set.beyond[data-tucked] > :first-child {
+.ev .beyond[data-tucked] > .set:first-child {
   margin-top: 20px;
 }
 .ev .set .ogm-dev-control:not([data-changed='true']) {

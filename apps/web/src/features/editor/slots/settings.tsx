@@ -41,15 +41,20 @@ export default function Settings({ category, grid }: { category: EditorCategory;
         id={`${category.id}/settings`}
         {...(category.settings ?? { controls: [] })}
         grid={grid}
-        save={isArena ? <SaveLayout key={layouts.open} {...layoutButton('save')} /> : undefined}
-        more={isArena ? <ClearAll /> : undefined}
+        isGridBelow={isArena}
       >
         {/* Their key gives the button the focus back when what it opened is closed. */}
         {isArena ? (
-          <ButtonRow>
-            <ResetLayout />
-            <LoadLayout key={layouts.open} {...layoutButton('load')} />
-          </ButtonRow>
+          <>
+            <ButtonRow>
+              <ResetLayout />
+              <ClearAll />
+            </ButtonRow>
+            <ButtonRow>
+              <LoadLayout key={`load ${layouts.open}`} {...layoutButton('load')} />
+              <SaveLayout key={`save ${layouts.open}`} {...layoutButton('save')} />
+            </ButtonRow>
+          </>
         ) : null}
       </SettingsList>
     </>

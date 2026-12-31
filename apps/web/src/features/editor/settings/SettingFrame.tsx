@@ -14,8 +14,6 @@ export type SettingRowProps = {
   /** Goes back to the game's own value. */
   onReset?(): void;
   resetDisabled?: boolean;
-  /** Its way back is a button beside the value, as in prototypes/ui/editor-properties. */
-  hasButton?: boolean;
   /** While Compare is held: what players have, shown in its place. */
   compared?: { value: unknown };
 };
@@ -23,12 +21,6 @@ export type SettingRowProps = {
 type Reset = NonNullable<ComponentProps<typeof GlassDevControl>['reset']>;
 
 export type SliderState = Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
-/** As V2SettingsArena draws it: a changed value is yellow, with nothing beside it, so the value takes the change back. */
-export const sliderState = (changed?: boolean, reset?: Reset, hasButton?: boolean): SliderState => ({
-  changed,
-  reset: reset && { ...reset, by: hasButton ? undefined : 'value' },
-});
-
 /** The name of a setting, its input and, once it is changed, the way back. */
 export function SettingFrame({
   context: { control },
@@ -38,10 +30,10 @@ export function SettingFrame({
   compared,
   children,
   ...handlers
-}: Omit<SettingRowProps, 'disabled' | 'context' | 'hasButton'> &
+}: Omit<SettingRowProps, 'disabled' | 'context'> &
   Omit<HTMLAttributes<HTMLDivElement>, 'onReset' | 'children'> & {
     context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> };
-    /** A function draws the way back itself: a slider's changed value is its reset. */
+    /** A function draws the way back itself: a slider has it beside its value. */
     children: ReactNode | ((reset: Reset | undefined) => ReactNode);
   }) {
   const { manifest } = useEditorShell().editor;

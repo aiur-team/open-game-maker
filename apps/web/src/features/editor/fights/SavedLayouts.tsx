@@ -45,7 +45,7 @@ export function LoadLayout(props: LayoutButtonProps) {
 export function SaveLayout(props: LayoutButtonProps) {
   const { arena, entries, ready } = useFights();
   return (
-    <PanelButton tone="go" disabled={!ready || !entries || !arena?.layout.length} {...props}>
+    <PanelButton tone="ghost" disabled={!ready || !entries || !arena?.layout.length} {...props}>
       Save layout
     </PanelButton>
   );

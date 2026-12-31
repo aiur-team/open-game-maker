@@ -113,9 +113,9 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
+  margin-block-start: -2.5px;
   background: var(--ogm-role-create);
   content: '';
-  translate: 0 -50%;
 }
 .ogm-dev-control-label > small {
   display: block;

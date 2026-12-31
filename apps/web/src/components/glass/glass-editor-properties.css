@@ -166,7 +166,7 @@
   height: 44px;
 }
 /* A changed value has its way back beside it, with 44px to touch. */
-.ev .set .ogm-slider-field:has(> .ogm-glass-reset)::before {
+.ev .set .ogm-slider-field:has(> .ogm-glass-slider + output + .ogm-glass-reset)::before {
   inset-inline-end: 78px;
 }
 .ev .set .ogm-slider-field > .ogm-glass-orb.ogm-glass-reset {
