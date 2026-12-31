@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { noteServerTime } from '../../lib/api/server-clock';
+import { ACCESS, answer as ranked, OBSERVED } from './order-fixtures';
 import { TaskDetails } from './TaskDetails';
 import type { TicketDetailView } from './TicketDetail';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
@@ -85,6 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -97,9 +100,10 @@ function Details({ activity }: { activity?: boolean }) {
     </TaskDetails>
   );
 }
-function show(activity?: boolean) {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(activity?: boolean, client = newClient()) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <Details activity={activity} />
     </QueryClientProvider>,
   );
@@ -253,4 +257,34 @@ it('shows where a planned task stands, without its plan', async () => {
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Task timeline' })).toBeNull());
   for (const line of Object.values(plan).flat()) expect(screen.queryByText(line)).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+// The Build order says two reasons at a card (#4801); the task it opens says them all, from the plan it already has.
+it.each([
+  [
+    '1',
+    [
+      'Waits for Boss clip with the lanterns and the rising water',
+      'Waits for Compose the music (not in this list)',
+      'Waits for a task outside this plan',
+    ],
+  ],
+  ['', []],
+])('says everything the task waits for with the switch at "%s", and reads no plan for it', async (on, lines) => {
+  vi.stubEnv('VITE_RANKED_BUILD_ORDER', on);
+  noteServerTime(new Headers({ date: new Date(OBSERVED).toUTCString() }));
+  const client = newClient();
+  const order = ranked([
+    { ...planned(600, 'Boss clip with the lanterns and the rising water', 'queued'), needs: [] },
+    { ...planned(644, 'Trailer round 2', 'queued'), needs: ['t600'], unfiled: ['Compose the music'], outside: true },
+  ]);
+  const listed = { features: [], plan: 'plan', source: 'off', access_generation: ACCESS };
+  answers.features = () => Response.json(listed);
+  client.setQueryData(['build-order-features', 'owner', 'g 1'], listed);
+  client.setQueryData(['build-order', 'owner', 'g 1', 'plan'], order);
+  await show(false, client);
+  await screen.findByText(view.summary!);
+  if (on) await screen.findByRole('list', { name: 'Waits on' });
+  expect([...document.querySelectorAll('.task-waits li')].map((line) => line.textContent)).toEqual(lines);
+  expect(calls.filter((path) => path.includes('/build-order/'))).toEqual([]);
 });
