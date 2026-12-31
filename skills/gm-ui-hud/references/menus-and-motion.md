@@ -90,6 +90,16 @@ opaque underneath, fade only the top layer, match the framing exactly, and start
 Controller prompts are icons, never letters (gm-input). Button labels are one or two words; icon-only buttons keep
 their words in `aria-label`. No tagline under the title, no helper sentence under a button.
 
+## Under the editor's message bar
+
+In the editor's Play a message bar lies over the bottom of the screen. A game that keeps everything a player reads or
+presses inside `viewport.safe`, on every screen, menus too, puts `safe-area` in the manifest's `capabilities`: it then
+fills the screen, and `safe.bottom` includes the bar, in Edit as in Play. Without it the game's frame ends above the bar.
+
+Add it only when `OGM_TEST_GAME_BUILD=<dist> pnpm --filter @ogm/web e2e editor-message-bar.spec --project phone` passes on
+the build. The test opens the first screen only, and cannot see buttons drawn on a canvas: look at the other screens, and
+at its two pictures in `apps/web/test-results/`, for anything to press under the bar.
+
 ## Sources
 
 - Layout and languages: ideas from `game-ui-ux` in gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0,

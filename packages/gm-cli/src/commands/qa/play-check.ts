@@ -668,10 +668,10 @@ async function runViewport(
         if (firstStick) {
           const took = Date.now() - from;
           const seen = {
-            ...{ page, shot, progress, exclude: () => ownControls(page, frame), inPlay: () => moveStick.isVisible() },
+            ...{ page, shot, progress, exclude: () => ownControls(page, frame), moveStick },
             stills: ['ingame.png', 'input.png'].map((name) => join(out, name)),
             /* One more try, and what the check still does after it. */
-            hasTime: () => deadline - walkMs - Date.now() > 2 * took + 30_000,
+            hasTime: (spareMs = 0) => deadline - walkMs - Date.now() > 2 * took + 30_000 + spareMs,
           };
           const again = async () => {
             const stick = await visibleControlBox(moveStick);

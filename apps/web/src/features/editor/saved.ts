@@ -53,11 +53,18 @@ export function useSaved<Body>(kind: Kind, list?: string) {
       const now = every[here] ?? nothing;
       return { [here]: { ...now, ...next(now) } };
     });
-  const { data, isError } = useQuery({
+  const {
+    data,
+    isError: failed,
+    errorUpdateCount,
+  } = useQuery({
     ...all,
     /* It may only be out of reach for a moment, and saving waits for it. */
     refetchInterval: ({ state }) => (state.status === 'error' ? 5_000 : false),
   });
+  /* Trying again puts the query back to loading. Until something was read it still counts as failed, or a button that
+     depends on it goes off and on with every try, and the focus is lost. */
+  const isError = failed || (!data && errorUpdateCount > 0);
   const without = <Entry extends { id: string }>(entries: readonly Entry[] = [], { id }: { id: string }) =>
     entries.filter((entry) => entry.id !== id);
   const see = ({ id, updatedAt }: Saved<Body>) => keep((now) => ({ seen: { ...now.seen, [id]: updatedAt } }));
