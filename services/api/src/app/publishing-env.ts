@@ -10,7 +10,8 @@ export const publishingEnvSpec = {
   OGM_UPLOAD_MIN_FREE_GB: { kind: 'int', default: '50' },
 } as const;
 
-export function validatePublishingEnv(env: EnvValues<typeof publishingEnvSpec>): {
+/* The setting of the input check is the studio's alone, so an API in the prod role has none. */
+export function validatePublishingEnv(env: Omit<EnvValues<typeof publishingEnvSpec>, 'OGM_INPUT_CHECK_WEBKIT'>): {
   OGM_INSTANCE_AUDIENCE: 'public' | 'private';
 } {
   const audience = env.OGM_INSTANCE_AUDIENCE;
