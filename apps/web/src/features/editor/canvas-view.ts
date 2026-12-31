@@ -20,11 +20,8 @@ type CanvasView = {
   held?: { ids: readonly string[]; x: number; y: number };
   /** Each tap of Select adds a thing to what is selected, or takes it away. */
   adding?: boolean;
-  /** The next tap is where play starts, and the game was asked to start there. */
-  picking?: boolean;
-  starting?: boolean;
-  /** Hand's view as it was before a play from a spot, for when Edit is back. */
-  back?: { x: number; y: number; zoom: number };
+  /** The one thing that was picked in the list of what is placed: its values wait until it is pressed again. */
+  listed?: string;
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
   /** What is in hand cannot stand here. */
@@ -140,6 +137,15 @@ export function thingNear(stage: HTMLElement, { x, y }: PagePoint, size: EditorS
     if (far <= reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
   }
   return nearest?.id;
+}
+
+/** The middle of a thing in view, on the page. */
+export function middleOf(stage: HTMLElement | null | undefined, id: string): PagePoint | undefined {
+  const place = useCanvasView.getState().places.get(id);
+  const picture = pictureOf(stage);
+  return place && picture
+    ? { x: picture.left + place.x * picture.width, y: picture.top + place.y * picture.height }
+    : undefined;
 }
 
 /** Whether a point is in the rectangle between two others. */

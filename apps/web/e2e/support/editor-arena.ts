@@ -57,14 +57,10 @@ type Build = {
   drawsHeld?: boolean;
   drawsRings?: 'yes' | 'no' | 'fails';
   rewinds?: boolean;
-  startsAnywhere?: boolean;
   light?: unknown;
 };
 
-async function routes(
-  page: Page,
-  { drawsHeld = false, drawsRings, rewinds = false, startsAnywhere = false, light }: Build,
-) {
+async function routes(page: Page, { drawsHeld = false, drawsRings, rewinds = false, light }: Build) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -73,7 +69,7 @@ async function routes(
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__drawsRings=${JSON.stringify(drawsRings)};window.__rewinds=${rewinds};window.__startsAnywhere=${startsAnywhere};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__drawsRings=${JSON.stringify(drawsRings)};window.__rewinds=${rewinds};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
@@ -162,6 +158,8 @@ export const tool = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
 /** Presses a tool, unless it is chosen already: a second press on Select selects several. */
 export async function choose(page: Page, name: string): Promise<void> {
+  const folded = page.getByRole('button', { name: /tool, show the tools$/ });
+  if (await folded.isVisible()) await folded.click();
   if ((await tool(page, name).getAttribute('aria-pressed')) !== 'true') await tool(page, name).click();
 }
 

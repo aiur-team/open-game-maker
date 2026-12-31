@@ -41,6 +41,11 @@ const between = (first: PagePoint, second: PagePoint) => ({
 });
 
 const see = (view: View) => useCanvasView.setState(view);
+/** Moves the picture by this many page pixels. */
+export const panBy = ({ x, y }: PagePoint, stage: Size) => {
+  const view = useCanvasView.getState();
+  see(bounded({ zoom: view.zoom, x: view.x + x, y: view.y + y }, stage));
+};
 /** All the way out, the picture is back where it was. */
 const seeZoomed = (view: View) => see(view.zoom === 1 ? HOME : view);
 
@@ -61,10 +66,6 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
     picture.style.transformOrigin = away ? '0 0' : '';
     picture.style.transform = away ? `translate(${x}px, ${y}px) scale(${zoom})` : '';
   }, [stage, x, y, zoom]);
-  useLayoutEffect(() => {
-    const { back } = useCanvasView.getState();
-    if (back) useCanvasView.setState({ ...back, back: undefined });
-  }, []);
   useLayoutEffect(
     () => () => {
       const picture = stage?.querySelector<HTMLElement>('.game-frame');

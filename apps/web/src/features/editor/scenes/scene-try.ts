@@ -11,8 +11,8 @@ import { holdReopening, reopenScene, sceneWork, useSceneWork } from './scene-wor
 export type SceneTry = {
   /** The scene as it is drawn now, once it is read and while no save of it is out. */
   doc?: SceneDoc;
-  /** Starts a run that is sure to hold the scene, with the player at a cell if one is given. Answers why it does not. */
-  start(from?: { x: number; y: number }): Promise<string | undefined>;
+  /** Starts a run that is sure to hold the scene. Answers why it does not. */
+  start(): Promise<string | undefined>;
 };
 
 /** For a build that can do it (`tryScene`). */
@@ -24,7 +24,7 @@ export function useSceneTry({ gameId, editor }: Pick<EditorShell, 'gameId' | 'ed
   const { loadScene } = frame;
   const sceneTry: SceneTry = {
     doc: saving ? undefined : drawing?.history.present,
-    async start(from) {
+    async start() {
       holdReopening(gameId, scene);
       const work = sceneWork(gameId, scene);
       const listed = client.getQueryData(sceneList(gameId).queryKey)?.find(({ id }) => id === scene);
@@ -32,7 +32,6 @@ export function useSceneTry({ gameId, editor }: Pick<EditorShell, 'gameId' | 'ed
       const refused = await loadScene({
         ...sceneOpening(head, scenesChip(manifest.editorCategories), listed, work),
         try: true,
-        ...(from ? { from } : {}),
       }).catch((error: unknown) =>
         error instanceof SceneRefusedError ? refusalText(error) : 'the game did not answer',
       );
