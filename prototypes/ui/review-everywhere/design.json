@@ -5,7 +5,7 @@
     "url": "https://github.com/its-everdred/open-game-maker/issues/2956"
   },
   "date": "2026-12-20",
-  "version": "808985b52c18",
+  "version": "095a84e56137",
   "approval": {
     "version": "808985b52c18",
     "date": "2026-12-23",
@@ -48,6 +48,10 @@
     {
       "words": "Approved all 8 pictures of the task window, December 23",
       "url": "https://github.com/its-everdred/open-game-maker/pull/3247#issuecomment-7998409566"
+    },
+    {
+      "words": "close up of the glass circle boarder we want to target for our glass buttons and cards; set it everywhere that has glass",
+      "url": "https://github.com/aiur-team/open-game-maker/issues/5022"
     }
   ],
   "code": [

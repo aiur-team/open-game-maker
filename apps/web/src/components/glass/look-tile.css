@@ -9,8 +9,6 @@
   --display: var(--ogm-font-display);
   --body: var(--ogm-font-body);
   --acc: var(--ogm-role-working);
-  --lt: color-mix(in srgb, white 30%, transparent);
-  --dk: color-mix(in srgb, black 42%, transparent);
 }
 .cat .ngames {
   position: absolute;
@@ -23,8 +21,7 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  border: 1px solid;
-  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  border: 1px solid transparent;
   background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
   color: var(--acc);
   font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
@@ -38,17 +35,9 @@
   content: '';
   position: absolute;
   inset: -1px;
-  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--board-rim-pill);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: var(--ogm-component-rim);
 }
 .cat .look {
   display: flex;

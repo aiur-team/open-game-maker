@@ -64,7 +64,7 @@
   min-height: 62px;
   padding: 11px 11px 11px 15px;
   border-radius: var(--ogm-radius-lg);
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
   color: var(--ogm-ink-ink);
 }
 
@@ -92,7 +92,7 @@
   margin: 0;
   padding: 0;
   border-radius: 18px;
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
   list-style: none;
 }
 
@@ -144,7 +144,7 @@
   width: 24px;
   height: 24px;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+  background: var(--ogm-ink-ink);
   color: var(--ogm-ink-dark);
   font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
 }

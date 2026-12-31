@@ -28,6 +28,10 @@
   .activity-header.ogm-pinned-nav {
     --ogm-pinned-nav-fade: var(--ogm-component-two-row-nav-fade);
   }
+  /* The dark tint ends where the board's does (`.top`, 76px); under the scope row only the blur goes on. */
+  .activity-header.ogm-pinned-nav::before {
+    background: var(--ogm-component-one-row-nav-tint) top / 100% calc(var(--safe-t, 0px) + 76px) no-repeat;
+  }
 }
 /* Activity.dc.html `.top` (glass.css line 132) over `.ac-scope` (line 28): the bar spans the screen's full width. */
 .activity-header {
@@ -122,15 +126,6 @@
 .activity-work-item + .activity-work-item > .ogm-work-card {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-}
-.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  clip-path: inset(0 0 1px);
-}
-.activity-work-item + .activity-work-item > .ogm-work-card::after {
-  clip-path: inset(1px 0 0);
-}
-.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  clip-path: inset(1px 0);
 }
 .activity-work-item > .ogm-glass-menu-item {
   flex: 1;

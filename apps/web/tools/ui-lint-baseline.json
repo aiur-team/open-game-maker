@@ -89,8 +89,8 @@
     "own-button": 1
   },
   "apps/web/src/features/game-menu/family/menu-family.css": {
-    "backdrop-filter": 4,
-    "box-shadow": 3
+    "backdrop-filter": 2,
+    "box-shadow": 2
   },
   "apps/web/src/features/game-menu/game-menu.css": {
     "box-shadow": 1

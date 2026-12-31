@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { settle } from './parity-app-play.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -110,6 +111,7 @@ export const ADMIN_FIXTURES: Record<string, AppFixture> = {
     async arrive(page) {
       await page.getByRole('button', { name: 'Kim Maker' }).click(timeout);
       await page.getByRole('dialog', { name: 'Kim' }).waitFor(timeout);
+      await settle(page);
       await rest(page);
     },
   },

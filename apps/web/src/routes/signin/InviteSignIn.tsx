@@ -41,7 +41,7 @@ export function InviteSignIn({
   onPasskey?: () => void;
 }) {
   return (
-    <main className="g plain-edge ji">
+    <main className="g ji">
       <picture className="ji-town" aria-hidden="true">
         <source media="(orientation: portrait)" srcSet={`${TOWN_POSTER}-portrait.webp`} />
         <img src={`${TOWN_POSTER}-landscape.webp`} alt="" />

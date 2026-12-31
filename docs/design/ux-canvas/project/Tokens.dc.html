@@ -34,7 +34,7 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 <img src="/_blob/954b7a9a34c799cbc545d0485c349390" alt="Open Game Maker" style="height:120px;width:auto">
 <div style="display:flex;flex-direction:column;gap:8px">
 <h1 class="h1" style="font-size:56px">OGM Glass</h1>
-<p class="spec" style="margin:0;max-width:760px;font-size:16px">Night ground with slow living glows, glossy glass orbs and pills, translucent panes with an edge that brightens toward the bottom. Colour is subtle in panes and full only on actions and status. Separate from Dusk Helm's pixel UI.</p>
+<p class="spec" style="margin:0;max-width:760px;font-size:16px">Night ground with slow living glows, glass orbs and pills and translucent panes with one edge, light at the top and bottom and dark at the sides. Colour is subtle in panes and full only on actions and status. Separate from Dusk Helm's pixel UI.</p>
 </div>
 </header>
 
@@ -53,13 +53,13 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 <section style="position:relative;display:flex;flex-direction:column;gap:20px">
 <div class="cap">Action and status colour: one meaning each</div>
 <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:20px">
-<div class="sw"><div class="c" style="background:var(--gloss),#94d742"></div><b>go</b><span class="spec"><code>#94d742</code> Start, Play, Send, done</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#ffbf32"></div><b>create</b><span class="spec"><code>#ffbf32</code> New game, Edit</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#ff9133"></div><b>needs you</b><span class="spec"><code>#ff9133</code> reviews, questions</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#74c8ed"></div><b>working</b><span class="spec"><code>#74c8ed</code> progress, links</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#d795e4"></div><b>agents</b><span class="spec"><code>#d795e4</code> activity, live voice</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#f76d67"></div><b>danger</b><span class="spec"><code>#f76d67</code> stop, bugs, delete</span></div>
-<div class="sw"><div class="c" style="background:var(--gloss),#6fd6b4"></div><b>focus</b><span class="spec"><code>#6fd6b4</code> focus ring 3px</span></div>
+<div class="sw"><div class="c" style="background:#94d742"></div><b>go</b><span class="spec"><code>#94d742</code> Start, Play, Send, done</span></div>
+<div class="sw"><div class="c" style="background:#ffbf32"></div><b>create</b><span class="spec"><code>#ffbf32</code> New game, Edit</span></div>
+<div class="sw"><div class="c" style="background:#ff9133"></div><b>needs you</b><span class="spec"><code>#ff9133</code> reviews, questions</span></div>
+<div class="sw"><div class="c" style="background:#74c8ed"></div><b>working</b><span class="spec"><code>#74c8ed</code> progress, links</span></div>
+<div class="sw"><div class="c" style="background:#d795e4"></div><b>agents</b><span class="spec"><code>#d795e4</code> activity, live voice</span></div>
+<div class="sw"><div class="c" style="background:#f76d67"></div><b>danger</b><span class="spec"><code>#f76d67</code> stop, bugs, delete</span></div>
+<div class="sw"><div class="c" style="background:#6fd6b4"></div><b>focus</b><span class="spec"><code>#6fd6b4</code> focus ring 3px</span></div>
 </div>
 </section>
 
@@ -85,7 +85,7 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 <div style="display:flex;flex-direction:column;gap:20px">
 <div class="cap">Glass recipes</div>
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
-<div class="pane" style="height:120px;padding:16px"><div class="h3">pane</div><div class="spec">fill .55, edge .05 → .42</div></div>
+<div class="pane" style="height:120px;padding:16px"><div class="h3">pane</div><div class="spec">fill .55, edge light, dark, light</div></div>
 <div class="pane strong" style="height:120px;padding:16px"><div class="h3">strong</div><div class="spec">fill .88, menus over play</div></div>
 <div class="pane tint" style="height:120px;padding:16px;--k:#d795e4"><div class="h3">tint</div><div class="spec">14% colour in fill, edge to colour</div></div>
 </div>

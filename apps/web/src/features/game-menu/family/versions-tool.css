@@ -67,7 +67,7 @@
 :is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .mf-versions
   .mf-versions-list.ogm-user-list-canvas {
-  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  background: var(--ogm-glass-card-fill);
 }
 .mf-versions .mf-versions-other {
   margin-top: 14px;

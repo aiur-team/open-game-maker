@@ -170,10 +170,8 @@
   min-height: 60px;
   border: 1px solid color-mix(in srgb, white 30%, transparent);
   border-radius: 999px;
-  background: var(--button-sheen), color-mix(in srgb, var(--surface-raised) 60%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 40%, transparent),
-    var(--pop-sm);
+  background: color-mix(in srgb, var(--surface-raised) 60%, transparent);
+  box-shadow: var(--pop-sm);
   color: var(--ink);
   font: 600 calc(20px * var(--ogm-text-scale, 1)) var(--display) !important;
 }
@@ -181,7 +179,7 @@
 .game-menu-big.is-go {
   min-height: 68px;
   border-color: color-mix(in srgb, white 55%, transparent);
-  background: var(--button-sheen), var(--action-primary);
+  background: var(--action-primary);
   color: var(--action-primary-text) !important;
   font-size: calc(22px * var(--ogm-text-scale, 1)) !important;
 }
