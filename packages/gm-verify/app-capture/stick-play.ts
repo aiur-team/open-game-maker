@@ -11,6 +11,8 @@ const DEAD_PUSHES = 16;
 const DEAD_LIVES = 4;
 /** So many fresh rounds in a row in which he stays on one spot whichever way he is pushed say so too: no wall or talk does. */
 const STILL_ROUNDS = 3;
+/** In all of them he may jump this often: one who is knocked out as he stands there comes back somewhere else. */
+const JUMPS = 1;
 /** Lives, and pushes in one, after which the stick is left to the other proofs. */
 const MOST_LIVES = 12;
 const PUSHES = 17;
@@ -74,6 +76,7 @@ export async function stickMovesHero(play: StickPlay): Promise<string | undefine
   if (!reportsHero((await play.state.ask())?.state)) return undefined;
   let lives = 0;
   let still = 0;
+  let jumps = 0;
   while (lives < MOST_LIVES && !play.over()) {
     let state = await now();
     if (state === undefined && !(await play.nextLife(async () => (state = await now()) !== undefined)))
@@ -90,8 +93,9 @@ export async function stickMovesHero(play: StickPlay): Promise<string | undefine
       if (follow.followed) return pair.map(({ name }) => name).join(' and ');
     }
     if (state !== undefined && !play.brief()) {
-      /* A hero who lives on and moved has shown all there is to see. One who did not may stand at a wall, or in a talk. */
-      if (play.over() || follow.moved || (await movesOtherwise(play, pair, follow, state))) return undefined;
+      /* A hero who lives on and moves has shown all there is to see. One who did not may stand at a wall, or in a talk. */
+      jumps += follow.moves;
+      if (play.over() || jumps > JUMPS || (await movesOtherwise(play, pair, follow, state))) return undefined;
       still += 1;
       if (still >= STILL_ROUNDS)
         throw new NothingMoved(
@@ -100,7 +104,7 @@ export async function stickMovesHero(play: StickPlay): Promise<string | undefine
       await play.fresh();
       continue;
     }
-    still = 0;
+    still = jumps = 0;
     if (play.brief() && lives >= DEAD_LIVES && follow.pushes >= DEAD_PUSHES && follow.share <= 0.5)
       throw new NothingMoved(
         `the hero did not follow "${pair[0].name}" and "${pair[1].name}" in ${follow.pushes} pushes over ${lives} lives`,

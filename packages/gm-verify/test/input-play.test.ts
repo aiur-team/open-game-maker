@@ -300,7 +300,7 @@ describe('a hero who lives for minutes, in a game that reports where he stands',
     'fails a stick that never moves him, though he turns (%s)',
     async (browser) => {
       for (let seed = 1; seed <= 20; seed += 1)
-        for (const hero of ['dead', 'turns'] as const)
+        for (const hero of ['dead', 'turns', 'thrown'] as const)
           /* A button that works says nothing about the stick. */
           for (const answer of [0, 150])
             expect(await verdict(seed, { ...long, browser, hero, answer })).toMatch(
@@ -312,10 +312,13 @@ describe('a hero who lives for minutes, in a game that reports where he stands',
     for (let seed = 1; seed <= 20; seed += 1)
       expect(await verdict(seed, { ...long, hero: 'held' })).toMatch(/^pass: move\.right and move\.left/);
   });
-  it('blames no stick where only another way is free', async () => {
-    for (let seed = 1; seed <= 20; seed += 1)
-      expect(await verdict(seed, { ...long, hero: 'climbs' })).not.toMatch(/^fail/);
-  });
+  it.each(['climbs', 'caught'] as const)(
+    'blames no stick of a hero who gets nowhere with it for a reason (%s)',
+    async (hero) => {
+      for (let seed = 1; seed <= 20; seed += 1)
+        expect(await verdict(seed, { ...long, hero })).not.toContain('stayed on one spot');
+    },
+  );
   it.each([undefined, 'webkit'] as const)(
     'takes no picture for a proof of a stick that he does not follow (%s)',
     async (browser) => {

@@ -21,8 +21,8 @@ export const reportsHero = (state: unknown): boolean =>
  */
 export class StickFollow {
   pushes = 0;
-  /** Whether any number that counts changed in a push since `from`. */
-  moved = false;
+  /** In how many pushes since `from` any number that counts changed. */
+  moves = 0;
   /**
    * The way of the next push: always the other one, also in the next life. Were each life's first push to the right, a
    * hero who is carried right as a life begins, and dies before the second push, would seem to follow.
@@ -48,7 +48,7 @@ export class StickFollow {
 
   /** The state before the first push, or before the first one of the next life. False when no number in it counts. */
   from(state: unknown): boolean {
-    this.moved = false;
+    this.moves = 0;
     this.#last = this.placesIn(state);
     for (const [path, value] of this.#last) this.#place(path, value);
     return this.#last.size > 0;
@@ -63,9 +63,9 @@ export class StickFollow {
     }
     this.pushes += 1;
     this.next = way > 0 ? -1 : 1;
+    if ([...now].some(([path, value]) => value !== this.#last.get(path))) this.moves += 1;
     for (const path of new Set([...now.keys(), ...this.#row.keys()])) {
       const step = way * (now.get(path)! - this.#last.get(path)!);
-      if (step !== 0) this.moved = true;
       this.#row.set(path, step > 0 ? (this.#row.get(path) ?? 0) + 1 : 0);
       const steps = this.#steps.get(path) ?? { right: [], left: [] };
       steps[way > 0 ? 'right' : 'left'].push(Math.sign(step) || 0);

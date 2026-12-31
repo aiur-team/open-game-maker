@@ -44,9 +44,10 @@ export type Game = {
   /**
    * The game reports its hero's place too: the stick moves him, does nothing, or he drifts right by himself. A hero who
    * stands still dies. `turns`: he turns to where he is pushed, and never leaves his spot. `held`: so in the first round,
-   * as in a talk, and he follows after it. `climbs`: he stands where only the way up is free.
+   * as in a talk, and he follows after it.
+   * `thrown`: nothing moves him but a blow in the second round. `caught`: his first step of each round ends in a talk. `climbs`: he stands where only the way up is free.
    */
-  hero?: 'follows' | 'dead' | 'drifts' | 'turns' | 'held' | 'climbs';
+  hero?: 'follows' | 'dead' | 'drifts' | 'turns' | 'held' | 'climbs' | 'thrown' | 'caught';
   browser?: 'webkit';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
@@ -66,7 +67,14 @@ function fakeWorld(seed: number, game: Game) {
   const rand = random(seed);
   const grid = Array.from({ length: CELLS }, () => Math.floor(rand() * 256));
   let nextBurst = 0;
-  const w = { roundEnd: clock + game.roundMs, cards: game.cards ?? 0, faded: false, lands: 8_000, rounds: 0 };
+  const w = {
+    roundEnd: clock + game.roundMs,
+    cards: game.cards ?? 0,
+    faded: false,
+    lands: 8_000,
+    rounds: 0,
+    pushes: 0,
+  };
   const hero = { x: 0, y: 0, facing: 1 };
   const state = { x: 0, hp: 100, ...(game.hero ? { hero } : {}) };
   const piece = { id: 0, column: 2, turn: 0, row: 0 };
@@ -110,6 +118,9 @@ function heroMoves(
   const walk = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
     await hold(atLeast, before);
     if (clock >= w.roundEnd) return true;
+    w.pushes += 1;
+    if (game.hero === 'caught' ? w.pushes === 1 : game.hero === 'thrown' && w.rounds === 1 && w.pushes === 5)
+      hero.x += 900;
     if (game.hero === 'follows' || (game.hero === 'held' && w.rounds)) hero.x += by * (20 + Math.floor(rand() * 10));
     else if (game.hero === 'turns' || game.hero === 'held') {
       hero.facing = by;
@@ -213,7 +224,7 @@ export function fakePlayer(seed: number, game: Game) {
     async again() {
       await wait(game.restartMs);
       box = false;
-      w.rounds += 1;
+      [w.rounds, w.pushes] = [w.rounds + 1, 0];
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
