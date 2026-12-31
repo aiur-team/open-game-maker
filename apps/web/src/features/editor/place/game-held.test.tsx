@@ -112,6 +112,15 @@ describe('a thing held over a game that draws it', () => {
     expect(editor.arena().layout).toEqual([]);
   });
 
+  it('is never handed to an older game, which keeps the editor’s picture', async () => {
+    openEditor();
+    await carry();
+    expect(held()).not.toBeNull();
+    expect(document.querySelector('.surface')).toBeNull();
+  });
+});
+
+describe('a picked card aimed without a drag', () => {
   it('hangs there too when its card was picked and only the mouse points, until the press sets it down', async () => {
     const holds = drawingGame();
     const editor = openEditor({ holds });
@@ -147,12 +156,5 @@ describe('a thing held over a game that draws it', () => {
     await wait(50);
     expect(holds.releaseThing).toHaveBeenCalledExactlyOnceWith(next.hold, 'cancelled');
     expect(editor.arena().layout).toEqual([]);
-  });
-
-  it('is never handed to an older game, which keeps the editor’s picture', async () => {
-    openEditor();
-    await carry();
-    expect(held()).not.toBeNull();
-    expect(document.querySelector('.surface')).toBeNull();
   });
 });
