@@ -40,8 +40,15 @@ function compared(git: (args: string[]) => string, basehead: string) {
   try {
     const [from, to] = [base, head].map((ref) => git(['rev-parse', '--verify', `${ref}^{commit}`]));
     const shared = git(['merge-base', from!, to!]);
-    if (from === to) return { status: 'identical' };
-    return { status: shared === from ? 'ahead' : shared === to ? 'behind' : 'diverged' };
+    const log = git(['log', '--reverse', '--format=%aI%x09%s', `${shared}..${to}`])
+      .split('\n')
+      .filter(Boolean);
+    const commits = log
+      .map((line) => line.split('\t'))
+      .map(([date, message]) => ({ commit: { message, author: { date } } }));
+    const answer = { merge_base_commit: { sha: shared }, total_commits: commits.length, commits };
+    if (from === to) return { ...answer, status: 'identical' };
+    return { ...answer, status: shared === from ? 'ahead' : shared === to ? 'behind' : 'diverged' };
   } catch {
     return missing();
   }

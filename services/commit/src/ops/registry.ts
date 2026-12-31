@@ -5,12 +5,14 @@ import { refused } from '../result.js';
 import type { CommitOp, CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import { archiveGameRepository } from './archive-game-repository.js';
+import { bringOffer, dropOffer, readOffer } from './bring-offer.js';
 import { createBranch } from './create-branch.js';
 import { createGame } from './create-game.js';
 import { createGameRepository } from './create-game-repository.js';
 import { forkGame } from './fork-game.js';
 import { fileIssue } from './file-issue.js';
 import { foldDesign } from './fold-design.js';
+import { landOffer } from './land-offer.js';
 import { lockSlotAssets } from './lock-slot-assets.js';
 import { merge } from './merge.js';
 import { release } from './release.js';
@@ -19,6 +21,7 @@ import { saveEditorFiles } from './save-editor-files.js';
 import { saveVersion } from './save-version.js';
 import { setVisibility } from './set-visibility.js';
 import { submitChange } from './submit-change.js';
+import { compareOffer } from './take-offer.js';
 import { updateAssetAllowlist } from './update-asset-allowlist.js';
 
 export async function executeOperation(op: CommitOp, context: OperationContext): Promise<CommitResult> {
@@ -32,6 +35,16 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await saveEditorFiles(op, context);
       case 'save_version':
         return await saveVersion(op, context);
+      case 'bring_offer':
+        return await bringOffer(op, context);
+      case 'read_offer':
+        return await readOffer(op, context);
+      case 'compare_offer':
+        return await compareOffer(op, context);
+      case 'land_offer':
+        return await landOffer(op, context);
+      case 'drop_offer':
+        return await dropOffer(op, context);
       case 'create_game':
         if (op.ownRepository) return await createGameRepository(op, context);
         return op.from ? await forkGame(op, op.from, context) : await createGame(op, context);

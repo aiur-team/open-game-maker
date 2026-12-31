@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import type { DeviceSummary } from '@ogm/contracts/devices';
 
+import { loadScreens } from '../../test/load-screens';
 import { route } from './route';
+
+beforeAll(() => loadScreens(route));
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'test-owner' } } }) }));
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));

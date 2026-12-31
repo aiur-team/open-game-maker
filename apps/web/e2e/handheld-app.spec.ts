@@ -2,46 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
+import { installPad as installTestPad, pressPad } from './support/test-pad';
 
 test.use({ serviceWorkers: 'block' });
 
-type TestPad = { buttons: { pressed: boolean; touched: boolean; value: number }[] };
-
 async function installPad(page: Page) {
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
-  await page.addInitScript(() => {
-    const pad = {
-      id: 'standard test pad',
-      index: 0,
-      connected: true,
-      mapping: 'standard',
-      timestamp: 1,
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-    };
-    Object.assign(window, { handheldTestPad: pad });
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-  });
-}
-
-async function pressPad(page: Page, index: number) {
-  await page.evaluate(async (index) => {
-    const pad = (window as unknown as { handheldTestPad: TestPad }).handheldTestPad;
-    await new Promise<void>((resolve) => {
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (!('ogmGamepad' in event)) return;
-        window.removeEventListener('keydown', onKeyDown, true);
-        // Let the app finish handling the press before releasing it in the same browser task.
-        queueMicrotask(() => {
-          pad.buttons[index] = { pressed: false, touched: false, value: 0 };
-          resolve();
-        });
-      };
-      window.addEventListener('keydown', onKeyDown, true);
-      pad.buttons[index] = { pressed: true, touched: true, value: 1 };
-    });
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  }, index);
+  await installTestPad(page);
 }
 
 async function localOnly(page: Page) {

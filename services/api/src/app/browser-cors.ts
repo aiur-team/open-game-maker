@@ -39,6 +39,9 @@ export const allowHeaders = [
   'x-save-user',
 ];
 const exposeHeaders = [
+  // The web tells how old an answer is by the server's clock, not the device's.
+  'date',
+  'age',
   'accept-ranges',
   'content-range',
   'etag',

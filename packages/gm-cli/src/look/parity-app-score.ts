@@ -2,6 +2,12 @@ import type { AppScreen } from './app-screens.js';
 import { CORNER, comparableParts, cutOuts, scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { image, type Rect } from './score.js';
 
+/**
+ * Chromium can smooth letters with colour on an opaque page and in grey inside a glass pane, so the same words would
+ * differ between a design and the app (#4973). Both are drawn in grey.
+ */
+export const SAME_LETTERS = ['--disable-lcd-text'] as const;
+
 /** The parts to measure on both pages, with the box they are measured from. */
 export function measuredParts(entry: AppScreen) {
   const parts = { ...entry.parts, ...(entry.from && { [CORNER]: entry.from }) };

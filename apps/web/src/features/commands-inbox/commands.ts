@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import type { CommandReview, CreatorCommandsPage, GameCommand, GameCommandsPage } from '@ogm/contracts';
@@ -10,6 +11,7 @@ import { pollWithAccess } from '../../lib/api/poll-access';
 import { answerJobCommand } from '../build-chat/commands';
 import type { CoreReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { useMissingMedia } from '../worker-builds/MissingMedia';
+import { shownDecisions } from './open-decisions';
 
 // The game's open aiur Commands (M3). Polling matches the build list: a Command opened by a running agent shows up
 // without a reload.
@@ -74,7 +76,7 @@ export function useCreatorCommands(creatorId: string | undefined, sessionId?: st
     enabled,
     queryFn: ({ signal }) =>
       pollWithAccess(sessionId, '/me/commands', () =>
-        api<CreatorCommandsPage & { denied?: boolean }>('/me/commands', {
+        api<CreatorCommandsPage & { denied?: boolean; unavailable?: boolean }>('/me/commands', {
           signal,
           headers: { 'x-ogm-expected-user-id': creatorId! },
         }),
@@ -85,10 +87,12 @@ export function useCreatorCommands(creatorId: string | undefined, sessionId?: st
     refetchInterval: ({ state }) => (state.data?.denied ? false : POLL_MS),
     retry: false,
   });
+  const { data } = query;
+  const commands = useMemo(() => (data?.commands ? shownDecisions(data) : NO_DECISIONS), [data]);
   return {
     ...query,
     denied: query.data?.denied === true,
-    commands: enabled ? (query.data?.commands ?? NO_DECISIONS) : NO_DECISIONS,
+    commands: enabled ? commands : NO_DECISIONS,
     // Games whose queued product questions offer a quick voice chat (ticket 612): one entry each, never opened on its own.
     sessions: enabled ? (query.data?.question_sessions ?? NO_SESSIONS) : NO_SESSIONS,
   };

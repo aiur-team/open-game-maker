@@ -1,6 +1,7 @@
 import type { AppDeps } from '../app/types.js';
 import { requireInputCheck } from '../input-checks/gate.js';
 import { ReleaseError } from './errors.js';
+import { requireOffersBuilt } from './merged-offers.js';
 import { requireReleaseCheck } from './release-check-store.js';
 
 /** Every new version passes here, whoever made it and however. */
@@ -15,6 +16,16 @@ export function requireChecks(
 ): void {
   requireReleaseCheck(deps, buildId, mode === 'backfill' ? undefined : designRev);
   requireInputCheck(deps, { id: buildId, gameId });
+}
+
+/** The files of merged offers have to be in the build before it is played with every input. */
+export async function requirePlayable(
+  deps: AppDeps,
+  build: { id: string; gameId: string; gitSha: string },
+  mode?: 'automatic' | 'backfill',
+): Promise<void> {
+  if (mode !== 'backfill') await requireOffersBuilt(deps, build);
+  requireInputCheck(deps, build);
 }
 
 export function requireReleaseJob(deps: AppDeps, gameId: string, jobId: string, allowDone: boolean): void {

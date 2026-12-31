@@ -28,7 +28,7 @@
 }
 /* The thing whose values these are stays in sight above the drawer (prototypes/ui/editor-properties), and so does room
    to pinch: 80px under the map's own buttons, which end at 194px. The rows scroll instead. */
-.ev[data-size='portrait'] .drawer:has(> .hd) {
+.ev[data-size='portrait'][data-shows='properties'] .drawer {
   max-height: min(506px, calc(100cqh - var(--safe-t) - 274px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* An open tool nav is never under the drawer: the drawer scrolls instead. */
@@ -194,14 +194,8 @@
   max-height: var(--panel-height);
   width: 400px;
 }
-/* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
-.ev[data-size='landscape']:is(
-    [data-shows='settings'],
-    [data-shows='controls'],
-    [data-shows='properties'],
-    [data-shows='sound']
-  )
-  .rp {
+/* The *Landscape boards: 340px for settings and tracks, 300px for a game's own controls, 360px for what a test tries. */
+.ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
   width: 340px;
 }
 .ev[data-size='landscape'][data-shows='test'] .rp {
@@ -356,6 +350,23 @@
 .ev .tiles + .set {
   padding-top: 10px;
 }
+/* What no board draws ends a list. It is a scroll away, and the drawer is as high as its board without it. */
+.ev .drawer .set.beyond,
+.ev .rp .set.beyond[data-tucked] {
+  height: 0;
+  margin-top: 0;
+}
+.ev .drawer .set.beyond > :first-child {
+  margin-top: 8px;
+}
+/* Then the list ends in the game's own buttons, whose glow reaches the panel's edge (V2LokiTuning). */
+.ev .drawer .scr:has(> [data-tucked]) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
+}
+.ev .set.beyond[data-tucked] > :first-child {
+  margin-top: 20px;
+}
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);
 }
@@ -364,6 +375,10 @@
   flex: 0 9999 104px;
   max-width: none;
   overflow-wrap: break-word;
+}
+/* A field that is typed in fills what its label leaves (V2SettingsMap). */
+.ev .set .ogm-dev-control-label:has(+ .ogm-glass-input) {
+  flex-shrink: 0;
 }
 .ev .set .ogm-glass-segmented {
   flex: 1 1 auto;

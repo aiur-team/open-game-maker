@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
+import type { MergePlan } from '@ogm/contracts/browser';
+
 import { acquireLease, getDesignSnapshot, listJobs, releaseLease } from '../../../features/editor/api';
-import { ApiError } from '../../../lib/api/client';
+import { ApiError, refusal } from '../../../lib/api/client';
 import {
   abandonMerge,
   landMerge,
@@ -13,12 +15,14 @@ import {
   useMergePlan,
   type MergePreview,
 } from './api';
+import { offerRefusal } from './offer-refusal';
 import {
   allMine,
   canLand,
   canPreview,
   initialResolutions,
   isOffer,
+  keptResolutions,
   reduceResolutions,
   withOffer,
   type ConflictResolution,
@@ -83,7 +87,7 @@ function useMergeSides(gameId: string, plan: ReturnType<typeof useMergePlan>['da
   };
 }
 
-type Work = 'landing' | 'preview' | 'abandoning';
+type Work = 'landing' | 'preview' | 'abandoning' | 'restarting';
 
 /** A merge plan with its choices, and what can be done with it. */
 export function useMerge(gameId: string, target: string, planId: string) {
@@ -101,13 +105,17 @@ export function useMerge(gameId: string, target: string, planId: string) {
   const [work, setWork] = useState<Work>();
   const [preview, setPreview] = useState<MergePreview>();
   const [error, setError] = useState<string>();
+  const [outdated, setOutdated] = useState(false);
 
   useEffect(() => {
     if (plan) dispatch({ type: 'replace', resolutions: initialResolutions(plan.conflicts) });
   }, [plan]);
 
   const failed = async (reason: unknown) => {
-    setError(mergeErrorMessage(reason));
+    /* Only the copy that sent an offer can send it again. */
+    const moved = MOVED.find(([code]) => refusal(reason, code) && plan && !isOffer(plan, gameId));
+    if (moved) setOutdated(true);
+    setError(moved?.[1] ?? mergeErrorMessage(reason));
     await query.refetch();
   };
   const choose = async (next: ResolutionMap, save: () => Promise<unknown>) => {
@@ -167,8 +175,26 @@ export function useMerge(gameId: string, target: string, planId: string) {
         if (!canLand(plan!)) await buildPreview();
         await landWithLease(gameId, target, planId);
       }),
+    /** Set once the merge can't land any more because one of its versions changed. */
+    outdated,
+    /** Starts the same merge from what both versions are now, with the choices that still hold; its id, or undefined. */
+    restart: async (): Promise<string | undefined> => {
+      let id: string | undefined;
+      await run('restarting', async () => void (id = await startAgain(gameId, plan!, resolutions)));
+      return id;
+    },
     abandon: () => run('abandoning', () => abandonMerge(gameId, target, planId)),
   };
+}
+
+async function startAgain(gameId: string, plan: MergePlan, chosen: ResolutionMap): Promise<string> {
+  const { targetBranchId: target } = plan;
+  const next = await startMerge(gameId, target, plan.sourceBranchId);
+  /* What can't be chosen again is asked again. The outdated merge can't do anything any more. */
+  for (const [conflictId, resolution] of Object.entries(keptResolutions(plan.conflicts, chosen, next.conflicts)))
+    await resolveMergeConflict(gameId, target, next.id, conflictId, resolution).catch(() => undefined);
+  await abandonMerge(gameId, target, plan.id).catch(() => undefined);
+  return next.id;
 }
 
 async function landWithLease(gameId: string, target: string, planId: string): Promise<void> {
@@ -182,7 +208,24 @@ async function landWithLease(gameId: string, target: string, planId: string): Pr
   }
 }
 
+const MOVED = [
+  ['source_moved', 'The version changed since you started this merge.'],
+  ['target_moved', 'The game changed since you started this merge.'],
+] as const;
+const REFUSED: Record<string, string> = {
+  source_moved: 'The version changed since you started this merge. Abandon it and start again.',
+  target_moved: 'The game changed since you started this merge. Abandon it and start again.',
+  offer_waits_for_main: 'Another offer is still being added to the game’s files. Try again in a few minutes.',
+  merge_brought_offer: 'This merge brought an offer’s files into the game, so it can’t be undone in one step.',
+};
+
 export function mergeErrorMessage(error: unknown): string {
+  const refused = offerRefusal(error, 'This game');
+  if (refused) return refused;
+  if (refusal(error, 'offer_saves_waiting'))
+    return 'Your last changes are still being saved. Try again in a few minutes.';
+  const said = Object.entries(REFUSED).find(([code]) => refusal(error, code));
+  if (said) return said[1];
   if (error instanceof ApiError) {
     if (typeof error.body === 'string') return error.body;
     if (error.body !== undefined) return JSON.stringify(error.body);

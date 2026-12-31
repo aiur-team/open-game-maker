@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+import { MAX_PLAN_STEPS } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
@@ -49,6 +50,7 @@ async function setup() {
       headers: { ...asUser(user.userId), 'x-test-agent-of': user.userId, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+  const get = (path: string) => app.request(`/api/v1${path}`, { headers: asUser(owner.userId) });
   const submit = async (body: Record<string, unknown> = plan) => post('/game-drafts', { choices, plan: body });
   const build = async (draftId: string, draftRevision = 1) => {
     const created = await post('/games', {
@@ -64,7 +66,7 @@ async function setup() {
   const revise = (draftId: string, revision: number, change: Record<string, unknown> = {}) =>
     post(`/game-drafts/${draftId}/plan`, { ...plan, ...change, session_id: draftId, revision });
   const jobs = () => deps.db.select().from(schema.jobs).all();
-  return { deps, post, submit, build, revise, jobs, answer, changed };
+  return { deps, get, post, submit, build, revise, jobs, answer, changed };
 }
 
 // The first test pays for mounting every route context, which is slow on a loaded host.
@@ -132,7 +134,7 @@ it('refuses a plan with its reason, and leaves nothing behind', SLOW, async () =
     expect(response.status).toBe(400);
     return ((await response.json()) as { message: string }).message;
   };
-  expect(await refused([{ ...ticket, dependsOn: ['T9'] }])).toBe('unknown plan ticket dependency T9');
+  expect(await refused([{ ...ticket, dependsOn: ['T9'] }])).toContain('unknown plan ticket dependency T9');
   expect(await refused([{ ...ticket, key: 'T1 -->' }])).toContain('may hold only letters');
   expect(await refused([{ ...ticket, key: 'new-game' }])).toContain('is reserved');
   expect(await refused([{ ...ticket, acceptanceCriteria: ['Ask kim@example.com.'] }])).toContain('email address');
@@ -173,4 +175,43 @@ it('shows the tickets of an outside plan as the build order, without the request
     ])
     .run();
   expect(plannedIssues(t.deps.db, game)).toEqual([2]);
+});
+
+// #4851: a plan held at most 12 steps, and a step could wait only for steps of its own plan.
+it('takes a plan of 13 steps and one at the limit with every wait, and holds no slot for either', SLOW, async () => {
+  const t = await setup();
+  const steps = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...ticket,
+      key: `S${index}`,
+      dependsOn: index ? [`S${index - 1}`] : [],
+    }));
+  for (const count of [13, MAX_PLAN_STEPS]) {
+    const { draftId } = (await (await t.submit({ ...plan, tickets: steps(count) })).json()) as { draftId: string };
+    const { id } = await t.build(draftId);
+    const job = t.jobs().find(({ gameId }) => gameId === id)!;
+    expect(JSON.parse(job.plan).tickets).toMatchObject(steps(count).map(({ key, dependsOn }) => ({ key, dependsOn })));
+    // As for a plan of one step: one job, which takes no place that a job of the studio could have.
+    expect(job).toMatchObject({ worker: 'external', state: 'admitted', releasedAt: expect.any(String) });
+  }
+  expect(t.jobs()).toHaveLength(2);
+  const over = await t.submit({ ...plan, tickets: steps(MAX_PLAN_STEPS + 1) });
+  expect(over.status).toBe(400);
+  expect(JSON.stringify(await over.json())).toContain(`A plan can have at most ${MAX_PLAN_STEPS} steps.`);
+});
+
+it('stores a wait for a ticket elsewhere, and tells the browser no name or number of it', SLOW, async () => {
+  const t = await setup();
+  const tickets = [ticket, { ...ticket, key: 'T2', dependsOn: ['T1', '#12', 'kit-hidden/ari-hidden#4815'] }];
+  const { draftId } = (await (await t.submit({ ...plan, tickets })).json()) as { draftId: string };
+  const { id } = await t.build(draftId);
+  const job = t.jobs()[0]!;
+  expect(JSON.parse(job.plan).tickets[1].dependsOn).toEqual(tickets[1]!.dependsOn);
+  for (const path of [`/game-drafts/${draftId}`, `/jobs/${job.id}`, `/jobs?gameId=${id}`]) {
+    const response = await t.get(path);
+    expect(response.status, path).toBe(200);
+    const text = await response.text();
+    expect(text).toContain('["T1","#12","outside"]');
+    expect(text).not.toMatch(/hidden|4815/u);
+  }
 });

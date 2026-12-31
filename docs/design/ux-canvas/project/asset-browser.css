@@ -273,8 +273,9 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab-bar.split .fb.ic{width:34px;min-width:34px}
 /* What opens more assets is a small stack of cards with an arrow; the corner button opens its review (creator 2026-12-25,
    approved 2026-12-26, #4048). Same values as the app's asset-browser-stack.css. */
-.ab-cat{--st-e:color-mix(in srgb,var(--ink) 72%,var(--night-2));--st-b:color-mix(in srgb,var(--ink) 42%,var(--night-2))}
+.ab-cat,.ab-ahead{--st-e:color-mix(in srgb,var(--ink) 72%,var(--night-2));--st-b:color-mix(in srgb,var(--ink) 42%,var(--night-2))}
 .cat.ab .tile.ab-cat .im,.ab .tile.ab-cat .im{border:2px solid var(--st-e);box-shadow:0 -11px 0 -8px var(--night-2),0 -11px 0 -7px var(--st-e),0 -21px 0 -14px var(--night-2),0 -21px 0 -13px var(--st-b)}
+.ab-ahead .mcv{border:2px solid var(--st-e);box-shadow:0 -11px 0 -8px var(--night-2),0 -11px 0 -7px var(--st-e),0 -21px 0 -14px var(--night-2),0 -21px 0 -13px var(--st-b)}
 .ab-grid:has(.ab-cat){padding-top:8px}
 .ab-cat .nm{display:flex;align-items:center;gap:3px}.ab-cat .nm>span{overflow:hidden;text-overflow:ellipsis}.ab-cat .nm>svg{flex:none}
 .ab-rv:has(>svg):not(.up,.down,.sel,.mixed){color:var(--ink)}

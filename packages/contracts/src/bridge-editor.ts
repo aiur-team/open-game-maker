@@ -5,6 +5,7 @@ import { editorLineSchema, lineIdSchema } from './editor-line.js';
 import { arenaPlacementSchema, nowPlayingSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
 import { poseSchema, targetRefSchema } from './game-runtime.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
+import { ringsAnswerSchema, ringsMessageSchema } from './rings.js';
 import { sceneLoadedSchema } from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
 
@@ -49,6 +50,8 @@ export const editorToGame = [
   ),
   envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
   envelope('editor.hold', heldMessageSchema),
+  /** The rings under what is selected, whole each time. None, and they are gone. */
+  envelope('editor.rings', ringsMessageSchema),
   envelope('editor.track', screenTrackSchema),
   /**
    * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
@@ -75,6 +78,7 @@ export const gameToEditor = [
   envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
   envelope('editor.placement', editorOperationResult),
   envelope('editor.held', heldAnswerSchema),
+  envelope('editor.ringsDrawn', ringsAnswerSchema),
   envelope('editor.screen', screenReportSchema),
   envelope('editor.playing', nowPlayingSchema),
   envelope('editor.marked', editorOperationResult),

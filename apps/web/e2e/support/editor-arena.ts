@@ -53,9 +53,18 @@ let bundle: Promise<Buffer> | undefined;
 
 const fileOf = (route: Route) => new URL(route.request().url()).pathname.split('/').at(-1)!;
 
-type Build = { drawsHeld?: boolean; rewinds?: boolean; startsAnywhere?: boolean; light?: unknown };
+type Build = {
+  drawsHeld?: boolean;
+  drawsRings?: 'yes' | 'no' | 'fails';
+  rewinds?: boolean;
+  startsAnywhere?: boolean;
+  light?: unknown;
+};
 
-async function routes(page: Page, { drawsHeld = false, rewinds = false, startsAnywhere = false, light }: Build) {
+async function routes(
+  page: Page,
+  { drawsHeld = false, drawsRings, rewinds = false, startsAnywhere = false, light }: Build,
+) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -64,7 +73,7 @@ async function routes(page: Page, { drawsHeld = false, rewinds = false, startsAn
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__rewinds=${rewinds};window.__startsAnywhere=${startsAnywhere};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld};window.__drawsRings=${JSON.stringify(drawsRings)};window.__rewinds=${rewinds};window.__startsAnywhere=${startsAnywhere};window.__light=${JSON.stringify(light)}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
@@ -130,6 +139,15 @@ export const arenaGame = (page: Page) =>
 export const card = (page: Page, name: string) => page.locator('.ev .tiles').getByRole('button', { name, exact: true });
 export const mode = (page: Page, name: 'Play' | 'Edit') =>
   page.getByRole('group', { name: 'Mode' }).getByRole('button', { name, exact: true });
+
+/**
+ * Where to point with a card, so that it goes to this spot. A finger holds the card by its middle, below the spot
+ * (V2PlaceDrag), and further below it on a map scene (V2SceneCrypt).
+ */
+export function pointAt({ x, y }: Point, touch: boolean, on: 'game' | 'map' = 'game'): Point {
+  if (!touch) return { x, y };
+  return on === 'map' ? { x: x + 17, y: y + 83 } : { x: x + 19, y: y + 40 };
+}
 
 export async function middle(locator: Locator): Promise<Point> {
   const box = (await locator.boundingBox())!;

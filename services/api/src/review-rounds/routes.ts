@@ -14,7 +14,7 @@ import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTic
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode, roundDecisions } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
 import { logReviewFeedRefresh } from './feed-log.js';
-import { requireCommandOwner } from '../commands/owner.js';
+import { requireReviewOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
@@ -317,8 +317,7 @@ export default new Hono<ApiBindings>()
     });
   })
   .post('/games/:gameId/review-rounds/:id/answer', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const answer = await parseBody(c, Answer);
     const deps = c.get('deps');
     const round = getRound(deps.db, game.id, c.req.param('id'));
@@ -375,8 +374,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'answered' });
   })
   .post('/games/:gameId/review-rounds/:id/dismiss', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const deps = c.get('deps');
     const dismissedAt = deps.db.transaction((tx) => {
       const round = getRound(tx, game.id, c.req.param('id'));
@@ -395,8 +393,7 @@ export default new Hono<ApiBindings>()
     return c.json({ status: 'dismissed', remainingMs });
   })
   .delete('/games/:gameId/review-rounds/:id/dismiss', (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
+    const game = requireReviewOwner(c);
     const deps = c.get('deps');
     deps.db.transaction((tx) => {
       const round = getRound(tx, game.id, c.req.param('id'));

@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MergePlan } from '@ogm/contracts/browser';
 
 import { versionsRoutes } from '../../../routes/game/versions/route';
 import { rawControls } from '../../../test/library-controls';
+import { loadScreens } from '../../../test/load-screens';
 import { useDock } from '../../build-chat/dock';
 
 const session = vi.hoisted(() => ({ user: 'owner' }));
@@ -58,6 +59,8 @@ const sent = (end: string) => fetcher.mock.calls.filter(([url, init]) => url.end
 const bodyOf = (end: string) => JSON.parse(String(sent(end)[0]![1]!.body)) as unknown;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+beforeAll(() => Promise.all(versionsRoutes.map(loadScreens)));
 
 beforeEach(() => {
   session.user = 'owner';
@@ -262,7 +265,7 @@ describe('roll back', () => {
     fireEvent.click(button('Roll back'));
     expect(await title('Versions')).toBeVisible();
     expect(bodyOf('/rollback')).toEqual({ releaseId: 'r1' });
-    expect(at).toBe('/g/g1/versions');
+    await waitFor(() => expect(at).toBe('/g/g1/versions'));
   });
 
   it('does not speak of saves when none stop loading, and leaves a double press without effect', async () => {
@@ -330,9 +333,68 @@ describe('merge', () => {
     open(at1);
     await screen.findByText('No design conflicts.');
     fireEvent.click(merge());
-    expect(await screen.findByRole('alert')).toHaveTextContent('target_moved');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The game changed since you started this merge.');
     expect(at).toBe(`/g/g1${at1}`);
     expect(editor.releaseLease).toHaveBeenCalledWith('g1', 'main', expect.any(String), 8);
+  });
+});
+
+describe('a merge that is refused because a version changed', () => {
+  const custom = () => screen.getByRole('textbox', { name: 'Custom value' });
+
+  it('starts again with one press, and keeps what was typed and chosen where nothing else is new', async () => {
+    const resolution = { value: 'Tower' };
+    const chosen = [
+      difference(1, { resolution }),
+      difference(2, { resolution: 'ours' }),
+      difference(3, { resolution: 'ours' }),
+    ];
+    plan = { ...plan, status: 'previewing', previewBuildId: 'joined', conflicts: chosen } as unknown as MergePlan;
+    const old = plan;
+    const changed = (n: number, more = {}) => ({ ...difference(n, more), id: `n${n}` });
+    const later = { ours: { path: '/locked', before: 'Hall', after: 'Bridge', txId: 'later' } };
+    let next = {
+      ...plan,
+      id: 'm2',
+      status: 'resolving',
+      conflicts: [changed(1, later), changed(2), changed(3, later)],
+    };
+    const picked: unknown[] = [];
+    answers['/m1'] = () => old;
+    answers['/m2'] = () => next;
+    const wait = [json({ error: 'offer_waits_for_main' }, 409)];
+    answers['/merges'] = () => wait.pop() ?? next;
+    answers['/land'] = () => json({ error: 'source_moved' }, 409);
+    const answer = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input, init) => {
+      const id = /m2\/conflicts\/(\w+)/u.exec(String(input))?.[1];
+      if (!id) return answer(input, init);
+      const body = JSON.parse(String(init!.body)) as { resolution: unknown };
+      picked.push([id, body.resolution]);
+      next = { ...next, conflicts: next.conflicts.map((each) => (each.id === id ? { ...each, ...body } : each)) };
+      return json(next);
+    });
+    open(at1);
+    await waitFor(() => expect(custom()).toHaveValue('Tower'));
+    fireEvent.click(merge());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The version changed since you started this merge. Start again');
+    expect(custom()).toHaveValue('Tower');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Start again' }));
+    expect(await screen.findByText(/Another offer is still being added/u)).toBeVisible();
+    expect([at, custom()]).toEqual([`/g/g1${at1}`, expect.objectContaining({ value: 'Tower' })]);
+    fireEvent.click(button('Start again'));
+    await waitFor(() => expect(at).toContain('plan=m2'));
+    expect(bodyOf('/merges')).toEqual({ sourceBranchId: 'forest' });
+    expect(picked).toEqual([
+      ['n1', resolution],
+      ['n2', 'ours'],
+    ]);
+    await waitFor(() => expect(custom()).toHaveValue('Tower'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    /* The third has a side that nobody has seen yet. */
+    expect(merge()).toHaveAttribute('aria-disabled', 'true');
+    expect(sent('/m1/abandon')).toHaveLength(1);
   });
 });
 
@@ -351,6 +413,17 @@ describe('what else a merge can do', () => {
     expect(await screen.findByText('Comparison unavailable.')).toBeVisible();
     fireEvent.click(button('Try again'));
     expect(await screen.findByRole('button', { name: /Gate/ })).toBeVisible();
+  });
+
+  it('shows a scene that both changed by its name, without a picture that says nothing of it', async () => {
+    const side = (after: string) => ({ path: '/saved/scene/cave', before: null, after, txId: 'tx_1' });
+    const saved = { kind: 'scene', id: 'cave', name: 'Old well', here: 'deleted', offered: 'changed' };
+    const scene = { ...difference(1), saved, ours: side('Changed'), theirs: side('Deleted') };
+    plan = { ...plan, conflicts: [scene] } as unknown as MergePlan;
+    open(at1);
+    const sides = await screen.findByRole('group', { name: 'Scene Old well' });
+    expect(within(sides).getByRole('button', { name: /Deleted/ })).toBeInTheDocument();
+    expect(sides.querySelector('iframe')).toBeNull();
   });
 
   it("opens a code conflict's build after a failed lookup, and keeps Merge off", async () => {

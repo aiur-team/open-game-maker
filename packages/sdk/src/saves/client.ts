@@ -166,6 +166,13 @@ export class SaveClient<S> extends SaveClientSync<S> {
     );
   }
 
+  /** Read a listed copy to show it. Unlike `loadLocal`, this leaves the save state as it is. */
+  async readRecoveryCopy(slotId: SaveSlotId, key: string): Promise<SaveData<S>> {
+    const copy = await this.recoveryCopy(key);
+    if (copy.slotId !== slotId) throw new Error('local copy not found');
+    return decodeLocalSave<S>(copy.body, copy.headers);
+  }
+
   legacyCopies(slotId: SaveSlotId): Promise<SaveCopyInfo[]> {
     return this.cloud.options.outbox.legacyCopySummaries(this.scope(), slotId);
   }
@@ -221,16 +228,7 @@ export class SaveClient<S> extends SaveClientSync<S> {
 
   /** An explicit discard leaves the cloud head intact. Export the selected copy with `loadLocal(slot, key)` first. */
   async discardConflict(key: string): Promise<void> {
-    const copy = (await this.cloud.options.outbox.localCopies(this.scope())).find((entry) => entry.key === key);
-    if (
-      !copy ||
-      copy.kind === 'cache' ||
-      copy.userId !== this.cloud.options.userId ||
-      copy.gameId !== this.cloud.options.gameId ||
-      copy.headers?.['x-save-user'] !== this.cloud.options.userId ||
-      copy.headers?.['x-save-branch'] !== this.cloud.options.branchId
-    )
-      throw new Error('local copy not found');
+    const copy = await this.recoveryCopy(key);
     await this.cloud.options.outbox.removeLocalCopy(key);
     if (this.state(copy.slotId) === 'conflict' && (await this.conflictCopies(copy.slotId)).length === 0)
       this.transition(copy.slotId, 'idle');

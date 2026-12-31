@@ -195,13 +195,56 @@ test("the message bar covers none of the game's own buttons on a phone on its si
     .toBe('1');
 });
 
+// On a phone on its side the heal and fire buttons lay over the game's hearts and under Pause and Play settings.
+for (const hand of ['right', 'left'])
+  test(`the buttons at mid height keep clear of the row under the editor's bar, ${hand} hand`, async ({ page }) => {
+    const hearts = {
+      ...{ id: 'hero.hearts', label: 'Hearts', scope: 'global', path: '/globals/hero.hearts', default: 5 },
+      widget: { kind: 'slider', min: 0, max: 10, step: 1 },
+    };
+    await run(page, hand, { controls: [hearts], editor: { play: ['hero.hearts'] } });
+    await expect(page.getByRole('button', { name: 'Play settings', exact: true })).toBeVisible();
+    await gameFrame(page)!.evaluate(() => {
+      const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: object): void } };
+      fixture.send('host.controls', { layout: 'twin' });
+    });
+    for (const size of [...sizes, { width: 740, height: 360 }]) {
+      await page.setViewportSize(size);
+      await expect(async () => {
+        const row = await page.locator('.playfold button').evaluateAll((all) =>
+          all.map((control) => {
+            const { x, y, width, height } = control.getBoundingClientRect();
+            return { x, y, right: x + width, bottom: y + height };
+          }),
+        );
+        expect(row.length).toBeGreaterThan(0);
+        const top = await gameFrame(page)!.evaluate(() => {
+          const { __fixture: fixture } = window as unknown as {
+            __fixture: { messages: { t: string; payload: { safe: { top: number } } }[] };
+          };
+          return fixture.messages.findLast(({ t }) => t === 'viewport')!.payload.safe.top;
+        });
+        const mids = (await controls(page)).filter(({ name }) => name === 'c' || name === 'd');
+        expect(mids).toHaveLength(2);
+        for (const { name, x, y, size: width } of mids) {
+          const at = `${name} at ${size.width}x${size.height}`;
+          expect(y, `${at}, below a 40px row of the game's own`).toBeGreaterThanOrEqual(top + 40);
+          for (const button of row)
+            expect(x >= button.right || x + width <= button.x || y >= button.bottom || y + width <= button.y, at).toBe(
+              true,
+            );
+        }
+      }).toPass({ timeout: 10_000 });
+    }
+  });
+
 /** The game with every set, running in the editor. */
-async function run(page: Page, hand: string) {
+async function run(page: Page, hand: string, manifest = {}) {
   await page.addInitScript(
     (settings) => localStorage.setItem('ogm.settings', settings),
     JSON.stringify({ touchSide: hand }),
   );
-  await openShell(page, 'Goblin Cellar', { manifest: { inputs } });
+  await openShell(page, 'Goblin Cellar', { manifest: { inputs, ...manifest } });
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.locator('.game-frame [data-stick="move"]')).toBeVisible();
 }

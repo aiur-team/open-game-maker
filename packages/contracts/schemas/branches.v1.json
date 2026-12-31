@@ -259,6 +259,51 @@
             }
           ]
         },
+        "saved": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "scene",
+                "preset",
+                "fight",
+                "asset"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "here": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "deleted"
+              ]
+            },
+            "offered": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "deleted"
+              ]
+            },
+            "seen": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "here",
+            "offered"
+          ],
+          "additionalProperties": false
+        },
         "resolution": {
           "anyOf": [
             {
@@ -334,6 +379,43 @@
               "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
             }
           ]
+        },
+        "offeredCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "carries": {
+          "type": "object",
+          "properties": {
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "offer": {
+              "type": "boolean",
+              "const": true
+            },
+            "onMain": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "rebuild": {
+              "type": "boolean",
+              "const": true
+            },
+            "built": {
+              "type": "boolean",
+              "const": true
+            },
+            "saves": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "sha"
+          ],
+          "additionalProperties": false
         },
         "targetBranchId": {
           "type": "string",
@@ -473,6 +555,51 @@
                     "const": "removed_by_build"
                   }
                 ]
+              },
+              "saved": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "preset",
+                      "fight",
+                      "asset"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "here": {
+                    "type": "string",
+                    "enum": [
+                      "changed",
+                      "deleted"
+                    ]
+                  },
+                  "offered": {
+                    "type": "string",
+                    "enum": [
+                      "changed",
+                      "deleted"
+                    ]
+                  },
+                  "seen": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "here",
+                  "offered"
+                ],
+                "additionalProperties": false
               },
               "resolution": {
                 "anyOf": [

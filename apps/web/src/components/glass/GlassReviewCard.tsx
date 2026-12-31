@@ -206,7 +206,13 @@ export function GlassReviewChoice({
   onOpen(): void;
   onPick(): void;
 }) {
-  const face = verdict ? <ReviewGlyph name={verdict} /> : single ? <ReviewGlyph name="up" /> : letter;
+  const face = verdict ? (
+    <ReviewGlyph name={verdict} size={verdict === 'changes' ? 17 : 18} />
+  ) : single ? (
+    <ReviewGlyph name="up" />
+  ) : (
+    letter
+  );
   return (
     <div className={`cell ${verdict ?? ''}`}>
       <GlassBoardButton className="choice" aria-label={`Open ${letter}: ${label}`} onClick={onOpen}>
