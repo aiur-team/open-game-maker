@@ -133,19 +133,18 @@ it('falls back only when the scope fails before starting the command', () => {
   }
 });
 
-it.each(['with', 'without'])('starts the browser %s a scope so that a crash saves no core dump', (scope) => {
+it.each(['with', 'without'])('starts the browser %s a scope and with core dumps skipped', (scope) => {
   const dir = mkdtempSync(join(tmpdir(), 'gm-scope-core-'));
   try {
     const run = scope === 'with' ? 'while [ "$1" != "--" ]; do shift; done\nshift\nexec "$@"' : 'exit 1';
     writeFileSync(join(dir, 'systemd-run'), `#!/bin/sh\n${run}\n`, { mode: 0o700 });
     const browser = join(dir, 'fake-browser');
     const wrapper = join(dir, 'wrapper');
-    writeFileSync(browser, '#!/bin/sh\nulimit -S -c\nulimit -H -c\n', { mode: 0o700 });
+    writeFileSync(browser, '#!/bin/sh\ngrep "Max core file size" /proc/self/limits\n', { mode: 0o700 });
     writeFileSync(wrapper, scopedBrowserCommand(browser, join(dir, 'oom')), { mode: 0o700 });
     const env = { ...process.env, PATH: `${dir}:${process.env.PATH ?? ''}` };
-    // The caller allows dumps, as GitHub's runner does.
-    const allowed = ['-c', 'ulimit -S -c "$(ulimit -H -c)"; exec "$0"', wrapper];
-    expect(execFileSync('/bin/sh', allowed, { env, encoding: 'utf8' })).toBe('0\n0\n');
+    // Exactly 1 byte: at 0 the kernel still runs a dump handler.
+    expect(execFileSync(wrapper, { env, encoding: 'utf8' })).toMatch(/size +1 +1 +bytes/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
