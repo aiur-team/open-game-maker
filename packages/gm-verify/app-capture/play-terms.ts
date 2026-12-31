@@ -39,6 +39,8 @@ export const SETTLED_CELLS = 8;
 export const SLOWEST_ANSWER_MS = 3_000;
 /** How long a screen a tap opened may take to close after the closing tap. */
 export const CLOSE_MS = 3_000;
+/** How long the card between two rounds may take: play that comes back by itself was not left by the control pressed last. */
+export const NEXT_ROUND_MS = 8_000;
 /** How long play may be gone before the round counts as over: a scene may come between. */
 export const ROUND_OVER_MS = 30_000;
 /** In so many new rounds in a row the app's text box came right after a control: that control ends the round. */
@@ -124,6 +126,12 @@ export class Tally {
     if (answered) this.#answers += 1;
   }
 
+  /** Said when the state answered half of the presses or more, though no control stood out. */
+  get mostly(): string | undefined {
+    if (!this.judged || this.#answers * 2 < this.judged) return undefined;
+    return `the game answered ${this.#answers} of ${this.judged} presses, but none stood out from what it does by itself`;
+  }
+
   /** Where the state answered half of the presses, something works, though no control stood out: no fault, so they don't count. */
   get presses(): number {
     return this.pressed + (this.#answers * 2 < this.judged ? this.judged : 0);
@@ -144,6 +152,13 @@ export function onPath({ tap = [], then = [], keys = [], pad = [] }: InputPlan, 
 export function turnedCard(plan: InputPlan, name: string, idle: Grid[], after: Grid[]): boolean {
   const stood = changedCells(idle.slice(0, 1), idle.slice(-1)) < SETTLED_CELLS;
   return stood && onPath(plan, name) && changedCells(idle, after) >= SCREEN_SHARE * idle[0]!.length;
+}
+
+/** Whether play is back within this time. */
+export async function backWithin(player: Pick<Started, 'page' | 'inPlay'>, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await player.page.waitForTimeout(250))
+    if (await player.inPlay()) return true;
+  return false;
 }
 
 /** The control set of play on the screen. `inRound` goes on in play and says how long the game was out of it so far. */
@@ -196,6 +211,8 @@ export async function inTurn(
 /** What a play in which no control stood out says. */
 type Unanswered = {
   presses: number;
+  /** What to say when the game answered most of them. */
+  mostly?: string | undefined;
   /** Something could be pressed or judged at all. */
   tried: boolean;
   /** One control was ahead of looks without a press when the time ran out. */
@@ -215,6 +232,7 @@ type Unanswered = {
  */
 export function noAnswer(play: Unanswered): Error {
   const { presses, notProven } = play;
+  if (play.mostly && presses < FAIR_PRESSES) return new Error(`${play.mostly}${notProven}`);
   if (presses < FAIR_PRESSES && play.tried) return new Error(`the host managed only ${presses} presses${notProven}`);
   if (play.ahead) return new Error(`a control seemed to answer, but the time ran out${notProven}`);
   if (play.lost) return new Error('the round was over first');

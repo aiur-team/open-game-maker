@@ -45,6 +45,8 @@ export type Game = {
   hero?: 'follows' | 'dead' | 'drifts';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
+  /** The stick moves the piece one column, but for the last part of its fall. */
+  steers?: boolean;
   /** A turn-based game: only "move.left" and "move.right" answer, one square each, so many to a side. */
   squares?: number;
   /** So many cells a step of it changes from the seventh on. */
@@ -93,9 +95,34 @@ function fakeWorld(seed: number, game: Game) {
   return { w, rand, grid, state, hero, piece, scramble, advance };
 }
 
+type Hold = (atLeast?: number, before?: () => Promise<void>) => Promise<void>;
+
+/** The stick in a game of squares, and in one of falling pieces. */
+function gridMoves({ w, piece, scramble }: ReturnType<typeof fakeWorld>, game: Game, hold: Hold) {
+  let square = 0;
+  let steps = 0;
+  const step = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (Math.abs(square + by) <= game.squares!) {
+      square += by;
+      steps += 1;
+      scramble(game.later !== undefined && steps > 6 ? game.later : game.answer);
+    }
+    return true;
+  };
+  const shift = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (game.steers && clock < w.roundEnd && piece.row < w.lands)
+      piece.column = Math.min(5, Math.max(0, piece.column + by));
+    return true;
+  };
+  return { step, shift };
+}
+
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
-  const { w, rand, grid, state, hero, piece, scramble, advance } = fakeWorld(seed, game);
+  const world = fakeWorld(seed, game);
+  const { w, rand, grid, state, hero, piece, scramble, advance } = world;
   const wait = async (ms: number) => advance(clock + ms);
   const inPlay = async () => clock < w.roundEnd;
   const hold = async (atLeast = 0, before?: () => Promise<void>) => {
@@ -122,17 +149,6 @@ export function fakePlayer(seed: number, game: Game) {
     if (game.answer && game.pieces && piece.row < w.lands) piece.turn = (piece.turn + 1) % 4;
     return true;
   };
-  let square = 0;
-  let steps = 0;
-  const step = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
-    await hold(atLeast, before);
-    if (Math.abs(square + by) <= game.squares!) {
-      square += by;
-      steps += 1;
-      scramble(game.later !== undefined && steps > 6 ? game.later : game.answer);
-    }
-    return true;
-  };
   /* The way of a push is a little longer or shorter each time, as with a hero in a fight. */
   const walk = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
     await hold(atLeast, before);
@@ -145,9 +161,18 @@ export function fakePlayer(seed: number, game: Game) {
     w.roundEnd = Math.min(w.roundEnd, clock);
     return true;
   };
+  const { step, shift } = gridMoves(world, game, hold);
   const nothing = async (atLeast?: number, before?: () => Promise<void>) => (await hold(atLeast, before), true);
   const move = (by: number) =>
-    game.squares ? step(by) : game.hero ? walk(by) : game.textBox === 'stick' ? endsRound : nothing;
+    game.squares
+      ? step(by)
+      : game.pieces
+        ? shift(by)
+        : game.hero
+          ? walk(by)
+          : game.textBox === 'stick'
+            ? endsRound
+            : nothing;
   const tries = () =>
     Object.entries({ 'move.left': move(-1), 'move.right': move(1), a: press, b: turn }).map(([name, press]) => ({
       name,

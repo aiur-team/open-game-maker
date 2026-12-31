@@ -368,7 +368,7 @@ async function playThrough(
   if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
     said.push(`controls: ${await play.controlsShown()}`);
   const moved = await play.play();
-  said.push(`${moved} changed the game${play.notProven(moved.split(' and '))}`);
+  said.push(`${moved} changed the game${play.notProven(moved.replace(/ \(in \d.*\)$/u, '').split(' and '))}`);
   const skipped = player.hand.skipped();
   if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
   await player.still('played');
