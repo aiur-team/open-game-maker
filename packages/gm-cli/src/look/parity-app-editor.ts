@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { waiting } from './parity-app-editor-game.js';
+import { NO_TURNS, waiting } from './parity-app-editor-game.js';
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
@@ -180,7 +180,7 @@ const crypt: Piece[] = [
 ];
 
 /* The boards' bar shows Minerals 62 and Gas 40. */
-export const used = (source: string, usedPercent: number) => {
+const used = (source: string, usedPercent: number) => {
   return { id: source, label: source, usedPercent, resetsAt: null, basis: 'measured', observedAt: null, stale: false };
 };
 const design = { schemaVersion: 1, globals: {}, entities: {} };
@@ -196,6 +196,7 @@ const get = {
     live: null,
   },
   [`${at}/branches`]: { branches: [] },
+  [`${at}/conversation/messages`]: NO_TURNS,
   [`${at}/workers`]: { workers: [] },
   /* Players have an older build, so the editor opens its own once and keeps it. */
   [`${at}/published`]: { buildId: 'b_0' },

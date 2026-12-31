@@ -24,6 +24,7 @@ export {
   GlassMenu,
   GlassMenuItem,
   GlassResourceChip,
+  resourceWarning,
   GlassResourceMeter,
   GlassTag,
   GlassToast,

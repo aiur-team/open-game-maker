@@ -76,11 +76,11 @@ body{margin:0;background:#0f0e16}
 <circle cx="82" cy="544" r="7" fill="#74c8ed"></circle><circle cx="40" cy="608" r="6" fill="#f2ead6"></circle>
 </svg>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v10</strong><span class="ft-pill live">Live</span></div><div class="ft-sub">Boss rush</div></div></div>
-<div class="ft-row"><a class="ft-link" href="{{nightHref}}" aria-label="Night Mode fork"><span class="ft-line"><span class="ft-title">Night Mode</span><sc-if value="{{isOwnerTree}}" hint-placeholder-val="{{ true }}"><span class="ft-pill offered">Offered</span></sc-if></span><span class="ft-sub">Sam · from v8 · 2 versions ahead</span></a></div>
+<div class="ft-row"><a class="ft-link" href="{{nightHref}}" aria-label="Night Mode fork"><span class="ft-line"><span class="ft-title">Night Mode</span><sc-if value="{{isOwnerTree}}" hint-placeholder-val="{{ true }}"><span class="ft-pill offered">Offered</span></sc-if></span><span class="ft-sub">Kit · from v8 · 2 versions ahead</span></a></div>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v9</strong></div><div class="ft-sub">Night arena</div></div></div>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v8</strong></div><div class="ft-sub">Combo meter</div></div></div>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v7</strong></div><div class="ft-sub">Chain counter sound</div></div></div>
-<div class="ft-row"><a class="ft-link" href="{{chainHref}}" aria-label="Chain sounds fork"><span class="ft-line"><span class="ft-title">Chain sounds</span><span class="ft-pill merged">Merged</span></span><span class="ft-sub">Ava · from v6 · merged into v7</span></a></div>
+<div class="ft-row"><a class="ft-link" href="{{chainHref}}" aria-label="Chain sounds fork"><span class="ft-line"><span class="ft-title">Chain sounds</span><span class="ft-pill merged">Merged</span></span><span class="ft-sub">Ari · from v6 · merged into v7</span></a></div>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v6</strong></div><div class="ft-sub">Two-player mode</div></div></div>
 <div class="ft-row"><div class="ft-copy"><div class="ft-version"><strong>v5</strong></div><div class="ft-sub">New blob faces</div></div></div>
 <div class="ft-row"><a class="ft-link" href="{{zenHref}}" aria-label="Zen fork"><span class="ft-line"><span class="ft-title">Zen</span><span class="ft-pill open">Open</span></span><span class="ft-sub">Kim · from v4 · 1 version ahead</span></a></div>
@@ -124,12 +124,12 @@ class Component extends DCLogic {
     var search = new URLSearchParams(location.search);
     var player = view === 'player' || (view === 'tree' && search.get('role') === 'player');
     var forks = {
-      night: { name: 'Night Mode', author: 'Sam', base: 'v8', ahead: '2 versions ahead', status: 'Offered', badge: 'offered', features: [
+      night: { name: 'Night Mode', author: 'Kit', base: 'v8', ahead: '2 versions ahead', status: 'Offered', badge: 'offered', features: [
         { title: 'After-dark arena', description: 'A darker arena with glowing hazards and softer lighting.' },
         { title: 'Night soundtrack', description: 'A new soundtrack plays during night matches.' },
         { title: 'Lantern pickups', description: 'Players can collect lanterns to light nearby blocks.' }
       ] },
-      chain: { name: 'Chain sounds', author: 'Ava', base: 'v6', ahead: 'merged into v7', status: 'Merged', badge: 'merged', features: [
+      chain: { name: 'Chain sounds', author: 'Ari', base: 'v6', ahead: 'merged into v7', status: 'Merged', badge: 'merged', features: [
         { title: 'Chain counter sound', description: 'A rising sound accompanies longer chains.' },
         { title: 'Volume balance', description: 'Chain sounds stay clear under the music.' }
       ] },

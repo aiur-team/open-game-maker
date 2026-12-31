@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router';
 
-import { GlassBoardButton } from '../../../components/glass';
+import { GlassBoardButton, resourceWarning } from '../../../components/glass';
 import { useEnergy } from '../../energy/api';
 import { combinedReading } from '../../energy/resource-readings';
 import type { EditorBar } from '../GameEditor';
@@ -163,7 +163,7 @@ function ResourcesLink() {
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value} percent`);
   return (
     <Link
-      className="res top48"
+      className={['res top48', resourceWarning(minerals, gas)].filter(Boolean).join(' ')}
       to={{ pathname: `/g/${encodeURIComponent(gameId)}/resources`, search }}
       aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}
     >

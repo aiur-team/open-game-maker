@@ -5,6 +5,9 @@ export const timeout = { timeout: 10_000 };
 export const BOARDS = '/docs/design/ux-canvas/project/assets';
 const BUILD = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 
+/** A game's own chat in which nobody has written yet. */
+export const NO_TURNS = { messages: [], nextAfter: 0 };
+
 /** One of the boards' files, or a path that starts with a slash, and where it lies on their page. */
 type Picture = { file: string; css: string };
 /** A game as the editor's boards show it, with the board's own words, numbers and pictures. By the width of the board. */
@@ -173,6 +176,7 @@ export function gameEditor(game: BoardGame, arrive: AppFixture['arrive']): AppFi
       },
       [own]: { id, ownerId: 'u1', title: manifest.title, canEdit: true, visibility: 'private' },
       [`${own}/branches`]: { branches: [] },
+      [`${own}/conversation/messages`]: NO_TURNS,
       [`${own}/published`]: { buildId: BUILD, releaseId: 'r1', version: '1.0.0' },
       [`${own}/assets/allowlist`]: { assets: assets.map(({ id }) => ({ id })) },
       [`${own}/assets/scope`]: { resolved: { packs: ['pack'], only: [], excluded: [] } },
