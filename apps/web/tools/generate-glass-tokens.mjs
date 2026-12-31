@@ -3,11 +3,13 @@ import { fileURLToPath, URL } from 'node:url';
 import console from 'node:console';
 import process from 'node:process';
 import { format, resolveConfig } from 'prettier';
+import { pixelRows } from './pixel-rows.mjs';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
 const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
 const boardDestination = new URL('../src/glass-board-tokens.css', import.meta.url);
+const edgeDestination = new URL('../src/glass-edge-tokens.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
@@ -113,6 +115,19 @@ const output = await format(
     `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
+/* The edge drawn cheaper in Safari's engine (pixel-rows.mjs), the only one that knows this value. Everything else keeps
+   the edge's blur. The doubled selectors win over glass-tokens.css in whatever order a page loads the two. */
+const pixelEdge = [
+  [":root:root,\n[data-ogm-theme='dark'][data-ogm-theme]", tokens.component.rim],
+  ...['light', 'prism'].map((theme) => [
+    `[data-ogm-theme='${theme}'][data-ogm-theme]`,
+    { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
+  ]),
+].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${pixelRows(rim)};\n}`);
+const edgeOutput = await format(
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (background: -webkit-named-image(i)) {\n@media (resolution: 2dppx) {\n${pixelEdge.join('\n')}\n}\n}\n`,
+  { ...(await resolveConfig(fileURLToPath(edgeDestination))), parser: 'css' },
+);
 const pointerOutput = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${pointerProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(pointerDestination))), parser: 'css' },
@@ -121,6 +136,7 @@ for (const [path, content] of [
   [destination, output],
   [pointerDestination, pointerOutput],
   [boardDestination, boardOutput],
+  [edgeDestination, edgeOutput],
 ]) {
   if (process.argv.includes('--check')) {
     if ((await readFile(path, 'utf8').catch(() => '')) !== content) {

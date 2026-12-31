@@ -76,6 +76,27 @@ it('puts the edge on the listed glass parts and on nothing else', () => {
   expect([...new Set(edged(rules))]).toEqual(surfaces);
 });
 
+/* Safari's engine blurs every shadow of every glass part anew each time it draws; without a graphics card that made one
+   picture of the editor take about twice as long, most of it for the thin lines. At density 2 hard lines give the same
+   picture. At density 3 the engine drops some hard lines, and Chrome's engine shows steps, so there the blur stays. */
+it("draws only the thin lines of the edge without blur, only in Safari's engine at density 2, in every theme", () => {
+  const read = (file: string) => readFileSync(resolve(root, `apps/web/src/${file}.css`), 'utf8');
+  const blurs = (css: string) =>
+    [...css.matchAll(/--ogm-component-rim:\s*([^;]+);/g)].map(([, edge]) =>
+      [...edge!.matchAll(/inset \S+ \S+ (\S+) \S+ rgba/g)].map(([, blur]) => Number.parseFloat(blur!)),
+    );
+  const safari = read('glass-edge-tokens');
+  expect(safari.match(/@\w+ .*(?= \{)/g)).toEqual([
+    '@supports (background: -webkit-named-image(i))',
+    '@media (resolution: 2dppx)',
+  ]);
+  const everywhere = blurs(read('glass-tokens'));
+  expect(everywhere).toHaveLength(3);
+  for (const edge of everywhere) expect(Math.min(...edge)).toBeGreaterThan(0);
+  const soft = blurs(safari).map((edge) => edge.filter((blur) => blur > 0));
+  expect(soft).toEqual(everywhere.map((edge) => edge.filter((blur) => blur > 1)));
+});
+
 it('notices an own copy and a flat part that turned to glass', () => {
   const found = (css: string) => rulesOf('x.css', css).flatMap(own).length;
   expect(found('.a { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }')).toBe(1);

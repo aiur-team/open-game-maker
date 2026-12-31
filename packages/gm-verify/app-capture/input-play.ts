@@ -105,7 +105,7 @@ export class InputPlay {
     const patience = (await this.player.hand.textBox()) ? 0 : this.#life === undefined ? ROUND_OVER_MS : CLOSE_MS;
     for (const end = Date.now() + patience; Date.now() < end; await page.waitForTimeout(250)) {
       if (await this.player.titleBack()) break;
-      if (await this.player.inPlay()) return this.#clock.away(from);
+      if (await this.player.inPlay()) return void this.#clock.away(from);
     }
     /* The last round, not the shortest: one that ended as nobody pressed says little about the rounds of a player. */
     this.#life = lasted;
@@ -303,7 +303,7 @@ export class InputPlay {
     const after = await this.#state.ask();
     /* A round that ended meanwhile changed the state, not the press. */
     if (!after || !(await this.player.inPlay())) return undefined;
-    const answer = pressAnswer(idle, after);
+    const answer = this.#state.onlyPlaced(control, pressAnswer(idle, after));
     if (answer.quiet.length) this.#lives = true;
     if (control && this.#state.lag < SAMPLE_MS / 2) this.#tally.judge(answer.answered.length > 0);
     if (answer.answered.length && !(await this.#playsOn())) return undefined;
@@ -430,11 +430,11 @@ export class InputPlay {
         const from = Date.now();
         if (!(await this.player.inPlay())) this.#life = from - this.#roundAt;
         const lives = await this.player.goOn(alive);
-        this.#clock.away(from);
-        this.#roundAt = Date.now();
+        this.#roundAt = this.#clock.away(from);
         return lives;
       },
-      ...{ brief: () => this.#brief, inRound: () => this.#inRound(), away: (from) => this.#clock.away(from) },
+      ...{ brief: () => this.#brief, fresh: () => this.#again() },
+      ...{ inRound: () => this.#inRound(), away: (from) => this.#clock.away(from) },
     });
     if (steered) return steered;
     while (!over()) {
@@ -453,7 +453,7 @@ export class InputPlay {
         continue;
       }
       /* A prompt asks for its button again, and may take no other: that one goes on before the rest. */
-      const queue = search.close ? [] : [...tries];
+      const queue = search.close ? [] : tries.filter((control) => !this.#state.placesMove(control));
       for (let control = queue.shift(); control; control = queue.shift()) {
         const changed = await this.#trial(control);
         if (changed !== undefined) {

@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
-import type { StateSample } from '../src/qa/play-state';
-import { heardCount } from './input-hands';
+import type { PressAnswer, StateSample } from '../src/qa/play-state';
+import { heroPlace, numbersIn } from '../src/qa/stick-follow';
+import { heardCount, MOVES, type Try } from './input-hands';
 
 /** An empty answer that took this long was a timeout, not a game that has no state yet. */
 const SILENT_MS = 5_000;
@@ -16,6 +17,8 @@ export class GameState {
   lag = 0;
   /** Whether the game has reported a state at all: only then can its state judge presses where rounds are brief. */
   answered = false;
+  /** Whether it has said where its hero stands: then only that proves a control that moves him, and no picture does. */
+  #placed = false;
   /**
    * Each question a game lets time out costs the whole timeout. Two in a row (asked only in play, after the game is ready,
    * so not while it loads) mark it silent: it is not asked until it sends the app anything again.
@@ -42,7 +45,19 @@ export class GameState {
     }
     this.lag = took;
     if (now) this.answered = true;
+    if (now && !this.#placed) this.#placed = [...numbersIn(now.state).keys()].some(heroPlace);
     return now;
+  }
+
+  /** Whether this control moves the hero and the game says where he stands. */
+  placesMove(control?: Try): boolean {
+    return this.#placed && !!control && MOVES.test(control.name);
+  }
+
+  /** What a press did, of which only his place counts for a control that moves him: he may turn and stay where he is. */
+  onlyPlaced(control: Try | undefined, answer: PressAnswer): PressAnswer {
+    if (!this.placesMove(control)) return answer;
+    return { ...answer, answered: answer.answered.filter((path) => heroPlace(`.${path}`)) };
   }
 
   /** Samples `gapMs` apart; `between` spends the time between two. The last comes just before what follows. */
