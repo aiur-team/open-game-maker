@@ -69,7 +69,6 @@ export function ReviewPlay({
       current = false;
     };
     // The picture grows once, when the game opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useImperativeHandle(handle, () => ({
     leave: async () => {

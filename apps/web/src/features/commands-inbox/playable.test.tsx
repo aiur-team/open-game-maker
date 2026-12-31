@@ -1,15 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  advance,
-  designUrls,
-  fallSpeedCommand,
-  gate,
-  mounts,
-  playOption,
-  ready,
-  renderDeck,
-} from './playable-test-fixture';
+import { advance, designUrls, gate, mounts, playOption, ready, renderDeck } from './playable-test-fixture';
 
 describe('playable review cards', () => {
   it('does not mount a playable option before its iPhone check passes', async () => {
