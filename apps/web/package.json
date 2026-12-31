@@ -22,6 +22,8 @@
     "test:creation-smoke": "playwright test --config system.playwright.config.ts"
   },
   "dependencies": {
+    "@aiur/attention-inbox": "file:vendor/aiur-attention-inbox",
+    "@aiur/build-activity-board": "file:vendor/aiur-build-activity-board",
     "@aiur/conversation": "file:vendor/aiur-conversation",
     "@better-auth/passkey": "1.7.15",
     "@colyseus/sdk": "0.18.9",

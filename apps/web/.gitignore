@@ -5,3 +5,5 @@ public/art/
 .netlify/
 test-results/
 playwright-report/
+# Reviewed Aiur packages are kept as built.
+!vendor/aiur-*/dist/
