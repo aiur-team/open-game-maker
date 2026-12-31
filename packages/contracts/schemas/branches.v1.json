@@ -409,6 +409,68 @@
             "saves": {
               "type": "boolean",
               "const": true
+            },
+            "clashes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "undo": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "preset",
+                      "fight"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "rev": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "waited": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "row": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "after",
+                  "row"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

@@ -49,6 +49,7 @@ const data = {
   [`${at}/branches/forest/design`]: { rev: 1, buildId: 'b5', doc: design },
   [`${at}/published`]: { buildId: 'b4', releaseId: 'r4', version: '3.0.0' },
   [`${at}/publish-checks`]: { records: [] },
+  [`${at}/clashing-offers`]: { offers: [] },
   [`${at}/builds`]: { builds: [{ id: 'b4', branchId: 'main', status: 'tested', artifact: 'present' }] },
   [`${at}/releases`]: { releases },
   [`${at}/publish-preview`]: {

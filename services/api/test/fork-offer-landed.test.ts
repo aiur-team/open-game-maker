@@ -1,122 +1,19 @@
-import type { CommitOp, MergePlan, OfferedSave, SavedClash } from '@ogm/contracts';
-import { schema } from '@ogm/db';
-import { commitScene } from '@ogm/design-log';
-import { and, eq } from 'drizzle-orm';
+import type { SavedClash } from '@ogm/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { landMergePlan, previewMergePlan } from '../src/branches/merge.js';
-import { mergedVersions } from '../src/branches/merged-versions.js';
-import { acquireLease } from '../src/design/lease.js';
-import { getDesignRuntime } from '../src/design/routes.js';
 import { resolveBranch } from '../src/design/store.js';
 import { offerLander } from '../src/editor-commits/offers.js';
 import { awaitCommit } from '../src/editor-commits/waiting.js';
 import * as commits from '../src/game-source/commit-reads.js';
 import { missingOffer, requireOffersBuilt } from '../src/releases/merged-offers.js';
 import { savedSceneSettings } from '../src/scenes/settings.js';
-import { blankScene, readScene, writeScene } from '../src/scenes/store.js';
-import { asUser } from './helpers.js';
-import { ownRepositories } from './own-repositories.js';
+import { readScene, writeScene } from '../src/scenes/store.js';
 import { ids, now } from './release-fixtures.js';
-
-const VERSION = 'd'.repeat(40);
-const json = (value: unknown) => JSON.stringify(value);
-const extra = (order: number) => {
-  const blank = blankScene('spooky-night', 'crypt');
-  return { ...blank, layers: { ...blank.layers, extra: { kind: 'objects' as const, order } } };
-};
-
-function crypt(): OfferedSave {
-  const saved = commitScene({
-    ...{ head: { rev: 0, doc: blankScene('spooky-night', 'crypt') }, log: [], baseRev: 0, doc: extra(3) },
-    ...{ author: 'creator', source: 'editor', label: '', now: new Date('2026-10-01T00:00:00Z') },
-  });
-  if (!saved.ok) throw new Error('fixture');
-  return {
-    ...{ kind: 'scene', id: 'crypt', name: 'Old crypt' },
-    files: [
-      { path: 'scenes/crypt.scene.json', content: json(saved.head) },
-      { path: 'scenes/crypt.revs.jsonl', content: `${json(saved.revision)}\n` },
-      { path: 'scenes/crypt.settings.json', content: json({ name: 'Old crypt', fields: {}, inPool: true }) },
-    ],
-  };
-}
-const fast: OfferedSave = {
-  ...{ kind: 'preset', id: 'fast', name: 'Fast' },
-  files: [
-    {
-      path: 'editor/presets/fast.json',
-      content: json({ list: 'arena/settings', label: 'Fast', body: { values: { speed: 9 } } }),
-    },
-  ],
-};
-const gone: OfferedSave = { kind: 'fight', id: 'spears', name: 'Spears', files: [] };
+import { crypt, extra, fast, gone, takenVersion, VERSION } from './taken-version.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/** A version that took an offer with these scenes, presets and fights, and hasn't been merged into Main. */
-async function takenVersion(saves: OfferedSave[], saved: SavedClash[] = [], rebuild = false) {
-  const context = await ownRepositories();
-  const { app, deps, answers, offer, decide, commit } = context;
-  const { source } = getDesignRuntime(deps);
-  const saveNamed = (id: string, kind: 'preset' | 'fight', label: string) =>
-    deps.db
-      .insert(schema.editorSaved)
-      .values({ gameId: ids.game, kind, id, label, body: '[]', createdBy: ids.user, updatedAt: now })
-      .run();
-  saveNamed('spears', 'fight', 'Spears');
-  const { id } = (await (await offer()).json()) as { id: string };
-  const { plan: taking } = (await (await decide(id, 'take')).json()) as { plan: MergePlan };
-  const version = taking.targetBranchId;
-  const lease = (branchId: string) => ({
-    ...{ actor: ids.user, sessionId: 's' },
-    token: acquireLease(deps.sqlite, { gameId: ids.game, branchId, userId: ids.user, sessionId: 's' }).token,
-  });
-  await previewMergePlan(deps.sqlite, source, ids.game, taking.id);
-  await landMergePlan(deps.sqlite, source, ids.game, taking.id, lease(version));
-
-  answers.land_offer = { ok: true, sha: 'b'.repeat(40), landing: { saved, saves, rebuild } };
-  const post = async (path: string, body: object = {}) => {
-    const response = await app.request(`/api/v1/games/${ids.game}/branches/main/merges${path}`, {
-      ...{ method: 'POST', body: json(body) },
-      headers: { ...asUser(ids.user), 'content-type': 'application/json' },
-    });
-    return { status: response.status, body: (await response.json()) as MergePlan & { error?: string } };
-  };
-  const start = () => post('', { sourceBranchId: version });
-  const land = async (planId: string) => {
-    await post(`/${planId}/preview`);
-    const { sessionId, token } = lease(ids.main);
-    return post(`/${planId}/land`, { sessionId, token });
-  };
-  const named = (kind: 'preset' | 'fight', savedId: string) =>
-    deps.db
-      .select()
-      .from(schema.editorSaved)
-      .where(
-        and(
-          ...[eq(schema.editorSaved.gameId, ids.game), eq(schema.editorSaved.kind, kind)],
-          eq(schema.editorSaved.id, savedId),
-        ),
-      )
-      .get();
-  const waiting = () =>
-    deps.db
-      .select()
-      .from(schema.uncommittedSaves)
-      .where(eq(schema.uncommittedSaves.gameId, ids.game))
-      .all()
-      .map(({ kind, id: saveId }) => `${kind}/${saveId}`)
-      .sort();
-  const merged = () =>
-    mergedVersions(deps.sqlite, ids.main, 0, resolveBranch(deps.sqlite, ids.game, 'main').headRev).merged;
-  const landings = () =>
-    context.operations.filter((op): op is Extract<CommitOp, { kind: 'land_offer' }> => op.kind === 'land_offer');
-  const tick = offerLander(deps, { commit: { execute: commit } });
-  return { ...context, post, start, land, named, waiting, merged, landings, tick };
-}
 
 it('puts the offered scenes, presets and fights into the editor only with the merge into Main', async () => {
   const { deps, start, land, named, waiting, merged, landings, tick } = await takenVersion([crypt(), gone, fast]);
@@ -174,21 +71,6 @@ it('lands nothing when Main changed after its owner chose, or can’t hold the f
   const verdict = { allowed: false, reasons: [{ code: 'path' as const, detail: 'both' }] };
   answers.land_offer = { ok: false, clashes: ['src/main.js'], verdict };
   expect(await start()).toEqual({ status: 409, body: { error: 'offer_code_clash', clashes: ['src/main.js'] } });
-});
-
-it('tells the operator at once, and only once, when what reached Main meanwhile clashes', async () => {
-  const { deps, answers, commit, start, land } = await takenVersion([]);
-  await land((await start()).body.id);
-  const verdict = { allowed: false, reasons: [{ code: 'path' as const, path: 'src/main.js', detail: 'both' }] };
-  answers.land_offer = { ok: false, clashes: ['src/main.js'], verdict };
-  let clock = Date.now();
-  const tell = vi.fn<(text: string) => Promise<boolean>>(async () => true);
-  const tick = offerLander(deps, { commit: { execute: commit }, now: () => clock, tell });
-  await tick();
-  expect(tell).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('clashes with Main'));
-  clock += 61 * 60_000;
-  await tick();
-  expect(tell).toHaveBeenCalledOnce();
 });
 
 it('tries the merge in git until it works, and tells the operator once after an hour', async () => {

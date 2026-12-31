@@ -3,6 +3,7 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
+import { heldSaves } from '../forks/replaced-saves.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
 import { filesOf } from './files.js';
 import { offerDropper, offerLander } from './offers.js';
@@ -91,7 +92,8 @@ export function editorCommitter(deps: Pick<AppDeps, 'db' | 'log'>, options: Comm
     for (const game of new Map(waiting.map((each) => [each.game.id, each.game])).values()) {
       const gameId = game.id;
       if (paused.holds(gameId)) continue;
-      const saves = waiting.map(({ save }) => save).filter((save) => save.gameId === gameId);
+      const held = heldSaves(db, gameId);
+      const saves = waiting.map(({ save }) => save).filter((save) => save.gameId === gameId && !held(save));
       const { ready, unreleased } = byRelease(db, game, saves);
       const reasons = [
         ready.length ? await commitSaves(gameId, ready, {}) : undefined,
