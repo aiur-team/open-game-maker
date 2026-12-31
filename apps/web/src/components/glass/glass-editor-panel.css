@@ -203,21 +203,21 @@
   width: 360px;
 }
 /*
- * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 377px
- * is that much and the header. On a low screen the settings still get about half the panel.
+ * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 389px
+ * is that much, the header and the panel's end. On a low screen the settings still get about half the panel.
  */
 .ev .rp .sect {
   flex: none;
-  max-height: max(var(--panel-height) * 0.48, var(--panel-height) - 377px);
+  max-height: max(min(var(--panel-height) * 0.48 - 1px, 343px), var(--panel-height) - 389px);
   border-top: 1px solid var(--rule);
-  margin: 4px 0 -12px;
+  margin-top: 4px;
   padding-top: 6px;
   display: flex;
   flex-direction: column;
 }
-/* Its padding is the gap to the name and the panel's own edge, and leaves room for rings and glows. */
+/* Its padding is the gap to the name, and leaves room for rings and glows. */
 .ev .rp .sect > .scr {
-  padding: 8px 0 12px;
+  padding: 8px 0 0;
 }
 .ev .rp .hd {
   display: flex;

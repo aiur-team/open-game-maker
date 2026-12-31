@@ -287,7 +287,7 @@ ABCatalogueStates shows a game's assets with a rating being given and with sever
 
 ## A placed thing's values (#4438, 2026-12-31)
 
-V2PlaceEdit and the values on V2CellarArenaDesktop follow `prototypes/ui/editor-properties`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554) on 2026-12-31: the name with its pencil instead of the path, Position and Raise first, tags, Copy, Lock and Delete in one row, and the handles while Edit is in the hand.
+V2PlaceEdit and the values on V2CellarArenaDesktop follow `prototypes/ui/editor-properties`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554) on 2026-12-31: the name with its pencil instead of the path, Position and Raise first, tags, Copy, Lock and Delete in one row, the handles while Edit is in the hand, and the list that ends 12 px above the edge of the panel.
 
 ## The arena's settings (#4442, 2026-12-31)
 
