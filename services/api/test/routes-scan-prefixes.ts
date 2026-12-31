@@ -25,6 +25,7 @@ export const shippedPrefixes = [
   '/api/catalog',
   '/api/v1',
   '/internal',
+  '/api/v1/admin/costs',
   '/api/v1',
   '/api/v1', // creator-promotions
   '/api/v1',

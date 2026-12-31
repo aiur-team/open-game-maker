@@ -47,6 +47,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/admin/assets': 'GET PATCH',
   '/api/v1/admin/budget': 'GET',
   '/api/v1/admin/builds': 'GET',
+  '/api/v1/admin/costs': 'GET',
   '/api/v1/admin/game-imports': 'POST',
   '/api/v1/admin/game-imports/:id': 'GET',
   '/api/v1/admin/game-imports/:id/cancel': 'POST',

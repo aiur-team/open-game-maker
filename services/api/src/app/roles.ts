@@ -39,6 +39,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   catalog: studio,
   commands: studio,
   'commit-boundary': studio,
+  costs: studio,
   'creator-analytics': both,
   'creator-promotions': studio,
   credits: both,
