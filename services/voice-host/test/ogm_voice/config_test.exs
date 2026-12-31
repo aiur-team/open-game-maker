@@ -61,6 +61,35 @@ defmodule OgmVoice.ConfigTest do
     assert {:error, :unconfigured} = transcriber.start(opts)
   end
 
+  test "OpenAI runs the voice button on its own key while narration stays on ElevenLabs" do
+    keys = ["OPENAI_API_KEY", "ELEVENLABS_API_KEY"]
+    previous = Map.new(keys, &{&1, System.get_env(&1)})
+    on_exit(fn -> Enum.each(previous, fn {name, value} -> restore_env(name, value) end) end)
+    System.put_env("OPENAI_API_KEY", "openai-test-key")
+    System.delete_env("ELEVENLABS_API_KEY")
+
+    env =
+      Map.merge(@env, %{
+        "OGM_VOICE_PROVIDER" => "openai_realtime",
+        "OGM_VOICE_LLM" => "gpt-realtime-2.1",
+        "OGM_VOICE_CLEANUP_ROOT" => "/var/lib/ogm/voice-cleanup"
+      })
+
+    config = Config.from_env!(env)
+    {:ok, vc} = VoiceConverse.Config.new(Config.voice_converse(config))
+    assert vc.provider == {VoiceConverse.Providers.OpenAIRealtime, []}
+    assert :ok = VoiceConverse.Config.check_session_start(vc)
+    assert VoiceConverse.availability(vc) == :ok
+
+    assert [transcriber: OgmVoice.OpenAITranscriber, transcriber_opts: [api_key_fun: key]] = Config.dictation(config)
+    assert key.() == "openai-test-key"
+
+    narration = Config.narration(config)
+    assert narration[:provider] == VoiceConverse.Providers.ElevenLabsAgents
+    assert narration[:provider_id] == :elevenlabs_agents
+    assert {:error, :missing} = narration[:credentials].fetch(narration[:provider_id], :render)
+  end
+
   test "narration renders stay off until explicitly enabled, so a provider key alone never spends" do
     assert %Config{narration_enabled: false} = Config.from_env!(Map.put(@env, "OGM_VOICE_NARRATION_ENABLED", ""))
     assert %Config{narration_enabled: true} = Config.from_env!(Map.put(@env, "OGM_VOICE_NARRATION_ENABLED", "true"))
