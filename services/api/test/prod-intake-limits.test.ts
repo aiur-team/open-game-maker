@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
@@ -52,6 +52,12 @@ async function world() {
   const rows = () => deps.db.select().from(schema.prodIntake).all().length;
   return { sendPlay, sendLoad, waiting, rows };
 }
+
+// Events that are more than a week old are left out, so the clock stands where these events are.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(load.ts) }));
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('limits of the production intake', () => {
   it('takes what the app sends at its largest', async () => {
