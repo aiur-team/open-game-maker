@@ -126,6 +126,7 @@ export function VersionsList({
       </GlassUserList>
       <div ref={second}>
         <OtherVersions
+          gameId={gameId}
           gamePath={gamePath}
           branches={others}
           builds={builds}
