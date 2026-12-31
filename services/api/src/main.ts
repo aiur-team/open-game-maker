@@ -24,10 +24,12 @@ import { readGitVersion } from './app/version.js';
 import { parseEmailList } from './auth/access.js';
 import { loadAuthEnv } from './auth/env.js';
 import { publishesIdle } from './builds/job-lock.js';
+import { offersAsCommits, turnedOn } from './forks/offer-switch.js';
 
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
 const env = loadApiEnv();
+offersAsCommits.on = turnedOn(env.OGM_OFFERS_AS_COMMITS);
 const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 const { sqlite, db } = openDb(join(env.OGM_DATA_DIR, 'ogm.sqlite3'));
 log({ event: 'migrated', ...migrate({ sqlite }) });

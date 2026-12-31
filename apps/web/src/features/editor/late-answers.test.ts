@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { doc } from './session-test-fixtures';
 import { open, REFUSED, toasts } from './unsent-edits-test-fixture';
+import { LAST_LOST, MOVED_AWAY } from './unsent-edits';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -83,7 +84,7 @@ describe('a tab that another one has taken over from', () => {
     void edit('light', 'night');
     await vi.advanceTimersByTimeAsync(2_100);
     await store.getState().loseLease('other-session');
-    expect(toasts()).toEqual(['Not saved']);
+    expect(toasts()).toEqual([`${MOVED_AWAY} ${LAST_LOST}`]);
     for (const light of ['night', 'cave']) {
       store.getState().receive(another('light', light));
       expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: server.rev, doc: server.doc });
@@ -118,7 +119,7 @@ describe('a tab that another one has taken over from', () => {
     await later();
     store.getState().receive(another('music', 'calm'));
     await later();
-    expect(toasts()).toEqual(['Not saved']);
+    expect(toasts()).toEqual([`${MOVED_AWAY} ${LAST_LOST}`]);
 
     server.is = 'well';
     await vi.waitFor(() => expect(store.getState().headRev).toBe(6));
@@ -128,6 +129,14 @@ describe('a tab that another one has taken over from', () => {
       expect(game.shows).toEqual(server.doc);
       store.getState().receive(another('light', light));
     }
+  });
+
+  it('says it once, and keeps saying it until Reload', async () => {
+    const { store } = open();
+    await store.getState().loseLease('other-session');
+    await store.getState().loseLease('other-session');
+    expect(notifyState().toasts).toEqual([expect.objectContaining({ text: MOVED_AWAY, stays: true })]);
+    expect(notifyState().toasts[0]?.choices?.map(({ label }) => label)).toEqual(['Reload']);
   });
 
   it('stops asking for it when the editor closes', async () => {
@@ -142,7 +151,7 @@ describe('a tab that another one has taken over from', () => {
   });
 
   it.each([
-    ['nothing about a change that is saved', false],
+    ['only that editing moved away when its change is saved', false],
     ['that the change behind it is lost', true],
   ])('says %s', async (_, another) => {
     const { server, store, edit, postTransaction, saved } = open();
@@ -157,7 +166,7 @@ describe('a tab that another one has taken over from', () => {
     await vi.waitFor(() => expect(store.getState().headRev).toBe(5));
     await store.getState().loseLease('other-session');
     expect(saved()).toEqual(['light night']);
-    expect(toasts()).toEqual(another ? ['Not saved'] : []);
+    expect(toasts()).toEqual([another ? `${MOVED_AWAY} ${LAST_LOST}` : MOVED_AWAY]);
     expect(store.getState().doc).toEqual(server.doc);
   });
 });

@@ -121,5 +121,11 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'New Game makes a private repository for each new game (default false: a folder in the instance repository)',
   },
+  {
+    name: 'OGM_OFFERS_AS_COMMITS',
+    unit: 'api',
+    kind: 'string',
+    doc: '`true`: a copy offers its files with its design; anything else is off (design changes only)',
+  },
   ...OGM_COSTS_ENV_NAMES,
 ];

@@ -26,7 +26,10 @@ function readScope(root: string, requested: string) {
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const field = issue?.path.length ? issue.path.join('.') : 'scope';
-      throw new UsageError(`invalid agreed scope at ${field}`, 'fix the JSON and run gm scope done again');
+      throw new UsageError(
+        `invalid agreed scope at ${field}: ${issue?.message}`,
+        'fix the JSON and run gm scope done again',
+      );
     }
     const expected = join(root, '.gm', 'scope', `${parsed.data.session_id}.json`);
     if (path !== resolve(expected) || basename(path) !== `${parsed.data.session_id}.json`) {

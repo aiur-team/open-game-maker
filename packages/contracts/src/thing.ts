@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export type { EditorRing } from './rings.js';
+
 /**
  * What a creator gives a placed thing beside its place, in the same shape on every canvas. Absent means the default. It
  * lives in `props.thing` of a design entity or a scene piece and in `ArenaPlacement.thing`; read and write it with

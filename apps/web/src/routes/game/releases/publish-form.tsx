@@ -9,6 +9,7 @@ import {
   isInputRefusal,
   isListOutdated,
   mayOverrideInputs,
+  missingText,
   musicText,
   releaseErrorMessage,
 } from './rules';
@@ -44,7 +45,7 @@ export function usePublishForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (listed === undefined || busy || text.trim() === '') return;
+    if (listed === undefined || listed.missing || busy || text.trim() === '') return;
     setBusy(true);
     setWriteError(undefined);
     try {
@@ -85,8 +86,11 @@ export function usePublishForm({
     listed,
     busy,
     pending: preview.isPending,
-    ready: listed !== undefined && !busy && text.trim() !== '',
-    error: writeError ?? (preview.isError ? releaseErrorMessage(preview.error, 'Preview unavailable') : undefined),
+    ready: listed !== undefined && !listed.missing && !busy && text.trim() !== '',
+    error:
+      writeError ??
+      missingText(listed?.missing) ??
+      (preview.isError ? releaseErrorMessage(preview.error, 'Preview unavailable') : undefined),
     submit: (event: FormEvent) => void submit(event),
   };
 }

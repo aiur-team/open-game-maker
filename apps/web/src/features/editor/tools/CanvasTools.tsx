@@ -21,10 +21,11 @@ import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
-import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
+import { sayLocked, usePlacedThings, type CanvasThings, type PlacedThing } from './placed-things';
 import { usePlayFrom } from './play-from';
 import { groupOf, tapped } from './thing-names';
 import { usePress, type By, type Drag, type Press } from './press';
+import { useGameRings } from './rings';
 
 const overTrash = ({ x, y }: PagePoint) =>
   document.elementFromPoint?.(x, y)?.closest('[data-editor-tool="trash"]') != null;
@@ -55,6 +56,9 @@ function useProperties({ selection, thing: find }: CanvasThings) {
   return show;
 }
 
+/** A map marks what is selected itself. */
+const NO_RINGS: readonly PlacedThing[] = [];
+
 /** The four tools' work on the canvas, over the running game or an open map scene and under the navs. */
 export function CanvasTools() {
   const { editor, tool } = useEditorShell();
@@ -67,6 +71,7 @@ export function CanvasTools() {
   const card = usePlaceTarget()?.card !== undefined;
   const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
   const carry = useCarry(things);
+  const inGame = useGameRings(things.map ? NO_RINGS : selected);
   useAddingEnds(card);
   const focusable = !card && !arena?.focusSuspended;
   const handles = only && (
@@ -91,7 +96,7 @@ export function CanvasTools() {
             </div>
           )
         : selected.map(({ id, thing }) => (
-            <Ring key={id} id={id} locked={thing.locked}>
+            <Ring key={id} id={id} locked={thing.locked} inGame={inGame.has(id)}>
               {handles}
             </Ring>
           ))}
@@ -105,12 +110,15 @@ const LockMark = () => (
   </span>
 );
 
-function Ring({ id, locked, children }: { id: string; locked?: boolean; children: ReactNode }) {
+type RingProps = { id: string; locked?: boolean; inGame: boolean; children: ReactNode };
+
+/** What goes with a selected thing. The ring itself only where the game has not drawn it. */
+function Ring({ id, locked, inGame, children }: RingProps) {
   const box = useThingBox(id);
   const refused = useCanvasView((view) => view.refused) && !locked;
   return box ? (
     <div className="ent" style={box}>
-      <div className="selring" data-locked={locked} data-refused={refused || undefined} />
+      {inGame ? null : <div className="selring" data-locked={locked} data-refused={refused || undefined} />}
       {locked ? <LockMark /> : null}
       {children}
     </div>

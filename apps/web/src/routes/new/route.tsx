@@ -1,3 +1,4 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
@@ -5,7 +6,8 @@ import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wiz
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
 import { LastNewGameSheet } from './LastNewGameSheet';
-import { NewGameScreen } from './NewGameScreen';
+
+export const NewGameScreen = lazyScreen(() => import('./NewGameScreen'), 'NewGameScreen');
 
 function MakerWizard({
   userId,

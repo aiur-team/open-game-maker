@@ -15,6 +15,10 @@ const modules = import.meta.glob('../routes/*/route.tsx', { eager: true }) as Re
 
 export const screenRouteObjects = collectScreenRoutes(modules);
 
+for (const { route } of Object.values(modules))
+  if (route?.load && matchPath({ path: route.path, end: false }, window.location.pathname))
+    route.load().catch(() => {});
+
 export function collectScreenRoutes(routeModules: Record<string, ScreenModule>): RouteObject[] {
   return screenRoutes(routeModules, AppChrome);
 }
