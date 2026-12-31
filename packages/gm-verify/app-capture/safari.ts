@@ -2,9 +2,9 @@
 import { webkit, type Browser } from 'playwright';
 import { launchWebkit } from '../src/browser';
 
-/** A computer that is off, or on which somebody plays, does not answer at all. */
+/** A computer that is off, or on which somebody plays, does not answer; behind a tunnel the line is cut at once. */
 const CONNECT_MS = 15_000;
-const SILENT = /ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|Timeout \d+ms/u;
+const SILENT = /socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|Timeout \d+ms/u;
 
 /**
  * `OGM_INPUT_CHECK_WEBKIT` is the address of a server as in `ops/webkit-server`. The page still comes from this computer:

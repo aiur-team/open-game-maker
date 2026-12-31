@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createServer as listen } from 'node:net';
 import type { AddressInfo } from 'node:net';
 
 import { webkit, type Browser } from 'playwright';
@@ -33,6 +34,11 @@ async function refusing(): Promise<{ port: number; close(): void }> {
 it('plays on this computer when the other one is off or refuses, says which, and never names the address', async () => {
   vi.mocked(launchWebkit).mockResolvedValue('local' as unknown as Browser);
   const off = await openSafari(`ws://127.0.0.1:1/${SECRET}`);
+  /* An SSH tunnel to a computer whose server is off takes the connection, and then cuts it. */
+  const tunnel = listen((line) => line.destroy());
+  await new Promise<void>((done) => tunnel.listen(0, '127.0.0.1', done));
+  const cut = await openSafari(`ws://127.0.0.1:${(tunnel.address() as AddressInfo).port}/${SECRET}`);
+  tunnel.close();
   const server = await refusing();
   const refused = await openSafari(`ws://127.0.0.1:${server.port}/${SECRET}`);
   server.close();
@@ -40,5 +46,6 @@ it('plays on this computer when the other one is off or refuses, says which, and
     browser: 'local',
     where: "; Safari's engine on this computer, as the other one did not answer",
   });
+  expect(cut).toEqual(off);
   expect(refused).toEqual({ browser: 'local', where: "; Safari's engine on this computer, as the other one refused" });
 });
