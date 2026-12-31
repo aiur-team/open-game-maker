@@ -181,7 +181,9 @@ test('two fingers move a map in every tool, and one looks around over its floor'
     await choose(page, name);
     const [scale] = await view();
     let x = 0;
-    await pinchAndLift(page, at, right(at, 70), async () => {
+    /* Over the open values of a selected piece. */
+    const above = { ...at, y: at.y - 16 };
+    await pinchAndLift(page, above, right(above, 70), async () => {
       await expect.poll(async () => (await view())[0]).toBeGreaterThan(scale!);
       x = (await view())[1]!;
     });

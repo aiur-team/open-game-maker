@@ -1,9 +1,8 @@
-import type { EditorField, Entity } from '@ogm/contracts/browser';
+import type { EditorField } from '@ogm/contracts/browser';
 import { canonical } from '@ogm/design-log/browser';
 
 import { GlassDevControl, GlassSegmented, GlassSlider } from '../../../components/glass';
 import { EditorFields, fieldDefaults } from '../fields/EditorFields';
-import { controlContext } from '../Inspector';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { Action } from './Action';
 import { OneOrAll, useOneOrAll } from './OneOrAll';
@@ -11,7 +10,7 @@ import { hasInput } from '../settings/control-inputs';
 import { listKeys } from '../settings/keys';
 import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
-import { useEditorShell } from '../shell';
+import { useEditorControls, useEditorShell } from '../shell';
 import type { CanvasThings, Own, PlacedThing } from '../tools/placed-things';
 import { PositionRow } from './PositionRow';
 import { Tags } from './Tags';
@@ -22,9 +21,8 @@ const idsOf = (things: readonly PlacedThing[]) => things.map(({ id }) => id);
 const NO_FIELDS: readonly EditorField[] = [];
 
 /**
- * A placed thing, with the same rows and actions on every canvas, in the order of V2PlaceEdit.dc.html. What that board
- * does not draw (prototypes/ui/editor-properties) ends the list. A row is missing only where the game cannot do it. A
- * locked thing stays where it is and as large as it is.
+ * A placed thing, with the same rows and actions on every canvas (prototypes/ui/editor-properties). A row is missing
+ * only where the game cannot do it. A locked thing stays where it is and as large as it is.
  */
 export function ThingProperties({ things, thing }: { things: CanvasThings; thing: PlacedThing }) {
   const { editor, openProperties, size } = useEditorShell();
@@ -34,36 +32,27 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
   const fixed = disabled || locked;
   const oneOrAll = useOneOrAll(things, thing);
   const { isAll, among = [thing] } = oneOrAll;
+  const way = compass(facing);
   /* Other rows for the other choice, so a value that still rests is saved for the things it was made for. */
   const whom = isAll ? 'all' : 'one';
   const entity = things.map ? undefined : editor.session.doc.entities[id];
-  const remove = { disabled: fixed, onClick: () => things.remove([id]) };
-  const rows = (
-    <>
+  return (
+    <div className="set" onKeyDown={listKeys}>
       {things.error ? <p role="alert">{things.error}</p> : null}
       <OneOrAll {...oneOrAll} />
       <div className="fixed" data-locked={locked || undefined}>
-        {isAll ? null : typeof facing === 'number' ? (
-          <SliderRow
-            {...{ things, thing, among, disabled: fixed }}
-            {...{ label: 'Facing', value: facing, min: 0, max: 345, step: 15 }}
-            read={() => facing}
-            say={(degrees) => `${Math.round(degrees)}°`}
-            change={(degrees) => ({ facing: degrees })}
-          />
-        ) : facing ? (
+        {isAll ? null : <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />}
+        {isAll || !way ? null : (
           <GlassDevControl label="Facing">
             <GlassSegmented
               label="Facing"
-              value={facing.now}
+              value={way.now}
               disabled={fixed}
-              options={[...facing.ways]
-                .sort((one, other) => 'NESW'.indexOf(one) - 'NESW'.indexOf(other))
-                .map((way) => ({ value: way, label: way }))}
-              onValueChange={(way) => things.set([id], { facing: way })}
+              options={way.ways.map((value) => ({ value, label: value }))}
+              onValueChange={(value) => things.set([id], { facing: way.save(value) })}
             />
           </GlassDevControl>
-        ) : null}
+        )}
         {chip?.size ? (
           <SliderRow
             key={`size ${whom}`}
@@ -77,68 +66,58 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
         ) : null}
       </div>
       <Fields key={`fields ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
-      {entity ? <Settings key={`settings ${whom}`} entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
-      {isAll ? null : (
-        <div className="fixed" data-locked={locked || undefined}>
-          <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />
-        </div>
-      )}
-    </>
-  );
-  const rest = (
-    <>
+      {entity ? <Settings key={`settings ${whom}`} ids={idsOf(among)} disabled={disabled} /> : null}
       <Tags key={`tags ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {isAll ? null : (
-        <ButtonRow>
-          <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
-            Copy
-          </Action>
-          <Action
-            icon={locked ? 'unlock' : 'lock'}
-            aria-pressed={locked}
-            disabled={disabled}
-            onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
-          >
-            {locked ? 'Unlock' : 'Lock'}
-          </Action>
-          {size === 'desktop' ? (
-            <Action icon="trash" {...remove}>
+        <>
+          <ButtonRow>
+            <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
+              Copy
+            </Action>
+            <Action
+              icon={locked ? 'unlock' : 'lock'}
+              aria-pressed={locked}
+              disabled={disabled}
+              onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
+            >
+              {locked ? 'Unlock' : 'Lock'}
+            </Action>
+            <Action icon="trash" disabled={fixed} onClick={() => things.remove([id])}>
               Delete
             </Action>
-          ) : null}
-        </ButtonRow>
-      )}
-    </>
-  );
-  /* The computer's boards have no Done: the cards stay beside the thing. */
-  if (size === 'desktop')
-    return (
-      <div className="set" onKeyDown={listKeys}>
-        {rows}
-        {rest}
-      </div>
-    );
-  return (
-    <>
-      <div className="set" onKeyDown={listKeys}>
-        {rows}
-        {isAll ? null : (
-          <ButtonRow>
-            <PanelButton tone="ghost" {...remove}>
-              Delete
-            </PanelButton>
-            <PanelButton tone="go" onClick={() => openProperties(undefined)}>
-              Done
-            </PanelButton>
           </ButtonRow>
-        )}
-      </div>
-      <div className="set beyond" onKeyDown={listKeys}>
-        {rest}
-      </div>
-    </>
+          {size === 'desktop' ? null : (
+            <ButtonRow>
+              <PanelButton tone="go" onClick={() => openProperties(undefined)}>
+                Done
+              </PanelButton>
+            </ButtonRow>
+          )}
+        </>
+      )}
+    </div>
   );
 }
+
+/** Which way a thing looks, seen from above. One that turns freely may look between two of them. */
+function compass(facing: PlacedThing['facing']) {
+  if (typeof facing === 'number')
+    return {
+      ways: COMPASS,
+      now: COMPASS.find((way) => DEGREES[way] === facing) ?? '',
+      save: (way: string): number | string => DEGREES[way as keyof typeof DEGREES],
+    };
+  return (
+    facing && {
+      ways: [...facing.ways].sort((one, other) => 'NESW'.indexOf(one) - 'NESW'.indexOf(other)),
+      now: facing.now,
+      save: (way: string): number | string => way,
+    }
+  );
+}
+/** A thing that is not turned looks at the creator. */
+const COMPASS = ['N', 'E', 'S', 'W'] as const;
+const DEGREES = { N: 180, E: 90, S: 0, W: 270 };
 
 /** A number of the thing itself. One drag is one step, and the game shows it on the way where it can. */
 function SliderRow({
@@ -214,15 +193,27 @@ function Fields({ things, thing, among, disabled }: RowProps) {
   );
 }
 
-/** The settings of the design that belong to one thing. */
-function Settings({ entity, ids, disabled }: { entity: Entity; ids: readonly string[]; disabled: boolean }) {
+/** The settings of the design that belong to these things, each with its way back once it differs in one of them. */
+function Settings({ ids, disabled }: { ids: readonly string[]; disabled: boolean }) {
   const { controls, editor } = useEditorShell();
-  return controls
-    .filter((control) => control.scope !== 'global' && hasInput(control))
-    .map((control) => {
-      const context = controlContext(control, editor.session.doc, entity);
-      return context ? (
-        <SettingRow key={control.id} context={{ ...context, targets: [...ids] }} disabled={disabled} />
-      ) : null;
-    });
+  const own = controls.filter((control) => control.scope !== 'global' && hasInput(control));
+  const list = useEditorControls(own.map(({ id }) => id));
+  return list.contexts.map((context) => {
+    const { id } = context.control;
+    const changes = list.changed.filter(
+      ({ context: { control, targets } }) =>
+        control.id === id && targets !== 'global' && targets.some((target) => ids.includes(target)),
+    );
+    return (
+      <SettingRow
+        key={id}
+        context={{ ...context, targets: [...ids] }}
+        disabled={disabled}
+        changed={changes.length > 0}
+        onReset={() => editor.onPanelRevert?.(changes)}
+        resetDisabled={list.disabled}
+        hasButton
+      />
+    );
+  });
 }

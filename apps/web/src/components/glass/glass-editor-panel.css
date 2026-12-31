@@ -27,9 +27,9 @@
   max-height: min(560px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* The thing whose values these are stays in sight above the drawer (prototypes/ui/editor-properties), and so does room
-   to pinch: 80px under the map's own buttons, which end at 194px. The rows scroll instead. */
+   to pinch: 68px under the map's own buttons, which end at 194px. The rows scroll instead. */
 .ev[data-size='portrait'][data-shows='properties'] .drawer {
-  max-height: min(506px, calc(100cqh - var(--safe-t) - 274px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
+  max-height: min(506px, calc(100cqh - var(--safe-t) - 262px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* An open tool nav is never under the drawer: the drawer scrolls instead. While a card is dragged the tools are folded,
    and the drawer leaves their room to the game, where the card goes. */

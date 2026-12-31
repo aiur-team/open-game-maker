@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "09c52a363de3",
+    "date": "2026-12-31",
+    "words": "Approve",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
@@ -29,7 +34,8 @@
         "1180x820",
         "844x390",
         "390x844",
-        "1440x900"
+        "1440x900",
+        "1280x800"
       ]
     },
     {
@@ -40,7 +46,8 @@
         "1180x820",
         "844x390",
         "390x844",
-        "1440x900"
+        "1440x900",
+        "1280x800"
       ]
     },
     {
@@ -122,8 +129,8 @@
   "title": "Editor: what is selected",
   "ticket": 4438,
   "source": {
-    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554"
   },
   "date": "2026-12-27",
-  "version": "d7b070de00d4"
+  "version": "09c52a363de3"
 }
