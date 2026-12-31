@@ -1,5 +1,5 @@
 import { PARENT_TICKET_KEY } from '@ogm/builder';
-import { JobPlan, type WorkFacts } from '@ogm/contracts';
+import { JobPlan, ticketReference, type WorkFacts } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 
@@ -7,7 +7,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { logIncomplete, sourceError } from '../worker-progress/incomplete-log.js';
-import { ticketScope } from '../worker-progress/scope.js';
+import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import type { TrackerTicket } from '../worker-progress/tracker.js';
 import {
   boardState,
@@ -47,7 +47,17 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .map(({ issue }) => issue);
 }
 
+/** Where the ticket is that a plan names as `#12` or `owner/name#12`: its number here, or `elsewhere`. */
+const referenced = (need: string, repository: string) => {
+  const reference = ticketReference(need);
+  if (!reference) return undefined;
+  const isHere = (reference.repo ?? repository).toLowerCase() === repository.toLowerCase();
+  return isHere ? reference.number : 'elsewhere';
+};
+
 type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
+/** A ticket of this game that is not a step. `closed` and `landed` are absent when nothing says so. */
+type Beyond = { title: string; closed?: boolean; landed?: true };
 
 /**
  * What each step waits for, as the plan that filed it says. `needs` holds the steps listed here; an empty list alone
@@ -55,9 +65,10 @@ type StepNeeds = { needs: string[]; unfiled?: string[]; outside?: true };
  * that it also waits for a ticket that is not a step here, such as one in another repository. The reader may not be
  * allowed to see that one, so nothing else about it is said, not even how many there are. A step is left out when its
  * plan no longer lists it, or names a prerequisite that neither the plan nor a ticket knows. The request's own issue,
- * which also blocks a planner's step on GitHub, is not a step.
+ * which also blocks a planner's step on GitHub, is not a step. `others` holds the numbers of tickets of this repository
+ * that are not steps: they may be another game's, so `withBeyond` checks each before anything is said of it.
  */
-function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds> {
+function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds & { others: number[] }> {
   const { jobs, jobTickets } = schema;
   const isStep = and(
     inArray(jobTickets.issueNumber, issues),
@@ -76,7 +87,7 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, St
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
     .where(inArray(jobTickets.jobId, plans))
     .all();
-  const needs = new Map<number, StepNeeds>();
+  const needs = new Map<number, StepNeeds & { others: number[] }>();
   for (const { jobId, plan, key, issue } of rows.filter(({ listed }) => listed)) {
     const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
     const waits = steps
@@ -84,16 +95,52 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, St
       ?.dependsOn.map((need) => ({
         ticket: rows.find((row) => row.jobId === jobId && row.key === need),
         step: steps.find((step) => step.key === need),
+        reference: referenced(need, repository),
       }));
-    if (!waits?.every(({ ticket, step }) => ticket || step)) continue;
+    if (!waits?.every(({ ticket, step, reference }) => ticket || step || reference)) continue;
+    const named = waits.flatMap(({ ticket, step, reference }) =>
+      !ticket && !step && typeof reference === 'number' ? [reference] : [],
+    );
+    const filed = waits.flatMap(({ ticket }) => (ticket?.listed ? [ticket.issue] : []));
     const unfiled = waits.flatMap(({ ticket, step }) => (!ticket && step ? [step.title || step.key] : []));
     needs.set(issue, {
-      needs: waits.flatMap(({ ticket }) => (ticket?.listed ? [String(ticket.issue)] : [])),
+      needs: [...new Set([...filed, ...named.filter((number) => issues.includes(number))])].map(String),
+      others: [...new Set(named.filter((number) => !issues.includes(number)))],
       ...(unfiled.length > 0 && { unfiled }),
-      ...(waits.some(({ ticket }) => ticket && !ticket.listed) && { outside: true }),
+      ...(waits.some(({ ticket, reference }) => reference === 'elsewhere' || (ticket && !ticket.listed)) && {
+        outside: true,
+      }),
     });
   }
   return needs;
+}
+
+/**
+ * Names the tickets outside the plan that this game's reader may see, by the rule of a ticket's own page. Any other one
+ * only counts as `outside`, whether it is another game's, does not exist or could not be read.
+ */
+async function withBeyond(
+  steps: ReturnType<typeof stepNeeds>,
+  ticketOf: (issue: number) => Promise<Beyond | null>,
+): Promise<Map<number, StepNeeds & { beyond?: Beyond[] }>> {
+  const numbers = [...new Set([...steps.values()].flatMap(({ others }) => others))];
+  const reads = await settled(numbers, ticketOf);
+  const found = new Map(
+    reads.map((read, index) => [numbers[index]!, read.status === 'fulfilled' ? read.value : null] as const),
+  );
+  return new Map(
+    [...steps].map(([issue, { others, ...said }]) => {
+      const beyond = others.flatMap((number) => found.get(number) ?? []);
+      return [
+        issue,
+        {
+          ...said,
+          ...(beyond.length > 0 && { beyond }),
+          ...(beyond.length < others.length && { outside: true as const }),
+        },
+      ];
+    }),
+  );
 }
 
 // The contract's word for each board state; every other lane state has a worker on it, so it reads as running.
@@ -127,9 +174,18 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     throw new HttpError(503, 'build_order_unavailable');
   const repo = { owner: game.githubOwner, name: game.githubRepo };
   const repository = `${repo.owner}/${repo.name}`;
-  const needs = stepNeeds(deps.db, repository, issues);
-  const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
-  const [rows, reads] = await Promise.all([
+  const scope = ticketScope(deps.db, game.id, game.slug, repository);
+  const { slugs } = scope;
+  const ticketOf = async (issue: number): Promise<Beyond | null> => {
+    const row = await trackerRow(deps, repo, String(issue));
+    if (!row?.title.trim() || !belongsToGame(row, scope)) return null;
+    if (!row.closedAt) return { title: row.title, closed: false };
+    // Closed alone does not say finished.
+    const facts = await runner.read(workRef(repo, String(issue))).catch(() => undefined);
+    return { title: row.title, closed: facts && facts.state === 'closed', landed: facts?.landed && true };
+  };
+  const [needs, rows, reads] = await Promise.all([
+    withBeyond(stepNeeds(deps.db, repository, issues), ticketOf),
     settled(issues, (issue) => trackerRow(deps, repo, String(issue))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);

@@ -1,3 +1,4 @@
+import { OGM_COSTS_ENV_NAMES } from './names-costs.js';
 import type { EnvName } from './names.js';
 
 // The names that open OGM_ENV_NAMES (names.ts spreads them first, keeping .env.example order).
@@ -126,4 +127,5 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: '`true`: a copy offers its files with its design; anything else is off (design changes only)',
   },
+  ...OGM_COSTS_ENV_NAMES,
 ];
