@@ -77,5 +77,13 @@
 }
 /* CatFlag: the header keeps Back and the title while the sheet is open; the flag orb gives way to the sheet. */
 .ogm-catalogue-detail:has(.ogm-asset-flag) .ogm-catalogue-detail-header > :last-child {
+  display: none;
+}
+/* It stays clear above the scrim. */
+.cat:has(.ogm-asset-flag) .top.ogm-catalogue-detail-header {
+  z-index: 41;
+}
+/* Nothing of the preview can be pressed under the sheet, and the board leaves its buttons out. */
+.ogm-catalogue-detail:has(.ogm-asset-flag) .ogm-animation-rig {
   visibility: hidden;
 }

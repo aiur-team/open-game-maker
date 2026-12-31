@@ -16586,6 +16586,150 @@
         "apps/web/design-parity/fonts/"
       ],
       "page": "[data-state='several'] .phone"
+    },
+    "asset-compare": {
+      "source": "docs/design/ux-canvas/project/CatAnimCompare.dc.html",
+      "route": "/all/catalogue/asset/sword",
+      "fixture": "asset-compare",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".ogm-catalogue-detail .top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".ogm-catalogue-detail .top .h1"
+        },
+        "flag": {
+          "design": ".top [aria-label='Useful for a game']",
+          "live": ".ogm-catalogue-detail .top [aria-label='Useful for a game']"
+        },
+        "a": {
+          "design": ".stage:nth-child(1)",
+          "live": ".ogm-animation-stage:nth-child(1)"
+        },
+        "b": {
+          "design": ".stage:nth-child(2)",
+          "live": ".ogm-animation-stage:nth-child(2)"
+        },
+        "controls": {
+          "design": ".top + div > .gf",
+          "live": ".ogm-animation-controls"
+        },
+        "sword-idle": {
+          "design": ".clip:nth-child(1)",
+          "live": ".ogm-animation-clips .clip:nth-child(1)"
+        },
+        "sword-attack": {
+          "design": ".clip:nth-child(2)",
+          "live": ".ogm-animation-clips .clip:nth-child(2)"
+        },
+        "punch-jab": {
+          "design": ".clip:nth-child(3)",
+          "live": ".ogm-animation-clips .clip:nth-child(3)"
+        }
+      },
+      "own": ["apps/web/src/routes/catalogue-detail/", "apps/web/src/components/glass/catalogue/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/components/glass/catalogue/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue-detail/",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ]
+    },
+    "asset-flag": {
+      "source": "docs/design/ux-canvas/project/CatFlag.dc.html",
+      "route": "/all/catalogue/asset/sword",
+      "fixture": "asset-flag",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".ogm-catalogue-detail .top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".ogm-catalogue-detail .top .h1"
+        },
+        "pack": {
+          "design": ".top .sub",
+          "live": ".ogm-catalogue-detail .top .sub"
+        },
+        "sheet": {
+          "design": "section[aria-label='Useful for a game']",
+          "live": "section[aria-label='Useful for a game']"
+        },
+        "close": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Close']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Close']"
+        },
+        "chosen": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Dusk Helm']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Dusk Helm']"
+        },
+        "long-name": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Blobs VS Blocks']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Blobs VS Blocks']"
+        },
+        "game": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Goblin Cellar']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Goblin Cellar']"
+        },
+        "attach": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Attach']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Attach']"
+        },
+        "dictate": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Dictate']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Dictate']"
+        },
+        "send": {
+          "design": "section[aria-label='Useful for a game'] [aria-label='Send to Dusk Helm\\'s agent']",
+          "live": "section[aria-label='Useful for a game'] [aria-label='Send to Dusk Helm\\'s agent']"
+        },
+        "note": {
+          "design": "section[aria-label='Useful for a game'] > .note",
+          "live": ".ogm-asset-flag-composer"
+        }
+      },
+      "own": ["apps/web/src/routes/catalogue-detail/", "apps/web/src/components/glass/catalogue/"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/components/glass/catalogue/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue-detail/",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ]
     }
   },
   "waiting": {},

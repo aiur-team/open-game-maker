@@ -77,7 +77,6 @@
   --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
   --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);
   --catalogue-flag-handle: rgba(242, 234, 214, 0.35);
-  --catalogue-flag-pack: rgba(242, 234, 214, 0.65);
   --catalogue-flag-tile: #000;
   --catalogue-flag-shade: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
   --catalogue-flag-name-shadow: rgba(0, 0, 0, 0.6);
