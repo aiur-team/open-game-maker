@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-height.css';
 @import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from
@@ -355,6 +356,23 @@
   max-height: calc(100cqh - var(--safe-t) - var(--safe-b) - 168px);
   aspect-ratio: var(--stage-ratio);
   border-radius: 20px;
+}
+/* Without the tools the picture has their room (V2LokiArena and V2LokiTuning, each with its Landscape and Desktop). */
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='portrait']) .game-stage {
+  top: calc(var(--safe-t) + 150px);
+  height: 260px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='landscape']) .game-stage {
+  --stage-height: calc(100cqh - var(--safe-t) - var(--safe-b) - 98px);
+  left: max(8px, var(--safe-l));
+  /* The boards' frames are whole steps wide. */
+  width: round(up, calc(var(--stage-height) * var(--stage-ratio)), 8px);
+  height: var(--stage-height);
+  max-height: none;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed='wide'][data-size='desktop']) .game-stage {
+  left: max(16px, var(--safe-l));
+  width: calc(100cqw - max(16px, var(--safe-l)) - max(16px, var(--safe-r)) - 416px);
 }
 
 /* The workspace's message bar, pinned under the navs: V2CellarArena's .stack, and .chat on the other two boards. */

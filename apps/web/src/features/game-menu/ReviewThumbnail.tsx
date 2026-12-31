@@ -17,7 +17,7 @@ export function ReviewThumbnail({ card, cover, work }: { card: ReviewCard; cover
   return <TaskThumbnail image={image?.url} clip={image?.clip} cover={cover} kind={cardKind(card, work)} />;
 }
 
-/** The task preview tile's media: the work's still or clip, else the game cover, else the kind placeholder. */
+/** The task preview tile's media: the work's still or clip, else (unless words-only) the game cover or the kind's tile. */
 export function TaskThumbnail({
   image: source,
   clip = false,
@@ -57,6 +57,8 @@ export function TaskThumbnail({
         onError={() => setFailedUrl(image)}
       />
     );
+  // A words-only question has no media of its own: no stand-in picture, its letters stand free (#4919).
+  if (kind === 'Question' && !source) return null;
   if (gameCover) return <img {...apiMediaProps(gameCover)} alt="" onError={() => setFailedCover(gameCover)} />;
   return <GlassTaskKindTile kind={kind} />;
 }

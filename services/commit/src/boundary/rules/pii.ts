@@ -24,6 +24,7 @@ const MIXED_NUMERIC_TOKEN = /(?<![\w.-])\d+(?:[.-]\d+)+(?![\w-]|\.\d)/gu;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const STREET =
   /\b\d{1,6}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,3}\s+(?:street|st|road|rd|avenue|ave|boulevard|blvd|lane|ln|drive|dr|court|ct)\b/iu;
+const STREETS = new RegExp(STREET.source, 'giu');
 const TECHNICAL_PROFILE_PREFIX = String.raw`\b(?:browser|performance|colou?r)\s+`;
 const TECHNICAL_PROFILE_TERM = new RegExp(`^${TECHNICAL_PROFILE_PREFIX}profiles?$`, 'iu');
 const GENERIC_PROFILE_TERM = /^profiles?$/iu;
@@ -43,13 +44,13 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
-function hasPhone(line: string): boolean {
+function phoneIn(line: string): string | undefined {
   const withoutIds = line
     .replace(DOTTED_HEX_TOKEN, ' ')
     .replace(LONG_DOTTED_ID, ' ')
     .replace(ID_TOKEN, (token) => (/[a-z_]/iu.test(token) || UUID.test(token) ? ' ' : token))
     .replace(MIXED_NUMERIC_TOKEN, (token) => (token.includes('-') && token.includes('.') ? ' ' : token));
-  return PHONE.test(withoutIds);
+  return PHONE.exec(withoutIds)?.[0];
 }
 
 function isReservedAddress(address: string, following: string): boolean {
@@ -65,12 +66,18 @@ export const holdsStreetAddress = (file: { path: string; sha256: string; text: s
   !isUpstreamLicense(file.path, ['public/licenses/'], file.sha256) &&
   file.text.split(/\r?\n/u).some((line) => STREET.test(line));
 
-export const piiRule: BoundaryRule = (input) => {
-  const reasons: BoundaryReason[] = [];
-  const licensePrefixes = [input.gamePath ?? '', ...(input.ogmDir ? [input.ogmDir] : [])].map((root) =>
-    gameSourcePath(root, 'public/licenses/'),
-  );
-  const profilePatterns = input.profileNames
+/** The email addresses of a line that somebody can read mail at, and where each one starts. */
+const mailboxes = (line: string) =>
+  [...line.matchAll(EMAILS)].filter((match) => {
+    const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
+    return (
+      (isMailto || !isAssetFilename(match[0])) &&
+      !isReservedAddress(match[0], line.slice(match.index + match[0].length))
+    );
+  });
+
+const profilePatterns = (profileNames: string[]) =>
+  profileNames
     .map((term) => term.trim())
     .filter((term) => term.length > 1 && !TECHNICAL_PROFILE_TERM.test(term))
     .map((term) => {
@@ -78,6 +85,23 @@ export const piiRule: BoundaryRule = (input) => {
       const prefix = GENERIC_PROFILE_TERM.test(term) ? `(?<!${TECHNICAL_PROFILE_PREFIX})` : '';
       return new RegExp(`${prefix}\\b${escapeRegex(term)}\\b`, 'iu');
     });
+
+/** The addresses, phone numbers and profile names in a text, as written there. No house has a number like 0007. */
+export function personalData(text: string, profileNames: string[]): string[] {
+  const names = profilePatterns(profileNames);
+  return text.split(/\r?\n/u).flatMap((line) => {
+    const streets = [...line.matchAll(STREETS)].map(([street]) => street).filter((street) => !street.startsWith('0'));
+    const others = [phoneIn(line), ...names.map((name) => name.exec(line)?.[0])].filter((each) => each !== undefined);
+    return [...mailboxes(line).map(([address]) => address), ...streets, ...others];
+  });
+}
+
+export const piiRule: BoundaryRule = (input) => {
+  const reasons: BoundaryReason[] = [];
+  const licensePrefixes = [input.gamePath ?? '', ...(input.ogmDir ? [input.ogmDir] : [])].map((root) =>
+    gameSourcePath(root, 'public/licenses/'),
+  );
+  const names = profilePatterns(input.profileNames);
 
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || file.binary) continue;
@@ -92,18 +116,11 @@ export const piiRule: BoundaryRule = (input) => {
             : undefined;
         const privateEmail =
           !upstreamLicense &&
-          [...line.matchAll(EMAILS)].some((match) => {
-            const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
-            return (
-              (isMailto || !isAssetFilename(match[0])) &&
-              !isReservedAddress(match[0], line.slice(match.index + match[0].length)) &&
-              !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
-            );
-          });
+          mailboxes(line).some((match) => !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`));
         const classes = [
-          ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
+          ...(names.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
           ...(privateEmail ? ['email address'] : []),
-          ...(hasPhone(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line)
+          ...(phoneIn(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line) !== undefined
             ? ['phone number']
             : []),
           ...(!publicStreets && STREET.test(line) ? ['street address'] : []),

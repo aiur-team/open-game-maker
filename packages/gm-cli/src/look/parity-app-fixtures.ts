@@ -10,6 +10,7 @@ import { SAVES_FIXTURES } from './parity-app-saves.js';
 import { COSTS_FIXTURES } from './parity-app-costs.js';
 import { ASSET_FIXTURES } from './parity-app-assets.js';
 import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
+import { OTHER_FIXTURES } from './parity-app-editor-other.js';
 import { PLACE_FIXTURES } from './parity-app-editor-place.js';
 import { SCENE_FIXTURES } from './parity-app-editor-scenes.js';
 import { LIBRARY_FIXTURES } from './parity-app-library.js';
@@ -35,6 +36,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...LIBRARY_FIXTURES,
   ...ASSET_FIXTURES,
   ...ARENA_FIXTURES,
+  ...OTHER_FIXTURES,
   ...PLACE_FIXTURES,
   ...SCENE_FIXTURES,
   ...TICKET_FIXTURES,
