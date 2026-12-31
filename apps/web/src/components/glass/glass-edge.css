@@ -1,3 +1,5 @@
+@import './glass-edge-steps.css';
+
 /*
  * The one glass edge (tokens.json `component.rim`, ticket 5022) on glass that has no edge layer in its own component:
  * light at the top and bottom that fades round the corners, dark thin sides. The parts have a 1px transparent border.

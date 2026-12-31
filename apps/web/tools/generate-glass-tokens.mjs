@@ -9,6 +9,7 @@ const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
 const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
 const boardDestination = new URL('../src/glass-board-tokens.css', import.meta.url);
+const edgeDestination = new URL('../src/components/glass/glass-edge-steps.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
@@ -87,14 +88,6 @@ const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => 
   }
   return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
 });
-/* Only Chrome's engine knows this property. Every other one keeps the edge's blur, which looks right everywhere. */
-const hardEdge = [
-  [":root,\n[data-ogm-theme='dark']", tokens.component.rim],
-  ...['light', 'prism'].map((theme) => [
-    `[data-ogm-theme='${theme}']`,
-    { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
-  ]),
-].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${hardShadows(rim)};\n}`);
 const boardProperties = Object.entries(tokens.board)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --${name}: ${value};`);
@@ -118,10 +111,22 @@ const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
-    `@supports (-webkit-app-region: none) {\n${hardEdge.join('\n')}\n}\n` +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
     `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
+);
+/* Only Chrome's engine knows this property (hard-shadows.mjs). Everything else keeps the edge's blur.
+   The doubled selectors win over glass-tokens.css in whatever order a page loads the two. */
+const hardEdge = [
+  [":root:root,\n[data-ogm-theme='dark'][data-ogm-theme]", tokens.component.rim],
+  ...['light', 'prism'].map((theme) => [
+    `[data-ogm-theme='${theme}'][data-ogm-theme]`,
+    { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
+  ]),
+].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${hardShadows(rim)};\n}`);
+const edgeOutput = await format(
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (-webkit-app-region: none) {\n@media (min-resolution: 1.5dppx) {\n${hardEdge.join('\n')}\n}\n}\n`,
+  { ...(await resolveConfig(fileURLToPath(edgeDestination))), parser: 'css' },
 );
 const pointerOutput = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${pointerProperties.join('\n')}\n}\n`,
@@ -131,6 +136,7 @@ for (const [path, content] of [
   [destination, output],
   [pointerDestination, pointerOutput],
   [boardDestination, boardOutput],
+  [edgeDestination, edgeOutput],
 ]) {
   if (process.argv.includes('--check')) {
     if ((await readFile(path, 'utf8').catch(() => '')) !== content) {
