@@ -183,8 +183,7 @@
 .ev[data-size='landscape'] .rp:has(.tiles + .set) {
   width: 360px;
 }
-/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. A look's list, and
-   one that goes on under it, end above the edge (prototypes/ui/editor-look, editor-presets). */
+/* The desktop boards have no scroll box: a last button's glow reaches the edge. editor-look and -presets have one. */
 .ev[data-size='desktop']:not([data-shows='look'])
   .rp
   > .scr:last-child:has(> .set):not(:has(> .beyond:not([data-tucked]))) {
