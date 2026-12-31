@@ -112,11 +112,14 @@ type Options = {
 
 export async function walkSheet(page: Page, sheet: Locator, { docked = false }: Options = {}): Promise<string[]> {
   const look = (focusOn?: string, around = false) => sheet.evaluate(lookAt, { focusOn, around });
+  // A sheet that just opened takes the focus and turns buttons on a moment later, "Roll back" after 0.6 s against a double
+  // press. A walk that starts sooner would never see them. One that never takes the focus is a fault.
   let start = await look();
-  // An opening sheet takes the focus a moment after it shows; one that never does is a fault.
-  for (let wait = 0; !docked && !start.focus.inside && wait < 20; wait += 1) {
+  for (let checks = 0, steady = 0; checks < 50 && steady < (docked || start.focus.inside ? 8 : 20); checks += 1) {
     await page.waitForTimeout(100);
-    start = await look();
+    const next = await look();
+    steady = JSON.stringify(next) === JSON.stringify(start) ? steady + 1 : 0;
+    start = next;
   }
   if (!start.controls.length) return ['the sheet has no visible, enabled control'];
   const first = docked ? start.controls[0]!.name : start.focus.name;
