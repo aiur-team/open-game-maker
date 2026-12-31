@@ -12683,7 +12683,7 @@
         }
       },
       "page": "body [style*='6628px'] > div:nth-child(10)",
-      "known": ["390x844 frame", "390x844 cost", "390x844 merge"]
+      "known": ["390x844 frame", "390x844 merge"]
     },
     "forks-player": {
       "source": "docs/design/ux-canvas/project/ForksStates.dc.html",
