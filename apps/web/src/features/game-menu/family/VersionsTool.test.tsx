@@ -105,12 +105,23 @@ it('lists the other versions in rows of the same kind, without a play circle', a
 
 it('says that a version was changed on GitHub, and what its maker can do', async () => {
   cleanup();
-  branches[1] = { ...forest, changedOutside: true };
-  show();
-  fireEvent.click(await screen.findByRole('button', { name: /^Other versions/ }));
+  localStorage.clear();
+  const changed = (at: string) => {
+    cleanup();
+    branches[1] = { ...forest, changedOutside: at };
+    show();
+  };
+  changed('2026-12-30T10:00:00.000Z');
+  const folded = 'Other versions Not looked at yet forest · Changed on GitHub';
+  fireEvent.click(await screen.findByRole('button', { name: folded }));
   const row = screen.getByRole('button', { name: 'forest Changed on GitHub' });
   expect(row.closest('li')).toHaveTextContent('your changes stay safe here');
   expect(screen.getByRole('button', { name: 'New version from here' })).toBeEnabled();
+  /* The mark goes once the version was looked at, and comes back when it is changed outside again after a save. */
+  changed('2026-12-30T10:00:00.000Z');
+  expect(await screen.findByRole('button', { name: 'Other versions forest' })).toBeInTheDocument();
+  changed('2026-12-30T11:00:00.000Z');
+  expect(await screen.findByRole('button', { name: folded })).toBeInTheDocument();
   branches[1] = forest;
 });
 

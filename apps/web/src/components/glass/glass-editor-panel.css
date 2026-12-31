@@ -31,8 +31,9 @@
 .ev[data-size='portrait'][data-shows='properties'] .drawer {
   max-height: min(506px, calc(100cqh - var(--safe-t) - 274px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
-/* An open tool nav is never under the drawer: the drawer scrolls instead. */
-.ev[data-size='portrait'][data-tools='open'] .drawer {
+/* An open tool nav is never under the drawer: the drawer scrolls instead. While a card is dragged the tools are folded,
+   and the drawer leaves their room to the game, where the card goes. */
+.ev[data-size='portrait']:is([data-tools='open'], [data-dragging]) .drawer {
   max-height: calc(100cqh - var(--safe-t) - 374px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
 }
 /* A swipe up or down on these folds the drawer; sideways still scrolls the chips. */

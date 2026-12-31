@@ -554,10 +554,10 @@ textarea.ogm-glass-input {
   height: 22px;
   object-fit: contain;
 }
-.ogm-glass-resources.ogm-low {
+:is(.ogm-glass-resources, .ev .res).ogm-low {
   border-color: var(--ogm-role-needs-you);
 }
-.ogm-glass-resources.ogm-out {
+:is(.ogm-glass-resources, .ev .res).ogm-out {
   border-color: var(--ogm-role-danger);
 }
 .ogm-glass-banner {

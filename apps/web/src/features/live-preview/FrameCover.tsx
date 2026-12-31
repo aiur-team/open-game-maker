@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { apiMediaProps, apiUrl, frameCdn } from '../../lib/api/origin';
 import { getGame } from '../editor/api';
+import { usePlayShown } from '../worker-builds/play-shown';
 import type { GameFrameState } from '../editor/frame';
 import { LOCAL_NETWORK_WORDS } from './local-network';
 import { reachPreviewServers } from './reach';
@@ -64,6 +65,7 @@ export function FrameCover({
   words,
   still,
   build,
+  shown = false,
 }: {
   gameId: string;
   state: GameFrameState['bridgeState'];
@@ -72,6 +74,8 @@ export function FrameCover({
   still?: string;
   /** The game's own build in the frame, unlike a preview's. */
   build?: string;
+  /** The game's first picture is there. */
+  shown?: boolean;
 }) {
   const [broken, setBroken] = useState<readonly string[]>([]);
   const covered = state !== 'ready' || words !== undefined;
@@ -82,10 +86,11 @@ export function FrameCover({
     retry: false,
   });
   const serverWords = useServerWords(covered && words === undefined, gameId, build);
+  const line = words ?? serverWords ?? (state === 'error' ? 'The game did not load.' : undefined);
+  usePlayShown(shown || (covered && line !== undefined));
   if (!covered) return null;
   const cover = game.data?.coverUrl;
   const picture = [still, cover && fromApi(cover), cover].find((url) => url && !broken.includes(url));
-  const line = words ?? serverWords ?? (state === 'error' ? 'The game did not load.' : undefined);
   return (
     <div className="frame-cover">
       {picture ? (

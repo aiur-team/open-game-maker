@@ -1,0 +1,21 @@
+.ogm-waiting-dot {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--access-art-17);
+}
+/* On a category's tile it sits on the corner, as the count does on the Menu orb. */
+.ev .ctile:has(.ogm-waiting-dot) {
+  overflow: visible;
+}
+.ev .ctile:has(.ogm-waiting-dot) img {
+  border-radius: inherit;
+}
+.ev .ctile .ogm-waiting-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  box-shadow: 0 0 0 2px var(--night-2);
+}

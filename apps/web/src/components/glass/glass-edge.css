@@ -8,7 +8,7 @@
 .task-screen .btn:not(.ghost)::after,
 .external-game .orb::after,
 .external-game .btn:not(.ghost)::after,
-.ev .res::after,
+.ev .res:not(.ogm-low, .ogm-out)::after,
 .ogm-glass-resources:not(.ogm-low, .ogm-out)::after,
 .catalogue-chip::after,
 .title-sound::before,

@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 
 import type { Build } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassMenuItem, GlassUserList } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import { useLookedAt } from '../../../lib/looked-at';
 import type { PublishCheckRecord } from '../../../routes/game/releases/api';
 import type { VersionBranch } from '../../../routes/game/versions/rules';
 import { AGENT_EDITS_REQUIRE_MAIN } from '../../build-chat/edit';
@@ -13,6 +15,7 @@ import { VersionRow } from './VersionRow';
 import type { VersionsStep } from './versions-view';
 
 export type OtherVersionsProps = {
+  gameId: string;
   gamePath: string;
   /** Every version but main, archived and merged ones too. */
   branches: readonly VersionBranch[];
@@ -35,22 +38,31 @@ export type OtherVersionsProps = {
 
 /** The second list: "Other versions", then one row for each. */
 export function OtherVersions(props: OtherVersionsProps) {
-  const { branches, checks, unfolded, open, onToggle, onUnfold } = props;
+  const { gameId, branches, checks, rights, unfolded, open, onToggle, onUnfold } = props;
+  const { isNew, look } = useLookedAt(gameId);
+  const outside = ({ id, status, changedOutside }: VersionBranch) =>
+    rights.canEdit && status === 'active' && changedOutside !== undefined && isNew(`version:${id}`, changedOutside);
+  const looked = unfolded ? branches.find((branch) => branch.id === open && outside(branch)) : undefined;
+  useEffect(() => {
+    if (looked?.changedOutside) look(`version:${looked.id}`, looked.changedOutside);
+  }, [looked, look]);
   if (branches.length === 0 && checks.length === 0) return null;
   const active = branches.filter(({ status }) => status === 'active');
+  const waiting = active.some(outside);
   return (
     <GlassUserList className="mf-versions-list mf-versions-other" material="canvas" label="Other versions">
       {branches.length > 0 && !unfolded ? (
         <VersionRow
           name="Other versions"
-          detail={active.map(({ name }) => name).join(' · ')}
+          detail={[...active.map(({ name }) => name), ...(waiting ? [CHANGED_OUTSIDE.label] : [])].join(' · ')}
+          waiting={waiting ? 'Not looked at yet' : undefined}
           open={false}
           onToggle={onUnfold}
         />
       ) : (
         <>
           {branches.map((branch) => (
-            <BranchRow key={branch.id} branch={branch} {...props} />
+            <BranchRow key={branch.id} branch={branch} waiting={outside(branch) && branch !== looked} {...props} />
           ))}
           {checks.length > 0 ? (
             <VersionRow name="Publish checks" open={open === 'checks'} onToggle={() => onToggle('checks')}>
@@ -67,6 +79,7 @@ const CHANGED_OUTSIDE = { tone: 'wait', label: 'Changed on GitHub' } as const;
 
 function BranchRow({
   branch,
+  waiting,
   gamePath,
   builds,
   mainId,
@@ -78,7 +91,7 @@ function BranchRow({
   onCreate,
   onArchive,
   onNavigate,
-}: OtherVersionsProps & { branch: VersionBranch }) {
+}: OtherVersionsProps & { branch: VersionBranch; waiting: boolean }) {
   const { id, name, status, version, createdAt, latestBuildId, changedOutside } = branch;
   const active = status === 'active';
   const outside = active && changedOutside;
@@ -95,6 +108,7 @@ function BranchRow({
       name={name}
       detail={createdAt ? versionDay(createdAt) : undefined}
       status={outside ? CHANGED_OUTSIDE : active ? undefined : { tone: 'wait', label: status }}
+      waiting={waiting ? 'Not looked at yet' : undefined}
       play={active && latestBuildId ? `${at}&mode=play` : undefined}
       open={open === id}
       onToggle={() => onToggle(id)}

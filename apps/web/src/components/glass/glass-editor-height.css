@@ -5,7 +5,7 @@
   height: var(--panel-height);
   max-height: calc(100cqh - var(--safe-t) - var(--drawer-top) - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
 }
-.ev[data-size='portrait'][data-tools='open'] .drawer[data-height] {
+.ev[data-size='portrait']:is([data-tools='open'], [data-dragging]) .drawer[data-height] {
   --drawer-top: 374px;
 }
 .ev[data-size='portrait']:is([data-playing], [data-framed='wide']) .drawer[data-height] {

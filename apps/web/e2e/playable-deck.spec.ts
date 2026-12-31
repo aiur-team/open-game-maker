@@ -66,7 +66,8 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   await expect(page.locator('.review-deck-playable iframe')).toHaveCount(0);
   await card.getByRole('button', { name: 'Open A: Slow' }).click();
   const slowViewer = page.getByRole('dialog', { name: 'Slow' });
-  const slow = await startSlice(page, slowViewer, 'slow');
+  // One tap: the card opens playing.
+  const slow = await gameFrame(page, 'slow');
   await expect(page.locator('.review-deck-playable iframe')).toHaveAttribute(
     'sandbox',
     'allow-scripts allow-pointer-lock',

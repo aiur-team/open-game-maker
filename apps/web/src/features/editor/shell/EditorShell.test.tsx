@@ -7,11 +7,13 @@ import { renderEditor, testCategories } from './shell.testing';
 import type { EditorSize } from './size';
 import { collectSlots, type EditorSlots } from './slots';
 
-vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
+const energy = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock('../../energy/api', () => ({ useEnergy: () => energy }));
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
+  energy.data = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -274,6 +276,17 @@ it('opens Resources for the edited game, keeping the version it is on', () => {
     'href',
     '/g/game/resources?mode=edit&v=b_side',
   );
+});
+
+it.each([
+  [60, null],
+  [92, 'ogm-low'],
+  [100, 'ogm-out'],
+])('warns on the meter when little is left: %i%% of Minerals used', (usedPercent, warning) => {
+  energy.data = { sources: [{ id: 'claude:max', usedPercent, stale: false, basis: 'measured' }] };
+  renderEditor();
+  const meter = screen.getByRole('link', { name: `Minerals ${100 - usedPercent} percent, Gas unknown` });
+  expect(['ogm-low', 'ogm-out'].filter((name) => meter.classList.contains(name))).toEqual(warning ? [warning] : []);
 });
 
 it('frames a game with a fixed, wide shape between the navs until it is played', () => {

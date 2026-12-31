@@ -1,0 +1,6 @@
+/* A bar glides to its new length, so that progress is seen. */
+@media (prefers-reduced-motion: no-preference) {
+  .ogm-glass-progress > span {
+    transition: width 0.6s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
