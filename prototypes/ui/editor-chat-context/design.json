@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "e4a056923743",
+    "date": "2026-12-31",
+    "words": "Approve",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430#issuecomment-8256878443"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
@@ -28,7 +33,8 @@
       "sizes": [
         "1180x820",
         "844x390",
-        "390x844"
+        "390x844",
+        "1280x800"
       ]
     },
     {
@@ -105,8 +111,8 @@
   "title": "Editor: what goes along with a message",
   "ticket": 4430,
   "source": {
-    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430#issuecomment-8256878443"
   },
   "date": "2026-12-27",
-  "version": "7ee90a22f414"
+  "version": "e4a056923743"
 }

@@ -1,6 +1,6 @@
 import { BoardPicture, type AppFixture } from './parity-app-logo.js';
 import { cellar, filled, placeBrute } from './parity-app-editor-arena.js';
-import { gameEditor, rest, timeout, type BoardGame } from './parity-app-editor-game.js';
+import { gameEditor, NO_TURNS, rest, timeout, type BoardGame } from './parity-app-editor-game.js';
 
 /** V2SettingsMap.dc.html: another part of the game's own picture, and a torch out of view that was changed. */
 const map: BoardGame = {
@@ -116,6 +116,54 @@ const SPOT: Record<number, string> = {
   844: 'left:330px;top:170px;width:84px;height:84px',
   1280: 'left:300px;top:330px;width:130px;height:130px',
 };
+/** prototypes/ui/editor-chat-context: a brute stands in the arena, by the corner and the size of its box. The game's
+    agent takes what is selected along with a message. */
+const CHAT = '/prototypes/ui/editor-chat-context/assets';
+const BOX = { 390: [212, 186, 90], 844: [330, 150, 90], 1280: [300, 330, 150] } as const;
+const HEIGHT = { 390: 844, 844: 390, 1280: 800 } as const;
+const widths = [390, 844, 1280] as const;
+const foot = (width: keyof typeof BOX): [x: number, y: number] => {
+  const [left, top, size] = BOX[width];
+  return [left + size / 2, top + 0.83 * size];
+};
+const chats: BoardGame = {
+  ...turns,
+  design: undefined,
+  pictures: {
+    390: { file: `${CHAT}/scene-390x844.jpg`, css: filled(390, 844) },
+    844: { file: `${CHAT}/scene-844x390.jpg`, css: 'left:-200px;top:0;width:1044px;height:390px;object-fit:cover' },
+    1280: { file: `${CHAT}/gc-desktop.jpg`, css: filled(1280, 800) },
+  },
+  placed: Object.fromEntries(
+    widths.map((width) => {
+      const [left, top, size] = BOX[width];
+      const css = `left:${left + size / 10}px;bottom:${HEIGHT[width] - top - size + 10}px;width:${size * 0.8}px`;
+      return [width, { at: foot(width), file: `${CHAT}/goblin-brute.png`, css }];
+    }),
+  ),
+  get: {
+    ...cellar.get,
+    '/api/v1/games/cellar/conversation/messages': { ...NO_TURNS, takes: ['context'] },
+    ...Object.fromEntries(
+      ['goblin-scout.png', 'goblin-brute.png', 'goblin-chief.png', 'cat-gc-arena.jpg', 'cat-gc-map.jpg'].map((file) => [
+        `${media}/${file.replace('cat-gc-', '')}`,
+        new BoardPicture(`${CHAT}/${file}`),
+      ]),
+    ),
+  },
+};
+const talks = (before: AppFixture['arrive']) =>
+  gameEditor(chats, async (page) => {
+    await before(page);
+    await placeBrute(page, ...foot(page.viewportSize()!.width as keyof typeof BOX));
+    await page.getByRole('group', { name: 'From the editor' }).getByText('Goblin Brute').waitFor(timeout);
+    await page.locator('.hdl.msg').waitFor(timeout);
+    /* The drawing has it without the step that put it there, and without its values. */
+    await page.getByRole('button', { name: 'Remove 1 change' }).click(timeout);
+    const values = page.locator('.ev .rp .sect .hd .gb.round');
+    if (await values.isVisible()) await values.click(timeout);
+    await rest(page);
+  });
 const finds = (then: AppFixture['arrive']) =>
   gameEditor(level, async (page) => {
     const [src, css] = [`/frame-bootstrap${FIND}/goblin-brute.png`, SPOT[page.viewportSize()!.width]!];
@@ -138,6 +186,13 @@ const finds = (then: AppFixture['arrive']) =>
 
 /** The gear of the map, and a monster from its card into the game. */
 export const PLACE_FIXTURES: Record<string, AppFixture> = {
+  'editor-chat': talks(async () => {}),
+  'editor-chat-asset': talks(async (page) => {
+    const card = page.locator('.ev .tiles').getByRole('button', { name: 'Goblin Chief', exact: true });
+    await card.click(timeout);
+    await page.locator('.ev .ab-tools').getByRole('button', { name: 'Attach to the chat' }).click(timeout);
+    await card.click(timeout);
+  }),
   'editor-find': finds(async () => {}),
   'editor-find-tag': finds((page) => page.getByRole('textbox', { name: 'Find what is placed' }).fill('key', timeout)),
   'editor-settings-map': gameEditor(map, async (page) => {

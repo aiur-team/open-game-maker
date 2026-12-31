@@ -47,6 +47,11 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await button('Attach to the chat').click();
   const chips = page.getByLabel('Tagged assets', { exact: true });
   await expect(chips).toContainText('Gravestone');
+  /* The bar keeps it for the words, and the game stays in view. */
+  await expect(button('Minimise')).toHaveCount(0);
+  await expect(button('Send tagged assets')).toBeHidden();
+  const box = page.locator('aiur-composer textarea').filter({ visible: true });
+  await box.click();
   /* The page read its history before the answer above was there. */
   await button('Retry history').click();
   await expect(button('Retry history')).toHaveCount(0);
@@ -60,7 +65,6 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await button('Attach to the chat').click();
   await expect(chips).toContainText('Gravestone');
 
-  const box = page.locator('aiur-composer textarea').filter({ visible: true });
   await box.fill('Make this one twice as tall');
   await box.press('Enter');
   await expect(page.locator('#edit-chat').getByText('On it.')).toBeVisible();

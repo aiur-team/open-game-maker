@@ -3,7 +3,6 @@ import { createContext, useContext } from 'react';
 /** The workspace owns the chat sheet; the editor rail can toggle it without duplicating the sheet. */
 export const PanelNavigationContext = createContext<{
   chat(): void;
-  openChat?(): void;
   /** Why the chat is switched off, if it is. */
   chatDisabledReason?: string;
   closeChat(): void;
