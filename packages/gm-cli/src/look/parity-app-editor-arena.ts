@@ -191,7 +191,8 @@ export const cellar: BoardGame = {
     },
   },
 };
-const editor = (arrive: AppFixture['arrive'], more?: Partial<BoardGame>) =>
+/** The editor over a running game. */
+export const editor = (arrive: AppFixture['arrive'], more?: Partial<BoardGame>) =>
   gameEditor({ ...cellar, ...more }, async (page) => {
     await arrive(page);
     await rest(page);
