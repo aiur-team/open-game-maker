@@ -49,6 +49,11 @@ judged first: pushed right and left in turn, the hero has to go with it ten time
 goes on in his next life, so rounds may be as short as they like. In rounds under 15 seconds a stick that he does not
 follow, in 16 pushes over four of them, fails the build.
 
+In a game that reports a state without a hero, such as one of falling pieces, the stick is pushed right and left in random
+order. Sixteen pushes pick the number that goes its way most often; then 20 more that change this number have to prove it,
+18 of them the right way. Pushes that change nothing, as while a piece lands, are left out and named in the reason; more
+than 20 of them prove nothing. What is not proven like this is left to the judgment by the state.
+
 Whether a press changed the game is judged from photographs of the game's frame. The squares under the app's own controls
 and notices do not count, as those move by themselves. The page is never changed to take a photograph.
 

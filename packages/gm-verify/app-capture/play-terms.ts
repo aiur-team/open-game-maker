@@ -126,10 +126,10 @@ export class Tally {
     if (answered) this.#answers += 1;
   }
 
-  /** Said when the state answered half of the presses or more, though no control stood out. */
+  /** Said when the state changed after half of the presses or more, though no control stood out: by them or by itself. */
   get mostly(): string | undefined {
     if (!this.judged || this.#answers * 2 < this.judged) return undefined;
-    return `the game answered ${this.#answers} of ${this.judged} presses, but none stood out from what it does by itself`;
+    return `the game changed after ${this.#answers} of ${this.judged} presses, but not clearly more often than by itself`;
   }
 
   /** Where the state answered half of the presses, something works, though no control stood out: no fault, so they don't count. */
