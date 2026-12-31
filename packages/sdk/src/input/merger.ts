@@ -27,6 +27,8 @@ export interface InputMergerOptions {
   keyboardAlias?: (code: string) => string | undefined;
   bridge?: InputBridge;
   hotkeys?: string[];
+  /** Buttons that count once however often they are pressed while a match waits (the manifest's `oncePerWait`). */
+  oncePerWait?: readonly string[];
   maxLocalPlayers?: number;
   pointerAim?: (clientX: number, clientY: number) => ActionValue | null;
   mapFrame?: (frame: ActionFrame) => ActionFrame;
@@ -52,10 +54,13 @@ function repeatsLast(last: Actions | undefined, pending: Actions): boolean {
   );
 }
 
-/** A button pressed while it already waits is pressed again into a picture that has not moved: one press is enough. */
-function waitsAlready(queue: readonly Actions[], presses: Actions): boolean {
+/** Whether every button of `presses` counts once per wait (`once`) and already waits in the queue. */
+function waitsAlready(queue: readonly Actions[], presses: Actions, once: ReadonlySet<string>): boolean {
   const buttons = Object.entries(presses).filter(([, value]) => value === true);
-  return buttons.length > 0 && buttons.every(([action]) => queue.some((queued) => queued[action] === true));
+  return (
+    buttons.length > 0 &&
+    buttons.every(([action]) => once.has(action) && queue.some((queued) => queued[action] === true))
+  );
 }
 
 function hasActivity(actions: Actions | undefined): boolean {
@@ -86,6 +91,7 @@ export class InputMerger {
   private readonly pendingPresses = new Map<number, Map<Source, Actions[]>>();
   /** Off where a consumer takes every host frame as it comes (an external game): it already sees each press. */
   queuePresses = true;
+  private readonly once: ReadonlySet<string>;
   private readonly fresh = new WeakSet<Actions>();
   private readonly born = new WeakMap<Actions, number>();
   private readonly waited = new WeakSet<Actions>();
@@ -103,6 +109,7 @@ export class InputMerger {
 
   constructor(private readonly options: InputMergerOptions) {
     this.maxLocalPlayers = Math.min(MAX_PLAYERS, options.maxLocalPlayers ?? 4);
+    this.once = new Set(options.oncePerWait ?? []);
     this.localPlayerIndex = options.localPlayerIndex;
     if (!this.validPlayer(options.localPlayerIndex))
       throw new RangeError('localPlayerIndex is outside the local player count');
@@ -112,12 +119,14 @@ export class InputMerger {
       this.keyboard = new KeyboardInput(
         options.canvas,
         options.mapping.keyboard,
-        (actions) => this.setHeld(this.localPlayerIndex, 'keyboard', actions),
+        // The keyboard keeps its own taps in order (buttons and directions alike), so its presses are not queued here.
+        (actions) => this.setHeld(this.localPlayerIndex, 'keyboard', actions, false, this.queuePresses),
         (key) => options.bridge?.send('input.rawKey', key),
         options.hotkeys,
         options.escapeAsAction,
         options.keyboardAlias,
       );
+      this.keyboard.oncePerWait = this.once;
       if (options.capturePointer !== false)
         this.pointer = new PointerInput({
           canvas: options.canvas,
@@ -344,7 +353,7 @@ export class InputMerger {
     );
   }
 
-  private setHeld(playerIndex: number, source: Source, actions: Actions, cancelPending = false): void {
+  private setHeld(playerIndex: number, source: Source, actions: Actions, cancelPending = false, ownTaps = false): void {
     if (this.isHeld(playerIndex, source)) return;
     const bySource = this.held.get(playerIndex) ?? new Map<Source, Actions>();
     const previous = bySource.get(source) ?? {};
@@ -359,18 +368,16 @@ export class InputMerger {
       const began = !active(previous[action]) || pushed?.[action] !== undefined;
       if (source === 'touch' || (source === 'gamepad' && began)) presses[action] = value;
     }
-    if (Object.keys(presses).length) {
+    if (Object.keys(presses).length && !ownTaps) {
       const pending = this.pendingPresses.get(playerIndex) ?? new Map<Source, Actions[]>();
       const queue = pending.get(source) ?? [];
       const last = queue.at(-1);
-      // A press joins the newest one unless that has the action and this is a fresh press: a chord stays one, a
-      // stick still moving updates its push, and a second press after a release is its own.
+      // A fresh press is its own, after the ones before it: Left, Rotate, Left, Drop stay in that order. What one poll
+      // presses together stays one chord, and a stick still moving updates its newest push.
       const again =
-        this.queuePresses &&
-        source !== 'pointer' &&
-        Object.keys(presses).some((action) => last && action in last && !active(previous[action]));
+        this.queuePresses && source !== 'pointer' && Object.keys(presses).some((action) => !active(previous[action]));
       if (last && !again) Object.assign(last, presses);
-      else if (queue.length < MAX_QUEUED_PRESSES && !waitsAlready(queue, presses)) {
+      else if (queue.length < MAX_QUEUED_PRESSES && !waitsAlready(queue, presses, this.once)) {
         queue.push(presses);
         this.born.set(presses, performance.now());
         if (Object.keys(presses).some((action) => !active(previous[action]))) this.fresh.add(presses);

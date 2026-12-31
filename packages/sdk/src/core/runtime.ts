@@ -11,6 +11,7 @@ import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
+import { oncePerWaitActions } from '../menu/host-frames.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
 
 export type BuildKind = 'draft' | 'test' | 'published';
@@ -196,6 +197,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   attachInput(options: RuntimeInputOptions): InputMerger {
     this.inputMerger?.dispose();
     const merger = new InputMerger({
+      oncePerWait: oncePerWaitActions(),
       ...options,
       localPlayerIndex: options.localPlayerIndex ?? this.currentLocalPlayerIndex,
       bridge: {

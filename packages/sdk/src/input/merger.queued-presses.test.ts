@@ -6,13 +6,13 @@ import { InputMerger, type InputBridge } from './merger.js';
 /* While an online match waits for another seat, a long wait stops sampling (`InputLead.hasRoom`). Presses made in that
  * time must come out afterwards, one per sample and in the order they were made, never merged into one or lost. */
 const mapping: RigInputMapping = {
-  keyboard: { KeyA: 'move.left', KeyD: 'move.right', Space: 'drop' },
+  keyboard: { KeyA: 'move.left', KeyD: 'move.right', KeyW: 'rotate', Space: 'drop' },
   touch: 'stick',
   gamepad: { move: 'leftStick' },
   pointerLock: false,
 };
 
-function setup() {
+function setup(oncePerWait?: readonly string[]) {
   let hostListener: ((frame: ActionFrame) => void) | undefined;
   const bridge: InputBridge = {
     on: (_type, listener) => {
@@ -22,7 +22,7 @@ function setup() {
     send: vi.fn(),
   };
   const canvas = document.createElement('canvas');
-  const merger = new InputMerger({ localPlayerIndex: 0, mapping, canvas, bridge, maxLocalPlayers: 2 });
+  const merger = new InputMerger({ localPlayerIndex: 0, mapping, canvas, bridge, maxLocalPlayers: 2, oncePerWait });
   const tap = (code: string) => {
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code }));
     canvas.dispatchEvent(new KeyboardEvent('keyup', { code }));
@@ -50,13 +50,78 @@ describe('presses made while nothing samples', () => {
     tap('KeyD');
     expect(samples(3)).toEqual([{ move: { x: -1, y: 0 } }, { move: { x: 1, y: 0 } }, {}]);
   });
+});
 
-  it('gives a button pressed again while it waits one press: a hard drop three times into a frozen picture is one', () => {
+describe('buttons pressed while nothing samples', () => {
+  it('keeps the count of a button pressed again while it waits', () => {
     const { tap, samples } = setup();
     tap('Space');
     tap('Space');
     tap('Space');
-    expect(samples(3)).toEqual([{ drop: true }, {}, {}]);
+    expect(samples(6)).toEqual([{ drop: true }, {}, { drop: true }, {}, { drop: true }, {}]);
+  });
+
+  it('counts a button the game names once per wait once: a hard drop three times into a frozen picture is one', () => {
+    const { tap, host, samples } = setup(['drop']);
+    tap('Space');
+    tap('Space');
+    tap('Space');
+    for (const source of ['gamepad', 'touch'] as const)
+      for (let i = 0; i < 3; i += 1) {
+        host({ playerIndex: 0, tick: 0, source, actions: { drop: true } });
+        host({ playerIndex: 0, tick: 0, source, actions: { drop: false } });
+      }
+    expect(samples(3).filter((actions) => actions.drop === true)).toHaveLength(1);
+  });
+
+  it.each([2, 3])('turns %i times for rotate pressed that often, on every input', (times) => {
+    for (const source of ['keyboard', 'gamepad', 'touch'] as const) {
+      const { tap, host, samples } = setup(['drop']);
+      for (let i = 0; i < times; i += 1) {
+        if (source === 'keyboard') tap('KeyW');
+        else {
+          host({ playerIndex: 0, tick: 0, source, actions: { rotate: true } });
+          host({ playerIndex: 0, tick: 0, source, actions: { rotate: false } });
+        }
+      }
+      const out = samples(times * 2 + 1);
+      expect(
+        out.filter((actions) => actions.rotate === true),
+        source,
+      ).toHaveLength(times);
+    }
+  });
+});
+
+describe('order across kinds', () => {
+  it('plays Left, Rotate, Left, Drop in that order on the keyboard', () => {
+    const { tap, samples } = setup(['drop']);
+    for (const code of ['KeyA', 'KeyW', 'KeyA', 'Space']) tap(code);
+    const left = { move: { x: -1, y: 0 } };
+    expect(samples(5)).toEqual([left, { rotate: true }, left, { drop: true }, {}]);
+  });
+
+  it.each(['gamepad', 'touch'] as const)('plays Left, Rotate, Left, Drop in that order on %s', (source) => {
+    const { host, samples } = setup(['drop']);
+    const press = (actions: ActionFrame['actions'], release: ActionFrame['actions']) => {
+      host({ playerIndex: 0, tick: 0, source, actions });
+      host({ playerIndex: 0, tick: 0, source, actions: release });
+    };
+    const stop = { move: { x: 0, y: 0 } };
+    press({ move: { x: -1, y: 0 } }, stop);
+    press({ rotate: true }, { rotate: false });
+    press({ move: { x: -1, y: 0 } }, stop);
+    press({ drop: true }, { drop: false });
+    const shown = samples(6).map((actions) =>
+      actions.drop
+        ? 'drop'
+        : actions.rotate
+          ? 'rotate'
+          : (actions.move as { x: number } | undefined)?.x === -1
+            ? 'left'
+            : '-',
+    );
+    expect(shown.filter((name) => name !== '-')).toEqual(['left', 'rotate', 'left', 'drop']);
   });
 
   it('keeps two quick touch pushes apart and in order', () => {
@@ -67,7 +132,9 @@ describe('presses made while nothing samples', () => {
     }
     expect(samples(3)).toEqual([{ move: { x: -1, y: 0 } }, { move: { x: 1, y: 0 } }, { move: { x: 0, y: 0 } }]);
   });
+});
 
+describe('a released sample between presses', () => {
   it('shows a key let go before it is pressed again, when the last sample saw it held', () => {
     const { down, up, merger } = setup();
     const left = { move: { x: -1, y: 0 } };
