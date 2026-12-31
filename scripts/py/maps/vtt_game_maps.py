@@ -89,6 +89,12 @@ def with_wall_note(description: str, walls: Path) -> str:
     return note + (description if len(description) <= room else description[:room - 3].rsplit(" ", 1)[0] + "...")
 
 
+def zip_member(name: str) -> tuple[str, str | None]:
+    """File and member of `<file>.zip!/<member>`. A folder's own name may end in an exclamation mark."""
+    path, zipped, member = name.partition(".zip!/")
+    return (f"{path}.zip", member) if zipped else (name, None)
+
+
 def picture_bytes(source: Path, member: str | None) -> bytes:
     if member:
         with zipfile.ZipFile(source) as archive:
@@ -201,11 +207,11 @@ def make(selection=None, workers=1, first=False) -> dict:
                 continue
             if OUT and is_current(V.ASSETS / "packs" / PACK / "cards" / f"{name}.card.json"):
                 continue
-            path, _, member = variation["file"].partition("!/")
+            path, member = zip_member(variation["file"])
             if not card_path(record, variation).exists() or path not in sources:
                 waiting += 1
                 continue
-            jobs.append((str(V.ASSETS), OUT, record, variation, sources[path], member or None))
+            jobs.append((str(V.ASSETS), OUT, record, variation, sources[path], member))
     problems = L.in_parallel(make_one, jobs, workers, "game copies")
     count = len(list((pack_dir() / "cards").glob("*/*.card.json")))
     write_pack(collection, count)

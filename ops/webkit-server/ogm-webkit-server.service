@@ -1,11 +1,15 @@
 # On the other computer: copy this folder there, put the settings of serve.sh into ~/.config/ogm/webkit-server.env
 # (mode 600), then `systemctl --user enable --now` this file with its full path.
 [Unit]
-Description=Safari's engine for the input check
+Description=Browsers for the input check
 
 [Service]
 EnvironmentFile=%h/.config/ogm/webkit-server.env
 ExecStart=%h/ogm-webkit-server/serve.sh
+# For Chromium: a page that needs more loses its tab, which is no result. The container has a limit of its own.
+MemoryMax=4G
+MemorySwapMax=0
+OOMPolicy=continue
 Restart=on-failure
 RestartSec=30
 
