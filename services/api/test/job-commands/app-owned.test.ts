@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { AgentOutboxLine } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { registerWorkspace } from '../../src/build-chat/outbox-relay.js';
 import { listSince, parseCommand } from '../../src/build-chat/store.js';
@@ -152,6 +152,44 @@ describe('a question the app keeps itself', () => {
     });
     expect(response.status).toBe(403);
     expect(stored().status).toBe('open');
+  });
+});
+
+describe('who may answer it (#4914)', () => {
+  it('lets an administrator who does not own the game answer, and not a maker', async () => {
+    const { app, stored, inbox } = await asked(true);
+    const by = (user: 'sibling' | 'admin') =>
+      app.request(`/api/v1/games/${GAME_ID}/commands/${APP_ID}/answer`, {
+        method: 'POST',
+        headers: { ...json, ...as(user) },
+        body: JSON.stringify({ option_id: 'iron', version: 1 }),
+      });
+    // A maker who does not own this private game is refused; it is not even shown to them.
+    expect((await by('sibling')).status).toBe(404);
+    expect(stored().status).toBe('open');
+    expect((await by('admin')).status).toBe(200);
+    expect(inbox()).toMatchObject({ option_id: 'iron', status: 'answered' });
+  });
+});
+
+describe('while it waits for a voice talk (#4919)', () => {
+  it("opens the game's voice talk from Needs you instead of a card", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(line.at) + 60_000);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { app, deps } = await asked(true);
+    Object.assign(deps.config, { voiceTokenSecret: 'v'.repeat(32), voiceWsUrl: 'wss://voice.example.test' });
+    deps.db
+      .update(schema.games)
+      .set({ githubOwner: 'fixture', githubRepo: 'cave' })
+      .where(eq(schema.games.id, GAME_ID))
+      .run();
+    const { tasks } = (await (await app.request('/api/v1/me/tasks', { headers: as('owner') })).json()) as {
+      tasks: { command: { decision_id: string }; question_session?: { count: number } }[];
+    };
+    expect(tasks.find(({ command }) => command.decision_id === APP_ID)?.question_session).toMatchObject({ count: 1 });
   });
 });
 

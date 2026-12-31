@@ -1,7 +1,7 @@
 import { StrictMode, useEffect } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useNavigate } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { readEditTransition, rememberEditTransition } from '../games/edit-transition';
 
 const music = vi.hoisted(() => ({ set: vi.fn() }));
@@ -44,8 +44,11 @@ vi.mock('../games/GamesScreen', () => ({
     );
   },
 }));
+import { GameScreen } from './lazy-game-screen';
 import { route } from './route';
 import { GamesScreen } from '../games/GamesScreen';
+
+beforeAll(() => GameScreen.load());
 
 it('holds the list until the editor is ready without mounting title or requesting title music', () => {
   render(

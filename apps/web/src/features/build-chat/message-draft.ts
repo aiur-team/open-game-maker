@@ -11,14 +11,13 @@ export function useKeptMessage(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = box.current as MessageBox | null;
     if (!element || !draft) return;
-    const key = `ogm-message-draft:${draft}`;
-    const kept = read(key);
+    const kept = readMessage(draft);
     if (kept && !element.value) element.value = kept;
-    const keep = () => write(key, element.value);
+    const keep = () => keepMessage(draft, element.value);
     // The box clears itself once a message has gone, even if its window has closed meanwhile.
     const clear = element.clear.bind(element);
     element.clear = () => {
-      if (read(key) === element.value) write(key, '');
+      if (readMessage(draft) === element.value) keepMessage(draft, '');
       clear();
     };
     element.addEventListener('input', keep);
@@ -31,18 +30,20 @@ export function useKeptMessage(box: RefObject<HTMLElement | null>) {
   }, [box, draft]);
 }
 
-function read(key: string): string | null {
+const keyOf = (draft: string) => `ogm-message-draft:${draft}`;
+
+export function readMessage(draft: string): string | null {
   try {
-    return sessionStorage.getItem(key);
+    return sessionStorage.getItem(keyOf(draft));
   } catch {
     return null;
   }
 }
 
-function write(key: string, text: string): void {
+export function keepMessage(draft: string, text: string): void {
   try {
-    if (text) sessionStorage.setItem(key, text);
-    else sessionStorage.removeItem(key);
+    if (text) sessionStorage.setItem(keyOf(draft), text);
+    else sessionStorage.removeItem(keyOf(draft));
   } catch {
     // A browser that refuses storage keeps nothing.
   }

@@ -85,6 +85,25 @@ it('drops an in-progress attribution review when the signed-in account changes',
 });
 
 describe('SaveRecoverySheet', () => {
+  it("shows the picture of this device's copy in the list and on its own page", async () => {
+    const thumbnail = 'data:image/webp;base64,UklGRg==';
+    const shots = () => [...document.querySelectorAll('.ogm-save-shot')].map((shot) => shot.getAttribute('src'));
+    setup({
+      cloud,
+      local: [
+        { ...local, thumbnail },
+        { ...local, key: 'plain' },
+      ],
+      legacy: [{ ...legacy, thumbnail }],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review copy 2' }));
+    expect(shots()).toEqual([]);
+    fireEvent.click(button('Back'));
+    expect(shots()).toEqual([thumbnail, thumbnail]);
+    fireEvent.click(button('Review copy 1'));
+    expect(shots()).toEqual([thumbnail]);
+  });
+
   it('offers separate cloud and local loads without a confirmation screen', async () => {
     const { onRestore, recovery } = setup({ cloud, local: [local], legacy: [] });
     const conflict = await screen.findByRole('dialog', { name: 'Save conflict' });

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   packAssets,
@@ -11,7 +11,9 @@ import {
 } from '../../components/asset-browser/new-game-browser.testing';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { scopeTransport } from '../../features/scope-chat/transport';
-import { route } from './route';
+import { NewGameScreen, route } from './route';
+
+beforeAll(() => NewGameScreen.load());
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('../admin/api', () => ({

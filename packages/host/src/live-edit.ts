@@ -2,7 +2,7 @@ import { gameToHostSchema, hostToGameSchema, type HostToGame } from '@ogm/contra
 import { SceneDocSchema, type SceneDoc, type SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { HostBridge } from './bridge.js';
-import type { HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
+import type { EditorRing, HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
 import { editorTools, type EditorTools } from './editor-tools.js';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
 import { createLiveSceneQueue } from './live-scene-queue.js';
@@ -101,6 +101,8 @@ export interface LiveEditFrame extends EditorTools {
   drawsHeld(): boolean;
   holdThing(thing: HeldMove): Promise<HeldAnswer> | undefined;
   releaseThing(hold: number, end: HeldEnd): void;
+  /** Has the game draw these rings instead of the last ones, and says whether it did. Undefined in a build that cannot. */
+  drawRings(rings: readonly EditorRing[]): Promise<boolean> | undefined;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   applyScene(doc: SceneDoc): Promise<void>;
   applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
@@ -120,6 +122,10 @@ export function liveEditFrameControls(
     releaseThing: (hold, end) => {
       if (tools.supports('hold')) bridge.send('editor.hold', { hold, end });
     },
+    drawRings: (rings) =>
+      tools.supports('rings')
+        ? bridge.ask('editor.rings', { rings }, 'editor.ringsDrawn', 1_000).then(({ drawn }) => drawn)
+        : undefined,
     loadScene: (opening) => {
       changed();
       return bridge.liveEdit.loadScene(opening);
