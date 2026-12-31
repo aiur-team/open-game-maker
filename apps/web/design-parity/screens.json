@@ -1553,7 +1553,7 @@
       "source": "docs/design/ux-canvas/project/NewGameChat.dc.html",
       "route": "/new?step=talk",
       "fixture": "new-game-talk",
-      "fonts": ["Fredoka", "Nunito", "Lilita One"],
+      "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
       "own": [
         "apps/web/src/routes/new/TalkStep.tsx",
@@ -1651,7 +1651,7 @@
       "source": "docs/design/ux-canvas/project/NewGameChatLandscape.dc.html",
       "route": "/new?step=talk",
       "fixture": "new-game-talk",
-      "fonts": ["Fredoka", "Nunito", "Lilita One"],
+      "fonts": ["Fredoka", "Nunito"],
       "viewports": ["844x390"],
       "own": [
         "apps/web/src/routes/new/TalkStep.tsx",
@@ -1750,7 +1750,7 @@
       "source": "docs/design/ux-canvas/project/NewGameChatDesktop.dc.html",
       "route": "/new?step=talk",
       "fixture": "new-game-talk-desktop",
-      "fonts": ["Fredoka", "Nunito", "Lilita One"],
+      "fonts": ["Fredoka", "Nunito"],
       "viewports": ["1440x900"],
       "own": [
         "apps/web/src/routes/new/TalkStep.tsx",
