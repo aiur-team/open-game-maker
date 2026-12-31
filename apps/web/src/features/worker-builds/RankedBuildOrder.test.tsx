@@ -39,14 +39,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function show(order: object, access: string | undefined = ACCESS) {
+async function show(order: object, access: string | undefined = ACCESS, desktop = false) {
   vi.mocked(api).mockImplementation(async (path) =>
     path.endsWith('/build-order') ? { features: [], plan: 'plan', source: 'off', access_generation: access } : order,
   );
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <BuildOrder gameId="game-a" creatorId="owner" presentation="activity" />
+      <BuildOrder gameId="game-a" creatorId="owner" presentation="activity" activityDesktop={desktop} />
     </QueryClientProvider>,
   );
   await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
@@ -113,12 +113,16 @@ const titles = () =>
   screen.getAllByRole('button').map((card) => card.querySelector('.ogm-work-card-title')?.textContent);
 
 it.each([
-  ['needs a later step', ['Step 10', 'Step 11'], ['Needs Step 11 first']],
-  ['prerequisite left out', ['Step 10'], ['Prerequisite outside this list']],
-  ['closed without proof', ['Step 11', 'Step 10'], ['Not proven: Step 11']],
-  ['loop', ['Step 10', 'Step 11'], ['Needs Step 11 first', 'Loop', 'Needs Step 10 first', 'Loop']],
-  ['changed rank', ['Step 11', 'Step 10'], ['Needs Step 11 first']],
-  ['old copy', ['Step 11'], ['Needs unknown']],
+  ['needs a later step', ['Step 10', 'Step 11'], ['Waits for Step 11']],
+  ['prerequisite left out', ['Step 10'], ['Waits for a task outside this plan']],
+  ['closed without proof', ['Step 11', 'Step 10'], ['Step 11 was closed, not finished']],
+  [
+    'loop',
+    ['Step 10', 'Step 11'],
+    ['Waits for Step 11', 'They wait for each other', 'Waits for Step 10', 'They wait for each other'],
+  ],
+  ['changed rank', ['Step 11', 'Step 10'], ['Waits for Step 11']],
+  ['old copy', ['Step 11'], ['What it waits for is not known']],
 ] as const)('draws the package’s answer for: %s', async (name, rows, notices) => {
   const { container } = await show(ORDERS[name]);
   expect(titles()).toEqual(rows);
@@ -140,7 +144,7 @@ it('calls a step done, as today, once it landed', async () => {
     tickets: order.tickets.map((step) => ({ ...step, ...(step.id === '11' && { status: 'done', landed: true }) })),
   });
   expect(screen.getByRole('button', { name: /Step 11/ })).toHaveTextContent('Done');
-  expect(screen.queryByText('Not proven: Step 11')).toBeNull();
+  expect(screen.queryByText('Step 11 was closed, not finished')).toBeNull();
 });
 
 it('hands the package this game, this stretch of access and the time', async () => {
@@ -173,7 +177,7 @@ it('says that a copy is old after five minutes in which nobody touched the page'
   expect(screen.queryByText('Old copy')).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
   expect(screen.getByText('Old copy')).toBeVisible();
-  expect(screen.getByText('Needs Step 11 first')).toBeVisible();
+  expect(screen.getByText('Waits for Step 11')).toBeVisible();
 });
 
 it('also says what holds a step up beside a loop', async () => {
@@ -181,8 +185,8 @@ it('also says what holds a step up beside a loop', async () => {
   const { container } = await show(ORDERS.loop);
   const second = container.querySelectorAll('.activity-build-noted')[1];
   expect([...second!.querySelectorAll('.activity-build-note')].map((tag) => tag.textContent)).toEqual([
-    'Prerequisite outside this list',
-    'Loop',
+    'Waits for a task outside this plan',
+    'They wait for each other',
   ]);
 });
 
@@ -190,12 +194,12 @@ it('calls only a closed prerequisite unproven in an old copy', async () => {
   const holds = [{ ticket: '10', on: '11', reason: 'stale evidence' as const }];
   answers({ ...EXPECTED['changed rank'], stale: true, holds });
   await show(ORDERS['changed rank']);
-  expect(screen.queryByText('Not proven: Step 11')).toBeNull();
-  expect(screen.getByText('Needs Step 11 first')).toBeVisible();
+  expect(screen.queryByText('Step 11 was closed, not finished')).toBeNull();
+  expect(screen.getByText('Waits for Step 11')).toBeVisible();
   cleanup();
   answers({ ...EXPECTED['closed without proof'], stale: true, holds });
   await show(ORDERS['closed without proof']);
-  expect(screen.getByText('Not proven: Step 11')).toBeVisible();
+  expect(screen.getByText('Step 11 was closed, not finished')).toBeVisible();
 });
 
 it('never names or counts prerequisites outside the reader’s list', async () => {
@@ -206,7 +210,7 @@ it('never names or counts prerequisites outside the reader’s list', async () =
   ];
   answers({ ...EXPECTED['prerequisite left out'], holds });
   const { container } = await show(ORDERS['prerequisite left out']);
-  expect(screen.getAllByText('Prerequisite outside this list')).toHaveLength(1);
+  expect(screen.getAllByText('Waits for a task outside this plan')).toHaveLength(1);
   expect(container).not.toHaveTextContent('secret');
   expect(screen.queryByRole('link')).toBeNull();
 });
@@ -232,8 +236,8 @@ it('says what is open before what is only not proven', async () => {
   const waves = [{ index: 1, tickets: ['10', '11', '12'] }];
   await show({ ...ORDERS['needs a later step'], tickets, waves, edges: [] });
   expect(screen.getAllByRole('link').map((wait) => wait.textContent)).toEqual([
-    'Needs Step 11 first',
-    'Not proven: Step 12',
+    'Waits for Step 11',
+    'Step 12 was closed, not finished',
   ]);
 });
 
@@ -245,7 +249,10 @@ it('names a step of the plan that has no ticket yet, which nobody can go to, and
   ];
   const { container } = await show({ ...ORDERS['needs a later step'], tickets, edges: [] });
   const notes = [...container.querySelectorAll('.activity-build-note')];
-  expect(notes.map((note) => note.textContent)).toEqual(['Needs Compose the music first', 'Needs Step 11 first']);
+  expect(notes.map((note) => note.textContent)).toEqual([
+    'Waits for Compose the music (not in this list)',
+    'Waits for Step 11',
+  ]);
   expect(notes.map((note) => note.getAttribute('href') !== null)).toEqual([false, true]);
   expect(titles()).toEqual(['Step 10', 'Step 11']);
 });
@@ -258,15 +265,53 @@ it('says beside a known wait that a step also needs something outside the list, 
   ];
   const { container } = await show({ ...ORDERS['needs a later step'], tickets, edges: [] });
   const notes = [...container.querySelectorAll('.activity-build-note')];
-  expect(notes.map((note) => note.textContent)).toEqual(['Needs Step 11 first', 'Prerequisite outside this list']);
+  expect(notes.map((note) => note.textContent)).toEqual(['Waits for Step 11', 'Waits for a task outside this plan']);
   expect(notes.map((note) => note.getAttribute('href') !== null)).toEqual([true, false]);
+});
+
+it('says two reasons at a card and how many more there are, which opens the task', async () => {
+  const [ten, eleven] = ORDERS['needs a later step'].tickets;
+  const step = (id: string) => ({ ...eleven, id, number: Number(id), title: `Step ${id}`, needs: [] });
+  const tickets = [
+    { ...ten, needs: ['11', '12'], unfiled: ['Compose the music'], outside: true },
+    step('11'),
+    step('12'),
+  ];
+  const waves = [{ index: 1, tickets: ['10', '11', '12'] }];
+  const { container } = await show({ ...ORDERS['needs a later step'], tickets, waves, edges: [] });
+  const notes = [...container.querySelectorAll('.activity-build-note')];
+  expect(notes).toHaveLength(3);
+  expect(notes.at(-1)).toHaveTextContent(/^and 2 more$/u);
+  fireEvent.click(notes.at(-1)!);
+  expect(screen.getByText('Chat: Step 10')).toBeVisible();
+});
+
+it('shortens a long title at a card, never what is said of it', async () => {
+  const [eleven, ten] = ORDERS['closed without proof'].tickets;
+  const title = 'Door behind the waterfall that opens with a lantern';
+  await show({ ...ORDERS['closed without proof'], tickets: [{ ...eleven, title }, ten] });
+  expect(screen.getByRole('link')).toHaveTextContent(/^Door behind the waterfall that… was closed, not finished$/u);
+});
+
+it.each([true, false])('gives every card the colours of today’s view (computer: %s)', async (desktop) => {
+  const bars = async (on: string) => {
+    vi.stubEnv('VITE_RANKED_BUILD_ORDER', on);
+    const { container, unmount } = await show(ORDERS['changed rank'], ACCESS, desktop);
+    const cards = [...container.querySelectorAll('.activity-build-cards .ogm-work-card-media')];
+    const found = cards.map((card) => card.getAttribute('data-bar'));
+    unmount();
+    return found;
+  };
+  const today = await bars('');
+  expect(today).toEqual(desktop ? [null, null] : ['work', 'work']);
+  expect(await bars('1')).toEqual(today);
 });
 
 it('goes from a wait to the step it names, and says nothing of what a closed step waited for', async () => {
   const scroll = vi.fn();
   Element.prototype.scrollIntoView = scroll;
   const { unmount } = await show(ORDERS['needs a later step']);
-  fireEvent.click(screen.getByRole('link', { name: 'Needs Step 11 first' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Waits for Step 11' }));
   const later = screen.getByRole('button', { name: /Step 11/ });
   expect(later).toHaveFocus();
   expect(scroll.mock.contexts[0]).toContainElement(later);

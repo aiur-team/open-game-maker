@@ -1,25 +1,45 @@
-import { useRef, type MouseEvent } from 'react';
+import { useRef } from 'react';
 import type { BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import { GlassStatus, GlassTag, GlassWorkCard, placeholderLooks } from '../../components/glass';
-import { BuildOrderTotals, buildStatus, cardState, type ActivityBuildMedia } from './ActivityBuildOrder';
+import { BuildOrderTotals, buildStatus, cardState, gradientTone, type ActivityBuildMedia } from './ActivityBuildOrder';
 import type { RankedRows } from './ranked-order';
 import './activity-build-order.css';
+
+/** How many reasons stand at a card; the opened task says them all. */
+const SHOWN = 2;
+
+function Note({ text, href, onGo }: { text: string; href?: string; onGo?: () => void }) {
+  if (!onGo) return <span className="activity-build-note">{text}</span>;
+  return (
+    <a
+      className="activity-build-note"
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        onGo();
+      }}
+    >
+      {text}
+    </a>
+  );
+}
 
 /** The creator's order as Aiur's comparison returned it, with what it could not settle on each card. */
 export function RankedBuildOrder({
   order,
   gameId,
   media,
+  desktop,
   onOpen,
 }: {
   order: RankedRows;
   gameId: string;
   media?: ActivityBuildMedia;
+  desktop: boolean;
   onOpen(ticket: BuildOrderTicket): void;
 }) {
   const steps = useRef(new Map<string, HTMLElement | null>());
-  const goTo = (id: string) => (event: MouseEvent) => {
-    event.preventDefault();
+  const goTo = (id: string) => {
     const step = steps.current.get(id);
     step?.scrollIntoView({ block: 'center' });
     step?.querySelector('button')?.focus({ preventScroll: true });
@@ -40,10 +60,13 @@ export function RankedBuildOrder({
       <BuildOrderTotals progress={order.document.progress} />
       <div className="activity-build-cards">
         {order.rows.map(({ ticket, closed, notes }, row) => {
-          const { status, ...progress } = cardState(ticket, live(ticket)?.worker);
+          const work = cardState(ticket, live(ticket)?.worker);
+          const { status, ...progress } = work;
           const known = buildStatus(status);
           /* Closed is all the plan knows; today's view calls that done. */
           const { tone, label } = closed && known.tone === 'done' ? { tone: 'wait' as const, label: 'Closed' } : known;
+          const open = ticket.number == null ? undefined : () => onOpen(ticket);
+          const more = notes.length - SHOWN;
           return (
             <div
               key={ticket.id}
@@ -57,20 +80,14 @@ export function RankedBuildOrder({
                 variant="build-order-wave"
                 title={ticket.title}
                 {...progress}
+                gradientTone={desktop ? undefined : gradientTone(work)}
                 status={<GlassStatus tone={tone}>{label}</GlassStatus>}
-                onSelect={ticket.number == null ? undefined : () => onOpen(ticket)}
+                onSelect={open}
               />
-              {notes.map(({ text, on }) =>
-                on ? (
-                  <a key={on} className="activity-build-note" href={`#step-${on}`} onClick={goTo(on)}>
-                    {text}
-                  </a>
-                ) : (
-                  <span key={text} className="activity-build-note">
-                    {text}
-                  </span>
-                ),
-              )}
+              {notes.slice(0, SHOWN).map(({ text, on }) => (
+                <Note key={on ?? text} text={text} href={on && `#step-${on}`} onGo={on ? () => goTo(on) : undefined} />
+              ))}
+              {more > 0 && <Note text={`and ${more} more`} href={`#step-${ticket.id}`} onGo={open} />}
             </div>
           );
         })}

@@ -3,6 +3,7 @@ import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-
 import { serverNow } from '../../lib/api/server-clock';
 import { loadOrderPackage, type OrderPackage } from './compare-order';
 import { orderInput } from './order-input';
+import { useBuildOrder } from './useBuildOrder';
 
 const MAX_AGE_MS = 5 * 60_000;
 
@@ -12,8 +13,8 @@ export type RankedRows = {
   stale: boolean;
   rows: { ticket: BuildOrderTicket; closed: boolean; notes: StepNote[] }[];
 };
-/** One line on a step; `on` is the step that it is about. */
-export type StepNote = { text: string; on?: string };
+/** One line on a step; `on` is the step that it is about, and `full` the line with that step's whole title. */
+export type StepNote = { text: string; full?: string; on?: string };
 type Groups = Extract<ReturnType<OrderPackage['summarizePrerequisites']>, { groups: unknown }>['groups'];
 
 export const rankedBuildOrderEnabled = () => import.meta.env.VITE_RANKED_BUILD_ORDER === '1';
@@ -43,22 +44,30 @@ export function useOrderPackage(live: boolean): OrderPackage | undefined {
   return wanted ? loaded : undefined;
 }
 
+/** The longest title in a line at a card, so that a narrow card never cuts off what the line says of it. */
+const TITLE = 32;
+const OUTSIDE = 'Waits for a task outside this plan';
+
 /** The package's prerequisite groups as lines on the steps that wait, in its own order. */
 function waits(groups: Groups, document: BuildOrderDocument, unfiled: Map<string, string>): Map<string, StepNote[]> {
   const notes = new Map<string, StepNote[]>();
   const say = (ticket: string, note: StepNote) => notes.set(ticket, [...(notes.get(ticket) ?? []), note]);
   const titleOf = (id: string) => document.byId.get(id)?.title ?? id;
   for (const group of groups) {
-    if (group.kind === 'unknown-list') for (const { ticket } of group.items) say(ticket, { text: 'Needs unknown' });
-    else if (group.kind === 'outside') for (const { ticket } of group.items) say(ticket, { text: group.label });
+    if (group.kind === 'unknown-list')
+      for (const { ticket } of group.items) say(ticket, { text: 'What it waits for is not known' });
+    else if (group.kind === 'outside') for (const { ticket } of group.items) say(ticket, { text: OUTSIDE });
     else
       for (const item of group.items) {
         const isClosed = 'lastObserved' in item ? item.lastObserved === 'closed' : group.kind === 'unconfirmed';
         const later = unfiled.get(item.on);
         const title = later ?? titleOf(item.on);
+        const line = (name: string) =>
+          isClosed ? `${name} was closed, not finished` : `Waits for ${name}${later ? ' (not in this list)' : ''}`;
         say(item.ticket, {
           ...(!later && { on: item.on }),
-          text: isClosed ? `Not proven: ${title}` : `Needs ${title} first`,
+          text: line(title.length > TITLE ? `${title.slice(0, TITLE - 1).trimEnd()}…` : title),
+          full: line(title),
         });
       }
   }
@@ -101,11 +110,18 @@ export function rankedOrder(
       const closed = facts?.closed === 'yes';
       /* A closed step waits for nothing any more. */
       const notes = closed ? [] : [...(waiting.get(ticket.id) ?? [])];
-      if (loop.has(ticket.id)) notes.push({ text: 'Loop' });
+      if (loop.has(ticket.id)) notes.push({ text: 'They wait for each other' });
       return { ticket, closed: closed && facts.landed !== 'yes', notes };
     });
     return { document, stale: result.stale, rows };
   } catch {
     return undefined;
   }
+}
+
+/** Everything one task waits for, from the Build order it was opened from. It reads nothing itself. */
+export function useTaskWaits(gameId: string, ticket: string, creatorId: string | undefined): StepNote[] {
+  const build = useBuildOrder(gameId, creatorId, undefined, { plan: true, held: true });
+  const ranked = rankedOrder(useOrderPackage(build.answer !== undefined), build.answer, gameId, build.grant);
+  return ranked?.rows.find((row) => String(row.ticket.number) === ticket)?.notes ?? [];
 }

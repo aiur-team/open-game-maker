@@ -35,6 +35,14 @@
 .task-details p {
   margin: 0;
 }
+.task-waits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.5 var(--ogm-font-body);
+  overflow-wrap: anywhere;
+}
 /* No requests yet: the slot leaves no gap. */
 .task-details-requests:empty {
   display: none;

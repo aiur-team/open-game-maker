@@ -125,7 +125,15 @@ export function BuildOrder({
           ))}
         </GlassSelect>
       )}
-      {ranked && <RankedBuildOrder order={ranked} gameId={gameId} media={activityMedia} onOpen={openActivityTicket} />}
+      {ranked && (
+        <RankedBuildOrder
+          order={ranked}
+          gameId={gameId}
+          media={activityMedia}
+          desktop={activityDesktop}
+          onOpen={openActivityTicket}
+        />
+      )}
       {presentation === 'activity' && !ranked && parsedOrder && (
         <ActivityBuildOrder
           gameId={gameId}

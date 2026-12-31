@@ -55,6 +55,13 @@ export function cardState(ticket: BuildOrderTicket, running: ActivityBuildCard['
   } as const;
 }
 
+/* The board's `look` (Activity.dc.html, line 326): a card without a bar keeps its gradient clear of the ticket's bar
+   too, a blue one while the ticket is queued. Only a queued card of the computer's waves does not. */
+export function gradientTone({ status, progress, progressTone }: ReturnType<typeof cardState>) {
+  if (['queued', 'planned', 'open'].includes(status)) return 'work';
+  return progress == null ? undefined : progressTone === 'you' ? 'you' : 'work';
+}
+
 function TicketState({ status }: { status: string }) {
   const { tone, label } = buildStatus(status);
   return <GlassStatus tone={tone}>{label}</GlassStatus>;
@@ -126,26 +133,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       }),
     );
   const criticalLooks = coverLooks(critical);
-  const work = (ticket: BuildOrderTicket) => {
-    const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
-    const state = running?.state;
-    const status = state && LIVE.has(state) ? state : ticket.status;
-    // As in Activity's other views (#2598): 0% until one is reported, N/A when it could not be read.
-    const unreported = running && (running.source === 'failed' ? ('unknown' as const) : 0);
-    const progress =
-      status === 'human-review' || status === 'running'
-        ? (running?.percent ?? ticket.progress_percent ?? unreported)
-        : undefined;
-    const progressTone: 'you' | 'wait' | 'work' = status === 'human-review' ? 'you' : running?.old ? 'wait' : 'work';
-    return { status, progress, progressTone };
-  };
-  /* The board's `look` (Activity.dc.html, line 326): a card without a bar keeps its gradient clear of the ticket's bar
-     too, a blue one while the ticket is queued. Only a queued card of the computer's waves does not. */
-  const gradientTone = (ticket: BuildOrderTicket) => {
-    const { status, progress, progressTone } = work(ticket);
-    if (['queued', 'planned', 'open'].includes(status)) return 'work';
-    return progress == null ? undefined : progressTone === 'you' ? 'you' : 'work';
-  };
+  const work = (ticket: BuildOrderTicket) => cardState(ticket, media?.get(`${gameId}:${ticket.number}`)?.worker);
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
     <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
@@ -181,7 +169,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                         critical={ticket.critical}
                         blocked={waiting.has(ticket.id)}
                         {...bar}
-                        gradientTone={desktop ? undefined : gradientTone(ticket)}
+                        gradientTone={desktop ? undefined : gradientTone(work(ticket))}
                         status={<TicketState status={status} />}
                         onSelect={open(ticket)}
                       />
@@ -218,7 +206,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 fallbackLook={criticalLooks[index]}
                 variant="build-order-path"
                 compact
-                gradientTone={gradientTone(ticket)}
+                gradientTone={gradientTone(work(ticket))}
                 title={ticket.title}
                 onSelect={open(ticket)}
               />

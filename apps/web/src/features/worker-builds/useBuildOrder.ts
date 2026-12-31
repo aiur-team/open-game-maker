@@ -24,16 +24,18 @@ const documentQuery = (gameId: string | undefined, creatorId: string | undefined
 /**
  * A game's published build orders and the selected one. While aiur is off none are published, and `plan` reads the steps
  * the game's planner filed instead (#3661). Only Build order asks for them: the other views count every task of a game.
- * `live` keeps that plan current while the view stays open, as the other Activity views are.
+ * `live` keeps that plan current while the view stays open, as the other Activity views are. `held` reads nothing and
+ * gives what another view has read.
  */
 export function useBuildOrder(
   gameId: string | undefined,
   creatorId: string | undefined,
   selected: string | undefined,
-  { plan = false, live = false }: { plan?: boolean; live?: boolean } = {},
+  { plan = false, live = false, held = false }: { plan?: boolean; live?: boolean; held?: boolean } = {},
 ) {
   const features = useQuery({
     ...featuresQuery(gameId, creatorId),
+    ...(held && { enabled: false }),
     /* A read without an answer is asked again, or Activity would speak of the gap for good (#3890). */
     refetchInterval: (query) => untilAnswered(query) || (live && query.state.data?.source === 'off' ? 30_000 : false),
   });
@@ -45,6 +47,7 @@ export function useBuildOrder(
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
     ...documentQuery(gameId, creatorId, feature),
+    ...(held && { enabled: false }),
     refetchInterval: (query) => untilAnswered(query) || (live && off ? 30_000 : false),
   });
   const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
