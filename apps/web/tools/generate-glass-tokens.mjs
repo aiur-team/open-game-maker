@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url';
 import console from 'node:console';
 import process from 'node:process';
 import { format, resolveConfig } from 'prettier';
+import { hardShadows } from './hard-shadows.mjs';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
@@ -26,8 +27,9 @@ function emit(name, value) {
           : properties;
   target.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
 }
-/* The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
+/* The glass edge is drawn without blur. The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
 function scaled(name, value) {
+  if (name === 'component-rim') return hardShadows(value);
   if (!/-font(-sm|-lg)?$|^type-(h1|num|cap)$/.test(name.replace(/^component-/, ''))) return value;
   return value.replace(/(^| )(\d+(?:\.\d+)?px)(?=[ /])/, '$1calc($2 * var(--ogm-text-scale, 1))');
 }
