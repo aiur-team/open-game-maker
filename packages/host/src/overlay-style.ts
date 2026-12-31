@@ -177,6 +177,8 @@ export function placeInRow(
   Object.assign((button.firstElementChild as HTMLElement).style, { width: '50%', height: '50%' });
 }
 export const DOUBLE_DROP_MS = 350;
+/* After a change of set, a tap where another action stood is that action's late press (5 of 5 at 0.3 s, #4927). */
+export const SWAP_GUARD_MS = 500;
 /* A floating stick is barely there at rest and takes its full look under the thumb (#1542). */
 export const STICK_REST_OPACITY = '0.2';
 /* A short touch is a tap; a longer touch holds the tap action until it lifts. */

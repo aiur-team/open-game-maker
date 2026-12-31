@@ -80,6 +80,9 @@ export class TouchOverlay {
   private buttonViews: (() => void)[] = [];
   private clusterObserver: ResizeObserver | undefined;
   private shortcutDrop: string | undefined;
+  /** Where each button stood before the last change of set, while a quick second tap could still be meant for it. */
+  private formerPlaces: { action: string; box: DOMRect }[] = [];
+  private formerUntil = 0;
   private pointer: PointerOverlay | undefined;
   private readonly touches: TouchSurface;
   private readonly areas: ControlAreas;
@@ -158,6 +161,11 @@ export class TouchOverlay {
   /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. */
   setLayout(layout: ControlsLayout): void {
     if (layout === this.layout) return;
+    this.formerPlaces = [...this.options.layer.querySelectorAll<HTMLElement>('[data-action]')]
+      .filter((button) => this.shown(button))
+      .map((button) => ({ action: button.dataset.action!, box: button.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.height > 0);
+    this.formerUntil = this.now() + style.SWAP_GUARD_MS;
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     style.placeLayer(this.options.layer, (this.layout = layout));
@@ -669,6 +677,7 @@ export class TouchOverlay {
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       if (!this.shown(button) || button.hasAttribute('aria-disabled') || pointerId !== undefined) return;
+      if (this.meantForFormer(action, event.clientX, event.clientY)) return;
       pointerId = event.pointerId;
       dragX = event.clientX;
       dragY = event.clientY;
@@ -774,6 +783,15 @@ export class TouchOverlay {
       ...(touches.length ? { touches } : {}),
       actions: { ...this.actions },
     });
+  }
+
+  /** A tap just after the set changed, where another action stood: meant for that one, so it presses nothing (#4927). */
+  private meantForFormer(action: string, x: number, y: number): boolean {
+    if (this.now() >= this.formerUntil) return false;
+    return this.formerPlaces.some(
+      ({ action: former, box }) =>
+        former !== action && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+    );
   }
 
   private shown(control: HTMLElement): boolean {
