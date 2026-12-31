@@ -3,7 +3,7 @@ import { fileURLToPath, URL } from 'node:url';
 import console from 'node:console';
 import process from 'node:process';
 import { format, resolveConfig } from 'prettier';
-import { hardShadows } from './hard-shadows.mjs';
+import { hardShadows, pixelRows } from './hard-shadows.mjs';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
@@ -115,17 +115,24 @@ const output = await format(
     `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
-/* Only Chrome's engine knows this property (hard-shadows.mjs). Everything else keeps the edge's blur.
+/* The edge drawn cheaper for one engine each (hard-shadows.mjs): only Chrome's knows the first property, only Safari's
+   the second value. Everything else keeps the edge's blur.
    The doubled selectors win over glass-tokens.css in whatever order a page loads the two. */
-const hardEdge = [
+const edges = [
   [":root:root,\n[data-ogm-theme='dark'][data-ogm-theme]", tokens.component.rim],
   ...['light', 'prism'].map((theme) => [
     `[data-ogm-theme='${theme}'][data-ogm-theme]`,
     { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
   ]),
-].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${hardShadows(rim)};\n}`);
+];
+const engineEdge = (engine, screen, draw) =>
+  `@supports (${engine}) {\n@media (${screen}) {\n${edges
+    .map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${draw(rim)};\n}`)
+    .join('\n')}\n}\n}\n`;
 const edgeOutput = await format(
-  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (-webkit-app-region: none) {\n@media (min-resolution: 1.5dppx) {\n${hardEdge.join('\n')}\n}\n}\n`,
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n` +
+    engineEdge('-webkit-app-region: none', 'min-resolution: 1.5dppx', hardShadows) +
+    engineEdge('background: -webkit-named-image(i)', 'resolution: 2dppx', pixelRows),
   { ...(await resolveConfig(fileURLToPath(edgeDestination))), parser: 'css' },
 );
 const pointerOutput = await format(

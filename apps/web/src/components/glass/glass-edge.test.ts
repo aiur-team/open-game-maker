@@ -76,26 +76,28 @@ it('puts the edge on the listed glass parts and on nothing else', () => {
   expect([...new Set(edged(rules))]).toEqual(surfaces);
 });
 
-/* Chrome's engine blurs every shadow of every glass part anew each time it draws; without a graphics card that made one
-   picture of the editor take 1.8 times as long. Safari's engine dulls hard shadows and a plain monitor is
-   too coarse for them, so there the blur stays. */
-it('draws the edge without blur only in the engine of Chrome on sharp screens, in every theme', () => {
-  const everywhere = readFileSync(resolve(root, 'apps/web/src/glass-tokens.css'), 'utf8');
-  const chrome = readFileSync(resolve(root, 'apps/web/src/glass-edge-tokens.css'), 'utf8');
-  expect(chrome).toMatch(
-    /^\/\*.*\*\/\s*@supports \(-webkit-app-region: none\) \{\s*@media \(min-resolution: 1\.5dppx\) \{/,
-  );
+/* Both engines blur every shadow of every glass part anew each time they draw; without a graphics card that made one
+   picture of the editor take about twice as long. Where hard lines give the same picture they take the blur's place:
+   everywhere in Chrome's engine on sharp screens, and for the thin lines in Safari's at density 2. At density 3 Safari's
+   engine drops some hard lines, and a plain monitor is too coarse for them, so there the blur stays. */
+it('draws the edge with less blur only where an engine gives the same picture, in every theme', () => {
+  const read = (file: string) => readFileSync(resolve(root, `apps/web/src/${file}.css`), 'utf8');
   const blurs = (part: string) =>
     [...part.matchAll(/--ogm-component-rim:\s*([^;]+);/g)].map(([, edge]) =>
       [...edge!.matchAll(/inset \S+ \S+ (\S+) \S+ rgba/g)].map(([, blur]) => Number.parseFloat(blur!)),
     );
-  expect(blurs(everywhere)).toHaveLength(3);
-  for (const edge of blurs(everywhere)) expect(Math.min(...edge)).toBeGreaterThan(0);
-  expect(blurs(chrome)).toHaveLength(3);
-  for (const edge of blurs(chrome)) {
-    expect(edge.length).toBeGreaterThan(8);
-    expect(Math.max(...edge)).toBe(0);
-  }
+  const [, chrome, safari, ...more] = read('glass-edge-tokens').split('@supports ');
+  expect(more).toEqual([]);
+  expect(chrome).toMatch(/^\(-webkit-app-region: none\) \{\s*@media \(min-resolution: 1\.5dppx\) \{/);
+  expect(safari).toMatch(/^\(background: -webkit-named-image\(i\)\) \{\s*@media \(resolution: 2dppx\) \{/);
+  const everywhere = blurs(read('glass-tokens'));
+  expect(everywhere).toHaveLength(3);
+  for (const edge of everywhere) expect(Math.min(...edge)).toBeGreaterThan(0);
+  expect(blurs(chrome!).map((edge) => Math.max(...edge))).toEqual([0, 0, 0]);
+  // The soft shadows stay as they are; only the thin lines, blurred by less than a pixel, turn hard.
+  expect(blurs(safari!).map((edge) => edge.filter(Boolean))).toEqual(
+    everywhere.map((edge) => edge.filter((b) => b > 1)),
+  );
 });
 
 it('notices an own copy and a flat part that turned to glass', () => {
