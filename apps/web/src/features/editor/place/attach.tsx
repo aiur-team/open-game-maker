@@ -12,15 +12,12 @@ import { usePlacedThings } from '../tools/placed-things';
 import { useItemPictures } from './approved-assets';
 import { itemAttachment, type Item } from './cards';
 
-/** Puts assets and things into the next message and opens the chat. Nothing while the chat cannot change the game. */
+/** Puts assets and things into the next message, over the words in the bar. Nothing while the chat cannot change the game. */
 export function useAttach() {
   const { onAttachAssets, agentEditDisabledReason } = useEditorShell().editor;
-  const { openChat, chatDisabledReason } = usePanelNavigation();
+  const { chatDisabledReason } = usePanelNavigation();
   if (!onAttachAssets || agentEditDisabledReason || chatDisabledReason) return undefined;
-  return (assets: readonly AssetBrowserItem[]) => {
-    onAttachAssets(assets);
-    openChat?.();
-  };
+  return onAttachAssets;
 }
 
 /** The game's own thing that is the one looked for, and where it is declared first. */

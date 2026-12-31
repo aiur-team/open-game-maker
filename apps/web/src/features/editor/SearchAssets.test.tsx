@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const navigation = { chat: vi.fn(), openChat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn() };
+const navigation = { chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn() };
 function open(props: Partial<Parameters<typeof renderEditor>[0]> = {}, chatDisabledReason?: string) {
   const Search = () => (
     <PanelNavigationContext value={{ ...navigation, chatOpen: false, chatDisabledReason }}>
@@ -66,7 +66,7 @@ it("opens at the chip's kind of asset and sends what is selected to the chat", a
   fireEvent.click(sheet.getByRole('button', { name: 'Attach to chat' }));
   await waitFor(() => expect(onAttachAssets).toHaveBeenCalledTimes(1));
   expect(onAttachAssets.mock.calls[0]![0]).toMatchObject([{ id: track.id, name: 'Dawn' }]);
-  expect(navigation.openChat).toHaveBeenCalledTimes(1);
+  expect(navigation.chat).not.toHaveBeenCalled();
   expect(screen.queryByRole('region', { name: 'Search assets' })).toBeNull();
 });
 

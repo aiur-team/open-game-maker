@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { combinedPercent } from './combined-percent';
 import { Icon } from '../Icon';
+import { CatalogueIcon } from './CatalogueIcon';
 import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
 import { GlassMessageText } from './GlassMessageText';
@@ -216,7 +217,7 @@ export function GlassAssetChip({
       <span>{label}</span>
       {note && <small className="ogm-glass-asset-chip-note">{note}</small>}
       <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
-        <Icon name="close" />
+        <CatalogueIcon name="close" size={14} />
       </GlassOrb>
     </GlassPane>
   );

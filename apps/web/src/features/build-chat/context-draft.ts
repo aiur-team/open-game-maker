@@ -10,6 +10,7 @@ import {
   removeChatAssets,
   restoreChatAssets,
   stageChatAssets,
+  useChatAssets,
   type ChatAsset,
 } from './asset-draft';
 
@@ -77,6 +78,12 @@ export function useContextChips(key: string): readonly ContextChip[] {
   const chips = offers((state) => (isSent ? state[key]?.chips : undefined)) ?? none;
   const removed = removals((state) => state[key]);
   return chips.filter((chip) => !isOff(removed, chip));
+}
+
+/** Whether something waits over the words of this chat, which makes its message bar taller. */
+export function useHasChips(key = ''): boolean {
+  const chips = useContextChips(key);
+  return useChatAssets(key).length > 0 || chips.length > 0;
 }
 
 /** Leaves a part out of the next message. */
