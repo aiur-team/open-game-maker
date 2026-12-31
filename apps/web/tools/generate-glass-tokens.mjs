@@ -27,9 +27,8 @@ function emit(name, value) {
           : properties;
   target.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
 }
-/* The glass edge is drawn without blur. The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
+/* The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
 function scaled(name, value) {
-  if (name === 'component-rim') return hardShadows(value);
   if (!/-font(-sm|-lg)?$|^type-(h1|num|cap)$/.test(name.replace(/^component-/, ''))) return value;
   return value.replace(/(^| )(\d+(?:\.\d+)?px)(?=[ /])/, '$1calc($2 * var(--ogm-text-scale, 1))');
 }
@@ -88,6 +87,14 @@ const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => 
   }
   return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
 });
+/* Only Chrome's engine knows this property. Every other one keeps the edge's blur, which looks right everywhere. */
+const hardEdge = [
+  [":root,\n[data-ogm-theme='dark']", tokens.component.rim],
+  ...['light', 'prism'].map((theme) => [
+    `[data-ogm-theme='${theme}']`,
+    { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
+  ]),
+].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${hardShadows(rim)};\n}`);
 const boardProperties = Object.entries(tokens.board)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --${name}: ${value};`);
@@ -111,6 +118,7 @@ const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
+    `@supports (-webkit-app-region: none) {\n${hardEdge.join('\n')}\n}\n` +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
     `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },

@@ -70,19 +70,10 @@
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.38);
   --ogm-component-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.16);
   --ogm-component-rim:
-    inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.24), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.316),
-    inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.462), inset 0 4px 0 -1.32px rgba(255, 255, 255, 0.054),
-    inset 0 4px 0 -2.08px rgba(255, 255, 255, 0.057), inset 0 4px 0 -2.6px rgba(255, 255, 255, 0.061),
-    inset 0 4px 0 -3.12px rgba(255, 255, 255, 0.064), inset 0 4px 0 -3.88px rgba(255, 255, 255, 0.069),
-    inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.103), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.115),
-    inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.13), inset 0 -4.1px 0 -0.86px rgba(255, 255, 255, 0.054),
-    inset 0 -4.1px 0 -1.92px rgba(255, 255, 255, 0.057), inset 0 -4.1px 0 -2.65px rgba(255, 255, 255, 0.061),
-    inset 0 -4.1px 0 -3.38px rgba(255, 255, 255, 0.064), inset 0 -4.1px 0 -4.44px rgba(255, 255, 255, 0.069),
-    inset 2.85px 0 0 -1.76px rgba(0, 0, 0, 0.12), inset 2.85px 0 0 -2.24px rgba(0, 0, 0, 0.136),
-    inset -2.85px 0 0 -1.76px rgba(0, 0, 0, 0.12), inset -2.85px 0 0 -2.24px rgba(0, 0, 0, 0.136),
-    inset 0 6px 0 -2.57px rgba(255, 255, 255, 0.04), inset 0 6px 0 -4.5px rgba(255, 255, 255, 0.042),
-    inset 0 6px 0 -6.43px rgba(255, 255, 255, 0.043), inset 0 -5px 0 -2.99px rgba(255, 255, 255, 0.03),
-    inset 0 -5px 0 -5.01px rgba(255, 255, 255, 0.031);
+    inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.72), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.27),
+    inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.31), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.27),
+    inset 2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24), inset -2.85px 0 0.7px -2px rgba(0, 0, 0, 0.24),
+    inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.12), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.06);
   --ogm-component-rim-width: 1px;
   --ogm-component-orb-fill: rgba(55, 51, 64, 0.41);
   --ogm-component-orb-blur: blur(14px) saturate(1.35);
@@ -410,19 +401,10 @@
   );
   --ogm-glass-card-fill-hi: rgba(117, 113, 112, 0.56);
   --ogm-component-rim:
-    inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.317), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.463),
-    inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.864), inset 0 4px 0 -1.32px rgba(255, 255, 255, 0.12),
-    inset 0 4px 0 -2.08px rgba(255, 255, 255, 0.136), inset 0 4px 0 -2.6px rgba(255, 255, 255, 0.158),
-    inset 0 4px 0 -3.12px rgba(255, 255, 255, 0.188), inset 0 4px 0 -3.88px rgba(255, 255, 255, 0.231),
-    inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.233), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.304),
-    inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.437), inset 0 -4.1px 0 -0.86px rgba(255, 255, 255, 0.1),
-    inset 0 -4.1px 0 -1.92px rgba(255, 255, 255, 0.111), inset 0 -4.1px 0 -2.65px rgba(255, 255, 255, 0.125),
-    inset 0 -4.1px 0 -3.38px rgba(255, 255, 255, 0.143), inset 0 -4.1px 0 -4.44px rgba(255, 255, 255, 0.167),
-    inset 2.85px 0 0 -1.76px rgba(120, 52, 40, 0.15), inset 2.85px 0 0 -2.24px rgba(120, 52, 40, 0.176),
-    inset -2.85px 0 0 -1.76px rgba(120, 52, 40, 0.15), inset -2.85px 0 0 -2.24px rgba(120, 52, 40, 0.176),
-    inset 0 6px 0 -2.57px rgba(255, 255, 255, 0.117), inset 0 6px 0 -4.5px rgba(255, 255, 255, 0.132),
-    inset 0 6px 0 -6.43px rgba(255, 255, 255, 0.152), inset 0 -5px 0 -2.99px rgba(255, 255, 255, 0.1),
-    inset 0 -5px 0 -5.01px rgba(255, 255, 255, 0.111);
+    inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.95), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.6),
+    inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.7), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.5),
+    inset 2.85px 0 0.7px -2px rgba(120, 52, 40, 0.3), inset -2.85px 0 0.7px -2px rgba(120, 52, 40, 0.3),
+    inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.35), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.2);
   --ogm-role-chat: var(--ogm-role-working);
   --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-card-attention-rim: linear-gradient(
@@ -605,19 +587,10 @@
   );
   --ogm-glass-card-fill-hi: rgba(117, 113, 112, 0.56);
   --ogm-component-rim:
-    inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.317), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.463),
-    inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.864), inset 0 4px 0 -1.32px rgba(255, 255, 255, 0.12),
-    inset 0 4px 0 -2.08px rgba(255, 255, 255, 0.136), inset 0 4px 0 -2.6px rgba(255, 255, 255, 0.158),
-    inset 0 4px 0 -3.12px rgba(255, 255, 255, 0.188), inset 0 4px 0 -3.88px rgba(255, 255, 255, 0.231),
-    inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.233), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.304),
-    inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.437), inset 0 -4.1px 0 -0.86px rgba(255, 255, 255, 0.1),
-    inset 0 -4.1px 0 -1.92px rgba(255, 255, 255, 0.111), inset 0 -4.1px 0 -2.65px rgba(255, 255, 255, 0.125),
-    inset 0 -4.1px 0 -3.38px rgba(255, 255, 255, 0.143), inset 0 -4.1px 0 -4.44px rgba(255, 255, 255, 0.167),
-    inset 2.85px 0 0 -1.76px rgba(70, 44, 98, 0.15), inset 2.85px 0 0 -2.24px rgba(70, 44, 98, 0.176),
-    inset -2.85px 0 0 -1.76px rgba(70, 44, 98, 0.15), inset -2.85px 0 0 -2.24px rgba(70, 44, 98, 0.176),
-    inset 0 6px 0 -2.57px rgba(255, 255, 255, 0.117), inset 0 6px 0 -4.5px rgba(255, 255, 255, 0.132),
-    inset 0 6px 0 -6.43px rgba(255, 255, 255, 0.152), inset 0 -5px 0 -2.99px rgba(255, 255, 255, 0.1),
-    inset 0 -5px 0 -5.01px rgba(255, 255, 255, 0.111);
+    inset 0 8.4px 0.9px -7.75px rgba(255, 255, 255, 0.95), inset 0 4px 2px -2.6px rgba(255, 255, 255, 0.6),
+    inset 0 -7.5px 0.7px -6.7px rgba(255, 255, 255, 0.7), inset 0 -4.1px 2.8px -2.65px rgba(255, 255, 255, 0.5),
+    inset 2.85px 0 0.7px -2px rgba(70, 44, 98, 0.3), inset -2.85px 0 0.7px -2px rgba(70, 44, 98, 0.3),
+    inset 0 6px 4px -4.5px rgba(255, 255, 255, 0.35), inset 0 -5px 3px -4px rgba(255, 255, 255, 0.2);
   --ogm-role-chat: var(--ogm-role-working);
   --ogm-glass-edge: var(--ogm-component-rim);
   --ogm-component-card-attention-rim: linear-gradient(
@@ -741,6 +714,66 @@
   --ogm-type-h1: 700 calc(30px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-display);
   --ogm-type-num: 700 calc(20px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-type-cap: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+@supports (-webkit-app-region: none) {
+  :root,
+  [data-ogm-theme='dark'] {
+    --ogm-component-rim:
+      inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.24), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.316),
+      inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.462), inset 0 4px 0 -1.07px rgba(255, 255, 255, 0.034),
+      inset 0 4px 0 -1.71px rgba(255, 255, 255, 0.035), inset 0 4px 0 -2.11px rgba(255, 255, 255, 0.036),
+      inset 0 4px 0 -2.44px rgba(255, 255, 255, 0.038), inset 0 4px 0 -2.76px rgba(255, 255, 255, 0.039),
+      inset 0 4px 0 -3.09px rgba(255, 255, 255, 0.041), inset 0 4px 0 -3.49px rgba(255, 255, 255, 0.042),
+      inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.103), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.115),
+      inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.13), inset 0 -4.1px 0 -0.5px rgba(255, 255, 255, 0.034),
+      inset 0 -4.1px 0 -1.41px rgba(255, 255, 255, 0.035), inset 0 -4.1px 0 -1.97px rgba(255, 255, 255, 0.036),
+      inset 0 -4.1px 0 -2.43px rgba(255, 255, 255, 0.038), inset 0 -4.1px 0 -2.87px rgba(255, 255, 255, 0.039),
+      inset 0 -4.1px 0 -3.33px rgba(255, 255, 255, 0.041), inset 0 -4.1px 0 -3.89px rgba(255, 255, 255, 0.042),
+      inset 2.85px 0 0 -1.76px rgba(0, 0, 0, 0.12), inset 2.85px 0 0 -2.24px rgba(0, 0, 0, 0.136),
+      inset -2.85px 0 0 -1.76px rgba(0, 0, 0, 0.12), inset -2.85px 0 0 -2.24px rgba(0, 0, 0, 0.136),
+      inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.02), inset 0 6px 0 -3.15px rgba(255, 255, 255, 0.02),
+      inset 0 6px 0 -4.08px rgba(255, 255, 255, 0.021), inset 0 6px 0 -4.92px rgba(255, 255, 255, 0.021),
+      inset 0 6px 0 -5.85px rgba(255, 255, 255, 0.022), inset 0 -5px 0 -2.28px rgba(255, 255, 255, 0.015),
+      inset 0 -5px 0 -3.52px rgba(255, 255, 255, 0.015), inset 0 -5px 0 -4.48px rgba(255, 255, 255, 0.015);
+  }
+  [data-ogm-theme='light'] {
+    --ogm-component-rim:
+      inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.317), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.463),
+      inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.864), inset 0 4px 0 -1.07px rgba(255, 255, 255, 0.075),
+      inset 0 4px 0 -1.71px rgba(255, 255, 255, 0.081), inset 0 4px 0 -2.11px rgba(255, 255, 255, 0.088),
+      inset 0 4px 0 -2.44px rgba(255, 255, 255, 0.097), inset 0 4px 0 -2.76px rgba(255, 255, 255, 0.107),
+      inset 0 4px 0 -3.09px rgba(255, 255, 255, 0.12), inset 0 4px 0 -3.49px rgba(255, 255, 255, 0.136),
+      inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.233), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.304),
+      inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.437), inset 0 -4.1px 0 -0.5px rgba(255, 255, 255, 0.063),
+      inset 0 -4.1px 0 -1.41px rgba(255, 255, 255, 0.067), inset 0 -4.1px 0 -1.97px rgba(255, 255, 255, 0.071),
+      inset 0 -4.1px 0 -2.43px rgba(255, 255, 255, 0.077), inset 0 -4.1px 0 -2.87px rgba(255, 255, 255, 0.083),
+      inset 0 -4.1px 0 -3.33px rgba(255, 255, 255, 0.091), inset 0 -4.1px 0 -3.89px rgba(255, 255, 255, 0.1),
+      inset 2.85px 0 0 -1.76px rgba(120, 52, 40, 0.15), inset 2.85px 0 0 -2.24px rgba(120, 52, 40, 0.176),
+      inset -2.85px 0 0 -1.76px rgba(120, 52, 40, 0.15), inset -2.85px 0 0 -2.24px rgba(120, 52, 40, 0.176),
+      inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.058), inset 0 6px 0 -3.15px rgba(255, 255, 255, 0.062),
+      inset 0 6px 0 -4.08px rgba(255, 255, 255, 0.066), inset 0 6px 0 -4.92px rgba(255, 255, 255, 0.071),
+      inset 0 6px 0 -5.85px rgba(255, 255, 255, 0.076), inset 0 -5px 0 -2.28px rgba(255, 255, 255, 0.05),
+      inset 0 -5px 0 -3.52px rgba(255, 255, 255, 0.053), inset 0 -5px 0 -4.48px rgba(255, 255, 255, 0.056);
+  }
+  [data-ogm-theme='prism'] {
+    --ogm-component-rim:
+      inset 0 8.4px 0 -7.31px rgba(255, 255, 255, 0.317), inset 0 8.4px 0 -7.75px rgba(255, 255, 255, 0.463),
+      inset 0 8.4px 0 -8.19px rgba(255, 255, 255, 0.864), inset 0 4px 0 -1.07px rgba(255, 255, 255, 0.075),
+      inset 0 4px 0 -1.71px rgba(255, 255, 255, 0.081), inset 0 4px 0 -2.11px rgba(255, 255, 255, 0.088),
+      inset 0 4px 0 -2.44px rgba(255, 255, 255, 0.097), inset 0 4px 0 -2.76px rgba(255, 255, 255, 0.107),
+      inset 0 4px 0 -3.09px rgba(255, 255, 255, 0.12), inset 0 4px 0 -3.49px rgba(255, 255, 255, 0.136),
+      inset 0 -7.5px 0 -6.36px rgba(255, 255, 255, 0.233), inset 0 -7.5px 0 -6.7px rgba(255, 255, 255, 0.304),
+      inset 0 -7.5px 0 -7.04px rgba(255, 255, 255, 0.437), inset 0 -4.1px 0 -0.5px rgba(255, 255, 255, 0.063),
+      inset 0 -4.1px 0 -1.41px rgba(255, 255, 255, 0.067), inset 0 -4.1px 0 -1.97px rgba(255, 255, 255, 0.071),
+      inset 0 -4.1px 0 -2.43px rgba(255, 255, 255, 0.077), inset 0 -4.1px 0 -2.87px rgba(255, 255, 255, 0.083),
+      inset 0 -4.1px 0 -3.33px rgba(255, 255, 255, 0.091), inset 0 -4.1px 0 -3.89px rgba(255, 255, 255, 0.1),
+      inset 2.85px 0 0 -1.76px rgba(70, 44, 98, 0.15), inset 2.85px 0 0 -2.24px rgba(70, 44, 98, 0.176),
+      inset -2.85px 0 0 -1.76px rgba(70, 44, 98, 0.15), inset -2.85px 0 0 -2.24px rgba(70, 44, 98, 0.176),
+      inset 0 6px 0 -1.73px rgba(255, 255, 255, 0.058), inset 0 6px 0 -3.15px rgba(255, 255, 255, 0.062),
+      inset 0 6px 0 -4.08px rgba(255, 255, 255, 0.066), inset 0 6px 0 -4.92px rgba(255, 255, 255, 0.071),
+      inset 0 6px 0 -5.85px rgba(255, 255, 255, 0.076), inset 0 -5px 0 -2.28px rgba(255, 255, 255, 0.05),
+      inset 0 -5px 0 -3.52px rgba(255, 255, 255, 0.053), inset 0 -5px 0 -4.48px rgba(255, 255, 255, 0.056);
+  }
 }
 :is(
   .ogm-tone-go,

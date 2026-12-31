@@ -76,16 +76,21 @@ it('puts the edge on the listed glass parts and on nothing else', () => {
   expect([...new Set(edged(rules))]).toEqual(surfaces);
 });
 
-/* The browser blurs every shadow of every glass part anew each time it draws; without a graphics card that made one
-   picture of the editor take 1.8 times as long. tools/hard-shadows.mjs writes the approved edge without blur. */
-it('draws the edge without blur in every theme', () => {
+/* Chrome's engine blurs every shadow of every glass part anew each time it draws; without a graphics card that made one
+   picture of the editor take 1.8 times as long. Safari's engine dulls hard shadows, so there the blur stays. */
+it('draws the edge without blur in the engine of Chrome only, in every theme', () => {
   const css = readFileSync(resolve(root, 'apps/web/src/glass-tokens.css'), 'utf8');
-  const edges = [...css.matchAll(/--ogm-component-rim:\s*([^;]+);/g)].map(([, value]) => value!);
-  expect(edges).toHaveLength(3);
-  for (const value of edges) {
-    const blurs = [...value.matchAll(/inset \S+ \S+ (\S+) \S+ rgba/g)].map(([, blur]) => blur);
-    expect(blurs.length).toBeGreaterThanOrEqual(8);
-    expect(new Set(blurs)).toEqual(new Set(['0']));
+  const [everywhere, chrome] = css.split('@supports (-webkit-app-region: none)');
+  const blurs = (part: string) =>
+    [...part.matchAll(/--ogm-component-rim:\s*([^;]+);/g)].map(([, edge]) =>
+      [...edge!.matchAll(/inset \S+ \S+ (\S+) \S+ rgba/g)].map(([, blur]) => Number.parseFloat(blur!)),
+    );
+  expect(blurs(everywhere!)).toHaveLength(3);
+  for (const edge of blurs(everywhere!)) expect(Math.min(...edge)).toBeGreaterThan(0);
+  expect(blurs(chrome!)).toHaveLength(3);
+  for (const edge of blurs(chrome!)) {
+    expect(edge.length).toBeGreaterThan(8);
+    expect(Math.max(...edge)).toBe(0);
   }
 });
 
