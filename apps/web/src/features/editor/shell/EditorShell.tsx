@@ -1,18 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type FocusEvent,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
 import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
 
-import { FocusZone } from '../../../lib/input';
+import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
@@ -92,12 +83,6 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
     openSettings,
     openProperties,
   };
-}
-
-/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
-function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
-  if (target.matches('[data-focus-zone]'))
-    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
 }
 
 /**

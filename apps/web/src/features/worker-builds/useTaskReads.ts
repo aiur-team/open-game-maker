@@ -68,7 +68,8 @@ export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { ke
   if (last.current.visit !== visit || isSuccess) last.current = { visit, error: null, refused: false };
   if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
     last.current = { visit, error, refused: last.current.refused || refuses(error) };
-  return { data: last.current.refused ? undefined : data, error: last.current.error };
+  const { refused } = last.current;
+  return { data: refused ? undefined : data, error: last.current.error, refused };
 }
 
 export function useTaskDetail(read: TaskRead) {
@@ -77,8 +78,8 @@ export function useTaskDetail(read: TaskRead) {
     // Media still copying arrives on a later read.
     refetchInterval: ({ state }) => (state.data?.mediaPending ? 5_000 : 30_000),
   });
-  const { data, error } = useAnswer(detail, read);
-  return { data, failed: error !== null, retry: () => void detail.refetch() };
+  const { data, error, refused } = useAnswer(detail, read);
+  return { data, failed: error !== null, refused, readAt: detail.dataUpdatedAt, retry: () => void detail.refetch() };
 }
 
 type TaskStills = { stills: { id: string; at: string; lane: string; blobId: string }[]; pending: number };

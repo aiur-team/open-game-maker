@@ -53,6 +53,12 @@ export function git(directory: string, token: string, args: string[]): Promise<s
   });
 }
 
+export type GitAccess = {
+  token(owner: string): Promise<string>;
+  url?: (place: Place) => string;
+  temporary?: () => string;
+};
+
 export const repositoryUrl = ({ owner, name }: Place) => `https://github.com/${owner}/${name}.git`;
 
 /** Undefined when a copy may have everything before the release too. Its repository is always a private one. */
@@ -96,13 +102,7 @@ type Lists = {
  * whole history, whose commits keep their ids, unless a copy may not have something in it (#4912): then the copy
  * gets one commit with the same files. Doing it again changes nothing that is on a branch.
  */
-export function historyCopier(
-  options: Lists & {
-    token(owner: string): Promise<string>;
-    url?: (place: Place) => string;
-    temporary?: () => string;
-  },
-): CopyHistory {
+export function historyCopier(options: GitAccess & Lists): CopyHistory {
   const url = options.url ?? repositoryUrl;
   return async (from, to, alone) => {
     const directory = options.temporary?.() ?? mkdtempSync(join(tmpdir(), 'ogm-fork-'));

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameFault, InputPlay } from '../app-capture/input-play.js';
+import { InputPlay } from '../app-capture/input-play.js';
+import { GameFault } from '../app-capture/play-terms.js';
 
 const CELLS = 1_000;
 let clock = 0;
@@ -69,7 +70,8 @@ function player({ controls, reports, runs, places, roundMs = Infinity, browser =
         Object.entries(controls).map(([name, act]) => ({
           name,
           ...(places ? { place: true } : {}),
-          press: async (atLeast = 0) => {
+          press: async (atLeast = 0, before?: () => Promise<void>) => {
+            await before?.();
             await wait(Math.max(500, atLeast));
             act(world);
             return true;
@@ -95,6 +97,7 @@ function player({ controls, reports, runs, places, roundMs = Infinity, browser =
       played = 0;
       world = { hero: 0, page: 0 };
     },
+    goOn: async () => false,
     doing: () => undefined,
     away: () => undefined,
   };

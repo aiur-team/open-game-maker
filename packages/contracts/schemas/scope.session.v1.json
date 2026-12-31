@@ -296,7 +296,7 @@
         },
         "tickets": {
           "minItems": 1,
-          "maxItems": 12,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",
@@ -326,7 +326,7 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 80
+                  "maxLength": 160
                 }
               },
               "acceptanceCriteria": {

@@ -90,7 +90,10 @@ export async function runInputCheck(
     reason: result.reason.slice(0, 400),
   }));
   const verdict = inputVerdict(results);
+  const { open } = stateOf(deps);
+  open.set(buildId, results);
   if (verdict === 'inconclusive' || files !== buildFilesHash(deps, gameId, buildId)) return 'inconclusive';
+  open.delete(buildId);
   const passed = verdict === 'pass';
   storeProof(deps, {
     ...{ kind: 'check', gameId, buildId, files, passed, results },
@@ -142,12 +145,14 @@ type State = {
   busy?: boolean;
   running?: string;
   tried: Map<string, { times: number; at: number }>;
+  /** What a run without a result found, so that a person who looks knows which way of playing and which buttons. */
+  open: Map<string, Results>;
   /** Why the release that waited was refused all the same. */
   refused: Map<string, string[]>;
 };
 const states = new WeakMap<AppDeps, State>();
 const stateOf = (deps: AppDeps): State => {
-  const known = states.get(deps) ?? { asked: new Set(), tried: new Map(), refused: new Map() };
+  const known = states.get(deps) ?? { asked: new Set(), tried: new Map(), open: new Map(), refused: new Map() };
   states.set(deps, known);
   return known;
 };
@@ -175,7 +180,9 @@ export function inputCheckStatus(deps: AppDeps, buildId: string) {
       errors: refused.get(buildId) ?? [],
     };
   const given = (tried.get(buildId)?.times ?? 0) >= TRIES;
-  return given ? { state: 'not_playable_here' as const } : { state: 'waiting' as const, ...waits };
+  const results = stateOf(deps).open.get(buildId);
+  const found = results ? { results } : {};
+  return given ? { state: 'not_playable_here' as const, ...found } : { state: 'waiting' as const, ...waits, ...found };
 }
 
 /** Releases that still wait although their build was played: the API stopped in between, or making one threw. */

@@ -226,6 +226,8 @@ Set it to a positive integer in `api.env` and restart the API to change it. Admi
 Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_OFFERS_AS_COMMITS=true` lets a copy offer its scenes, presets, fights, assets and code with its design (#4912). Off until
+the full run is accepted: leave it unset. Any other value is off too, and a copy then offers design changes only, as before.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
@@ -1099,6 +1101,27 @@ once per resource and reset period; unavailable or stale readings do not trigger
 and verifies the draft and job routes return the personal weekly-limit refusal and reset. Its fence prevents dispatch even
 if a limit check fails. The command restores the prior QA budget. If the command is interrupted, run
 `ops/bin/qa-energy-budget --recover` before the next check.
+
+## Costs per provider
+
+Admin → Resources shows what each provider costs this billing period (#3721). The studio API reads each provider at most
+once an hour and keeps the figure in `cost_readings`; opening the page reads only the database. After a failed read the
+last figure stays with its age, and the next tries wait 1, 2, 4 … hours, a day at most; the API logs `cost_read_failed`
+with the provider and the HTTP status. A provider with no key or no readable bill shows "No reading", never $0.
+
+All settings are optional, belong in the studio's `api.env`, and are refused in the prod role. Give each key only what
+the table names; a restart of the API picks them up.
+
+| Line | Read from | Setting and smallest permission |
+| --- | --- | --- |
+| Agent plans | the monthly plan prices entered in Resources | none |
+| OpenRouter | the key's spend this UTC month | `OPENROUTER_API_KEY` in `OGM_OPENROUTER_ENV_FILE` (the key Energy reads) |
+| ElevenLabs voice | the next invoice, an estimate; only for a monthly plan in dollars | `ELEVENLABS_API_KEY` in `OGM_VOICE_ENV_FILE`, with User read |
+| Netlify | nothing: Netlify's public API answers no credits, invoices or spend | none |
+| Railway | nothing, so the line keeps "No reading": Railway has no read-only token, and one that reads the bill can also change things | none; leave `OGM_COSTS_RAILWAY_TOKEN` and `OGM_COSTS_RAILWAY_WORKSPACE_ID` empty |
+| Image generation | the calls booked in `OGM_FAL_LEDGER` this month at list price, an estimate | none |
+| Cloudflare R2 and Workers | billable usage of the period, without a plan's base fee | `OGM_COSTS_CLOUDFLARE_TOKEN` with Billing Read, and `OGM_ASSET_CDN_R2_ACCOUNT_ID`. Without the token: the R2 estimate of the hourly CDN report (`docs/ops/asset-cdn.md`), with no Workers in it |
+| GitHub Actions | the month's Actions charges after included minutes | `OGM_COSTS_GITHUB_TOKEN` with organization Administration read (Plan read for a user account), and `OGM_COSTS_GITHUB_ACCOUNT` as `orgs/<organization>` or `users/<user>` |
 
 ## Review cards without aiur
 

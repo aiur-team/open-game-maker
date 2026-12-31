@@ -75,7 +75,7 @@
         },
         "tickets": {
           "minItems": 1,
-          "maxItems": 12,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",

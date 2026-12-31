@@ -138,6 +138,8 @@ export type WorkRow = WorkerProgress & {
   state: string;
   held: boolean;
   blocked: boolean;
+  /** Which opening of the ticket this is. Absent when the tracker did not say. */
+  generation?: string;
 };
 
 /**
@@ -175,7 +177,7 @@ export async function workRows(
   const workpad = deps.registry.workerWorkpad ?? (async () => '');
   const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
-  const workers = rows.map(({ ticket, state, facts: { held, blocked } }): WorkRow => {
+  const workers = rows.map(({ ticket, state, facts: { held, blocked, generation } }): WorkRow => {
     const index = started.indexOf(ticket);
     const ref = workRef(repo, ticket.ticket);
     const report = index < 0 ? undefined : latestReport(deps.db, ref);
@@ -183,7 +185,8 @@ export async function workRows(
     const progress = report ? reportedProgress(report) : checklistProgress(read);
     if (index >= 0 && progress.percent === null)
       noteMissing(deps, ref, state, read?.status === 'rejected' ? read : undefined);
-    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked };
+    const opening = generation ? { generation: String(generation) } : {};
+    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked, ...opening };
   });
   const failed = failedReads(candidates, results);
   const unread = failedReads(started, checklists);

@@ -22,8 +22,10 @@ describe('fork offers schema', () => {
     );
 
     offer.run('o_1', 1, 3, 'g_original');
+    /* One without a change of the design. */
+    offer.run('o_5', 1, 0, 'g_original');
     expect(() => offer.run('o_2', 0, 3, 'g_original')).toThrow(/fork_offers_range_check/);
-    expect(() => offer.run('o_3', 3, 2, 'g_original')).toThrow(/fork_offers_range_check/);
+    expect(() => offer.run('o_3', 3, 1, 'g_original')).toThrow(/fork_offers_range_check/);
     expect(() => offer.run('o_4', 1, 3, 'g_copy')).toThrow(/fork_offers_distinct_games_check/);
 
     sqlite.exec(`DELETE FROM games WHERE id = 'g_copy'`);

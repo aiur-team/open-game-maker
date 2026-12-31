@@ -80,6 +80,7 @@ const ROUTES: Row[] = [
   { method: 'DELETE', path: `/games/${X.game}/early-access/${X.player.userId}`, expect: ok(204, 204) },
   { method: 'GET', path: '/builds', expect: ok(200) },
   { method: 'GET', path: '/gameplay', expect: ok(200) },
+  { method: 'GET', path: '/costs', expect: ok(200) },
   { method: 'PATCH', path: '/gameplay', body: { paidApisDuringGameplay: false }, expect: ok(200) },
   { method: 'GET', path: '/assets', expect: ok(200) },
   { method: 'PATCH', path: '/assets', body: { originals: 'licence' }, expect: ok(200) },

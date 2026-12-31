@@ -26,6 +26,11 @@ export const studioOnlyEnvNames = [
   'OGM_VOICE_HOST_INTERNAL_URL',
   'OGM_VOICE_INTERNAL_SECRET',
   'OGM_BUILDER_WORKSPACES_ROOT',
+  'OGM_COSTS_CLOUDFLARE_TOKEN',
+  'OGM_COSTS_RAILWAY_TOKEN',
+  'OGM_COSTS_RAILWAY_WORKSPACE_ID',
+  'OGM_COSTS_GITHUB_TOKEN',
+  'OGM_COSTS_GITHUB_ACCOUNT',
 ] as const;
 
 type StudioOnlyName = (typeof studioOnlyEnvNames)[number];

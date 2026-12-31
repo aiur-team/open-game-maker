@@ -19,6 +19,7 @@ import type { TicketDetailView } from './TicketDetail';
 import { useReviewLayout } from './TicketReviewLayout';
 import { TicketScenes } from './TicketScenes';
 import { TicketWorkflow } from './TicketWorkflow';
+import { useTaskWaits } from './ranked-order';
 import { useTaskOrder } from './useBuildOrder';
 import { useTaskStills, useTaskWorkflow, type useTaskDetail, type TaskRead } from './useTaskReads';
 import { useWorkers } from './useWorkers';
@@ -53,6 +54,7 @@ export function TaskDetails({
   const workflow = useTaskWorkflow(read);
   const stills = useTaskStills(read);
   const { order, item } = useTaskOrder(gameId, ticket, creatorId);
+  const waits = useTaskWaits(gameId, ticket, creatorId);
   const workers = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
   const worker = workers.activity.find((entry) => entry.worker.ticket === ticket)?.worker;
   const { data, failed, retry } = detail;
@@ -86,7 +88,15 @@ export function TaskDetails({
       )}
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
-      <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
+      {waits.length > 0 ? (
+        <ul className="task-waits" aria-label="Waits on">
+          {waits.map(({ text, full = text, on }) => (
+            <li key={on ?? text}>{full}</li>
+          ))}
+        </ul>
+      ) : (
+        <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
+      )}
       <TicketWorkflow {...workflow} latest={data && latest(data)}>
         {creatorId && <VisualUpdates {...stills} media={data?.media} />}
       </TicketWorkflow>

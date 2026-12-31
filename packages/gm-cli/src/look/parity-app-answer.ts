@@ -1,4 +1,4 @@
-import { BoardPicture } from './parity-app-logo.js';
+import { Answer, BoardPicture } from './parity-app-logo.js';
 import { fixtureFrame, fixtureStream, mockJson } from './parity-app-fixtures.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -48,6 +48,7 @@ export async function answerFixture(
     if (json instanceof BoardPicture)
       await route.fulfill({ response: await route.fetch({ url: url.origin + json.path }) });
     else if (json instanceof Uint8Array) await route.fulfill({ status: 200, body: Buffer.from(json) });
+    else if (json instanceof Answer) await route.fulfill({ status: 200, json: json.json, headers: json.headers });
     else await route.fulfill({ status: 200, json, headers: user ? { 'x-ogm-user-id': user } : undefined });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });

@@ -33,7 +33,21 @@ In rounds of a few seconds the last proof has to come from a round in which noth
 3% of the picture is not told from play: name another control set for it.
 
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
-in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more.
+in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more. When
+all cases are done, one without a result is played once more by itself, with twice the time. "No press changed the game"
+fails a build only when the same case, played again, says so too; when it does not, the case is inconclusive.
+
+A game that reports a state which changes during play (what its `serialize()` gives) is judged by that state alone: some field has to change
+with presses much more often than without them. Only where there is none, or it stands still like a save, the picture
+decides, and there the check often cannot tell a good game from a dead one: when its rounds last less than 15 seconds or its
+picture moves a lot by itself, it says "no result, a person has to look" instead of failing the build. Such a build does not go out.
+Whoever is the instance's owner plays it and lets it go out with the override below, and writes down there what they
+pressed. The reason names the controls that are not proven; a pass names those too, as one proven control is enough for it.
+
+A game that also reports where its hero stands (`x`, `y` or `z` below a `hero` or `player` in that state) has its stick
+judged first: pushed right and left in turn, the hero has to go with it ten times in a row. A hero who dies meanwhile
+goes on in his next life, so rounds may be as short as they like. In rounds under 15 seconds a stick that he does not
+follow, in 16 pushes over four of them, fails the build.
 
 Whether a press changed the game is judged from photographs of the game's frame. The squares under the app's own controls
 and notices do not count, as those move by themselves. The page is never changed to take a photograph.

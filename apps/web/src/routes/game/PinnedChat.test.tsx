@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
@@ -127,7 +128,11 @@ it.each([
     ...{ gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' },
     job: { aiurIssueNumber: 57 },
   };
-  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />
+    </QueryClientProvider>,
+  );
   fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
   expect(sheet().classList.contains('ticket-chat')).toBe(!minimises);
   expect(screen.queryAllByRole('button', { name: 'Minimise' })).toHaveLength(minimises ? 1 : 0);

@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { orDenied } from '../../routes/admin/last-answer';
 import type { WorkerBuild } from './worker-build';
+import { shownWork, useRunningWork } from './running-work';
 import { readList } from '../../lib/api/read-list';
 
 type Game = { id: string };
@@ -20,6 +21,7 @@ export type WorkerFeed = {
 // Each game daemon owns a distinct ticket namespace. Keep that identity when combining library results.
 export function useWorkers(games: readonly Game[], currentGameId?: string, creatorId?: string, activityMode = false) {
   const selected = currentGameId ? games.filter((game) => game.id === currentGameId) : games;
+  const project = useRunningWork();
   const queries = useQueries({
     queries: selected.map((game) => ({
       queryKey: ['game-workers', creatorId, game.id, activityMode],
@@ -34,10 +36,12 @@ export function useWorkers(games: readonly Game[], currentGameId?: string, creat
     })),
   });
   const activity = queries.flatMap((query, index) =>
-    (query.data?.workers ?? []).map((worker) => ({
-      gameId: selected[index]!.id,
-      worker,
-    })),
+    (query.data?.workers ? shownWork(selected[index]!.id, query.data, query.dataUpdatedAt, project) : []).map(
+      (worker) => ({
+        gameId: selected[index]!.id,
+        worker,
+      }),
+    ),
   );
   const workers = activity.map(({ gameId, worker }) => ({ ...worker, ticket: `${gameId}:${worker.ticket}` }));
   const feeds: WorkerFeed[] = queries.flatMap((query, index) =>
