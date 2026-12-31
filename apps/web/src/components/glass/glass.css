@@ -542,7 +542,6 @@ textarea.ogm-glass-input {
   border-radius: var(--ogm-component-resource-radius);
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-resource-fill);
-  box-shadow: var(--ogm-component-resource-shadow);
   -webkit-backdrop-filter: var(--ogm-component-resource-blur);
   backdrop-filter: var(--ogm-component-resource-blur);
   font: var(--ogm-component-resource-font);

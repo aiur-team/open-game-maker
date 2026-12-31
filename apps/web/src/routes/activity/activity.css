@@ -115,8 +115,7 @@
 .activity-work-item {
   align-items: stretch;
 }
-/* Rows that follow each other are one card with divided rows (glass.css lines 104-112, Kevin 2026-12-12).
-   One edge goes round the whole card: where rows meet it runs on past the row and is cut there. */
+/* Rows that follow each other are one card with divided rows (glass.css lines 104-112, Kevin 2026-12-12). */
 .activity-work-item + .activity-work-item {
   margin-block-start: -8px;
 }
@@ -127,17 +126,6 @@
 .activity-work-item + .activity-work-item > .ogm-work-card {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
-}
-.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  bottom: -31px;
-  clip-path: inset(0 0 31px);
-}
-.activity-work-item + .activity-work-item > .ogm-work-card::after {
-  top: -31px;
-  clip-path: inset(31px 0 0);
-}
-.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
-  clip-path: inset(31px 0);
 }
 .activity-work-item > .ogm-glass-menu-item {
   flex: 1;

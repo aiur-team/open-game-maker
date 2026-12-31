@@ -26,6 +26,8 @@
 .acv .top{align-items:center}
 .seg.vw{flex:none;padding:3px}.seg.vw button{flex:none;width:40px;display:grid;place-items:center;padding:0}
 .scope{position:relative;display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 14px 0 4px;border-radius:24px;color:var(--ink);font:600 17px var(--display);border:0;background:rgba(26,24,36,.3)}
+/* the glass edge like every other button that floats (creator 2026-12-30, #5022) */
+.scope::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--edge-light)}
 .scope img{width:40px;height:40px;border-radius:20px;object-fit:cover}
 .scope svg{color:var(--muted)}
 .ac-body{position:absolute;inset:136px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden}

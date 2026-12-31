@@ -150,10 +150,7 @@
 }
 
 .ogm-work-card.ogm-work-card-selected::after {
-  padding: 1px;
   background: var(--ogm-role-working);
-  box-shadow: none;
-  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-card.ogm-card-surface {
@@ -345,17 +342,11 @@
 }
 
 .ogm-work-card:is(.ogm-work-card-attention, .ogm-work-card-critical)::after {
-  padding: 1px;
   background: var(--ogm-component-work-card-attention-rim);
-  box-shadow: none;
-  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-card.ogm-work-card-blocked:not(.ogm-work-card-selected)::after {
-  padding: 1px;
   background: var(--ogm-component-work-card-blocked-rim);
-  box-shadow: none;
-  mask: var(--ogm-component-edge-ring);
 }
 
 .ogm-work-card-leading,

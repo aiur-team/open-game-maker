@@ -32,6 +32,7 @@
   "components/glass/glass-edge.css: .ogm-board .orb::after",
   "components/glass/glass-edge.css: .ogm-board .wk.pic::after",
   "components/glass/glass-edge.css: .ogm-glass-resources:not(.ogm-low, .ogm-out)::after",
+  "components/glass/glass-edge.css: .ogm-glass-select[data-appearance='scope']::after",
   "components/glass/glass-edge.css: .review-row-link::after",
   "components/glass/glass-edge.css: .review-screen .review-deck-thumb::after",
   "components/glass/glass-edge.css: .review-screen .review-deck-undo::after",

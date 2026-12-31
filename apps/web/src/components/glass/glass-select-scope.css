@@ -1,5 +1,5 @@
-/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a flat glossy pill as wide as its words, with the
-   game's cover and a chevron, and no glass rim. */
+/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a glass pill as wide as its words, with the
+   game's cover, a chevron and the shared edge (glass-edge.css). */
 .ogm-glass-select[data-appearance='scope'] {
   width: auto;
   max-width: 100%;

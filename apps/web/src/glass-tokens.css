@@ -168,7 +168,6 @@
   --ogm-component-tag-font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-tag-radius: 14px;
   --ogm-component-resource-fill: rgba(57, 54, 67, 0.5);
-  --ogm-component-resource-shadow: none;
   --ogm-component-resource-font: 700 calc(15px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-resource-radius: 20px;
   --ogm-component-resource-blur: blur(14px);
@@ -387,7 +386,6 @@
   --ogm-component-live-fill: #d795e4;
   --ogm-component-tag-fill: rgba(255, 255, 255, 0.6);
   --ogm-component-resource-fill: rgba(255, 255, 255, 0.6);
-  --ogm-component-resource-shadow: none;
   --ogm-component-banner-fill: rgba(255, 255, 255, 0.65);
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);
@@ -574,7 +572,6 @@
   --ogm-component-live-fill: #d795e4;
   --ogm-component-tag-fill: rgba(255, 255, 255, 0.6);
   --ogm-component-resource-fill: rgba(255, 255, 255, 0.6);
-  --ogm-component-resource-shadow: none;
   --ogm-component-banner-fill: rgba(255, 255, 255, 0.65);
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);

@@ -30,6 +30,7 @@
 }
 /* Panes and pictures without a border: the edge lies on their own outline. */
 .ogm-board .wk.pic::after,
+.ogm-glass-select[data-appearance='scope']::after,
 .ticket-workflow .pane::before,
 .games-screen .game-tile::after,
 .games-screen .games-spotlight-media::after {
@@ -41,14 +42,17 @@
   pointer-events: none;
 }
 /* Joined rows are one card with one edge: where they meet it runs on past the row and is cut there. */
+.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after,
 .ogm-board :is(.sec, .rows) > .row:has(+ .row)::after {
   bottom: -31px;
   clip-path: inset(0 0 31px);
 }
+.activity-work-item + .activity-work-item > .ogm-work-card::after,
 .ogm-board :is(.sec, .rows) > .row + .row::after {
   top: -31px;
   clip-path: inset(31px 0 0);
 }
+.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after,
 .ogm-board :is(.sec, .rows) > .row + .row:has(+ .row)::after {
   clip-path: inset(31px 0);
 }
@@ -60,4 +64,11 @@
 .games-screen .game-tile::after,
 .games-screen .games-spotlight-media::after {
   z-index: 5;
+}
+/* A colored edge carries meaning and takes the glass edge's place. */
+.ogm-work-card.ogm-work-card-selected::after,
+.ogm-work-card:is(.ogm-work-card-attention, .ogm-work-card-critical, .ogm-work-card-blocked)::after {
+  padding: 1px;
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
