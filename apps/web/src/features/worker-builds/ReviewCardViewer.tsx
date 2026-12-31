@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import type { ReviewVerdict } from '../../components/glass/GlassReviewCard';
 import {
   GlassReviewOrb,
@@ -13,6 +13,11 @@ import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-car
 import { ReviewAudio } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { scrollToMessage } from './scroll-to-message';
+
+/** As far as the chat sheet's own swipe. */
+const SWIPE = 48;
+/** The height of a browser's video control bar, where a sideways drag scrubs. */
+const CONTROL_BAR = 56;
 
 export function ReviewCardViewer({
   index,
@@ -71,9 +76,35 @@ export function ReviewCardViewer({
     setBig(false);
     onStep((index + offset + items.length) % items.length);
   };
+  // A finger swiped sideways changes the option, as Previous and Next do. Not a mouse, not on a zoomed picture (it
+  // pans), and not from a video's own control bar (its scrubber drags sideways).
+  const swipeFrom = useRef<{ x: number; y: number }>(undefined);
+  const swipe = {
+    onPointerDown: ({ pointerType, target, clientX, clientY }: PointerEvent) => {
+      const video = (target as Element).closest('video');
+      const onControls = video !== null && clientY > video.getBoundingClientRect().bottom - CONTROL_BAR;
+      swipeFrom.current =
+        pointerType !== 'mouse' && !big && items.length > 1 && !onControls ? { x: clientX, y: clientY } : undefined;
+    },
+    onPointerUp: ({ clientX, clientY }: PointerEvent) => {
+      const start = swipeFrom.current;
+      swipeFrom.current = undefined;
+      if (!start) return;
+      const across = clientX - start.x;
+      if (Math.abs(across) >= SWIPE && Math.abs(across) > 2 * Math.abs(clientY - start.y)) step(across < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => {
+      swipeFrom.current = undefined;
+    },
+  };
   return (
     <GlassReviewViewer title={item.label || title} onClose={onClose}>
-      <div className={`vw-m ${big ? 'big' : ''}`}>
+      <div
+        className={`vw-m ${big ? 'big' : ''}`}
+        // sideways drags are a swipe to the next option; a zoomed picture pans both ways
+        style={{ touchAction: big ? 'auto' : 'pan-y' }}
+        {...swipe}
+      >
         {original?.image ? (
           <div className="rv-compare">
             <img {...apiMediaProps(original.image)} alt={original.label} />

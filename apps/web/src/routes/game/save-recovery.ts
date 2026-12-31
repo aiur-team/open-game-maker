@@ -1,5 +1,5 @@
 import type { SaveClient } from '@gm/sdk/saves';
-import type { SaveData, SaveListQuery, SaveSlot } from '@ogm/contracts/browser';
+import { SaveSlotSchema, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
 import type { OptionalCapability } from '../../features/editor/api';
 import { ApiError } from '../../lib/api/client';
 import { exportRecoveryFile, readRecoveryFile } from './save-recovery-file';
@@ -11,6 +11,7 @@ export type RecoveryCopy = {
   saveSchemaVersion?: number;
   status: SaveSlot['status'];
   conflict?: boolean;
+  thumbnail?: string;
 };
 export type RecoverySnapshot = { cloud?: SaveSlot; local: RecoveryCopy[]; legacy: RecoveryCopy[] };
 export type ReviewedRecoveryFile = { createdAt: number; saveSchemaVersion: number };
@@ -47,6 +48,12 @@ type ReplaceCloud = {
 /** What a chosen save takes the place of, or joins if it is the cloud's newest itself. */
 type CloudHead = { revision: number; replaced?: { save: SaveData<unknown>; createdAt: number } };
 
+/** A copy that can't be read, or whose picture the cloud would refuse, is listed without one. */
+async function pictureOf(copy: Promise<SaveData<unknown>>): Promise<string | undefined> {
+  const save = await copy.catch(() => undefined);
+  return SaveSlotSchema.shape.thumbnail.safeParse(save?.thumbnail).data;
+}
+
 export class PlayerSaveRecovery implements SaveRecoveryApi {
   private readonly reviews = new WeakMap<
     ReviewedRecoveryFile,
@@ -75,11 +82,17 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
       if (schema === query.migratesFrom) return 'needs_migration';
       return schema > query.schema ? 'incompatible_after_rollback' : 'unsupported_old';
     }
-    return {
-      cloud,
-      local: local.reverse().map((copy) => ({ ...copy, status: status(copy) })),
-      legacy: legacy.reverse().map((copy) => ({ ...copy, status: status(copy) })),
-    };
+    const list = (copies: typeof legacy, read: (key: string) => Promise<SaveData<unknown>>) =>
+      Promise.all(
+        copies
+          .reverse()
+          .map(async (copy) => ({ ...copy, status: status(copy), thumbnail: await pictureOf(read(copy.key)) })),
+      );
+    const [localCopies, legacyCopies] = await Promise.all([
+      list(local, (key) => client.readRecoveryCopy('auto', key)),
+      list(legacy, (key) => client.readLegacyCopy('auto', key)),
+    ]);
+    return { cloud, local: localCopies, legacy: legacyCopies };
   }
 
   async read(source: SaveRecoverySource): Promise<SaveData<unknown>> {

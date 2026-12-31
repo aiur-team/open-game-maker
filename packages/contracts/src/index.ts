@@ -18,6 +18,8 @@ export {
   BoundaryVerdict,
   CommitOp,
   CommitResult,
+  PastFinding,
+  PastLeft,
   GAMES_ROOT,
   PACKAGES_ROOT,
   ROOT_GAME_PATH,

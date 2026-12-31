@@ -147,7 +147,7 @@
   color: var(--muted);
   font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--body);
 }
-.task-screen .request-card .task-meta .pill.you,
+.task-screen .task-meta .pill.you,
 .task-screen .request-list-switch .cnt {
   background: var(--orange);
   color: var(--dark);
@@ -177,7 +177,7 @@
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: var(--board-rim);
+  background: var(--ogm-component-rim);
   pointer-events: none;
   content: '';
   mask:

@@ -95,7 +95,13 @@ export function EditorAssetOverlay({
       data-controller-focus-scope
       onKeyDown={dismissOnEscape}
     >
-      <GlassOrb ref={backRef} className="editor-asset-browser-back" aria-label="Back to the editor" onClick={dismiss}>
+      <GlassOrb
+        ref={backRef}
+        size="sm"
+        className="editor-asset-browser-back"
+        aria-label="Back to the editor"
+        onClick={dismiss}
+      >
         <CatalogueIcon name="back" size={18} />
       </GlassOrb>
       {children}

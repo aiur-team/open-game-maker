@@ -27,6 +27,7 @@ const show = (picture: string) =>
 export const runningGame = (
   picture: string,
   inputs: object = MANIFEST.inputs,
+  more: object = {},
 ): string => `<!doctype html><meta charset="utf-8"><title>Game</title>
 <style>html{overflow:hidden}img{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}</style>
 <script>
@@ -40,9 +41,10 @@ export const runningGame = (
     port.onmessage = ({ data }) => {
       const { t, id, payload } = JSON.parse(data);
       if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
+      if (t === 'save.restore') send('save.restored', { save: payload }, id);
     };
-    const manifest = ${JSON.stringify({ ...MANIFEST, inputs })};
-    send('ready', { protocol: 1, manifest, marks: [], screenTracking: true }, JSON.parse(data).id);
+    const manifest = ${JSON.stringify({ ...MANIFEST, inputs, ...more })};
+    send('ready', { protocol: 1, manifest, marks: [], screenTracking: true, startupHold: manifest.saves, manualAutoSave: manifest.saves }, JSON.parse(data).id);
     send('load.frame', {});
   });
   const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));

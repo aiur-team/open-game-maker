@@ -82,7 +82,7 @@ describe('handheld design board', () => {
     expect(expired.querySelector('[role="alert"]').textContent).toContain('expired');
     expect(expired.querySelector('[data-controller-focus]').textContent).toBe('Send a new link');
     expect(frame(root, 'passkey-offer', 640).textContent).toContain('Add a passkey');
-    expect(frame(root, 'library', 640).textContent).toContain('Blobs VS Blocks');
+    expect(frame(root, 'library', 640).querySelector('[aria-label="Blobs VS Blocks"]')).not.toBeNull();
     expect(frame(root, 'library', 640).querySelector('[aria-label="New game"]')).not.toBeNull();
     expect(frame(root, 'library-menu', 640).textContent).toContain('Settings');
     expect(frame(root, 'game-open', 640).querySelector('[aria-label="Play Blobs VS Blocks"]')).not.toBeNull();
@@ -105,7 +105,9 @@ describe('handheld design board', () => {
     const root = preview('Handheld2933.dc.html');
     const devices = frame(root, 'device-picker', 640);
     expect(devices.querySelector('[aria-label="Miyoo Mini Flip"]').getAttribute('aria-disabled')).toBe('true');
+    expect(devices.querySelector('[aria-label="Miyoo Mini Flip"]').textContent).not.toContain('Soon');
     expect(devices.querySelector('[aria-label="Steam Deck"]').getAttribute('aria-disabled')).not.toBe('true');
+    expect(devices.querySelector('[aria-label="Steam Deck"]').textContent).not.toContain('Soon');
     expect(frame(root, 'device-loading', 640).querySelector('[role="status"]').textContent).toContain('Downloading');
     expect(frame(root, 'device-error', 640).querySelector('[role="alert"]').textContent).toContain('try again');
     for (const state of ['game-controls', 'settings-controls']) {

@@ -1,7 +1,7 @@
 import type { AiurClient, Decision } from '@ogm/aiur-client';
 import { CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER, decisionKeyMarker } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 import { postRound } from '../../src/review-rounds/store.js';
 
@@ -144,6 +144,12 @@ describe('live tasks feed', () => {
 
 describe('task eligibility', () => {
   it('attaches a usable voice session to each eligible question', async () => {
+    // A minute after the questions were asked: older ones show as cards rather than wait for voice (#4919).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(at) + 60_000);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { deps, app, read, gameDecisions } = await setup();
     Object.assign(deps.config, { voiceTokenSecret: 'v'.repeat(32), voiceWsUrl: 'wss://voice.example.test' });
     deps.config.voiceQuestionsAt = 2;

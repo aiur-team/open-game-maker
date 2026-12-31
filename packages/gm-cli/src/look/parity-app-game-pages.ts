@@ -1,6 +1,6 @@
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { runningGame } from './parity-app-running-game.js';
-import { EDITOR_FIXTURES } from './parity-app-editor.js';
+import { EDITOR_FIXTURES, used } from './parity-app-editor.js';
 import type { AppFixture } from './parity-app-logo.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
@@ -34,7 +34,7 @@ const people = [
   person('u5', '[Tester]', 'player', 'hide'),
 ];
 
-/** GameSettings.dc.html has one game that nobody has published yet: a cover, twelve plays, no words and no tags. */
+/** The sheets stand over one game that nobody has published yet: a cover, twelve plays, no words and no tags. */
 const [blobs] = owned;
 const unpublished = {
   ...blobs,
@@ -50,10 +50,17 @@ async function openCog(page: Page) {
   await page.getByRole('button', { name: 'Blobs VS Blocks settings' }).click(timeout);
 }
 
-/** A sheet's board stands over a picture alone; the app has a page behind it, which is not what the board is about. */
-const overPicture = (page: Page, picture: string) =>
+/** The board has no pointer on the cog and no key on a tile. */
+async function leaveCog(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
+
+/** A sheet's board stands over a picture; of the app's page behind it, only what the board draws there is `shown`. */
+const overPicture = (page: Page, picture: string, shown?: string) =>
   page.addStyleTag({
-    content: `#root{opacity:0}body{background:url('/_blob/${picture}') center/cover}`,
+    content: `body{background:url('/_blob/${picture}') center/cover}
+      ${shown ? `#root{background:none}#root *{visibility:hidden}#root :is(${shown}){visibility:visible}` : '#root{opacity:0}'}`,
   });
 
 async function openDownload(page: Page) {
@@ -76,6 +83,7 @@ const maker: AppFixture = {
 
 /** One opened game and what lies behind its cog: settings, access and the handheld download. */
 const CELLAR = '1f72e615416034c1804c3659c388f6d7';
+const limited = EDITOR_FIXTURES['editor-scenes']!;
 const STILL = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQo/JUpv+BiOh/AAA=';
 /** The board's game: it reports two errors, and it has stills of the last ten seconds. */
 const faultyGame = runningGame(CELLAR).replace(
@@ -131,11 +139,28 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       '/api/v1/games': { games: played },
     },
   },
+  /* The opened game of GamesOpen.dc.html with its cog open. */
   'game-settings': {
     ...maker,
+    get: { ...maker.get, '/api/v1/games': base.get!['/api/v1/games'] },
     async arrive(page) {
       await openCog(page);
       await page.getByText('5 people').waitFor(timeout);
+      await leaveCog(page);
+    },
+  },
+  /* The same page for a player, whose cog holds Forks and Download. */
+  'game-settings-player': {
+    ...base,
+    get: {
+      ...base.get,
+      '/api/v1/me': { user: { id: 'u1' }, platformRole: 'none', capability: 'player' },
+      '/api/v1/games': { games: played },
+    },
+    async arrive(page) {
+      await openCog(page);
+      await page.locator('[data-menu-tool="download"]').waitFor(timeout);
+      await leaveCog(page);
     },
   },
   'game-access': {
@@ -174,7 +199,19 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
   },
   /* LimitReached.dc.html: the request that was turned away in the editor's chat, over the board's picture. */
   'limit-reached': {
-    ...EDITOR_FIXTURES['editor-scenes']!,
+    ...limited,
+    /* Read when the check runs: the published CLI loads this file without the boards its scenes are built from. */
+    get get() {
+      return {
+        ...limited.get,
+        /* The board's figures: no Minerals and 40% Gas, and nothing waits behind Menu. The app shows the two as one. */
+        '/api/v1/energy': {
+          ...(limited.get!['/api/v1/energy'] as object),
+          sources: [used('claude:max', 100), used('fal', 60)],
+        },
+        '/api/v1/me/tasks': { tasks: [], incomplete: false },
+      };
+    },
     async arrive(page) {
       await page.locator('.ogm-board.ev').waitFor(timeout);
       await page.evaluate(() =>
@@ -185,7 +222,7 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       );
       await page.reload();
       await page.getByRole('dialog', { name: 'Out of Minerals' }).waitFor(timeout);
-      await overPicture(page, CELLAR);
+      await overPicture(page, CELLAR, '.res,.res *,.studio-menu-button,.studio-menu-button *');
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     },
   },
@@ -220,6 +257,17 @@ export const GAME_PAGE_FIXTURES: Record<string, AppFixture> = {
       await page.locator('.play-bug-wave > i[style="height: 32px;"]').waitFor(timeout);
       await page.mouse.move(0, 0);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    },
+  },
+  /* Handheld2933.dc.html: the library with the controller on the first game. */
+  'handheld-library': {
+    ...EVERYDAY_FIXTURES['games']!,
+    async arrive(page) {
+      await EVERYDAY_FIXTURES['games']!.arrive(page);
+      await page.evaluate(() => {
+        document.documentElement.dataset.focusInput = 'gamepad';
+        document.querySelector<HTMLElement>("[data-game-id='g_blobs'] .game-tile")!.focus();
+      });
     },
   },
   /* Handheld2933.dc.html: the keyboard that a controller opens in a text field. */

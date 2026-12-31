@@ -305,6 +305,23 @@ export const CommitOp = z.discriminatedUnion('kind', [
 
 export type CommitOp = z.infer<typeof CommitOp>;
 
+/** Something in an old commit of a game that a copy may not get. `path` and `sha256` are empty for the commit itself. */
+export const PastFinding = z
+  .object({
+    path: z.string(),
+    commit: Sha,
+    sha256: z.string(),
+    what: z.enum(['key', 'random', 'asset', 'personal', 'excluded', 'author']),
+  })
+  .strict();
+export type PastFinding = z.infer<typeof PastFinding>;
+
+/** Why a copy starts from one commit instead of the original's history. It never says what a file holds. */
+export const PastLeft = z
+  .object({ why: z.enum(['found', 'readers', 'unchecked']), found: z.array(PastFinding).max(100) })
+  .strict();
+export type PastLeft = z.infer<typeof PastLeft>;
+
 export const CommitResult = z.discriminatedUnion('ok', [
   z
     .object({
@@ -323,6 +340,8 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .object({ owner: z.string().min(1), name: z.string().min(1) })
         .strict()
         .optional(),
+      // Set for a copy that starts without the original's history.
+      pastLeft: PastLeft.optional(),
       // What the original of a copy had saved in its editor at the copied commit, named like in `save_editor_files`.
       saves: z.array(EditorSaveFile).optional(),
       // Set for a `bring_offer` that stays with the copy until it is taken: everyone can read the original's repository.

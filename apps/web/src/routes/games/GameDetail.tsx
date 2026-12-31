@@ -223,7 +223,7 @@ export function GameDetail({
               {stats.plays && (
                 <GlassTag className="games-plays-pill">
                   <PlaysIcon />
-                  {stats.plays} plays
+                  {`${stats.plays} plays`}
                 </GlassTag>
               )}
             </span>

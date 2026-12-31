@@ -20,7 +20,7 @@ export type OwnRepositories = {
     templateRef: string,
     game: { slug: string; repo: string },
   ): Promise<{ files: RepositoryFile[]; labels: TemplateLabel[] }>;
-  /** Brings the original's commits into the repository of a fork. */
+  /** Brings the original's release into the repository of a fork, with its history where the fork may have that. */
   copyHistory: CopyHistory;
   /** A personal account's own credential. GitHub lets no App installation create a repository there. */
   asUser?: GitHubRequest | undefined;

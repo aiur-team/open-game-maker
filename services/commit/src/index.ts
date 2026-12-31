@@ -7,6 +7,7 @@ import {
   readNewGameStarter,
   renderNewGameRepository,
 } from '@ogm/game-repo-template';
+import { reviewedHistory } from '@ogm/asset-cards/host-grants';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
 import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
 import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
@@ -84,7 +85,12 @@ async function main(): Promise<void> {
         records: new GameRepositoryRecords(config.dataDirectory),
         render: async (templateRef, game) =>
           renderNewGameRepository(await readNewGameStarter(newGameStarterDirectory(homedir(), templateRef)), game),
-        copyHistory: historyCopier({ token: (owner) => github.gitToken(owner) }),
+        copyHistory: historyCopier({
+          token: (owner) => github.gitToken(owner),
+          blocklist: () => blocklist.load(),
+          names: (gameId) => api.piiTerms(gameId),
+          reviewed: (gameId) => reviewedHistory(homedir(), gameId),
+        }),
         asUser: config.repositoryCreateToken ? accountRequest(config.repositoryCreateToken, log) : undefined,
         wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       },

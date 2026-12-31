@@ -1,7 +1,9 @@
 import { Navigate } from 'react-router';
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
 import { useCapability } from '../../lib/api/capability';
-import { ExternalGameScreen } from './ExternalGameScreen';
+
+const ExternalGameScreen = lazyScreen(() => import('./ExternalGameScreen'), 'ExternalGameScreen');
 
 /** The source belongs to makers, so anyone else goes to the games, as from their other pages (#3968). */
 function SourceRoute() {

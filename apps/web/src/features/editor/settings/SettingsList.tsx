@@ -72,6 +72,9 @@ export function SettingsList({
       Revert
     </PanelButton>
   );
+  /* Beside the game's own buttons they are not on the board, so they come up once there is something for them to do. */
+  const own = actions.length > 0 && hasActions && !look && !save;
+  const isTucked = own && revertDisabled && saveDisabled;
   const saveAsDefault = onSave ? (
     <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
       Save as default
@@ -98,7 +101,7 @@ export function SettingsList({
           ))}
         </ButtonRow>
       ))}
-      {hasActions || save ? (
+      {(hasActions || save) && !own ? (
         <ButtonRow>
           {hasActions ? revert : null}
           {look ? <CompareButton compare={compare} /> : null}
@@ -113,7 +116,17 @@ export function SettingsList({
       {set}
       {grid}
       {hasActions || more ? (
-        <div className="set" onKeyDown={listKeys}>
+        <div
+          className={own && !isTucked ? 'set' : 'set beyond'}
+          data-tucked={isTucked || undefined}
+          onKeyDown={listKeys}
+        >
+          {own ? (
+            <ButtonRow>
+              {revert}
+              {saveAsDefault}
+            </ButtonRow>
+          ) : null}
           <ButtonRow>
             {more}
             {hasActions ? <CompareButton compare={compare} /> : null}

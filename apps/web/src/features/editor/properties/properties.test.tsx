@@ -66,7 +66,8 @@ const rows = () =>
   [...document.querySelectorAll('.ev .set > * .ogm-dev-control-label, .ev .set .axes, .ev .set .two button')].map(
     (row) => row.getAttribute('aria-label') ?? row.textContent,
   );
-const ROWS = [...['Position', 'Raise', 'Facing', 'Size', 'Enemy level', 'Patrol', 'Attack', 'Copy', 'Lock', 'Delete']];
+const VALUES = ['Facing', 'Size', 'Enemy level', 'Patrol', 'Attack', 'Position', 'Raise'];
+const ROWS = [...VALUES, 'Copy', 'Lock', 'Delete'];
 
 it('has the same rows in the same order in the arena and on a level', async () => {
   await select(await arena(), 'one');
@@ -82,7 +83,8 @@ it('has a size only where the chip declares one, and Done only beside the cards 
   const { choose, ...editor } = await arena({ categories: [plain, stuff!], size: 'portrait' });
   choose('Edit');
   await creator('touch').tap(editor as OpenEditor, ...on(0.5, 0.5));
-  expect(rows()).toEqual([...ROWS.filter((row) => row !== 'Size'), 'Done']);
+  /* As V2PlaceEdit draws them, and then what no board has. */
+  expect(rows()).toEqual([...VALUES.filter((row) => row !== 'Size'), 'Delete', 'Done', 'Copy', 'Lock']);
   press('Done');
   expect(screen.queryByLabelText('Position X')).toBeNull();
 });
