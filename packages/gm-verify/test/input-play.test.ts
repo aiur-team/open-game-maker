@@ -290,8 +290,37 @@ describe('a hero who dies within seconds, in a game that reports where he stands
     for (let seed = 1; seed <= 50; seed += 1)
       expect(await verdict(seed, { ...fight, hero })).toMatch(/^fail: the hero did not follow/);
   });
-  it('blames no stick in long rounds, where he may stand at a wall', async () => {
-    for (let seed = 1; seed <= 5; seed += 1)
-      expect(await verdict(seed, { ...fight, roundMs: 1_000_000, hero: 'dead' })).not.toContain('did not follow');
+});
+
+describe('a hero who lives for minutes, in a game that reports where he stands', () => {
+  inVirtualClock();
+  const long: Game = { burst: 40, gapMs: 600, roundMs: 1_000_000, restartMs: 12_000, answer: 0, state: true };
+
+  it.each([undefined, 'webkit'] as const)(
+    'fails a stick that never moves him, though he turns (%s)',
+    async (browser) => {
+      for (let seed = 1; seed <= 20; seed += 1)
+        for (const hero of ['dead', 'turns'] as const)
+          /* A button that works says nothing about the stick. */
+          for (const answer of [0, 150])
+            expect(await verdict(seed, { ...long, browser, hero, answer })).toMatch(
+              /^fail: the hero stayed on one spot/,
+            );
+    },
+  );
+  it('passes the stick once he is free, as after a talk', async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      expect(await verdict(seed, { ...long, hero: 'held' })).toMatch(/^pass: move\.right and move\.left/);
   });
+  it('blames no stick where only another way is free', async () => {
+    for (let seed = 1; seed <= 20; seed += 1)
+      expect(await verdict(seed, { ...long, hero: 'climbs' })).not.toMatch(/^fail/);
+  });
+  it.each([undefined, 'webkit'] as const)(
+    'takes no picture for a proof of a stick that he does not follow (%s)',
+    async (browser) => {
+      for (let seed = 1; seed <= 20; seed += 1)
+        expect(await verdict(seed, { ...long, browser, hero: 'drifts' })).not.toMatch(/^pass: move\.(?:left|right)/);
+    },
+  );
 });

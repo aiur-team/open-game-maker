@@ -303,7 +303,7 @@ export class InputPlay {
     const after = await this.#state.ask();
     /* A round that ended meanwhile changed the state, not the press. */
     if (!after || !(await this.player.inPlay())) return undefined;
-    const answer = pressAnswer(idle, after);
+    const answer = this.#state.onlyPlaced(control, pressAnswer(idle, after));
     if (answer.quiet.length) this.#lives = true;
     if (control && this.#state.lag < SAMPLE_MS / 2) this.#tally.judge(answer.answered.length > 0);
     if (answer.answered.length && !(await this.#playsOn())) return undefined;
@@ -434,7 +434,7 @@ export class InputPlay {
         this.#roundAt = Date.now();
         return lives;
       },
-      brief: () => this.#brief,
+      ...{ brief: () => this.#brief, fresh: () => this.#again() },
     });
     if (steered) return steered;
     while (!over()) {
@@ -453,7 +453,7 @@ export class InputPlay {
         continue;
       }
       /* A prompt asks for its button again, and may take no other: that one goes on before the rest. */
-      const queue = search.close ? [] : [...tries];
+      const queue = search.close ? [] : tries.filter((control) => !this.#state.placesMove(control));
       for (let control = queue.shift(); control; control = queue.shift()) {
         const changed = await this.#trial(control);
         if (changed !== undefined) {

@@ -41,8 +41,13 @@ export type Game = {
   endFade?: number;
   /** The game reports its state: the live control moves `x`, and `hp` falls by itself. */
   state?: boolean;
-  /** The game reports its hero's place too: the stick moves him, does nothing, or he drifts right by himself. A hero who stands still dies. */
-  hero?: 'follows' | 'dead' | 'drifts';
+  /**
+   * The game reports its hero's place too: the stick moves him, does nothing, or he drifts right by himself. A hero who
+   * stands still dies. `turns`: he turns to where he is pushed, and never leaves his spot. `held`: so in the first round,
+   * as in a talk, and he follows after it. `climbs`: he stands where only the way up is free.
+   */
+  hero?: 'follows' | 'dead' | 'drifts' | 'turns' | 'held' | 'climbs';
+  browser?: 'webkit';
   /** A piece falls instead, and a new one starts in the middle every few seconds: "a" holds it to the wall, "b" turns it. */
   pieces?: boolean;
   /** A turn-based game: only "move.left" and "move.right" answer, one square each, so many to a side. */
@@ -61,8 +66,8 @@ function fakeWorld(seed: number, game: Game) {
   const rand = random(seed);
   const grid = Array.from({ length: CELLS }, () => Math.floor(rand() * 256));
   let nextBurst = 0;
-  const w = { roundEnd: clock + game.roundMs, cards: game.cards ?? 0, faded: false, lands: 8_000 };
-  const hero = { x: 0, y: 0 };
+  const w = { roundEnd: clock + game.roundMs, cards: game.cards ?? 0, faded: false, lands: 8_000, rounds: 0 };
+  const hero = { x: 0, y: 0, facing: 1 };
   const state = { x: 0, hp: 100, ...(game.hero ? { hero } : {}) };
   const piece = { id: 0, column: 2, turn: 0, row: 0 };
   const scramble = (cells: number) => {
@@ -93,9 +98,37 @@ function fakeWorld(seed: number, game: Game) {
   return { w, rand, grid, state, hero, piece, scramble, advance };
 }
 
+type Press = (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
+
+/** The ways the hero goes; `hold` is the time of the press. */
+function heroMoves(
+  { w, rand, hero, scramble }: ReturnType<typeof fakeWorld>,
+  game: Game,
+  hold: (...press: Parameters<Press>) => Promise<void>,
+) {
+  /* The way of a push is a little longer or shorter each time, as with a hero in a fight. */
+  const walk = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (clock >= w.roundEnd) return true;
+    if (game.hero === 'follows' || (game.hero === 'held' && w.rounds)) hero.x += by * (20 + Math.floor(rand() * 10));
+    else if (game.hero === 'turns' || game.hero === 'held') {
+      hero.facing = by;
+      scramble(150);
+    }
+    return true;
+  };
+  const climb = async (atLeast?: number, before?: () => Promise<void>) => {
+    await hold(atLeast, before);
+    if (clock < w.roundEnd) hero.y -= 20;
+    return true;
+  };
+  return { walk, climb };
+}
+
 /** Somebody who plays it: its controls answer or not. */
 export function fakePlayer(seed: number, game: Game) {
-  const { w, rand, grid, state, hero, piece, scramble, advance } = fakeWorld(seed, game);
+  const world = fakeWorld(seed, game);
+  const { w, rand, grid, state, piece, scramble, advance } = world;
   const wait = async (ms: number) => advance(clock + ms);
   const inPlay = async () => clock < w.roundEnd;
   const hold = async (atLeast = 0, before?: () => Promise<void>) => {
@@ -133,12 +166,7 @@ export function fakePlayer(seed: number, game: Game) {
     }
     return true;
   };
-  /* The way of a push is a little longer or shorter each time, as with a hero in a fight. */
-  const walk = (by: number) => async (atLeast?: number, before?: () => Promise<void>) => {
-    await hold(atLeast, before);
-    if (game.hero === 'follows' && clock < w.roundEnd) hero.x += by * (20 + Math.floor(rand() * 10));
-    return true;
-  };
+  const { walk, climb } = heroMoves(world, game, hold);
   let box = false;
   const endsRound = async (atLeast?: number, before?: () => Promise<void>) => {
     await hold(atLeast, before);
@@ -149,13 +177,14 @@ export function fakePlayer(seed: number, game: Game) {
   const move = (by: number) =>
     game.squares ? step(by) : game.hero ? walk(by) : game.textBox === 'stick' ? endsRound : nothing;
   const tries = () =>
-    Object.entries({ 'move.left': move(-1), 'move.right': move(1), a: press, b: turn }).map(([name, press]) => ({
-      name,
-      press,
-    }));
+    Object.entries({
+      ...{ 'move.left': move(-1), 'move.right': move(1) },
+      ...(game.hero === 'climbs' ? { 'move.up': climb } : {}),
+      ...{ a: press, b: turn },
+    }).map(([name, press]) => ({ name, press }));
   const textBox = async () => Boolean(game.textBox) && clock >= w.roundEnd && !box;
   return {
-    item: { id: 'touch-phone-chromium', way: 'touch', browser: 'chromium', width: 390, height: 844 },
+    item: { id: 'touch-phone-chromium', way: 'touch', browser: game.browser ?? 'chromium', width: 390, height: 844 },
     plan: { then: ['host:b'], keys: [], pad: [] },
     page: {
       waitForTimeout: wait,
@@ -164,7 +193,7 @@ export function fakePlayer(seed: number, game: Game) {
         if (!game.state || !String(ask).includes('captureReplay')) return void (await wait(30));
         const recording = String(ask).includes('captureState') ? 0 : ((game.recordingMs ?? 0) * clock) / 1_000;
         await wait((game.stateMs ?? 30) + recording);
-        return { tick: Math.floor(clock / 16), state: game.pieces ? { ...piece } : { ...state } };
+        return { tick: Math.floor(clock / 16), state: game.pieces ? { ...piece } : structuredClone(state) };
       },
     },
     hand: { tries, closers: () => [], textBox, uncover: async () => (box = await textBox()) },
@@ -184,6 +213,7 @@ export function fakePlayer(seed: number, game: Game) {
     async again() {
       await wait(game.restartMs);
       box = false;
+      w.rounds += 1;
       w.roundEnd = clock + (game.laterRoundMs ?? game.roundMs);
       [w.cards, w.faded, state.hp] = [game.cards && rand() < 0.2 ? game.cards : 0, false, 100];
     },
