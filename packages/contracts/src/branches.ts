@@ -24,8 +24,8 @@ export const BranchSchema = z.looseObject({
   status: z.enum(['active', 'archived', 'merged']),
   createdBy: StableIdSchema,
   createdAt: IsoTimeSchema,
-  /** Somebody pushed to the version's branch, so its changes are saved in the studio only. */
-  changedOutside: z.literal(true).optional(),
+  /** When somebody else's push to the version's branch was found. Its changes are saved in the studio only since then. */
+  changedOutside: IsoTimeSchema.optional(),
 });
 export type Branch = z.infer<typeof BranchSchema>;
 
@@ -60,6 +60,22 @@ export type MergeConflict = z.infer<typeof MergeConflictSchema>;
 /** A registered game has a uuid id; a copy made by the fork route has a stable one. */
 const GameIdSchema = z.union([Id, StableIdSchema]);
 
+/** A scene, preset or fight that a merged offer replaced in the editor. */
+const ReplacedSave = z.strictObject({
+  kind: z.enum(['scene', 'preset', 'fight']),
+  id: z.string(),
+  name: z.string(),
+  /** What stood for it right after the merge: anything else means that somebody changed it since. */
+  after: z.string(),
+  /** The scene's revision; none for one that nobody had saved here. */
+  rev: RevisionSchema.optional(),
+  /** It had a change that git didn't have yet. */
+  waited: z.literal(true).optional(),
+  /** Its row, or a scene's settings; null where there was none. */
+  row: z.record(z.string(), z.unknown()).nullable(),
+});
+export type ReplacedSave = z.infer<typeof ReplacedSave>;
+
 export const MergePlanSchema = z.looseObject({
   id: StableIdSchema,
   gameId: GameIdSchema,
@@ -85,6 +101,10 @@ export const MergePlanSchema = z.looseObject({
       built: z.literal(true).optional(),
       /** It put scenes, presets or fights into the editor. */
       saves: z.literal(true).optional(),
+      /** The files that newer code of Main changed too. While it says so, nothing merges it in git, and it can be undone. */
+      clashes: z.array(z.string()).optional(),
+      /** What the editor had before those saves, for undoing the merge. Gone once Main has the files. */
+      undo: z.array(ReplacedSave).optional(),
     })
     .optional(),
   targetBranchId: StableIdSchema,

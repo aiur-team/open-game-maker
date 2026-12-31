@@ -50,6 +50,7 @@ export function musicText({ added, total, limit, estimated }: NonNullable<Publis
 
 const MISSING = {
   offer_waiting: 'An offer you merged is still being added to the game’s files. Try again in a few minutes.',
+  offer_clashes: 'An offer you merged clashes with newer code. Settle that in Versions first.',
   offer_needs_build: 'An offer you merged brought new code or assets. They need a new build before this can go live.',
 };
 /** What a merged offer still needs before this can be published. */

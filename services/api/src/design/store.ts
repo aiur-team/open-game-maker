@@ -110,7 +110,7 @@ function branchFromRow(row: BranchRow): Branch {
     status: row.status,
     createdBy: row.created_by,
     createdAt: row.created_at,
-    ...(row.changed_outside_at === null ? {} : { changedOutside: true as const }),
+    ...(row.changed_outside_at === null ? {} : { changedOutside: row.changed_outside_at }),
   };
 }
 

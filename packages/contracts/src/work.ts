@@ -109,6 +109,8 @@ export type WorkTimelineEntry = { at: string; kind: string; label: string | null
  * - `start`   → Agent Runner: admit the ticket for launch; it stays Open until a confirmed launch makes it Active.
  * - `message` → Message Delivery: an operator message the worker reads on its next turn.
  * - `cancel`  → Ticket Handling: authorized cancellation closes the ticket from either live state.
+ * - `pause`   → Agent Runner: stop the ticket's worker and keep its work; a `message` starts it again. False when no
+ *   worker was running.
  * - `read`    → Ticket Handling: the lifecycle read (wire state, derived blocked/held, closure outcome, PR).
  * - `stills`  → Agent Runner: the pictures workers took of this ticket, newest first, across every run (absent when
  *   unavailable); `stillImage` reads one's bytes by the id `stills` gave it.
@@ -124,6 +126,7 @@ export interface WorkRunner {
   start(ref: WorkRef, key: string): Promise<WorkReceipt>;
   message(ref: WorkRef, text: string, key: string): Promise<WorkReceipt>;
   cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
+  pause?(ref: WorkRef): Promise<boolean>;
   read(ref: WorkRef): Promise<WorkFacts>;
   /** Whether the commit `head` contains `commit`. Throws when the tracker cannot say. */
   contains?(repo: string, commit: string, head: string): Promise<boolean>;

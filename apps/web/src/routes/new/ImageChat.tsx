@@ -167,6 +167,7 @@ function OpenTurn({ kind, turn, model }: { kind: 'logo' | 'background'; turn: Tu
 function failureLine(reason: string | undefined, kind: 'logo' | 'background') {
   const lines: Record<string, string> = {
     not_configured: `${noun[kind]} images are not set up on this server.`,
+    paused_by_admin: 'New images are paused by an admin. Try again later.',
     service_unavailable: 'The image service is unavailable right now.',
     hourly_limit: 'You reached the hourly image limit. Try again later.',
     daily_limit: 'The daily image limit has been reached. Try again later.',

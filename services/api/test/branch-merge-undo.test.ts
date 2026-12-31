@@ -176,5 +176,13 @@ it('undoes a merge that replaced a thing and then changed a part of it', () => {
     inverse: [{ op: 'add' as const, path: at('props', 'label'), value: 'Gate' }, set(at(), door(1))],
   };
   expect(stillMerged(design(2), landed)).toEqual({ patches: landed.inverse, kept: [] });
-  expect(stillMerged(design(3), landed)).toEqual({ patches: [landed.inverse[0]], kept: ['door'] });
+  expect(stillMerged(design(3), landed)).toEqual({ patches: [], kept: ['door'] });
+});
+
+it('leaves everything inside a thing alone that changed after the merge', async () => {
+  const replaced = [set(at(), door(2, { label: 'Gate' })), { op: 'remove' as const, path: at('props', 'label') }];
+  const { change, undo, head } = await merged(design(1, { label: 'Old' }), replaced, design(2));
+  change(set(at('props', 'hp'), 3));
+  expect((await undo()).kept).toEqual(['door']);
+  expect(await head()).toEqual(design(3));
 });

@@ -230,6 +230,9 @@ starter scope. Set a positive integer in `api.env` and restart the API to change
 the full run is accepted: leave it unset. Any other value is off too, and a copy then offers design changes only, as before.
 Turning it off stops new offers only. One that was sent while it was on can still be taken, and what was taken still goes
 into Main; its owner declines it to stop it.
+Merging a taken offer in git and undoing that merge exclude each other within one API and one commit service. Run one of
+each for a database: a systemd restart ends the old process before it starts the new one, so never start a second one by
+hand beside it.
 `OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
 admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
 message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
@@ -1124,6 +1127,43 @@ the table names; a restart of the API picks them up.
 | Image generation | the calls booked in `OGM_FAL_LEDGER` this month at list price, an estimate | none |
 | Cloudflare R2 and Workers | billable usage of the period, without a plan's base fee | `OGM_COSTS_CLOUDFLARE_TOKEN` with Billing Read, and `OGM_ASSET_CDN_R2_ACCOUNT_ID`. Without the token: the R2 estimate of the hourly CDN report (`docs/ops/asset-cdn.md`), with no Workers in it |
 | GitHub Actions | the month's Actions charges after included minutes | `OGM_COSTS_GITHUB_TOKEN` with organization Administration read (Plan read for a user account), and `OGM_COSTS_GITHUB_ACCOUNT` as `orgs/<organization>` or `users/<user>` |
+
+### Limits and emergency stops
+
+Only administrators change these, on the same page; an administrator's agent can read the costs, but not change a limit
+or lift a stop. A limit shown before anyone saved one is a suggestion: it alerts nobody. For a saved limit, each admin
+gets one mail per period from 80 %. At the limit the provider stops by itself only where an admin turned that on.
+Every change is kept in `cost_events` with who and when. A stop is kept in `cost_controls`, so it survives a restart.
+
+The API asks the database before each paid call. Host scripts read `OGM_COST_STOPS_FILE` (default
+`~/.local/share/ogm/cost-stops.json`), which the API writes at its start, after each change and every minute. If you set
+that name, set it for the API, the image broker, the fleet tick and your deploy shell alike. No file means nothing was
+stopped; a file that cannot be read stops everything that reads it. With the API down, a script obeys the last file.
+
+| Stop | What it stops | What goes on |
+| --- | --- | --- |
+| Agent plans | job admission and filing, the fleet tick's launches, game chat, New Game talk, look checks; workers of running builds are stopped, their work is kept | workers of tickets the app did not file, until they finish |
+| OpenRouter | the image bake-off, the only call to it in this repository | |
+| ElevenLabs voice | new calls and dictation, new narration lines, voice samples | a call that is open now; lines made before |
+| Netlify | uploads by `apps/web/tools/deploy.sh` and `apps/site/tools/deploy.sh` | the site that is live, its traffic and its bill |
+| Railway | `ogm-railway-deploy <sha>` | the API and rooms that run, and their bill; `rollback` |
+| Image generation | logos, backgrounds, image mocks, `fal3d.py` | pictures already queued with the provider |
+| Cloudflare | uploads to R2 by builds, cards and `ogm-games-upload`; `ogm-app-deploy` and `ogm-games-cdn-deploy` | published games, the app, their reads; `rollback`. A new build plays from the studio host: run `ogm-games-upload` afterwards |
+| GitHub Actions | every active workflow of the instance and core repositories is disabled, and only those are enabled again | runs that have started |
+
+The Actions stop needs Actions write on the account of `OGM_INTAKE_GITHUB_TOKEN`. Without it that stop fails and the page
+keeps the line on. Stop all still stops everything else, and logs an `admin-alert` with `cost_stop_sync_failed` each minute.
+
+A build that was running shows "Paused by an admin". When the agents are back, the API posts one message on each ticket
+whose worker it stopped, and the worker goes on from there.
+
+The fleet tick needs [its patch](../../ops/patches/fleet-tick-cost-stop.patch) once, after the two under "App work while
+Aiur is paused" and with the same commands. Without it no app work starts while agents are stopped, but rows already in
+the queue do.
+
+A host that still starts the Executor's own `mock-broker.py` instead of the `ogm-mock-broker` unit
+([why](../../ops/patches/ogm-mock-broker-scope.md)) does not ask the stops there: workers' mocks, voice samples and look
+checks go on. Move it to the unit, or stop that broker by hand.
 
 ## Review cards without aiur
 

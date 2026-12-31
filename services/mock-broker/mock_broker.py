@@ -219,6 +219,7 @@ def _load(name, path):  # by path: the unit runs python3 -I, which leaves this d
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 
+def not_stopped(provider): _load('ogm_cost_stops', 'cost_stops.py').not_stopped(provider)  # core #3721
 def _provenance():  # receipts in the shared asset-provenance shape (core #3218)
     return _load('ogm_mock_provenance', 'provenance.py')
 
@@ -239,6 +240,7 @@ def generate_openrouter(req, refs):
     if model not in MODELS: raise RuntimeError('model not allowed: ' + model + '; allowed: ' + ', '.join(sorted(MODELS)))
     body = {'model': model, 'modalities': ['image', 'text'], 'messages': [{'role': 'user', 'content': content}],
             'image_config': {'aspect_ratio': req.get('aspect', '9:16')}}
+    not_stopped('openrouter')
     r = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions', json.dumps(body).encode(),
                                {'Authorization': 'Bearer ' + key(), 'Content-Type': 'application/json'})
     d = json.load(urllib.request.urlopen(r, timeout=240))
@@ -396,6 +398,7 @@ def handle(ws, f):
                         if expires_ms is None else expires_ms / 1000)
             if deadline <= time.time():
                 raise RuntimeError('queued logo request expired')
+        if req.get('kind') != 'voices': not_stopped({'voice': 'elevenlabs', 'look': 'agents'}.get(req.get('kind'), 'images'))
         if req.get('kind') == 'voice': return voice(ws, req, done)
         if req.get('kind') == 'look': return look(ws, req, done)
         if req.get('kind') == 'voices': return list_voices(ws, req, done)

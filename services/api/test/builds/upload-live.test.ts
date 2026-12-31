@@ -7,6 +7,7 @@ import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { stopTarget } from '../../src/costs/controls.js';
 import { uploadLive } from '../../src/builds/upload-live.js';
 import { makeApp } from '../helpers.js';
 import { ids, insertBuild, publish, setup } from '../release-fixtures.js';
@@ -122,4 +123,12 @@ it('passes over a build from before cache plans, which plays from the games host
   rmSync(join(deps.config.gamesRoot, ids.game, ids.build, 'assets', 'cache-plan.json'));
   expect(await upload()).toEqual({ uploaded: 1, failed: 0 });
   expect(lines[1]).toBe(`skipped earlier castle-game ${ids.game}/${ids.build}: it has no cache plan`);
+});
+
+it('sends nothing while an admin has stopped Cloudflare (#3721)', async () => {
+  const { deps, store, lines, upload } = await world();
+  stopTarget(deps.db, 'cloudflare', { userId: 'u-admin' }, new Date());
+  expect(await upload()).toEqual({ uploaded: 0, failed: 1 });
+  expect(lines).toEqual([expect.stringContaining('paused by an admin')]);
+  expect(await store.head(buildRefKey(ids.game, ids.build2))).toBeNull();
 });

@@ -91,6 +91,7 @@ export function parseExecutorAnswer(text: string): ExecutorAnswer | null {
 /** The headless answer path, over the same tool-free model call as the game chats. */
 export function createExecutorConversation(options: {
   transports: Transport[];
+  stopped?: () => boolean;
   log: (line: LogLine) => void;
   identity?: string[];
 }): ExecutorConversation {

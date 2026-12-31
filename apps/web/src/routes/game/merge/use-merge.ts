@@ -173,7 +173,7 @@ export function useMerge(gameId: string, target: string, planId: string) {
     land: () =>
       run('landing', async () => {
         if (!canLand(plan!)) await buildPreview();
-        await landWithLease(gameId, target, planId);
+        await withLease(gameId, target, (lease) => landMerge(gameId, target, planId, lease));
       }),
     /** Set once the merge can't land any more because one of its versions changed. */
     outdated,
@@ -197,12 +197,17 @@ async function startAgain(gameId: string, plan: MergePlan, chosen: ResolutionMap
   return next.id;
 }
 
-async function landWithLease(gameId: string, target: string, planId: string): Promise<void> {
+/** Does what changes the version `target` with a lease on it. */
+export async function withLease<Result>(
+  gameId: string,
+  target: string,
+  change: (lease: { sessionId: string; token: number }) => Promise<Result>,
+): Promise<Result> {
   const sessionId = globalThis.crypto.randomUUID();
   const lease = await acquireLease(gameId, target, sessionId);
   if (!lease.ok) throw new Error('Could not acquire the target version lease.');
   try {
-    await landMerge(gameId, target, planId, { sessionId, token: lease.lease.token });
+    return await change({ sessionId, token: lease.lease.token });
   } finally {
     await releaseLease(gameId, target, sessionId, lease.lease.token);
   }
@@ -216,6 +221,7 @@ const REFUSED: Record<string, string> = {
   source_moved: 'The version changed since you started this merge. Abandon it and start again.',
   target_moved: 'The game changed since you started this merge. Abandon it and start again.',
   offer_waits_for_main: 'Another offer is still being added to the game’s files. Try again in a few minutes.',
+  offer_clashes_with_main: 'An offer you merged before clashes with newer code. Settle that in Versions first.',
   merge_brought_offer: 'This merge brought an offer’s files into the game, so it can’t be undone in one step.',
 };
 

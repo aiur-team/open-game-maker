@@ -476,4 +476,9 @@ export function useEditorFrameMode(
     // The arena manages its own hold (#2521).
     if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
   }, [frame, mode, playing, arenaActive]);
+  /* The keys and the controller go to the game that plays, not to the button that started it. The arena does so itself. */
+  const plays = mode === 'edit' && playing && !arenaActive;
+  useEffect(() => {
+    if (plays) frame?.focusGame?.();
+  }, [frame, plays]);
 }
