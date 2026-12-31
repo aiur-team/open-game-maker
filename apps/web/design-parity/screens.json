@@ -15871,6 +15871,150 @@
         "apps/web/src/features/editor/place/MoreAssets.tsx"
       ],
       "known": ["390x844 frame", "390x844 back", "390x844 sheet"]
+    },
+    "catalogue-rate": {
+      "source": "docs/design/ux-canvas/project/ABCatalogueStates.dc.html",
+      "route": "/all/catalogue?game=dusk",
+      "fixture": "catalogue-rate",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "dialog": {
+          "design": "[data-state='rate'] .ab-pop",
+          "live": ".asset-browser-review-dialog"
+        },
+        "picture": {
+          "design": "[data-state='rate'] .ab-ppic",
+          "live": ".asset-browser-review-previews > span"
+        },
+        "thumbs-up": {
+          "design": "[data-state='rate'] .ab-pop [aria-label='Thumbs up']",
+          "live": ".asset-browser-review-dialog [aria-label^='Thumbs up']"
+        },
+        "note": {
+          "design": "[data-state='rate'] .ab-note",
+          "live": ".asset-browser-review-note"
+        },
+        "done": {
+          "design": "[data-state='rate'] .ab-pdone",
+          "live": ".asset-browser-review-done"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "page": "[data-state='rate'] .phone"
+    },
+    "catalogue-several": {
+      "source": "docs/design/ux-canvas/project/ABCatalogueStates.dc.html",
+      "route": "/all/catalogue?game=dusk",
+      "fixture": "catalogue-several",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": "[data-state='several'] .top [aria-label='Back']",
+          "live": ".catalogue-back"
+        },
+        "title": {
+          "design": "[data-state='several'] .top .h1",
+          "live": ".catalogue-header h1"
+        },
+        "menu": {
+          "design": "[data-state='several'] .top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "search": {
+          "design": "[data-state='several'] .gf.search",
+          "live": ".catalogue-header .catalogue-search"
+        },
+        "path": {
+          "design": "[data-state='several'] .ab-crumbs",
+          "live": ".asset-browser-crumbs"
+        },
+        "tools": {
+          "design": "[data-state='several'] .ab-tools",
+          "live": ".asset-browser-tools"
+        },
+        "selection": {
+          "design": "[data-state='several'] .ab-bar",
+          "live": ".asset-browser-selection"
+        },
+        "warrior": {
+          "design": "[data-state='several'] .ab-cell:nth-child(1) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .catalogue-tile"
+        },
+        "circle-warrior": {
+          "design": "[data-state='several'] .ab-cell:nth-child(1) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .asset-browser-review-circle"
+        },
+        "berserker": {
+          "design": "[data-state='several'] .ab-cell:nth-child(3) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(3) .catalogue-tile"
+        },
+        "circle-berserker": {
+          "design": "[data-state='several'] .ab-cell:nth-child(3) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(3) .asset-browser-review-circle"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "page": "[data-state='several'] .phone"
     }
   },
   "waiting": {},
