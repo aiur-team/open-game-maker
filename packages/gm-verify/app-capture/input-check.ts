@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DesignDoc } from '@ogm/contracts/browser';
 import type { Browser, Page } from 'playwright';
-import { launch } from '../src/browser';
+import { launch, launchWebkit } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
 import {
   blindSteps,
@@ -29,12 +29,12 @@ import { cutOff, endWithParent, type Health } from './case-end';
 import { sampleGrid } from './game-grid';
 import { bridgeReady, waitForGameShown } from './game-shown';
 import { controlSet, controlSets, InputHand, MOVES, pointer, watchControlSet } from './input-hands';
+import { openBrowser } from './elsewhere';
 import { InputPlay } from './input-play';
 import { IDLE_MS, LOAD_MS, SLOW_START_MS, STARTED_MS, STAY_MS, TITLE_MS } from './input-times';
 import { openShell } from './open-shell';
 import { playAgain } from './play-again';
 import { GameFault, LONGEST_PLAY_MS, NothingMoved } from './play-terms';
-import { openSafari } from './safari';
 
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
@@ -401,9 +401,10 @@ async function playCase(
   end: number,
   longer = 1,
 ): Promise<InputResult> {
-  const open = async () =>
-    item.browser === 'webkit' ? openSafari() : { browser: await launch(software, true, true, [], sandbox), where: '' };
-  const started = await open().catch((error: unknown) => error as Error);
+  const own = () => (item.browser === 'webkit' ? launchWebkit() : launch(software, true, true, [], sandbox));
+  const started = await openBrowser(item.browser, own, software ? '' : undefined).catch(
+    (error: unknown) => error as Error,
+  );
   if (started instanceof Error)
     return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
   const { browser, where } = started;
