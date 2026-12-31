@@ -1,4 +1,4 @@
-import { numbersIn } from './stick-follow';
+import { numbersIn } from './stick-follow.js';
 
 /** Pushes of the first series, and how many more of them the number it picks has to follow than not. */
 const PICK = { pushes: 16, ahead: 6 };

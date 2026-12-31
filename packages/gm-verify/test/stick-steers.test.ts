@@ -60,10 +60,7 @@ describe('StickSteers', () => {
   });
 
   it('takes neither the side somebody looks to nor a number that mostly stays for a proof', () => {
-    for (const next of [
-      (way: number, _at: number) => way,
-      (way: number, at: number, push: number) => (push % 3 ? at : at + way),
-    ]) {
+    for (const next of [(way: number) => way, (way: number, at: number, push: number) => (push % 3 ? at : at + way)]) {
       const search = new StickSteers(random(5));
       let x = 0;
       for (let push = 0; !search.over && !search.proof; push += 1) {

@@ -13,6 +13,9 @@ const DEAD_LIVES = 4;
 /** Lives, and pushes in one, after which the stick is left to the other proofs. */
 const MOST_LIVES = 12;
 const PUSHES = 17;
+/** The quick pushes get this long; a host too slow for a pick and a proof in it leaves the time to the other proofs. */
+const STEER_MS = 45_000;
+const STEER_PUSHES = 40;
 /** So many pushes may find no play or no state. */
 const MOST_LOST = 4;
 /** How long a push lasts: some lives have time for no more than a few. */
@@ -53,10 +56,15 @@ async function stickSteers(play: StickPlay, pair: readonly [Try, Try]): Promise<
     const [playing, asked] = await Promise.all([play.inPlay(), play.state.ask()]);
     return playing ? asked?.state : undefined;
   };
+  let pushes = 0;
+  const from = Date.now();
+  const slow = () => {
+    const spent = Date.now() - from;
+    return spent > STEER_MS || (pushes >= 3 && (spent / pushes) * STEER_PUSHES > STEER_MS);
+  };
   let lost = 0;
   let before = await now();
-  let pushes = 0;
-  while (!steers.over && lost < MOST_LOST && !play.over()) {
+  while (!steers.over && lost < MOST_LOST && !slow() && !play.over()) {
     await play.page.waitForTimeout(PAUSES_MS[pushes++ % PAUSES_MS.length]!);
     const control = pair[steers.way > 0 ? 0 : 1];
     await control.ready?.();
