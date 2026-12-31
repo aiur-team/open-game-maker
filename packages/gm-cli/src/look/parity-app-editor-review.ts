@@ -56,18 +56,13 @@ const round = {
 function step(rounds: object[], arrive: (page: Page) => Promise<void>): AppFixture {
   const fixture = editor(async (page) => {
     const width = page.viewportSize()!.width;
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click(timeout);
+    /* An open review stands where the thing goes, and hides the drawer of an upright phone. */
+    if (rounds.length) await click('Collapse review');
     /* The board folds the navs of its two small sizes, and has a placed thing on its large one. */
-    if (width === 1440) {
-      /* An open review stands where the thing goes. */
-      const fold = async (name: string) => {
-        if (rounds.length) await page.getByRole('button', { name, exact: true }).click(timeout);
-      };
-      await fold('Collapse review');
-      await placeBrute(page, 405, 485);
-      await fold('Open review');
-    } else
-      for (const name of ['Collapse the panel', 'Collapse the categories', 'Collapse the tools'])
-        await page.getByRole('button', { name }).click(timeout);
+    if (width === 1440) await placeBrute(page, 405, 485);
+    else for (const name of ['Collapse the panel', 'Collapse the categories', 'Collapse the tools']) await click(name);
+    if (rounds.length) await click('Open review');
     await arrive(page);
   });
   const task = `${own}/tickets/${TICKET}`;
