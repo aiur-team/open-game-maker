@@ -91,6 +91,35 @@ it('comes back to the same Talk conversation and picks after a refresh', async (
   expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
 });
 
+it('turns the picks into the finished card once the plan is ready, and keeps the talk open', async () => {
+  vi.mocked(scopeTransport.getSession).mockResolvedValue({
+    sessionId: 'd_1',
+    chatJobId: 'draft:d_1',
+    status: 'agreed',
+    scope: {
+      session_id: 'd_1',
+      revision: 1,
+      title: 'Lantern Isle',
+      tagline: 'Relight the harbour before night falls.',
+      summary: 'A cozy island adventure.',
+      scope: { included: [], excluded: [] },
+      tickets: [{ key: 'a', title: 'Island', skills: [], dependsOn: [], acceptanceCriteria: ['It loads.'] }],
+      complexity: 1,
+      open_questions: [],
+      ideas: [],
+    },
+  });
+  const wizard = open('/new?step=genre');
+  fireEvent.click(pick('Adventure'));
+  await wizard.go('/new?step=talk');
+
+  const card = await screen.findByRole('region', { name: 'Lantern Isle' });
+  expect(within(card).getByText('Relight the harbour before night falls.')).toBeVisible();
+  expect(within(card).getByRole('group', { name: 'Your picks' })).toHaveTextContent('Adventure');
+  expect(screen.getAllByRole('group', { name: 'Your picks' })).toHaveLength(1);
+  expect(screen.getByText('Find a lantern.')).toBeVisible();
+});
+
 it('keeps the first pick through a refresh on the page a New Game link opens', () => {
   const wizard = open('/new');
   fireEvent.click(pick('Adventure'));
