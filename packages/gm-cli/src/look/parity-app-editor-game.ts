@@ -22,6 +22,8 @@ export type BoardGame = {
   played?: Readonly<Record<number, Picture>>;
   /** What the build names in `ready.editor`; without it, what its flags say. */
   editor?: readonly string[];
+  /** The light of the scene that runs, as the game reports it. */
+  hd2d?: object;
   /** The settings now, those of the version players have, and which of them differ. */
   design?: { doc: object; released: object; overrides: readonly string[] };
   /** The catalogue's assets that the game uses. */
@@ -53,6 +55,7 @@ const frame = ({
   placed = {},
   played = {},
   editor,
+  hd2d,
 }: BoardGame) => `<!doctype html><meta charset="utf-8">
 <title>Game</title>
 <style>html{overflow:hidden}img{position:fixed}</style>
@@ -114,6 +117,8 @@ const frame = ({
     const [manifest, editor] = ${JSON.stringify([manifest, editor])};
     send('ready', { protocol: 1, manifest, marks: [], screenTracking: true, editor: editor ?? undefined }, JSON.parse(data).id);
     send('load.frame', {});
+    const hd2d = ${JSON.stringify(hd2d ?? null)};
+    if (hd2d) send('hd2d.scene', hd2d);
   });
   const hello = () => port || (parent.postMessage(envelope('hello', { protocol: 1 }), app), setTimeout(hello, 100));
   addEventListener('DOMContentLoaded', () => {
