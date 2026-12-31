@@ -161,7 +161,7 @@ it('counts a choice only for the preset that its owner saw', async () => {
 it('never says that a version is merged after an offer was undone in it', async () => {
   const { deps, world, plan, version, start, land, commitVersions, merged, tick } = await takenVersion({});
   await commitVersions(version);
-  rollbackMergePlan(deps.sqlite, ids.game, plan.id, leaseOf(world, version));
+  await rollbackMergePlan(deps.sqlite, getDesignRuntime(deps).source, ids.game, plan.id, leaseOf(world, version));
   const { body } = await start();
   expect(body.carries).toBeUndefined();
   expect((await land(body.id)).status).toBe(200);
