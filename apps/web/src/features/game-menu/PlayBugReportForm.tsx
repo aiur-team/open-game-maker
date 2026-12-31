@@ -14,7 +14,7 @@ import {
   type UnsentSlot,
 } from './bug-capture';
 import { useBugDictation } from './use-bug-dictation';
-import { BugDelivery, BugSentActions, PrivateIssueTag } from './BugDelivery';
+import { BugDelivery, BugSentActions, KeyboardIcon, PrivateIssueTag } from './BugDelivery';
 import './game-menu.css';
 import './bug-report-sheet.css';
 
@@ -274,11 +274,17 @@ export function PlayBugReportForm({
               onChange={(event) => setDraft(event.target.value)}
             />
             {voice.available && (
-              <GlassOrb ref={focusDialogOnControlRemoval} aria-label="Dictate" onClick={voice.start}>
+              <GlassOrb material="canvas" ref={focusDialogOnControlRemoval} aria-label="Dictate" onClick={voice.start}>
                 <Icon name="mic" />
               </GlassOrb>
             )}
-            <GlassOrb type="submit" tone="go" aria-label="Send" disabled={!draft.trim() || waitingForCaptures}>
+            <GlassOrb
+              material="canvas"
+              type="submit"
+              tone="go"
+              aria-label="Send"
+              disabled={!draft.trim() || waitingForCaptures}
+            >
               <Icon name="send" />
             </GlassOrb>
           </form>
@@ -290,6 +296,7 @@ export function PlayBugReportForm({
               ))}
             </span>
             <GlassOrb
+              material="canvas"
               size="lg"
               tone={voice.state === 'listening' ? 'danger' : 'glass'}
               aria-label={voice.state === 'listening' ? 'Stop talking' : 'Dictate'}
@@ -306,6 +313,7 @@ export function PlayBugReportForm({
               )}
             </GlassOrb>
             <GlassOrb
+              material="canvas"
               size="lg"
               aria-label="Type instead"
               onClick={() => {
@@ -313,20 +321,7 @@ export function PlayBugReportForm({
                 setTyping(true);
               }}
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="22"
-                height="22"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="6" width="18" height="12" rx="2" />
-                <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
-              </svg>
+              <KeyboardIcon />
             </GlassOrb>
           </div>
         ))}

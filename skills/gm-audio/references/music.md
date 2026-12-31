@@ -38,6 +38,27 @@ Beat trackers often report half or double tempo: check `tempo_alternatives` and 
 
 Never restart the same state's track when the state re-enters within ~10 s; `music()` with the current id is a no-op.
 
+## Something in the game on the beat
+
+Read the audio clock, never a sum of frame times: that drifts away from the music within a minute.
+
+```ts
+const ctx = audio.context;
+const heard = ctx.currentTime - startedAt - (ctx.outputLatency || ctx.baseLatency || 0); // what the ear hears now
+const beatS = 60 / card.tempo_bpm;
+const beat = Math.floor(heard / beatS);          // which beat it is
+const untilNext = beatS - (heard % beatS);       // seconds to the next one
+```
+
+- Use it for what is seen or heard: a pulse, a cue. The simulation runs on ticks: give a rule on the beat a tempo in ticks and start
+  the music with it, or two seats in a room disagree.
+- Judge a press by when it was made, not by the frame in which it was read, and let the player shift the
+  timing. Wireless headphones are late by far more than `outputLatency` says.
+- After a pause or a lost tab, measure `startedAt` again.
+
+(Idea: `audio-design` in gamedev-skills/awesome-gamedev-agent-skills@184b72be, Apache-2.0, Copyright 2026 Abhishek
+Barali; licence and list of changes in `vendor/gamedev/`.)
+
 ## Loops
 
 Pass the card's points: `GmAudio.music(id, { fade: 1.2, vol: 0.45, loop: [start_s, end_s] })`; the intro plays once

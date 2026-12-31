@@ -273,7 +273,11 @@ it is out of view. The SDK advertises the hook when the game is ready. While the
 placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
 
 To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
-[the held thing](../../skills/gm-editor-tuning/references/held-thing.md).
+[the held thing](../../skills/gm-tunables/references/held-thing.md).
+
+To draw the ring under a selected thing on the game's own floor, behind the thing, implement `drawRings(rings)` beside
+`worldToScreen`; see [the rings](../../skills/gm-tunables/references/rings.md). Without it the editor lays its ring over the
+picture.
 
 ### Tests, time and moments
 
@@ -591,7 +595,7 @@ Call `host.haptics.pulse('light' | 'medium' | 'heavy')` for a short response, or
 
 ## HUD in the editor
 
-Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play.
+Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play. `viewport.safe.bottom` includes the editor's message bar the same way, but only for a game whose manifest `capabilities` hold `safe-area`; any other game's frame ends above the bar at Play.
 
 ## Play-area measurement
 

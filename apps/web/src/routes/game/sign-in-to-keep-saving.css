@@ -1,0 +1,28 @@
+/* The account dialogs' size (settings.css), over a game. */
+.sign-in-step-scrim {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  padding: 20px;
+}
+
+.ogm-glass-sheet.sign-in-step {
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-height: 100%;
+  padding: 20px;
+}
+
+/* The dialog scrolls, not the card in it. */
+.sign-in-step > .chat-signin {
+  max-height: none;
+  overflow: visible;
+}
+
+@media (max-height: 540px) {
+  .sign-in-step-scrim {
+    padding: 8px;
+  }
+}

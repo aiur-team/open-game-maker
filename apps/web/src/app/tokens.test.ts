@@ -50,7 +50,7 @@ describe('shared design tokens', () => {
         return [file, extname(file) === '.css' ? source : stripTypeScriptComments(file, source)] as const;
       }),
     );
-    const tokenFiles = ['tokens', 'glass-tokens', 'glass-board-tokens'].map((n) => resolve(sourceRoot, `${n}.css`));
+    const tokenFiles = ['', 'glass-', 'glass-board-', 'glass-edge-'].map((n) => resolve(sourceRoot, `${n}tokens.css`));
     const chromeFiles = sourceFiles.filter((file) => !tokenFiles.includes(file));
     expect(chromeFiles.filter((file) => sourceByFile.get(file)!.includes('--gruvbox-'))).toEqual([]);
     const offenders = chromeFiles.flatMap((file) => {
@@ -67,7 +67,7 @@ describe('shared design tokens', () => {
     const gameResponsiveCss = readFileSync(resolve(sourceRoot, 'routes/games/games-responsive.css'), 'utf8');
     expect(gameResponsiveCss).toMatch(/\.game-tile:focus-visible\s*{[^}]*var\(--focus-ring\)/);
     expect(gameResponsiveCss).not.toMatch(/\.game-tile:hover\s*{[^}]*var\(--yellow-b\)/);
-    expect(readFileSync(resolve(sourceRoot, 'routes/game/releases/releases.css'), 'utf8')).toMatch(
+    expect(readFileSync(resolve(sourceRoot, 'routes/game/versions/versioning.css'), 'utf8')).toMatch(
       /\.release-public-note\s*{[^}]*color: var\(--text-muted\)/,
     );
     expect(readFileSync(resolve(sourceRoot, 'routes/game/versions/versioning.css'), 'utf8')).toMatch(

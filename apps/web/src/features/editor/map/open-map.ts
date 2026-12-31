@@ -13,7 +13,15 @@ import type { MapPack, Point, SceneDrawPiece } from './pack';
 export type View = { scale: number; x: number; y: number };
 /** What is drawn now, back to front, and the piece on top at a point of the map. */
 type Drawn = { pieces: readonly SceneDrawPiece[]; pick(point: Point): TileRef | undefined };
-export type MapOnPage = { canvas: HTMLCanvasElement; pack: MapPack; view: View; fit: string; drawn(): Drawn };
+export type MapOnPage = {
+  canvas: HTMLCanvasElement;
+  pack: MapPack;
+  scene: string;
+  view: View;
+  /** Shows it another way. */
+  see(view: View): void;
+  drawn(): Drawn;
+};
 
 type Canvas = ComponentProps<typeof MapCanvas>;
 /** What takes the presses on the map from its own tools. */
@@ -33,20 +41,14 @@ type OpenMap = {
   /** The scene as it would be with the pieces in the creator's hand, and those. */
   held?: { doc: SceneDoc; refs: readonly TileRef[] };
   tools?: MapTools;
-  /** The view as it was before a play from a cell, for the same map on the same space. */
-  back?: { fit: string; view: View };
+  /** What the bars covered when the scene opened, on this shape of screen. */
+  opening?: { of: string; inset: Inset };
   /** The card in the creator's hand. */
   hand?: { presses: MapPresses; putDown(): void };
 };
 
 /** The open map scene, as the editor around it needs it. */
 export const useOpenMap = create<OpenMap>()(() => ({ selection: [] }));
-
-/** The view this map had before a play from one of its cells. */
-export const cameBack = (fit: string): View | undefined => {
-  const { back } = useOpenMap.getState();
-  return back?.fit === fit ? back.view : undefined;
-};
 
 export const selectPieces = (selection: readonly TileRef[]) => useOpenMap.setState({ selection });
 
@@ -56,20 +58,19 @@ export function useSelectedPieces() {
   return useOpenMap((open) => open.selection);
 }
 
-/** Keeps where the map is on the page, and what is on it. `fit` is what the view was fitted to. */
+/** Keeps where the map is on the page, and what is on it. */
 export function useMapOnPage(
   canvas: RefObject<HTMLCanvasElement | null>,
   pack: MapPack,
-  { view, fit }: { view: View | undefined; fit: string },
+  { doc: { scene }, view, see }: { doc: SceneDoc; view: View | undefined; see(view: View): void },
   drawn: Drawn,
 ): void {
   const latest = useRef(drawn);
   latest.current = drawn;
   useEffect(() => {
     if (!canvas.current || !view) return;
-    useOpenMap.setState({ map: { canvas: canvas.current, pack, view, fit, drawn: () => latest.current } });
-    if (useOpenMap.getState().back?.view === view) useOpenMap.setState({ back: undefined });
-  }, [canvas, pack, view, fit]);
+    useOpenMap.setState({ map: { canvas: canvas.current, pack, scene, view, see, drawn: () => latest.current } });
+  }, [canvas, pack, scene, view, see]);
   useEffect(() => () => useOpenMap.setState({ map: undefined, held: undefined }), []);
 }
 

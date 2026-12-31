@@ -1,4 +1,5 @@
 import { startupTimer } from './frame-startup-timer';
+import { restoreDeadline } from './restore-deadline';
 import { frameRenderInfo } from './frame-render-info';
 import { seekFrameReplay } from './frame-replay-seek';
 import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS, loadWatchdog } from './load-watchdog';
@@ -37,6 +38,7 @@ import { breadcrumb } from '../telemetry/telemetry';
 import { appAudioOutput } from './app-audio-output';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
+import { frameCaptures, type FrameCaptures } from './frame-captures';
 import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { followReports } from './frame-reports';
@@ -52,15 +54,13 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   sendTracked?: GameFrame['sendTracked'];
   restoreSave?: GameFrame['restoreSave'];
   captureStill?: GameFrame['captureStill'];
-  captureReport?: GameFrame['captureReport'];
-  captureSave?: GameFrame['captureSave'];
-  captureReplay?: GameFrame['captureReplay'];
   project?: GameFrame['project'];
   pick?: GameFrame['pick'];
   loadScene?: GameFrame['loadScene'];
   changeLiveMode?: GameFrame['changeLiveMode'];
   releaseAudio?: GameFrame['releaseAudio'];
-} & FrameControlSource;
+} & FrameControlSource &
+  Partial<FrameCaptures>;
 
 export type GameLoadProgress = Extract<GameLoadEvent, { t: 'load.progress' }>['payload'];
 export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload'];
@@ -87,6 +87,8 @@ export type GameFrameState = FrameScenes & {
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
+  /** The game's latest `host.inPlay`: false on its title and the menus before a game. Unset counts as in play. */
+  inPlay?: boolean;
   back?: { enabled: boolean; label?: string };
   /** The game's open `host.runOptions` request: the run-start sheet shows until `closeRunOptions`. */
   runOptions?: Extract<GameToHost, { t: 'host.runOptions' }>['payload'];
@@ -174,6 +176,7 @@ export type GameFrameController = FrameControls & {
   /** Changes whenever a design update is sent, including an update to the same revision. */
   captureDesignVersion?(): number;
   captureReplay?(): Promise<ReplayRecord | undefined>;
+  captureState?: GameFrame['captureState'];
   /** Seek a saved replay in this frame. The game keeps rendering through its own assets. */
   seekReplay?(replay: ReplayRecord, tick: number): Promise<void>;
   /** Replay from its first keyframe and compare every recorded fingerprint. */
@@ -515,24 +518,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         sendDesign(options.design.rev, options.design.doc, []);
         const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, { sceneLoading, sceneTry });
         if (!options.startupRestore) return finish();
-        let timer: ReturnType<typeof setTimeout>;
         let restoring = true;
-        let timedOut = false;
         let nativeRestoreDispatched = false;
-        const deadline = new Promise<void>((resolve, reject) => {
-          timer = setTimeout(
-            () => {
-              timedOut = true;
-              reject(new Error('save restore timed out'));
-            },
-            manifest.asyncSaves ? 55_000 : 10_000,
-          );
-          cancelStartupRestore = () => {
-            restoring = false;
-            pendingStartupRestore?.resolve();
-            resolve();
-          };
-        });
+        const deadline = restoreDeadline();
+        cancelStartupRestore = () => {
+          restoring = false;
+          pendingStartupRestore?.resolve();
+          deadline.stop();
+        };
         const restore = Promise.resolve().then(async () => {
           if (startupStopped()) return;
           const save = await options.startupRestore!(manifest);
@@ -544,13 +537,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
           nativeRestoreDispatched = true;
           startupRestoreInFlight = true;
+          deadline.sent(manifest);
           try {
             if (!frame.restoreSave) throw new Error('Save restore unavailable');
             await new Promise<void>((resolve, reject) => {
               pendingStartupRestore = { resolve, reject };
               frame.restoreSave!(save, { allowLegacyAck: !manifest.asyncSaves }).then(() => resolve(), reject);
             });
-            if (restoring && !timedOut && !disposed && (currentMode === 'play' || options.onStartupRestored)) {
+            if (
+              restoring &&
+              !deadline.expired() &&
+              !disposed &&
+              (currentMode === 'play' || options.onStartupRestored)
+            ) {
               if (options.onStartupRestored && !designs.confirmed) {
                 throw new Error('startup design was not confirmed');
               }
@@ -561,12 +560,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             startupRestoreInFlight = false;
           }
         });
-        void Promise.race([restore, deadline])
+        void Promise.race([restore, deadline.passed])
           .catch((error: unknown) => {
             if (!startupStopped()) {
               if (
                 nativeRestoreDispatched &&
-                (timedOut ||
+                (deadline.expired() ||
                   (error instanceof Error && ['timeout', 'room changed during save restore'].includes(error.message)))
               ) {
                 const roomChanged = error instanceof Error && error.message === 'room changed during save restore';
@@ -600,7 +599,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           })
           .finally(() => {
             restoring = false;
-            clearTimeout(timer);
+            deadline.clear();
             pendingStartupRestore = undefined;
             cancelStartupRestore = undefined;
             if (signOfLife()) finish();
@@ -731,11 +730,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     publish();
   });
   const stopScenes = sceneWork.start(frame);
-  const stopBack = frame.on('host.back', (back) => {
-    if (disposed) return;
-    current = { ...current, back };
-    publish();
-  });
   const stopRootRequest = frame.on('host.root', () => {
     if (!disposed) options.onRootRequest?.();
   });
@@ -762,14 +756,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopEntryVolume?.();
       stopEntryVolume = onChange(() => sendEntryLevel('ogm.entry-audio.level.v1'));
     },
-    captureReport: () => frame.captureReport?.() ?? Promise.resolve(undefined),
-    captureSave: (payload) => frame.captureSave?.(payload) ?? Promise.reject(new Error('Snapshot capture unavailable')),
+    ...frameCaptures(frame),
     captureDesign: () => {
       if (!designs.confirmed) throw new Error('Design update is not confirmed');
       return structuredClone({ ...designs.confirmed, buildId: options.buildId });
     },
     captureDesignVersion: () => designs.sent,
-    captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
     seekReplay: (replay, targetTick) => seekFrameReplay(frame, options, replay, targetTick),
     verifyReplay: async (replay) => {
       if (!frame.request) throw new Error('game frame does not support replay');
@@ -974,7 +966,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopRunOptions();
       stopScenes();
       closeSceneWork();
-      stopBack();
       stopRootRequest();
       stopReports();
       for (const stop of stopRoomMessages) stop();

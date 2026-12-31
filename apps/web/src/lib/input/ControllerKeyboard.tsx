@@ -152,7 +152,11 @@ export function ControllerKeyboard() {
         data-controller-keyboard
         onKeyDown={onKeyDown}
       >
-        <strong>{entry.field.labels?.[0]?.textContent || (entry.numeric ? 'Enter code' : 'Enter text')}</strong>
+        <strong>
+          {entry.field.labels?.[0]?.textContent ||
+            entry.field.getAttribute('aria-label') ||
+            (entry.numeric ? 'Enter code' : 'Enter text')}
+        </strong>
         <span id={titleId} className="sr">
           {entry.numeric ? 'Numeric keyboard' : 'Keyboard'}
         </span>

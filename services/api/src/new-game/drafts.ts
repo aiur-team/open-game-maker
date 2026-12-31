@@ -20,12 +20,18 @@ export function readDraftChoices(encoded: string): unknown {
   return parsed.success ? parsed.data : choices;
 }
 
+function encodeScope(scope: AgreedScopeType) {
+  const encoded = JSON.stringify(scope);
+  return { encoded, scopeHash: createHash('sha256').update(encoded).digest('hex') };
+}
+
 export const gameDrafts = {
   create(
     db: Db,
     input: {
       creatorId: string;
       choices: ScopeChoicesType;
+      worker?: GameDraft['worker'];
       at?: Date;
     },
   ): GameDraft {
@@ -37,6 +43,7 @@ export const gameDrafts = {
         creatorId: input.creatorId,
         choices: JSON.stringify(ScopeChoices.parse(input.choices)),
         status: 'open',
+        worker: input.worker ?? 'studio',
         createdAt: at.toISOString(),
         updatedAt: at.toISOString(),
         expiresAt: new Date(at.getTime() + DRAFT_TTL_MS).toISOString(),
@@ -47,6 +54,17 @@ export const gameDrafts = {
 
   get(db: Db, id: string): GameDraft | null {
     return db.select().from(schema.gameDrafts).where(eq(schema.gameDrafts.id, id)).get() ?? null;
+  },
+
+  /** Whether an outside agent handed in this game's plan and builds it. */
+  isExternal(db: Db, gameId: string): boolean {
+    return (
+      db
+        .select({ id: schema.gameDrafts.id })
+        .from(schema.gameDrafts)
+        .where(and(eq(schema.gameDrafts.gameId, gameId), eq(schema.gameDrafts.worker, 'external')))
+        .get() !== undefined
+    );
   },
 
   attachTicket(db: Db, id: string, repo: string, number: number | null, at = new Date().toISOString()): boolean {
@@ -63,8 +81,7 @@ export const gameDrafts = {
     const scope = AgreedScope.parse(payload);
     const row = gameDrafts.get(db, id);
     if (!row || row.status !== 'open' || scope.session_id !== id || scope.revision !== row.revision + 1) return null;
-    const encoded = JSON.stringify(scope);
-    const scopeHash = createHash('sha256').update(encoded).digest('hex');
+    const { encoded, scopeHash } = encodeScope(scope);
     const changed = db
       .update(schema.gameDrafts)
       .set({ status: 'agreed', revision: scope.revision, scope: encoded, scopeHash, updatedAt: at })
@@ -77,6 +94,15 @@ export const gameDrafts = {
       )
       .run().changes;
     return changed === 1 ? scope : null;
+  },
+
+  /** The caller has checked that `scope` is the next revision; the draft may already hold its game. */
+  replaceScope(db: Db, id: string, scope: AgreedScopeType, at = new Date().toISOString()): void {
+    const { encoded, scopeHash } = encodeScope(scope);
+    db.update(schema.gameDrafts)
+      .set({ revision: scope.revision, scope: encoded, scopeHash, updatedAt: at })
+      .where(eq(schema.gameDrafts.id, id))
+      .run();
   },
 
   // Ticketless Talk prepares a plan before the creator presses Make the plan. Until Finish attaches the draft,

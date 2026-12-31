@@ -1,77 +1,8 @@
-import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { installAuthRoutes } from './fixtures/auth-routes';
 
-// The approved board's own five characters (docs/design/ux-canvas/project/ABCatalogueFilters.dc.html).
-const characters = [
-  ['ssi-knight-hd', 'Knight', 'hd-knight', 'SSI 2D HD Character Knight', '0f39ec62dbeca3a9f7e3dc1a6555ae49'],
-  ['ssi-player', 'Player', 'tileset', 'SSI Fantasy Tileset Isometric', '5e13d91aba568994ed4a0c4657ed2c51'],
-  ['ssi-knight2d', 'Knight', 'knight', 'SSI 2D Character Knight', '62744318cc9e5f96146b4960a68e452a'],
-  ['ssi-spearman', 'Spearman', 'pack-2', 'SSI 2D Character Pack 2', '2f990f2e76e5e08942d756e1a93294e8'],
-  ['ssi-shaman', 'Shaman', 'pack-2', 'SSI 2D Character Pack 2', 'be6decd04f7619f238e27410fe00f9cd'],
-] as const;
-const assets = characters.map(([id, title, pack, packTitle, blob]) => ({
-  id,
-  title,
-  kind: 'sprite',
-  pack: { id: pack, title: packTitle },
-  license: 'In-game',
-  rights: { uses: ['in-game'], attribution: null },
-  previews: { thumb: `/api/catalog/assets/${blob}/media/tile` },
-}));
-const siblings = ['Characters', 'Monsters', 'Environment', 'Items'];
-const trail = [
-  { id: 'visual', label: 'Visual' },
-  { id: 'pixel', label: 'Pixel art' },
-  { id: 'smallscaleint', label: 'SSI' },
-  { id: 'characters', label: 'Characters' },
-];
-const catalogue = `/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`;
+import { catalogue, installCatalogue } from './support/catalogue-page';
 
 test.use({ serviceWorkers: 'block' });
-
-async function installCatalogue(page: Page, { chatBar = false, copies = 1 } = {}) {
-  const all = Array.from({ length: copies }, (_, copy) =>
-    copy ? assets.map((asset) => ({ ...asset, id: `${asset.id}-${copy}` })) : assets,
-  ).flat();
-  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
-  if (!chatBar) await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ status: 404, json: {} }));
-  await installAuthRoutes(page, { signedIn: true });
-  await page.route('**/api/catalog/packs', (route) =>
-    route.fulfill({ json: { packs: [...new Map(assets.map(({ pack }) => [pack.id, pack])).values()] } }),
-  );
-  await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/catalog/assets/*/media/tile', (route) => {
-    const blob = new URL(route.request().url()).pathname.split('/').at(-3)!;
-    return route.fulfill({
-      path: fileURLToPath(new URL(`../../../docs/design/ux-canvas/_blob/${blob}`, import.meta.url)),
-      contentType: characters[3][4] === blob ? 'image/webp' : 'image/png',
-    });
-  });
-  // Answers as the catalogue API does: packs narrow the assets, the counts and the facets together.
-  await page.route('**/api/catalog/browser', (route) => {
-    const { path, packs, facetsOnly } = route.request().postDataJSON() as {
-      path: string[];
-      packs?: string[];
-      facetsOnly?: boolean;
-    };
-    const matches = all.filter(({ pack }) => !packs || packs.includes(pack.id));
-    const counts: Record<string, number> = {};
-    for (const { pack } of matches) counts[pack.id] = (counts[pack.id] ?? 0) + 1;
-    const leaf = path.length === trail.length;
-    return route.fulfill({
-      json: {
-        trail: trail.slice(0, path.length),
-        categories: leaf
-          ? []
-          : siblings.map((label) => ({ id: label.toLowerCase(), label, count: 1, packs: 1, samples: [] })),
-        assets: leaf && !facetsOnly ? matches : [],
-        packs: counts,
-        nextCursor: null,
-      },
-    });
-  });
-}
 
 async function attachState(page: Page, testInfo: TestInfo, name: string) {
   const path = testInfo.outputPath(`${name}.png`);
@@ -199,8 +130,8 @@ test("an asset's window stays clear of the owner's chat bar, however tall the pa
   }
 });
 
-// At 820 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
-for (const height of [820, 480])
+// At 780 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
+for (const height of [780, 480])
   test(`an asset's window makes room for a chat bar that comes later at ${height} px`, async ({ page }) => {
     await page.setViewportSize({ width: 1180, height });
     await installCatalogue(page, { chatBar: true, copies: 8 });
@@ -227,7 +158,7 @@ for (const height of [820, 480])
 test("phone: an asset's window starts at the top of the browser when it fits on neither side of its card", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 390, height: 760 });
   await installCatalogue(page, { chatBar: true, copies: 8 });
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
   await expect(ownerBar(page)).toBeVisible();
@@ -332,3 +263,21 @@ for (const viewport of [
     });
   });
 }
+
+test('sideways: the arrow keys go through the pack checkboxes to the count of thumbs', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await installCatalogue(page);
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(cards(page)).toHaveCount(5);
+  await page.getByRole('button', { name: /^Review Player/ }).click();
+  const review = page.getByRole('dialog', { name: 'Player' });
+  await review.getByRole('button', { name: /thumbs up/i }).click();
+  await review.getByRole('button', { name: 'Done' }).click();
+  const ratings = page.getByRole('button', { name: /^Edit ratings/ });
+  await expect(ratings).toBeVisible();
+  await page.locator('.asset-browser-audio-rail').getByRole('checkbox').first().focus();
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(ratings).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
+});

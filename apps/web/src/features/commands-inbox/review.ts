@@ -106,15 +106,14 @@ export function reviewOf(state: DeckState): CommandReview {
   };
 }
 
-// The answer's option id: the first like in the order the creator judged (the recommendation, or the first card, when
-// they liked nothing). The whole map travels beside it, and is the answer itself for a Command no job owns.
-export function answerOf(command: GameCommand, state: DeckState): { option_id: string; review: CommandReview } {
+// The answer's option id: the first like in the order the creator judged, and none when they liked nothing. The whole map travels beside it, and is the answer itself for a Command no job owns.
+export function answerOf(command: GameCommand, state: DeckState): { option_id?: string; review: CommandReview } {
   const review = reviewOf(state);
   if (!review.notes && command.options.some((option) => option.id === 'needs_work') && review.likes.length === 0) {
     const notes = review.dislikes.flatMap((item) => (item.reason?.trim() ? [item.reason.trim()] : [])).join('\n');
     if (notes) review.notes = notes;
   }
-  return { option_id: review.likes[0] ?? command.recommend ?? command.options[0]!.id, review };
+  return { ...(review.likes[0] === undefined ? {} : { option_id: review.likes[0] }), review };
 }
 
 // A card's media tells the deck how to render it: its `kind` when it names one, else a clip carries a poster, an audio

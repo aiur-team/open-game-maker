@@ -89,8 +89,8 @@
     "own-button": 1
   },
   "apps/web/src/features/game-menu/family/menu-family.css": {
-    "backdrop-filter": 4,
-    "box-shadow": 3
+    "backdrop-filter": 2,
+    "box-shadow": 2
   },
   "apps/web/src/features/game-menu/game-menu.css": {
     "box-shadow": 1
@@ -110,13 +110,6 @@
   },
   "apps/web/src/routes/admin/GlassUsers.tsx": {
     "own-modal-sheet": 1
-  },
-  "apps/web/src/routes/admin/admin-mobile.css": {
-    "box-shadow": 1
-  },
-  "apps/web/src/routes/admin/admin.css": {
-    "backdrop-filter": 3,
-    "box-shadow": 2
   },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
     "own-chip-tag": 1
@@ -180,7 +173,7 @@
     "box-shadow": 2
   },
   "packages/host/src/overlay.ts": {
-    "own-button": 2,
+    "own-button": 1,
     "raw-colour": 3
   }
 }

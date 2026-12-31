@@ -12,11 +12,11 @@ import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helper
 
 const LISTENER = fileURLToPath(new URL('../../../ops/bin/ogm-telemetry-listen', import.meta.url));
 
-const kevin: TestUser = {
+const kit: TestUser = {
   kind: 'user',
-  userId: 'u-kevin',
-  displayName: 'Kevin',
-  email: 'kevin@example.test',
+  userId: 'u-kit',
+  displayName: 'Kit',
+  email: 'kit@example.test',
   platformRole: 'admin',
   capability: 'creator',
 };
@@ -47,16 +47,16 @@ describe('crash telemetry to the Executor', () => {
       });
 
     const deps = makeDeps();
-    installUsers(deps, [kevin]);
+    installUsers(deps, [kit]);
     deps.sqlite
       .prepare('INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, 0, 0)')
-      .run(kevin.userId, kevin.displayName, kevin.email);
+      .run(kit.userId, kit.displayName, kit.email);
     const createdAt = new Date().toISOString();
     deps.db
       .insert(schema.games)
       .values({
         id: 'g_proof',
-        ownerId: kevin.userId,
+        ownerId: kit.userId,
         title: 'Proof',
         slug: 'proof',
         visibility: 'listed',
@@ -80,7 +80,7 @@ describe('crash telemetry to the Executor', () => {
     const crashedAt = Date.now();
     const response = await app.request('/api/v1/telemetry/client-events', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...asUser(kevin.userId) },
+      headers: { 'content-type': 'application/json', ...asUser(kit.userId) },
       body: JSON.stringify({
         events: [
           { ...base, kind: 'app_open', resumed: false },
@@ -117,7 +117,7 @@ describe('crash telemetry to the Executor', () => {
     expect(lines).toEqual([
       expect.stringContaining('telemetry: crash game_error in proof build b_proof'),
       expect.stringContaining('telemetry: crash csp_violation in proof build b_proof'),
-      expect.stringContaining('telemetry: app opened by Kevin on iPhone Safari at https://gm.example (app abc1234)'),
+      expect.stringContaining('telemetry: app opened by Kit on iPhone Safari at https://gm.example (app abc1234)'),
     ]);
     const filed = readFileSync(calls, 'utf8');
     expect(filed).toContain('issue create -R its-everdred/open-game-maker --title Crash: game_error in proof');

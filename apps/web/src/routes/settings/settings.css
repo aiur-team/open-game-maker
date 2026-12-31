@@ -162,7 +162,6 @@
   display: grid;
   min-width: 0;
   flex: 1;
-  gap: 2px;
 }
 .settings-grow > small {
   overflow-wrap: anywhere;
@@ -176,12 +175,13 @@
   flex: none;
   place-items: center;
   border-radius: var(--ogm-radius-sm);
+  background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+/* A coloured icon has the stronger tile. */
+.settings-icon:is(.settings-icon-resources, .settings-icon-theme, [class*='resource-icon-']) {
   background: color-mix(in srgb, currentcolor 18%, transparent);
 }
-.settings-icon-resources {
-  color: var(--ogm-role-create);
-}
-.settings-icon-theme {
+.settings-icon:is(.settings-icon-resources, .settings-icon-theme) {
   color: var(--ogm-role-create);
 }
 .settings-account {
@@ -195,8 +195,8 @@
   place-items: center;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-component-account-avatar-fill);
-  font: var(--ogm-component-choice-badge-font);
+  background: var(--ogm-component-account-avatar-fill);
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-display);
 }
 .settings-name {
   display: flex;
@@ -237,6 +237,15 @@
 .settings-device-confirm > p {
   overflow-wrap: anywhere;
 }
+.settings-device-confirm > p + p {
+  margin-top: 0;
+}
+.settings-device-confirm > :is(form, .chat-signin) {
+  margin-top: 16px;
+}
+.settings-device-confirm > form > p {
+  margin: 0;
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;
@@ -274,8 +283,15 @@
 .settings-glass:has(> .studio-page-header) {
   /* The boards start the body 80 px down (glass.css .body inset), below the fixed header. Padding, not the body's
      margin: a margin would collapse through the page and push the whole app down, leaving 80 px to scroll. */
-  padding-top: calc(var(--safe-t) + 80px);
+  --settings-body-top: calc(var(--safe-t) + 80px);
+  padding-top: var(--settings-body-top);
   padding-inline: 0;
+}
+/* The wide boards start it at 96 px, under their taller bar (resources.css:41-42). */
+@media (width >= 1280px) and (height > 600px) {
+  .settings-glass:has(> .studio-page-header) {
+    --settings-body-top: calc(var(--safe-t) + 96px);
+  }
 }
 /* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
    dragged past its top or bottom. Fixed layers do not move with the overscroll; the page itself does not bounce. */
@@ -294,6 +310,7 @@
   width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
   margin-top: 0;
 }
+/* The board's sharp gloss (glass.css `--gloss`), on the avatar here. */
 /* Rows that are links or menu items keep the row's ink and title type, not the kit's link or menu type. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
@@ -320,6 +337,14 @@
   position: relative;
   padding-block-start: calc(var(--safe-t) + var(--admin-tool-top));
   padding-inline: max(var(--admin-tool-inset), var(--safe-l)) max(var(--admin-tool-inset), var(--safe-r));
+}
+.settings-glass.settings-admin-tool > .settings-glass-header {
+  top: calc(var(--safe-t, 0px) + var(--admin-tool-top));
+}
+/* This header starts below the screen's edge and beside its padding; once rows pass, its blur covers both. */
+.settings-admin-tool > .settings-glass-header.ogm-pinned-nav::before {
+  top: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--safe-t, 0px) + var(--admin-tool-top)));
+  inset-inline: calc(-1 * min(var(--ogm-pinned-scrolled, 0px), var(--admin-tool-inset)));
 }
 .settings-admin-tool > .settings-glass-header {
   min-height: var(--ogm-pill-sm);
@@ -386,14 +411,6 @@
   text-transform: uppercase;
 }
 /* Settings > Resources row (ticket 2158): every percentage carries its bar (SettingsModels2158.dc.html `.sm-pb`). */
-.settings-glass .settings-resources {
-  align-items: flex-start;
-}
-.settings-resources .settings-grow {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
 .settings-resource-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 40px;

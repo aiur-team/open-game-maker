@@ -22,6 +22,7 @@ describe('describeComposerError', () => {
       'Voice unavailable.',
       'unsupported',
     ],
+    ['voice', codedError('paused_by_admin', 'Voice is unavailable'), 'Voice is paused by an admin.', 'paused_by_admin'],
     ['voice', codedError('starting', 'The conversation is starting'), 'Still starting.', 'starting'],
     ['send', codedError('not_sent', 'Message not sent'), 'Message not sent.', 'not_sent'],
     ['send', new ApiError(409, {}), 'Message not sent.', 'api_409'],

@@ -1,6 +1,6 @@
 import { savesPath } from '@ogm/contracts/browser';
 
-import type { OutboxEntry, SaveSlotId } from './outbox.js';
+import type { LocalSaveCopy, OutboxEntry, SaveSlotId } from './outbox.js';
 import type { PutResult } from './client-types.js';
 import { SaveClientBase } from './client-base.js';
 import { withSaveDeadline } from './deadline.js';
@@ -163,6 +163,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
         return { state };
       }
       if (response.status === 401 || response.status === 403) {
+        this.heard(response.status);
         if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };
         this.blockedEntries.set(entry.slotId, entry.key);
         this.transition(entry.slotId, 'read_only');
@@ -178,6 +179,20 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     this.transition(entry.slotId, 'queued');
     this.scheduleRetry(delay);
     return { state: 'queued' };
+  }
+
+  protected async recoveryCopy(key: string): Promise<LocalSaveCopy> {
+    const copy = await this.cloud.options.outbox.localCopy(key);
+    if (
+      !copy ||
+      copy.kind === 'cache' ||
+      copy.userId !== this.cloud.options.userId ||
+      copy.gameId !== this.cloud.options.gameId ||
+      copy.headers?.['x-save-user'] !== this.cloud.options.userId ||
+      copy.headers?.['x-save-branch'] !== this.cloud.options.branchId
+    )
+      throw new Error('local copy not found');
+    return copy;
   }
 
   /** Move a save that cannot be sent out of the queue, to the copies on this device. */
@@ -205,7 +220,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
   }
 
   async drain(force = false): Promise<void> {
-    if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
+    if (this.settings.mode === 'local' || this.suspended || this.disposed || this.signedOut) return;
     if (this.draining) return this.draining;
     this.draining = this.exclusive(async () => {
       // Kept revisions are asked for once per drain, just before the first upload, so they go first.

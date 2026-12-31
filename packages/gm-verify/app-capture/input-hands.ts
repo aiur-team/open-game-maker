@@ -14,7 +14,11 @@ type Point = { x: number; y: number };
 const HOLD_MS = 500;
 const PRESS_MS = 120;
 const STEP_MS = 30_000;
+/** How long a button that is not reachable yet is tried again: a change of control set takes a few frames. */
+const SWAP_MS = 1_500;
 const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
+/** How long a game may take to show its title again once the text box that ended a round is closed. */
+const TITLE_BACK_MS = 3_000;
 const PAUSED = '.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])';
 
 /** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
@@ -141,15 +145,31 @@ const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)
 /** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
 export const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
-/** A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. */
+/**
+ * A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. `before` runs
+ * the moment before it goes down: a slow machine takes seconds to find a button, and the game plays on meanwhile.
+ */
 export type Try = {
   name: string;
   /** A place in the picture of a game that takes the mouse itself: a second press there may well do nothing. */
   place?: true;
   /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
   ready?: () => Promise<void>;
-  press: (atLeast?: number) => Promise<boolean>;
+  press: (atLeast?: number, before?: () => Promise<void>) => Promise<boolean>;
 };
+
+/** The same finger, that has `before` run once, just before it first goes down. */
+function justBefore(touch: Touch, before?: () => Promise<void>): Touch {
+  let ran = !before;
+  const send = async (...[method, params]: Parameters<Touch['send']>) => {
+    if (!ran) {
+      ran = true;
+      await before!();
+    }
+    return touch.send(method, params);
+  };
+  return { send: send as Touch['send'] };
+}
 
 /** One player, who has only this way of playing. */
 export class InputHand {
@@ -295,29 +315,33 @@ export class InputHand {
   }
 
   /** Takes one step of the declared start, or of the way from there into play. */
-  async step(step: string): Promise<void> {
+  /** `patience`: how long an on-screen button may take to show. */
+  async step(step: string, patience = STEP_MS): Promise<void> {
     if (step.startsWith('type:')) return this.#type(step.slice(5));
     if (this.way === 'keyboard') return this.page.keyboard.press(step, { delay: PRESS_MS });
     if (this.way === 'controller') return this.pad([step as HostButton]);
     if (step === 'host:done' && this.way === 'mouse' && !(await this.page.locator(TEXT_BOX).isVisible())) return;
     if (step === 'host:done') return this.#press(await this.#middle(hostControl(this.page, step)!));
-    if (step.startsWith('host:')) return this.#hostAction(step.slice(5));
+    if (step.startsWith('host:')) return this.#hostAction(step.slice(5), patience);
     if (step.startsWith('hit:')) return this.#press(await this.#hit(step.slice(4)));
     if (step.startsWith('@')) return this.#press(await this.#canvasPoint(step));
     return this.#press(await this.#middle(labelled(this.#game(), step).filter({ visible: true }).first()));
   }
 
   /** `host:<action>`: its on-screen button for a finger, its key for whoever sits at a computer. */
-  async #hostAction(action: string): Promise<void> {
+  async #hostAction(action: string, patience: number): Promise<void> {
     if (this.way === 'mouse') {
       const key = Object.entries(this.plan.bindings).find(([, bound]) => bound === action)?.[0];
       if (!key) throw new Error(`no key is bound to ${action}`);
       return this.page.keyboard.press(key, { delay: PRESS_MS });
     }
     const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`).first();
-    await button.waitFor({ state: 'visible', timeout: STEP_MS });
-    if (!(await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)))
-      throw new Error('its on-screen button is covered or off');
+    await button.waitFor({ state: 'visible', timeout: patience });
+    /* The game may be changing its control set this moment, as a card closes: a finger then taps again. */
+    for (const end = Date.now() + SWAP_MS; ; await this.page.waitForTimeout(100)) {
+      if (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) return;
+      if (Date.now() >= end) throw new Error('its on-screen button is covered or off');
+    }
   }
 
   /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
@@ -340,11 +364,27 @@ export class InputHand {
     return this.page.locator(`${TEXT_BOX}, ${PAUSED}`).first().isVisible();
   }
 
+  /**
+   * A round may end in the app's own text box, as for a name. Closed as a player would close it, the game may go back to
+   * its title, much quicker than opening it again. False when it was closed and the title did not come back.
+   */
+  async titleAfterBox(start: string): Promise<boolean> {
+    if (!(await this.textBox()) || !(await this.uncover())) return true;
+    for (const end = Date.now() + TITLE_BACK_MS; Date.now() < end; await this.page.waitForTimeout(250))
+      if ((await this.shows(start)) === true) return true;
+    return false;
+  }
+
   /** Closes the app's own text box or menu; false when neither was open. */
   async uncover(): Promise<boolean> {
     if (!(await this.covered())) return false;
     await this.page.keyboard.press('Escape');
     return true;
+  }
+
+  /** At a computer a game may take a name from the keys itself, where the keys of its buttons only type: Enter ends it. */
+  async enterName(): Promise<void> {
+    if (this.way === 'mouse' || this.way === 'keyboard') await this.page.keyboard.press('Enter', { delay: PRESS_MS });
   }
 
   /** Presses that may close what one of play opened: a way back, the same control again, or a confirmation. */
@@ -393,9 +433,9 @@ export class InputHand {
     return { x: box.x + x * box.width, y: box.y + y * box.height };
   }
 
-  /** The controls to try in play, one after the other. */
-  tries(): Try[] {
-    const hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast);
+  /** The controls to try in play, one after the other, each held at least so long. */
+  tries(holdMs = HOLD_MS): Try[] {
+    const hold = (atLeast = 0) => Math.max(holdMs, atLeast);
     if (this.way === 'mouse' && this.plan.ownMouse)
       return PICTURE_PLACES.map(({ name, x, y }) => ({
         name: `the mouse held at the ${name} of the picture`,
@@ -404,8 +444,9 @@ export class InputHand {
           const point = await this.#inPicture(x, y);
           await this.page.mouse.move(point.x, point.y);
         },
-        press: async (atLeast?: number) => {
+        press: async (atLeast, before) => {
           const point = await this.#inPicture(x, y);
+          await before?.();
           await this.page.mouse.click(point.x, point.y, { delay: hold(atLeast) });
           return true;
         },
@@ -414,11 +455,19 @@ export class InputHand {
       return [
         ...Object.entries(PAD_AXES).map(([name, axes]) => ({
           name,
-          press: (atLeast?: number) => this.pad([], axes, hold(atLeast)).then(() => true),
+          press: async (atLeast?: number, before?: () => Promise<void>) => {
+            await before?.();
+            await this.pad([], axes, hold(atLeast));
+            return true;
+          },
         })),
         ...PAD_TRIES.map((button) => ({
           name: button,
-          press: (atLeast?: number) => this.pad([button], [], hold(atLeast)).then(() => true),
+          press: async (atLeast?: number, before?: () => Promise<void>) => {
+            await before?.();
+            await this.pad([button], [], hold(atLeast));
+            return true;
+          },
         })),
       ];
     const inputs: ReachInput[] =
@@ -434,11 +483,15 @@ export class InputHand {
           await this.showControls();
           await touchControl(this.page, mouseAim(this.page), move, 0, 0);
         },
-        press: async (atLeast?: number) => {
-          if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
-          else if (move.kind !== 'tap') {
+        press: async (atLeast, before) => {
+          if (move.kind === 'key') {
+            await before?.();
+            await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
+          } else if (move.kind !== 'tap') {
             const buttonMs = this.way === 'mouse' ? hold(atLeast) : undefined;
-            return (await touchControl(this.page, this.touch!, move, hold(atLeast), buttonMs)) !== null;
+            return (
+              (await touchControl(this.page, justBefore(this.touch!, before), move, hold(atLeast), buttonMs)) !== null
+            );
           }
           return true;
         },

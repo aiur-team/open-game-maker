@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { agentSignInPath, agentsPath, type AgentListResponse, type AgentSignInDetails } from '@ogm/contracts/agents';
+import {
+  agentSignInPath,
+  agentsPath,
+  type AgentKeyRequest,
+  type AgentListResponse,
+  type AgentSignInDetails,
+  type AgentTokenResponse,
+} from '@ogm/contracts/agents';
 
 import { api, optionalApi } from './client';
 import { useSession } from './session';
@@ -18,6 +25,14 @@ export function useAgents() {
   });
   return { agents, queryKey };
 }
+
+/** The answer is the only time that the key is given. It acts as `userId`, so another account's session is refused. */
+export const createAgentKey = (name: string, userId: string) =>
+  api<AgentTokenResponse>(agentsPath(), {
+    method: 'POST',
+    json: { name } satisfies AgentKeyRequest,
+    expectedUserId: userId,
+  });
 
 export const endAgent = (agentId: string) => api<void>(agentsPath(agentId), { method: 'DELETE' });
 

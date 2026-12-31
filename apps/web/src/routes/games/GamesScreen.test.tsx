@@ -7,7 +7,7 @@ import { commandFixture } from '../../features/commands-inbox/fixtures';
 import { App } from '../../app/App';
 import { ApiError } from '../../lib/api/client';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
-import { route as gameRoute } from '../game/route';
+import { gameRoute } from '../../test/game-route';
 import { GamesScreen } from './GamesScreen';
 import { clearGamesDenial, denyGames } from './gamesCache';
 import { startTrailer } from './trailerVideo';

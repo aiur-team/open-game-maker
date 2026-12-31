@@ -1,8 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
+import {
+  renderReview,
+  STYLES,
+  type BuildOrderDocument,
+  type BuildOrderTicket,
+} from '../../../vendor/aiur-build-order/src/index.js';
 import { GlassEmptyState, GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
+import { RankedBuildOrder } from './RankedBuildOrder';
+import { rankedOrder, useOrderPackage } from './ranked-order';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import './build-order.css';
@@ -31,8 +38,15 @@ export function BuildOrder({
   // Only Activity follows a plan: elsewhere one that dropped its task would close the chat opened below.
   const live = presentation === 'activity';
   const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
-  const { available, feature, document: parsedOrder, loading, error } = build;
+  const { available, feature, document: parsedOrder, loading } = build;
+  const ranked = rankedOrder(useOrderPackage(live), build.answer, gameId, build.grant);
+  const error = build.error && !(ranked && build.unreadable);
   const [conversation, setConversation] = useState<ConversationTarget>();
+  const openActivityTicket = (ticket: BuildOrderTicket) => {
+    if (ticket.number == null) return;
+    if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);
+    else setConversation({ gameId, ticket: String(ticket.number), title: ticket.title });
+  };
   const sectionRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const focusedTicket = useRef<string | null>(null);
@@ -111,17 +125,22 @@ export function BuildOrder({
           ))}
         </GlassSelect>
       )}
-      {presentation === 'activity' && parsedOrder && (
+      {ranked && (
+        <RankedBuildOrder
+          order={ranked}
+          gameId={gameId}
+          media={activityMedia}
+          desktop={activityDesktop}
+          onOpen={openActivityTicket}
+        />
+      )}
+      {presentation === 'activity' && !ranked && parsedOrder && (
         <ActivityBuildOrder
           gameId={gameId}
           order={parsedOrder}
           media={activityMedia}
           desktop={activityDesktop}
-          onOpen={(ticket) => {
-            if (ticket.number == null) return;
-            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);
-            else setConversation({ gameId, ticket: String(ticket.number), title: ticket.title });
-          }}
+          onOpen={openActivityTicket}
         />
       )}
       {presentation !== 'activity' && (
@@ -159,7 +178,7 @@ export function BuildOrder({
       )}
       {conversation &&
         feature &&
-        parsedOrder?.tickets.some((ticket) => String(ticket.number) === conversation.ticket) && (
+        (ranked?.document ?? parsedOrder)?.tickets.some((ticket) => String(ticket.number) === conversation.ticket) && (
           <TicketConversation creatorId={creatorId} ticket={conversation} onClose={() => setConversation(undefined)} />
         )}
     </section>

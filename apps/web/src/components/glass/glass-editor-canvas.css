@@ -85,7 +85,7 @@
   border-radius: 50%;
 }
 .ev-canvas .hdl[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
 }
 .ev-canvas .boxed {

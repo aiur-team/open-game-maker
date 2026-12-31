@@ -22,7 +22,7 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
-import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
 import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
@@ -129,7 +129,8 @@ export function SceneList({
       key={scene.id}
       scene={scene}
       note={note}
-      current={scene === opened}
+      /* V2SceneNew marks the open draft, V2ScenePool no scene of the pool. */
+      current={scene === opened && (inPool.includes(scene) ? 'plain' : true)}
       picture={picture}
       action={action}
       onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
@@ -255,7 +256,7 @@ function SceneRow({
 }: {
   scene: ListedScene;
   note?: string;
-  current: boolean;
+  current: boolean | 'plain';
   picture: ReactNode;
   action: ReactNode;
   onOpen?(): void;
@@ -281,7 +282,7 @@ function SceneRow({
       onOpen={onOpen}
     >
       <span className="ab-tsub">
-        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why)}</span>
+        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why ?? agentsOwn(scene))}</span>
       </span>
     </GlassEditorTrack>
   );

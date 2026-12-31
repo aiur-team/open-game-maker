@@ -16,7 +16,7 @@ avoids it by not committing. An enemy never opens with it.
 
 Reaction to a visual cue is about 250 ms for an adult; phones add 50-100 ms of touch and display latency; children
 react slower. Never ship an attack under its row, or an ordinary one under 28 frames of wind-up
-(gm-sprite-animation's tell minimum). A tell must read at 390x844 and in the game's palette (check the still, gm-verify).
+(gm-sprite's tell minimum). A tell must read at 390x844 and in the game's palette (check the still, gm-verify).
 
 ## Attack tokens
 
@@ -26,13 +26,20 @@ close in, take cover. Start with 1-2 melee and 1-2 ranged tokens for an ordinary
 enemy priority (it may take an off-screen enemy's token), and keep a short cooldown per enemy (0.5-1.5 s) so the
 same one does not attack twice in a row. `gm docs pattern attack-tokens` has the pool.
 
+## Is there an opening at all?
+
+A recovery is only a punish window if the player can get there. After each enemy attack add: the time until the player can act
+again after the dodge, the way back into reach, and the start-up of their fastest hit. That sum must lie before the
+window closes. Example: the window is open from 2.0 to 2.8 s, the first hit can land at 2.9 s: there is no opening,
+although the table looks generous. Measure it with the slowest weapon and the longest dodge.
+
+Look at the other side too: the longest stretch in which the player can only wait. If it grows with every phase,
+the boss is long, not hard.
+
 ## Waves and rhythm
 
-- Run each fight as tension (a short build: sounds, spawns at the edge), wave (the fight), breather (no new threats,
-  time to heal and pick up). Space Marine 2's spawn director uses those three phases; Left 4 Dead's AI Director
-  builds up, peaks, then relaxes. Build it with `gm docs pattern wave-director` (gm-progression).
-- One release beat for every one to three tension beats. A constant level becomes the baseline and stops feeling
-  intense.
+- Fights go tension, wave, breather. The states, lengths and release beats are gm-progression's
+  [pacing](../../gm-progression/references/pacing.md); build it with `gm docs pattern wave-director`.
 - Clearing a screen with an upgrade should be earned and brief; then the next wave builds again.
 - Run-based upgrades: pick one of three (Hades boons) with `gm docs pattern draft-offer`; never stop play for long.
   Each option needs an icon; the description is short.
@@ -47,6 +54,7 @@ same one does not attack twice in a row. `gm docs pattern attack-tokens` has the
 
 - id Software, "Embracing Push Forward Combat in DOOM" (GDC) and Game Developer, "Cyber Demons: The AI of DOOM
   2016": attack tokens, token stealing for on-screen enemies, pools by difficulty.
-- Space Marine 2 spawn director (tension, wave, breather); Michael Booth, "The AI Systems of Left 4 Dead" (2009):
-  build up, peak, relax.
+- Space Marine 2 spawn director (tension, wave, breather).
+- The check for an opening: ideas from `encounters` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+  [licence](../../gm-core/references/licenses/gamedev-craft.txt)).
 - Hades boon choices (one of three per god reward).

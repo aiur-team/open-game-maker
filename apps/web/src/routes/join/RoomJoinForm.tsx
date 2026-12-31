@@ -34,7 +34,7 @@ export function RoomJoinForm({ refusal }: { refusal?: JoinRefusal }) {
   const works = reference !== undefined && !(linkOnly && isRoomCode(reference));
   const message = invalid ? 'Enter a room code or invite link' : waited ? undefined : refusal?.message;
   return (
-    <main className="g rim ji">
+    <main className="g ji">
       <picture className="ji-town" aria-hidden="true">
         <source media="(orientation: portrait)" srcSet={`${TOWN_POSTER}-portrait.webp`} />
         <img src={`${TOWN_POSTER}-landscape.webp`} alt="" />

@@ -124,6 +124,7 @@ export function setup(deps: AppDeps): void {
           publish,
           notify: (trigger) => deps.events.emit('notify', trigger),
           log: deps.log,
+          appOwnsQuestions: async () => aiurOff(deps) || !(await jobs()?.get(jobId))?.aiur,
         }),
       }).start();
     })
@@ -333,6 +334,7 @@ export default new Hono<ApiBindings>()
         actor: 'creator',
         kind: 'text',
         ...(body.text === undefined ? {} : { text: body.text }),
+        ...(body.spoken ? { spoken: true } : {}),
         mirrorState: 'pending',
         ...(job.aiur ? { aiur: { ticket: job.aiur.ticket } } : {}),
       });

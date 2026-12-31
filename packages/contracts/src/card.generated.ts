@@ -488,6 +488,45 @@ export const assetCardMetaDefs: Record<string, object> = {
         },
         "additionalProperties": false
       },
+      "grid": {
+        "type": "object",
+        "description": "Square play grid on a map or board picture, in the picture's own pixels: square (x, y) starts at origin_px + (x, y) * cell_px.",
+        "required": [
+          "cols",
+          "rows",
+          "cell_px",
+          "origin_px"
+        ],
+        "properties": {
+          "cols": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cell_px": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "origin_px": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            },
+            "description": "x and y of the first square's top left corner."
+          },
+          "cut_off": {
+            "type": "boolean",
+            "const": true,
+            "description": "The picture ends inside a square: cols and rows count the whole squares only."
+          }
+        },
+        "additionalProperties": false
+      },
       "sheet_index": {
         "type": "integer",
         "minimum": 0,
@@ -3967,6 +4006,25 @@ export interface Sprite {
     rows: number;
     spacing_px?: number;
     margin_px?: number;
+  };
+  /**
+   * Square play grid on a map or board picture, in the picture's own pixels: square (x, y) starts at origin_px + (x, y) * cell_px.
+   */
+  grid?: {
+    cols: number;
+    rows: number;
+    cell_px: number;
+    /**
+     * x and y of the first square's top left corner.
+     *
+     * @minItems 2
+     * @maxItems 2
+     */
+    origin_px: [number, number];
+    /**
+     * The picture ends inside a square: cols and rows count the whole squares only.
+     */
+    cut_off?: true;
   };
   /**
    * Position in the collection's packed tilesheet, when one exists.

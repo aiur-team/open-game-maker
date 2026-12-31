@@ -35,6 +35,25 @@ const missing = (): never => {
   throw new GitHubRequestError('github request failed', 404);
 };
 
+function compared(git: (args: string[]) => string, basehead: string) {
+  const [base, head] = basehead.split('...') as [string, string];
+  try {
+    const [from, to] = [base, head].map((ref) => git(['rev-parse', '--verify', `${ref}^{commit}`]));
+    const shared = git(['merge-base', from!, to!]);
+    const log = git(['log', '--reverse', '--format=%aI%x09%s', `${shared}..${to}`])
+      .split('\n')
+      .filter(Boolean);
+    const commits = log
+      .map((line) => line.split('\t'))
+      .map(([date, message]) => ({ commit: { message, author: { date } } }));
+    const answer = { merge_base_commit: { sha: shared }, total_commits: commits.length, commits };
+    if (from === to) return { ...answer, status: 'identical' };
+    return { ...answer, status: shared === from ? 'ahead' : shared === to ? 'behind' : 'diverged' };
+  } catch {
+    return missing();
+  }
+}
+
 /** A real git repository with GitHub's pull requests, issues, check runs and source archive on top. */
 export function changeRepository(name: string) {
   const directory = mkdtempSync(join(tmpdir(), 'ogm-change-'));
@@ -59,12 +78,12 @@ export function changeRepository(name: string) {
   const issues: Issue[] = [];
   const checks: Check[] = [];
   const calls: Call[] = [];
-  let number = 100;
   const branch = (ref: string) => repo.git(['rev-parse', `refs/heads/${ref}`]);
   const current = (pull: Pull): Pull => ({ ...pull, head: { ...pull.head, sha: branch(pull.head.ref) } });
   const pullOf = (value: unknown) => pulls.find((pull) => pull.number === value) ?? missing();
 
   const answer = async (route: string, data: Record<string, unknown>): Promise<unknown> => {
+    if (route.includes('/compare/')) return compared(repo.git, String(data.basehead));
     switch (route.replace('/repos/{owner}/{repo}/', '')) {
       case 'GET git/blobs/{file_sha}': {
         const content = raw(['cat-file', 'blob', String(data.file_sha)]);
@@ -101,7 +120,7 @@ export function changeRepository(name: string) {
       case 'POST pulls': {
         const head = { ref: String(data.head), sha: '', repo: { id: 1 } };
         const pull: Pull = {
-          number: (number += 1),
+          number: 101 + pulls.length,
           state: 'open',
           merged: false,
           title: String(data.title),
@@ -120,7 +139,7 @@ export function changeRepository(name: string) {
         return issues.find((issue) => issue.number === data.issue_number) ?? missing();
       case 'POST issues': {
         const labels = (data.labels as string[]).map((name) => ({ name }));
-        issues.push({ number: (number += 1), title: String(data.title), body: String(data.body), labels });
+        issues.push({ number: 101 + pulls.length, title: String(data.title), body: String(data.body), labels });
         return issues.at(-1);
       }
       case 'GET commits/{ref}/check-runs':

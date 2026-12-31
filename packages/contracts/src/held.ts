@@ -13,6 +13,8 @@ export type HeldThing = {
   prefab: string;
   /** The catalogue asset behind the card, when it is one. */
   asset?: string;
+  /** The placed thing it is, while the creator moves one. A thing from a card has none. */
+  id?: string;
   /** The pointed spot, 0..1 of the frame. */
   screen: { x: number; y: number };
   /** Where it would stand, or null where the game has no floor there. */
@@ -26,6 +28,8 @@ export const heldMessageSchema = z.union([
     hold,
     prefab: z.string().min(1),
     asset: z.string().min(1).optional(),
+    /** The placed thing that is moved, so the game can take it off its place meanwhile. */
+    id: z.string().min(1).optional(),
     x: z.number().min(0).max(1),
     y: z.number().min(0).max(1),
     /** Ask `validatePlacement` too, as the level does; the arena only asks for a floor. */

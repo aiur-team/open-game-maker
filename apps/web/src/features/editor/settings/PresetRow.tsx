@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { ControlDecl, EditorPreset } from '@ogm/contracts/browser';
 
@@ -25,6 +25,8 @@ export function PresetRow({
   controls,
   light,
   isLook = false,
+  place = 'top',
+  isSaved,
 }: {
   /** The list they belong to, such as `arena/settings`. */
   list: string;
@@ -35,6 +37,10 @@ export function PresetRow({
   light?: Light;
   /** Each is a picture with its name under it (prototypes/ui/editor-look). */
   isLook?: boolean;
+  /** The boards draw no presets. While there are none, the button that keeps the first ends the list. */
+  place?: 'top' | 'end';
+  /** The first was just saved at the end of the list, so the row above the settings takes the focus. */
+  isSaved?: RefObject<boolean>;
 }) {
   const { controls: all, editor, sessionStore } = useEditorShell();
   const { session } = editor;
@@ -46,6 +52,7 @@ export function PresetRow({
     (left, right) => left.label.localeCompare(right.label) || left.id.localeCompare(right.id),
   );
   const canChange = own.length + deleted.length > 0;
+  const isHere = (place === 'top') === (declared.length > 0 || canChange || light !== undefined);
 
   const rail = useRef<HTMLDivElement>(null);
   const isLit = (preset: LookPreset) => {
@@ -57,6 +64,9 @@ export function PresetRow({
   useEffect(() => {
     rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [lit, naming]);
+  useEffect(() => {
+    if (isHere && place === 'top' && isSaved) isSaved.current = false;
+  }, [isHere, isSaved, place]);
 
   const apply = (label: string, preset: LookPreset) => {
     void sessionStore.getState().edit?.((doc) => {
@@ -66,13 +76,15 @@ export function PresetRow({
     });
   };
 
+  if (!isHere) return null;
   if (naming)
     return (
       <NameForm
         label="Preset name"
         name={own.find(({ id }) => id === last)?.label ?? freeName('Preset', [...own, ...deleted])}
         disabled={disabled || save.isPending}
-        onSave={(label) =>
+        onSave={(label) => {
+          if (isSaved && place === 'end') isSaved.current = true;
           save.mutate(
             {
               label,
@@ -82,8 +94,8 @@ export function PresetRow({
               },
             },
             { onSuccess: () => setNaming(false) },
-          )
-        }
+          );
+        }}
         onClose={() => setNaming(false)}
       />
     );
@@ -137,7 +149,7 @@ export function PresetRow({
         className="fb ic"
         aria-label={isLook ? 'Keep this look' : 'Keep these values as a preset'}
         /* It has the focus back when the name is closed. */
-        autoFocus={naming === false}
+        autoFocus={naming === false || (place === 'top' && isSaved?.current)}
         disabled={disabled || !entries}
         onClick={() => setNaming(true)}
       >

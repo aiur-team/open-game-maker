@@ -160,11 +160,14 @@ it('makes and edits the logo by chat, then a background under it, and saves both
 
   await sendMessage('Chunky storybook letters, warm orange and gold');
   const chat = screen.getByRole('log', { name: 'Logo chat' });
-  expect(within(chat).getByText('Chunky storybook letters, warm orange and gold')).toBeVisible();
   expect(await within(chat).findByRole('button', { name: 'Logo 1' })).toHaveAttribute('aria-pressed', 'true');
+  // The approved NgLogo board (2026-12-23) has the images alone above the message box, without message bubbles.
+  expect(within(chat).queryByText('Chunky storybook letters, warm orange and gold')).toBeNull();
   expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-1/0.png');
   await sendMessage('Rounder letters');
   expect(await within(chat).findByRole('button', { name: 'Logo 2' })).toHaveAttribute('aria-pressed', 'true');
+  // Side by side: both in the board's one grid.
+  expect(button('Logo 2').parentElement).toBe(button('Logo 1').parentElement);
   expect(screen.getByRole('img', { name: 'New game logo' })).toHaveAttribute('src', '/logos/logo-2/0.png');
   // The next message edits the logo on screen.
   expect(logoRequests(requests)[1]?.body).toMatchObject({
@@ -306,6 +309,7 @@ it('shows the logo as soon as it is ready, before its request reports done', asy
 // Kevin, 2026-12-20: "A failure gives one plain line plus a retry, keeping the text and attachment."
 it.each([
   ['not_configured', /logo images are not set up on this server/i],
+  ['paused_by_admin', /paused by an admin/i],
   ['service_unavailable', /image service is unavailable/i],
   ['hourly_limit', /hourly image limit/i],
   ['daily_limit', /daily image limit/i],
@@ -380,7 +384,7 @@ it('makes the agreed Talk title from the confirmed logo conversation and its ima
 });
 
 // Kevin, 2026-12-20: "An attached sketch/image is an idea to work from": it goes with its own message only.
-it('sends an attached image with its own message only and shows it in the chat', async () => {
+it('sends an attached image with its own message only', async () => {
   const requests = visitLogo((_path, body) =>
     Response.json(batch(body?.image ? 'with-image' : 'without-image', 'ready')),
   );
@@ -391,7 +395,6 @@ it('sends an attached image with its own message only and shows it in the chat',
       image: { mime: 'image/png', data: 'iVBORw==' },
     }),
   );
-  expect(screen.getByRole('img', { name: 'Attached image' })).toHaveAttribute('src', 'data:image/png;base64,iVBORw==');
   const svg = new File(['<svg/>'], 'mark.svg', { type: 'image/svg+xml' });
   await act(async () => {
     await expect(composers()[0]!.onSend!('', [{ name: svg.name, file: svg }])).rejects.toThrow(

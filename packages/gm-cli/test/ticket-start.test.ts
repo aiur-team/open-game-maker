@@ -3,7 +3,13 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { missingLabels, readCapabilities, readRoles, renderInstanceTemplate } from '@ogm/game-repo-template';
+import {
+  missingLabels,
+  readCapabilities,
+  readLabelAliases,
+  readRoles,
+  renderInstanceTemplate,
+} from '@ogm/game-repo-template';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -65,6 +71,19 @@ describe('the labels a ticket is missing', () => {
       add: ['area:look'],
       remove: [],
     });
+  });
+
+  it('reads an old label as the one it leads to (#4687)', () => {
+    const old = (label: string) =>
+      missingLabels(
+        { number: 1, title: 'The boss attack does no damage', body: '', labels: [label] },
+        readRoles(SKILLS),
+        readCapabilities(SKILLS),
+        undefined,
+        readLabelAliases(SKILLS),
+      ).add;
+    expect(old('role:design')).toEqual(['area:look']);
+    expect(old('role:visual')).toEqual(['area:look']);
   });
 
   it('says area:unsure when nothing matches, and takes it back once something does', () => {
@@ -268,6 +287,12 @@ describe('the hook on the first prompt', () => {
     expect(hook('#4682', { env: github([{ ...issues[0]!, labels: [] }]).env })).toContain('no area');
   });
 
+  it('starts a ticket that carries only an old label', () => {
+    const start = (label: string) => hook('#4682', { env: github([{ ...issues[0]!, labels: [label] }]).env });
+    expect(start('role:visual')).toMatch(/^Skills preloaded for #4682 \(area:look\): /);
+    expect(start('role:design')).toMatch(/^Skills preloaded for #4682 \(role:ui\): /);
+  });
+
   it('gives up on a silent GitHub before the session does', () => {
     const dir = tempDir('gm-hook-slow-');
     mkdirSync(dir, { recursive: true });
@@ -285,6 +310,11 @@ describe('the Roles line of a pull request', () => {
   it('accepts the one form', () => {
     expect(problems('Roles: used role:app, role:ui; added role:ui; dropped none')).toEqual([]);
     expect(problems('- Roles: used `app`; added none; dropped `tooling`')).toEqual([]);
+  });
+
+  it('accepts the name a role had before', () => {
+    const body = 'Roles: used visual; added none; dropped role:design';
+    expect(rolesLineProblems(body, readRoles(SKILLS), readLabelAliases(SKILLS))).toEqual([]);
   });
 
   it('names the fix when it is missing or wrong, and the role that does not exist', () => {

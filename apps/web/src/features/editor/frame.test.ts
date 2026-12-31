@@ -75,7 +75,7 @@ describe('game frame adapter', () => {
     const progress = { t: 'load.progress', payload: { phase: 'ready', loaded: 1, total: 4, cachedBytes: 0 } } as const;
     options?.onLoad?.(progress);
     options?.onReady?.({ ...manifest, saves: true }, [], true);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(55_000);
     expect(controller.state()).toMatchObject({
       bridgeState: 'error',
       errorCode: 'startup-restore-failed',

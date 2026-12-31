@@ -3125,6 +3125,15 @@
           ],
           "additionalProperties": false
         },
+        "oncePerWait": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
         "mouse": {
           "type": "string",
           "const": "game"
@@ -3822,6 +3831,17 @@
                               {
                                 "type": "number",
                                 "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maxTexture": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "exclusiveMinimum": 0
                               },
                               {
                                 "type": "null"

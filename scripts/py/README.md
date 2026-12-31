@@ -38,6 +38,16 @@ scripts/py/audio/.venv/bin/python -I scripts/py/maps/vtt_tag_batch.py
 gm maps index
 ```
 
+While a large drop is still arriving, `vtt_rounds.py --expect <files in Drive> -- <command that refreshes the manifest>`
+measures it round after round. It stops with exit 1 and the reason when that command fails, or when a round measures
+nothing new while files are still open.
+
+`vtt_grid.py` decides each picture's grid (columns, rows, pixels per square) and says whether it comes from the VTT export,
+the file name or the picture itself. A picture that ends inside a square counts its whole squares and has `cut_off`. `vtt_game_maps.py [--first | --select layout/variation,...] [--out DIR]` then makes copies of at most 2048 px as the private
+pack `battle-maps`, if the map collection's own rights allow in-game use. Run `gm packs index` afterwards.
+A copy from a VTT export brings walls, doors and lights in squares (`<variation>.board.json`), unless `vtt_wall_fit.py` finds
+that they do not lie on the picture.
+
 Set `OGM_ASSETS_ROOT` to a private staging library when testing. Use `--select map-id:variation-id,...` to reproduce
 specific bake-off source images and `--no-fallback` when only validated Qwen tags are acceptable. No model weights or
 map bytes are fetched during tagging, and these unlicensed inspiration maps keep private, local-only vision rights.

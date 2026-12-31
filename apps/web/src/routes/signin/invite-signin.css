@@ -34,7 +34,8 @@
   flex-direction: column;
   gap: 18px;
   width: min(100%, 32rem);
-  margin-top: min(134px, 16svh);
+  /* The board has the card at 300px and the logo, 240px wide, at 70px. */
+  margin-top: min(230px - 240px * 554 / 1388, 16svh);
   padding: 24px 20px;
 }
 .ji-card h1 {
@@ -42,9 +43,15 @@
   font: 700 calc(30px * var(--ogm-text-scale, 1)) / 1.1 var(--display);
   letter-spacing: 0.005em;
 }
-/* The board's buttons here take the page's own text (glass.css:19). */
-.ji-card .btn {
+/* The board's buttons and field here take the page's own text (glass.css:19). */
+.ji-card :is(.btn, .input) {
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--body);
+}
+/* Safari on an iPhone zooms the page into a field with smaller text. */
+@supports (-webkit-touch-callout: none) {
+  .ji-card .input {
+    font-size: max(16px, 15px * var(--ogm-text-scale, 1));
+  }
 }
 .ji-card .btn.ghost {
   border-color: var(--rule);

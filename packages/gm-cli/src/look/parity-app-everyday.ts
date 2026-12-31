@@ -1,4 +1,5 @@
 import type { AppFixture } from './parity-app-logo.js';
+import { runningGame } from './parity-app-running-game.js';
 
 type Page = Parameters<AppFixture['arrive']>[0];
 const timeout = { timeout: 10_000 };
@@ -9,7 +10,7 @@ const created = (day: number) => `2026-11-${day}T12:00:00.000Z`;
 const maker = { ownerId: 'u1', canPlay: true, canEdit: true, canManageAccess: true, canManageRelease: true };
 
 /** The four games of Games.dc.html, GamesOpen.dc.html and GamesLandscape.dc.html, with the boards' words. */
-const GAMES = [
+export const GAMES = [
   {
     ...maker,
     id: 'g_blobs',
@@ -41,8 +42,8 @@ const GAMES = [
     slug: 'goblin-cellar',
     title: 'Goblin Cellar',
     tagline: 'Build a dungeon and escape.',
-    choices: { genre: ['RPG', 'battle'], vibe: ['cozy', 'epic'] },
-    tags: ['solo', 'Toy 3D', 'dungeon'],
+    choices: { genre: ['RPG', 'battle'] },
+    tags: ['solo', 'cozy', 'epic', 'Toy 3D', 'dungeon'],
     stats: { plays: 1400, version: '126.0.0' },
     coverUrl: art('cba57211a7252590dd9c2d98e1da74a3'),
     logoInArt: true,
@@ -61,7 +62,7 @@ const GAMES = [
   },
 ];
 
-const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
+export const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
   head: 'button[aria-label="Menu"]',
   post: {},
   get: {
@@ -91,16 +92,29 @@ const GAS = {
 };
 
 /** The boards have no pointer resting on a control and no focus ring. */
-async function rest(page: Page) {
+export async function rest(page: Page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
+
+/**
+ * The boards draw the cards flat; with motion on, the app leans each card with the scroll. The background drifts to
+ * random places, and the check ends every animation, so hold it at the first frame a player sees.
+ */
+async function restGames(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await rest(page);
+  await page.evaluate(() => {
+    for (const glow of document.querySelectorAll('.games-backdrop span'))
+      for (const drift of glow.getAnimations()) drift.cancel();
+  });
 }
 
 const gamePage = (title: string): AppFixture => ({
   ...gamesList,
   async arrive(page) {
     await page.getByRole('region', { name: `${title} spotlight` }).waitFor(timeout);
-    await rest(page);
+    await restGames(page);
   },
 });
 
@@ -131,7 +145,7 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     ...gamesList,
     async arrive(page) {
       await page.getByRole('button', { name: /^Restorebound/u }).waitFor(timeout);
-      await rest(page);
+      await restGames(page);
     },
   },
   'game-page': gamePage('Blobs VS Blocks'),
@@ -142,6 +156,31 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
     get: settingsGet,
     async arrive(page) {
       await page.getByText('None paired').waitFor(timeout);
+      await rest(page);
+    },
+  },
+  /* The board's own models. The page around the picker follows SettingsHierarchy.dc.html, which is newer, so the
+     picker stands alone here, where its board has it. */
+  'settings-models': {
+    head: '.settings-screen',
+    post: {},
+    get: {
+      ...settingsGet,
+      '/api/v1/energy/agent-defaults': {
+        source: 'saved',
+        value: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
+        options: [
+          { backend: 'claude', models: ['Opus 5.5', 'Fable', 'Sonnet 5'], efforts: ['low', 'medium', 'high', 'max'] },
+          { backend: 'codex', models: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'] },
+        ],
+      },
+    },
+    async arrive(page) {
+      const place = page.viewportSize()!.width < 700 ? '398.29px 14px auto' : '104px 40px auto 632px';
+      await page.locator('.agent-defaults-source').waitFor(timeout);
+      await page.addStyleTag({
+        content: `.settings-group{visibility:hidden}[data-part=defaults]{position:fixed;inset:${place}}`,
+      });
       await rest(page);
     },
   },
@@ -171,8 +210,8 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
   },
   'play-menu': {
     head: 'button[aria-label="Menu"]',
-    // The game itself stays loading: the menu over it is the design, and a game's picture is not the app's.
-    frame: '<!doctype html><title>Game</title>',
+    // PauseMenu.dc.html and PauseLandscape.dc.html: the menu over the running game.
+    frame: runningGame('1f72e615416034c1804c3659c388f6d7'),
     post: {
       '/api/v1/games/g_cellar/play': { played: true },
       '/api/v1/games/g_cellar/saves/lease': { token: 1, expiresAt: '2099-01-01T00:00:00.000Z' },
@@ -182,11 +221,12 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
       '/api/v1/games/g_cellar': GAMES[2],
       '/api/v1/games/g_cellar/branches/main/design': { rev: 1, buildId: 'b_1', doc: {} },
       '/api/v1/games/g_cellar/published': { buildId: 'b_1' },
+      '/api/v1/games/g_cellar/saves': { slots: [] },
       '/api/v1/games/g_cellar/scene-access': { allowed: true },
     },
     async arrive(page) {
       await page.locator('button[aria-label="Menu"]').click(timeout);
-      await page.getByRole('dialog', { name: 'Game menu' }).waitFor(timeout);
+      await page.getByRole('dialog', { name: 'Paused' }).waitFor(timeout);
       await rest(page);
     },
   },

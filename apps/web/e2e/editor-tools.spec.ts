@@ -51,12 +51,17 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
   await expect.poll(selected).toEqual([scout]);
   await expect(rings(page)).toHaveCount(1);
   /* The ring lies around what it marks, though the game ends above the chat bar. */
-  const [ring, spot] = [await middle(rings(page)), await at(3)];
-  expect(Math.hypot(ring.x - spot.x, ring.y - spot.y)).toBeLessThan(3);
+  const fromScout = async () => {
+    const [ring, spot] = [await middle(rings(page)), await at(3)];
+    return Math.hypot(ring.x - spot.x, ring.y - spot.y);
+  };
+  expect(await fromScout()).toBeLessThan(3);
   await hand.drag(await at(3), await at(4));
   await expect.poll(layout).toEqual([BOTH[0], ['scout', 4, 4]]);
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
+  /* The game reports where a thing is a moment after it moved. Until then its ring, and what a tap finds, is there. */
+  await expect.poll(fromScout).toBeLessThan(3);
 
   /* The mouse draws a box around both, from empty ground, and one drag onto Trash deletes them as one step. A finger
      draws no box (#4432), and drags the one it selected there. */

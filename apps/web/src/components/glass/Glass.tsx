@@ -11,6 +11,9 @@ import { Link, type LinkProps } from 'react-router';
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
+import './glass-edge.css';
+import '../../glass-edge-tokens.css';
+import './glass-progress.css';
 import './glass-catalogue-button.css';
 import './glass-canvas-button.css';
 import './glass-quiet-orb.css';
@@ -36,11 +39,14 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
   rim?: 'glass' | 'tone';
+  /** On canvas material the default is the body face; `display` is the canvas's `a.btn`. */
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
   /** The catalogue's darker secondary button material, or the UX canvas's plain `.btn` (screens ported from it). */
   material?: 'catalogue' | 'canvas';
+  /** With the canvas material: the canvas's `.gb` cut edge, light above and below and dark at the sides. */
+  edge?: 'cut';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -54,9 +60,10 @@ export function GlassButton({
   embedded,
   accent,
   rim = 'glass',
-  labelStyle = 'display',
+  labelStyle,
   shape = 'pill',
   material,
+  edge,
   pressed,
   className,
   type = 'button',
@@ -83,7 +90,8 @@ export function GlassButton({
         material === 'canvas' && 'ogm-button-canvas',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
-        labelStyle === 'body' && 'ogm-button-label-body',
+        edge && `ogm-edge-${edge}`,
+        labelStyle && `ogm-button-label-${labelStyle}`,
         pressed !== undefined && 'ogm-toggle',
         className,
       )}
@@ -103,6 +111,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   overArtwork?: boolean;
   /** The UX canvas's plain `.orb`, or an opaque glass fill for controls above scrolling content. */
   material?: 'canvas' | 'solid';
+  /** With the canvas material: the canvas's `.gb` cut edge, light above and below and dark at the sides. */
+  edge?: 'cut';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -117,6 +127,7 @@ export function GlassOrb({
   glow,
   overArtwork,
   material,
+  edge,
   pressed,
   className,
   type = 'button',
@@ -138,6 +149,7 @@ export function GlassOrb({
           glow === false && 'ogm-no-action-glow',
           overArtwork && 'ogm-orb-over-artwork',
           material !== undefined && `ogm-orb-${material}`,
+          edge && `ogm-edge-${edge}`,
           pressed !== undefined && 'ogm-toggle',
           className,
         ),
@@ -178,6 +190,7 @@ type PlayButtonProps = Omit<
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
   'aria-label'?: string;
+  material?: 'canvas';
   wide?: never;
   fill?: never;
   label?: never;
@@ -192,21 +205,23 @@ export function GlassPlayButton({
   fill,
   label,
   tone,
+  material,
   ...props
 }: PlayButtonProps | PlayLinkProps) {
   const playClass = classes('ogm-glass-play', className);
+  const linkClass = classes(playClass, material && `ogm-orb-${material}`);
   const icon = <GlassPlayIcon size={wide ? 28 : 24} />;
 
   if (props.to !== undefined) {
     return (
-      <Link {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
+      <Link {...props} className={orbClasses('go', size, linkClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </Link>
     );
   }
   if (props.href !== undefined) {
     return (
-      <a {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
+      <a {...props} className={orbClasses('go', size, linkClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </a>
     );
@@ -217,6 +232,7 @@ export function GlassPlayButton({
     return (
       <GlassButton
         {...props}
+        material={material}
         className={classes(playClass, fill && 'ogm-play-fill')}
         tone={tone ?? 'go'}
         size="lg"
@@ -229,6 +245,7 @@ export function GlassPlayButton({
   return (
     <GlassOrb
       {...props}
+      material={material}
       className={playClass}
       tone={tone ?? 'go'}
       size={size}
@@ -245,8 +262,10 @@ type PaneProps = ComponentPropsWithRef<'div'> & {
   surface?: 'card' | 'well';
   /** The UX canvas's flat card (`.rc-card`): card fill and a faint ink edge, no glass rim, blur or shadow. */
   material?: 'canvas';
+  /** The UX canvas's `.gb`: a cut edge, light above and below and dark at the sides, over the pane's own fill. */
+  edge?: 'cut';
 };
-export function GlassPane({ strong, tint, surface, material, className, ...props }: PaneProps) {
+export function GlassPane({ strong, tint, surface, material, edge, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
@@ -257,6 +276,7 @@ export function GlassPane({ strong, tint, surface, material, className, ...props
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
         material === 'canvas' && 'ogm-pane-canvas',
+        edge && `ogm-edge-${edge}`,
         className,
       )}
     />
@@ -271,6 +291,7 @@ export function GlassSheet({
 }: ComponentPropsWithRef<'div'> & {
   placement?: 'inset' | 'bottom';
   surface?: PaneProps['surface'];
+  edge?: PaneProps['edge'];
   /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
   modalTitleId?: string;
 }) {
@@ -327,15 +348,25 @@ export function GlassRow({
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  /** The UX canvas's plain `.switch`. Dark theme only. */
+  material?: 'canvas';
 };
-export function GlassSwitch({ checked, onCheckedChange, className, type = 'button', onClick, ...props }: SwitchProps) {
+export function GlassSwitch({
+  checked,
+  onCheckedChange,
+  material,
+  className,
+  type = 'button',
+  onClick,
+  ...props
+}: SwitchProps) {
   return (
     <button
       {...props}
       type={type}
       role="switch"
       aria-checked={checked}
-      className={classes('ogm-glass-switch', className)}
+      className={classes('ogm-glass-switch', material === 'canvas' && 'ogm-switch-canvas', className)}
       onClick={glassActivation(props['aria-disabled'], (event) => {
         onClick?.(event);
         if (!event.defaultPrevented) onCheckedChange(!checked);

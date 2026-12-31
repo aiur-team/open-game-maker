@@ -51,7 +51,7 @@ describe("an asset's picture, full screen", () => {
     back.mockRestore();
   });
 
-  it('keeps the Details button, which alone leads to the asset page', () => {
+  it('keeps the Details button of an asset that has a page of its own', () => {
     const onDetails = vi.fn();
     const window_ = open(knight, { onDetails });
     fireEvent.click(within(window_).getByRole('button', { name: 'Details' }));

@@ -32,6 +32,20 @@ def ledger_path():
     return os.environ.get('OGM_FAL_LEDGER') or DEFAULT_LEDGER
 
 
+def not_stopped():
+    """An admin can pause generated images on Admin > Resources; the API writes the file (core #3721)."""
+    path = os.environ.get('OGM_COST_STOPS_FILE') or os.path.expanduser('~/.local/share/ogm/cost-stops.json')
+    try:
+        with open(path) as f:
+            stopped = 'images' in json.load(f)['stopped']
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError, KeyError, TypeError):
+        stopped = True  # no money is spent on a guess
+    if stopped:
+        raise SystemExit('STOP: generated images are paused by an admin')
+
+
 def key():
     for line in open(KEY_FILE):
         k, _, v = line.strip().partition('=')
@@ -147,6 +161,7 @@ def bakeoff_budget():
 
 
 def run(ep, out, kvs, usd):
+    not_stopped()
     bake = bakeoff_budget()
     with ledger_lock():  # check and book under one lock, so a parallel arm sees this call before its own check
         lg = ledger()

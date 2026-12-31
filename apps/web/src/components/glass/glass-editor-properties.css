@@ -41,7 +41,8 @@
 .ev .set .stepper > .ogm-glass-input {
   width: 44px;
   height: 36px;
-  padding: 0 2px;
+  /* A field rounds the middle of its line down, plain words as on V2PlaceEdit round it up. */
+  padding: 0 2px 1px;
   border-color: transparent;
   background: transparent;
   font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
@@ -147,4 +148,19 @@
   background: color-mix(in srgb, var(--acc) 26%, var(--card-fill-strong));
   box-shadow: inset 0 0 0 2px var(--acc);
   color: var(--ink);
+}
+/* V2PlaceEdit has no scroll box, so the glow of Done reaches the panel's edge. The boards of the settings have
+   one, which cuts it. */
+.ev[data-shows='properties']:not([data-size='desktop']) :is(.drawer, .rp) > .scr:last-child:not(.found) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
+}
+/* Under the panel's edge until they are scrolled to, and 12px above it at the end. */
+.ev[data-shows='properties'] .drawer .set.beyond > :first-child {
+  margin-top: 12px;
+}
+.ev[data-shows='properties'] .drawer .set.beyond::after {
+  content: '';
+  flex: none;
+  height: 4px;
 }

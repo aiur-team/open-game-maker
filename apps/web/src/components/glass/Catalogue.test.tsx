@@ -51,4 +51,24 @@ describe('catalogue components', () => {
     expect(wave.querySelector('rect')).toHaveAttribute('width', '75');
     expect(wave.querySelector('.catalogue-waveform-base')).toHaveAttribute('d', 'M0 25H100');
   });
+
+  it('draws every peak as one bar over the whole width, up to 50 of them', () => {
+    const bars = (count: number) => {
+      const { container } = render(<CatalogueWaveform peaks={Array.from({ length: count }, () => 0.5)} />);
+      const drawn = container.querySelector('.catalogue-waveform-base')!.getAttribute('d')!;
+      return drawn
+        .split('M')
+        .slice(1)
+        .map((bar) => Number(bar.split(' ')[0]));
+    };
+    for (const [count, expected] of [
+      [44, 44],
+      [50, 50],
+      [400, 50],
+    ] as const) {
+      const at = bars(count);
+      expect(at).toHaveLength(expected);
+      expect([at[0], at.at(-1)]).toEqual([1, 99]);
+    }
+  });
 });

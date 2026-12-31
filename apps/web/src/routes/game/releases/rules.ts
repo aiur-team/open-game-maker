@@ -48,6 +48,14 @@ export function musicText({ added, total, limit, estimated }: NonNullable<Publis
   return `${size}, ${total > added ? `${mb(total)} in all, ` : ''}limit ${mb(limit)}`;
 }
 
+const MISSING = {
+  offer_waiting: 'An offer you merged is still being added to the game’s files. Try again in a few minutes.',
+  offer_clashes: 'An offer you merged clashes with newer code. Settle that in Versions first.',
+  offer_needs_build: 'An offer you merged brought new code or assets. They need a new build before this can go live.',
+};
+/** What a merged offer still needs before this can be published. */
+export const missingText = (missing: PublishPreview['missing']) => missing && MISSING[missing];
+
 const LATER = 'Could not publish now. Your changes are kept in the draft.';
 
 /** Whether the list of changes on screen is no longer what would be published. */
@@ -67,6 +75,7 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
   }
   if (error.body && typeof error.body === 'object' && 'error' in error.body) {
     const messages: Record<string, string> = {
+      ...MISSING,
       invalid_release_version: 'The current release version is invalid. Repair it before publishing.',
       release_notes_missing: 'This build needs release notes. Rebuild it before publishing.',
       release_notes_invalid: 'The release notes could not be read. Rebuild this version and try again.',

@@ -26,33 +26,14 @@
   scroll-margin-top: var(--bar);
 }
 
-/* Game card */
-.games-screen .game-tile {
+/* Game card; the opened cover keeps its shadow, over the details (GamesOpen.dc.html:37-38). */
+.games-screen :is(.game-tile, .games-spotlight-media) {
   overflow: hidden;
   border-radius: var(--r-lg);
-  background: var(--surface-deep);
+  background: var(--ogm-component-cover-fill);
   box-shadow:
     0 0 0 0.5px var(--control-outline),
     var(--games-card-shadow);
-}
-
-.games-screen .game-tile::after,
-.games-screen .games-spotlight-media::after {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  padding: 0.5px;
-  border-radius: inherit;
-  background: var(--control-rim);
-  content: '';
-  pointer-events: none;
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
 }
 
 .games-screen .game-cover::after {
@@ -71,7 +52,7 @@
   width: 80%;
   height: calc(100% - var(--logo-top) - var(--logo-bottom));
   transform: none;
-  filter: drop-shadow(0 6px 14px var(--shadow-color-strong));
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--ogm-component-cover-fill) 50%, transparent));
 }
 
 .games-screen .game-cover:has(.game-logo) .game-tile-meta {
@@ -99,7 +80,7 @@
   color: var(--ink);
   font: 700 calc(30px * var(--ogm-text-scale, 1))/1 var(--display);
   text-align: center;
-  text-shadow: 0 3px 14px var(--shadow-color-strong);
+  text-shadow: 0 3px 14px color-mix(in srgb, var(--ogm-component-cover-fill) 80%, transparent);
   white-space: normal;
 }
 
@@ -171,9 +152,7 @@
     calc((100vw - 2 * var(--pad)) * 9 / 16),
     calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek))
   );
-  overflow: hidden;
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  background: var(--surface-deep);
 }
 
 .games-screen .games-close {
@@ -202,7 +181,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -392,7 +371,7 @@
     width: calc(100% - 6px);
     height: auto;
     aspect-ratio: 16 / 9;
-    background: var(--surface-deep);
+    background: var(--ogm-component-cover-fill);
   }
 
   .games-screen.is-open .game-cell-spotlight {
@@ -431,6 +410,7 @@
     height: auto;
     min-height: 40%;
     border-radius: 0;
+    box-shadow: none;
   }
 
   .games-screen .games-spotlight-media::after {
@@ -482,15 +462,17 @@
   }
 }
 
-/* Phone landscape, open: full screen, the details in a thin left column, the cover filling the right. The top
-   controls and the menu stay over it (Kevin 2026-12-01: "make menu accessible from game select"), so the X takes the
-   cover's top-left corner. */
+/* Phone landscape, open (GamesLandscape.dc.html:76-95): full screen, the details in a thin left column, the cover filling
+   the right with the X in its top-right corner. The board has no top bar here: the X brings the logo and menu back.
+   A build's chat over it keeps the menu, which is part of its header. */
 @media (orientation: landscape) and (max-height: 599px) {
   .games-screen {
     --column: clamp(250px, 34vw, 300px);
   }
 
-  .games-screen.is-open::before,
+  .app-chrome:has(.games-screen.is-open) > :is(.studio-logo, .studio-scroll-edge),
+  .app-chrome:has(.games-screen.is-open):not(:has(.build-chat-dock > .ticket-chat))
+    > .studio-menu-control:not([data-menu]),
   .games-screen.is-open .games-grid [role='gridcell']:not(.is-selected),
   .games-screen.is-open .games-grid [role='gridcell'].is-selected > .game-cell-tile {
     display: none;
@@ -515,16 +497,15 @@
     flex: none;
     justify-content: safe center;
     width: var(--column);
-    /* Centred on the screen as on the board (GamesLandscape.dc.html:84), scrolling between the GM logo and the pinned chat. The
-       bottom padding holds the request button's light: all of it, or half above a chat. */
+    /* Centred on the screen as on the board, and scrolling above the pinned chat. The padding always holds the request
+       button's light, all of it or half above a chat, so a late request moves nothing. */
     --light: clamp(22px, calc(var(--bar) - var(--executor-chat-clearance, 0px)), 44px);
-    margin: var(--bar) 0 calc(max(var(--bar), var(--executor-chat-clearance, 0px)) - var(--light));
-    padding: 0 16px calc(var(--light) + var(--safe-b)) calc(16px + var(--safe-l));
+    margin-bottom: max(0px, calc(var(--executor-chat-clearance, 0px) - var(--light)));
+    padding: var(--light) 16px calc(var(--light) + var(--safe-b)) calc(16px + var(--safe-l));
   }
 
   .games-screen.is-open .games-close {
-    right: auto;
-    left: calc(var(--column) + 10px);
+    right: max(10px, var(--safe-r));
   }
 
   /* Two tiles do not fit the thin column. */

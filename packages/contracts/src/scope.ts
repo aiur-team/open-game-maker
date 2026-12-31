@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { Id, IsoTime } from './api.js';
+import { GameId, Id, IsoTime } from './api.js';
 import { canonicalStyleFamily } from './assets.js';
+import { MAX_PLAN_STEPS, MAX_STEP_WAITS, TOO_MANY_STEPS, TOO_MANY_WAITS } from './plan-steps.js';
 
 const shortText = z.string().trim().min(1).max(200);
 
@@ -70,7 +71,8 @@ export const AgreedScopeTicket = z
     key: z.string().trim().min(1).max(80),
     title: z.string().trim().min(1).max(120),
     skills: z.array(z.string().trim().min(1).max(120)).max(20),
-    dependsOn: z.array(z.string().trim().min(1).max(80)).max(12),
+    // Keys of steps, or tickets outside the plan; `owner/name#12` can be longer than a key.
+    dependsOn: z.array(z.string().trim().min(1).max(160)).max(MAX_STEP_WAITS, TOO_MANY_WAITS),
     acceptanceCriteria: z.array(z.string().trim().min(1).max(4000)).min(1).max(20),
   })
   .strict();
@@ -81,13 +83,15 @@ export const AgreedScope = z
     revision: z.number().int().positive().default(1),
     title: z.string().trim().min(1).max(120),
     summary: z.string().trim().min(1).max(2000),
+    /** The game in one short line, for its card at the end of New Game; the summary stands in for a missing one. */
+    tagline: z.string().trim().min(1).max(120).optional(),
     scope: z
       .object({
         included: z.array(z.string().trim().min(1).max(4000)).max(50),
         excluded: z.array(z.string().trim().min(1).max(4000)).max(50),
       })
       .strict(),
-    tickets: z.array(AgreedScopeTicket).min(1).max(12),
+    tickets: z.array(AgreedScopeTicket).min(1).max(MAX_PLAN_STEPS, TOO_MANY_STEPS),
     complexity: z.number().int().min(1).max(5),
     open_questions: z.array(z.string().trim().min(1).max(2000)).max(50),
     ideas: z.array(z.string().trim().min(1).max(2000)).max(50),
@@ -97,7 +101,7 @@ export const AgreedScope = z
 export const ScopeSession = z
   .object({
     id: Id,
-    game_id: Id,
+    game_id: GameId,
     creator_id: Id,
     job_id: Id,
     ticket: z.string().regex(/^\d+$/).optional(),

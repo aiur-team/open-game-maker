@@ -96,7 +96,7 @@ export function sessionPaths(
 export async function loadMultiplayerJourney(path: string, cwd: string): Promise<MultiplayerJourney> {
   const journey = (await import(pathToFileURL(resolve(cwd, path)).href)) as Partial<MultiplayerJourney>;
   if (typeof journey.install !== 'function' || typeof journey.play !== 'function')
-    throw new UsageError('journey must export install and play functions', 'see gm-qa-multiplayer');
+    throw new UsageError('journey must export install and play functions', 'see gm-qa, references/two-accounts.md');
   return journey as MultiplayerJourney;
 }
 

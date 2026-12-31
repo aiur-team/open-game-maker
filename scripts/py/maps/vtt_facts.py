@@ -91,6 +91,15 @@ def zip_images(archive: zipfile.ZipFile):
         yield info
 
 
+def member_look(name: str) -> str:
+    """`GL_Archon'sVilla_Second_Floor_Day.jpg` -> `Second Floor Day`."""
+    stem = Path(name).stem
+    if Path(stem).suffix.lower() in V.IMAGE_EXT:  # `Interior.png.png`
+        stem = Path(stem).stem
+    parsed = V.parse_member(stem)
+    return parsed["variant"] if parsed else stem.replace("_", " ")
+
+
 def zip_facts(source: Path, plain: bool) -> dict:
     """Map zips: every member with its variation words. Other zips (scene art, tiles): a listing and one picture."""
     with zipfile.ZipFile(source) as archive:
@@ -98,8 +107,7 @@ def zip_facts(source: Path, plain: bool) -> dict:
         for info in zip_images(archive):
             entry = {"name": info.filename, "bytes": info.file_size}
             if Path(info.filename).suffix.lower() in V.IMAGE_EXT:
-                parsed = V.parse_member(Path(info.filename).stem)
-                entry["variant"] = parsed["variant"] if parsed else Path(info.filename).stem.replace("_", " ")
+                entry["variant"] = member_look(info.filename)
                 if first is None or ("original" in info.filename.lower() and "original" not in first.filename.lower()):
                     first = info
             members.append(entry)

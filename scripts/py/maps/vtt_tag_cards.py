@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 import vtt_maps as V
+from vtt_grid import GRID_SOURCES, picture_grid
 from vtt_tag_fields import apply_look
 
 
@@ -31,10 +32,7 @@ def variation_card(record, variation, result):
     tags, reasons = json.loads(json.dumps(result["tags"])), result["empty_reasons"]
     look_words = [w for w in V.slug(variation["look"]).split("-") if w]
     apply_look(tags, look_words)
-    grid = {"type": "square"} if record.get("cells") else None
-    if grid and all(isinstance(n, int) and n > 0 for n in record["cells"]):
-        grid.update({"cols": record["cells"][0], "rows": record["cells"][1],
-                     "cell_px": variation["width_px"] / record["cells"][0]})
+    grid, _ = picture_grid(record, variation)
     features = unique([*tags["features"], *tags["structures"]])
     vtt = next((entry for entry in record["vtt"] if V.slug(entry["variant"]) == V.slug(variation["look"])), None)
     if vtt:
@@ -87,7 +85,10 @@ def variation_card(record, variation, result):
                                     "input": f"Local tag record {result['record']} (looked at: {result['look']})"[:200]}},
     }
     if grid:
-        card["map"]["layout"]["grid"] = grid
+        card["map"]["layout"]["grid"] = {"type": "square", **{k: grid[k] for k in ("cols", "rows", "cell_px")}}
+        card["provenance"]["map.layout.grid"] = {"by": "code", "tool": "vtt_grid@0.1", "at": result["at"],
+                                                 "input": GRID_SOURCES[grid["from"]]
+                                                 + ("; the picture ends inside a square" if grid.get("cut_off") else "")}
     if tags["environments"]:
         card["map"]["layout"]["biome"] = tags["environments"][0]
     if tags["scale"]:

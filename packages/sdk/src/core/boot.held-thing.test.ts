@@ -84,6 +84,16 @@ it('draws the thing on the floor, answers for the spot, and takes it away', asyn
   runtime.dispose();
 });
 
+it('says which placed thing is being moved, so that the game does not show it twice', async () => {
+  const game = drawing();
+  const runtime = await start(game);
+  send({ ...at, id: 'enemy-1' });
+  send({ hold: 1, end: 'dropped' });
+  send({ ...at, hold: 2 });
+  expect(game.drawn.map((thing) => thing.id)).toEqual(['enemy-1', 'enemy-1', undefined]);
+  runtime.dispose();
+});
+
 it('takes it away when the editor falls silent, when another one comes, and with the game', async () => {
   const game = drawing();
   const runtime = await start(game);

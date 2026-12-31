@@ -149,7 +149,8 @@ const dash = (value: string | number | null) => (value === null ? '-' : String(v
 
 /** One row of layout facts, followed by vision-authorized thumbnail and source information when available. */
 export function layoutLine(row: LayoutRow): string {
-  const grid = row.grid === null ? '-' : `${row.grid}${row.cell_px === null ? '' : `@${row.cell_px}`}`;
+  const squares = row.cols === null || row.rows === null ? '' : `:${row.cols}x${row.rows}`;
+  const grid = row.grid === null ? '-' : `${row.grid}${squares}${row.cell_px === null ? '' : `@${row.cell_px}`}`;
   const graph = [row.rooms, row.loops, row.secrets].map(dash).join('/');
   return [
     row.id,

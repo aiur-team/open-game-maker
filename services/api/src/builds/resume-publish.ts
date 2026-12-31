@@ -57,6 +57,17 @@ async function reopenBuild(deps: AppDeps, stored: BuildRow, liveBuildId: string 
   return { id: stored.id };
 }
 
+/** What a build's row says about its files. */
+export async function buildFacts(manifest: { sdk: string }, files: string) {
+  const { saveSchemaVersion } = manifest as Record<string, unknown>;
+  const achievements = await readFile(join(files, 'achievements.json')).catch(() => Buffer.alloc(0));
+  return {
+    sdkVersion: manifest.sdk,
+    saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
+    achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
+  };
+}
+
 /** The build row a staged archive is stored under: the one an earlier try left, or a new one. */
 export async function openBuild(
   deps: AppDeps,
@@ -72,15 +83,11 @@ export async function openBuild(
   },
 ): Promise<{ id: string }> {
   if (input.stored) return reopenBuild(deps, input.stored, branch.latestBuildId);
-  const { saveSchemaVersion } = input.manifest as Record<string, unknown>;
-  const achievements = await readFile(join(input.files, 'achievements.json')).catch(() => Buffer.alloc(0));
   return registerBuild(deps, release, job.gameId, {
     branchId: branch.id,
     gitSha: input.gitSha,
     jobId: job.id,
-    sdkVersion: input.manifest.sdk,
-    saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
-    achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
+    ...(await buildFacts(input.manifest, input.files)),
     ...(input.releaseNotes ? { releaseNotes: input.releaseNotes } : {}),
     artifactPath: join(deps.config.gamesRoot, job.gameId),
   });

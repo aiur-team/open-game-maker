@@ -114,11 +114,13 @@ export function SoundCard({
 function Track({ row, player, children }: { row: SoundRow; player: Player; children: ReactNode }) {
   const playback = player.playback?.id === row.id ? player.playback : undefined;
   const playing = playback?.playing === true;
+  /* V2CellarSound: the track picked last keeps its mark while it is paused. */
+  const picked = playback !== undefined && !playback.failed;
   const art = <BrowserImage image={row.image ? { src: row.image } : undefined} artKey={row.packId ?? row.asset} />;
   return (
     <GlassEditorTrack
       name={row.name}
-      current={playing || row.live}
+      current={picked || row.live}
       dimmed={row.waits && !row.live}
       art={
         row.audio?.src ? (
@@ -126,6 +128,7 @@ function Track({ row, player, children }: { row: SoundRow; player: Player; child
             className="ab-art"
             aria-label={`${playing ? 'Pause' : 'Play'} ${row.name}`}
             aria-pressed={playing}
+            data-picked={picked || undefined}
             onClick={() => player.toggle(row)}
           >
             {art}

@@ -59,7 +59,20 @@ export function allPages(root = ROOT) {
   const canvas = JSON.parse(readFileSync(links, 'utf8')).screens.flatMap((screen) =>
     [screen.board, ...Object.values(screen.variants ?? {})].flatMap((board) => canvasPage(root, board, screen)),
   );
-  return [...own, ...canvas];
+  return [...own, ...canvas, ...comparedPages(root, new Set(canvas.map(({ id }) => id)))];
+}
+
+/** The boards the design check compares that are not in the prototype: without a page no line could name them. */
+function comparedPages(root, listed) {
+  const compared = join(root, 'apps/web/design-parity/screens.json');
+  if (!existsSync(compared)) return [];
+  const boards = new Map(
+    Object.values(JSON.parse(readFileSync(compared, 'utf8')).screens).flatMap(({ source, route }) => {
+      const board = source.startsWith(`${CANVAS}/project/`) && /([^/]+)\.dc\.html$/.exec(source)?.[1];
+      return board && !listed.has(board) ? [[board, { name: board, route }]] : [];
+    }),
+  );
+  return [...boards].flatMap(([board, screen]) => canvasPage(root, board, screen));
 }
 
 export const lineOf = ({ path, sizes, version }) => `Design: ${path} ${sizes.join(',')} @${version}`;
@@ -70,7 +83,7 @@ export function designLines(body) {
     const path = /(?:prototypes\/ui|docs\/design)\/[^\s`)@,]+/.exec(text)?.[0];
     const version = /@([0-9a-f]{12})\b/.exec(text)?.[1];
     const none = /^none\b[:.( ]*(.*)$/i.exec(text)?.[1];
-    return { raw, path, version, none, sizes: text.match(/\b\d{3,4}x\d{3,4}\b/g) ?? [] };
+    return { raw, path, version, none, sizes: text.match(/\b\d{3,4}x\d{3,5}\b/g) ?? [] };
   });
 }
 

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import type { EditorAction, EditorCategory, EditorItem } from '@ogm/contracts/browser';
 
@@ -103,8 +103,11 @@ function ControlList({ controls, actions = [] }: { controls: readonly string[]; 
 const Controls = ({ subcategory }: EditorPanelProps<'controls'> | EditorPanelProps<'look'>) => (
   <ControlList controls={subcategory.controls} actions={subcategory.actions} />
 );
-const Settings = ({ category }: { category: EditorCategory }) => (
-  <ControlList controls={category.settings?.controls ?? []} actions={category.settings?.actions} />
+const Settings = ({ category, grid }: { category: EditorCategory; grid?: ReactNode }) => (
+  <>
+    <ControlList controls={category.settings?.controls ?? []} actions={category.settings?.actions} />
+    {grid}
+  </>
 );
 
 /** Opens the v1 scene chips over the game while its chip is open. */

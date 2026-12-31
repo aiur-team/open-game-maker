@@ -45,6 +45,7 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { publishWork } from '../../publish-work.js';
 import { publishGrants } from '../../file-grants.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
@@ -55,7 +56,8 @@ import {
   copyStandaloneDependencySeed,
   resolvePublishPnpmStore,
 } from '../../publish-cache.js';
-import { publishAssetManifests } from '../../publish-inventory.js';
+import { publishAssetManifests, publishRepoFiles } from '../../publish-inventory.js';
+import { publishFromOutside } from '../../publish-upload.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
 import { assertPublishCheckout, publishSparsePaths } from '../../publish-worktree.js';
 import {
@@ -98,7 +100,6 @@ const ENV = {
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 /** `NAME=value` lines of one env file, read without sourcing it (the files also hold secrets). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -162,11 +163,12 @@ export { request };
 
 export const command: GmCommand = {
   name: 'publish',
-  summary: "build a registered game at its repository's main (or a commit) and publish it",
+  summary: 'build a game and publish it: here and through the app when signed in, or on the host of a studio',
   usage:
-    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>]',
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>] [--build <id>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
+    build: { type: 'string', help: 'go on with a build uploaded with your sign-in: its state, then its release' },
     sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
     checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
     'expected-binding': { type: 'string', help: 'require the verified standalone registration through upload' },
@@ -188,9 +190,8 @@ export const command: GmCommand = {
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
       if (env[name] < 1)
         throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
-    if (!env.OGM_INTERNAL_TOKEN)
-      throw new UsageError('no internal token', 'set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env');
-    const token = env.OGM_INTERNAL_TOKEN;
+    const token = await publishFromOutside(ctx, slug, flags, env.OGM_INTERNAL_TOKEN);
+    if (typeof token === 'number') return token;
     let api = typeof flags.api === 'string' ? flags.api : '';
     if (!api) {
       if (!env.OGM_API_PORT) throw new UsageError('no API port', 'set OGM_API_PORT in api.env or pass --api <url>');
@@ -346,9 +347,9 @@ export const command: GmCommand = {
     const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
     const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], standalone && checkout, env, !!binding);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
-    mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
-    const scratch = mkdtempSync(join(workRoot, `${facts.slug}.`));
+    const files = publishWork(workRoot, facts.slug);
+    const { scratch } = files;
     const work = join(scratch, facts.slug);
     sandbox.profile = join(scratch, 'sandbox-profile');
     mkdirSync(sandbox.profile, { mode: 0o700 });
@@ -362,10 +363,16 @@ export const command: GmCommand = {
     } catch {
       publishIndexCache = null;
     }
-    const archive = join(workRoot, `${facts.slug}-${commit}.tgz`);
-    let stage: string | null = null;
+    const archive = files.add(join(workRoot, `${facts.slug}-${commit}.tgz`));
     let testArtifactSha256: string | undefined;
     let checkedSizes: string[] = [];
+    const cleanUp = () => {
+      if (!files.end(flags.keep === true ? [scratch, archive] : [])) return;
+      if (flags.keep === true) return ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
+      // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
+      sandbox.workspace = '';
+      git(['worktree', 'prune']);
+    };
     try {
       const overlay = committedOverlayDirectory(
         (args) => {
@@ -578,7 +585,7 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, publishRepoFiles, standalone);
         stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {
@@ -741,7 +748,7 @@ export const command: GmCommand = {
         },
       });
 
-      stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
+      const stage = files.add(mkdtempSync(join(workRoot, `${facts.slug}-stage.`)));
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
@@ -1032,7 +1039,7 @@ export const command: GmCommand = {
             { kind: 'build', ref: buildId, ...(review.scenario ? { scenario: review.scenario } : {}) },
           ];
           let clipStatus: 'captured' | 'unchecked' = 'unchecked';
-          const captureDir = join(workRoot, `${facts.slug}.review-${buildId}`);
+          const captureDir = files.add(join(workRoot, `${facts.slug}.review-${buildId}`));
           const uploadMedia = async (path: string, mime: 'video/mp4' | 'image/png') => {
             try {
               const uploaded = await request(
@@ -1185,6 +1192,8 @@ export const command: GmCommand = {
           else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
           return EXIT.host;
         }
+        // Whoever started this publish may end it during the long play check, which needs none of these files.
+        cleanUp();
         const hook = join(coreRoot, 'ops/bin/ogm-qa-review-hook');
         const hookArgs = ['--game-publish', facts.slug, buildId, '--api', api, '--repo', coreRoot];
         if (noReviewRecorded) hookArgs.push('--skip-review-check');
@@ -1202,7 +1211,6 @@ export const command: GmCommand = {
         if (checked.ok && checked.out.trim() && !ctx.json && ctx.env?.OGM_QA_GM !== 'true') ctx.out(checked.out.trim());
         if (!checked.ok && !publishAttention)
           ctx.err(`attention: ${checked.err.trim() || `prototype review hook failed for ${buildId}`}`);
-        rmSync(join(workRoot, `${facts.slug}.review-${buildId}`), { recursive: true, force: true });
         if (ctx.json) {
           printJson(ctx, {
             state: 'done',
@@ -1251,16 +1259,7 @@ export const command: GmCommand = {
       }
       throw new CommandError(`the API answered HTTP ${upload.status}: ${upload.body || 'no answer'}`);
     } finally {
-      if (stage) rmSync(stage, { recursive: true, force: true });
-      if (flags.keep === true) {
-        ctx.err(`kept the worktree at ${work} and the archive at ${archive}`);
-      } else {
-        // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
-        rmSync(scratch, { recursive: true, force: true });
-        sandbox.workspace = '';
-        git(['worktree', 'prune']);
-        rmSync(archive, { force: true });
-      }
+      cleanUp();
     }
   },
 };

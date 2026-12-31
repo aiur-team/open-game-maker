@@ -19,7 +19,6 @@
   --glass-fill: var(--ogm-glass-fill);
   --card-fill: var(--ogm-glass-card-fill);
   --glass-blur: blur(22px) saturate(1.4);
-  --gloss: var(--access-art-1);
   --r-md: 16px;
   --r-lg: 20px;
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
@@ -43,26 +42,6 @@
   border-radius: var(--r-lg);
   background: var(--glass-fill);
 }
-/* The board's 1px edge, ink fading from 5% at the top to 42% at the bottom: an alpha ramp mask keeps the colour a
-   token (the progress-dash.svg pattern). */
-.ticket-workflow .pane::before {
-  position: absolute;
-  inset: 0;
-  content: '';
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--ink);
-  pointer-events: none;
-  -webkit-mask:
-    url('/ui/pane-edge.svg') 0 0 / 100% 100%,
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: source-in, xor;
-  mask:
-    url('/ui/pane-edge.svg') 0 0 / 100% 100% intersect,
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
-}
 /* `.pane.tint`: `--k` is the accent class's colour; its tint edge token is the board's gradient. */
 .ticket-workflow .pane.tint {
   --k: var(--ogm-action-color);
@@ -70,14 +49,10 @@
   background: color-mix(in srgb, var(--k) 14%, var(--glass-fill));
 }
 .ticket-workflow .pane.tint::before {
+  padding: 1px;
   background: var(--ogm-component-tint-edge);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box exclude,
-    var(--ogm-component-mask-gradient);
+  box-shadow: none;
+  mask: var(--ogm-component-edge-ring);
 }
 /* Flat wells, no gloss (Kevin: flat panes like the dashboard). */
 .ticket-workflow .well {
@@ -132,13 +107,13 @@
 }
 /* The board's 35% white edge over its own dark purple base. */
 .ticket-workflow .stage-node.done {
-  border-color: color-mix(in srgb, var(--access-art-36) 70%, transparent);
-  background: var(--gloss), color-mix(in srgb, var(--purple) 60%, var(--ticket-stage-done-base));
+  border-color: color-mix(in srgb, var(--ogm-component-white) 35%, transparent);
+  background: color-mix(in srgb, var(--purple) 60%, var(--ticket-stage-done-base));
   color: var(--ink);
 }
 .ticket-workflow .stage-node.current {
   border-color: var(--ogm-component-action-edge);
-  background: var(--gloss), var(--purple);
+  background: var(--purple);
   color: var(--dark);
 }
 .ticket-workflow .stage-node.future {
@@ -162,7 +137,7 @@
 }
 /* The library orb (`ogm-tone-go` + `ogm-accent-warn`) gives the board's inset highlight and orange glow. */
 .ticket-workflow .review-gate.waiting {
-  background: var(--gloss), var(--orange);
+  background: var(--orange);
   color: var(--dark);
 }
 .ticket-workflow .review-gate::after {

@@ -12,6 +12,7 @@ import { ChatCovered } from '../build-chat/stop-composer-voice';
 import { ReviewCardGrid } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { ReviewCardViewer } from './ReviewCardViewer';
+import { ReviewCardPlay } from './ReviewCardPlay';
 import { scrollToMessage } from './scroll-to-message';
 import {
   chooseReviewVote,
@@ -43,6 +44,7 @@ export function ReviewCard(props: ReviewCardProps) {
     dictationTarget,
     playUrl,
     onPlay,
+    playable,
     playControl,
     advanceLabel,
     version,
@@ -66,7 +68,8 @@ export function ReviewCard(props: ReviewCardProps) {
   };
   const covered = useContext(ChatCovered);
   const [dictating, setDictating] = useState(false);
-  const [viewer, setViewer] = useState<number>();
+  const [viewer, setViewer] = useState<number | 'play'>();
+  const pressed = useRef<HTMLElement | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const active = useRef(false);
@@ -80,7 +83,7 @@ export function ReviewCard(props: ReviewCardProps) {
     const next = draftLocked ? fresh : { ...fresh, note: latest.current.note };
     setDraft(next);
     if (dirty.current) draftChanged.current?.(next);
-    setViewer(undefined);
+    setViewer((current) => (current === 'play' ? current : undefined));
     setError('');
   }, [version]);
   const shown = answer ?? draft;
@@ -111,8 +114,10 @@ export function ReviewCard(props: ReviewCardProps) {
     try {
       await onSubmit(draft, advance);
       if (currentVersion.current === submittedVersion) setViewer(undefined);
-    } catch {
-      if (currentVersion.current === submittedVersion) setError('That answer did not send. Try again.');
+    } catch (error) {
+      const refused = error instanceof Error && 'status' in error && error.status === 403;
+      if (currentVersion.current === submittedVersion)
+        setError(refused ? 'You don’t have permission to answer this review.' : 'That answer did not send. Try again.');
     } finally {
       active.current = false;
       setSending(false);
@@ -203,12 +208,14 @@ export function ReviewCard(props: ReviewCardProps) {
               answered={!!answer || !onSubmit}
               disabled={locked}
               voteDisabled={draftLocked}
-              onOpen={setViewer}
+              onOpen={(index, choice) => {
+                pressed.current = choice;
+                setViewer(index);
+              }}
               onPick={(id) => onVote(id, 'up')}
             />
           </section>
         ))}
-        {props.playing}
         {answer && (
           <>
             {items.map(
@@ -223,9 +230,19 @@ export function ReviewCard(props: ReviewCardProps) {
             {answer.note && <div className="rv-said">{answer.note}</div>}
           </>
         )}
-        {(footer || playControl || playUrl || onPlay) && (
+        {(footer || playControl || playUrl || onPlay || playable) && (
           <div className="rv-bt">
-            {playControl ?? ((playUrl || onPlay) && <GlassReviewPlay to={playUrl} onPlay={onPlay} />)} {footer}
+            {playControl ??
+              (playable ? (
+                <ReviewCardPlay
+                  {...props}
+                  open={viewer === 'play'}
+                  onOpen={(open) => setViewer(open ? 'play' : undefined)}
+                />
+              ) : (
+                (playUrl || onPlay) && <GlassReviewPlay to={playUrl} onPlay={onPlay} />
+              ))}{' '}
+            {footer}
           </div>
         )}
         {!answer && advanceLabel && (
@@ -240,9 +257,10 @@ export function ReviewCard(props: ReviewCardProps) {
           </p>
         )}
       </GlassReviewFrame>
-      {viewer !== undefined && items[viewer] && (
+      {typeof viewer === 'number' && items[viewer] && (
         <ReviewCardViewer
           index={viewer}
+          from={pressed.current}
           props={{ ...props, error: props.error || error }}
           draft={shown}
           locked={!!locked || !onSubmit}

@@ -41,8 +41,8 @@ describe('check-ladder', () => {
     expect(checkLadder(missing)).toContain('Game media: expected one Thumbnail ticket');
     const missingTrailer = BLOBS.replace(/^\| Trailer \|.*\n/m, '');
     expect(checkLadder(missingTrailer)).toContain('Game media: expected one Trailer ticket');
-    expect(checkLadder(BLOBS.replace('role:visual, role:audio | Play screen:', 'role:visual | Play screen:')))
-      .toContain('Game media: Trailer roles must be role:visual, role:audio');
+    expect(checkLadder(BLOBS.replace('role:concept, role:audio | Play screen:', 'role:concept | Play screen:')))
+      .toContain('Game media: Trailer roles must be role:concept, role:audio');
     expect(checkLadder(BLOBS.replace('Logo: Blobs; Play screen: Blobs', '')))
       .toContain('Game media: Thumbnail needs blockers');
   });
@@ -63,7 +63,7 @@ describe('check-ladder', () => {
     expect(checkLadder(BLOBS.replace(/^\| UI library \|.*\n/m, ''))).toContain(
       'Standard tickets: UI library needs one ticket, role:ui and blockers',
     );
-    expect(checkLadder(BLOBS.replace('UI library: Blobs | game:blobs, role:ui', 'UI library: Blobs | game:blobs, role:visual')))
+    expect(checkLadder(BLOBS.replace('UI library: Blobs | game:blobs, role:ui', 'UI library: Blobs | game:blobs, role:concept')))
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
     expect(checkLadder(BLOBS.replace('| game:blobs, role:ui | Flow: Blobs |', '| game:blobs, role:ui | |')))
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
@@ -75,15 +75,15 @@ describe('check-ladder', () => {
   });
 
   it('rejects placeholder, inconsistent and unknown labels', () => {
-    for (const bad of ['game:<slug>, role:<role>', 'game:other, role:visual', 'game:blobs, role:visual-invalid']) {
-      const changed = BLOBS.replace(/game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa/, bad);
+    for (const bad of ['game:<slug>, role:<role>', 'game:other, role:concept', 'game:blobs, role:concept-invalid']) {
+      const changed = BLOBS.replace(/game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa/, bad);
       expect(checkLadder(changed)).not.toEqual([]);
     }
   });
 
   it('rejects a feature missing roles needed by its ladder', () => {
     const incomplete = BLOBS.replace(
-      'game:blobs, role:game-design, role:audio, role:3d, role:assets, role:visual, role:gameplay, role:qa',
+      'game:blobs, role:game-design, role:audio, role:3d, role:assets, role:concept, role:gameplay, role:qa',
       'game:blobs, role:qa',
     );
     expect(checkLadder(incomplete)).toContain('Features: each ticket needs consistent game and all ladder role labels');

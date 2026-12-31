@@ -6,7 +6,6 @@
   --m-fill-2: color-mix(in srgb, white 10%, transparent);
   --m-fill-on: color-mix(in srgb, white 26%, transparent);
   --m-edge: color-mix(in srgb, white 34%, transparent);
-  --m-hi: color-mix(in srgb, white 35%, transparent);
   --m-ink: white;
   --m-ink-2: color-mix(in srgb, white 78%, transparent);
   --m-text-shadow: 0 1px 3px color-mix(in srgb, black 35%, transparent);
@@ -26,7 +25,6 @@
     --m-fill-2: color-mix(in srgb, var(--night-3) 50%, transparent);
     --m-fill-on: color-mix(in srgb, var(--ink) 16%, transparent);
     --m-edge: color-mix(in srgb, var(--ink) 22%, transparent);
-    --m-hi: color-mix(in srgb, white 14%, transparent);
     --m-ink: var(--ink);
     --m-ink-2: color-mix(in srgb, var(--ink) 82%, transparent);
     --m-text-shadow: none;
@@ -73,19 +71,6 @@
 :where(.mf) .icon svg {
   width: 100%;
   height: 100%;
-}
-
-.mf-glass {
-  position: relative;
-  border: 1px solid var(--m-edge);
-  background: var(--m-fill);
-  -webkit-backdrop-filter: var(--m-blur);
-  backdrop-filter: var(--m-blur);
-  box-shadow:
-    inset 0 1px 0 var(--m-hi),
-    var(--m-shadow);
-  color: var(--m-ink);
-  text-shadow: var(--m-text-shadow);
 }
 
 /* The shade and the panel */
@@ -243,40 +228,6 @@
   text-align: center;
 }
 
-/* Sound: the same panel grows downward */
-.mf-sound {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: -10px;
-}
-/* Only opening animates: closing snaps, so the panel measures its own height. */
-.mf-sound.is-on {
-  grid-template-rows: 1fr;
-  margin-top: 0;
-  transition:
-    grid-template-rows 0.28s var(--m-ease),
-    margin 0.28s var(--m-ease);
-}
-.mf-sound > div {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  overflow: hidden;
-}
-.mf-sound.is-on > div {
-  padding-top: 6px;
-}
-.mf-vol input {
-  flex: 1;
-}
-.mf-toggles {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 10px;
-}
-
 /* Grouped rows: More, controls, accessibility, versions, activity, access */
 .mf-rows {
   display: flex;
@@ -341,24 +292,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 60%, transparent);
   color: var(--k);
 }
-.mf .mf-switch {
-  margin-left: auto;
-}
-.mf-ctl input[type='range'] {
-  flex: 1;
-  min-width: 0;
-}
-.mf-ctl output {
-  width: 42px;
-  color: var(--m-ink-2);
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.mf-ctl .ogm-glass-select {
-  margin-left: auto;
-}
-
 .mf-binds-head,
 .mf-bind {
   display: grid;

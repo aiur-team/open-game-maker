@@ -9,6 +9,7 @@ import { migrate, openDb } from '@ogm/db';
 import { createApp } from './app/app.js';
 import { HttpError } from './app/errors.js';
 import { listenOn } from './app/listen.js';
+import { giveUploadsTime } from './app/request-time.js';
 import { shutdown } from './app/shutdown.js';
 import { loadApiEnv } from './app/env.js';
 import { identitySyncConfig } from './app/identity-env.js';
@@ -23,10 +24,12 @@ import { readGitVersion } from './app/version.js';
 import { parseEmailList } from './auth/access.js';
 import { loadAuthEnv } from './auth/env.js';
 import { publishesIdle } from './builds/job-lock.js';
+import { offersAsCommits, turnedOn } from './forks/offer-switch.js';
 
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
 const env = loadApiEnv();
+offersAsCommits.on = turnedOn(env.OGM_OFFERS_AS_COMMITS);
 const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 const { sqlite, db } = openDb(join(env.OGM_DATA_DIR, 'ogm.sqlite3'));
 log({ event: 'migrated', ...migrate({ sqlite }) });
@@ -88,6 +91,7 @@ const deps: AppDeps = {
     intakeDir: env.OGM_INTAKE_DIR,
     reportBundleMaxBytes: env.OGM_REPORT_BUNDLE_MAX_BYTES,
     blobPutMaxBytes: env.OGM_BLOB_PUT_MAX_BYTES,
+    uploadMinFreeGb: env.OGM_UPLOAD_MIN_FREE_GB,
   },
   blobStore: new FsBlobStore({
     root: env.OGM_BLOB_ROOT,
@@ -116,6 +120,7 @@ const publicServer = createAdaptorServer({
   fetch: publicFetch(app.fetch, deps.config.internalToken),
   hostname: env.OGM_LISTEN_HOST,
 });
+for (const one of [server, publicServer]) giveUploadsTime(one as Server);
 // 'listening' fires on a later tick, so these handlers registered after listen() still run.
 const mismatch = (listener: string) => (): never => {
   log({ event: 'socket_port_mismatch', listener });

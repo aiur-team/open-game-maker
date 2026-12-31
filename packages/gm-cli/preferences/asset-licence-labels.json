@@ -9,7 +9,7 @@
   "owner_ticket": 3523,
   "check": {
     "kind": "review-only",
-    "reason": "Asset tiles and rows (catalogue, editor drawer and picks, New Game assets, sound review, review and selection windows) show no licence label; the licence stays in the asset data and in the asset's own detail preview. Review app screens; the shared browser card test covers the tiles."
+    "reason": "Asset tiles and rows (catalogue, editor drawer and picks, New Game assets, sound review, review and selection windows) and the asset's own page show no licence label (#4815); the licence stays in the asset data. Only a map that is for reference alone says so on its page, as its board draws. Review app screens; the shared browser card test covers the tiles."
   },
   "status": "active"
 }

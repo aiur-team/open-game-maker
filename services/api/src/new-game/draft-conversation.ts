@@ -1,4 +1,4 @@
-import { AgreedScope, type ScopeChoices } from '@ogm/contracts';
+import { AgreedScope, MAX_STUDIO_STEPS, type ScopeChoices } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { LogLine } from '../app/types.js';
@@ -12,7 +12,8 @@ export const DraftScopeBody = AgreedScope.omit({ session_id: true, revision: tru
 export const DraftReply = z
   .object({
     reply: z.string().trim().min(1).max(8_000),
-    scope: DraftScopeBody.optional(),
+    // A line that is too long is left out: the plan is good without it.
+    scope: DraftScopeBody.extend({ tagline: AgreedScope.shape.tagline.catch(undefined) }).optional(),
     options: z.array(z.string().trim().min(1).max(40)).max(4).optional(),
   })
   .strict();
@@ -33,7 +34,7 @@ export interface DraftConversation {
 }
 
 const SCOPE_SHAPE =
-  '"scope": {"title": "<=120 chars", "summary": "...", "scope": {"included": ["..."], "excluded": ["..."]}, ' +
+  '"scope": {"title": "<=120 chars", "tagline": "<=60 chars", "summary": "...", "scope": {"included": ["..."], "excluded": ["..."]}, ' +
   '"tickets": [{"key": "short-id", "title": "...", "skills": [], "dependsOn": [], "acceptanceCriteria": ["..."]}], ' +
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
@@ -79,10 +80,11 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'Respect the visual asset, music and sound preferences (want or avoid, category paths and notes). List the choices in the private player-facing reply. In the agreed scope, require the builder to use the saved preferences from private context; never quote their raw IDs, names or notes in the public-facing summary. If savedAssetPreferencesOmittedFromPrompt is present, explain in the reply that those additional preferences will reach the builder directly.',
     'Other games may inspire mechanics and feel only: never copy their names, characters, art or music.',
     'You have no tools and cannot build anything yourself. Never mention email addresses, file paths or computers.',
-    'As soon as the choices and the conversation describe a playable game well enough, return a scope with one to twelve',
+    `As soon as the choices and the conversation describe a playable game well enough, return a scope with 1 to ${MAX_STUDIO_STEPS}`,
     'tickets for the first playable build, each with acceptance criteria a builder can check, even if the player has not explicitly approved.',
     'A genre, mood and world alone usually need a gameplay goal or loop before they are enough to plan.',
     'The player approves by tapping Make the plan. Tell them it is ready when you supply a scope; never say building has started.',
+    'The tagline tells a player in one plain sentence of at most 60 characters what they do in the game, without its title or a font name.',
     'Reconsider readiness and update the scope each turn from everything the player has said, including corrections.',
     'If a consequential gameplay detail is still missing, ask one specific question and omit the scope until it is resolved.',
     'If that question has two to four natural short answers, include them as "options": ["Real-time", "Turn-based", "You pick"].',
@@ -119,6 +121,7 @@ export function parseDraftReply(text: string): DraftReply | null {
 
 export function createHeadlessDraftConversation(options: {
   transports: Transport[];
+  stopped?: () => boolean;
   log: (line: LogLine) => void;
   identity?: string[];
 }): DraftConversation {

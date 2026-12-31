@@ -109,8 +109,8 @@ it('requires a real authenticated session for the release play URL', async () =>
   const { app } = await makeApp(deps);
   const outbox = () =>
     deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
-  const { session } = await signIn(app, outbox, 'kevin@example.com');
-  const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+  const { session } = await signIn(app, outbox, 'kit@example.com');
+  const user = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kit@example.com')).get()!;
   deps.db.update(schema.games).set({ ownerId: user.id }).where(eq(schema.games.id, ids.game)).run();
   await publish(deps, runtime, { gameId: ids.game, buildId, actor: user.id });
   const response = await app.request(`/api/v1/games/${ids.game}/published`, { headers: { cookie: session } });

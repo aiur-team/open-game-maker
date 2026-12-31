@@ -1,11 +1,11 @@
-/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a flat glossy pill as wide as its words, with the
-   game's cover and a chevron, and no glass rim. */
+/* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a glass pill as wide as its words, with the
+   game's cover, a chevron and the shared edge (glass-edge.css). */
 .ogm-glass-select[data-appearance='scope'] {
   width: auto;
   max-width: 100%;
   border: 0;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
+  background: var(--ogm-component-activity-scope-fill);
   box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select[data-appearance='scope'] > select {
@@ -52,4 +52,16 @@
   .ogm-glass-select[data-appearance='scope']::before {
     right: 14px;
   }
+}
+
+/* The owner row's own arrow (AdminImport.dc.html `.ownr`). */
+.ogm-glass-select.ogm-select-with-avatar::before {
+  content: none;
+}
+.ogm-glass-select-arrow {
+  position: absolute;
+  top: calc(50% - 9px);
+  inset-inline-end: 12px;
+  pointer-events: none;
+  color: var(--ogm-ink-muted);
 }

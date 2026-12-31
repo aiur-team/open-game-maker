@@ -3,11 +3,13 @@ import { fileURLToPath, URL } from 'node:url';
 import console from 'node:console';
 import process from 'node:process';
 import { format, resolveConfig } from 'prettier';
+import { pixelRows } from './pixel-rows.mjs';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
 const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
 const boardDestination = new URL('../src/glass-board-tokens.css', import.meta.url);
+const edgeDestination = new URL('../src/glass-edge-tokens.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
@@ -37,7 +39,7 @@ for (const [group, entries] of Object.entries(tokens.color)) {
     else emit(`${group}-${name}`, token.$value);
   }
 }
-for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'gloss', 'card-fill', 'card-fill-hi', 'card-gloss']) {
+for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'card-fill', 'card-fill-hi']) {
   emit(`glass-${name}`, tokens.glass[name].$value);
 }
 for (const [name, value] of Object.entries(tokens.component)) emit(`component-${name}`, value);
@@ -98,14 +100,33 @@ const audioArt = Object.entries(tokens.audioArt)
 const requestLight = Object.entries(tokens.requestLight)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --ogm-request-light-${name}: ${value};`);
+const canvasSlider = Object.entries(tokens.canvasSlider)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-canvas-slider-${name}: ${value};`);
+const costBar = Object.entries(tokens.costBar)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-cost-bar-${name}: ${value};`);
 /* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
-const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n`;
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n/* prettier-ignore */\n.ogm-slider-canvas {\n${canvasSlider.join('\n')}\n}\n/* prettier-ignore */\n.ogm-cost-bar {\n${costBar.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
-    `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
+    `:is(.ogm-glass-slider, .ogm-slider-field) {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
+);
+/* The edge drawn cheaper in Safari's engine (pixel-rows.mjs), the only one that knows this value. Everything else keeps
+   the edge's blur. The doubled selectors win over glass-tokens.css in whatever order a page loads the two. */
+const pixelEdge = [
+  [":root:root,\n[data-ogm-theme='dark'][data-ogm-theme]", tokens.component.rim],
+  ...['light', 'prism'].map((theme) => [
+    `[data-ogm-theme='${theme}'][data-ogm-theme]`,
+    { ...tokens.themes.light, ...tokens.themes[theme] }['component-rim'],
+  ]),
+].map(([selector, rim]) => `${selector} {\n  --ogm-component-rim: ${pixelRows(rim)};\n}`);
+const edgeOutput = await format(
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n@supports (background: -webkit-named-image(i)) {\n@media (resolution: 2dppx) {\n${pixelEdge.join('\n')}\n}\n}\n`,
+  { ...(await resolveConfig(fileURLToPath(edgeDestination))), parser: 'css' },
 );
 const pointerOutput = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${pointerProperties.join('\n')}\n}\n`,
@@ -115,6 +136,7 @@ for (const [path, content] of [
   [destination, output],
   [pointerDestination, pointerOutput],
   [boardDestination, boardOutput],
+  [edgeDestination, edgeOutput],
 ]) {
   if (process.argv.includes('--check')) {
     if ((await readFile(path, 'utf8').catch(() => '')) !== content) {

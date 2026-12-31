@@ -46,7 +46,7 @@ def sha256(path: Path) -> str:
 
 ZIP_RE = re.compile(r"^(?P<map>.+?)\s*\[(?:(?P<w>\d+)x(?P<h>\d+)|varies)\]\s*\((?P<grid>Gridded|Gridless)\)$", re.I)
 VTT_RE = re.compile(r"^(?P<map>.+)\s+-\s+(?P<variant>.+?)\s*\[(?P<platform>[^\]]+)\]$")
-MEMBER_RE = re.compile(r"^(?P<prefix>G|GL)_(?P<camel>[A-Za-z0-9]+)_(?P<variant>.+)$")
+MEMBER_RE = re.compile(r"^(?P<prefix>G|GL)_(?P<camel>[^_]+)_(?P<variant>.+)$")
 
 
 def parse_zip_name(stem: str):

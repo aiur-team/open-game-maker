@@ -8,7 +8,7 @@ import { parseEnv } from 'node:util';
 import { transferLine, watchTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { MUTED_AUDIO_ENV } from '../../packages/gm-verify/src/mute.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
-import { gameFrame, seated, start } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
+import { gameFrame, seated, start } from '../../skills/gm-qa/journeys/two-accounts/blobs.mjs';
 import { qaAppOrigin } from './qa-app-origin.ts';
 
 const require = createRequire(join(import.meta.dirname, '../../packages/gm-verify/package.json'));

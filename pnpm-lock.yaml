@@ -54,9 +54,21 @@ importers:
 
   apps/web:
     dependencies:
+      '@aiur/attention-inbox':
+        specifier: file:vendor/aiur-attention-inbox
+        version: file:apps/web/vendor/aiur-attention-inbox
+      '@aiur/build-activity-board':
+        specifier: file:vendor/aiur-build-activity-board
+        version: file:apps/web/vendor/aiur-build-activity-board
       '@aiur/conversation':
         specifier: file:vendor/aiur-conversation
         version: file:apps/web/vendor/aiur-conversation
+      '@aiur/group-build-order':
+        specifier: file:vendor/aiur-group-build-order
+        version: file:apps/web/vendor/aiur-group-build-order
+      '@aiur/ticket-details':
+        specifier: file:vendor/aiur-ticket-details
+        version: file:apps/web/vendor/aiur-ticket-details
       '@better-auth/passkey':
         specifier: 1.7.15
         version: 1.7.15(@better-auth/core@1.7.15(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.4(zod@4.6.7))(jose@6.2.14)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.15(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.0.3)(kysely@0.29.8))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@7.3.7(@types/node@26.6.6)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))(nanostores@1.5.5)
@@ -503,6 +515,9 @@ importers:
       ulid:
         specifier: 3.0.2
         version: 3.0.2
+      undici:
+        specifier: 7.21.0
+        version: 7.21.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1157,6 +1172,21 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  skills/gm-assets:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   skills/gm-audio:
     devDependencies:
       '@gm/sdk':
@@ -1205,21 +1235,6 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  skills/gm-editor-tuning:
-    devDependencies:
-      '@ogm/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@ogm/gm-cli':
-        specifier: workspace:*
-        version: link:../../packages/gm-cli
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: 5.0.5
-        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
-
   skills/gm-game-feel:
     devDependencies:
       '@gm/sdk':
@@ -1231,21 +1246,6 @@ importers:
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: 5.0.5
-        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
-
-  skills/gm-genre-platformer:
-    devDependencies:
-      '@gm/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@ogm/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -1328,21 +1328,6 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  skills/gm-pack-adapter:
-    devDependencies:
-      '@gm/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@ogm/gm-cli':
-        specifier: workspace:*
-        version: link:../../packages/gm-cli
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: 5.0.5
-        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
-
   skills/gm-performance:
     devDependencies:
       '@gm/sdk':
@@ -1378,8 +1363,11 @@ importers:
 
   skills/gm-repair: {}
 
-  skills/gm-scope-options:
+  skills/gm-sprite:
     devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -1390,11 +1378,11 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  skills/gm-sprite-animation:
+  skills/gm-tunables:
     devDependencies:
-      '@gm/sdk':
+      '@ogm/contracts':
         specifier: workspace:*
-        version: link:../../packages/sdk
+        version: link:../../packages/contracts
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -1576,9 +1564,21 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
+  '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox':
+    resolution: {directory: apps/web/vendor/aiur-attention-inbox, type: directory}
+
+  '@aiur/build-activity-board@file:apps/web/vendor/aiur-build-activity-board':
+    resolution: {directory: apps/web/vendor/aiur-build-activity-board, type: directory}
+
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation':
     resolution: {directory: apps/web/vendor/aiur-conversation, type: directory}
     engines: {node: '>=20'}
+
+  '@aiur/group-build-order@file:apps/web/vendor/aiur-group-build-order':
+    resolution: {directory: apps/web/vendor/aiur-group-build-order, type: directory}
+
+  '@aiur/ticket-details@file:apps/web/vendor/aiur-ticket-details':
+    resolution: {directory: apps/web/vendor/aiur-ticket-details, type: directory}
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     resolution: {integrity: sha512-60vepv88RwcJtSHrD6MjIL6Ta3SOYbgfnkHb+ppAVK+o9mXprRtulx7VlRl3lN3bbvysAfCS7WMVfhUYemB0IQ==}
@@ -5392,7 +5392,15 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
+  '@aiur/attention-inbox@file:apps/web/vendor/aiur-attention-inbox': {}
+
+  '@aiur/build-activity-board@file:apps/web/vendor/aiur-build-activity-board': {}
+
   '@aiur/conversation@file:apps/web/vendor/aiur-conversation': {}
+
+  '@aiur/group-build-order@file:apps/web/vendor/aiur-group-build-order': {}
+
+  '@aiur/ticket-details@file:apps/web/vendor/aiur-ticket-details': {}
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     dependencies:

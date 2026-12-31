@@ -1,17 +1,15 @@
 /* Resources screen (core #2539): one component, three contexts. Built only from glass.css tokens and parts. */
 .rs-body{position:absolute;inset:76px 14px 10px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden}
-.rs-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rs-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .rs-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
-.rs-card.min{background:color-mix(in srgb,var(--mineral-2) 12%,var(--glass-fill))}
-.rs-card.gas{background:color-mix(in srgb,var(--gas-2) 12%,var(--glass-fill))}
 .rs-card .hd{display:flex;align-items:center;gap:8px}
 .rs-card .hd img{width:28px;height:28px;object-fit:contain}
 .rs-pct{display:flex;align-items:baseline;gap:6px}
 .rs-pct b{font:700 34px/1 var(--display);font-variant-numeric:tabular-nums}
 .rs-card .bar{height:10px;border-radius:5px}
 .rs-card .bar>b{border-radius:5px}
-.rs-card.min .bar>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
-.rs-card.gas .bar>b{background:linear-gradient(90deg,var(--gas-1),var(--gas-3))}
+/* Minerals and Gas are one meter (#4035) */
+.rs-card.both .bar>b{background:linear-gradient(90deg,var(--mineral-2),var(--gas-2))}
 .rs-reset{font:700 12px/1.3 var(--body);color:var(--muted)}
 .rs-reset span{display:block;color:var(--faint)}
 .rs-vals{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;min-width:64px}
@@ -32,7 +30,7 @@
 .rs-src .meter .hd b{font-size:15px}
 .rs-src .meter .bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
 .rs-src .meter .bar.gas>b{background:linear-gradient(90deg,var(--gas-1),var(--gas-3))}
-.rs-ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 16px/1 var(--display);color:var(--dark);background:var(--gloss),var(--aqua)}
+.rs-ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 16px/1 var(--display);color:var(--dark);background:var(--aqua)}
 .rs-kind{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(15,14,22,.45);color:var(--gas-1)}
 .rs-tot{display:flex;align-items:center;gap:10px;padding:0 6px}
 .rs-tot .cap{flex:1}

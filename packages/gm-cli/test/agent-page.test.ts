@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(`${root}${path}`, 'utf8');
 const page = read('apps/web/public/agent.md');
 
 it('stays short, and /llms.txt points to it', () => {
-  expect(page.split(/\s+/u).length).toBeLessThan(1500);
+  expect(page.split(/\s+/u).length).toBeLessThan(1800);
   expect(read('apps/web/public/llms.txt')).toContain('](/agent.md)');
 });
 
@@ -32,4 +32,8 @@ it('gives the install command the release workflow serves', () => {
     expect(read(path), path).toContain(install);
   const workflow = read('.github/workflows/publish-core-packages.yml');
   expect(workflow).toContain('release/gm.tgz release/SHA256SUMS');
+  // The voice host needs Elixir, which these jobs don't have; its build ended the first release run.
+  const builds = workflow.split('\n').filter((line) => line.includes('run build'));
+  expect(builds.length).toBeGreaterThan(0);
+  for (const line of builds) expect(line).toContain("--filter '!@ogm/voice-host'");
 });

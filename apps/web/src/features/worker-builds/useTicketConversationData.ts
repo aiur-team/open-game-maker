@@ -7,7 +7,7 @@ import { useTicketHistory, type TicketConversationPage } from './useTicketHistor
 import { useTicketSend } from './useTicketSend';
 import { useTicketSignIn } from './useTicketSignIn';
 
-const conversationPath = (target: ConversationTarget | undefined) =>
+export const conversationPath = (target: ConversationTarget | undefined) =>
   !target
     ? ''
     : 'source' in target
@@ -36,8 +36,12 @@ export function useTicketConversationData(
     retry: false,
     refetchInterval: 15_000,
   });
-  const { data: chat, error } = useAnswer(conversation, read);
-  const history = useTicketHistory(path, chat);
+  const answer = useAnswer(conversation, read);
+  const history = useTicketHistory(path, answer.data);
+  // A refused earlier page hides the chat as a refused poll does, until the newest page is read again.
+  const refusal = history.refusal && history.refusal.at >= conversation.dataUpdatedAt ? history.refusal : undefined;
+  const chat = refusal ? undefined : answer.data;
+  const error = answer.error ?? refusal?.error ?? null;
   const { confirmation, missing } = useTicketSignIn(creatorId, path, { read: chat !== undefined, error }, visible);
   const messages = chat ? history.messages : [];
   // Once the sign-in is confirmed the refused read runs again. That is loading, not a failure.
@@ -66,6 +70,10 @@ export function useTicketConversationData(
     // The sign-in step says what a refused read needs, and what was read stays.
     failed: error !== null && !loading && !(missing && (confirmation.confirming || messages.length > 0)),
     chat,
+    /** The last read failed, so what is shown may have been taken back meanwhile. */
+    lost: error !== null,
+    /** When the newest page was last read. */
+    readAt: conversation.dataUpdatedAt,
     history,
     messages,
     canReadReviews: Boolean(target && !core && creatorId && (chat || threadUnavailable(error))),
@@ -77,4 +85,7 @@ export function useTicketConversationData(
     resend,
   };
 }
-export type TicketConversationData = ReturnType<typeof useTicketConversationData>;
+export type TicketConversationData = ReturnType<typeof useTicketConversationData> & {
+  /** Set while earlier messages are missing: asks for them once more. Nothing does so by itself. */
+  reloadOlder?: () => void;
+};

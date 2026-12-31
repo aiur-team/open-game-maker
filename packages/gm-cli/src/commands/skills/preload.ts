@@ -1,13 +1,8 @@
-import { realpathSync } from 'node:fs';
-import { relative } from 'node:path';
-
-import { PreloadError, preloadText, readSkillAliases, readTicket, skillsConfig } from '@ogm/game-repo-template';
+import { readTicket } from '@ogm/game-repo-template';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { areasFor, layeredCatalog, rolesFor } from '../../skills/catalog.js';
-import { locateSkillPack } from '../../skills/pack.js';
+import { printPreload } from '../../skills/preload.js';
 import { workRead } from '../../work-io.js';
-import { instanceGames } from './config.js';
 
 export const command: GmCommand = {
   name: 'skills preload',
@@ -33,28 +28,7 @@ export const command: GmCommand = {
       if (!read) throw new CommandError(`#${ticket} is a pull request, not a ticket`);
       labels = read.labels;
     }
-    const catalog = layeredCatalog(ctx);
-    const cwd = realpathSync(ctx.cwd);
-    const aliases = readSkillAliases(locateSkillPack(ctx.cwd, ctx.skillsDir));
-    try {
-      const text = preloadText({
-        labels,
-        ticket,
-        config: skillsConfig(rolesFor(ctx.cwd, ctx.skillsDir), instanceGames(ctx.cwd), aliases),
-        areas: areasFor(ctx.cwd, ctx.skillsDir),
-        find(skill) {
-          const file = catalog.find(({ name }) => name === skill)?.file;
-          if (!file) return undefined;
-          const local = relative(cwd, file);
-          return { file, shown: local.startsWith('..') ? file : local };
-        },
-        maxBytes: flags['max-bytes'] as number | undefined,
-      });
-      text.split('\n').forEach((line) => ctx.out(line));
-    } catch (error) {
-      if (error instanceof PreloadError) throw new CommandError(error.message);
-      throw error;
-    }
+    printPreload(ctx, { labels, ticket, maxBytes: flags['max-bytes'] as number | undefined });
     return EXIT.ok;
   },
 };

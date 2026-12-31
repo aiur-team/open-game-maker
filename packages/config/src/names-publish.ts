@@ -37,4 +37,16 @@ export const OGM_PUBLISH_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'gm publish: wait for that result before testing here, in ms (default 600000)',
   },
+  {
+    name: 'OGM_INPUT_CHECK_WEBKIT',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'ws address with its secret path of the browsers on another computer, for the input check (ops/webkit-server)',
+  },
+  {
+    name: 'OGM_UPLOAD_MIN_FREE_GB',
+    unit: 'api',
+    kind: 'int',
+    doc: 'free disk space in GB below which uploads of finished builds are refused (default 50)',
+  },
 ];

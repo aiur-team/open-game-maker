@@ -4,15 +4,19 @@ import { schema } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { listCreatorCommands } from '../commands/list.js';
+import { waitsForVoice } from '../commands/voice-wait.js';
 import { questionSnapshot } from '../commands/dismissals.js';
 import { readsNoDaemon } from '../commands/scope.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
+import { ticketRepo } from '../worker-progress/work-view.js';
 import { isTaskRetired, linkObservedReviewCommand } from '../review-rounds/task-links.js';
 import { getRound } from '../review-rounds/store.js';
 import { readTaskSource } from '../review-rounds/task-provenance.js';
 import { coreEntries, listCoreCommands } from './core-commands.js';
 import { listCardCommands } from '../card-reviews/commands.js';
+import { findRaised } from '../agent-work/raised.js';
+import { isAppDecision } from '../job-commands/app-owned.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type CreatorPage = Awaited<ReturnType<typeof listCreatorCommands>>;
@@ -169,12 +173,38 @@ async function gameTasks(
   return result;
 }
 
+/** What an agent from outside raised (#4697), or asked where the app owns questions (#4919): OGM keeps it itself, so
+ * no daemon has to confirm it. */
+function raisedTask(
+  deps: AppDeps,
+  command: CreatorPage['commands'][number],
+  sessions: CreatorPage['question_sessions'],
+): TaskItem | undefined {
+  const { game_id: gameId, ticket, decision_id: id, game_title: title } = command;
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  const place = game && ticketRepo(deps, game);
+  if (!place) return undefined;
+  const repo = `${place.owner}/${place.name}`.toLowerCase();
+  const identity = { source: 'game', daemon: 'outside', repo, ticket, command_id: id, game_id: gameId };
+  // A product question that waits for a voice talk opens that game's talk, as Aiur's do (#4919).
+  const session = waitsForVoice(deps, command) ? sessions?.find((item) => item.game_id === gameId) : undefined;
+  return TaskItem.safeParse({ identity, command, game_title: title, ...(session ? { question_session: session } : {}) })
+    .data;
+}
+
 export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: string): Promise<TasksPage> {
   const page = await listCreatorCommands(deps, user, true, false, origin, true);
   let incomplete = page.unavailable === true;
   const byGame = new Map<string, CreatorPage['commands']>();
+  const tasks: TaskItem[] = [];
   for (const command of page.commands) {
     if (command.decision_id.startsWith('report:')) continue;
+    // The app keeps an agent's question itself where no Aiur link answers its job (#4919): no daemon confirms it either.
+    if (isAppDecision(command.decision_id) || findRaised(deps.db, command.game_id, command.decision_id)) {
+      const raised = raisedTask(deps, command, page.question_sessions);
+      if (raised) tasks.push(raised);
+      continue;
+    }
     const group = byGame.get(command.game_id) ?? [];
     group.push(command);
     byGame.set(command.game_id, group);
@@ -182,7 +212,6 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
   const results = await Promise.allSettled(
     [...byGame].map(([gameId, commands]) => gameTasks(deps, gameId, commands, page.question_sessions ?? [])),
   );
-  const tasks: TaskItem[] = [];
   for (const result of results) {
     if (result.status === 'fulfilled') tasks.push(...result.value);
     else incomplete = true;

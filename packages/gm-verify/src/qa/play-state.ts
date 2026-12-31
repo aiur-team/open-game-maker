@@ -1,6 +1,7 @@
+import { pressCounts } from './input-check.js';
 import { changedCells, type Grid } from './reach.js';
 
-/** One sample of the game's own state: the shell's replay keyframe (`__ogmHost.game.captureReplay`). */
+/** One sample of the game's own state, from the shell (`__ogmHost.game.captureState`). */
 export type StateSample = { tick: number; state: unknown };
 
 /**
@@ -53,29 +54,121 @@ export function pressAnswer(idle: readonly StateSample[], after: StateSample): P
   return { quiet: [...new Set(quiet)], answered: stateInputChange(idle, after)?.novel ?? [] };
 }
 
+/** After so many presses and as many looks without one, the share of pairs in which the press changed more. */
+export type Bar = readonly (readonly [looks: number, share: number])[];
+/** A field of the state changed or it did not; how much of a picture that moves by itself changed says less. */
+export const STATE_BAR: Bar = [
+  [5, 1],
+  [6, 0.91],
+  [8, 0.87],
+  [10, 0.84],
+  [12, 0.79],
+];
+export const PICTURE_BAR: Bar = [
+  [8, 0.98],
+  [12, 0.9],
+];
+
+/** How much changed in looks with a press and in looks without one. */
+class Looks {
+  readonly #pressed: number[] = [];
+  readonly #waited: number[] = [];
+  #seen = 0;
+  #share = 0;
+
+  /** `level`: the share below which a control is given up after three pairs. Presses that do nothing win half of them. */
+  constructor(
+    readonly bar: Bar,
+    readonly level: number,
+  ) {}
+
+  /** So far the presses changed more nearly every time: with more time they may well stand out. */
+  get ahead(): boolean {
+    return this.#seen > 0 && this.#share >= 0.9;
+  }
+
+  /** Adds a look. True once the presses stand out, false once they can't any more. */
+  add(press: boolean, changed: number): boolean | undefined {
+    (press ? this.#pressed : this.#waited).push(changed);
+    const looks = Math.min(this.#pressed.length, this.#waited.length);
+    if (looks === this.#seen) return undefined;
+    this.#seen = looks;
+    let won = 0;
+    for (const mine of this.#pressed.slice(0, looks))
+      for (const other of this.#waited.slice(0, looks)) won += mine > other ? 1 : mine === other ? 0.5 : 0;
+    this.#share = won / looks ** 2;
+    const needed = this.bar.find((step) => step[0] === looks)?.[1];
+    if (needed !== undefined && this.#share >= needed) return true;
+    /* Nobody spends the time of a dozen looks on a control that is not even ahead in the first ones. */
+    if (looks >= 3 && this.#share < this.level) return false;
+    /* So far behind that the looks to come would all have to go its way. */
+    const [last, share] = this.bar.at(-1)!;
+    return won + last ** 2 - looks ** 2 < share * last ** 2 ? false : undefined;
+  }
+}
+
+/**
+ * Whether presses stand out from looks without a press, in turns: what a game does by itself comes as often in both, be it
+ * a light that blinks, a piece that lands or a picture full of motion. All looks are new ones, since those that raised
+ * the suspicion were picked for it. `look` gives how much changed, or undefined when it could not press or see.
+ * Undefined when the time ran out while the presses were ahead.
+ */
+export async function standsOut(
+  look: (press: boolean) => Promise<number | undefined>,
+  bar: Bar,
+  over: () => boolean = () => false,
+): Promise<boolean | undefined> {
+  const looks = new Looks(bar, 0.65);
+  let press = true;
+  for (let tries = 0; tries < 4 * bar.at(-1)![0] && !over(); tries += 1) {
+    const changed = await look(press);
+    if (changed === undefined) continue;
+    const verdict = looks.add(press, changed);
+    if (verdict !== undefined) return verdict;
+    press = !press;
+  }
+  return looks.ahead ? undefined : false;
+}
+
 const SUSPECTS = 3;
-const TESTS = 7;
-const HITS = 5;
+const TESTS = 4;
+const HITS = 3;
 /** The stick is judged by itself first: a button after it may open a menu. */
 const GROUP = 4;
+
+type Press<Control> = (control?: Control) => Promise<PressAnswer | undefined>;
+type Suspect<Control> = { field: string; movers: Control[]; hits: Control[]; misses: number; looks: Looks };
+
+/** The control that some suspect needs and that waited longest: whoever holds left stands at the wall and moves no more. */
+function next<Control>(order: Control[], suspects: readonly Suspect<Control>[]): Control {
+  const control = order.find((one) => suspects.some(({ movers }) => movers.includes(one)))!;
+  order.push(...order.splice(order.indexOf(control), 1));
+  return control;
+}
 
 /**
  * Finds a field of the game's state that answers the controls. A change right after a press proves nothing: a piece
  * lands in that moment, or one of twenty villagers turns round. So a sweep over all controls only names suspects, and
- * then each suspect is tested with new presses of the controls that seemed to move it: 5 of 7 have to. Several controls
- * take turns, because whoever holds left stands at the wall and moves no more.
+ * then each suspect is tested with new presses of the controls that seemed to move it: 3 of 4 have to. The field that is left has to stand out
+ * from looks without a press.
  */
 export class StateSearch<Control> {
   readonly #hits = new Map<string, Set<Control>>();
   readonly #score = new Map<string, number>();
+  /** Whether a field answered most of the first presses in the last sweep: another sweep is worth more than a look at the picture. */
+  close = false;
+  /** Whether the time ran out while presses of some control were ahead of looks without one. */
+  ahead = false;
 
-  /** One sweep and the tests after it: the controls that move the game, or undefined. `press` gives undefined when it could not press or see. */
+  /** One sweep and the tests after it: the controls that move the game, or undefined, as once the time is `over`. `press` only looks when it gets no control, and gives undefined when it could not press or see. */
   async sweep(
     controls: readonly Control[],
-    press: (control: Control) => Promise<PressAnswer | undefined>,
+    press: Press<Control>,
+    over: () => boolean = () => false,
   ): Promise<Control[] | undefined> {
-    for (let from = 0; from < controls.length; from += GROUP) {
-      const movers = await this.#group(controls.slice(from, from + GROUP), press);
+    this.close = this.ahead = false;
+    for (let from = 0; from < controls.length && !over(); from += GROUP) {
+      const movers = await this.#group(controls.slice(from, from + GROUP), press, over);
       if (movers) return movers;
     }
     return undefined;
@@ -83,9 +176,11 @@ export class StateSearch<Control> {
 
   async #group(
     controls: readonly Control[],
-    press: (control: Control) => Promise<PressAnswer | undefined>,
+    press: Press<Control>,
+    over: () => boolean,
   ): Promise<Control[] | undefined> {
     for (const control of controls) {
+      if (over()) return undefined;
       const { quiet, answered } = (await press(control)) ?? { quiet: [], answered: [] };
       for (const field of quiet) this.#score.set(field, (this.#score.get(field) ?? 0) - 1);
       for (const field of answered) {
@@ -93,14 +188,67 @@ export class StateSearch<Control> {
         this.#hits.set(field, (this.#hits.get(field) ?? new Set()).add(control));
       }
     }
-    const suspects = [...this.#hits].sort(([a], [b]) => this.#score.get(b)! - this.#score.get(a)!);
-    for (const [field, movers] of suspects.slice(0, SUSPECTS)) {
-      const turns = [...movers];
-      let hits = 0;
-      for (let test = 0; test < TESTS && hits < HITS && test - hits <= TESTS - HITS; test += 1)
-        if ((await press(turns[test % turns.length]!))?.answered.includes(field)) hits += 1;
-      if (hits >= HITS) return turns;
+    const suspects = [...this.#hits]
+      .sort(([a], [b]) => this.#score.get(b)! - this.#score.get(a)!)
+      .slice(0, SUSPECTS)
+      .map(([field, movers]) => ({
+        field,
+        movers: [...movers],
+        hits: [] as Control[],
+        misses: 0,
+        looks: new Looks(STATE_BAR, 0.5),
+      }));
+    const tested = await this.#test(suspects, press, over);
+    if (!tested.length) return undefined;
+    this.close = true;
+    return this.#standOut(tested, press, over);
+  }
+
+  /** The suspects that new presses of the controls that seemed to move them move again: 3 of 4 have to. */
+  async #test(suspects: Suspect<Control>[], press: Press<Control>, over: () => boolean): Promise<Suspect<Control>[]> {
+    const order = [...new Set(suspects.flatMap(({ movers }) => movers))];
+    const open = () => suspects.filter(({ hits, misses }) => hits.length < HITS && misses <= TESTS - HITS);
+    /* A press that could not be seen, as in a round that ended meanwhile, is no test either way; so many may be. */
+    for (let tries = 0; open().length && tries < 2 * TESTS * SUSPECTS && !over(); tries += 1) {
+      const control = next(order, open());
+      const answer = await press(control);
+      if (!answer) continue;
+      for (const suspect of open()) {
+        if (!suspect.movers.includes(control)) continue;
+        if (answer.answered.includes(suspect.field)) suspect.hits.push(control);
+        else suspect.misses += 1;
+      }
     }
+    /* A control that missed was no more than there when the field changed by itself. */
+    return suspects
+      .filter(({ hits }) => hits.length >= HITS)
+      .map((suspect) => ({ ...suspect, movers: [...new Set(suspect.hits)] }));
+  }
+
+  /** The controls of the first suspect that stands out from looks without a press. All are judged by the same looks. */
+  async #standOut(
+    suspects: Suspect<Control>[],
+    press: Press<Control>,
+    over: () => boolean,
+  ): Promise<Control[] | undefined> {
+    const order = [...new Set(suspects.flatMap(({ movers }) => movers))];
+    let left = suspects;
+    let pressed = true;
+    for (let tries = 0; left.length && tries < 4 * SUSPECTS * STATE_BAR.at(-1)![0] && !over(); tries += 1) {
+      const control = pressed ? next(order, left) : undefined;
+      const answer = await press(control);
+      if (!answer) continue;
+      const lost = new Set<Suspect<Control>>();
+      for (const suspect of left) {
+        if (control !== undefined && !suspect.movers.includes(control)) continue;
+        const verdict = suspect.looks.add(pressed, Number(answer.answered.includes(suspect.field)));
+        if (verdict) return suspect.movers;
+        if (verdict === false) lost.add(suspect);
+      }
+      left = left.filter((suspect) => !lost.has(suspect));
+      pressed = !pressed;
+    }
+    this.ahead = left.some(({ looks }) => looks.ahead);
     return undefined;
   }
 }
@@ -149,3 +297,44 @@ export function promptAnswer(
 export const screenBack = (first: readonly Grid[], second: readonly Grid[], third: readonly Grid[]): boolean =>
   /* Where the game went on by itself in between, the screen lies over another picture, and stands still again. */
   moved(second) >= STILL_CELLS ? moved(third) < STILL_CELLS : changedCells(first, third) < STILL_CELLS;
+
+/** The fewest waits, and the fewest presses that changed the picture more than every one of them, to prove controls together. */
+const STILL_LOOKS = 10;
+/** How likely dead controls may do that by chance. */
+const CHANCE = 1e-3;
+
+/**
+ * In a game that stands still until a press, a control may answer a few times and then stand at a wall. The presses of all
+ * controls that changed the picture more than every wait are the proof, together: were the controls dead, the looks that
+ * changed most would be presses and waits in any order.
+ */
+export class JointProof {
+  #waits = 0;
+  #stirred = 0;
+  #mostWaited = 0;
+  readonly #presses: { name: string; changed: number }[] = [];
+
+  waited(changed: number): void {
+    this.#waits += 1;
+    if (pressCounts(changed, 0)) this.#stirred += 1;
+    this.#mostWaited = Math.max(this.#mostWaited, changed);
+  }
+
+  pressed(name: string, changed: number): void {
+    this.#presses.push({ name, changed });
+  }
+
+  /** Whether the picture often changes by itself as much as a press has to. */
+  stirs(): boolean {
+    return this.#stirred * 4 > this.#waits;
+  }
+
+  /** The controls that answered, once chance does not explain it. */
+  answers(): string | undefined {
+    const presses = this.#presses.length;
+    const answers = this.#presses.filter(({ changed }) => changed > this.#mostWaited);
+    if (this.#waits < STILL_LOOKS || answers.length < STILL_LOOKS) return undefined;
+    const chance = answers.reduce((all, _, drawn) => (all * (presses - drawn)) / (presses + this.#waits - drawn), 1);
+    return chance > CHANCE ? undefined : [...new Set(answers.map(({ name }) => name))].join(' and ');
+  }
+}

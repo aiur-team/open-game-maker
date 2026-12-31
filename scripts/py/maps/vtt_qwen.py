@@ -159,7 +159,11 @@ def tag_image(generate, title=None):
         for group in GROUPS:
             if not ask(group):
                 for field in group:
-                    if not ask((field,)):
+                    if ask((field,)):
+                        continue
+                    if field in MULTI:  # one endless list must not cost the look its other tags
+                        tags[field], reasons[field] = [], "model did not finish this list"
+                    else:
                         return {}, {"status": "failed", "model": MODEL, "attempts": attempts,
                                     "error": f"could not validate {field} after retries"}
     if not complete_tags(tags, reasons):

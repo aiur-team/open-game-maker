@@ -78,5 +78,10 @@ it('reads the tickets of a game in its own repository from the instance reposito
     stale: false,
     tickets: [{ ticket: '12', title: 'Old solo fix' }],
   });
-  expect((await get('/tickets/11/detail')).status).toBe(200);
+  const detail = await get('/tickets/11/detail');
+  expect(detail.status).toBe(200);
+  // Which opening of the ticket this is: passed on when the runner knows it, never made up (#4811).
+  expect(detail.body).not.toHaveProperty('generation');
+  read.mockResolvedValue({ state: 'in_progress', updatedAt: AT, generation: 2 } as WorkFacts);
+  expect((await get('/tickets/11/detail')).body.generation).toBe('2');
 });

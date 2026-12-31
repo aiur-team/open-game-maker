@@ -4,7 +4,8 @@ import type { GameManifest } from '@ogm/contracts/browser';
 import { ApiError } from '../../lib/api/client';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { UnreadableSave } from '../../features/editor/save-api';
-import { lendRemount, saveOptions, selectStartupSave, UNREADABLE_SAVE } from './startup-save';
+import { SaveNotFetched } from './save-read';
+import { lendRemount, saveOptions, selectStartupSave, UNFETCHED_SAVE, UNREADABLE_SAVE } from './startup-save';
 import type { PlayerSaves } from './player-saves';
 
 /* A save that arrives but cannot be opened (core #4302): the player chooses, and nothing is saved until they do. */
@@ -88,12 +89,14 @@ it('asks about a save the game refused, and reports why without the words the ga
 });
 
 it.each([new TypeError('Failed to fetch'), new ApiError(503, undefined), new Error('save request timed out')])(
-  'keeps a network fault on load as it was: %s',
+  'asks another question for a network fault on load, and never offers to start over: %s',
   (error) => {
     const { options, reportError } = setup();
-    options.onStartupRestoreError(error);
+    options.onStartupRestoreError(new SaveNotFetched(error));
     expect(notice()).toBeUndefined();
-    expect(notifyState().toasts.map(({ text }) => text)).toEqual(['Could not restore save; saving is off']);
+    expect(notifyState().toasts.map(({ text, choices }) => [text, choices?.map(({ label }) => label)])).toEqual([
+      [UNFETCHED_SAVE, ['Try again', 'Play without it']],
+    ]);
     expect(reportError).toHaveBeenCalledWith(error);
   },
 );

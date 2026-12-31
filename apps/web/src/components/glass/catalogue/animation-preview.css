@@ -14,11 +14,13 @@
 .ogm-animation-stages.compare {
   grid-template-columns: 1fr 1fr;
 }
-.cat .ogm-animation-stage {
+.cat .stage.ogm-animation-stage {
   height: 330px;
   flex: none;
+  /* The boards' stills show the clip in front of this sky, over the stage's own gradient. */
+  background: var(--catalogue-animation-background);
 }
-.cat .compare .ogm-animation-stage {
+.cat .compare .stage.ogm-animation-stage {
   height: 290px;
 }
 .cat .compare .ogm-animation-stage:nth-child(2) {
@@ -33,10 +35,6 @@
   position: absolute;
   left: 8px;
   top: 8px;
-}
-.cat .ogm-animation-licence {
-  left: 10px;
-  top: 10px;
 }
 .cat .ogm-animation-rig {
   position: absolute;
@@ -69,19 +67,9 @@
   gap: 6px;
   align-items: center;
 }
-.cat .fb.ogm-animation-play {
+.cat .fb.ic.ogm-animation-play {
   width: 44px;
   height: 44px;
-}
-/* The board's track is drawn by .rng; a transparent range input over it keeps seeking by touch, keys and pad. */
-.rng input {
-  position: absolute;
-  inset: -19px -10px;
-  width: calc(100% + 20px);
-  height: 44px;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
 }
 .ogm-animation-spacer {
   flex: 1;

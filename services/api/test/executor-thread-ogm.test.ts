@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
+import { stopTarget } from '../src/costs/controls.js';
 import { SAVED } from '../src/executor-thread/ogm-thread.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
 import { element, ids, inboxLines, messages, send, setup } from './executor-thread-ogm-fixture.js';
@@ -13,7 +14,7 @@ describe('the Executor thread while aiur is off: answers and handoffs', () => {
   it('answers "hi" at once, keeps it across a reload, and hands nothing to the Executor', async () => {
     const { deps, model, inbox } = setup(async (_question, charge) => {
       charge(1200);
-      return { reply: 'Hi Kevin! What can I do?', handoff: false };
+      return { reply: 'Hi Kit! What can I do?', handoff: false };
     });
     const { app } = await makeApp(deps);
     const sent = await app.request(
@@ -26,7 +27,7 @@ describe('the Executor thread while aiur is off: answers and handoffs', () => {
     // The web matches its local send to the listed one by request id, so the operator row carries its position.
     expect((await messages(app)).map(({ role, text, request_id }) => [role, text, request_id])).toEqual([
       ['operator', 'hi', 1],
-      ['executor', 'Hi Kevin! What can I do?', null],
+      ['executor', 'Hi Kit! What can I do?', null],
     ]);
     // A reload is a fresh read of the stored thread.
     const { app: reloaded } = await makeApp(deps);
@@ -161,4 +162,14 @@ describe('the Executor thread while aiur is off: access, Executor replies and me
     );
     expect(bogus.status).toBe(400);
   });
+});
+
+it('asks no model while an admin has stopped the agents, and hands the message to the Executor (#3721)', async () => {
+  const { deps, model, inbox } = setup(async () => ({ reply: 'Hi!', handoff: false }));
+  const { app } = await makeApp(deps);
+  stopTarget(deps.db, 'agents', { userId: 'u-admin' }, new Date());
+  await app.request('/api/v1/me/executor/thread/messages', send({ text: 'hi', client_request_id: 'c1' }));
+  expect(model).not.toHaveBeenCalled();
+  expect(await messages(app)).toHaveLength(2);
+  expect(inboxLines(inbox)).toHaveLength(1);
 });

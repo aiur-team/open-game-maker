@@ -38,8 +38,9 @@ describe(`who may fork and who may change the original (${rows.length} rows)`, (
           : { ok: true },
     );
     const mayEdit = row.role === 'owner' || row.role === 'admin' || (row.role === 'maker' && row.access === 'edit');
-    for (const action of ['game.edit', 'game.publish'] as const)
-      expect(authorize(actors[row.role], action, resource(row)).ok).toBe(mayEdit);
+    expect(authorize(actors[row.role], 'game.edit', resource(row)).ok).toBe(mayEdit);
+    const mayRelease = row.role === 'owner' || row.role === 'admin';
+    expect(authorize(actors[row.role], 'game.publish', resource(row)).ok).toBe(mayRelease);
   });
 
   it('fails closed when the visibility of a game is missing', () => {

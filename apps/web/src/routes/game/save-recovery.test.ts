@@ -116,3 +116,35 @@ it('does not assign a recovery write target after an ordinary frame replaces the
   expect(recovery.checkpoint(played)).toBeUndefined();
   expect(client.acceptRecoveryCloud).not.toHaveBeenCalled();
 });
+
+it('gives each copy on the device its picture, and lists one it cannot read without', async () => {
+  const thumbnail = 'data:image/webp;base64,UklGRg==';
+  const { recovery, client } = fixture();
+  const copies = (...keys: string[]) => vi.fn(async () => keys.map((key) => ({ key, createdAt: 1, conflict: true })));
+  const stored: Record<string, object> = {
+    picture: { ...selected, thumbnail },
+    plain: selected,
+    elsewhere: { ...selected, thumbnail: 'https://example.com/a.webp' },
+  };
+  const read = async (_slot: string, key: string) => {
+    if (!stored[key]) throw new Error('local save too large');
+    return stored[key];
+  };
+  Object.assign(client, {
+    recoveryCopies: copies('elsewhere', 'plain', 'broken', 'picture'),
+    legacyCopies: copies('broken', 'picture'),
+    readRecoveryCopy: read,
+    readLegacyCopy: read,
+  });
+  const { local, legacy } = await recovery.snapshot();
+  expect(local.map((copy) => [copy.key, copy.thumbnail])).toEqual([
+    ['picture', thumbnail],
+    ['broken', undefined],
+    ['plain', undefined],
+    ['elsewhere', undefined],
+  ]);
+  expect(legacy.map((copy) => [copy.key, copy.thumbnail])).toEqual([
+    ['picture', thumbnail],
+    ['broken', undefined],
+  ]);
+});

@@ -12,7 +12,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import type { IssueStateWriter } from '../app/registry.js';
 import { parseBody } from '../app/validate.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
-import { loadAuthorized } from './authorize.js';
+import { loadAuthorized, requireResumable } from './authorize.js';
 import { daemonRowForGame } from './daemons.js';
 import { findJob, findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
@@ -289,7 +289,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
     .post('/:id/resume', async (c) => {
       const { row } = loadAuthorized(c, 'job.edit');
       active(row);
-      if (row.state === 'paused_budget') throw new HttpError(409, 'job_budget_paused');
+      requireResumable(c.get('deps').db, row.state);
       const deps = c.get('deps');
       const filed = ticket(row);
       const client = await requireDaemon(services, deps, row.gameId);

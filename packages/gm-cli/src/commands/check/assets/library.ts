@@ -8,6 +8,7 @@ import type { LockEntry } from '@ogm/contracts';
 
 import type { GmContext } from '../../../command.js';
 import { requireAssetsRoot, resolveContainedPath } from '../../../context.js';
+import { downloadsOf } from '../../../library-app/store.js';
 import { entrySource } from '../../../resolve.js';
 import type { Refusal } from '../../../rules.js';
 
@@ -30,7 +31,13 @@ async function offlineAtlasCheck(root: string | null, entries: LockEntry[], skip
   return skipFiles && entries.some((entry) => isAtlasSpriteId(entry.id)) && (await unavailableLibrary(root));
 }
 
-export function includeRefusal(refusal: Refusal, entry: LockEntry, offlineAtlas: boolean): boolean {
+export function includeRefusal(
+  refusal: Refusal,
+  entry: LockEntry,
+  { offlineAtlas, downloads }: { offlineAtlas: boolean; downloads?: string },
+): boolean {
+  /* Without the library here, the app looked the asset up when it wrote the entry. */
+  if (downloads && refusal.rule === 'unknown-id' && entrySource(entry) === 'library') return false;
   return (
     !offlineAtlas || entrySource(entry) !== 'vendored' || !isAtlasSpriteId(entry.id) || refusal.rule !== 'unknown-id'
   );
@@ -42,11 +49,14 @@ export async function readAssetLibrary(
   sourceIds: ReadonlySet<string>,
   checkingExport: boolean,
   skipFiles: boolean,
+  artifact = false,
 ) {
+  /* A finished build is only ever judged with the library itself. */
+  const downloads = artifact || checkingExport ? undefined : downloadsOf(ctx);
   const directIds = entries.map((entry) => entry.id);
   const hasLibraryEntries = directIds.some((id) => !id.startsWith('t3:'));
   const needsLibraryFiles = entries.some((entry) => entrySource(entry) === 'library');
-  const assetsRoot = needsLibraryFiles && !checkingExport ? requireAssetsRoot(ctx) : ctx.assetsRoot;
+  const assetsRoot = needsLibraryFiles && !checkingExport && !downloads ? requireAssetsRoot(ctx) : ctx.assetsRoot;
   /* Only the relevant packs: the library-wide index can be stale and rebuilding it waits on a host lock (#2102). */
   const packIds = new Set([...directIds, ...sourceIds].map((id) => packOf(id) ?? ''));
   let unreadableLibrary = false;
@@ -98,6 +108,7 @@ export async function readAssetLibrary(
   };
   return {
     assetsRoot,
+    downloads,
     collections,
     offlineAtlas: await offlineAtlasCheck(ctx.assetsRoot, entries, skipFiles),
     cachedCard: (id: string) => byId.get(id),

@@ -132,10 +132,12 @@ describe('deck state readings', () => {
     });
   });
 
-  it('falls back to the recommendation when the creator liked nothing', () => {
+  it('names no option when the creator liked nothing', () => {
     const command = deck({ pick: 'many', recommend: 'v3' });
     const state = judge(initialDeck(), 'dislike', 'dislike', 'dislike');
-    expect(answerOf(command, state).option_id).toBe('v3');
+    expect(answerOf(command, state)).toEqual({
+      review: { likes: [], dislikes: ['v1', 'v2', 'v3'].map((option_id) => ({ option_id })), reReview: false },
+    });
   });
 
   it('tells a clip from a sample from a still', () => {

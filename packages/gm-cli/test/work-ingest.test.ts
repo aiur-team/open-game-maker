@@ -50,9 +50,13 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
       issue(10, ['source:app', 'agent:todo', 'agent:parked']),
       issue(11, ['source:app', 'agent:todo', 'pc:todo']),
       issue(13, ['source:app', 'agent:todo', 'hold']),
+      /* Claimed or kept for an agent from outside: that agent reads its messages itself. */
+      issue(14, ['source:app', 'agent:in-progress', 'worker:external'], 1),
+      issue(15, ['source:app', 'agent:todo', 'worker:external']),
     ],
     [comments('o/games', 5)]: posted([pointer('m1')]),
     [comments('o/games', 6)]: posted(['A worker note without a marker'], [pointer('turn-7')]),
+    [comments('o/games', 14)]: posted([pointer('m9')]),
     [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])],
   });
   const output: string[] = [];
@@ -223,4 +227,27 @@ it('adds the progress question to a working ticket’s resume note only when the
   expect(output[2]).not.toContain('work progress');
   expect(output).toHaveLength(3);
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('starts nothing while an admin has stopped the agents, and loses no message (#3721)', async () => {
+  const root = tempDir('gm-work-ingest-stopped-');
+  const bin = fakeGh(root, { [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])] });
+  const stops = join(root, 'cost-stops.json');
+  const run = async (stopped?: string) => {
+    if (stopped !== undefined) writeFileSync(stops, stopped);
+    const output: string[] = [];
+    const ctx = {
+      cwd: root,
+      env: { PATH: `${bin}:/usr/bin:/bin`, OGM_COST_STOPS_FILE: stops },
+      json: true,
+      out: (line: string) => output.push(line),
+      err() {},
+    } as unknown as GmContext;
+    expect(await command.run(ctx, [], { state: 'ingest.json', repo: ['core=o/core'] })).toBe(0);
+    return (JSON.parse(output.join('')) as { lines: string[] }).lines;
+  };
+  expect(await run('{"stopped":["agents"]}')).toEqual([]);
+  expect(await run('half a fi')).toEqual([]);
+  expect(readdirSync(root)).not.toContain('ingest.json');
+  expect(await run('{"stopped":["netlify"]}')).toEqual(['core 12']);
 });

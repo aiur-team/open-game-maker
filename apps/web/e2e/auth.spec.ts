@@ -198,7 +198,7 @@ test('Account offers to sign in again before adding a passkey with an older sess
   await expect(signIn.getByText('No passkeys yet', { exact: true })).toBeVisible();
   await signIn.getByRole('button', { name: 'Add a passkey' }).click();
   // The API refuses options for any other signed-in account before the passkey prompt opens.
-  expect(optionsUrls.map((url) => new URL(url).searchParams.get('context'))).toEqual(['u1']);
+  await expect.poll(() => optionsUrls.map((url) => new URL(url).searchParams.get('context'))).toEqual(['u1']);
   await signIn.getByRole('link', { name: 'Sign in again' }).click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Faccount&reauth=1$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

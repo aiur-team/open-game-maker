@@ -15,6 +15,11 @@ answers. Moving players there is a step somebody takes, never automatic: the app
 another. This repository has no command for that yet (#3308). Only a game's files fall back by themselves: when the games
 Worker doesn't have a file or doesn't answer, the app asks the home server.
 
+**One small question goes to the home server from a player's app:** when a game takes more than three seconds to load,
+`local-network.ts` asks the games host of `VITE_GAMES_ORIGIN` for `/healthz`, to tell whether the browser holds back a
+private address. Nothing waits for the answer. With the home server off, the game loads as before and no sentence appears,
+unless this person has blocked the local network in the browser.
+
 `services/api/src/app/roles.ts` decides which role serves a request, and `services/api/test/api-roles.test.ts` checks it.
 In the tables, `:id` is a game.
 
@@ -44,6 +49,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | **Chat** about a game: in the editor, while playing, on a finished task | `GET`, `POST /api/v1/games/:id/conversation/messages`, `POST …/conversation/uploads` | `game-conversation` |
 | Chat of a running task | `/api/v1/jobs`, `/jobs/:job`, its `/chat…`, `/message`, `/cancel`, `/pause`, `/resume` | `jobs`, `build-chat` |
 | Conversation of a ticket | `/api/v1/games/:id/tickets/:n/{conversation,detail,workflow,timeline,model,stills}`, `/core/tickets/:n/{conversation,state}` | `worker-progress`, `ticket-workflow`, `commands` |
+| Work on a ticket from outside, with `gm` | `/api/v1/games/:id/tickets/:n/{labels,claim,progress,finish,reviews…}` | `agent-work` |
 | Chat with the executor | `/api/v1/me/executor/thread`, `…/messages`, `…/uploads` | `executor-thread` |
 | **Voice:** speak a message, live call | `POST /api/v1/voice/dictation-token`, `/voice/token`, `/voice/client-error`; then a socket to the address the token names (`/ws/voice`) | `voice`, voice host |
 | **New Game:** talk the idea through | `/api/v1/game-drafts…` | `game-drafts` |
@@ -57,6 +63,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | Scenes and scenery | `/api/v1/games/:id/{editor/scenes,editor/stage,editor/fallback,scenery,scenes}…`, `/scene-access` | `scenery`, `scenes` |
 | Assets | `/api/v1/games/:id/assets/…`, `/editor/library`, `/editor/originals` | `asset-allowlist`, `asset-scope`, `editor-library` |
 | Versions and forks | `/api/v1/games/:id/branches…`, `/forks`, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
+| Upload a finished build from outside, with `gm publish` | `/api/v1/games/:id/uploads…` | `uploads` |
 | Publish, restore | `POST /api/v1/games/:id/publish`, `/rollback`. The studio then [brings the version to production](runbook.md#bring-a-new-version-of-a-game-to-production) | `releases` |
 | **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,assets,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay`, `asset-originals` |
 | GitHub connection | `/api/v1/github/…` | `github` |
@@ -79,10 +86,16 @@ on by itself, unless its address is under `neverPassedOn` in `roles.ts`.
   so.
 - **A game that production doesn't have,** one without a version for players, is asked for there too: all of
   `/api/v1/games/:id/…`. A game that production has never waits for the home server.
+- **A version that production doesn't have,** one that isn't released, plays in the editor too. Production passes the
+  request for its play token on, the home server decides, and the games Worker gets the files from there
+  ([asset CDN](asset-cdn.md#a-version-that-was-never-uploaded)). This needs a games Worker that was deployed after
+  `OGM_STUDIO_API_URL` was set.
 - **When the home server doesn't answer** within five seconds, the answer is 503 `studio_unavailable`, and the app says
   "Editing isn’t available right now." A change is sent only after a sign of life.
   When its answer is lost on the way, or takes more than five minutes, that is 504 `studio_answer_lost`: the change may have
-  been made. Playing, saves and rooms go on.
+  been made. Playing, saves and rooms go on. `/scene-access`, which every start of a game asks, is passed on only for a
+  saved snapshot, so no released game waits. A link without `mode=play` asks for the maker's own draft first, and opens
+  the released version if there is no answer. The editor's page asks again by itself and opens once there is one.
 
 Turn it on, once the tunnel and the identity sync run ([runbook](runbook.md)):
 
@@ -98,7 +111,7 @@ Not on the public address, also with the settings on:
 
 | What | Why |
 | --- | --- |
-| The running picture of a version that players don't have yet, in the editor and in a review; pictures from the home server's blob store, such as those in chats | these are files, which production never serves, and their passes (`/api/v1/artifacts/…`) hold a session of the home server |
+| The running picture of a preview in a review; pictures from the home server's blob store, such as those in chats | these are files, which production never serves, and their passes (`/api/v1/artifacts/…`) hold a session of the home server |
 | Live voice | the token arrives; the call then goes straight to the address in `OGM_VOICE_WS_URL`, so it works only if that address is public |
 | A new game in the games list before its first version | the list is production's own. The game's address and its tasks open |
 | Publish | the request is passed on, but the page before it (`/releases`, `/publish-preview`, `/publish-checks`) is production's own, which knows only released versions |

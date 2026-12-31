@@ -7,11 +7,13 @@ import { renderEditor, testCategories } from './shell.testing';
 import type { EditorSize } from './size';
 import { collectSlots, type EditorSlots } from './slots';
 
-vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
+const energy = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock('../../energy/api', () => ({ useEnergy: () => energy }));
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
+  energy.data = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -73,9 +75,13 @@ describe('the navs', () => {
     expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
   });
 
-  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', () => {
+  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', async () => {
     renderEditor({ slots: { assets: () => <p>Cards</p> } });
     const drawer = () => screen.getByRole('region', { name: 'Catalogue' });
+    /* A panel of 300px, 200px of them its list. */
+    const sizes = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, 390, this.matches('.scr') ? 200 : 300);
+    });
     const swipe = (from: Element, ...[x, y]: number[]) => {
       fireEvent.pointerDown(from, { clientX: 100, clientY: 600 });
       fireEvent.pointerUp(from, { clientX: 100 + x!, clientY: 600 + y! });
@@ -84,10 +90,17 @@ describe('the navs', () => {
     swipe(drawer().querySelector('.grab')!, 0, 30);
     swipe(chips().getByRole('button', { name: 'Environment' }), -120, 60);
     expect(screen.getByText('Cards')).toBeVisible();
+    expect(drawer().style.getPropertyValue('--panel-height')).toBe('270px');
+    swipe(drawer().querySelector('.grab')!, 0, -90);
+    expect(drawer().style.getPropertyValue('--panel-height')).toBe('390px');
     swipe(drawer().querySelector('.grab')!, 0, 90);
     expect(screen.queryByText('Cards')).toBeNull();
     swipe(chips().getByRole('button', { name: 'Environment' }), 0, -90);
     expect(screen.getByText('Cards')).toBeVisible();
+    expect(drawer()).not.toHaveAttribute('data-height');
+    sizes.mockRestore();
+    /* The click that ends a drag is over by then. */
+    await new Promise((done) => setTimeout(done));
   });
 
   it('opens a folded category nav from its one tile', () => {
@@ -265,6 +278,17 @@ it('opens Resources for the edited game, keeping the version it is on', () => {
   );
 });
 
+it.each([
+  [60, null],
+  [92, 'ogm-low'],
+  [100, 'ogm-out'],
+])('warns on the meter when little is left: %i%% of Minerals used', (usedPercent, warning) => {
+  energy.data = { sources: [{ id: 'claude:max', usedPercent, stale: false, basis: 'measured' }] };
+  renderEditor();
+  const meter = screen.getByRole('link', { name: `Minerals ${100 - usedPercent} percent, Gas unknown` });
+  expect(['ogm-low', 'ogm-out'].filter((name) => meter.classList.contains(name))).toEqual(warning ? [warning] : []);
+});
+
 it('frames a game with a fixed, wide shape between the navs until it is played', () => {
   const stage = document.createElement('div');
   const ratio = () => stage.style.getPropertyValue('--stage-ratio');
@@ -272,11 +296,17 @@ it('frames a game with a fixed, wide shape between the navs until it is played',
     ({ manifest: { presentation: { orientation: 'any', minLogical: { w, h }, fit } }, compareRoot: stage }) as never;
   const wide = renderEditor(presentation('fixed', 240, 160));
   expect(ratio()).toBe('240 / 160');
-  expect(document.querySelector('.ev')).toHaveAttribute('data-framed');
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed', 'beside-tools');
   wide.update({ bar: { ...wide.shell.bar, playing: true } });
   expect(ratio()).toBe('');
   expect(document.querySelector('.ev')).not.toHaveAttribute('data-framed');
   wide.unmount();
+  const withoutTools = renderEditor({
+    ...(presentation('fixed', 240, 160) as object),
+    categories: testCategories.map((category) => ({ ...category, canvas: undefined })),
+  });
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed', 'wide');
+  withoutTools.unmount();
   for (const shape of [presentation('fixed', 160, 240), presentation('responsive', 240, 160)]) {
     const { unmount } = renderEditor(shape);
     expect(ratio()).toBe('');

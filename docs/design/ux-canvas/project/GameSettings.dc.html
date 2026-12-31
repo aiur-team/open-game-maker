@@ -11,60 +11,226 @@
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-.gs-card{position:absolute;left:12px;right:12px;top:72px;border:3px solid var(--green);border-radius:30px;overflow:hidden;background:#24242a;box-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
-.gs-cover{position:relative;height:196px}
-.gs-cover img{width:100%;height:100%;object-fit:cover;display:block}
-.gs-x{position:absolute;top:12px;right:12px}
-.gs-body{padding:14px 14px 16px;background:linear-gradient(180deg,#2b3024,#23261f)}
-.gs-head{display:flex;align-items:flex-start;gap:10px}
-.gs-head .t{font:700 26px/1.1 var(--display);color:var(--ink)}
-.gs-head .s{font:700 14px/1.3 var(--body);color:var(--muted);margin-top:4px}
-.gs-plays{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(242,234,214,.25);font:700 14px/1 var(--body);color:var(--ink-2);white-space:nowrap}
-.gs-orbs{display:flex;gap:10px;margin:14px 0}
-.gs-orbs .on{box-shadow:inset 0 0 0 2px rgba(242,234,214,.5)}
-.gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.gs-tile{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 12px;border-radius:22px;background:rgba(15,14,22,.42);text-decoration:none;color:var(--ink)}
-.gs-tile .ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1.5px solid var(--k);background:color-mix(in srgb,var(--k) 18%,transparent);color:var(--k)}
-.gs-tile .tt{font:700 17px/1.1 var(--display);color:var(--ink)}
-.gs-tile .ss{font:700 12px/1.2 var(--body);color:var(--muted);margin-top:2px}
+<style>
+/* Games list, one game per row (core #1639). A second style beside Home's two-per-row grid, for a small catalogue.
+   Round 2 (the creator, 2026-11-29): an X on the opened game closes it back to the full list; Play and Edit split the row
+   with a fixed settings cog at its right (Publish, Versions, Activity, Access move behind it); cards get a soft drop
+   shadow and the shipped iOS glass rim; tablet landscape shows the large cover above the details; phone landscape opens
+   full screen with the details in a thin left column and the cover filling the right.
+   Portrait sizing rule: the opened unit never takes more than the viewport minus the top bar and --peek, so the next
+   cover is always partly on screen. */
+html,body{margin:0;height:100%;background:#0f0e16}
+.g.gl{position:fixed;inset:0;--bar:64px;--peek:72px;--gap:14px;--pad:14px;
+  /* A dark hairline just outside the glass edge. */
+  --card-outline:rgb(0 0 0/.7);
+  --card-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
+
+/* Top bar: the menu's controls, in their own strip so nothing sits on a game's art. */
+.gl .bar{position:absolute;left:0;right:0;top:0;height:var(--bar);padding:10px var(--pad) 0;display:flex;align-items:center;gap:10px;z-index:5}
+.gl .bar .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+/* the creator, 2026-12-14 (#2974): the blur comes with scrolling, so a list at rest has no band. */
+.gl .bar{border-radius:0;background:none;overflow:visible}
+.gl .bar.pinned-nav::before{display:none}
+.gl .bar .sp{flex:1}
+.gl .bar .orb{width:44px;height:44px}
+
+/* Game card */
+.gl .art{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:#000;padding:0;border:0;
+  box-shadow:0 0 0 .5px var(--card-outline),var(--card-shadow)}
+.gl .art::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--edge-light)}
+.gl .art>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* Logo slot (shared with #1633): uniform scale, centred, never closer than 8% to an edge. */
+.gl .art>img.lg{position:absolute;left:10%;right:10%;top:9%;bottom:9%;width:80%;height:82%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+.gl .art>.tx{position:absolute;inset:0;display:grid;place-items:center;font:700 30px/1 var(--display);text-shadow:0 3px 14px rgba(0,0,0,.8);color:var(--ink)}
+.gl .art>.pill{position:absolute;top:10px;left:10px}
+/* On the opened game the logo slot leaves the top-right corner to the X. */
+.gl .hero>img.lg{left:14%;right:14%;width:72%}
+.gl .x{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px}
+/* Prod title row (GameDetail): title, then a plays tag; creator and version on their own lines. New-game FAB. */
+/* The version is a tag at the right; the owner line is gone (creator 2026-12-23, #4012). Tags go under a title that needs the row (#4736). */
+.gl .trow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.gl .ttags{display:flex;gap:8px;flex:none}
+.gl .trow h2{flex:1 1 auto;min-width:0}
+.gl .plays{flex:none;gap:4px}
+.gl .info .meta+.meta{margin-top:-6px}
+.gl .fab{position:fixed;z-index:20;right:16px;bottom:24px;width:64px;height:64px}
+.gl.open .fab{display:none}
+
+/* Portrait list */
+.gl .list{position:absolute;inset:0;overflow-y:auto;padding:var(--bar) var(--pad) 24px;display:flex;flex-direction:column;gap:var(--gap);scrollbar-width:none;scroll-padding-top:var(--bar)}
+.gl .list::-webkit-scrollbar{display:none}
+.gl .unit{position:relative;flex:none;border-radius:var(--r-lg)}
+.gl .unit.sel{--details:232px;background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:0 0 0 2px var(--k),0 18px 44px rgba(0,0,0,.4)}
+.gl .unit.sel .art{border-radius:var(--r-lg) var(--r-lg) 0 0;
+  max-height:calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek));aspect-ratio:auto;height:calc((100vw - 2 * var(--pad)) * 9 / 16)}
+
+.gl .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.gl .info h2{font:700 24px/1.1 var(--display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl .meta{font:700 13px/1.2 var(--body);color:var(--muted);margin-top:-6px;font-variant-numeric:tabular-nums}
+.gl .desc{margin:0;font:600 14px/1.4 var(--body);color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gl .tags{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px;list-style:none;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent)}
+.gl .tags::-webkit-scrollbar{display:none}
+.gl .tags li{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 7px;border-radius:14px;font:700 12px/1 var(--body);white-space:nowrap;
+  color:var(--ink-2);background:color-mix(in srgb,var(--t) 16%,var(--card-fill-hi));border:1px solid color-mix(in srgb,var(--t) 45%,transparent)}
+.gl .tags li svg{color:var(--t)}
+/* Play and Edit take half each of what's left; the cog is a fixed circle at the right. */
+.gl .acts{--h:50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--h);gap:10px}
+.gl .acts.guest{grid-template-columns:minmax(0,1fr) var(--h)}
+.gl .acts .btn{min-height:var(--h);font-size:20px;padding:0 10px}
+.gl .acts .orb{width:var(--h);height:var(--h)}
+
+/* Landscape */
+.gl .stage,.gl .grid{display:none}
+@media (orientation:landscape){
+  .g.gl{--bar:56px;--pad:14px;--rail:clamp(220px,31vw,380px);--rowpeek:.4}
+  .gl .bar{height:var(--bar);padding-top:8px}
+  .gl .bar .logo{height:34px}
+  .gl .list{display:none}
+  /* Closed: a cover grid, two across on a phone, three on a tablet, the next row always partly showing. */
+  .gl .grid{display:grid;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:var(--bar) var(--pad) var(--pad);
+    --cols:2;--cg:12px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--cg);align-content:start;
+    grid-auto-rows:calc((100vw - 2 * var(--pad) - (var(--cols) - 1) * var(--cg)) / var(--cols) * 9 / 16)}
+  .gl .grid::-webkit-scrollbar{display:none}
+  .gl .grid .art{height:100%;aspect-ratio:auto}
+  .gl.open .grid{display:none}
+  /* Open: a cover rail on the left, the opened game's panel joined to its rail tile. */
+  .gl.open .stage{display:grid;position:absolute;left:var(--pad);right:var(--pad);top:var(--bar);bottom:var(--pad);grid-template-columns:var(--rail) minmax(0,1fr)}
+  .gl .rail{overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:6px 0 6px 2px;
+    /* two full rows and 40% of the third fit, so the next row always shows */
+    --tile:calc((100svh - var(--bar) - var(--pad) - 12px - 2 * 10px) / (2 + var(--rowpeek)))}
+  .gl .rail::-webkit-scrollbar{display:none}
+  .gl .rail .art{flex:none;height:auto;aspect-ratio:16/9;max-height:var(--tile);width:calc(100% - 12px);margin-right:12px}
+  .gl .rail .tab{flex:none;padding:6px 0 6px 6px;margin:-6px 0 -6px -2px;border-radius:calc(var(--r-lg) + 6px) 0 0 calc(var(--r-lg) + 6px);
+    background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:-2px 0 0 0 var(--k),0 -2px 0 0 var(--k),0 2px 0 0 var(--k)}
+  .gl .rail .tab .art{width:calc(100% - 6px);margin-right:6px}
+  .gl .panel{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:0 var(--r-lg) var(--r-lg) var(--r-lg);overflow:hidden;
+    background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:0 0 0 2px var(--k),0 18px 44px rgba(0,0,0,.4)}
+  .gl .panel.first{border-top-left-radius:0}
+  .gl .panel>.amb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22;filter:blur(18px) saturate(1.3);transform:scale(1.15)}
+  /* The large cover (the trailer plays here when the game has one), then the details. */
+  .gl .panel .hero{flex:1 1 auto;min-height:0;aspect-ratio:auto;border-radius:0;box-shadow:none}
+  .gl .panel .hero::after{display:none}
+  .gl .panel .info{position:relative;flex:none;padding:18px 22px 22px;gap:12px}
+}
+@media (orientation:landscape) and (min-height:600px){
+  .gl .grid{--cols:3;--cg:14px}
+  .gl .panel .info h2{font-size:32px}
+  .gl .panel .desc{font-size:16px;-webkit-line-clamp:1}
+  .gl .panel .tags li{height:32px;font-size:14px;padding:0 12px 0 9px}
+  .gl .panel .acts{--h:56px}
+  .gl .panel .acts .btn{font-size:22px}
+  .gl .panel .x{width:48px;height:48px;top:14px;right:14px}
+}
+/* Phone landscape, open: full screen, the details in a thin left column, the cover filling the right. */
+@media (orientation:landscape) and (max-height:599px){
+  .gl.open .bar{display:none}
+  .gl.open .stage{inset:0;grid-template-columns:minmax(0,1fr)}
+  .gl.open .rail{display:none}
+  .gl .panel{flex-direction:row-reverse;border-radius:0;box-shadow:none}
+  .gl .panel .hero{flex:1 1 auto;height:100%}
+  .gl .panel .info{width:clamp(250px,34vw,300px);justify-content:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+  .gl .panel .info h2{font-size:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .gl .panel .desc{font-size:13px}
+  .gl .panel .tags{margin:0 -16px;padding:0 16px}
+  .gl .panel .acts{--h:46px;gap:8px}
+  .gl .panel .acts .btn{font-size:18px}
+}
+/* Later decisions: games that are coming soon stand last, grey, with a stone tag (#2952, #3743, #3817); covers are never cropped
+   (2026-12-23, #4012); every opened game has the same aqua (#3924). */
+.gl .art.cs>img.bg{filter:grayscale(1)}.gl .art.cs>img.lg{filter:saturate(.5) drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.gl .art.cs>.pill.soon{background:color-mix(in oklab,var(--ink) 82%,var(--dark))}
+.gl .hero{background:#000}.gl .hero>img.bg{object-fit:contain}
+/* Game settings: the grid as it is live, with Download (creator 2026-12-15, #3037: keep the live grid, the redraws are not
+   wanted). The tiles open under the row of the opened game. A player has Forks (2026-12-15, #2967: player view approved) and Download. */
+.gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px}
+.gs-tile{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 10px;border:1px solid transparent;border-radius:18px;background:var(--card-fill);font:600 16px/1 var(--display)}
+.g a.gs-tile{color:var(--ink)}
+.gs-tile .ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--k) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent);color:var(--k)}
+.gs-tile .ss{display:block;font:700 12px/1.3 var(--body);color:rgba(255,255,255,.78)}
+@media (orientation:landscape) and (max-height:599px){.gs-grid{grid-template-columns:minmax(0,1fr)}}
+/* living background (creator 2026-12-14, #2949: "more of flowing gradients instead of just black with a few colored circles on top"; approved as it is live, December 22) */
+.gbd{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.gbd span{position:absolute;inset:-25%}
+.gbd span:nth-child(1){background:radial-gradient(closest-side,rgb(214 93 14/.32),rgb(214 93 14/.14) 55%,transparent);transform:translate(-22%,-17%) rotate(-12deg);--to:translate(-14%,-9%) rotate(8deg) scale(1.06)}
+.gbd span:nth-child(2){background:radial-gradient(closest-side,rgb(177 98 134/.3),rgb(177 98 134/.14) 55%,transparent);transform:translate(22%,-12%) rotate(12deg);--to:translate(12%,-3%) rotate(-10deg) scale(.95)}
+.gbd span:nth-child(3){background:radial-gradient(closest-side,rgb(69 133 136/.34),rgb(69 133 136/.15) 55%,transparent);transform:translate(0,21%) rotate(-8deg);--to:translate(9%,11%) rotate(14deg) scale(1.05)}
+@media (prefers-reduced-motion:no-preference){.gbd span{animation:gbd 90s ease-in-out infinite alternate}}
+@keyframes gbd{to{transform:var(--to)}}
 </style>
 </helmet>
-<div class="g phone">
-<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<div class="top" style="align-items:center;height:68px;padding-top:6px">
+<div class="g gl rim open" id="root">
+<div class="gbd" aria-hidden="true"><span></span><span></span><span></span></div>
+<div class="bar pinned-nav">
 <a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
 <div class="sp"></div>
-<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+<a class="orb edge" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
 </div>
-<div class="gs-card">
-<div class="gs-cover"><img src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><a class="orb gs-x" href="{{closeHref}}" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a></div>
-<div class="gs-body">
-<div class="gs-head"><div><div class="t">Blobs VS Blocks</div><div class="s">{{ownerLabel}}</div></div><span class="gs-plays"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"></path></svg>12 plays</span></div>
-<div class="gs-orbs">
-<a class="orb" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks" style="background:var(--gloss),rgba(148,215,66,.35)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a>
-<button class="orb on" type="button" aria-label="Blobs VS Blocks settings" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+<div class="list" id="list"><section class="unit sel" style="--k:#6fd6b4" aria-label="Blobs VS Blocks"><button class="art hero" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="">
+  </button><a class="orb x" href="Games.dc.html" aria-label="Close Blobs VS Blocks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a><div class="info">
+  <div class="trow"><h2>Blobs VS Blocks</h2><span class="ttags"><span class="tag version">v14.2.0</span><span class="tag plays"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>42 plays</span></span></div>
+  <p class="desc">Squish, stack and bounce your blobs past the blocks before they box you in.</p>
+  <ul class="tags" aria-label="Tags"><li style="--t:#7fe39a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg>Puzzle</li><li style="--t:#b6e36b"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"></path></svg>Versus</li><sc-if value="{{isNative}}" hint-placeholder-val="{{ true }}"><li style="--t:#74c8ed"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Online</li></sc-if></ul>
+  <div class="acts {{actsCls}}"><a class="btn go lg" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><sc-if value="{{canEdit}}" hint-placeholder-val="{{ true }}"><a class="btn new lg" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"></path></svg></a></sc-if><a class="orb" href="{{gameHref}}" aria-label="Blobs VS Blocks settings" aria-expanded="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
+  <div class="gs-grid">
+<sc-if value="{{isOwner}}" hint-placeholder-val="{{ true }}"><a class="gs-tile" href="Activity.dc.html" style="--k:#d795e4"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></span><span><span class="tt">Activity</span></span></a>
+<a class="gs-tile" href="Versions.dc.html" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 256 256" width="22" height="22" stroke-width="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(0 -4)"><path d="M72 48v112a40 40 0 0 0 40 40h72M72 88h48a32 32 0 0 0 32-32v-8M152 48l-20-20M152 48l20-20M184 200l-20-20M184 200l-20 20"></path></g></svg></span><span><span class="tt">Versions</span><span class="ss">v14.2.0</span></span></a></sc-if>
+<a class="gs-tile" href="{{forksHref}}" style="--k:#ff9133"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span><span class="tt">Forks</span></span></a>
+<sc-if value="{{isOwner}}" hint-placeholder-val="{{ true }}"><a class="gs-tile" href="Access.dc.html" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 256 256" width="22" height="22" stroke-width="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="128" cy="72" r="36"></circle><path d="M56 216v-32a72 72 0 0 1 144 0v32"></path></svg></span><span><span class="tt">Access</span><span class="ss">5 people</span></span></a>
+<a class="gs-tile" href="ABAllowlist.dc.html" style="--k:#ffbf32"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span><span><span class="tt">Assets</span></span></a></sc-if>
+<a class="gs-tile" href="{{downloadHref}}" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"></path></svg></span><span><span class="tt">Download</span></span></a>
+<sc-if value="{{isImported}}" hint-placeholder-val="{{ false }}"><a class="gs-tile" href="ExternalGames.dc.html" data-visible-for="imported-games" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span><span class="tt">Source &amp; updates</span></span></a></sc-if>
 </div>
-<div class="gs-grid">
-<a class="gs-tile" href="Activity.dc.html" style="--k:#d795e4"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></span><span class="tt">Activity</span></a>
-<a class="gs-tile" href="Versions.dc.html" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v9a4 4 0 0 0 4 4h6M14 14l3 3-3 3M7 4l-2 2M7 4l2 2"></path></svg></span><span class="tt">Versions</span></a>
-<a class="gs-tile" href="ForksTree.dc.html" style="--k:#ff9133"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span class="tt">Forks</span></a>
-<a class="gs-tile" href="AccessEntry.dc.html" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M5 21v-1a7 7 0 0 1 14 0v1"></path></svg></span><span><span class="tt" style="display:block">Access</span><span class="ss" style="display:block">5 people</span></span></a>
-<a class="gs-tile" href="ABAllowlist.dc.html" style="--k:#ffbf32"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span><span class="tt">Assets</span></a>
-<sc-if value="{{isImported}}" hint-placeholder-val="{{ false }}">
-<a class="gs-tile" href="ExternalGames.dc.html" data-visible-for="imported-games" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span class="tt">Source &amp; updates</span></a>
-</sc-if>
+</div></section><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button></div><div class="unit"><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
+  <span class="pill soon">Coming soon</span></button></div></div>
+<div class="grid" id="grid"><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
+  </button><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
+  <span class="pill soon">Coming soon</span></button></div>
+<div class="stage" id="stage"><div class="rail" id="rail"><div class="tab" style="--k:#6fd6b4"><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
+  </button></div><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt=""><span class="pill soon">New</span></button><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt=""><span class="pill soon">New</span></button><button class="art cs" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
+  <span class="pill soon">Coming soon</span></button></div><div class="panel" id="panel" style="--k:#6fd6b4;"><img class="amb" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="" aria-hidden="true"><button class="art hero" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="">
+  </button><a class="orb x" href="Games.dc.html" aria-label="Close Blobs VS Blocks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a><div class="info">
+  <div class="trow"><h2>Blobs VS Blocks</h2><span class="ttags"><span class="tag version">v14.2.0</span><span class="tag plays"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>42 plays</span></span></div>
+  <p class="desc">Squish, stack and bounce your blobs past the blocks before they box you in.</p>
+  <ul class="tags" aria-label="Tags"><li style="--t:#7fe39a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg>Puzzle</li><li style="--t:#b6e36b"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"></path></svg>Versus</li><sc-if value="{{isNative}}" hint-placeholder-val="{{ true }}"><li style="--t:#74c8ed"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Online</li></sc-if></ul>
+  <div class="acts {{actsCls}}"><a class="btn go lg" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><sc-if value="{{canEdit}}" hint-placeholder-val="{{ true }}"><a class="btn new lg" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"></path></svg></a></sc-if><a class="orb" href="{{gameHref}}" aria-label="Blobs VS Blocks settings" aria-expanded="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
+  <div class="gs-grid">
+<sc-if value="{{isOwner}}" hint-placeholder-val="{{ true }}"><a class="gs-tile" href="Activity.dc.html" style="--k:#d795e4"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></span><span><span class="tt">Activity</span></span></a>
+<a class="gs-tile" href="Versions.dc.html" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 256 256" width="22" height="22" stroke-width="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(0 -4)"><path d="M72 48v112a40 40 0 0 0 40 40h72M72 88h48a32 32 0 0 0 32-32v-8M152 48l-20-20M152 48l20-20M184 200l-20-20M184 200l-20 20"></path></g></svg></span><span><span class="tt">Versions</span><span class="ss">v14.2.0</span></span></a></sc-if>
+<a class="gs-tile" href="{{forksHref}}" style="--k:#ff9133"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span><span class="tt">Forks</span></span></a>
+<sc-if value="{{isOwner}}" hint-placeholder-val="{{ true }}"><a class="gs-tile" href="Access.dc.html" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 256 256" width="22" height="22" stroke-width="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="128" cy="72" r="36"></circle><path d="M56 216v-32a72 72 0 0 1 144 0v32"></path></svg></span><span><span class="tt">Access</span><span class="ss">5 people</span></span></a>
+<a class="gs-tile" href="ABAllowlist.dc.html" style="--k:#ffbf32"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span><span><span class="tt">Assets</span></span></a></sc-if>
+<a class="gs-tile" href="{{downloadHref}}" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"></path></svg></span><span><span class="tt">Download</span></span></a>
+<sc-if value="{{isImported}}" hint-placeholder-val="{{ false }}"><a class="gs-tile" href="ExternalGames.dc.html" data-visible-for="imported-games" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" stroke-width="1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span><span class="tt">Source &amp; updates</span></span></a></sc-if>
 </div>
-</div>
-</div>
+</div></div></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"gameOrigin":{"editor":"enum","options":["native","imported"],"default":"native"},"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"gameOrigin":{"editor":"enum","options":["native","imported"],"default":"native"},"role":{"editor":"enum","options":["owner","player"],"default":"owner"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
     var imported = this.props.gameOrigin === 'imported';
     if (typeof location !== 'undefined') imported = imported || new URLSearchParams(location.search).get('origin') === 'imported';
-    return { isImported: imported, ownerLabel: imported ? 'Kim · Imported example' : 'Kim', closeHref: imported ? 'GamesOpen.dc.html?origin=imported' : 'Games.dc.html' };
+    var player = this.props.role === 'player';
+    return {
+      isNative: !imported, isImported: imported && !player, isOwner: !player, canEdit: !imported && !player, actsCls: imported || player ? 'guest' : '',
+      gameHref: player ? 'GamesOpenPlayer.dc.html' : (imported ? 'GamesOpen.dc.html?origin=imported' : 'GamesOpen.dc.html'),
+      forksHref: player ? 'ForksStates.dc.html' : 'ForksTree.dc.html',
+      downloadHref: 'ExportDevice.dc.html?exportFrom=' + (player ? 'player' : 'access')
+    };
   }
 }
 </script>

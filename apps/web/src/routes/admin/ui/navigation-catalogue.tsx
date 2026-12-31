@@ -6,7 +6,7 @@ export const PINNED_NAV_ENTRY: Entry = {
   id: 'pinned-navigation',
   name: 'GlassPinnedNav',
   status: 'preferred',
-  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window. GlassPinnedFoot is the same band at the bottom of a list that goes on, with a button that shows more of it.',
+  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window. GlassPinnedFoot is the same band at the bottom of a list that goes on, with a button that shows more of it. material="canvas" is for a page whose board has no glass rim: the app’s Menu orb takes the canvas’s plain edge too.',
   importLine: "import { GlassPinnedNav, GlassPinnedFoot, GlassOrb } from '../components/glass';",
   exports: ['GlassPinnedNav', 'GlassPinnedFoot'],
   material: 'glass',

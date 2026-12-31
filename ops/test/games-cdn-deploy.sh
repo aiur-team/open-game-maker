@@ -101,7 +101,7 @@ printf 'OGM_ASSET_CDN_R2_BUCKET=prod-assets\nOGM_PLAY_TOKEN_SECRET=short\n' > "$
 run "$sha1"
 expect 65 'a short secret'
 secret=$(printf 's%.0s' {1..40})
-printf 'OGM_ASSET_CDN_R2_BUCKET=prod-assets\nOGM_PLAY_TOKEN_SECRET=%s\n' "$secret" > "$OGM_ENV_DIR/api.env"
+printf 'OGM_ASSET_CDN_R2_BUCKET=prod-assets\nOGM_PLAY_TOKEN_SECRET=%s\nOGM_STUDIO_API_URL=https://studio.example\n' "$secret" > "$OGM_ENV_DIR/api.env"
 run "$side"
 expect 3 'a SHA off main'
 [[ ! -e $scratch/api.json ]] || fail 'a refused deploy called Cloudflare'
@@ -119,14 +119,24 @@ expect 1 'an account that does not say its workers.dev name'
 assert_not_grep 'uploaded' "$scratch/out"
 mv "$OGM_ENV_DIR/web.env.bak" "$OGM_ENV_DIR/web.env"
 
+# An admin paused Cloudflare on Admin > Resources: nothing is sent.
+stops=$HOME/.local/share/ogm/cost-stops.json
+mkdir -p "$(dirname "$stops")"
+printf '{"stopped":["cloudflare"]}\n' > "$stops"
+run "$sha1"
+expect 3 'a paused Cloudflare'
+assert_grep 'paused by an admin' "$scratch/out"
+assert_not_grep 'uploaded 1' "$scratch/out"
+printf '{"stopped":["netlify"]}\n' > "$stops"
+
 # The first deploy creates the Worker, then checks the version on its own address with every live game, then switches.
 run "$sha1"
 expect 0 'the first deploy'
 assert_eq 'https://VERSION-ogm-games-cdn.example.workers.dev secret https://app.prod.example g1/b1,g3/b3' \
   "$(cat "$scratch/checks")" 'the check before the switch'
 [[ $(live) == "${sha1:0:12}-"* ]] || fail "live is $(live)"
-assert_eq "https://app.prod.example https://*.example.workers.dev prod-assets $secret" \
-  "$(api '.versions[.live].set | .APP_ORIGINS + " " + .BUCKET + " " + .PLAY_TOKEN_SECRET')" 'what the version carries'
+assert_eq "https://app.prod.example https://*.example.workers.dev prod-assets $secret https://studio.example" \
+  "$(api '.versions[.live].set | .APP_ORIGINS + " " + .BUCKET + " " + .PLAY_TOKEN_SECRET + " " + .STUDIO_API_ORIGIN')" 'what the version carries'
 assert_grep 'no address for players yet' "$scratch/out"
 assert_not_grep "$secret" "$scratch/out"
 assert_not_grep 'token-abc' "$scratch/out"

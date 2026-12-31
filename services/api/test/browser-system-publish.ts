@@ -42,7 +42,7 @@ export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
   deps.db
     .insert(schema.releases)
     .values({
-      id: 'release-system-test',
+      id: 'release_01BX5ZZKBKACTAV9WEVGEMMVS0',
       gameId,
       seq: 1,
       version: '1.0.0',
@@ -55,5 +55,7 @@ export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
       publishedAt,
     })
     .run();
-  deps.sqlite.prepare('UPDATE games SET published_release_id = ? WHERE id = ?').run('release-system-test', gameId);
+  deps.sqlite
+    .prepare('UPDATE games SET published_release_id = ? WHERE id = ?')
+    .run('release_01BX5ZZKBKACTAV9WEVGEMMVS0', gameId);
 }

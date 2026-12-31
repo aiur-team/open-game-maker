@@ -260,6 +260,7 @@ if ((dry_run)); then
   finish 0
 fi
 
+not_stopped railway
 for service in "${services[@]}"; do
   previous[$service]=$(last_success "$service")
   say "$service: current deployment ${previous[$service]:-none}"

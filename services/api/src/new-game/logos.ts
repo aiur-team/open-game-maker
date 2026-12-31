@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
+import { isStopped } from '../costs/stops.js';
 import type { GameRow } from '../games/games.js';
 import { calmRetryId, hasCalmMiddle } from './backgrounds.js';
 import {
@@ -198,6 +199,11 @@ async function requestImages(deps: AppDeps, input: LogoInput, baseHash?: string,
   };
 }
 
+function refusal(deps: AppDeps): LogoFailureReason | undefined {
+  if (!deps.config.newGameLogoWorkspace) return 'not_configured';
+  return isStopped(deps.db, 'images') ? 'paused_by_admin' : undefined;
+}
+
 export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoResult> {
   const { newGameLogoWorkspace } = deps.config;
   const kind = input.kind ?? 'logo';
@@ -209,7 +215,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   };
   const baseHash = imageHash(input.base, kind);
   const logoHash = kind === 'background' ? imageHash(input.logo, 'logo') : undefined;
-  const configured = !!newGameLogoWorkspace;
+  const refused = refusal(deps);
   const request = deps.sqlite
     .transaction(() => {
       if (input.requestKey) {
@@ -229,7 +235,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
         const existing = recentRequest(deps, ownerId, input);
         if (existing) return { request: existing, enqueue: false };
       }
-      const countRecent = configured
+      const countRecent = !refused
         ? (deps.db
             .select({ value: count() })
             .from(table)
@@ -243,17 +249,14 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             )
             .get()?.value ?? 0)
         : 0;
-      const enqueue = configured && countRecent < maxQueuedPerHour;
-      const reason: LogoFailureReason | undefined = !configured
-        ? 'not_configured'
-        : !enqueue
-          ? 'hourly_limit'
-          : undefined;
+      const enqueue = !refused && countRecent < maxQueuedPerHour;
+      const reason: LogoFailureReason | undefined = refused ?? (enqueue ? undefined : 'hourly_limit');
       const request: LogoResult = { ...writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), reason };
       return { request, enqueue };
     })
     .immediate();
-  if (!newGameLogoWorkspace || (!request.enqueue && !request.recover)) return settleLogoOptions(deps, request.request);
+  if (!newGameLogoWorkspace || refused || (!request.enqueue && !request.recover))
+    return settleLogoOptions(deps, request.request);
   const id = request.request.id;
   let active = submissions.get(deps);
   if (!active) {
@@ -409,6 +412,7 @@ async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<L
 
 /** Kevin, 2026-12-20: "retry once if it fails": the busy background is edited to calm its middle. */
 async function retryBusyBackground(deps: AppDeps, workspace: string, request: LogoRequest, image: Buffer) {
+  if (isStopped(deps.db, 'images')) return undefined;
   const retry = { ...request, attempt: 1 };
   const claimed = deps.db
     .update(table)

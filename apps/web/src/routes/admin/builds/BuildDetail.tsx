@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { Job } from '@ogm/contracts';
 
-import { GlassButton, GlassInput } from '../../../components/glass';
+import { GlassButton, GlassInput, GlassPane } from '../../../components/glass';
 import { conversationJobQueryKey } from '../../../features/build-chat/conversation';
 import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../../features/build-chat/jobs';
@@ -27,29 +27,28 @@ export function BuildDetail() {
   const pause = build && budgetPauseLabel(build.job);
   return (
     <section>
-      <p className="admin-kicker">Build detail</p>
       <h2>{build?.game.title ?? jobId}</h2>
       {pause && <p role="status">{pause}</p>}
       {build && pause && me.attested && requireAdmin(me.data ?? null) === 'ok' && (
         <RaiseBuildCap key={jobId} build={build} settings={settings.data} />
       )}
       <div className="admin-stat-grid">
-        <article className="admin-stat">
+        <GlassPane className="admin-stat">
           <span>Cost</span>
           <strong>
             {timeline.data.aiur.usageMicroUsd === null
               ? 'Unknown'
               : formatUnits(timeline.data.aiur.usageMicroUsd, settings.data.unitLabel, settings.data.microUsdPerUnit)}
           </strong>
-        </article>
-        <article className="admin-stat">
+        </GlassPane>
+        <GlassPane className="admin-stat">
           <span>Retries</span>
           <strong>{timeline.data.aiur.retries ?? 'Unknown'}</strong>
-        </article>
-        <article className="admin-stat">
+        </GlassPane>
+        <GlassPane className="admin-stat">
           <span>Repair attempts</span>
           <strong>{timeline.data.aiur.phases.filter(({ transition }) => transition === 'rework').length}</strong>
-        </article>
+        </GlassPane>
       </div>
       <Timeline timeline={timeline.data} />
     </section>
@@ -85,7 +84,7 @@ function RaiseBuildCap({ build, settings }: { build: AdminBuild; settings: Admin
 
   return (
     <form
-      className="admin-settings-grid"
+      className="ogm-glass-pane admin-settings-grid"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid && !raise.isPending) raise.mutate(amountMicroUsd);

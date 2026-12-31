@@ -173,6 +173,19 @@ fault check-red
 run "$sha2" --dry-run
 expect 1 'a dry run of a build that does not work'
 
+# An admin paused Cloudflare on Admin > Resources: nothing is built or sent.
+fault ''
+stops=$HOME/.local/share/ogm/cost-stops.json
+mkdir -p "$(dirname "$stops")"
+for written in '{"stopped":["cloudflare"]}' 'half a fi'; do
+  printf '%s\n' "$written" > "$stops"
+  run "$sha2"
+  expect 3 'a paused Cloudflare'
+  assert_grep 'paused by an admin' "$scratch/out"
+  assert_eq 'wrangler deployments status --json' "$(calls)" 'a paused deploy only reads'
+done
+printf '{"stopped":["netlify"]}\n' > "$stops"
+
 # A start page that never reports ready stops the first deploy before it creates anything.
 fault start-page-red
 run "$sha2"

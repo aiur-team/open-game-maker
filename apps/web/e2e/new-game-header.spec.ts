@@ -39,7 +39,7 @@ for (const { step, title } of [
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',
-          'rgba(40, 36, 52, 0.62)',
+          'rgba(57, 54, 67, 0.5)',
         );
       }
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -191,7 +191,7 @@ test('New Game actions remain clickable above the Executor chat', async ({ page 
     if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
     else await expect(page.locator('.executor-chat-bar')).toBeVisible();
     const controls = page.locator(
-      '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
+      '.new-genre-actions button, .new-game-asset-step:has(.new-head-next) .new-game-head button, .new-game-foot button, .new-logo-actions button',
     );
     await expect(controls).toHaveCount(2);
     for (const control of await controls.all()) {
@@ -208,7 +208,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
   await installNewRoutes(page);
   await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
   const skip = page.getByRole('button', { name: 'Skip', exact: true });
-  await expect(skip).toHaveCSS('background-color', 'rgba(40, 36, 52, 0.62)');
+  await expect(skip).toHaveCSS('background-color', 'rgba(57, 54, 67, 0.5)');
   for (const theme of ['light', 'prism']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.ogmTheme = value;
@@ -221,7 +221,7 @@ test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
 test('Assets detail remains full width and returns to the browser', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
-  await installNewRoutes(page);
+  await installNewRoutes(page, 'model');
   await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   await page.getByRole('button', { name: /^Pixel Art,/ }).click();
@@ -242,3 +242,41 @@ test('Assets detail remains full width and returns to the browser', async ({ pag
   await detail.locator('header button').first().click();
   await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible();
 });
+
+for (const viewport of [
+  { width: 844, height: 390 },
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+]) {
+  test(`the choices and Next share the page at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
+    await page.setViewportSize(viewport);
+    await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+    await installNewRoutes(page);
+    for (const step of ['vibe', 'family', 'world', 'players']) {
+      await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
+      const grid = page.locator('.new-option-grid');
+      await expect(grid.getByRole('button').first()).toBeVisible();
+      const box = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+      const [next, back, choices, last] = [
+        await box(page.getByRole('button', { name: 'Next', exact: true })),
+        await box(page.getByRole('button', { name: 'Back', exact: true })),
+        await box(grid),
+        await box(grid.getByRole('button').last()),
+      ];
+      const skip = page.getByRole('button', { name: 'Skip', exact: true });
+      if (viewport.height <= 480) {
+        /* NgSoundALandscape: the round Next in the header, level with Back, and no Skip. */
+        await expect(skip).toBeHidden();
+        expect([next.width, next.height], step).toEqual([44, 44]);
+        expect(next.y, step).toBeCloseTo(back.y, 0);
+        expect(viewport.width - next.x - next.width, step).toBeCloseTo(back.x, 0);
+        expect(last.y + last.height, step).toBeLessThanOrEqual(viewport.height);
+      } else {
+        expect((await box(skip)).x, step).toBeCloseTo(choices.x, 0);
+        expect(next.x + next.width, step).toBeCloseTo(choices.x + choices.width, 0);
+        expect(last.y + last.height, step).toBeLessThanOrEqual(next.y);
+      }
+    }
+  });
+}

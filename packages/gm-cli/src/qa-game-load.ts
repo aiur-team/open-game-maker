@@ -112,7 +112,8 @@ export async function measureGameLoad(page: Page, origin: string, gameId: string
     samples.push(
       (async () => {
         const response = await request.response();
-        if (!response || response.fromServiceWorker()) return null;
+        /* A page makes a blob: address itself; reading it downloads nothing. */
+        if (!response || response.fromServiceWorker() || request.url().startsWith('blob:')) return null;
         const sizes = await request.sizes();
         const url = new URL(request.url());
         return {

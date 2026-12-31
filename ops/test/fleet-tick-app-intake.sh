@@ -9,7 +9,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 
 cp "$repo/ops/test/fixtures/fleet-tick.py" "$scratch/"
 
-for name in app-intake app-wake; do
+for name in app-intake app-wake cost-stop; do
   patch --batch --silent --fuzz=0 -d "$scratch" -p1 < "$repo/ops/patches/fleet-tick-$name.patch"
 done
 
@@ -31,6 +31,7 @@ state.mkdir()
 queue = state / "queue.txt"
 tick.S, tick.QUEUE, tick.E = str(state), str(queue), str(state)
 tick.STATE, tick.WAKE, tick.WORK_STATE = str(state / "tick.json"), str(state / "app-wake"), str(state / "work-ingest.json")
+tick.COST_STOPS = str(state / "cost-stops.json")
 tick.NOW, tick.MAX_RUNNING, tick.PC, tick.load15 = 0, 8, "fake-pc", lambda: load
 tick.REPO = {"og": "example/games", "core": "example/core"}
 (state / "nuc-skip.txt").write_text("og31\n44\n")
@@ -464,6 +465,17 @@ for hold in ("pr-brake", "freeze-on"):
     assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"], hold
     assert launches == [["og", "8"]], launches
     (state / hold).unlink()
+
+# While an admin has stopped the agents, no row starts and every row stays; they start once the agents are back (#3721).
+stops = Path(tick.COST_STOPS)
+for written in ('{"stopped":["agents"]}', "half a fi"):
+    stops.write_text(written)
+    assert run(["core 90"], ["og 8"], load15=10) == ["og 8 --app-intake", "core 90"], written
+    assert not launches and any("STOPPED by an admin" in msg for msg in logs), (launches, logs)
+    assert wake(fleet, ["og 8"], load15=10) == ["og 8 --app-intake"] + fleet and not launches
+stops.write_text('{"stopped":["netlify"]}')
+assert run(["og 8 --app-intake", "core 90"], [], load15=10) == ["core 92"]
+assert launches == [["og", "8"], ["core", "90"]], launches
 
 # The path unit, the API and the tick must name one file, and the service's flag must reach the app-only pass.
 source = (root / "fleet-tick.py").read_text()

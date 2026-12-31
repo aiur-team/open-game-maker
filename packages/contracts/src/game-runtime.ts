@@ -10,6 +10,7 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { vec3Schema } from './input.js';
 import type { EditorLine } from './editor-line.js';
 import type { HeldThing } from './held.js';
+import type { EditorRing } from './rings.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
@@ -114,6 +115,12 @@ export interface GameInstance<D, S> {
    */
   drawHeld?(thing: HeldThing): boolean;
   /**
+   * Draw these rings on the floor under the selected things, and no others, and say whether they were drawn; where they
+   * were not, the editor lays its own over the picture. A picture only: not in the rules, the save or the design. Needs
+   * `worldToScreen`.
+   */
+  drawRings?(rings: readonly EditorRing[]): boolean;
+  /**
    * Every value of the manifest's `editor.test`, whole each time: before a fight in the arena, when one changes, and with
    * their defaults when the test is over. They are for this run only: keep them out of the save and the design. A value
    * with `applies: 'restart'` starts the game over.
@@ -189,6 +196,11 @@ export type Viewport = {
   h: number;
   dpr: number;
   orientation: 'landscape' | 'portrait';
+  /**
+   * Keep everything a player reads or presses inside this, on every screen. A game that does says `safe-area` in the
+   * manifest's `capabilities`: the app may then lay a bar over its bottom edge, which counts here. Any other game's
+   * frame ends at that bar.
+   */
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;
@@ -259,6 +271,11 @@ export interface HostApi {
   test: { register(hooks: GmTestHooks): void };
   /** Hide the host Pause control on the game's own menu screens; it shows by default and again after a reload. */
   setHostPauseVisible?(visible: boolean): void;
+  /**
+   * Say `false` on the title and in the menus before a game, `true` once one is going on. A player who leaves the app
+   * and comes back then finds those menus as they were; in play, or when a game says nothing, the pause menu opens.
+   */
+  setInPlay?(inPlay: boolean): void;
   /** Open the host-owned pause menu, or its page with Invite and Join. The player resumes there. An older app opens its first page. */
   requestPause?(page?: 'more'): void;
   /**

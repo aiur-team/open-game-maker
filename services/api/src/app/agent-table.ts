@@ -1,7 +1,7 @@
 /**
  * Closed to every agent (#4691): the host's own routes, and the account itself, which stays with the person: signing in,
- * passkeys and sessions, pairing, approving and ending agents, voice tokens, the outbox that holds sign-in links, and push
- * subscriptions, which would go on after the agent ends.
+ * passkeys and sessions, pairing, approving and ending agents, voice tokens, the outbox that holds sign-in links, push
+ * subscriptions, which would go on after the agent ends, and cost limits and stops: no agent may lift a stop on agents.
  */
 export const neverForAgents: readonly string[] = [
   '/internal/',
@@ -16,6 +16,7 @@ export const neverForAgents: readonly string[] = [
   '/api/v1/voice/',
   '/api/v1/push/subscriptions',
   '/api/v1/admin/mail',
+  '/api/v1/admin/costs/',
 ];
 
 /**
@@ -47,6 +48,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/admin/assets': 'GET PATCH',
   '/api/v1/admin/budget': 'GET',
   '/api/v1/admin/builds': 'GET',
+  '/api/v1/admin/costs': 'GET',
   '/api/v1/admin/game-imports': 'POST',
   '/api/v1/admin/game-imports/:id': 'GET',
   '/api/v1/admin/game-imports/:id/cancel': 'POST',
@@ -83,6 +85,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/blobs/sha256/:hex': 'GET',
   '/api/v1/budget/estimate': 'POST',
   '/api/v1/budget/status': 'GET',
+  '/api/v1/build-files/:gameId/:buildId/:file': 'GET',
   '/api/v1/core/commands/:id/answer': 'POST',
   '/api/v1/core/commands/:id/dismiss': 'POST',
   '/api/v1/core/commands/:id/missing-media': 'POST',
@@ -105,6 +108,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/game-drafts/:id/abandon': 'POST',
   '/api/v1/game-drafts/:id/attach-game': 'POST',
   '/api/v1/game-drafts/:id/complete': 'POST',
+  '/api/v1/game-drafts/:id/plan': 'POST',
   '/api/v1/forkable-games': 'GET',
   '/api/v1/games': 'POST GET',
   '/api/v1/games/:gameId/access': 'GET',
@@ -145,6 +149,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/branches/:branchId/merges/:planId/land': 'POST',
   '/api/v1/games/:gameId/branches/:branchId/merges/:planId/preview': 'POST',
   '/api/v1/games/:gameId/branches/:branchId/merges/:planId/resolve-all': 'POST',
+  '/api/v1/games/:gameId/branches/:branchId/merges/:planId/retry': 'POST',
   '/api/v1/games/:gameId/branches/:branchId/merges/:planId/rollback': 'POST',
   '/api/v1/games/:gameId/build-activity/build-order': 'GET',
   '/api/v1/games/:gameId/build-activity/history': 'GET',
@@ -158,6 +163,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/change-notes': 'POST',
   '/api/v1/games/:gameId/changes': 'POST',
   '/api/v1/games/:gameId/changes/:change': 'GET',
+  '/api/v1/games/:gameId/clashing-offers': 'GET',
   '/api/v1/games/:gameId/commands': 'GET',
   '/api/v1/games/:gameId/commands/:decisionId/answer': 'POST',
   '/api/v1/games/:gameId/commands/:decisionId/dismiss': 'POST',
@@ -188,6 +194,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/manifest': 'GET',
   '/api/v1/games/:gameId/narration/blobs/:hex': 'GET',
   '/api/v1/games/:gameId/narration/render': 'POST',
+  '/api/v1/games/:gameId/offerable': 'GET',
+  '/api/v1/games/:gameId/offerable/:branchId': 'GET',
   '/api/v1/games/:gameId/offers': 'POST',
   '/api/v1/games/:gameId/offers/:offerId/decline': 'POST',
   '/api/v1/games/:gameId/offers/:offerId/take': 'POST',
@@ -230,15 +238,24 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/snapshots': 'POST',
   '/api/v1/games/:gameId/snapshots/:snapshotId': 'GET',
   '/api/v1/games/:gameId/source': 'GET',
+  '/api/v1/games/:gameId/tickets/:ticket/claim': 'POST',
   '/api/v1/games/:gameId/tickets/:ticket/conversation': 'GET POST',
   '/api/v1/games/:gameId/tickets/:ticket/conversation/uploads': 'POST',
   '/api/v1/games/:gameId/tickets/:ticket/detail': 'GET',
+  '/api/v1/games/:gameId/tickets/:ticket/finish': 'POST',
+  '/api/v1/games/:gameId/tickets/:ticket/labels': 'GET',
   '/api/v1/games/:gameId/tickets/:ticket/missing-review': 'POST',
   '/api/v1/games/:gameId/tickets/:ticket/model': 'GET PUT',
+  '/api/v1/games/:gameId/tickets/:ticket/progress': 'POST',
+  '/api/v1/games/:gameId/tickets/:ticket/reviews': 'POST',
+  '/api/v1/games/:gameId/tickets/:ticket/reviews/:reviewId': 'GET',
   '/api/v1/games/:gameId/tickets/:ticket/stills': 'GET',
   '/api/v1/games/:gameId/tickets/:ticket/timeline': 'GET',
   '/api/v1/games/:gameId/tickets/:ticket/workflow': 'GET',
   '/api/v1/games/:gameId/tickets/completed': 'GET',
+  '/api/v1/games/:gameId/uploads': 'POST',
+  '/api/v1/games/:gameId/uploads/:buildId': 'GET',
+  '/api/v1/games/:gameId/uploads/:buildId/pictures/:picture': 'GET',
   '/api/v1/games/:gameId/upstream-update': 'GET',
   '/api/v1/games/:gameId/workers': 'GET',
   '/api/v1/games/:id': 'GET PATCH',

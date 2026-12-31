@@ -196,7 +196,7 @@ export function createEditorScene(
 export function saveEditorScene(
   gameId: string,
   scene: string,
-  body: { baseRev: number; doc: SceneDoc; label?: string },
+  body: { baseRev: number; doc: SceneDoc; label?: string; replaces?: number },
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
   return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
     method: 'POST',
@@ -344,15 +344,13 @@ export function getOptionalSaves(
   expectedUserId?: string,
   signal?: AbortSignal,
   branch?: string,
+  timeoutMs?: number,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
   const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
-  return withDeadline(signal, (requestSignal) =>
-    optionalApi(path, {
-      signal: requestSignal,
-      cache: 'no-store',
-      headers: { ...saveAccountHeaders(expectedUserId), ...(branch ? { 'x-save-branch': branch } : {}) },
-    }),
-  );
+  const headers = { ...saveAccountHeaders(expectedUserId), ...(branch ? { 'x-save-branch': branch } : {}) };
+  const request = (bounded: AbortSignal) =>
+    optionalApi<{ slots: SaveSlot[] }>(path, { signal: bounded, cache: 'no-store', headers });
+  return withDeadline(signal, request, timeoutMs);
 }
 
 export {

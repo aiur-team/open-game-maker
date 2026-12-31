@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { workspaceRoot } from '../../outbox.js';
 import { designGate } from '../../look/design-gate.js';
+import { labelsFor } from '../../skills/catalog.js';
 
 type Issue = { labels?: (string | { name?: string })[]; body?: string | null };
 
@@ -36,7 +37,8 @@ export const command: GmCommand = {
       } catch {
         throw new CommandError(`could not read ticket ${ticket} from GitHub`);
       }
-    const labels = (issue.labels ?? []).map((label) => (typeof label === 'string' ? label : (label.name ?? '')));
+    const named = (issue.labels ?? []).map((label) => (typeof label === 'string' ? label : (label.name ?? '')));
+    const labels = labelsFor(ctx.cwd, ctx.skillsDir, named);
     const result = designGate(workspaceRoot(ctx.cwd), labels, issue.body ?? '');
     if (ctx.json) ctx.out(JSON.stringify({ ticket: Number(ticket), ...result }));
     else if (!result.applies) ctx.out(`design gate: ticket ${ticket} claims no approved design; not gated`);

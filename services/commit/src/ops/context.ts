@@ -1,8 +1,10 @@
 import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 import type { CopyHistory } from '../copy-history.js';
+import type { OfferCarrier } from '../offer-carrier.js';
 import type { GameRepositoryRecords } from '../game-repository-record.js';
 import type { BoundaryGate } from '../gate.js';
+import type { StudioCheckouts } from '../studio-checkout.js';
 import type { TemplateLabel, TemplateSource } from '../template-source.js';
 import type { GameRepository, GitHubApp, GitHubRequest } from '../types.js';
 
@@ -18,7 +20,7 @@ export type OwnRepositories = {
     templateRef: string,
     game: { slug: string; repo: string },
   ): Promise<{ files: RepositoryFile[]; labels: TemplateLabel[] }>;
-  /** Brings the original's commits into the repository of a fork. */
+  /** Brings the original's release into the repository of a fork, with its history where the fork may have that. */
   copyHistory: CopyHistory;
   /** A personal account's own credential. GitHub lets no App installation create a repository there. */
   asUser?: GitHubRequest | undefined;
@@ -38,6 +40,9 @@ export type OperationContext = {
   repoMove?: (gameId: string, repository: GameRepository) => RepoMove | null;
   templates: TemplateSource;
   ownRepositories?: OwnRepositories;
+  checkouts?: StudioCheckouts;
+  /** Moves an offer between the repositories of a copy and its original (#4912). */
+  offers?: OfferCarrier;
   builderBotLogin: string;
   platformIssueRepo: { owner: string; name: string };
 };

@@ -276,6 +276,47 @@
                     ],
                     "additionalProperties": false
                   },
+                  "grid": {
+                    "type": "object",
+                    "properties": {
+                      "cols": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "rows": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "cell_px": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "origin_px": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "description": "x and y of the first square's top left corner."
+                      },
+                      "cut_off": {
+                        "type": "boolean",
+                        "const": true,
+                        "description": "The picture ends inside a square: cols and rows count the whole squares only."
+                      }
+                    },
+                    "required": [
+                      "cols",
+                      "rows",
+                      "cell_px",
+                      "origin_px"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Square play grid on a map or board picture, in the picture's own pixels: square (x, y) starts at origin_px + (x, y) * cell_px."
+                  },
                   "sheet_index": {
                     "type": "integer",
                     "minimum": 0,

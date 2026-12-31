@@ -1,83 +1,51 @@
-/* Waveform and spacing adapted from CatAudio.html and catalogue.css. */
+/* CatAudio.dc.html line 18: the board's inline styles; its classes come from cat-board.css. */
 .ogm-audio-preview {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-.ogm-audio-tabs {
-  display: flex;
-  gap: 8px;
-}
-.ogm-audio-tabs .ogm-glass-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  border-radius: 999px;
-}
-.ogm-audio-tabs .ogm-glass-button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--ogm-role-working);
-  background: color-mix(in srgb, var(--ogm-role-working) 20%, transparent);
-}
-.ogm-audio-track {
+.cat .ogm-audio-track {
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
 }
-.ogm-audio-track.selected {
+.cat .ogm-audio-track.selected {
   box-shadow:
-    0 0 0 2px var(--ogm-role-working),
-    var(--ogm-component-button-shadow);
+    0 0 0 2px var(--acc),
+    var(--soft);
+}
+/* The player redraws on every frame while it plays, and only the plain page lies behind it: a blur there shows nothing
+   and froze the page for seconds in Safari's engine without a graphics chip. */
+.cat .ogm-audio-preview .gb,
+.cat .ogm-audio-preview .ogm-audio-track {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .ogm-audio-heading {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
 }
-.ogm-audio-heading div {
+.ogm-audio-heading > div {
   flex: 1;
   min-width: 0;
 }
-.ogm-audio-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  border-radius: 11px;
-  background: var(--ogm-ink-rule);
-  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-}
-.selected .ogm-audio-label {
-  background: var(--ogm-role-working);
-  color: var(--ogm-ground-night);
-}
-.ogm-audio-license {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 11px;
-  background: var(--catalogue-dark-overlay);
-  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-}
-.ogm-audio-heading small {
+.ogm-audio-heading strong {
   display: block;
-  color: var(--ogm-ink-muted);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.cat .ogm-audio-heading .sub {
   font-size: calc(12px * var(--ogm-text-scale, 1));
 }
-.ogm-audio-waveform {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+.cat .ogm-audio-track:not(.selected) .cnt {
+  background: var(--ogm-ink-rule);
+  color: var(--ink);
+}
+.cat .ogm-audio-track .wf {
   height: 56px;
 }
-.ogm-audio-track:not(.selected) .ogm-audio-waveform {
+.cat .ogm-audio-track:not(.selected) .wf {
   height: 40px;
 }
 .ogm-audio-scrub {
@@ -93,22 +61,11 @@
   cursor: pointer;
 }
 .ogm-audio-scrub:focus-within {
-  outline: 2px solid var(--ogm-role-working);
-}
-.ogm-audio-waveform i {
-  flex: 1;
-  border-radius: 2px;
-  background: var(--ogm-role-working);
-}
-.ogm-audio-waveform i.off {
-  background: var(--ogm-ink-rule);
+  outline: 2px solid var(--acc);
 }
 .ogm-audio-times {
   display: flex;
   justify-content: space-between;
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  font-variant-numeric: tabular-nums;
 }
 .ogm-audio-controls {
   display: flex;
@@ -116,46 +73,21 @@
   justify-content: center;
   gap: 14px;
 }
-.ogm-audio-controls .ogm-glass-button {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-}
-.ogm-audio-controls .ogm-glass-button:nth-child(2) {
-  width: 56px;
-  height: 56px;
-  background: var(--ogm-role-working);
-  color: var(--ogm-ground-night);
+.cat .ogm-audio-loop.on {
+  color: var(--acc);
 }
 .ogm-audio-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.ogm-audio-list-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
+.cat .clip.ogm-audio-list-row {
+  padding-left: 4px;
 }
-.ogm-audio-list-row > div {
-  flex: 1;
-  min-width: 0;
+.cat .ogm-audio-list-row .fb.ic {
+  background: var(--access-art-51);
 }
-.ogm-audio-list-row small {
+.cat .ogm-audio-list-row .sub {
   display: block;
-  color: var(--ogm-ink-muted);
   font-size: calc(12px * var(--ogm-text-scale, 1));
-}
-.ogm-audio-list-row .ogm-glass-button {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
-  border-radius: 50%;
 }

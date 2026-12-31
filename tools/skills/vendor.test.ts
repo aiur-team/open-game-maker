@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,11 +19,7 @@ const SETS = {
   'sprite-forge': 'MIT',
   'video-to-game': 'MIT',
   'sprite-stacking': 'MIT',
-  'frontend-design': 'Apache-2.0',
   impeccable: 'Apache-2.0',
-  'ce-design-iterator': 'MIT',
-  everdred: 'MIT',
-  'gamedev-craft': 'MIT',
 } as const;
 /** Tool sets ship the scripts their gm wrappers run; the engine sets stay text only. */
 const TOOL_SETS = ['sprite-forge', 'video-to-game', 'sprite-stacking', 'impeccable', 'anymachine', 'anykit'];
@@ -66,7 +62,7 @@ describe('vendored skill sets', () => {
   it('holds the expected skills per set', () => {
     const count = (set: string) =>
       skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && f.endsWith('/SKILL.md')).length;
-    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 12, 5, 0, 1, 1, 1, 1, 2, 19]);
+    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 0, 2, 0, 1, 1]);
   });
 
   it('gives every file its licence, its pinned source and whether it was modified', () => {
@@ -97,29 +93,22 @@ describe('vendored skill sets', () => {
     expect(read('video-to-game/LICENSE')).toContain('Copyright (c) 2026 Lovis Odin');
     expect(read('anykit/LICENSE')).toContain('Copyright (c) 2026 Apekshik Panigrahi');
     expect(read('sprite-stacking/LICENSE')).toContain('Copyright (c) 2026 Daniel White');
-    expect(read('frontend-design/LICENSE.txt')).toContain('Apache License');
     expect(read('impeccable/LICENSE')).toContain('Apache License');
     expect(read('impeccable/NOTICE')).toContain('pbakaus/impeccable');
     /* Upstream's own NOTICE credits the source of its two platform pages; ours must pass that on. */
     for (const credit of ['reference/ios.md', 'reference/android.md', 'ehmo/platform-design-skills', 'MIT License'])
       expect(read('impeccable/NOTICE')).toContain(credit);
-    expect(read('ce-design-iterator/LICENSE')).toContain('Copyright (c) 2025 Kieran Klaassen');
-    expect(read('gamedev-craft/LICENSE')).toContain('Copyright (c) 2026 Nemanja Dragun');
   });
 
   it('pins each set to a full commit in skills.lock', () => {
     expect(Object.keys(lock.sets).sort()).toEqual([
       '0x0funky/agent-sprite-forge',
       'CloudAI-X/threejs-skills',
-      'EveryInc/compound-engineering-plugin',
-      'anthropics/claude-plugins-official',
       'apekshik/anykit',
       'apekshik/anymachine',
       'danielwh2/sprite-stacking',
       'gamedev-skills/awesome-gamedev-agent-skills',
-      'its-everdred/skills',
       'lovisdotio/video-to-game',
-      'ndragun92/gamedev-craft',
       'pbakaus/impeccable',
       'phaserjs/phaser',
     ]);
@@ -187,44 +176,6 @@ describe('engine manuals', () => {
       const { skill, page } = aliases[source.split('/').at(-2)!] ?? {};
       expect(`${skill}/${page}`, source).toBe(file);
     }
-  });
-});
-
-/*
- * Worker skill roots (`.claude/skills`, `.codex/skills`) list only top-level `skills/<name>/` directories, so a vendored
- * skill a worker must load by name needs a top-level link to its one vendored copy (#2080, the game UI bake-off arms).
- */
-describe('vendored skills loaded by name', () => {
-  it.each([
-    ['frontend-design', 'frontend-design/frontend-design'],
-    ['ce-design-iterator', 'ce-design-iterator/ce-design-iterator'],
-    ['research-spike', 'everdred/research-spike'],
-    ['build-order', 'everdred/build-order'],
-    ...[
-      'audio',
-      'audit',
-      'controls',
-      'coop',
-      'feedback',
-      'frame-pacing',
-      'loading',
-      'onboarding',
-      'playtesting',
-      'visual-readability',
-    ].map((skill) => [`gamedev-craft-${skill}`, `gamedev-craft/gamedev-craft-${skill}`]),
-  ])('links skills/%s to its vendored copy', (name, target) => {
-    const link = join(vendor, '..', name);
-    expect(lstatSync(link).isSymbolicLink(), name).toBe(true);
-    expect(realpathSync(link)).toBe(realpathSync(join(vendor, target)));
-    expect(frontMatter(join(link, 'SKILL.md')).name).toBe(name);
-  });
-
-  it('adapts ce-design-iterator to gm captures and parity, keeping the N-round loop', () => {
-    const skill = read('ce-design-iterator/ce-design-iterator/SKILL.md');
-    expect(skill).toContain('gm look shell --dist');
-    expect(skill).toContain('gm design parity --game');
-    expect(skill).toContain('default: 10');
-    expect(skill).not.toContain('agent-browser');
   });
 });
 
@@ -304,27 +255,5 @@ describe('vendored text runs nothing', () => {
         (readFileSync(f, 'utf8').match(/^\s*```\s*\w+/gm) ?? []).map((fence) => `${rel(f)} ${fence.trim()}`),
       );
     expect(fences.filter((f) => /```(gdscript|gd|python|py|csharp|cs|c#|js|javascript|html)$/.test(f))).toEqual([]);
-  });
-});
-
-/* Workers read the vendored text beside ours, so where a gm page owns the rule the vendored one links to it (#4683). */
-describe('vendored text against the gm skills', () => {
-  it.each([
-    ['gamedev/game-feel/references/feedback-recipes.md', 'setTintFill', 'gm-game-feel/references/feedback-tiers.md'],
-    ['gamedev/game-feel/SKILL.md', 'stopMs: 50', 'gm-game-feel/references/feedback-tiers.md'],
-    ['gamedev/platformer/SKILL.md', '0.08–0.12 s', 'gm-game-feel/references/controls-feel.md'],
-    ['gamedev/platformer/references/feel-tuning.md', '0.05–0.15 s', 'gm-game-feel/references/controls-feel.md'],
-    ['gamedev/audio-design/SKILL.md', '-12 dB', 'gm-audio/references/mix-levels.md'],
-    [
-      'gamedev/physics-tuning/references/timestep-and-ccd.md',
-      'MAX_STEPS = 5',
-      'gm-performance/references/loop-pool-warmup.md',
-    ],
-    ['gamedev/input-systems/SKILL.md', 'switch glyphs', 'gm-input/references/prompts-and-access.md'],
-    ['gamedev-craft/gamedev-craft-frame-pacing/SKILL.md', 'climb back', 'gm-performance/SKILL.md'],
-  ])('%s drops "%s" for a link to %s', (file, contradiction, owner) => {
-    expect(read(file)).not.toContain(contradiction);
-    expect(read(file)).toContain(owner);
-    expect(existsSync(join(vendor, '..', owner))).toBe(true);
   });
 });

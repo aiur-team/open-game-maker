@@ -10,6 +10,7 @@ const TOKEN_PATTERNS = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}/u,
   /\bgithub_pat_[A-Za-z0-9_]{40,}/u,
   /\baiur_[A-Za-z0-9_-]{32,}/u,
+  /\boga1\.agt_[0-9A-Z]{26}\.[A-Za-z0-9_-]{20,}/u,
   /\bwhsec_[A-Za-z0-9+/=]{20,}/u,
   /\bsk-[A-Za-z0-9]{20,}/u,
   /\bAKIA[0-9A-Z]{16}\b/u,
@@ -83,10 +84,55 @@ function documentedPath(value: string): boolean {
   return ![...segments.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => !OGM_ID.test(token) && entropy(token) > 4.5);
 }
 
-function textFile(path: string): boolean {
+export function textFile(path: string): boolean {
   return (
     TEXT_EXTENSIONS.has(posix.extname(path).slice(1).toLocaleLowerCase()) || posix.basename(path).startsWith('.env')
   );
+}
+
+type Suspect = { index: number; what: 'token' | 'assignment' | 'random'; text: string };
+
+/** The lines that hold a credential in a known format, a value for one of our settings, or a string random enough. */
+export function suspectLines(text: string, integrities?: ReadonlySet<string>): Suspect[] {
+  const suspects: Suspect[] = [];
+  text.split(/\r?\n/u).forEach((line, index) => {
+    let unsafeAssignment = false;
+    let startsWithAssignment = false;
+    const remainder = line
+      .trimStart()
+      .replace(
+        ENV_ASSIGNMENT,
+        (
+          assignment: string,
+          doubleQuoted: string | undefined,
+          singleQuoted: string | undefined,
+          bare: string | undefined,
+          offset: number,
+        ) => {
+          startsWithAssignment ||= offset === 0;
+          if (!startsWithAssignment) return assignment;
+          const value = doubleQuoted ?? singleQuoted ?? bare ?? '';
+          unsafeAssignment ||= !EXAMPLE_VALUE.test(value) && !documentedPath(value);
+          return ' ';
+        },
+      );
+    if (unsafeAssignment || TOKEN_PATTERNS.some((pattern) => pattern.test(line))) {
+      suspects.push({ index, what: explicitSecret(line) ? 'token' : 'assignment', text: line });
+      return;
+    }
+    if (line.includes('data:')) return;
+    ENTROPY_TOKEN.lastIndex = 0;
+    const entropyLine = remainder
+      .replace(ASSET_ID, ' ')
+      .replace(GENERATED_ASSET_PATH, (path) => path.replaceAll('/', ' '))
+      .replace(GITHUB_SOURCE_URL, (url) => url.replaceAll('/', ' '))
+      .replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
+    const random = [...entropyLine.matchAll(ENTROPY_TOKEN)].find(
+      ({ 0: token }) => !knownHash(line, token, integrities) && !OGM_ID.test(token) && entropy(token) > 4.5,
+    )?.[0];
+    if (random !== undefined) suspects.push({ index, what: 'random', text: random });
+  });
+  return suspects;
 }
 
 export const secretRule: BoundaryRule = (input) => {
@@ -95,54 +141,12 @@ export const secretRule: BoundaryRule = (input) => {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
     // The core inventory is a list of archive hashes, and the host's own build supplied every byte of it.
     if (isVerifiedPinFile(input, file)) continue;
-    const lines = scanText(input, file)!.split(/\r?\n/u);
-    lines.forEach((line, index) => {
-      let unsafeAssignment = false;
-      let startsWithAssignment = false;
-      const remainder = line
-        .trimStart()
-        .replace(
-          ENV_ASSIGNMENT,
-          (
-            assignment: string,
-            doubleQuoted: string | undefined,
-            singleQuoted: string | undefined,
-            bare: string | undefined,
-            offset: number,
-          ) => {
-            startsWithAssignment ||= offset === 0;
-            if (!startsWithAssignment) return assignment;
-            const value = doubleQuoted ?? singleQuoted ?? bare ?? '';
-            unsafeAssignment ||= !EXAMPLE_VALUE.test(value) && !documentedPath(value);
-            return ' ';
-          },
-        );
-      if (unsafeAssignment || TOKEN_PATTERNS.some((pattern) => pattern.test(line))) {
-        reasons.push({ code: 'secret', path: file.path, detail: `token-like string at line ${index + 1}` });
-        return;
-      }
-      if (line.includes('data:')) return;
-      ENTROPY_TOKEN.lastIndex = 0;
-      const entropyLine = remainder
-        .replace(ASSET_ID, ' ')
-        .replace(GENERATED_ASSET_PATH, (path) => path.replaceAll('/', ' '))
-        .replace(GITHUB_SOURCE_URL, (url) => url.replaceAll('/', ' '))
-        .replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
-      const tokenLike = [...entropyLine.matchAll(ENTROPY_TOKEN)].some(
-        ({ 0: token }) =>
-          !knownHash(
-            line,
-            token,
-            file.path === dependencyLockPath(input) && input.scopedRootLockfile === true
-              ? input.verifiedLockfileIntegrities
-              : undefined,
-          ) &&
-          !OGM_ID.test(token) &&
-          entropy(token) > 4.5,
-      );
-      if (tokenLike)
-        reasons.push({ code: 'secret', path: file.path, detail: `high-entropy string at line ${index + 1}` });
-    });
+    const scoped = file.path === dependencyLockPath(input) && input.scopedRootLockfile === true;
+    const suspects = suspectLines(scanText(input, file)!, scoped ? input.verifiedLockfileIntegrities : undefined);
+    for (const { index, what } of suspects) {
+      const kind = what === 'random' ? 'high-entropy' : 'token-like';
+      reasons.push({ code: 'secret', path: file.path, detail: `${kind} string at line ${index + 1}` });
+    }
   }
   return reasons;
 };

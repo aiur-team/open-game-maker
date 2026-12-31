@@ -10,6 +10,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { displayName } from '../build-chat/attachments.js';
 import { carryChatImages } from '../build-chat/routes.js';
+import { requireNotStopped } from '../costs/stops.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { hasOwnerRights } from '../games/review-admin.js';
 import { requireUsableAssets } from './attached-assets.js';
@@ -336,7 +337,10 @@ export default new Hono<ApiBindings>()
       const begun = beginTurn(deps.db, thread, requestId, message, context);
       if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
       claimUploads(deps.db, thread, begun.id, attachments);
-      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDailyRoom(deps, begun, noLimit);
+      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) {
+        requireNotStopped(deps.db, 'agents');
+        requireDailyRoom(deps, begun, noLimit);
+      }
       return begun;
     })();
     if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn), origin));

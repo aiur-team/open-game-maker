@@ -1,4 +1,14 @@
 /* Pack filter, ported from docs/design/ux-canvas/project/asset-browser.css (.ab-ck, .ab-pack-thumb, .ab-filter-*). */
+/* These two have no board for a phone on its side: a wider column there, so that a pack's name has room. */
+@media (max-height: 500px) {
+  .glass-asset-browser:is([data-surface='allowlist'], [data-surface='catalogue']) {
+    --asset-browser-rail: 274px;
+  }
+}
+/* A row in focus scrolls clear of the bar that floats over the column's end. */
+.asset-browser-audio-rail {
+  scroll-padding-bottom: calc(72px + var(--ab-foot, 0px));
+}
 .asset-browser-pack-checks {
   display: flex;
   flex-direction: column;
@@ -110,6 +120,10 @@
 .asset-browser-filter-sheet .asset-browser-pack-thumb img[data-opaque] {
   outline: var(--asset-browser-thumb-frame);
   background: var(--asset-browser-thumb-fill);
+}
+/* The picture is narrower than its place in the row, so it rounds its own corners. */
+.asset-browser-filter-sheet .asset-browser-pack-thumb:not([data-stack]) img {
+  border-radius: 10px;
 }
 .asset-browser-filter-sheet .asset-browser-pack-thumb[data-stack] img {
   inset: auto;

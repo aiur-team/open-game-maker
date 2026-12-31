@@ -18,6 +18,8 @@ export type AssetBrowserItem = {
   license?: LicenceKind;
   ours?: boolean;
   canAllow?: boolean;
+  /** A picture that its own page would only show again. */
+  plain?: boolean;
   /** Set for a whole category or album, which is rated and selected as one thing. */
   categoryPath?: readonly string[];
   /** How many assets a whole category holds. */
@@ -58,6 +60,13 @@ export type AssetBrowserCategory = {
   selection?: { state: boolean | 'mixed'; selecting?: boolean; onToggle(): void };
   onClick(): void;
 };
+
+/**
+ * Whether an asset's page has more than its picture (creator 2026-12-23, #4048): Allowed assets says where the game uses
+ * it, and the Catalogue without a game sends it to one of the creator's games.
+ */
+export const hasOwnPage = (item: AssetBrowserItem, surface: AssetBrowserSurface, inGame: boolean) =>
+  !item.plain || surface === 'allowlist' || (surface === 'catalogue' && !inGame);
 
 export type AssetBrowserGroup = { id: string; label?: string; items: readonly AssetBrowserItem[] };
 
@@ -136,6 +145,8 @@ export type AssetBrowserView = {
 export type AssetBrowserFacet = {
   label: string;
   icon?: 'camera' | 'view';
+  /** An outer level's own facet: a phone lists it in the filter sheet, and a wide rail keeps showing it. */
+  outer?: boolean;
   options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
 };
 

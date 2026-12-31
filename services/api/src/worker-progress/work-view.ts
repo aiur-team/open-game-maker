@@ -9,7 +9,7 @@ import { logIncomplete, sourceError, type FailedReads } from './incomplete-log.j
 import { workerProgress, type WorkerProgress } from './progress.js';
 import { ASK_AFTER_MS, isOld, latestReport, recordMissing, startedAt, type Report } from './reports.js';
 import type { ticketScope } from './scope.js';
-import { plannedStep, taskPlan } from './task-plan.js';
+import { isPlanStep, plannedStep, taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
 
 type Repository = { owner: string; name: string };
@@ -68,6 +68,9 @@ export function boardState(
   if (states.includes('todo') || states.includes('queued')) return 'queued';
   return states.includes('parked') ? 'parked' : null;
 }
+
+/** Anybody can close a ticket as completed. Only a commit on the main branch shows that its work was done. */
+export const closedWithoutProof = ({ outcome, landed }: WorkFacts) => outcome === 'delivered' && !landed;
 
 export function withTimeout<R>(read: Promise<R>, ms = READ_TIMEOUT_MS): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -135,6 +138,8 @@ export type WorkRow = WorkerProgress & {
   state: string;
   held: boolean;
   blocked: boolean;
+  /** Which opening of the ticket this is. Absent when the tracker did not say. */
+  generation?: string;
 };
 
 /**
@@ -172,7 +177,7 @@ export async function workRows(
   const workpad = deps.registry.workerWorkpad ?? (async () => '');
   const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
-  const workers = rows.map(({ ticket, state, facts: { held, blocked } }): WorkRow => {
+  const workers = rows.map(({ ticket, state, facts: { held, blocked, generation } }): WorkRow => {
     const index = started.indexOf(ticket);
     const ref = workRef(repo, ticket.ticket);
     const report = index < 0 ? undefined : latestReport(deps.db, ref);
@@ -180,7 +185,8 @@ export async function workRows(
     const progress = report ? reportedProgress(report) : checklistProgress(read);
     if (index >= 0 && progress.percent === null)
       noteMissing(deps, ref, state, read?.status === 'rejected' ? read : undefined);
-    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked };
+    const opening = generation ? { generation: String(generation) } : {};
+    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked, ...opening };
   });
   const failed = failedReads(candidates, results);
   const unread = failedReads(started, checklists);
@@ -259,10 +265,13 @@ export async function workDetail(
   const open = facts.state !== 'closed';
   // Until a planner's step starts, its own request's issue blocks it. It reads as queued or parked, as in Build order.
   const blocked = facts.blocked && !(facts.state === 'open' && plannedStep(deps.db, job));
-  const status = open && blocked ? 'blocked' : open && facts.held ? 'held' : board;
+  // Only for a step of the plan: a planner, for one, is done without ever merging anything.
+  const closed = closedWithoutProof(facts) && isPlanStep(deps.db, job, Number(ticket)) ? 'closed' : board;
+  const status = open && blocked ? 'blocked' : open && facts.held ? 'held' : closed;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
+    ...(facts.generation && { generation: String(facts.generation) }),
     title: row?.title ?? `Task #${ticket}`,
     status: DETAIL_STATUS[status] ?? status,
     phase: null,

@@ -8,7 +8,7 @@ const album = Array.from({ length: 40 }, (_, index) => `t1:kenney-music-loops/lo
 
 function lockAlbum(allowed: readonly string[]) {
   const game = setup({
-    'docs/sample/assets.allow.json': { version: 1, assets: allowed.map((id) => ({ id, addedBy: 'creator' })) },
+    'games/sample/assets.allow.json': { version: 1, assets: allowed.map((id) => ({ id, addedBy: 'creator' })) },
     'games/sample/assets.lock.json': lock,
   });
   const commits = () => game.request.mock.calls.filter(([route]) => route.endsWith('/git/commits'));
@@ -40,7 +40,7 @@ describe('lock_slot_assets with a whole album', () => {
         reasons: [
           {
             code: 'rights',
-            path: 'docs/sample/assets.allow.json',
+            path: 'games/sample/assets.allow.json',
             detail: `${album[0]}: not on the game's asset allowlist`,
           },
         ],

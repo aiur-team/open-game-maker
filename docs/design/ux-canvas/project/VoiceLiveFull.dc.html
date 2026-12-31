@@ -40,14 +40,21 @@
 .vl-tx.lg .msg{font-size:17px}.vl-tx.lg .caret{height:19px}
 .vl-ctl{display:flex;align-items:center;justify-content:center;gap:28px}
 .vl-ctl .orb.lg{width:64px;height:64px}
-.vl-ctl .orb.end{--c:var(--red);width:76px;height:76px;background:var(--gloss),var(--red);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 14px 34px -10px var(--c)}
-.vl-ctl .orb[aria-pressed="true"]{background:var(--gloss),var(--card-fill-strong);color:var(--red)}
+.vl-ctl .orb.end{--c:var(--red);width:76px;height:76px;background:var(--red);color:var(--dark);box-shadow:0 14px 34px -10px var(--c)}
+.vl-ctl .orb[aria-pressed="true"]{background:var(--card-fill-strong);color:var(--red)}
 .vl-land .vl-ctl{flex-direction:column;gap:14px}
+/* the words and the call buttons sit on a solid drawer, the agent's bubbles are solid (creator 2026-12-18, #3258: "add drawer background and make sure transcript isn't transparent"; approved 2026-12-20) */
+.vl-drawer{position:absolute;inset:372px 0 0;box-sizing:border-box;border-top:1px solid var(--rule);border-radius:28px 28px 0 0;background:color-mix(in srgb,var(--night) 88%,var(--ink))}
+.vl-land .vl-drawer{inset:0 0 0 calc(42.65% - 24px);border-top:0;border-left:1px solid var(--rule);border-radius:28px 0 0 28px}
+.wide .vl-drawer{inset:458px 376px 0}
+.chat.vl-tx .msg.a{background:color-mix(in srgb,var(--night) 75%,var(--ink))}
+@media (prefers-reduced-motion:reduce){.vl-orb i,.vl-orb .core{animation:none}}
 </style>
 </helmet>
 <div class="{{rootCls}}" style="{{rootStyle}}">
 <img class="vl-bg" src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="">
 <div class="vl-dim"></div>
+<div class="vl-drawer"></div>
 
 <sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
 <div style="position:absolute;left:0;right:0;top:22px;display:flex;justify-content:center"><span class="vl-time"><span class="pulse"></span>0:42</span></div>

@@ -43,7 +43,7 @@ export function AssetBrowserBreadcrumbs({
           data-collapsed={(index > 0 && index < middleCrumb) || undefined}
           key={`${index}:${crumb.id}`}
         >
-          {index !== 0 && <CatalogueIcon name="chevronRight" size={14} />}
+          {index !== 0 && <CatalogueIcon name="chevronRight" size={14} asDrawn />}
           <GlassButton
             className="asset-browser-crumb"
             aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined}
@@ -58,7 +58,7 @@ export function AssetBrowserBreadcrumbs({
             {index === 0 && <CatalogueIcon name="grid" size={16} />}
             {index > 0 && index === middleCrumb && (
               <span className="asset-browser-crumb-short" aria-hidden="true">
-                …
+                <CatalogueIcon name="more" size={16} />
               </span>
             )}
             <span

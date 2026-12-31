@@ -14,9 +14,6 @@
   min-height: 0;
   padding: 20px max(14px, var(--safe-r)) max(24px, var(--safe-b)) max(14px, var(--safe-l));
 }
-.admin-content .glass-users-layout {
-  padding: 0;
-}
 .glass-users-directory {
   display: flex;
   flex-direction: column;
@@ -41,7 +38,7 @@
   margin-left: 0;
   border-radius: var(--ogm-radius-pill);
   color: var(--ogm-ink-ink);
-  background: var(--access-art-13);
+  background: var(--ogm-component-count-fill);
   font: var(--ogm-component-status-font);
   letter-spacing: 0;
 }
@@ -122,13 +119,14 @@
 }
 /* The sheet is a GlassSheet; this places it at the bottom and lays out its content. */
 .glass-users .glass-users-sheet {
+  --users-sheet-bottom: max(10px, var(--safe-b), var(--executor-chat-clearance, 0px));
   top: auto;
   right: max(10px, var(--safe-r));
-  bottom: max(10px, var(--safe-b));
+  bottom: var(--users-sheet-bottom);
   left: max(10px, var(--safe-l));
   z-index: 7;
-  max-height: calc(100% - 20px - var(--safe-t) - var(--safe-b));
-  padding: 24px 16px 16px;
+  max-height: calc(100% - 10px - var(--safe-t) - var(--users-sheet-bottom));
+  padding: 25px 17px 17px;
   align-items: center;
   gap: 16px;
 }
@@ -144,6 +142,7 @@
 .glass-users-large {
   width: 64px;
   height: 64px;
+  background: var(--access-art-52);
   font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 .glass-users-sheet-actions {
@@ -163,7 +162,7 @@
   padding-top: 10px;
   padding-bottom: max(10px, var(--safe-b));
 }
-.glass-users[data-landscape] .glass-users-tabs {
+.glass-users[data-landscape] .admin-sections {
   grid-column: 1 / -1;
 }
 .glass-users[data-landscape] .glass-users-active-heading {
@@ -171,6 +170,10 @@
 }
 .glass-users[data-landscape] .glass-users-form {
   gap: 12px;
+}
+.glass-users[data-landscape] .glass-users-invite-pane {
+  gap: 4px;
+  background: var(--access-art-50);
 }
 .glass-users-form .game-access-caption {
   padding: 0 6px;
@@ -182,4 +185,21 @@
 .glass-users[data-landscape] .glass-users-sheet {
   left: 25%;
   right: 25%;
+}
+/* A computer (AdminMailDesktop.dc.html): the bar 38 px down and 40 px in, one column of 640 px in the middle. */
+@media (width >= 900px) and (height > 600px) {
+  /* As wide as the list behind it. */
+  .glass-users-overlay .glass-users-sheet {
+    max-width: 640px;
+  }
+  .app-chrome:has(.game-access.glass-users) {
+    --studio-orb-top: calc(var(--safe-t) + 38px);
+    --studio-orb-left: max(40px, var(--safe-l));
+    --studio-orb-right: max(40px, var(--safe-r));
+  }
+  .glass-users-layout {
+    width: min(100%, 668px);
+    margin-inline: auto;
+    padding-top: 30px;
+  }
 }

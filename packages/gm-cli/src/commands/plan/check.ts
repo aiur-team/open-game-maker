@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
+import { readLabelAliases } from '@ogm/game-repo-template';
 import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { checkRoles, describeProblem } from '../../plan/roles.js';
 import { areasFor, rolesFor } from '../../skills/catalog.js';
+import { locateSkillPack } from '../../skills/pack.js';
 import { DecisionInventory, duplicateDecisionQuestions } from '@ogm/contracts';
 import { inventoryFile, ticketDecisionIds, withSharedEntries } from '../../decision-inventory.js';
 import { workspaceRoot } from '../../outbox.js';
@@ -62,6 +64,7 @@ export const command: GmCommand = {
       labels: ticket.labels.map((label) => (typeof label === 'string' ? label : label.name)),
     }));
     const known = [...areasFor(ctx.cwd, ctx.skillsDir), ...rolesFor(ctx.cwd, ctx.skillsDir)].map(({ label }) => label);
+    known.push(...Object.keys(readLabelAliases(locateSkillPack(ctx.cwd, ctx.skillsDir))));
     const report = checkRoles(tickets, known, game);
     const childCount = game
       ? tickets.filter(

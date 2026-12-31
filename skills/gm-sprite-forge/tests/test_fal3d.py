@@ -22,12 +22,15 @@ class Fal3dLedgerTests(unittest.TestCase):
         self.tmp = TemporaryDirectory()
         self.ledger = os.path.join(self.tmp.name, 'ledger.json')
         os.environ['OGM_FAL_LEDGER'] = self.ledger
+        self.stops = os.path.join(self.tmp.name, 'cost-stops.json')
+        os.environ['OGM_COST_STOPS_FILE'] = self.stops
         self.fal = load()
         self.sent = []
         self.fal.call = lambda url, data=None: self.sent.append(url) or self.fail('network reached')
 
     def tearDown(self):
         os.environ.pop('OGM_FAL_LEDGER', None)
+        os.environ.pop('OGM_COST_STOPS_FILE', None)
         self.tmp.cleanup()
 
     def test_refuses_a_call_that_would_pass_the_cap_before_sending_anything(self):
@@ -35,6 +38,15 @@ class Fal3dLedgerTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as stop:
             self.fal.run('fal-ai/trellis-2', os.path.join(self.tmp.name, 'out'), ['image_url=@missing.png'], 0.35)
         self.assertIn('would pass 9.0', str(stop.exception))
+        self.assertEqual(self.sent, [])
+
+    def test_sends_nothing_while_an_admin_has_stopped_images(self):
+        for written in ('{"stopped": ["images"]}', 'half a fi'):
+            with open(self.stops, 'w') as f:
+                f.write(written)
+            with self.assertRaises(SystemExit) as stop:
+                self.fal.run('fal-ai/trellis-2', os.path.join(self.tmp.name, 'out'), [], 0.35)
+            self.assertIn('paused by an admin', str(stop.exception))
         self.assertEqual(self.sent, [])
 
     def test_records_the_enforced_cap_so_the_energy_menu_shows_the_same_one(self):

@@ -265,7 +265,28 @@
   overflow: hidden;
 }
 
+/* On a computer it stands in the place of the bar's own Back. */
+@media (min-width: 700px) and (min-height: 541px) {
+  .editor-asset-browser-back.ogm-size-sm {
+    top: calc(var(--safe-t) + 17px);
+    left: max(14px, var(--safe-l));
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
+/* Its line and head set its height (shell/panel-height.ts), up to the button back. */
+.ogm-glass-sheet.editor-asset-browser[data-height] {
+  top: auto;
+  height: var(--panel-height);
+  max-height: calc(100% - max(62px, var(--safe-t) + 52px));
+}
+.editor-asset-browser :is(.editor-asset-browser-grab, .asset-browser-context) {
+  touch-action: pan-x;
+}
+
 .editor-asset-browser-grab {
+  position: relative;
   align-self: center;
   width: 44px;
   height: 5px;
@@ -275,8 +296,14 @@
   flex: none;
 }
 
+.editor-asset-browser-grab::before {
+  content: '';
+  position: absolute;
+  inset: -8px -50vw;
+}
+
 @media (max-height: 540px) {
-  .ogm-glass-sheet.editor-asset-browser {
+  .ogm-glass-sheet.editor-asset-browser:not([data-height]) {
     top: max(52px, var(--safe-t));
   }
 }

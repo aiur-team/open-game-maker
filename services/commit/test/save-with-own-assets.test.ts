@@ -22,7 +22,7 @@ import { encoded } from './publish-gate/tree-fixture.js';
  */
 const library = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library/', import.meta.url));
 const GAME = 'games/castle-game';
-const ALLOWLIST = 'docs/castle-game/assets.allow.json';
+const ALLOWLIST = 'games/castle-game/assets.allow.json';
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 const WALL = 't1:kenney-mini-dungeon/wall@2.0';
 const SONG = 't1:kenney-music-loops/loops/night-patrol@1.1';
@@ -177,7 +177,7 @@ describe('editor saves in a game with asset files of its own', () => {
       defaults,
       ['scenery.json', 'design/game/design.json'].map((file) => `${GAME}/${file}`),
     ],
-    ['an allowed-assets change', allowed, [ALLOWLIST, 'docs/castle-game/assets.decisions.json']],
+    ['an allowed-assets change', allowed, [ALLOWLIST, 'games/castle-game/assets.decisions.json']],
   ])('saves %s', async (_what, operation, paths) => {
     const { context, written } = gameRepository();
     expect(await executeOperation(operation, context)).toMatchObject({ ok: true, sha: 'next-sha' });

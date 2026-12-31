@@ -10,7 +10,7 @@ describe('per-game access', () => {
     const maintainer: Actor = { ...editor, platformRole: 'maintainer' };
     const granted = { ...game, gameAccess: 'edit' as const };
     expect(authorize(maintainer, 'game.edit', granted)).toEqual({ ok: true });
-    expect(authorize(maintainer, 'game.publish', granted)).toEqual({ ok: true });
+    expect(authorize(maintainer, 'game.publish', granted)).toEqual({ ok: false, reason: 'audit_required' });
     expect(authorize({ ...maintainer, capability: 'player' }, 'game.edit', granted).ok).toBe(false);
     expect(authorize({ ...maintainer, capability: 'player' }, 'game.create').ok).toBe(false);
     expect(
@@ -18,11 +18,11 @@ describe('per-game access', () => {
     ).toBe(false);
   });
 
-  it('allows a creator with an edit grant to edit a game it does not own, but does not grant ownership', () => {
+  it('allows a creator with an edit grant to edit a game it does not own, but does not let it release that game', () => {
     const resource = { ...game, gameAccess: 'edit' as const };
     expect(authorize(editor, 'game.edit', resource)).toEqual({ ok: true });
     expect(authorize(editor, 'game.play', resource)).toEqual({ ok: true });
-    expect(authorize(editor, 'game.publish', resource)).toEqual({ ok: true });
+    expect(authorize(editor, 'game.publish', resource)).toEqual({ ok: false, reason: 'not_owner' });
     expect(authorize(editor, 'game.delist', resource).ok).toBe(false);
   });
 

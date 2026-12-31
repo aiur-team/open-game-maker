@@ -36,10 +36,11 @@ async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> 
   const { repo } = ticketHome(game, `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`);
   const issues = deps.registry.issueStateWriter;
   if (!repo || !issues?.findByMarkers) return refs;
+  const planned = JobPlan.parse(JSON.parse(row.plan)).tickets.map(({ key }) => key);
   const keys =
-    row.kind === 'new_game'
-      ? [PARENT_TICKET_KEY, 'new-game-plan']
-      : JobPlan.parse(JSON.parse(row.plan)).tickets.map(({ key }) => key);
+    row.kind !== 'new_game'
+      ? planned
+      : [PARENT_TICKET_KEY, ...(row.worker === 'external' ? planned : ['new-game-plan'])];
   for (const key of keys) {
     if (recorded.some((t) => t.key === key)) continue;
     const found = await issues.findByMarkers(repo, row.id, key);

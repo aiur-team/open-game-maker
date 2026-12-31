@@ -1,97 +1,14 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test, type Page } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
-import { mockGamesRoutes } from './fixtures/games-routes';
 import { artifactShot } from './support/artifact-shot';
+import { installPad, pressPad } from './support/test-pad';
+import { openVersions } from './support/versions-window';
 
 // #3956: on the games list Versions is a window over the screen, the editor menu's own (Versions*.dc.html).
 test.use({ reducedMotion: 'reduce' });
 
-const games = (
-  JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
-    games: Array<Record<string, unknown>>;
-  }
-).games;
-const release = (id: string, version: string, seq: number) => ({
-  id,
-  version,
-  seq,
-  buildId: `build_${seq}`,
-  gameId: 'g_1',
-  snapshotId: `snapshot_${seq}`,
-  gitTag: `v${version}`,
-  kind: 'publish',
-  publishedBy: 'u1',
-  publishedAt: '2026-12-14T12:00:00Z',
-  changelog: { summary: 'Added a room', items: [{ kind: 'add', text: 'Added a room' }] },
-});
-
-async function openVersions(page: Page, who: 'maker' | 'player') {
-  await page.addInitScript(() => {
-    const pad = { index: 0, id: 'pad', axes: [0, 0], buttons: [] as { pressed: boolean; value: number }[] };
-    for (let index = 0; index < 17; index += 1) pad.buttons.push({ pressed: false, value: 0 });
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-    Object.assign(window, { testPad: pad });
-  });
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  const json = (path: string, body: object) =>
-    page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json: body }));
-  const maker = who === 'maker';
-  await json('jobs?gameId=*', { jobs: [] });
-  await json('me/commands', { commands: [] });
-  await json('budget/status', { unitLabel: 'coins' });
-  await json('games', {
-    games: games.map((game) => ({ ...game, canManageAccess: maker, canEdit: maker, canPlay: true })),
-  });
-  await json('games/*/access', { users: [] });
-  await json('games/g_1', {
-    ...games[0],
-    canEdit: maker,
-    canManageRelease: maker,
-    visibility: 'listed',
-    releaseState: 'released',
-    repoVisibility: 'private',
-  });
-  await json('games/g_1/previews', {
-    previews: [
-      {
-        ticket: '12',
-        buildId: 'preview-00000000-0000-4000-8000-000000000001',
-        createdAt: '2026-12-16T12:00:00Z',
-        title: 'Boss arena',
-      },
-    ],
-  });
-  await json('games/g_1/releases', { releases: [release('r1', '1.0.0', 1), release('r2', '2.0.0', 2)] });
-  await json('games/g_1/branches', {
-    branches: [{ id: 'main', name: 'main', status: 'active', version: '2.0.1', latestBuildId: 'build_2' }],
-  });
-  await json('games/g_1/builds', {
-    builds: [{ id: 'build_2', branchId: 'main', status: 'tested', artifact: 'present' }],
-  });
-  await json('games/g_1/rollback-preview?*', { affectedSaves: 0 });
-  await json('games/g_1/publish-preview?*', { version: '3.0.0', changelog: { summary: 'New', items: [] } });
-  await page.goto('/all?test&spotlight=g_1', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
-  const tile = page.locator('.mf-tool').getByRole('button', { name: /^Versions/ });
-  await tile.scrollIntoViewIfNeeded();
-  return tile;
-}
-
-async function pressControllerBack(page: Page) {
-  const set = (pressed: boolean) =>
-    page.evaluate(async (down) => {
-      const pad = (window as unknown as { testPad: { buttons: { pressed: boolean; value: number }[] } }).testPad;
-      // Which face button is Back follows the pad's maker; Select is Back on every pad.
-      pad.buttons[8] = { pressed: down, value: Number(down) };
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }, pressed);
-  await set(true);
-  await set(false);
-}
+// Which face button is Back follows the pad's maker; Select is Back on every pad.
+const pressControllerBack = (page: Page) => pressPad(page, 8);
 
 for (const viewport of [
   { name: 'phone', width: 390, height: 844 },
@@ -102,6 +19,7 @@ for (const viewport of [
     test(`opens Versions as a window for the ${who} on ${viewport.name}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'the test sets its own sizes');
       await page.setViewportSize(viewport);
+      await installPad(page);
       const tile = await openVersions(page, who);
       const window_ = page.getByRole('dialog', { name: 'Versions' });
       const back = window_.getByRole('button', { name: 'Back', exact: true });
@@ -153,29 +71,42 @@ for (const viewport of [
 
       await tile.click();
       if (who === 'player') {
-        await expect(window_.getByRole('link', { description: /Boss arena/ })).toBeVisible();
+        await expect(window_.getByRole('link', { name: 'Play Boss arena' })).toBeVisible();
         return;
       }
-      for (const [row, action, question] of [
-        ['Main', /^Publish/, /^Publish/],
-        ['Main', /^New version/, /New version/],
-        ['v1.0.0', /^Roll back/, /^Restore 1\.0\.0\?/],
-      ] as const) {
-        const fold = window_.getByRole('button', { name: new RegExp(`^${row.replaceAll('.', '\\.')}`) });
+      const press = async (row: RegExp, action: RegExp) => {
+        const fold = window_.getByRole('button', { name: row });
         if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
         await window_.getByRole('button', { name: action }).click();
-        const asked = page.getByRole('dialog', { name: question });
-        await expect(asked).toBeVisible();
-        expect(
-          await asked.evaluate((element) => {
-            const box = element.getBoundingClientRect();
-            return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-          }),
-        ).toBe(true);
-        await page.keyboard.press('Escape');
-        await expect(asked).toHaveCount(0);
-        await expect(window_).toBeVisible();
-      }
+      };
+      // Each step stands in the same window, and every way back leads to the list first.
+      const stepsBack = [() => back.click(), () => page.keyboard.press('Escape'), () => pressControllerBack(page)];
+      for (const [row, action, step] of [
+        [/^Main/, /^Publish/, 'Publish v3.0.0'],
+        [/^v1\.0\.0/, /^Roll back/, 'Back to v1.0.0'],
+      ] as const)
+        for (const goBack of stepsBack) {
+          await press(row, action);
+          await expect(window_.getByRole('heading', { name: step })).toBeVisible();
+          await expect(back).toBeFocused();
+          expect((await window_.locator('.mf-panel').boundingBox())!).toEqual(panel);
+          await goBack();
+          await expect(window_.getByRole('heading', { name: 'Versions' })).toBeVisible();
+          await expect(window_.getByRole('button', { name: action })).toBeFocused();
+        }
+      // A question stands above the window.
+      await press(/^Main/, /^New version/);
+      const asked = page.getByRole('dialog', { name: /New version/ });
+      await expect(asked).toBeVisible();
+      expect(
+        await asked.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        }),
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(asked).toHaveCount(0);
+      await expect(window_).toBeVisible();
     });
   }
 }

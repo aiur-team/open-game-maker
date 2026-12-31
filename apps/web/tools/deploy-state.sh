@@ -1,4 +1,6 @@
 # The public app's shared publish lock and receipt. Sourced by deploy.sh for production uploads only.
+# shellcheck source=../../../ops/bin/cost-stop.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../../ops/bin/cost-stop.sh"
 web_deploy_lock() {
   # Match the systemd unit even when a manual caller uses OGM_ENV_DIR for app build inputs.
   local env_dir="$HOME/.config/ogm/env" tools settings configured_dir
@@ -55,6 +57,10 @@ valid_web_deploy_receipt() {
 web_deploy_allowed() {
   local mode=$1 sha=$2 receipt="$OGM_EXECUTOR_DIR/.last-web-deploy" now today last_day epoch last_sha qa
   local -a last=()
+  if cost_stopped netlify; then
+    printf 'deploy: paused by an admin (Admin > Resources, Netlify); nothing was uploaded\n' >&2
+    return 75
+  fi
   [[ -e "$receipt" ]] || return 0
   mapfile -t last < "$receipt" || return 1
   if ! valid_web_deploy_receipt "${last[@]}"; then
