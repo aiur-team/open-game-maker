@@ -2,10 +2,12 @@ import { create } from 'zustand';
 
 import type { EditorPointed } from '@ogm/contracts/browser';
 
+import { heardOnly, type Heard } from './trail';
+
 /** One thing or spot pointed at, before it has its number: the number is its place in the list. */
-export type Point = DistributiveOmit<EditorPointed, 'mark'> & { name?: string };
+export type Point = DistributiveOmit<EditorPointed, 'mark'> & { name?: string; at?: number };
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-export type PointArea = { screen: [number, number, number, number]; inside: number };
+export type PointArea = { screen: [number, number, number, number]; inside: number; at?: number };
 
 type Pointing = {
   on: boolean;
@@ -39,13 +41,18 @@ export function togglePoint(point: Point) {
   const { points } = usePointing.getState();
   const at = points.findIndex((other) => same(other, point));
   usePointing.setState({
-    points: at === -1 ? [...points, point].slice(0, 12) : points.filter((_, index) => index !== at),
+    points:
+      at === -1 ? [...points, { ...point, at: Date.now() }].slice(0, 12) : points.filter((_, index) => index !== at),
   });
 }
 
 /** A box round these things: they are pointed at instead of what was before. */
 export function pointArea(points: readonly Point[], area: PointArea) {
-  usePointing.setState({ points: points.slice(0, 12), area: { ...area, inside: Math.min(points.length, 12) } });
+  const at = Date.now();
+  usePointing.setState({
+    points: points.slice(0, 12).map((point) => ({ ...point, at })),
+    area: { ...area, inside: Math.min(points.length, 12), at },
+  });
 }
 
 /** Takes away the point with this number, or the area. */
@@ -53,6 +60,20 @@ export function unpoint(mark?: number) {
   usePointing.setState(({ points }) =>
     mark === undefined ? { points: [], area: undefined } : { points: points.filter((_, index) => index !== mark - 1) },
   );
+}
+
+/** What was pointed at while this sentence was spoken (#4473). */
+export const heardPointing = ({ points, area }: Pick<Pointing, 'points' | 'area'>, heard: Heard) => ({
+  points: heardOnly(points, heard, 'said'),
+  area: area && heardOnly([area], heard, 'said')[0],
+});
+
+/** After a spoken sentence: its taps go, older ones too; later ones wait for the next, and pointing goes on. */
+export function takeHeard(heard: Heard) {
+  usePointing.setState(({ points, area }) => ({
+    points: heardOnly(points, heard, 'later'),
+    area: area && heardOnly([area], heard, 'later')[0],
+  }));
 }
 
 /** After Send: nothing is pointed at, and the game goes on. */

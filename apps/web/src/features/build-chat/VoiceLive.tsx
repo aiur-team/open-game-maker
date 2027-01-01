@@ -7,6 +7,7 @@ import {
   GlassVoiceTimer,
 } from '../../components/glass';
 import { useSpokenCaption, type ReplyPlayback } from './spoken-captions';
+import { usePointing } from '../editor/point/point-store';
 import './voice-live.css';
 
 const VOICE_STATUS = {
@@ -37,6 +38,11 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
   const transcript = useRef<HTMLDivElement>(null);
   const followTranscript = useRef(true);
   const spoken = useSpokenCaption(turns, playback);
+  /* Pointing needs the editor: it folds this page as Chat does, and the call goes on (#4473). */
+  const pointing = usePointing((state) => state.on);
+  useEffect(() => {
+    if (pointing) onChat();
+  }, [pointing, onChat]);
 
   useEffect(() => {
     if (startedAt === undefined) return;
