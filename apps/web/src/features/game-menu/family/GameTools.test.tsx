@@ -216,6 +216,8 @@ it('builds every tool from the UI library', async () => {
   renderCog();
   const container = document.body;
   expect(screen.getByRole('button', { name: /^Activity/ })).toHaveClass('ogm-glass-menu-item');
+  // The queued ticket is not counted as working, as in Activity (#5184).
+  expect(screen.getByRole('button', { name: /^Activity/ })).toHaveTextContent('1 working');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
