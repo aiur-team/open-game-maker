@@ -33,7 +33,7 @@ example only.
   `GlassMenuItem`.
 - Fields: `GlassField` + `GlassInput`/`GlassTextarea`; 2–4 choices `GlassSegmented`, more `GlassSelect`; a live setting
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`; one number for each level, lap or wave
-  `GlassCurve`.
+  `GlassCurve`; the columns of a table `GlassColumns`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
 - Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/admin/ui#edit-icon`.

@@ -20,6 +20,22 @@ export function useLinkedDrafts(): Drafts {
   return useMemo(() => ({ taken, setTaken }), [taken]);
 }
 
+/** Shows in the other rows of the list what this one takes along, for as long as it does. */
+export function useTakenAlong(id: string, values: Values, deps: readonly unknown[]) {
+  const { setTaken } = useContext(LinkedDrafts);
+  const without = (taken: Taken): Taken => {
+    if (!taken[id]) return taken;
+    const { [id]: last, ...rest } = taken;
+    void last;
+    return rest;
+  };
+  useLayoutEffect(() => {
+    setTaken((taken) => (Object.keys(values).length ? { ...taken, [id]: values } : without(taken)));
+    // `values` is a new object at every render, and follows from `deps`.
+  }, [...deps, id, setTaken]);
+  useLayoutEffect(() => () => setTaken(without), [id, setTaken]);
+}
+
 /**
  * The draft of a setting together with all it moves (`linkedChanges`). Every step counts from what the design holds, so
  * a neighbour comes back when the hand does. What the drag stops at is saved as one step for Undo.
@@ -28,7 +44,7 @@ export function useLinkedDraft(context: ControlContext, restMs?: number) {
   const { controls, editor } = useEditorShell();
   const { doc } = editor.session;
   const { control, targets } = context;
-  const { taken, setTaken } = useContext(LinkedDrafts);
+  const { taken } = useContext(LinkedDrafts);
   const along = (value: unknown, design = doc): Values =>
     targets === 'global'
       ? linkedChanges(controls, (id) => design.globals[id], { [control.id]: value })
@@ -57,27 +73,9 @@ export function useLinkedDraft(context: ControlContext, restMs?: number) {
     restMs,
   });
 
-  useLayoutEffect(() => {
-    const { [control.id]: own, ...others } = draft ? along(draft.value) : {};
-    void own;
-    const isAlone = Object.keys(others).length === 0;
-    setTaken((now) => {
-      if (isAlone && !now[control.id]) return now;
-      const { [control.id]: last, ...rest } = now;
-      void last;
-      return isAlone ? rest : { ...rest, [control.id]: others };
-    });
-  }, [draft, doc, control.id, setTaken]);
-  useLayoutEffect(
-    () => () =>
-      setTaken((now) => {
-        if (!now[control.id]) return now;
-        const { [control.id]: last, ...rest } = now;
-        void last;
-        return rest;
-      }),
-    [control.id, setTaken],
-  );
+  const { [control.id]: own, ...others } = draft ? along(draft.value) : {};
+  void own;
+  useTakenAlong(control.id, others, [draft, doc]);
 
   const by =
     targets === 'global' ? Object.values(taken).find((values) => Object.hasOwn(values, control.id)) : undefined;

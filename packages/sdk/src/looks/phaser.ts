@@ -109,8 +109,17 @@ function lookTexture(
 
 const bindings = new WeakMap<Phaser.GameObjects.Sprite, () => void>();
 
+/** The own colours of bound sprites, with how many have each: their sheets stay while any of them shows one. */
+const ownTints = new Map<string, number>();
+const count = (tint: string | undefined, by: 1 | -1) => {
+  if (!tint) return;
+  const left = (ownTints.get(tint) ?? 0) + by;
+  if (left > 0) ownTints.set(tint, left);
+  else ownTints.delete(tint);
+};
+
 /**
- * Draws a sprite in the colour the creator chose for its kind, group or pack asset, and follows every change. It swaps
+ * Draws a sprite in the colour the creator chose for it, its kind, group or pack asset, and follows every change. It swaps
  * the sheet just before drawing, so `setTexture`, frames and animations work as before and the sprite's own tint stays
  * free for hit flashes. Binding a sprite again replaces what it was. It lets go when the sprite is destroyed, or when
  * the result is called.
@@ -134,19 +143,21 @@ export function bindLookSprite(sprite: Phaser.GameObjects.Sprite, who: LookWho):
     const { tint } = looks.of(who);
     if (!tint) return;
     original = sprite.texture;
-    copy = lookTexture(original, tint, looks.tints());
+    copy = lookTexture(original, tint, new Set([...looks.tints(), ...ownTints.keys()]));
     if (copy) show(copy);
   };
   const stop = looks.onChange(reset);
   const release = () => {
     if (bindings.get(sprite) !== release) return;
     bindings.delete(sprite);
+    count(who.tint, -1);
     stop();
     scene.events.off('prerender', draw);
     sprite.off('destroy', release);
     if (sprite.scene) reset();
   };
   bindings.set(sprite, release);
+  count(who.tint, 1);
   scene.events.on('prerender', draw);
   sprite.once('destroy', release);
   return release;

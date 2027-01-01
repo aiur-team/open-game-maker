@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 
-import type { EditorAction, EditorPreset } from '@ogm/contracts/browser';
+import type { EditorAction, EditorDial, EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
 import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
@@ -8,6 +8,7 @@ import type { Light } from '../look/light';
 import { ButtonRow, PanelButton } from './ButtonRow';
 import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
+import { DialRow } from './DialRow';
 import { filtered, filtersOf, grouped, type Filter } from './filter';
 import { goAcross, listKeys } from './keys';
 import { LinkedDrafts, useLinkedDrafts } from './linked-draft';
@@ -25,6 +26,7 @@ export function SettingsList({
   controls,
   actions = [],
   presets = [],
+  dials = [],
   look,
   children,
   grid,
@@ -36,6 +38,7 @@ export function SettingsList({
   controls: readonly string[];
   actions?: readonly EditorAction[];
   presets?: readonly EditorPreset[];
+  dials?: readonly EditorDial[];
   /** Of a look chip: its presets are pictures, and with a light Revert, Compare and Save as default have it too. */
   look?: { light?: Light; rows?(list: EditorControls, compare: ReturnType<typeof useCompare>): ReactNode };
   /** The editor's own buttons for this list. */
@@ -92,6 +95,9 @@ export function SettingsList({
       {presetRow('top')}
       {look?.rows?.(list, compare)}
       <LinkedDrafts value={drafts}>
+        {dials.map((dial) => (
+          <DialRow key={dial.id} dial={dial} compared={compare.compared} />
+        ))}
         <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       </LinkedDrafts>
       {children}
