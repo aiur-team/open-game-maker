@@ -658,9 +658,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'mode:edit':
         case 'mode:play':
-          return liveEdit.changeMode(active, envelope);
         case 'scene.apply':
-          return liveEdit.applyScene(active, envelope);
+        case 'editor.scene.here':
+          return liveEdit.handle(active, envelope);
         case 'design.apply':
           return applyDesign(active, envelope);
         case 'editor.action':

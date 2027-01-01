@@ -24,6 +24,7 @@ import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
 import { unread } from '../admin/last-answer';
+import { jobWhy } from '../../features/build-chat/job-status';
 import { jobBucket, useActivityArtifacts, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
 import { readList } from '../../lib/api/read-list';
@@ -172,15 +173,10 @@ export function ActivityScreen() {
     ticket: job.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber),
     title: job.plan.title,
     bucket: completed ? 'closed' : jobBucket(job),
-    status: completed
-      ? job.state === 'done'
-        ? 'Done'
-        : job.state === 'cancelled'
-          ? 'Cancelled'
-          : 'Failed'
-      : jobStatus(job),
+    status: completed ? closedStatus(job) : jobStatus(job),
     ...workerPercent({ percent: job.progressPercent, old: job.progressOld }),
     queuePosition: job.position,
+    note: jobWhy(job, activityJobs),
     start: activityTime(job.createdAt),
     end: activityTime(completed ? job.terminalAt : job.updatedAt),
     open: () => openConversation(job.id),
@@ -388,6 +384,8 @@ export function ActivityScreen() {
   );
 }
 
+const closedStatus = ({ state }: MemberJob) =>
+  state === 'done' ? 'Done' : state === 'cancelled' ? 'Cancelled' : 'Failed';
 const jobStatus = (job: MemberJob) =>
   job.stage === 'paused' || job.stage === 'out_of_budget'
     ? 'Paused'

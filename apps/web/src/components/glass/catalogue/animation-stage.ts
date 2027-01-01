@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { apiResourceCredentials, apiUrl } from '../../../lib/api/origin';
+import { loadModel } from './load-model';
 import { clipTime } from './playback-clock';
 
 function disposeRig(rig: THREE.Object3D): void {
@@ -86,6 +87,7 @@ export class AnimationStage {
   private width = 0;
   private height = 0;
   private center = new THREE.Vector3();
+  private home = { position: new THREE.Vector3(), turn: 0 };
   private size = new THREE.Vector3(1, 1, 1);
   private floor?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private side?: THREE.Vector3;
@@ -134,6 +136,7 @@ export class AnimationStage {
     resources: readonly { path: string; url: string }[] = [],
     rigResources: readonly { path: string; url: string }[] = [],
     fallbackRigSource?: string,
+    format?: string,
   ): Promise<string | undefined> {
     if (this.disposed) return;
     const generation = ++this.generation;
@@ -142,7 +145,7 @@ export class AnimationStage {
     const loader = new GLTFLoader(manager);
     if (apiResourceCredentials(url) === 'use-credentials')
       loader.setWithCredentials(true).setCrossOrigin('use-credentials');
-    const gltf = await loader.loadAsync(url);
+    const gltf = await loadModel(loader, url, format);
     let target = gltf.scene;
     if (this.disposed || generation !== this.generation) {
       disposeRig(gltf.scene);
@@ -197,6 +200,7 @@ export class AnimationStage {
     }
     this.center = bounds.getCenter(new THREE.Vector3());
     this.size = bounds.getSize(new THREE.Vector3());
+    this.home = { position: this.rig.position.clone(), turn: this.rig.rotation.y };
     const height = Math.max(this.size.x, this.size.y, this.size.z, 0.1);
     if (this.floor) {
       this.floor.position.set(this.center.x, bounds.min.y - height * 0.01, this.center.z);
@@ -248,8 +252,13 @@ export class AnimationStage {
     }
   }
 
+  /** Turn the model around its own middle: the origin of many files lies beside it, or far away. */
   setRotation(radians: number): void {
-    if (this.rig) this.rig.rotation.y = radians;
+    if (!this.rig) return;
+    const middle = this.home.position.clone().sub(this.center);
+    middle.applyAxisAngle(THREE.Object3D.DEFAULT_UP, radians - this.home.turn);
+    this.rig.position.copy(middle.add(this.center));
+    this.rig.rotation.y = radians;
   }
 
   setZoom(zoom: number): void {

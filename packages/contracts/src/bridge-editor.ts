@@ -6,7 +6,13 @@ import { arenaPlacementSchema, nowPlayingSchema, screenReportSchema, screenTrack
 import { poseSchema, targetRefSchema } from './game-runtime.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { ringsAnswerSchema, ringsMessageSchema } from './rings.js';
-import { pooledSchema, sceneCheckedSchema, sceneCheckSchema, sceneLoadedSchema } from './scene-bridge.js';
+import {
+  pooledSchema,
+  sceneCheckedSchema,
+  sceneCheckSchema,
+  sceneLoadedSchema,
+  sceneStandingSchema,
+} from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
 
 const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
@@ -30,6 +36,8 @@ export const editorToGame = [
   envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
   /** Open the selected revision in an editing session. The game owns how it renders the document. */
   envelope('editor.scene.load', SceneOpeningSchema),
+  /** In live edit: the place the player stands in, as a scene. */
+  envelope('editor.scene.here', z.looseObject({})),
   /** Look at the scene that is being drawn. Nothing in the game changes. */
   envelope('editor.scene.check', sceneCheckSchema),
   /** Draw once from the pool, only to show it. */
@@ -76,6 +84,7 @@ export const editorToGame = [
 /** What a game answers its editor. */
 export const gameToEditor = [
   envelope('editor.scene.loaded', sceneLoadedSchema),
+  envelope('editor.scene.standing', sceneStandingSchema),
   envelope('editor.scene.checked', sceneCheckedSchema),
   envelope('editor.pooled', pooledSchema),
   envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),

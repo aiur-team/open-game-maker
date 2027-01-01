@@ -1,5 +1,5 @@
 import type { BoundaryEdge } from './boundary.js';
-import type { Cell } from '../proc/index.js';
+import type { Cell } from './cell.js';
 
 const sameEdge = (a: BoundaryEdge, b: BoundaryEdge) =>
   a.cell.x === b.cell.x && a.cell.y === b.cell.y && a.edge === b.edge;

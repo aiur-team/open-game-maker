@@ -1,0 +1,12 @@
+.cat .stage.ogm-asset-picture {
+  height: 420px;
+  flex: none;
+  padding: 16px;
+  background: var(--catalogue-model-background);
+}
+.cat .ogm-asset-picture img {
+  object-fit: contain;
+}
+.ogm-asset-picture[data-pixel] img {
+  image-rendering: pixelated;
+}
