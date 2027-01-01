@@ -72,7 +72,8 @@ export interface GameInstance<D, S> {
   };
   /**
    * In live edit: the place the player stands in, as a scene, or in a few plain words why it can't be changed here.
-   * While it is open, `worldToScreen`, `pick` and `HeldThing.id` know its pieces by their keys in `doc.objects`.
+   * While it is open, `worldToScreen`, `pick` and `HeldThing.id` know its pieces by their scene units: `object:<id>`, or
+   * `tile:<layer>:<x>,<y>`.
    */
   sceneHere?(): SceneHere | { refused: string } | undefined;
   /**
