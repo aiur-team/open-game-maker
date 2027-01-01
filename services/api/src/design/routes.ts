@@ -330,7 +330,15 @@ async function validateTransaction(
   const manifest = await runtime.source.manifest(branch.gameId, branch.latestBuildId);
   const controlsResult = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
   if (!controlsResult.success) throw new HttpError(422, 'invalid_transaction', undefined, controlsResult.error.issues);
-  const commands = validateCommands(controlsResult.data, doc, body.commands);
+  let after: DesignDoc | undefined;
+  if (body.commands.some(({ op }) => op === 'reset')) {
+    try {
+      after = apply(doc, body.patches);
+    } catch {
+      throw new HttpError(422, 'invalid_transaction');
+    }
+  }
+  const commands = validateCommands(controlsResult.data, doc, body.commands, after);
   if (!commands.ok) throw new HttpError(422, 'invalid_transaction', undefined, commands.errors);
   return { controls: controlsResult.data, doc };
 }

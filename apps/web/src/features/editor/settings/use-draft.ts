@@ -3,10 +3,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { EditorSessionState } from '../session';
 import { useEditorShell } from '../shell';
 import type { EditorIntent } from '../transactions';
+import { isSame } from './control-inputs';
 
 type Value = { value: unknown };
-/** The change that brings the running game to a value. */
-type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'>;
+/** The change that brings the running game to a value. Without one the game waits for the save. */
+type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'> | undefined;
 
 /** Longer than the wait before a held key or stick repeats, so holding one is a single change too. */
 const REST_MS = 600;
@@ -65,7 +66,7 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
     const { sent, isSaved, save } = latest.current;
     latest.current.step = undefined;
     setStep(undefined);
-    if (sent ? Object.is(sent.value, last.value) : isSaved(last.value)) return;
+    if (sent ? isSame(sent.value, last.value) : isSaved(last.value)) return;
     latest.current.sent = last;
     setSent(last);
     save(last.value);
@@ -116,6 +117,8 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
       if (!sent && isSaved(value) && !isShown(value)) show(value);
       settle({ value });
     },
+    /** The step is done: another value of the same setting is about to be picked. */
+    settle: () => settle(),
     /** For the element around the input. */
     row: {
       onPointerDown() {

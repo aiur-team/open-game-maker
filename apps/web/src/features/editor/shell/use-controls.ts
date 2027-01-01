@@ -12,6 +12,8 @@ export type EditorControls = {
   changedIds: ReadonlySet<string>;
   /** Every change of these controls, also of things that are not selected. Revert and Save as default take them all. */
   changed: readonly PanelChange[];
+  /** The value of each in the version players have, or in the build without one. */
+  shipped: ReadonlyMap<string, unknown>;
   /** Put one control back to its shipped default. */
   reset(id: string): void;
   /** Read-only, the last change is still saving, or the game's shipped defaults are not here to compare with. */
@@ -48,6 +50,12 @@ export function useEditorControls(ids: readonly string[]): EditorControls {
     contexts: active.map(({ context }) => context),
     changedIds: new Set(activeChanged.map(({ context }) => context.control.id)),
     changed,
+    shipped: new Map(
+      active.map(({ context: { control, targets }, effectiveBaseValues = {} }) => {
+        const key = `${control.id}@${targets === 'global' ? 'global' : targets[0]}`;
+        return [control.id, effectiveBaseValues[key] ?? control.default];
+      }),
+    ),
     reset: (id) => editor.onPanelRevert?.(activeChanged.filter(({ context }) => context.control.id === id)),
     disabled,
     error: session.error ?? editor.baselineError,

@@ -1,5 +1,7 @@
 import type { ControlDecl, DesignDoc, EditorCommand, Entity } from '@ogm/contracts/browser';
 
+import { fitCurve } from '@ogm/design-log/browser';
+
 import { controlContext, type ControlContext } from './control-context';
 
 export type PanelChange = {
@@ -163,6 +165,14 @@ function makePanelChange(
   return { context, values, resets, baseValues, effectiveBaseValues };
 }
 
+/** A curve that only follows the setting for its length is not changed itself. This is its base at the length of `value`. */
+export function fittedCurve({ widget }: ControlDecl, base: unknown, value: unknown): number[] | undefined {
+  const follows = widget.kind === 'curve' && typeof widget.length !== 'number';
+  return follows && Array.isArray(base) && base.length && Array.isArray(value)
+    ? fitCurve(base as number[], value.length)
+    : undefined;
+}
+
 function isPanelChange(
   { context, values, baseValues, effectiveBaseValues, structural }: PanelChange,
   overrideKeys: string[],
@@ -171,8 +181,10 @@ function isPanelChange(
   if (context.control.widget.kind === 'count' && context.control.widget.semantics === 'instances') return false;
   return values.some((value) => {
     const key = `${context.control.id}@${value.targets === 'global' ? 'global' : value.targets[0]}`;
-    if (overrideKeys.includes(key)) return true;
-    const base = effectiveBaseValues?.[key] ?? baseValues[key];
-    return JSON.stringify(value.value) !== JSON.stringify(base === undefined ? context.control.default : base);
+    const given = effectiveBaseValues?.[key] ?? baseValues[key];
+    const base = given === undefined ? context.control.default : given;
+    const fitted = fittedCurve(context.control, base, value.value);
+    if (!fitted && overrideKeys.includes(key)) return true;
+    return JSON.stringify(value.value) !== JSON.stringify(fitted ?? base);
   });
 }

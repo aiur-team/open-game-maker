@@ -1,12 +1,20 @@
 import type { ControlDecl, DesignDoc, Patch } from '@ogm/contracts/browser';
-import { apply } from '@ogm/design-log/browser';
+import { apply, canonical } from '@ogm/design-log/browser';
 
 import type { ControlContext } from '../Inspector';
 import type { EditorSessionState } from '../session';
 
 /** The kinds with an input. The others are placed or drawn on the canvas. */
-const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset']);
+const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset', 'curve']);
 export const hasInput = ({ widget }: ControlDecl) => inputs.has(widget.kind);
+
+/** Its input stands under its name, and is too high to share a low panel with the chips. */
+export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve';
+
+const isList = (value: unknown) => typeof value === 'object' && value !== null;
+/** Whether two values are the same. A list is a new one at every step. */
+export const isSame = (one: unknown, other: unknown) =>
+  Object.is(one, other) || (isList(one) && isList(other) && canonical(one) === canonical(other));
 
 /** A change that is still saving locks nothing, or a second drag could not start. One that could not be saved does. */
 export const isLocked = ({ readOnly, saved, ephemeral }: EditorSessionState) =>
@@ -25,16 +33,17 @@ export function heldValues(context: ControlContext, doc: DesignDoc): unknown[] {
 }
 
 /**
- * The design with a value, and the change that brings the running game to it. The game may have another value than the
- * design holds, so the change names every target, also one where the design has this value already.
+ * The design with these values, by control, and the change that brings the running game to it. The game may have another
+ * value than the design holds, so the change names every target, also one where the design has this value already.
  */
-export function withValue(context: ControlContext, doc: DesignDoc, value: unknown) {
-  const { id } = context.control;
-  const patches = holders(context, doc).map(({ path, values }): Patch => ({
-    op: id in values ? 'replace' : 'add',
-    path: [...path, id],
-    value,
-  }));
+export function withValues(context: ControlContext, doc: DesignDoc, changes: Readonly<Record<string, unknown>>) {
+  const patches = Object.entries(changes).flatMap(([id, value]) =>
+    holders(context, doc).map(({ path, values }): Patch => ({
+      op: id in values ? 'replace' : 'add',
+      path: [...path, id],
+      value,
+    })),
+  );
   return { doc: apply(doc, patches), patches };
 }
 
