@@ -15,7 +15,7 @@
   min-height: 44px;
   padding-inline-end: 6px;
 }
-.ogm-dev-control-first > .ogm-dev-control-label.ogm-dev-control-label {
+.ogm-dev-control[data-wide] > .ogm-dev-control-first > .ogm-dev-control-label {
   flex: 1;
   min-width: 0;
   max-width: none;
