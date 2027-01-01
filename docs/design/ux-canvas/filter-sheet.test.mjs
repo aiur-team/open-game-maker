@@ -27,7 +27,7 @@ function button(root, name) {
 }
 
 function sheet(root) {
-  const found = root.querySelector('[role="dialog"][aria-label="Filter by pack"]');
+  const found = root.querySelector('[role="dialog"][aria-label="Filter"]');
   expect(found).not.toBeNull();
   return found;
 }
@@ -262,7 +262,7 @@ it('keeps keyboard focus in the sheet and restores it on escape', () => {
   button(sheet(root), '2D Character Pack 2').click();
   expect(document.activeElement.textContent).toContain('2D Character Pack 2');
   document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  expect(root.querySelector('[role="dialog"][aria-label="Filter by pack"]')).toBeNull();
+  expect(root.querySelector('[role="dialog"][aria-label="Filter"]')).toBeNull();
   expect(document.activeElement.getAttribute('aria-label')).toBe('Filter by pack');
 });
 
