@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ControlDecl } from '@ogm/contracts';
 
-import { fitCurve, linkedChanges } from '../src/links.js';
+import { fitCurve, linkedChanges, moveCurve } from '../src/links.js';
 
 const number = (id: string, value: number, below?: string, more: Partial<ControlDecl['widget']> = {}): ControlDecl => ({
   id,
@@ -26,6 +26,16 @@ describe('values that depend on each other', () => {
       'b.b': 2,
       'c.c': 3,
     });
+  });
+
+  /* The game refuses a floor above the base. */
+  it('takes the lower limit down with the upper one', () => {
+    const pair = [
+      number('a.floor', 8, 'a.base', { max: 60 } as never),
+      number('a.base', 40, undefined, { max: 120 } as never),
+    ];
+    const touching = pair.map((one) => (one.below ? { ...one, below: { control: 'a.base' } } : one));
+    expect(linkedChanges(touching, nothingSaved, { 'a.base': 6 })).toEqual({ 'a.base': 6, 'a.floor': 6 });
   });
 
   it('leaves a neighbour alone that has room, and lets one come back within a drag', () => {
@@ -68,5 +78,18 @@ describe('a curve whose length is a setting', () => {
       'rules.fall': [60, 50, 50, 50, 50],
     });
     expect(fitCurve([3, 2, 1], 2)).toEqual([3, 2]);
+  });
+});
+
+describe('one value of a curve', () => {
+  const falling = [48, 38, 28, 20, 14];
+  it('takes the others along only as far as its shape needs', () => {
+    expect(moveCurve(falling, 2, 40, 'falling')).toEqual([48, 40, 40, 20, 14]);
+    expect(moveCurve(falling, 2, 12, 'falling')).toEqual([48, 38, 12, 12, 12]);
+    expect(moveCurve([2, 4, 5, 6, 7], 1, 6, 'rising')).toEqual([2, 6, 6, 6, 7]);
+    expect(moveCurve([2, 4, 5, 6, 7], 3, 3, 'rising')).toEqual([2, 3, 3, 3, 7]);
+  });
+  it('moves alone in a curve without a shape', () => {
+    expect(moveCurve([3, 9, 1], 1, 2)).toEqual([3, 2, 1]);
   });
 });

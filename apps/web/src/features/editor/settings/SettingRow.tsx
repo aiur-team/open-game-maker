@@ -1,35 +1,29 @@
-import type { EditorCommand } from '@ogm/contracts/browser';
-
 import { GlassDevSwatches } from '../../../components/glass';
 import { AssetField } from '../fields/AssetField';
 import { ControlWidget, type ControlContext } from '../Inspector';
-import { useEditorShell } from '../shell';
-import { countAsSlider, heldValues, withValue } from './control-inputs';
+import { countAsSlider } from './control-inputs';
+import { CurveInput } from './CurveInput';
 import { InstanceCountRow } from './InstanceCountRow';
+import { useLinkedDraft } from './linked-draft';
 import { SettingFrame, type SettingRowProps, type SliderState } from './SettingFrame';
-import { useDraft } from './use-draft';
+import { TableSetting } from './TableInput';
 
 /** One of the game's declared settings. */
-export function SettingRow(props: SettingRowProps) {
+export function SettingRow({ shipped, ...props }: SettingRowProps) {
   const { control, targets } = props.context;
   const { widget } = control;
   const counts = widget.kind === 'count' && widget.semantics === 'instances' && targets !== 'global';
+  if (widget.kind === 'curve') return <CurveInput {...props} shipped={shipped} />;
+  if (widget.kind === 'table') return <TableSetting {...props} shipped={shipped} />;
   return counts ? <InstanceCountRow {...props} /> : <ValueRow {...props} />;
 }
 
 function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
-  const { editor } = useEditorShell();
-  const { doc } = editor.session;
-  const { control, targets } = context;
-  const { kind } = control.widget;
-  const set = (value: unknown): EditorCommand => ({ op: 'set', control: control.id, targets, value });
-  const { draft, move, pick, row } = useDraft({
-    isSaved: (value) => heldValues(context, doc).every((held) => Object.is(held, value)),
-    isShown: (value) => Object.is(context.value, value),
-    save: (value) => editor.onCommand(set(value)),
-    preview: (value) => withValue(context, doc, value),
-    restMs: kind === 'text' || kind === 'color' ? 1_000 : undefined,
-  });
+  const { kind } = context.control.widget;
+  const { draft, was, move, pick, row } = useLinkedDraft(
+    context,
+    kind === 'text' || kind === 'color' ? 1_000 : undefined,
+  );
   const shown = frame.compared ?? draft;
   const input = (slider: SliderState) => (
     <ValueInput
@@ -43,7 +37,9 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
   const { changed } = frame;
   return (
     <SettingFrame context={context} {...frame} {...row}>
-      {kind === 'slider' || kind === 'count' ? (reset) => input({ changed, reset }) : input({ changed })}
+      {kind === 'slider' || kind === 'count'
+        ? (reset) => input({ changed, reset, ...(typeof was === 'number' && { was }) })
+        : input({ changed })}
     </SettingFrame>
   );
 }

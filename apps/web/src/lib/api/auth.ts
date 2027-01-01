@@ -4,6 +4,7 @@ import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
 import { resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { forgetUnsavedEdits } from '../unsaved-edits';
+import { forgetNewGame } from '../../features/scope-chat/wizard-memory';
 import { api, ApiError } from './client';
 import { endHeadStart, headStart } from './head-start';
 import { apiOrigin, apiUrl } from './origin';
@@ -94,6 +95,7 @@ export async function signOut(expectedSessionId?: string): Promise<void> {
   if (result.error) throw result.error;
   clearViewAs();
   forgetUnsavedEdits();
+  forgetNewGame();
   resetChatAssetDrafts();
   navigate('/');
 }
