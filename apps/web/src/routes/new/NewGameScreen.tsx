@@ -227,7 +227,6 @@ export function NewGameScreen({
       assetAdvance={
         step === 'adjust'
           ? {
-              label: picks.length || Object.keys(assets.assetRatings).length ? 'Next' : 'Skip',
               onClick: next,
               disabled: !!previewId,
             }

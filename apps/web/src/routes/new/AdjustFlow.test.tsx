@@ -317,14 +317,14 @@ it('starts the visual choices afresh for another look, and keeps the sound ones'
   // Choosing the same look again changes nothing.
   press('Back', 4);
   press('Look set');
-  press('Next', 5);
-  press('Skip', 3);
+  press('Next', 6);
+  press('Skip', 2);
   expect(preferences()).toHaveLength(3);
 
   press('Back', 7);
   press('Look other-set');
   press('Next', 3);
-  press('Skip'); // No assets are left to continue with.
+  press('Next'); // No assets are left to continue with.
   press('Next');
   press('Skip', 3);
   expect(preferences()).toEqual([{ id: 'hum', name: 'Hum', review: 'want' }]);
