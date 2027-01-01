@@ -282,7 +282,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next'));
 
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
-    fireEvent.click(button('Skip'));
+    fireEvent.click(button('Next'));
     expect(await screen.findByRole('heading', { name: 'Music and sound' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Fonts' })).toBeVisible();
@@ -370,7 +370,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next'));
     fireEvent.click(button('Next')); // Players
     await screen.findByRole('heading', { name: 'Assets', level: 1 });
-    fireEvent.click(button('Skip')); // Assets
+    fireEvent.click(button('Next')); // Assets
     await screen.findByRole('heading', { name: 'Music and sound' });
     fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Fonts' });
@@ -482,7 +482,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next')); // Players
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
     expect(screen.getByRole('img', { name: 'Step 6 of 10' })).toBeVisible();
-    fireEvent.click(button('Skip')); // Assets
+    fireEvent.click(button('Next')); // Assets
     fireEvent.click(button('Skip')); // Sound
     fireEvent.click(button('Next')); // Fonts
     await screen.findByRole('heading', { name: 'Logo' });

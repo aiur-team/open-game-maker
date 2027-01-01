@@ -317,8 +317,8 @@ it('starts the visual choices afresh for another look, and keeps the sound ones'
   // Choosing the same look again changes nothing.
   press('Back', 4);
   press('Look set');
-  press('Next', 6);
-  press('Skip', 2);
+  press('Next', 5);
+  press('Skip', 3);
   expect(preferences()).toHaveLength(3);
 
   press('Back', 7);

@@ -105,13 +105,22 @@ describe('styleChoices', () => {
   it('resolves a saved set to its current family when an old picker alias has been retired', () => {
     const pixel: CatalogFamily = { ...family, id: 'pixel-art', label: 'Pixel art', sets: [] };
     const oldLook = [family, pixel];
-    expect(pickedLook(oldLook, 'public-set', 'pixel-art')).toEqual({ id: 'pixel-art', label: 'Pixel art' });
+    expect(pickedLook(oldLook, 'public-set', 'pixel-art')).toEqual({
+      id: 'pixel-art',
+      label: 'Pixel art',
+      setLabel: 'Public set',
+    });
     const newLook = [{ ...family, sets: family.sets.map((set) => ({ ...set, pickerFamilies: [] })) }, pixel];
-    expect(pickedLook(newLook, 'public-set', 'pixel-art')).toEqual({ id: 'isometric-2d', label: 'Isometric' });
+    expect(pickedLook(newLook, 'public-set', 'pixel-art')).toEqual({
+      id: 'isometric-2d',
+      label: 'Isometric',
+      setLabel: 'Public set',
+    });
     const detailed: CatalogFamily = { ...family, id: 'detailed-low-poly', label: 'Detailed low poly' };
     expect(pickedLook([detailed], 'public-set', 'simple-low-poly')).toEqual({
       id: 'detailed-low-poly',
       label: 'Detailed low poly',
+      setLabel: 'Public set',
     });
     expect(pickedLook([detailed], 'simple-low-poly')).toEqual({ id: 'detailed-low-poly', label: 'Detailed low poly' });
   });

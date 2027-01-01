@@ -143,6 +143,7 @@ for (const viewport of [
     await page.getByRole('button', { name: 'SmallScaleInt', exact: true }).click();
     await page.getByRole('button', { name: 'Select SmallScaleInt' }).click();
     await expect(iso).toHaveAttribute('aria-pressed', 'true');
+    await expect(iso.locator('.nm')).toHaveText('Isometric · SmallScaleInt');
     await info.attach(`look-selected-${viewport.width}x${viewport.height}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -153,6 +154,6 @@ for (const viewport of [
     await expect(tiles).toHaveCount(approved.length);
     await expect(tiles.locator('img')).toHaveCount(0);
     await expect(tiles.locator('.im > .icon')).toHaveCount(approved.length);
-    await expect(iso).toHaveAccessibleDescription('53 packs');
+    await expect(iso).toHaveAccessibleDescription('SmallScaleInt, 53 packs');
   });
 }

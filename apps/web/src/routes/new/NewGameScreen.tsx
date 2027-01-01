@@ -72,7 +72,6 @@ export function NewGameScreen({
   const stepIndex = STEP_ORDER.indexOf(step);
   const soundStep = step === 'sound';
   const assetStep = step === 'adjust' || soundStep;
-  const picks = soundStep ? assets.soundPicks : assets.assetPicks;
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
   const lookLabel = pickedLook(catalog.data ?? [], choices.family?.picks[0], lookPickerFamilyId)?.label;
   const titleSuggestion = suggestedGameTitle(choices);
