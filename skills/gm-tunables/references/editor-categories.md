@@ -182,6 +182,17 @@ No art yet? A piece whose item has no `asset` is a block on the map, `block: { c
 and a grey one with its name without that. Read a drawing by `props.item`, never by `asset`: then a model can come later
 and the drawings stay. `src/plan.ts` of the 3D template is such a reading, for the picture, the walls and the check.
 
+`rollPool(seed)` lets the creator see where the scenes of the pool turn up, without playing. It draws once as a new run
+would and answers what came out; a game without a plan leaves `rows` out:
+
+```ts
+rollPool(seed) {
+  const order = drawLevels(seed); // yours, with its own random numbers: the run must not move on
+  return { label: 'Order of levels', scenes: order.map((id) => ({ id })), gaps: order.length < 5 ? ['Two levels short'] : [] };
+}
+// With a plan: { label: 'Floor 3', rows: ['S..#', '#...'], scenes: [{ id: 'crypt-hall', cells: [{ x: 1, y: 0 }] }] }
+```
+
 ## Music
 
 A list control of music is a pool. Play the first pick the build carries, and nothing for an empty list or a track that

@@ -21,7 +21,7 @@ const send = <T extends HostToGame['t']>(t: T, payload: Extract<HostToGame, { t:
 const sent = (type: string) =>
   bridge.send.mock.calls.filter(([envelope]) => envelope.t === type).map(([envelope]) => envelope.payload);
 
-type Hooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'checkScene'>;
+type Hooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'checkScene' | 'rollPool'>;
 async function start(hooks: Hooks) {
   bridge.send.mockReset();
   const { module } = createCounterGame();
@@ -127,5 +127,17 @@ it('sends no more cells than the message takes, and only whole ones', async () =
 it('has no check in a build without one', async () => {
   const runtime = await start({ loadScene });
   expect((sent('ready')[0] as { editor: string[] }).editor).not.toContain('scene.check');
+  runtime.dispose();
+});
+
+it('draws from the pool once, and answers without a picture when the game slips', async () => {
+  const rollPool = vi.fn((seed: number) => {
+    if (seed === 2) throw new Error('no levels');
+    return { label: 'Order of levels', scenes: [{ id: 'bridge' }] };
+  });
+  const runtime = await start({ loadScene, rollPool });
+  send('editor.pool', { seed: 1 });
+  send('editor.pool', { seed: 2 });
+  expect(sent('editor.pooled')).toEqual([{ roll: { label: 'Order of levels', scenes: [{ id: 'bridge' }] } }, {}]);
   runtime.dispose();
 });

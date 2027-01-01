@@ -22,6 +22,7 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
+import { usePoolRoll } from './PoolRoll';
 import { SceneStarts } from './SceneStarts';
 import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
 import { ScenePicture } from './ScenePicture';
@@ -95,6 +96,8 @@ export function SceneList({
     canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
 
+  const roll = usePoolRoll(frame, inPool, (id) => go({ scene: id }));
+
   const open = ({ id }: ListedScene) => {
     if (id !== opened?.id) return go({ scene: id });
     /* Once more for the open one: it may not have opened, or an agent may have changed it since. */
@@ -138,6 +141,7 @@ export function SceneList({
       /* V2SceneNew marks the open draft, V2ScenePool no scene of the pool. */
       current={scene === opened && (inPool.includes(scene) ? 'plain' : true)}
       picture={picture}
+      colour={roll.colours.get(scene.id)}
       action={action}
       onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
     />
@@ -173,19 +177,23 @@ export function SceneList({
           note={subcategory.pool.note}
           count={list.data && inPool.length}
           action={
-            canCreate ? (
-              <GlassBoardButton
-                className="gb round"
-                aria-label="New scene"
-                aria-expanded={subcategory.starts && choosing}
-                disabled={!canStart}
-                onClick={() => (subcategory.starts ? setChoosing(!choosing) : create())}
-              >
-                <EditorIcon name="plus" size={18} stroke={2.4} />
-              </GlassBoardButton>
-            ) : null
+            <>
+              {roll.button}
+              {canCreate ? (
+                <GlassBoardButton
+                  className="gb round"
+                  aria-label="New scene"
+                  aria-expanded={subcategory.starts && choosing}
+                  disabled={!canStart}
+                  onClick={() => (subcategory.starts ? setChoosing(!choosing) : create())}
+                >
+                  <EditorIcon name="plus" size={18} stroke={2.4} />
+                </GlassBoardButton>
+              ) : null}
+            </>
           }
         >
+          {roll.picture}
           {inPool.map((scene) =>
             row(
               scene,
@@ -265,6 +273,7 @@ function SceneRow({
   scene,
   note,
   picture,
+  colour,
   onOpen,
   ...track
 }: {
@@ -272,6 +281,8 @@ function SceneRow({
   note?: string;
   current: boolean | 'plain';
   picture: ReactNode;
+  /** Its colour on the plan of the last roll. */
+  colour?: string;
   action: ReactNode;
   onOpen?(): void;
 }) {
@@ -288,7 +299,7 @@ function SceneRow({
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
       art={
-        <span className="ab-art">
+        <span className="ab-art" style={colour === undefined ? undefined : { outline: `3px solid ${colour}` }}>
           {art}
           {refused ? <Refused /> : null}
         </span>
