@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GmContext } from '../src/command.js';
@@ -48,4 +49,22 @@ it('lists the tickets with no number for the hourly check', async () => {
     { missing: true },
   );
   expect(output).toEqual(['o/games#6 agent=worker step=rework error=no_report at=now']);
+});
+
+// Issue 5195: the ticket body's first call names no ticket; the checkout's branch and origin give it.
+it("reports for the checkout's own ticket when none is named", async () => {
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
+  vi.stubGlobal('fetch', fetch);
+  const ctx = context();
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: ctx.cwd });
+  git('init', '-q', '-b', 'aiur/42-first-playable');
+  git('remote', 'add', 'origin', 'git@github.com:o/games.git');
+  expect(await command.run(ctx, ['5', 'read', 'the', 'ticket'], {})).toBe(0);
+  expect(JSON.parse(String(fetch.mock.lastCall![1].body))).toEqual({
+    repo: 'o/games',
+    issue: 42,
+    percent: 5,
+    reason: 'read the ticket',
+  });
+  await expect(command.run(context(), ['5', 'x'], {})).rejects.toThrow("ticket's checkout");
 });
