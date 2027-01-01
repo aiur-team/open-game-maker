@@ -18,7 +18,7 @@ export const cleanLine = (text: string, max: number): string => oneLine(text.tri
  * says the same as it. The value of a `lines` control is always sent whole, so the others have to come along.
  */
 export function withLine(changed: ChangedLines, id: string, text: string, own?: string): ChangedLines {
-  const { [id]: _before, ...others } = changed;
+  const others = Object.fromEntries(Object.entries(changed).filter(([other]) => other !== id));
   return text === '' || text === own ? others : { ...others, [id]: text };
 }
 
