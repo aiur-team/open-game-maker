@@ -53,7 +53,7 @@ it('checks and plans the offered build even if the fork receives a later build',
 
   const taken = await context.decide(offer.id, 'take');
   expect(taken.status).toBe(201);
-  expect(context.runtime.checkRights).toHaveBeenCalledWith(offeredBuild.artifactPath, 'public');
+  expect(context.runtime.checkRights).toHaveBeenCalledWith(offeredBuild.artifactPath, 'public', 'games/spooky-night');
   expect(await taken.json()).toMatchObject({ plan: { sourceHeadRev: 1, sourceBuildId: offeredBuild.id } });
 });
 

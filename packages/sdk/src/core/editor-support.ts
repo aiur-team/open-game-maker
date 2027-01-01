@@ -39,6 +39,7 @@ export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>
     mark: instance.rewinds,
     from: playFrom && screenToWorld,
     lines: instance.lines,
+    'line.show': instance.lines && instance.showLine,
   };
   return Object.keys(names).filter((name) => names[name]);
 }

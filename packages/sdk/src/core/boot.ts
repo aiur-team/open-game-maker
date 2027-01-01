@@ -8,7 +8,7 @@ import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
 import { editorSupport, olderFlags } from './editor-support.js';
-import { createEditorTools } from './editor-tools.js';
+import { createEditorTools, isTool } from './editor-tools.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
@@ -572,6 +572,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       if (dispatchTest(envelope, host.registeredHooks() ?? active.hooks, send)) return;
     }
     try {
+      if (isTool(envelope)) return tools.handle(active, envelope);
       switch (envelope.t) {
         case 'hello':
           return;
@@ -665,13 +666,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return liveEdit.handle(active, envelope);
         case 'design.apply':
           return applyDesign(active, envelope);
-        case 'editor.action':
-        case 'editor.test':
-        case 'editor.time':
-        case 'editor.mark':
-        case 'editor.start':
-        case 'editor.lines':
-          return tools.handle(active, envelope);
         case 'editor.arena': {
           const { phase, operationId } = envelope.payload;
           // Arena rollback is synchronous and must be isolated from native save work.

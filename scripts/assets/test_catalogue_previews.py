@@ -109,6 +109,13 @@ class Cards(Library):
         self.assertEqual(card["provenance"]["previews.thumb"]["input"], "packs/demo/v1/extracted/rock.glb")
         self.assertEqual(card["title"], "Røck")
 
+    def test_a_long_path_keeps_its_end_within_what_a_card_takes(self):
+        long = asset("rock", "Deep/" * 50 + "Rock.glb")
+        self.write("packs/demo/cards/rock.card.json", json.dumps({"id": long.id}))
+        _, _, new = previews.card_edit(self.root, long, "packs/demo/thumbnails/rock.png", NOW)
+        note = json.loads(new)["provenance"]["previews.thumb"]["input"]
+        self.assertEqual((len(note), note[-8:]), (200, "Rock.glb"))
+
     def test_a_font_shows_its_specimen(self):
         _, _, text = self.edit(self.card(kind="font", previews={"thumb": "previews/a.webp"}))
         self.assertEqual(json.loads(text)["previews"], {"thumb": "previews/a.webp", "specimen": "packs/demo/thumbnails/rock.png"})

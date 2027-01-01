@@ -6,14 +6,13 @@ import { useEditorShell } from '../shell';
 
 /**
  * The texts of the running game. Asked again when another build runs, when play ends and when the changed lines are
- * others; `again` asks at any other moment. The last answer stays until the next one is there.
+ * others. The last answer stays until the next one is there.
  */
 export function useLines(changed: readonly string[]) {
   const { editor, playing } = useEditorShell();
   const { frame } = editor;
   const answers = frame?.supports?.('lines') === true;
   const [lines, setLines] = useState<readonly EditorLine[]>();
-  const [asked, setAsked] = useState(0);
   /* A game answers what is on screen first. A list that jumps with every line that is shown can't be read. */
   const order = useRef(new Map<string, number>());
   const ids = JSON.stringify([...changed].sort());
@@ -35,7 +34,7 @@ export function useLines(changed: readonly string[]) {
     /* A game that is starting again does not answer. It is asked again once it runs. */
     ask().catch(() => undefined);
     return () => void (isOld = true);
-  }, [frame, answers, playing, ids, asked]);
+  }, [frame, answers, playing, ids]);
 
-  return { lines, again: () => setAsked((count) => count + 1) };
+  return lines;
 }

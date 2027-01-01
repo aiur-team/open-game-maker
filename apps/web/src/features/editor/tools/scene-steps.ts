@@ -1,16 +1,18 @@
 import type { GameEditorProps } from '../GameEditor';
 import { redo, undo, type History } from '../map/edit';
 import { useOpenMap } from '../map/open-map';
+import { useOpenPlace } from '../scenes/scene-here';
 import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
 
-/** The editor with Undo and Redo for the steps of the open map scene, while its tools are for that scene. */
+/** The editor with Undo and Redo for the steps of the open map scene or of the running game's place, while its tools are for that. */
 export function useSceneSteps(editor: GameEditorProps): GameEditorProps {
   const { editorSearch, gameId, session } = editor;
-  const scene = new URLSearchParams(editorSearch).get('scene') ?? '';
+  const place = useOpenPlace(gameId);
+  const scene = place ?? new URLSearchParams(editorSearch).get('scene') ?? '';
   const history = useSceneWork(gameId, scene).drawing?.history;
   const undoes = useOpenMap((open) => open.tools?.undoes);
-  if (!undoes || !history) return editor;
+  if (!(undoes || place) || !history) return editor;
   const step = (to: (history: History) => History) => () => {
     const { drawing } = sceneWork(gameId, scene);
     if (!drawing) return;
