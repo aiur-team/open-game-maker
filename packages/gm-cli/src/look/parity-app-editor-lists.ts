@@ -4,7 +4,7 @@ import { control, gameEditor, rest, slider, timeout, type BoardGame } from './pa
 
 /** prototypes/ui/editor-presets: the game's presets over the arena's settings, and a longer list of its goblins. */
 const FILES = '/prototypes/ui/editor-presets/assets';
-const hero = [
+export const hero = [
   control('hero.hearts', 'Hearts', slider(1, 8), 5),
   control('hero.damagetaken', 'Damage taken', slider(25, 200, '%', 25), 100),
   control('hero.potion', 'Potion heals', slider(1, 8), 3),
@@ -28,7 +28,7 @@ const manifest = cellar.manifest as unknown as {
 };
 const [arena, ...others] = manifest.editorCategories;
 const BUILD = '/api/v1/artifacts/media/d/cellar/b_01BX5ZZKBKACTAV9WEVGEMMVRZ/media/editor';
-const game = (globals: object, isGoblins = false): BoardGame => {
+export const game = (globals: object, isGoblins = false): BoardGame => {
   const chips = arena!.subcategories;
   const chip = {
     ...{ id: 'goblins', label: 'Goblins', icon: 'monster', kind: 'controls' },

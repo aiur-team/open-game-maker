@@ -45,4 +45,11 @@ it('lists a track with its measured level and loop', async () => {
   });
   const { assets } = (await response.json()) as { assets: { id: string; sound?: object }[] };
   expect(assets).toMatchObject([{ id: track.id, sound }]);
+  // A search also says where it found something, so that it can be narrowed in place.
+  const search = await app.request('/api/catalog/browser', {
+    method: 'POST',
+    headers: { ...asUser('listener'), 'content-type': 'application/json' },
+    body: JSON.stringify({ path: [], results: true, q: 'infinite descent' }),
+  });
+  expect(((await search.json()) as { found: object[] }).found).toEqual([{ id: 'audio', label: 'Audio', count: 1 }]);
 }, 30_000);

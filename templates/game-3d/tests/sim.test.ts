@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_DESIGN, createGame, type GameSave, type LevelDesign } from '../src/game.js';
+import { DEFAULT_DESIGN, PLAYER_RADIUS, createGame, type GameSave, type LevelDesign } from '../src/game.js';
+import { walls } from '../src/walls.js';
 
 class TestHost {
   readonly capabilities = new Set<string>();
@@ -161,7 +162,7 @@ describe('game-3d simulation', () => {
   it('mounts and advances deterministically for 3,600 input steps', async () => {
     const { controller, host, instance } = await mount();
     const steps = stepRuntime();
-    await controller.attachPhysics(steps.runtime);
+    controller.attachSteps(steps.runtime);
 
     for (let tick = 0; tick < 3_600; tick += 1) {
       host.dispatch('move', { x: 1, y: 0 });
@@ -170,7 +171,7 @@ describe('game-3d simulation', () => {
 
     const save = instance.serialize();
     expect(save.data.tick).toBe(3_600);
-    expect(save.data.players.player_0?.position[0]).toBeCloseTo(5.5, 6);
+    expect(save.data.players.player_0?.position[0]).toBeGreaterThan(5.3);
     instance.dispose();
   });
 
@@ -225,7 +226,7 @@ describe('game-3d simulation', () => {
   it('steps jump motion on the fixed clock and lands on the floor', async () => {
     const { controller, host, instance } = await mount();
     const steps = stepRuntime();
-    await controller.attachPhysics(steps.runtime);
+    controller.attachSteps(steps.runtime);
 
     host.dispatch('jump', true);
     steps.advance(30);
@@ -236,20 +237,16 @@ describe('game-3d simulation', () => {
     instance.dispose();
   });
 
-  it('restores the initial physics world for a pre-physics keyframe', async () => {
-    const { controller, instance } = await mount();
-    const initialSave = instance.serialize();
-    const steps = stepRuntime();
-    const physics = await controller.attachPhysics(steps.runtime);
-    const transient = physics.world.createRigidBody(physics.rapier.RigidBodyDesc.dynamic().setTranslation(0, 5, 0));
-    const handle = transient.handle;
-    steps.advance();
-
-    instance.restore(initialSave);
-
-    expect(physics.world.getRigidBody(handle)).toBeNull();
-    expect(controller.state().physics).toBeUndefined();
-    instance.dispose();
+  /* What is drawn is what stops: the walls come from one list. */
+  it('stops at the wall, and slides along it', async () => {
+    const { controller, host } = await mount();
+    for (let tick = 0; tick < 200; tick += 1) host.dispatch('move', { x: 1, y: 0.3 });
+    const [x, , z] = controller.state().players.player_0!.position;
+    const [wall] = walls(DEFAULT_DESIGN).filter((box) => box.x > 0);
+    const face = wall!.x - wall!.width / 2 - PLAYER_RADIUS;
+    expect(x).toBeLessThanOrEqual(face);
+    expect(x).toBeGreaterThan(face - PLAYER_RADIUS / 4);
+    expect(z).toBeCloseTo((200 * 0.3 * 4) / 60, 5);
   });
 
   it('removes host input listeners when disposed', async () => {

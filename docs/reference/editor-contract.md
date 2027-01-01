@@ -45,7 +45,8 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 
 `validateValue` checks a value against its declaration, for the editor, the API and the build. `linkedChanges`
 (`@ogm/design-log`) gives a change together with all it moves: neighbours of `below`, and a curve whose length changed (its
-last value repeats, or it is cut). Pass it the values from before the drag.
+last value repeats, or it is cut). Pass it the values from before the drag. The API refuses a step that leaves two such
+values apart: `value_below`, `value_length`. `moveCurve` gives a curve with one value changed and its `shape` kept.
 
 ## Lists of controls
 

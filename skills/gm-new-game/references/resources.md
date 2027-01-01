@@ -7,7 +7,7 @@ an empty result is not proof that no suitable source exists. Lines marked **Plan
 
 ## Engine and hosting (built)
 
-- **Two engines, one SDK.** 2D games use Phaser; 3D games use Three.js with Rapier physics. Both run on `@gm/sdk`:
+- **Two engines, one SDK.** 2D games use Phaser; 3D games use Three.js, with Rapier where bodies push or tumble. Both run on `@gm/sdk`:
   `core` (game loop, fixed step, seeded RNG), `input` (actions for touch, keyboard, gamepad, multiple local players),
   `audio` (shared mix with music, sound and voice buses; spoken lines with captions), `camera`, `fx` (particles and
   pixel effects), `nav` (pathfinding), `proc` (procedural generation helpers), `saves` (slots that persist per player),
