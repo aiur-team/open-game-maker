@@ -31,7 +31,7 @@ printed in a log.
 2. **Branding**: app name `Open Game Maker`, your support email, and the site's authorized domain.
 3. **Audience**: user type **External**, publishing status **Testing**. Add every allow-listed Google address as a
    test user: in testing mode Google refuses anyone else before the app sees them (100 test users at most). The
-   allow-list at `/admin/users` still decides on top of that.
+   allow-list at `/settings/people` still decides on top of that.
 4. **Data access**: keep the default `openid`, `email` and `profile` scopes; add nothing else.
 5. **Clients → Create client → Web application**. Add the app origin as an authorized JavaScript origin and the
    app's `/auth/callback/google` URL as an authorized redirect URI.

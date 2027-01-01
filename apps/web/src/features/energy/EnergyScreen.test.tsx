@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +62,7 @@ function serve(role: 'admin' | 'none', view: EnergyView = baseView) {
     const path = url.replace('/api/v1', '');
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method: init.method ?? 'GET', path, body });
+    if (path === '/energy/preference') return Response.json({ ...view, preference: body.preference });
     return Response.json(view);
   });
   vi.stubGlobal('fetch', fetch);
@@ -131,6 +132,14 @@ describe('what is left', () => {
     await screen.findByText('Gas');
     expect(document.body.textContent).not.toContain('$');
     expect(calls.map(({ path }) => path)).not.toContain('/energy/admin');
+  });
+
+  it('saves the Save / Balanced / Best preference', async () => {
+    const calls = serve('none');
+    expect(await screen.findByRole('button', { name: 'Balanced' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(calls).toContainEqual({ method: 'PUT', path: '/energy/preference', body: { preference: 'save' } });
   });
 
   it('treats a stale provider percentage as unknown on the page and the ring', async () => {

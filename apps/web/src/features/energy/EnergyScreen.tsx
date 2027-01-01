@@ -1,9 +1,9 @@
-import type { EnergyView } from '@ogm/contracts/browser';
+import type { EnergyPreference, EnergyView } from '@ogm/contracts/browser';
 import { Icon } from '../../components/Icon';
-import { GlassPane, GlassProgress, GlassRow } from '../../components/glass';
+import { GlassPane, GlassProgress, GlassRow, GlassSegmented } from '../../components/glass';
 
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
-import { useEnergy } from './api';
+import { useEnergy, useSetPreference } from './api';
 import { periodText, resetText } from './resource-format';
 import {
   BOTH,
@@ -16,9 +16,14 @@ import {
 } from './resource-readings';
 import './energy.css';
 
+const PREFERENCES: { value: EnergyPreference; label: string }[] = [
+  { value: 'save', label: 'Save' },
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'best', label: 'Best' },
+];
 const PERIODS: Record<string, string> = { Daily: 'Left today', Weekly: 'Left this week', Monthly: 'Left this month' };
 
-/** What is left to build with: Minerals, Gas, this week's new games, voice and images. Shares only, never dollars (#4035). */
+/** What is left to build with, and how hard your agents spend it. Shares only, never dollars (#4035). */
 export function EnergyScreen() {
   const energy = useEnergy();
   const view = energy.data;
@@ -41,6 +46,7 @@ export function EnergyScreen() {
             value={usedPercent === null ? 'Unknown' : `${Math.round(100 - usedPercent)}% left`}
           />
         ))}
+        <BuildQuality value={view.preference} />
       </div>
     </>
   );
@@ -65,6 +71,23 @@ function Left({ resource, view, left }: { resource: Resource; view: EnergyView; 
       {left !== null && <GlassProgress label={`${name} left`} tone={resource} value={left} />}
       <small>{note.filter(Boolean).join(' · ')}</small>
     </div>
+  );
+}
+
+/** Agents read it at the start of a task and choose their effort by it (skills/gm-core, Energy). */
+function BuildQuality({ value }: { value: EnergyPreference }) {
+  const save = useSetPreference();
+  return (
+    <GlassRow className="settings-row resource-quality">
+      Build quality
+      <GlassSegmented
+        label="Build quality"
+        value={value}
+        disabled={save.isPending}
+        options={PREFERENCES}
+        onValueChange={(next) => save.mutate(next as EnergyPreference)}
+      />
+    </GlassRow>
   );
 }
 

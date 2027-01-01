@@ -44,7 +44,7 @@ export async function uploadLive(
   print: (line: string) => void,
 ): Promise<{ uploaded: number; failed: number }> {
   if (!options.dryRun && db.prepare(STOPPED).all().length) {
-    print('Uploads are paused by an admin (Admin > Resources, Cloudflare); nothing was sent.');
+    print('Uploads are paused by an admin (Settings > Budget, Cloudflare); nothing was sent.');
     return { uploaded: 0, failed: 1 };
   }
   const total = { uploaded: 0, failed: 0 };
