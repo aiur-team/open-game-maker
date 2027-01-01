@@ -53,7 +53,7 @@ export function SplitButton({ compare }: { compare: ReturnType<typeof useCompare
         disabled={isTaking || disabled || !captureLook || !compareRoot}
         onClick={() => (before === undefined ? setTaking(true) : setBefore(undefined))}
       >
-        <EditorIcon name="split" size={20} />
+        <EditorIcon name="split" size={18} />
       </GlassBoardButton>
       {before && compareRoot ? <SplitCompare before={before} root={compareRoot} panel={panel} isBoard /> : null}
     </>

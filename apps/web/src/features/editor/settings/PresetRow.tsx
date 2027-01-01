@@ -146,7 +146,7 @@ export function PresetRow({
         )}
       </div>
       <GlassBoardButton
-        className="fb ic"
+        className={isLook ? 'gb round' : 'fb ic'}
         aria-label={isLook ? 'Keep this look' : 'Keep these values as a preset'}
         /* It has the focus back when the name is closed. */
         autoFocus={naming === false || (place === 'top' && isSaved?.current)}

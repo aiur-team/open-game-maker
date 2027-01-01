@@ -1,13 +1,13 @@
 /* Copied from docs/design/ux-canvas/project/catalogue.css, without its comments. */
 .cat{--acc:#74c8ed;--acc-ink:#0f1a22;--lt:rgba(255,255,255,.30);--dk:rgba(0,0,0,.42);--soft:0 6px 18px rgba(0,0,0,.30)}
 .cat .gb{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:44px;padding:0 14px;border-radius:999px;
-  border:1px solid;border-color:var(--lt) var(--dk) var(--lt) var(--dk);background:rgba(40,36,52,.62);color:var(--ink);box-shadow:var(--soft);
+  border:1px solid;border-color:transparent;background:rgba(57,54,67,.5);color:var(--ink);box-shadow:var(--soft);
   -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);font:700 14px/1 var(--body);white-space:nowrap;text-decoration:none}
-.cat .gb.round{width:44px;padding:0}
+.cat .gb.round{width:44px;padding:0;background:rgba(55,51,64,.41)}
 .cat .gb.lg{width:56px;height:56px}
-.cat .gb.on{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff}
+.cat .gb.on{background:color-mix(in srgb,var(--acc) 26%,rgba(57,54,67,.5));color:#fff}
 .cat .gb.acc{background:var(--acc);color:var(--acc-ink)}
-.cat .gf{position:relative;border-radius:24px;border:1px solid;border-color:var(--lt) var(--dk) var(--lt) var(--dk);background:rgba(28,25,38,.72);box-shadow:var(--soft);
+.cat .gf{position:relative;border-radius:24px;border:1px solid;border-color:transparent;background:rgba(28,25,38,.72);box-shadow:var(--soft);
   -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3)}
 .cat .fb{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border:0;border-radius:999px;background:rgba(242,234,214,.08);color:var(--ink);box-shadow:none;font:700 14px/1 var(--body);white-space:nowrap}
 .cat .fb.ic{width:40px;padding:0;background:transparent}
@@ -49,7 +49,7 @@
 .cat .lbl{font:800 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .cat .t-num{font:700 13px/1 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
 .cat .ngames{position:absolute;right:6px;bottom:6px;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;
-  border:1px solid;border-color:var(--lt) var(--dk) var(--lt) var(--dk);background:rgba(15,14,22,.82);color:var(--acc);font:800 12px/1 var(--body);font-variant-numeric:tabular-nums}
+  border:1px solid;border-color:transparent;background:rgba(15,14,22,.82);color:var(--acc);font:800 12px/1 var(--body);font-variant-numeric:tabular-nums}
 .cat .ngames.st{position:static;flex:none}
 .cat .kids{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:11px;background:rgba(15,14,22,.78);color:var(--ink);font:800 11px/1 var(--body);font-variant-numeric:tabular-nums}
 .cat .kids svg{width:12px;height:12px}
@@ -70,7 +70,7 @@
 .cat .dots i{width:8px;height:8px;border-radius:4px;background:rgba(242,234,214,.24)}
 .cat .dots i.done{background:color-mix(in srgb,var(--acc) 55%,rgba(242,234,214,.24))}
 .cat .dots i.on{width:22px;background:var(--acc)}
-.cat .qt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:92px;border-radius:20px;border:1px solid;border-color:var(--lt) var(--dk) var(--lt) var(--dk);
+.cat .qt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:92px;border-radius:20px;border:1px solid;border-color:transparent;
   background:var(--card-fill);box-shadow:var(--soft);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);color:var(--ink);font:700 14px/1 var(--body)}
 .cat .qt[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,var(--card-fill-hi));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
 .cat .qt[aria-pressed="true"] svg{color:var(--acc)}
@@ -94,7 +94,7 @@
 .cat .cnt-t{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border-radius:16px;background:rgba(28,25,38,.6);border:1px solid rgba(242,234,214,.08)}
 .cat .cnt-t svg{color:var(--muted)}
 .cat .cnt-t b{font:800 17px/1 var(--body);font-variant-numeric:tabular-nums}
-.cat .fprev{border-radius:24px;border:1px solid;border-color:var(--lt) var(--dk) var(--lt) var(--dk);box-shadow:var(--soft)}
+.cat .fprev{border-radius:24px;border:1px solid;border-color:transparent;box-shadow:var(--soft)}
 .cat .fprev>img{position:absolute;inset:0}
 .cat .fprev .tx{position:absolute;left:20px;right:20px;bottom:18px;display:flex;flex-direction:column;gap:8px;text-shadow:0 2px 10px rgba(0,0,0,.7)}
 .cat .fprev .ttl{line-height:1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -103,15 +103,11 @@
 .cat .ftile .im{aspect-ratio:4/3;display:grid;place-items:center;padding:28px 8px 6px;background:rgba(28,25,38,.72);text-align:center}
 .cat .ftile .smp{display:block;max-width:100%;max-height:2.2em;line-height:1.05;overflow:hidden;text-wrap:balance;overflow-wrap:break-word;color:var(--ink)}
 .cat .tile.sel .im{background:color-mix(in srgb,var(--acc) 14%,rgba(28,25,38,.72))}
-.cat .tabs .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.cat .tabs .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(57,54,67,.5));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
 .cat .fsel>.lbl{min-height:28px}
 .cat .fsty{margin-left:auto;display:flex;gap:6px}
 .cat .fsty .gb{width:34px;height:28px;min-width:0;padding:0;font:800 15px/1 var(--body);letter-spacing:0;text-transform:none;color:var(--ink)}
 .cat .fsty .gb i{font:italic 600 16px/1 Georgia,serif}
 .cat .fsty .gb[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
-.cat .gb,.cat .gf,.cat .ngames,.cat .qt,.cat .fprev{border-color:transparent;--rim:50%}
-.cat .gf,.cat .fprev{--rim:24px}.cat .qt{--rim:20px}
 .cat .qt,.cat .fprev,.cat .ngames.st{position:relative}
-.cat .gb::before,.cat .gf::before,.cat .ngames::before,.cat .qt::before,.cat .fprev::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(to bottom,var(--lt),var(--dk) var(--rim),var(--dk) calc(100% - var(--rim)),var(--lt));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.cat .gb::before,.cat .gf::before,.cat .ngames::before,.cat .qt::before,.cat .fprev::before{content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;box-shadow:var(--edge-light)}

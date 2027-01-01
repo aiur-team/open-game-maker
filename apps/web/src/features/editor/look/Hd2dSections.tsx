@@ -1,7 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassBoardButton, GlassSlider, GlassSwitch } from '../../../components/glass';
-import { Icon } from '../../../components/Icon';
 import {
   anyWeather,
   FOCUS_MODES,
@@ -22,7 +21,7 @@ import {
 import type { useCompare } from '../settings/compare';
 import { goAcross } from '../settings/keys';
 import { SettingFrame } from '../settings/SettingFrame';
-import type { EditorControls } from '../shell';
+import { EditorIcon, type EditorControls } from '../shell';
 import type { Light } from './light';
 import { SplitButton } from './SplitButton';
 import { useLight, type LightEdit } from './use-light';
@@ -52,7 +51,7 @@ export function Hd2dSections({
         <div className="seg" role="group" aria-label="Light" onKeyDown={goAcross}>
           {TABS.map(({ id, label, icon }) => (
             <GlassBoardButton key={id} aria-label={label} aria-pressed={id === tab} onClick={() => setTab(id)}>
-              <Icon name={icon} size={20} />
+              <EditorIcon name={icon} size={20} />
             </GlassBoardButton>
           ))}
         </div>
@@ -168,12 +167,14 @@ function SliderRow({ edit, tab, slider }: { edit: LightEdit; tab: TabId; slider:
   const changed = before !== undefined && before.value !== value;
   return (
     <Row edit={edit} label={label} changed={changed} restored={() => slider.set(doc, before!.value)} {...row}>
-      <GlassSlider
-        aria-label={label}
-        {...{ min, max, step, value, disabled, changed }}
-        displayValue={shown}
-        onChange={({ currentTarget }) => edit.move(slider.set(doc, currentTarget.valueAsNumber))}
-      />
+      {(reset) => (
+        <GlassSlider
+          aria-label={label}
+          {...{ min, max, step, value, disabled, changed, reset }}
+          displayValue={shown}
+          onChange={({ currentTarget }) => edit.move(slider.set(doc, currentTarget.valueAsNumber))}
+        />
+      )}
     </Row>
   );
 }
@@ -210,7 +211,7 @@ type RowProps = {
   changed?: boolean;
   /** The light with this row as it was. */
   restored?(): Hd2dDoc;
-  children: ReactNode;
+  children: ComponentProps<typeof SettingFrame>['children'];
 };
 function Row({ edit, label, changed, restored, ...props }: RowProps & Partial<LightEdit['row']>) {
   return (
@@ -225,7 +226,7 @@ function Row({ edit, label, changed, restored, ...props }: RowProps & Partial<Li
   );
 }
 
-function Chips({ children, ...row }: RowProps) {
+function Chips({ children, ...row }: RowProps & { children: ReactNode }) {
   return (
     <Row {...row}>
       <div className="light-chips" role="group" aria-label={row.label} onKeyDown={goAcross}>
