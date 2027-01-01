@@ -303,7 +303,7 @@ now; nothing else on them changed (a render before and after differs only in the
 - `ChatComposer` draws the button when an artboard sets `point`, after the plus, or after the close button during a call.
   The 33 editor boards that import it (Arena, Place, Scene, Sound and Tuning, with their landscape and desktop views,
   AgentChat and VoiceLive) set it. Chats outside the editor do not.
-- `prototypes/ui/editor-chat-context`, `editor-properties` and `editor-time` draw it in their own message box. Their
+- `prototypes/ui/editor-chat-context`, `editor-properties`, `editor-time` and `editor-words` draw it in their own message box. Their
   version changes; Kevin's approvals stay with the versions he approved.
 - During a call the row reads [x][point], as the call state of editor-chat-shows draws it. That state was not on his
   card: it goes on his next list card once it is live.
