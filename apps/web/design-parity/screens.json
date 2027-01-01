@@ -18007,10 +18007,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -18403,10 +18399,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -18799,10 +18791,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
@@ -19195,10 +19183,6 @@
         "damage-taken": {
           "design": ".ctl:has([aria-label='Damage taken'])",
           "live": ".ogm-dev-control:has([aria-label='Damage taken'])"
-        },
-        "ending": {
-          "design": ".three",
-          "live": ".ogm-board.ev .two:has(.hold)"
         }
       },
       "implementation": [
