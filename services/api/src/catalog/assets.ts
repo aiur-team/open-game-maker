@@ -67,10 +67,8 @@ export function catalogAssetRoutes(
   waveforms?: ReturnType<typeof waveformCache>,
   assetsRoot?: string,
 ): Hono<ApiBindings> {
-  const withWaveform = async (
-    asset: CatalogAsset,
-    catalog: CatalogIndex,
-  ): Promise<CatalogAsset & { waveform?: { url: string; source?: string; peaks?: number[] } }> => {
+  type Waveform = { waveform?: { url: string; source?: string; peaks?: number[] } };
+  const withWaveform = async (asset: CatalogAsset, catalog: CatalogIndex): Promise<CatalogAsset & Waveform> => {
     const role = audioRole(asset);
     if (!waveforms || !role) return assetResponse(asset);
     const cached = await waveforms.describe(asset, catalog);
