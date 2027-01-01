@@ -20876,11 +20876,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         },
         "kit": {
@@ -20970,11 +20970,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         },
         "kit": {
@@ -21068,11 +21068,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         },
         "kit": {
@@ -21162,11 +21162,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -21244,11 +21244,11 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -21334,11 +21334,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -21424,11 +21424,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -21506,11 +21506,11 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -21596,11 +21596,11 @@
           "live": ".ogm-board.ev .who"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -22182,11 +22182,11 @@
           "live": ".ogm-board.ev .asked"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -22264,11 +22264,11 @@
           "live": ".ogm-board.ev .ab-tools"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
@@ -22354,11 +22354,11 @@
           "live": ".ogm-board.ev .asked"
         },
         "said": {
-          "design": ".talks .said",
+          "design": ".talks > .said:nth-child(2)",
           "live": ".ogm-board.ev .talks > section:first-of-type .said"
         },
         "first": {
-          "design": ".talks .one:first-child",
+          "design": ".talks > .said:nth-child(2) > .one:first-child",
           "live": ".ogm-board.ev .talks > section:first-of-type .one:first-child"
         }
       },
