@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { migrate, openDb, schema } from '@ogm/db';
 import { skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
@@ -65,10 +68,11 @@ function seeded(tickets = [T1]) {
   const wake = async () => void steps.push('wake');
   const dispatch = workRunnerIntake(runner, issues, github.request, 'owner/game', wake);
   // The API restarted on the same database, with `OGM_WORK_RUNNER` set to `backend`.
-  const restart = (backend: IntakeDeps['backend']) =>
+  const restart = (backend: IntakeDeps['backend'] = dispatch.backend, extra: Partial<IntakeDeps> = {}) =>
     createIntake({
       db,
       ...dispatch,
+      ...extra,
       backend,
       skillPack: skillPack(),
       failJob: () => undefined,
@@ -220,5 +224,60 @@ it('files even a lost-ack QA planner child as parked without queueing a build', 
   expect(await intake.fileJob('j_1')).toEqual({ skipped: 'staged' });
   expect(issue.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
   intake.stop();
+  sqlite.close();
+});
+
+it("files the named QA game's first-playable child to be worked, and its other children parked (#3256)", async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  db.update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...JSON.parse(child.plan), _firstPlayable: true }) })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  const qa = restart(undefined, { qaFirstPlayableFile: namingG1() });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  const labels = github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'));
+  expect(labels).toContain('agent:todo');
+  expect(labels).not.toContain('agent:parked');
+  expect(db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, 'j_1')).get()?.todoAt).toBe(NOW);
+  qa.stop();
+  sqlite.close();
+});
+
+it('parks a QA planner child that is not the first playable, even in the named QA game', async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const qa = restart(undefined, { qaFirstPlayableFile: namingG1() });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  qa.stop();
+  sqlite.close();
+});
+
+function namingG1() {
+  const file = join(mkdtempSync(join(tmpdir(), 'qa-first-playable-')), 'game');
+  writeFileSync(file, 'g_1\n');
+  return file;
+}
+
+it('parks every QA planner child when the QA file is missing', async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  db.update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...JSON.parse(child.plan), _firstPlayable: true }) })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  const qa = restart(undefined, { qaFirstPlayableFile: join(tmpdir(), 'qa-first-playable-missing', 'game') });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  qa.stop();
   sqlite.close();
 });

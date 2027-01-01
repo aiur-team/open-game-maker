@@ -92,6 +92,8 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassColumns } from './GlassColumns';
+export { curvePoint, GlassCurve } from './GlassCurve';
 export { GlassWaitingDot } from './GlassWaitingDot';
 export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
 export { GlassEditorShapes } from './GlassEditorShapes';

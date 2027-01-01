@@ -178,8 +178,8 @@ it('long chat with many updates: whoever reads further up keeps every line in bo
     games.one.lines += update === 10 ? 90 : 1;
     await task.poll();
     expect(task.led()).toBe(true);
-    // After 90 new lines at once the read goes back in whole blocks, here one line too far, until the next.
-    expect(task.aiur().lines).toEqual(range('one', update === 10 ? 140 : 141, games.one.lines));
+    // After 90 new lines at once the read goes back in whole blocks, here one line too far. That line stays too.
+    expect(task.aiur().lines).toEqual(range('one', update < 10 ? 141 : 140, games.one.lines));
   }
   expect(task.present().lines).toEqual(range('one', 141, games.one.lines));
   // Without a change the package asks for nothing.
@@ -187,7 +187,7 @@ it('long chat with many updates: whoever reads further up keeps every line in bo
   await task.poll();
   expect(requests).toEqual(['']);
   await task.loadOlder('aiur');
-  expect(task.aiur().lines).toEqual(range('one', 81, games.one.lines));
+  expect(task.aiur().lines).toEqual(range('one', 80, games.one.lines));
 });
 
 it('access taken away and given back: both hide everything at once, and start again from the newest page', async () => {
@@ -280,6 +280,18 @@ it('gap: only the package says so, asks once more by hand and never by itself', 
   await settle();
   expect(task.aiur().lines).toEqual(range('one', 1, 100));
   expect(task.reload()).toBeUndefined();
+});
+
+it('a new line before any paging: both keep the oldest line on screen, also after paging back (#5092)', async () => {
+  games.one = server('one', 240);
+  const task = await open();
+  expect(task.led()).toBe(true);
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 181, 240));
+  games.one.lines = 241;
+  await task.poll();
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 181, 241));
+  for (const which of ['present', 'aiur'] as const) await task.loadOlder(which);
+  for (const view of [task.present, task.aiur]) expect(view().lines).toEqual(range('one', 121, 241));
 });
 
 it('the reader’s oldest line is taken back: only the package lets go of it, and marks the gap', async () => {

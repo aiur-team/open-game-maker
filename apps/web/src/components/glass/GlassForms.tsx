@@ -101,6 +101,8 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   displayValue?: ReactNode;
   changed?: boolean;
   reset?: { label: string; onReset(): void; disabled?: boolean };
+  /** Where the value came from, while something else moves it. */
+  was?: number;
   /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
   material?: 'canvas';
 };
@@ -113,6 +115,7 @@ export function GlassSlider({
   displayValue,
   changed,
   reset,
+  was,
   material,
   ...props
 }: SliderProps) {
@@ -162,6 +165,13 @@ export function GlassSlider({
       {input}
       {displayValue == null ? null : <output>{displayValue}</output>}
       {back ? <GlassControlReset {...back} /> : null}
+      {was === undefined ? null : (
+        <i
+          className="ogm-slider-was"
+          aria-hidden="true"
+          style={{ '--ogm-slider-from': (was - low) / (high - low) } as CSSProperties}
+        />
+      )}
     </span>
   );
 }
@@ -280,6 +290,8 @@ export function GlassField({
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
   (
     | { appearance: 'scope'; image?: string | null; avatar?: never }
+    /** In a row of a table: no box, only the value and its arrow. */
+    | { appearance: 'row'; image?: never; avatar?: never }
     | { appearance?: never; image?: never; avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }
   );
 
@@ -296,7 +308,7 @@ export function GlassSelect({ avatar, className, children, appearance, image, ..
         </span>
       )}
       <select {...props}>{children}</select>
-      {avatar && (
+      {(avatar || appearance === 'row') && (
         <svg
           className="ogm-glass-select-arrow"
           viewBox="0 0 24 24"
@@ -304,7 +316,7 @@ export function GlassSelect({ avatar, className, children, appearance, image, ..
           height="18"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth={appearance === 'row' ? 2 : 2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"

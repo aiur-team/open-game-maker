@@ -13,6 +13,7 @@ import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
 import { EDITOR_REVIEW_FIXTURES } from './parity-app-editor-review.js';
 import { OTHER_FIXTURES } from './parity-app-editor-other.js';
 import { LIST_FIXTURES } from './parity-app-editor-lists.js';
+import { VALUE_FIXTURES } from './parity-app-editor-values.js';
 import { LOOK_FIXTURES } from './parity-app-editor-look.js';
 import { PLACE_FIXTURES } from './parity-app-editor-place.js';
 import { SCENE_FIXTURES } from './parity-app-editor-scenes.js';
@@ -42,6 +43,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...EDITOR_REVIEW_FIXTURES,
   ...OTHER_FIXTURES,
   ...LIST_FIXTURES,
+  ...VALUE_FIXTURES,
   ...LOOK_FIXTURES,
   ...PLACE_FIXTURES,
   ...SCENE_FIXTURES,
@@ -115,12 +117,16 @@ export const fixtureFrame = (fixture: string): string | undefined => fixtureOf(f
 
 export const fixtureLocale = (fixture: string): string => fixtureOf(fixture)?.locale ?? 'en-US';
 
-/** A new tab whose session storage is filled before the app starts. */
+/** A new tab whose storage is filled before the app starts (New Game keeps its choices in local storage, #3256). */
 export async function openTab(context: { newPage(): Promise<Page> }, fixture: string): Promise<Page> {
   const page = await context.newPage();
   await page.addInitScript(
     (entries) => {
-      if (window === window.top) for (const [key, value] of entries) sessionStorage.setItem(key, value);
+      if (window === window.top)
+        for (const [key, value] of entries) {
+          sessionStorage.setItem(key, value);
+          localStorage.setItem(key, value);
+        }
     },
     Object.entries(fixtureOf(fixture)?.session ?? {}),
   );

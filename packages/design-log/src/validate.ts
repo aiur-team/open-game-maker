@@ -20,10 +20,52 @@ export class PatchTooLargeError extends RangeError {
   }
 }
 
+/** Sums of steps such as 0.1 are not exact. */
+const TOLERANCE = 1e-9;
+
+/** What the commands leave out of step: a value past the one it must stay below, a curve of the wrong length. */
+function linkErrors(
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+  commands: readonly EditorCommand[],
+  after?: DesignDoc,
+): ValidationError[] {
+  const touched = new Map<string, { index: number; value?: unknown }>();
+  commands.forEach((command, index) => {
+    if (command.op === 'invoke' || command.targets !== 'global') return;
+    /* A reset goes back to what the build has, which only the design after it knows. */
+    if (command.op === 'reset' && !after) return;
+    const value = command.op === 'set' ? command.value : after?.globals[command.control];
+    touched.set(command.control, { index, value });
+  });
+  const byId = new Map(controls.map((control) => [control.id, control]));
+  const valueOf = (control: ControlDecl) =>
+    (touched.has(control.id) ? touched.get(control.id)!.value : doc.globals[control.id]) ?? control.default;
+  return controls.flatMap((control) => {
+    const { widget, below } = control;
+    const length = widget.kind === 'curve' && typeof widget.length !== 'number' ? widget.length.control : undefined;
+    return [below?.control, length].flatMap((id) => {
+      const other = id === undefined ? undefined : byId.get(id);
+      const at = touched.get(control.id) ?? (other && touched.get(other.id));
+      if (!other || !at) return [];
+      const [value, limit] = [valueOf(control), valueOf(other)];
+      const isApart =
+        id === length
+          ? Array.isArray(value) && value.length !== limit
+          : Number(value) + (below?.by ?? 0) > Number(limit) + TOLERANCE;
+      return isApart
+        ? [{ path: `commands.${at.index}.value`, code: id === length ? 'value_length' : 'value_below' }]
+        : [];
+    });
+  });
+}
+
+/** `after` is the design once all commands are done. Only with it does a `reset` have a value to compare. */
 export function validateCommands(
   controls: readonly ControlDecl[],
   doc: DesignDoc,
   commands: readonly EditorCommand[],
+  after?: DesignDoc,
 ): ValidationResult {
   const byId = new Map(controls.map((control) => [control.id, control]));
   const errors: ValidationError[] = [];
@@ -50,6 +92,7 @@ export function validateCommands(
       if (!result.ok) errors.push({ path: `commands.${commandIndex}.value`, code: `value_${result.reason}` });
     }
   });
+  errors.push(...linkErrors(controls, doc, commands, after));
 
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }

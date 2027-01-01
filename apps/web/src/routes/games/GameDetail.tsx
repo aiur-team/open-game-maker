@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
 import { closeFullscreenTrailer, GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { RetryLine } from './RetryLine';
+import { useResumeCreation } from './useResumeCreation';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -90,6 +92,29 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
           : formatCount(game.stats.plays),
     },
   };
+}
+
+/**
+ * A new game's setup, as its tile says it, where New Game lands (#3256). Only creation states: build progress stays in
+ * the Builds menu (#1720).
+ */
+function GameProgress({ game, owned }: { game: GameSummary; owned: boolean }) {
+  const { resuming, resume } = useResumeCreation(game.id);
+  if (game.creationStatus === 'failed' && !resuming)
+    return owned ? (
+      <RetryLine message="Setup failed." onRetry={resume} />
+    ) : (
+      <p className="games-detail-status" role="status">
+        Setup failed
+      </p>
+    );
+  if (game.creationStatus === 'creating' || resuming)
+    return (
+      <p className="games-detail-status" role="status">
+        Creating…
+      </p>
+    );
+  return null;
 }
 
 export function GameDetail({
@@ -240,6 +265,7 @@ export function GameDetail({
             ))}
           </ul>
         )}
+        <GameProgress game={game} owned={Boolean(game.canEdit)} />
         <div className="games-spotlight-actions">
           {game.canFork ? (
             <ForkGameButton key={game.id} gameId={game.id} disabled={editLoading} />
