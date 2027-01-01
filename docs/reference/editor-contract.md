@@ -95,6 +95,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `arena` | `editorArena` | `editor.arena` |
 | `scene`, `scene.try` | `loadScene`; and `tryScene` | `editor.scene.load` |
 | `scene.from` | `tryScene` and `playFrom` | `from` in `editor.scene.load` |
+| `scene.here` | `sceneHere`, `liveEdit` and the capability `live-edit` | `editor.scene.here`; `here` in `scene.apply` |
 | `action` | `editorAction` | `editor.action` |
 | `test` | `setTest` | `editor.test`; `test` in `editor.arena` |
 | `time` | the SDK's clock, or `setTime` | `editor.time` |
@@ -112,6 +113,12 @@ first screen that uses them.
   attaches. While one is on there are no saves and no achievements. One set outside the arena keeps them off until a
   reload, also after the person leaves the editor: `save.capture` then answers "a test run is not saved". A screen that
   sets one there, or uses `editor.start`, reloads the game when the person leaves the editor.
+- **The place the player stands in.** `sceneHere` answers in live edit: a key that stays the same until the run ends, the
+  place as a scene document, where its cells lie in the world (`ground`), and the cells that are `taken` by what the
+  document leaves out. Or `{ refused }` in a few plain words. `liveEdit.applyScene(doc, here)` then shows a changed document
+  in that place at once and leaves the player, the camera and the run alone; without `here` it means what it did before.
+  `cellOf(ground, point)` and `pointOf(ground, cell)` from `@ogm/contracts/browser` turn points into cells and back. A
+  changed place is saved as a scene, in the game's pool: `from` names the one it came from.
 - **Time.** Rates are 0, 0.25, 0.5 and 1; at 0, `step` runs up to 60 fixed steps. It sits beside a pause and the edit hold
   and releases neither. The dt a frame is drawn with
   slows too and is 0 at rate 0; a step draws once. Effects on wall time multiply by `runtime.timeRate`. Every play from the
