@@ -25,6 +25,8 @@ let detail: ReturnType<typeof late<Response>>;
 /** The earlier pages that were read, by game. */
 let pages: string[];
 let grant: string | undefined;
+/** A line that the server no longer returns. */
+let gone: string | undefined;
 
 const known = () =>
   Response.json({
@@ -47,6 +49,7 @@ beforeEach(() => {
   detail = late();
   pages = [];
   grant = 'a';
+  gone = undefined;
   vi.stubEnv('VITE_AIUR_TICKET_DETAILS', '1');
   vi.stubGlobal(
     'fetch',
@@ -57,7 +60,7 @@ beforeEach(() => {
       const before = url.searchParams.get('before');
       if (before) pages.push(`${/games\/(\w+)/u.exec(url.pathname)![1]} ${before}`);
       return Response.json({
-        messages: before ? lines(1, 40) : lines(41, 100),
+        messages: (before ? lines(1, 40) : lines(41, 100)).filter(({ id }) => id !== gone),
         older: before ? undefined : 'l41',
         workerUnavailable: false,
         access_generation: grant,
@@ -66,6 +69,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -94,6 +98,11 @@ async function open(load: () => Promise<StartController> = loadTicketDetails, cr
     led: () => view.result.current.led,
     history: () => view.result.current.data.history,
     count: () => view.result.current.data.messages.length,
+    shows: (id: string) => view.result.current.data.messages.some((message) => message.id === id),
+    poll: async () => {
+      await act(() => client.refetchQueries());
+      await settle();
+    },
     askOlder: async () => {
       await act(() => view.result.current.data.history.loadOlder());
       await settle();
@@ -180,4 +189,24 @@ it('does not load the package while the switch is off', async () => {
   const load = vi.fn(loadTicketDetails);
   await open(load);
   expect(load).not.toHaveBeenCalled();
+});
+
+it('lets go of an older line that was taken back, within a minute, while nothing new comes (#5144)', async () => {
+  detail.send(known());
+  const task = await open();
+  await task.askOlder();
+  expect(task.count()).toBe(100);
+  pages = [];
+  gone = 'l20';
+  // The newest page is the same, and one read of it is all that a poll costs.
+  await task.poll();
+  expect(pages).toEqual([]);
+  expect(task.shows('l20')).toBe(true);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+  await task.poll();
+  expect(task.shows('l20')).toBe(false);
+  expect(task.count()).toBe(99);
+  expect(pages).toEqual(['one l41']);
+  await task.poll();
+  expect(pages).toEqual(['one l41']);
 });
