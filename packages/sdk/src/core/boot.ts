@@ -21,7 +21,7 @@ import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
-import { loadEditorScene } from './scene-load.js';
+import { checkEditorScene, loadEditorScene } from './scene-load.js';
 import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
@@ -699,6 +699,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'editor.scene.load':
           return loadEditorScene(active, envelope, send);
+        case 'editor.scene.check':
+          return checkEditorScene(active, envelope, send);
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
@@ -747,11 +749,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'viewport':
-          host.updateViewport(envelope.payload as Viewport);
-          return;
+          return host.updateViewport(envelope.payload as Viewport);
         case 'settings':
-          host.updateSettings(envelope.payload as PlayerSettings);
-          return;
+          return host.updateSettings(envelope.payload as PlayerSettings);
         case 'report.capture':
           send('report.captured', { screenshot: reportScreenshot?.() }, envelope.id);
           return;

@@ -41,7 +41,7 @@ const step = (
   post: {},
   get: { '/api/catalog/style-families': LOOKS },
   ...mocks,
-  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', values: { choices, ...made } }) },
+  session: { 'ogm.newGame.1': JSON.stringify({ userId: 'u1', at: Date.now(), values: { choices, ...made } }) },
   async arrive(page) {
     await ready(page);
     await page.mouse.move(0, 0);

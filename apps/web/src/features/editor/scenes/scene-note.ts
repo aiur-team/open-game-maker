@@ -53,6 +53,8 @@ export const isEmptyScene = ({ layers, objects }: Pick<SceneDoc, 'layers' | 'obj
  * so once the canvas has gone on since, what it refused may be gone.
  */
 export function refusedNow(refused: string | undefined, { rev }: Pick<ListedScene, 'rev'>, work: SceneWork) {
+  /* The quick look at the drawing says at once what is wrong with it. That it fits is only known once it is saved. */
+  if (work.found?.refused !== undefined && work.found.doc === work.drawing?.history.present) return work.found.refused;
   const current = isDrawingSaved(work) && (work.drawing?.rev ?? 0) <= rev;
   return refused === undefined || current ? refused : 'not checked yet';
 }
