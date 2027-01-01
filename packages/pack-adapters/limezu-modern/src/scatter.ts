@@ -1,4 +1,5 @@
-import { scatterFootprints, type Cell, type ScatterRules } from '@gm/sdk/proc';
+import { scatterFootprints, type ScatterRules } from '@gm/sdk/proc';
+import type { Cell } from '@gm/sdk/nav';
 
 import type { Scale } from './conventions.js';
 

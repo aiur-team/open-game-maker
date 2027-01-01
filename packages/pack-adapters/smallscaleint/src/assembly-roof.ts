@@ -1,5 +1,5 @@
 import type { AssemblyPlacement } from '@gm/sdk/iso';
-import type { Cell } from '@gm/sdk/proc';
+import type { Cell } from '@gm/sdk/nav';
 
 /** Two-row gable made from the solid fantasy roof tile inspected against the stone shell. */
 export function stoneGable(footprint: readonly Cell[]): AssemblyPlacement[] {

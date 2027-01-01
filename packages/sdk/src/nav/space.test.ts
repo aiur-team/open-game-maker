@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import type { Cell } from '../proc/scatter.js';
+import type { Cell } from './cell.js';
 import { checkSpace, parseCells, regions, type Space } from './space.js';
 
 /** Drawn as rows: `#` a cell, `o` something on it, `D` an opening, a space nothing. */
