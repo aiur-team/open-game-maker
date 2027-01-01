@@ -225,6 +225,19 @@ const art = {
     </>
   ),
   still: <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />,
+  /* To look at a line in the game, and a recording that is not heard (prototypes/ui/editor-words). */
+  eye: (
+    <>
+      <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </>
+  ),
+  silent: (
+    <>
+      <path d="M5 9.5v5h3.2L13 18.5v-13L8.2 9.5z" />
+      <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+    </>
+  ),
   unseen: (
     <>
       <path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.3 7.7A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9" />

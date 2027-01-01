@@ -11,6 +11,7 @@ import {
   sceneCheckedSchema,
   sceneCheckSchema,
   sceneLoadedSchema,
+  sceneStandingSchema,
   trailedSchema,
 } from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
@@ -36,6 +37,8 @@ export const editorToGame = [
   envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
   /** Open the selected revision in an editing session. The game owns how it renders the document. */
   envelope('editor.scene.load', SceneOpeningSchema),
+  /** In live edit: the place the player stands in, as a scene. */
+  envelope('editor.scene.here', z.looseObject({})),
   /** Look at the scene that is being drawn. Nothing in the game changes. */
   envelope('editor.scene.check', sceneCheckSchema),
   /** The way through the scene that was tried last. */
@@ -79,11 +82,14 @@ export const editorToGame = [
   envelope('editor.start', z.looseObject({ at: z.union([z.literal('mark'), z.looseObject({ x: share, y: share })]) })),
   /** These lines, or without ids all of them, those on screen first. */
   envelope('editor.lines', z.looseObject({ ids: z.array(lineIdSchema).max(1_000).optional() })),
+  /** Show this line where a player would read it. Only while the game is edited. */
+  envelope('editor.line.show', z.looseObject({ id: lineIdSchema })),
 ] as const;
 
 /** What a game answers its editor. */
 export const gameToEditor = [
   envelope('editor.scene.loaded', sceneLoadedSchema),
+  envelope('editor.scene.standing', sceneStandingSchema),
   envelope('editor.scene.checked', sceneCheckedSchema),
   envelope('editor.pooled', pooledSchema),
   envelope('editor.trailed', trailedSchema),
@@ -99,4 +105,5 @@ export const gameToEditor = [
   envelope('editor.marked', editorOperationResult),
   envelope('editor.started', editorOperationResult),
   envelope('editor.linesFound', z.looseObject({ lines: z.array(editorLineSchema).max(1_000) })),
+  envelope('editor.line.shown', editorOperationResult),
 ] as const;

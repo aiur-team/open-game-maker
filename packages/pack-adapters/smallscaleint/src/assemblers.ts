@@ -2,11 +2,11 @@ import {
   naturalScatter,
   variedSteppingStonePath,
   type AssemblyPlacement,
-  type BoundaryEdge,
   type DressingStyle,
   type SteppingStyle,
 } from '@gm/sdk/iso';
-import type { Cell, ScatterRules } from '@gm/sdk/proc';
+import type { BoundaryEdge, Cell } from '@gm/sdk/nav';
+import type { ScatterRules } from '@gm/sdk/proc';
 
 import { provisionalStoneBuilding } from './assembly-building.js';
 import { provisionalTimberBuilding } from './assembly-timber-building.js';
@@ -15,13 +15,12 @@ export { edgeRun, type EdgeKind, type GatePostStyle } from './assembly-edge.js';
 export {
   assemblyMap,
   type AssemblyPlacement,
-  type BoundaryEdge,
-  type CellEdge,
   type DressingStyle,
   type EdgePolyline,
   type SteppingStyle,
 } from '@gm/sdk/iso';
-export type { Cell, ScatterRules } from '@gm/sdk/proc';
+export type { BoundaryEdge, CellEdge, Cell } from '@gm/sdk/nav';
+export type { ScatterRules } from '@gm/sdk/proc';
 
 /** Closed shell, gable roof over the footprint, and a door opening onto a walkable entry cell. */
 export function building(

@@ -26,7 +26,7 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
-import { foundIn, listOf, useSearching } from './search-results';
+import { foundIn, listOf, NoAssets, useSearching } from './search-results';
 import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
@@ -497,7 +497,7 @@ export function AssetBrowser({
         </p>
       )}
       {result.isSuccess && !categories.length && !assets.size && packFilter?.resultCount !== 0 && (
-        <p>No assets found.</p>
+        <NoAssets onAll={game && scope === 'allowed' && !editorKind ? () => setScope('all') : undefined} />
       )}
     </>
   );

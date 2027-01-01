@@ -1,5 +1,6 @@
-import type { BoundaryEdge, CellEdge } from '../iso/boundary.js';
-import type { Cell } from '../proc/scatter.js';
+import type { BoundaryEdge } from './boundary.js';
+import type { Cell } from './cell.js';
+import { spreading } from './spread.js';
 
 /** A place made of cells: a room, a street, a stretch of track. Nothing here knows which. */
 export interface Space {
@@ -14,33 +15,15 @@ export interface Space {
 }
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
-const sides: readonly { edge: CellEdge; back: CellEdge; dx: number; dy: number }[] = [
-  { edge: 'xMax', back: 'xMin', dx: 1, dy: 0 },
-  { edge: 'yMax', back: 'yMin', dx: 0, dy: 1 },
-  { edge: 'xMin', back: 'xMax', dx: -1, dy: 0 },
-  { edge: 'yMin', back: 'yMax', dx: 0, dy: -1 },
-];
 
 /** The free cells in groups that can be walked through without leaving them, the largest first. */
-export function regions({ cells, blocked = [], closed = [] }: Space): Cell[][] {
-  const taken = new Set(blocked.map(key));
-  const free = new Map(cells.filter((cell) => !taken.has(key(cell))).map((cell) => [key(cell), cell]));
-  const shut = new Set(closed.map(({ cell, edge }) => `${key(cell)}:${edge}`));
+export function regions(space: Space): Cell[][] {
+  const { at, free, spread } = spreading(space);
+  const cellOf = Int32Array.from(free);
   const parts: Cell[][] = [];
-  for (const [id, first] of free) {
-    free.delete(id);
-    const part = [first];
-    /* The list grows while it is read. */
-    for (const cell of part) {
-      for (const { edge, back, dx, dy } of sides) {
-        const beside = key({ x: cell.x + dx, y: cell.y + dy });
-        const next = free.get(beside);
-        if (!next || shut.has(`${key(cell)}:${edge}`) || shut.has(`${beside}:${back}`)) continue;
-        free.delete(beside);
-        part.push(next);
-      }
-    }
-    parts.push(part);
+  for (const cell of space.cells) {
+    if (free[at(cell)]! < 0) continue;
+    parts.push(spread(at(cell)).places.map((place) => space.cells[cellOf[place]!]!));
   }
   return parts.sort((a, b) => b.length - a.length);
 }

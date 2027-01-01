@@ -1,5 +1,6 @@
+import type { Cell } from '../nav/cell.js';
 import type { Space } from '../nav/space.js';
-import { scatter, type Cell } from './scatter.js';
+import { scatter } from './scatter.js';
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const sides = [

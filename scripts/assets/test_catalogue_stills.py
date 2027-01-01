@@ -162,6 +162,26 @@ class Stills(unittest.TestCase):
         self.assertEqual(errors, {"nothing": "the render is empty", "tree": "out of memory"})
         self.assertEqual(kept, ["rock"])
 
+    def test_a_very_dark_model_is_drawn_again_in_more_light_and_a_black_one_in_clay(self):
+        source = "packs/demo/v1/extracted/{}.glb"
+        drawings = previews.plan([previews.Asset(f"t1:demo/{name}@v1", "model", "demo", source.format(name)) for name in ("coal", "dusk", "rock")])
+        (self.root / "packs/demo/thumbnails").mkdir(parents=True, exist_ok=True)
+        again = []
+
+        def renderer(command, **_):
+            jobs = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
+            again.extend((Path(job["path"]).stem, job["finish"]) for job in jobs if job["finish"])
+            for job in jobs:
+                image = Image.new("RGB", (512, 512), stills.PAPER)
+                seen = "rock" in job["path"] or job["finish"] == "clay" or (job["finish"] and "dusk" in job["path"])
+                image.paste((90, 90, 90) if seen else (5, 5, 5), (200, 200, 220, 220))
+                image.save(self.root / job["output"])
+            return CompletedProcess([], 0, "\n".join(json.dumps({"ok": True}) for _ in jobs), "")
+
+        with mock.patch.object(previews.subprocess, "run", renderer):
+            self.assertEqual(previews.render_batch(self.root, [(drawing, drawing.assets[0]) for drawing in drawings]), {})
+        self.assertEqual(again, [("coal", "bright"), ("dusk", "bright"), ("coal", "clay")])
+
 
 if __name__ == "__main__":
     unittest.main()

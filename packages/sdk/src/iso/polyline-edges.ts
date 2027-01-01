@@ -1,5 +1,5 @@
-import type { BoundaryEdge } from './boundary.js';
-import type { Cell } from '../proc/index.js';
+import type { BoundaryEdge } from '../nav/boundary.js';
+import type { Cell } from '../nav/cell.js';
 
 export interface EdgePolyline {
   vertices: readonly Cell[];

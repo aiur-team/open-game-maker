@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Cell } from '../nav/cell.js';
 import { parseCells, regions, type Space } from '../nav/space.js';
-import type { Cell } from './scatter.js';
 import { scatterOpen } from './scatter-open.js';
 
 const key = ({ x, y }: Cell) => `${x},${y}`;

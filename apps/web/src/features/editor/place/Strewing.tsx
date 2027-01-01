@@ -4,14 +4,15 @@ import { editorItems, type EditorCategory, type SceneDoc } from '@ogm/contracts/
 
 import { GlassBoardButton, GlassDevControl, GlassSlider } from '../../../components/glass';
 import '../../../components/glass/glass-editor-strewing.css';
-import { useOpenMap } from '../map/open-map';
+import { selectPieces, useOpenMap } from '../map/open-map';
 import { canStrew, strew, strewnOf, type Strewn } from '../map/strew';
 import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useDraft } from '../settings/use-draft';
 import { EditorIcon, useEditorShell } from '../shell';
-import { stepsOf } from '../tools/scene-changes';
+import { stepsOf, type Changed } from '../tools/scene-changes';
 import type { AssetsChip } from './approved-assets';
 
+const hold = (held?: Changed) => useOpenMap.setState({ held });
 const newSeed = () => Math.floor(Math.random() * 0x7fffffff);
 
 /** How much of a chip's own items is strewn over the open scene, where the game declares it (the boards "dress"). */
@@ -55,9 +56,9 @@ function Amount({
     const isSame = before?.amount === strewn.amount && before.seed === strewn.seed;
     return isSame || !around || (!before && !strewn.amount) ? undefined : { doc: strew(now, around, strewn), refs: [] };
   };
-  const steps = useMemo(() => stepsOf(gameId, scene), [gameId, scene]);
+  const steps = useMemo(() => stepsOf({ gameId, scene, select: selectPieces, hold }), [gameId, scene]);
   const save = (strewn: Strewn) => {
-    useOpenMap.setState({ held: undefined });
+    hold();
     steps.change((now) => make(now, strewn), 'setting');
     setAsked({ ...strewn, doc: sceneWork(gameId, scene).drawing?.history.present });
   };
@@ -66,7 +67,7 @@ function Amount({
     isSaved: () => false,
     show(value) {
       const now = sceneWork(gameId, scene).drawing?.history.present;
-      useOpenMap.setState({ held: now && make(now, { ...is, amount: Number(value) }) });
+      hold(now && make(now, { ...is, amount: Number(value) }));
     },
     save: (value) => save({ ...is, amount: Number(value) }),
   });

@@ -65,6 +65,7 @@ export * from './media-meta.js';
 export * from './decision-inventory.js';
 export * from './image-slots.js';
 export * from './scene.js';
+export * from './scene-here.js';
 export * from './editor-saves.js';
 export * from './offer-contents.js';
 export type { PoolRoll, SceneFindings, SceneTrail, SceneVerdict } from './game-runtime.js';

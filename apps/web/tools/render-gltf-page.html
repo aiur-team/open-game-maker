@@ -227,7 +227,8 @@
         camera.updateProjectionMatrix();
       }
 
-      window.renderModel = async (url) => {
+      /* finish: 'bright' for a model too dark to see, 'clay' for one that is black itself. */
+      window.renderModel = async (url, finish) => {
         disposeCurrent();
         const gltf = /\.(?:fbx|obj)$/i.test(url) ? await loadSource(url) : await loader.loadAsync(url);
         current = gltf.scene;
@@ -245,7 +246,19 @@
           const position = object.geometry?.getAttribute('position');
           if (position) vertices += position.count;
           triangles += Math.floor((object.geometry?.index?.count ?? position?.count ?? 0) / 3);
+          /* A black model can also be one whose normals say nothing. */
+          if (finish === 'clay') object.geometry.computeVertexNormals();
           for (const material of materialList(object.material)) {
+            /* Metal shows what is around it, and nothing is here. */
+            if (finish && 'metalness' in material) material.metalness = 0;
+            if (finish === 'clay') {
+              material.map = null;
+              material.vertexColors = false;
+              material.normalMap = null;
+              material.aoMap = null;
+              material.color?.set(CLAY);
+              material.needsUpdate = true;
+            }
             materials.add(material.name || material.type);
             for (const value of Object.values(material)) {
               if (value?.isTexture)
@@ -274,6 +287,7 @@
           );
 
         frame(box);
+        renderer.toneMappingExposure = finish === 'bright' ? 2.5 : 1;
         renderer.render(scene, camera);
         return {
           triangles,

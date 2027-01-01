@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-it('turns a model, lets the user stop it and disposes its renderer', () => {
+it('turns a model, lets the user stop it and disposes its renderer', async () => {
   let callback: FrameRequestCallback = () => {};
   vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => {
     callback = next;
@@ -37,7 +37,7 @@ it('turns a model, lets the user stop it and disposes its renderer', () => {
   });
   expect(calls.setRotation).toHaveBeenLastCalledWith(0.3);
   expect(calls.render).toHaveBeenLastCalledWith(1, true);
-  fireEvent.click(screen.getByRole('button', { name: 'Turntable on' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Turntable on' }));
   act(() => callback(3000));
   expect(calls.setRotation).toHaveBeenLastCalledWith(0.3);
   expect(calls.render).toHaveBeenLastCalledWith(2, true);
@@ -89,4 +89,24 @@ it('does not start the fallback model after the preview is removed', async () =>
     rejectLoad(new Error('incompatible'));
   });
   expect(calls.load).toHaveBeenCalledTimes(1);
+});
+
+it('shows the picture of a big model at once and loads the model only when asked', async () => {
+  render(<ModelPreview source="/tree.glb" title="Tree" poster="/tree.webp" format="glb" bytes={285_000_000} />);
+  expect(screen.getByRole('img', { name: 'Tree' })).toHaveAttribute('src', '/tree.webp');
+  expect(calls.load).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '3D · 285 MB' }));
+  expect(calls.load).toHaveBeenCalledWith('/tree.glb');
+  await waitFor(() => expect(screen.queryByRole('img', { name: 'Tree' })).toBeNull());
+});
+
+it('keeps the picture of a model it cannot show', async () => {
+  const { rerender } = render(<ModelPreview source="/a" title="Tree" poster="/tree.webp" format="blend" bytes={10} />);
+  expect(screen.queryByRole('button', { name: /3D/ })).toBeNull();
+  calls.load.mockRejectedValueOnce(new Error('broken'));
+  rerender(<ModelPreview source="/b" title="Tree" poster="/tree.webp" format="glb" bytes={10} />);
+  await waitFor(() => expect(calls.load).toHaveBeenCalledWith('/b'));
+  await act(async () => {});
+  expect(screen.getByRole('img', { name: 'Tree' })).toBeVisible();
+  expect(screen.queryByText('Preview unavailable')).toBeNull();
 });
