@@ -5,11 +5,7 @@
   font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 .account-screen .ogm-glass-segmented > button {
-  color: var(--ogm-ink-muted);
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-}
-.account-screen .ogm-glass-segmented > button[aria-pressed='true'] {
-  color: var(--ogm-ink-dark);
 }
 .account-profile {
   display: flex;
@@ -61,10 +57,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-/* `.settings-screen h2` gives headings the display face; the captions are body type. */
-.account-screen .account-sec > h2 {
-  font-family: var(--ogm-font-body);
 }
 .account-sec > h2 {
   display: flex;

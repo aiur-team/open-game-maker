@@ -6,7 +6,6 @@ import { useSaveName } from '../../features/account/NameForm';
 import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
 import { APP_ROLES, type AppRole, realRole, setViewAs, useViewAs } from '../../lib/api/view-as';
-import kit from '../glass-kit.module.css';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsDevices } from './SettingsDevices';
 import { SettingsGitHub } from './SettingsGitHub';
@@ -62,7 +61,7 @@ function AccountRole({ userId }: { userId: string }) {
   if (roles.length === 1) return null;
   return (
     <section className="account-sec" aria-labelledby="account-view-as">
-      <h2 className={kit.cap} id="account-view-as">
+      <h2 className="settings-cap" id="account-view-as">
         View the app as
       </h2>
       <GlassSegmented
