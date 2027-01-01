@@ -59,6 +59,8 @@ export interface GameConversationAdapter {
     context?: EditorContext;
     /** The settings the answer may change. Without them every change request is work. */
     settings?: ChatSetting[];
+    /** The page can change placed things: the one the person selected, a kind or a tag (#4482). */
+    things?: true;
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;

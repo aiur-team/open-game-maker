@@ -57,6 +57,113 @@
       let current = null;
       let currentHelper = null;
 
+      /* Lower-detail copies and collision hulls share the space of the mesh they stand in for. */
+      const STAND_IN = /(?:^|_)LOD[1-9]\d*(?:_|$)|^U(?:BX|CP|CX|SP)_|collision|ConvexHull/i;
+      const CLAY = 0xb9ad99;
+
+      /* Vendor shading (gloss, emission, opacity, vertex-colour masks) is written for another engine: keep the picture. */
+      function matte(material, bound) {
+        const map = [bound, material.map].find((picture) => picture?.image?.width > 1) ?? null;
+        const tint = material.color?.getHex() ? material.color : new THREE.Color(CLAY);
+        return new THREE.MeshStandardMaterial({
+          name: material.name,
+          map,
+          color: map ? 0xffffff : tint,
+          alphaTest: map ? 0.5 : 0,
+          side: THREE.DoubleSide,
+          roughness: 0.9,
+        });
+      }
+
+      function boneShapes(bones) {
+        const joined = bones.filter((bone) => bone.parent?.isBone);
+        /* The motion root and Unreal's ik_ targets are not part of the body: a bone drawn from them would cross the pose. */
+        const limbs = joined.filter((bone) => !/root$|^ik_/i.test(bone.parent.name));
+        const links = (limbs.length ? limbs : joined)
+          .map((bone) => [bone.parent, bone].map((end) => end.getWorldPosition(new THREE.Vector3())))
+          .filter(([from, to]) => from.distanceTo(to) > 0);
+        const reach = new THREE.Box3().setFromPoints(links.flat()).getSize(new THREE.Vector3()).length();
+        const shapes = new THREE.InstancedMesh(
+          new THREE.ConeGeometry(0.09, 1, 6),
+          new THREE.MeshStandardMaterial({ color: 0x6f6254, roughness: 0.9 }),
+          links.length,
+        );
+        links.forEach(([from, to], index) => {
+          const along = to.clone().sub(from);
+          const length = along.length();
+          const width = Math.min(length, reach / 6);
+          const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
+          const middle = from.clone().add(to).multiplyScalar(0.5);
+          shapes.setMatrixAt(index, new THREE.Matrix4().compose(middle, turn, new THREE.Vector3(width, length, width)));
+        });
+        return shapes;
+      }
+
+      async function readSource(url, manager) {
+        if (/\.fbx$/i.test(url)) {
+          const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+          return new FBXLoader(manager).loadAsync(url);
+        }
+        const [{ OBJLoader }, { MTLLoader }] = await Promise.all([
+          import('three/addons/loaders/OBJLoader.js'),
+          import('three/addons/loaders/MTLLoader.js'),
+        ]);
+        const obj = new OBJLoader(manager);
+        const library = await new MTLLoader(manager).loadAsync(url.replace(/\.obj$/i, '.mtl')).catch(() => null);
+        if (library) obj.setMaterials(library);
+        return obj.loadAsync(url);
+      }
+
+      /* Poses a clip part-way, so one animation can be told from the next. */
+      function pose(object) {
+        const [clip] = [...object.animations].sort((left, right) => right.duration - left.duration);
+        if (!clip?.duration) return;
+        const mixer = new THREE.AnimationMixer(object);
+        mixer.clipAction(clip).play();
+        mixer.setTime(clip.duration * 0.4);
+      }
+
+      async function loadSource(url) {
+        const manager = new THREE.LoadingManager();
+        manager.setURLModifier((name) =>
+          /^(?:blob|data):/.test(name) || /\.(?:fbx|obj|mtl)$/i.test(name)
+            ? name
+            : name.replace('/assets/', '/texture/'),
+        );
+        const settled = new Promise((resolve) => (manager.onLoad = resolve));
+        manager.itemStart('model');
+        const object = await readSource(url, manager);
+        const meshes = [];
+        const bones = [];
+        object.traverse((part) => {
+          if (part.isMesh) meshes.push(part);
+          if (part.isBone) bones.push(part);
+        });
+        const kept = meshes.filter((mesh) => !STAND_IN.test(mesh.name));
+        if (kept.length) for (const mesh of meshes) if (!kept.includes(mesh)) mesh.removeFromParent();
+        const drawn = kept.length ? kept : meshes;
+        const pictures = new THREE.TextureLoader(manager);
+        const boundTo = new Map();
+        for (const material of new Set(drawn.flatMap((mesh) => materialList(mesh.material)))) {
+          const query = new URLSearchParams({ material: material.name, ...(material.map && { named: '' }) });
+          const picture = pictures.load(`${url.slice(0, url.lastIndexOf('/') + 1)}?${query}`);
+          picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+          picture.colorSpace = THREE.SRGBColorSpace;
+          boundTo.set(material, picture);
+        }
+        manager.itemEnd('model');
+        await settled;
+        for (const mesh of drawn) {
+          const surfaces = materialList(mesh.material).map((material) => matte(material, boundTo.get(material)));
+          mesh.material = Array.isArray(mesh.material) ? surfaces : surfaces[0];
+        }
+        pose(object);
+        object.updateMatrixWorld(true);
+        const scene = new THREE.Group().add(object);
+        if (!meshes.length && bones.length) scene.add(boneShapes(bones));
+        return { scene, animations: object.animations };
+      }
+
       function rounded(values) {
         return values.map((value) => Number(value.toFixed(6)));
       }
@@ -122,7 +229,7 @@
 
       window.renderModel = async (url) => {
         disposeCurrent();
-        const gltf = await loader.loadAsync(url);
+        const gltf = /\.(?:fbx|obj)$/i.test(url) ? await loadSource(url) : await loader.loadAsync(url);
         current = gltf.scene;
         scene.add(current);
         current.updateMatrixWorld(true);
@@ -154,7 +261,7 @@
           currentHelper = new THREE.SkeletonHelper(current);
           scene.add(currentHelper);
         }
-        if (box.isEmpty()) throw new Error('glTF scene has no renderable bounds or skeleton');
+        if (box.isEmpty()) throw new Error('model has no renderable bounds or skeleton');
 
         const bones = [...bonesByName.values()]
           .map((bone) => ({

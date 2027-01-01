@@ -79,11 +79,19 @@ const LONG: Record<string, string> = {
   'hero.damagetaken': 'Schadensverringerung',
 };
 
+const mercy = {
+  ...{ id: 'mercy', label: 'Mercy' },
+  targets: [
+    { control: 'hero.hearts', from: 2, to: 8 },
+    { control: 'hero.damagetaken', from: 150, to: 50 },
+  ],
+};
+
 const open = (
   own: Setting[],
   globals: object,
   then: (page: Page) => Promise<void>,
-  names: Record<string, string> = {},
+  { names = {}, dials }: { names?: Record<string, string>; dials?: object[] } = {},
 ) => {
   const board = game(globals) as ReturnType<typeof game> & {
     manifest: { controls: { id: string }[]; editorCategories: { settings?: object }[] };
@@ -104,7 +112,10 @@ const open = (
           ...board.manifest.controls.map((one) => ({ ...one, ...(one.id in names && { label: names[one.id] }) })),
           ...own,
         ],
-        editorCategories: [{ ...arena, settings: { controls: [...own, ...hero].map(({ id }) => id) } }, ...others],
+        editorCategories: [
+          { ...arena, settings: { controls: [...own, ...hero].map(({ id }) => id), dials } },
+          ...others,
+        ],
       } as never,
     },
     async (page) => {
@@ -152,7 +163,7 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
     [chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')],
     {},
     (page) => page.evaluate(() => void (document.documentElement.lang = 'de')),
-    LONG,
+    { names: LONG },
   ),
   'editor-table-two': open(
     [enemies('Health', 'Speed')],
@@ -165,6 +176,8 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
     page.locator('.ogm-table-chips').getByRole('button', { name: 'Speed', exact: true }).click(timeout),
   ),
   'editor-table-choice': open([boss], { 'run.bosses': bosses(...NAMES) }, async () => {}),
+  'editor-dial': open([], {}, async () => {}, { dials: [mercy] }),
+  'editor-dial-off': open([], { 'hero.hearts': 8 }, async () => {}, { dials: [mercy] }),
   /* The finger is still down. */
   'editor-linked': open([floors, start], { 'run.floors': 8, 'run.start': 6 }, async (page) => {
     const track = (await page.getByRole('slider', { name: 'Floors', exact: true }).boundingBox(timeout))!;

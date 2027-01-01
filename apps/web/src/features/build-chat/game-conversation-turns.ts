@@ -1,4 +1,11 @@
-import type { ChangedValue, ChatAttachment, JobPlan, OfferedStep } from '@ogm/contracts';
+import type {
+  ChangedThings,
+  ChangedValue,
+  ChatAttachment,
+  JobPlan,
+  OfferedStep,
+  OfferedThingStep,
+} from '@ogm/contracts';
 
 /** An image in the thread: the server's blob URL, or the local preview until the message is stored. */
 export type ShownAttachment = ChatAttachment & { url: string };
@@ -19,9 +26,9 @@ export type GameConversationTurn = {
   stopJobId: string | null;
   attachments: ShownAttachment[];
   /** The settings the answer changes; `[]` when it named none that exist. */
-  change?: OfferedStep[] | null;
+  change?: (OfferedStep | OfferedThingStep)[] | null;
   /** What became of them, once a page has made the change. */
-  changed?: ChangedValue[] | null;
+  changed?: (ChangedValue | ChangedThings)[] | null;
   /** This page is making the change now. */
   changing?: boolean;
   delivery?: 'sending' | 'failed';

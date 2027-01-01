@@ -82,7 +82,7 @@ export function settingsLines(settings: readonly ChatSetting[]): string[] {
 }
 
 /** The model fills in what it leaves out, now and then: `"times": null`, `"add": false`. */
-const withoutBlanks = (step: unknown): unknown =>
+export const withoutBlanks = (step: unknown): unknown =>
   typeof step === 'object' && step !== null
     ? Object.fromEntries(
         Object.entries(step).filter(([key, value]) => value !== null && !(value === false && key !== 'to')),
