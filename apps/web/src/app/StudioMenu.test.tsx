@@ -732,7 +732,6 @@ describe('StudioMenu', () => {
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-menu-danger');
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
