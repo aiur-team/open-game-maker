@@ -4,6 +4,7 @@ import type { EditorCategory, EditorIcon } from '@ogm/contracts/browser';
 
 import type { AssetBrowserItem } from '../../../components/glass';
 import type { Enemy } from '../arena';
+import { blockPicture } from '../map/block-picture';
 import type { AssetsChip } from './approved-assets';
 
 /** A card that can be placed: one of the game's own things, or an approved asset. */
@@ -33,10 +34,11 @@ export type Item = NonNullable<AssetsChip['items']>[number];
 export function itemAttachment(
   category: string,
   chip: string,
-  { id, label, asset, thumbnail }: Item,
+  { id, label, asset, thumbnail, block }: Item,
   pictures: Readonly<Record<string, AssetBrowserItem>>,
 ): AssetBrowserItem {
-  const picture = thumbnail ? { image: thumbnail } : asset === undefined ? {} : pictures[asset];
+  const own = thumbnail ?? (asset === undefined && block ? blockPicture(block) : undefined);
+  const picture = own ? { image: own } : asset === undefined ? {} : pictures[asset];
   return { ...picture, id: `${category}/${chip}/${id}`, name: label };
 }
 

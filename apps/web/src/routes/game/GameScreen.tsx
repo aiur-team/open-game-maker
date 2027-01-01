@@ -219,8 +219,7 @@ export function GameScreen({
   const hasDeclaredEditor =
     !!frameState.manifest?.palette?.items.length ||
     !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
+    !!(frameState.manifest?.tools?.length || declaredControls?.length) ||
     !!frameState.manifest?.editorCategories ||
     declaresPanels;
   const externalEmptyEditor = externalGame && !hasDeclaredEditor;
@@ -2156,6 +2155,7 @@ export function GameScreen({
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
             scene={openScene}
+            categories={frameState.manifest?.editorCategories}
             onOpen={setMapOpen}
             onSceneHead={onSceneHead}
             onSaving={onSceneSaving}

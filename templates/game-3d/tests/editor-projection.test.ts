@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
-import { DEFAULT_DESIGN } from '../src/game.js';
+import { DEFAULT_PLAN } from '../src/plan.js';
 import { createScene } from '../src/scene.js';
 
 describe('editor projection', () => {
   it('projects the center of the camera onto the ground plane', () => {
-    const scene = createScene(DEFAULT_DESIGN);
+    const scene = createScene(DEFAULT_PLAN);
     scene.camera.updateMatrixWorld();
     const point = scene.screenToWorld(0.5, 0.5);
     expect(point).not.toBeNull();
@@ -16,7 +16,7 @@ describe('editor projection', () => {
     scene.dispose();
   });
   it('projects and picks a scenery entity through its model hierarchy', () => {
-    const handle = createScene(DEFAULT_DESIGN);
+    const handle = createScene(DEFAULT_PLAN);
     const root = new Group();
     root.userData.entityId = 'e_01K8ZTEMP00000000000000001';
     const model = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
