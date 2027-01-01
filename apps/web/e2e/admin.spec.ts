@@ -53,12 +53,6 @@ const job = {
 
 test.use({ serviceWorkers: 'block' });
 
-/** The build allowances are folded on a phone and open on a computer (AdminCosts.dc.html). */
-async function openAllowances(page: Page) {
-  const fold = page.getByRole('button', { name: 'Build allowances' });
-  if ((await fold.getAttribute('aria-expanded')) === 'false') await activate(fold);
-}
-
 test('sends someone who is not an admin from an admin page to their own account', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
@@ -109,13 +103,14 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   const requests = await installAdminRoutes(page);
 
   await page.goto('/settings/budget?test');
-  await openAllowances(page);
-  await page.getByLabel('Creation slots').fill('3');
-  await activate(page.getByRole('button', { name: 'Save settings' }));
-  await activate(page.getByRole('button', { name: 'Confirm' }));
+  const row = page.getByRole('button', { name: /^New games at once/ });
+  await activate(row);
+  await activate(page.getByRole('button', { name: 'More' }));
+  await activate(page.getByRole('button', { name: 'Save' }));
   await expect.poll(() => requests.settingsPatches).toHaveLength(1);
-  expect(requests.settingsPatches[0]).toEqual({ resetZone: 'UTC', slots: { new_game: 3, edit: 2 } });
-  await expect(page.getByLabel('Creation slots')).toHaveValue('3');
+  expect(requests.settingsPatches[0]).toEqual({ slots: { new_game: 3 } });
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(row).toContainText('3');
 });
 
 test('relists a delisted game after confirmation and refreshes its visibility', async ({ page }) => {
@@ -384,6 +379,22 @@ async function installAdminRoutes(
       requests.userResends.push('pending@example.com');
       return route.fulfill({ status: 204, body: '' });
     }
+    if (path === '/api/v1/energy/admin')
+      return json(route, { limits: { day: null, week: null, month: null }, caps: [], resources: [], history: [] });
+    if (path === '/api/v1/admin/costs')
+      return json(route, {
+        total: {
+          spentUsd: 12,
+          forecastUsd: 20,
+          limitUsd: 700,
+          estimatedUsd: 0,
+          resetsAt: '2026-12-01T00:00:00.000Z',
+          autoStop: false,
+          stopped: null,
+          history: [],
+        },
+        providers: [],
+      });
     if (path === '/api/v1/admin/settings' && request.method() === 'GET') {
       return json(route, currentSettings);
     }
@@ -393,7 +404,7 @@ async function installAdminRoutes(
       currentSettings = {
         ...currentSettings,
         ...payload,
-        slots: payload.slots ? { ...payload.slots } : currentSettings.slots,
+        slots: { ...currentSettings.slots, ...payload.slots },
       };
       return json(route, currentSettings);
     }
