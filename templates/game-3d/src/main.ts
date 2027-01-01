@@ -1,7 +1,7 @@
 import { boot, RuntimeImpl } from '@gm/sdk/core';
 import { createAssetLoader, pickTier } from '@gm/sdk/assets';
 import { createRig, EditorCamera, RigSet, type ThreeCameraRig } from '@gm/sdk/camera';
-import { createRenderer, type RendererHandle } from '@gm/sdk/three';
+import { createRenderer, editorRings, type RendererHandle } from '@gm/sdk/three';
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { OrthographicCamera, type Camera } from 'three';
 
@@ -221,7 +221,7 @@ async function start() {
           ? scenery.project(x, y)
           : sceneHandle!.screenToWorld(x, y),
       worldToScreen: (id) => scenery.screen(id) ?? sceneHandle!.worldToScreen(id),
-      drawRings: (rings) => sceneHandle!.drawRings(rings),
+      drawRings: editorRings({ scene: sceneHandle.scene, camera: () => sceneHandle!.camera }).drawRings,
     });
     controller.attachSteps(runtime);
     runtime.setRenderInfoProvider(rendererHandle.info);

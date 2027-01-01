@@ -1,4 +1,4 @@
-import { BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, RingGeometry, Scene, type Object3D } from 'three';
+import { BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, RingGeometry, Scene } from 'three';
 import { expect, it } from 'vitest';
 
 import { editorRings } from './editor-rings.js';
@@ -9,15 +9,14 @@ function world() {
   const camera = new OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
   camera.position.set(0, 20, 0);
   camera.lookAt(0, 0, 0);
-  const things = new Map<string, Object3D>();
   const brute = new Mesh(new BoxGeometry(1, 2, 1), new MeshBasicMaterial());
   brute.position.set(2, 1, -1);
   scene.add(brute);
-  things.set('brute', brute);
+  /* Found as the 3D template marks what can be selected. */
+  brute.userData.entityId = 'brute';
   const rings = editorRings({
     scene,
     camera: () => camera,
-    things: () => things,
     size: () => ({ width: 400, height: 400 }),
   });
   const drawn = () =>

@@ -1,4 +1,4 @@
-import { editorProjection, editorRings } from '@gm/sdk/three';
+import { editorProjection } from '@gm/sdk/three';
 import {
   CapsuleGeometry,
   Color,
@@ -16,7 +16,7 @@ import type { GameSave, SceneAdapter } from './game.js';
 import { drawPlace } from './place-view.js';
 import { reach, type Plan } from './plan.js';
 
-export interface SceneHandle extends Required<SceneAdapter> {
+export interface SceneHandle extends SceneAdapter {
   scene: Scene;
   camera: Camera;
   setCamera(camera: Camera): void;
@@ -52,10 +52,8 @@ export function createScene(plan: Plan): SceneHandle {
     return found;
   };
 
-  const rings = editorRings({ scene, camera: () => adapter.camera, things: entities });
   const adapter: SceneHandle = {
     ...editorProjection({ camera: () => adapter.camera, things: entities }),
-    drawRings: rings.drawRings,
     scene,
     camera,
     setPlan: place.setPlan,
@@ -88,7 +86,6 @@ export function createScene(plan: Plan): SceneHandle {
       }
     },
     dispose() {
-      rings.dispose();
       place.dispose();
       for (const mesh of players.values()) mesh.geometry.dispose();
       playerMaterial.dispose();

@@ -17,8 +17,9 @@ export interface EditorRingsOptions {
   scene: Scene;
   /** The camera of the picture now. Asked each time, so a game may change it. */
   camera: () => Camera;
-  /** What can be selected, by the id the editor knows it by. Asked each time. */
-  things: () => ReadonlyMap<string, Object3D>;
+  /** What can be selected, by the id the editor knows it by. Asked each time. Default: each object in the scene with a
+   * string `userData.entityId`, as the 3D template marks them. */
+  things?: () => ReadonlyMap<string, Object3D>;
   /** The picture's size in CSS pixels, as the editor measures its rings. Default: the game's whole page. */
   size?: () => { width: number; height: number };
   /** Height of the flat ground. Default 0. */
@@ -42,7 +43,7 @@ const LIFT = 0.01;
 export function editorRings({
   scene,
   camera,
-  things,
+  things = () => marked(scene),
   size = () => ({ width: innerWidth, height: innerHeight }),
   ground = 0,
 }: EditorRingsOptions): EditorRings {
@@ -108,4 +109,12 @@ export function editorRings({
       for (const id of [...drawn.keys()]) remove(id);
     },
   };
+}
+
+function marked(scene: Scene): Map<string, Object3D> {
+  const found = new Map<string, Object3D>();
+  scene.traverse((object) => {
+    if (typeof object.userData.entityId === 'string') found.set(object.userData.entityId, object);
+  });
+  return found;
 }
