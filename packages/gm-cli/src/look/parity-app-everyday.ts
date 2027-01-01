@@ -63,7 +63,8 @@ export const GAMES = [
 ];
 
 export const gamesList: Pick<AppFixture, 'head' | 'post' | 'get'> = {
-  head: 'button[aria-label="Menu"]',
+  /* Not the Menu button: a phone on its side has none over an opened game. */
+  head: '.games-screen',
   post: {},
   get: {
     '/api/v1/games': { games: GAMES },

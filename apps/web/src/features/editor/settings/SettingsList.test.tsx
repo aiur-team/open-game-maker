@@ -317,7 +317,7 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('has the board’s buttons first, then what the board does not draw', () => {
+  it('has the drawing’s buttons first, then what it does not draw', () => {
     const arena = { active: true, pending: 0, layout: [], close: vi.fn() } as unknown as ArenaControls;
     openSettings({ category: gear(['game.speed', 'game.floors'], { canvas: 'arena' }), arena });
     const names = () =>
@@ -325,33 +325,30 @@ describe('the buttons under the settings', () => {
         (item) => item.getAttribute('aria-label') ?? item.textContent,
       );
     expect(names()).toEqual([
-      ...['Speed', 'Floors', 'Reset layout', 'Load layout', 'Revert', 'Save layout'],
-      ...['Snap', 'Grid size', 'Clear all', 'Compare', 'Save as default', 'Keep these values as a preset'],
+      ...['Speed', 'Floors', 'Reset layout', 'Clear all', 'Load layout', 'Save layout'],
+      ...['Revert', 'Compare', 'Save as default', 'Snap', 'Grid size', 'Keep these values as a preset'],
     ]);
-    expect(screen.getByRole('button', { name: 'Save layout' })).toHaveClass('ogm-tone-go');
+    /* One main action: the creator's change for players. */
+    expect(screen.getByRole('button', { name: 'Save layout' })).toHaveClass('ogm-tone-ghost');
   });
 
-  it('takes a slider back on its yellow value, with nothing beside the track', () => {
+  it('takes a changed setting back with the arrow beside its value', () => {
     openSettings({ globals: { 'game.speed': 3, 'game.ai': false }, onPanelRevert: vi.fn() });
     const reset = screen.getByRole('button', { name: 'Reset Speed' });
-    expect(reset).toHaveTextContent('3x');
-    expect(reset.parentElement?.tagName).toBe('OUTPUT');
-    expect(reset.closest('.ogm-dev-control')!.querySelector('svg')).toBeNull();
-    /* A switch has no value to press. */
+    expect(reset.previousElementSibling).toHaveTextContent('3x');
+    expect(reset).toHaveClass('ogm-glass-reset');
     expect(screen.getByRole('button', { name: 'Reset Enemy AI' })).toHaveClass('ogm-glass-reset');
   });
 
-  it('moves between Revert and Save as default with Left and Right, and has Compare under them', () => {
+  it('moves between Revert, Compare and Save as default with Left and Right', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
     act(() => save.focus());
     fireEvent.keyDown(save, { key: 'ArrowLeft' });
+    expect(screen.getByRole('button', { name: 'Compare' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
     expect(revert).toHaveFocus();
-    fireEvent.keyDown(revert, { key: 'ArrowRight' });
-    expect(save).toHaveFocus();
-    const compare = screen.getByRole('button', { name: 'Compare' });
-    expect(save.compareDocumentPosition(compare) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -407,7 +404,7 @@ it('draws the same list for a chip, with the actions of the game', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Clear save' }));
   expect(onPanelAction.mock.calls).toEqual([['run.new'], ['run.clear']]);
   /* The list ends with the game's own buttons until Revert has something to do (V2LokiTuning). */
-  const tucked = () => screen.getByRole('button', { name: 'Revert' }).closest('.set')!.matches('[data-tucked]');
+  const tucked = () => screen.getByRole('button', { name: 'Revert' }).closest('[data-tucked]') !== null;
   expect(tucked()).toBe(true);
   unmount();
   openSettings({ category, globals: { 'game.speed': 3 } });

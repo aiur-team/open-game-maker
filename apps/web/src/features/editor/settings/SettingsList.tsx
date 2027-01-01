@@ -16,8 +16,8 @@ import { SettingRow } from './SettingRow';
 
 /**
  * A list of the game's settings: a category's gear and an ordinary chip draw the same one (V2SettingsArena, V2SettingsMap
- * and V2LokiTuning, each .dc.html). Under the settings come the game's own buttons, then Revert and Save as default, or
- * the button that a board has there. What no board draws ends the list.
+ * and V2LokiTuning, each .dc.html). Under the settings come the game's own buttons, then Revert, Compare and Save as
+ * default in one row (prototypes/ui/editor-presets). What no drawing has ends the list.
  */
 export function SettingsList({
   id,
@@ -26,9 +26,8 @@ export function SettingsList({
   presets = [],
   look,
   children,
-  save,
   grid,
-  more,
+  isGridBelow,
 }: {
   /** The list its presets are saved for, such as `arena/settings`. */
   id: string;
@@ -40,12 +39,10 @@ export function SettingsList({
   look?: { light?: Light; rows?(list: EditorControls, compare: ReturnType<typeof useCompare>): ReactNode };
   /** The editor's own buttons for this list. */
   children?: ReactNode;
-  /** The board's button beside Revert, where that is not Save as default. */
-  save?: ReactNode;
   /** Snap and Grid. */
   grid?: ReactNode;
-  /** The editor's buttons for this list that its board does not have. */
-  more?: ReactNode;
+  /** They are a scroll away: the drawer is as high as its drawing without them. */
+  isGridBelow?: boolean;
 }) {
   const { editor } = useEditorShell();
   const { session } = editor;
@@ -73,13 +70,20 @@ export function SettingsList({
     </PanelButton>
   );
   /* Beside the game's own buttons they are not on the board, so they come up once there is something for them to do. */
-  const own = actions.length > 0 && hasActions && !look && !save;
+  const own = actions.length > 0 && hasActions && !look;
   const isTucked = own && revertDisabled && saveDisabled;
   const saveAsDefault = onSave ? (
     <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
       Save as default
     </PanelButton>
   ) : null;
+  const ending = (
+    <ButtonRow>
+      {revert}
+      <CompareButton compare={compare} />
+      {saveAsDefault}
+    </ButtonRow>
+  );
   const set = (
     <div className="set" onKeyDown={listKeys}>
       <ListProblems list={list} />
@@ -101,38 +105,30 @@ export function SettingsList({
           ))}
         </ButtonRow>
       ))}
-      {(hasActions || save) && !own ? (
-        <ButtonRow>
-          {hasActions ? revert : null}
-          {look ? <CompareButton compare={compare} /> : null}
-          {save ?? saveAsDefault}
-        </ButtonRow>
-      ) : null}
+      {hasActions && !own ? ending : null}
     </div>
   );
   if (look) return set;
   return (
     <>
       {set}
-      {grid}
-      {hasActions || more ? (
-        <div
-          className={own && !isTucked ? 'set' : 'set beyond'}
-          data-tucked={isTucked || undefined}
-          onKeyDown={listKeys}
-        >
-          {own ? (
-            <ButtonRow>
-              {revert}
-              {saveAsDefault}
-            </ButtonRow>
+      {isGridBelow ? null : grid}
+      {own && !isTucked ? (
+        <div className="set" onKeyDown={listKeys}>
+          {ending}
+        </div>
+      ) : null}
+      {hasActions || isGridBelow ? (
+        <div className="beyond" data-tucked={isTucked || undefined}>
+          {isTucked ? (
+            <div className="set" onKeyDown={listKeys}>
+              {ending}
+            </div>
           ) : null}
-          <ButtonRow>
-            {more}
-            {hasActions ? <CompareButton compare={compare} /> : null}
-            {hasActions && save ? saveAsDefault : null}
-          </ButtonRow>
-          {presetRow('end')}
+          {isGridBelow ? grid : null}
+          <div className="set" onKeyDown={listKeys}>
+            {presetRow('end')}
+          </div>
         </div>
       ) : null}
     </>

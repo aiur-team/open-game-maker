@@ -37,7 +37,7 @@ const dim = (row) => (locked ? row.replace('class="ctl', 'class="ctl off').repla
 
 const both = (all) =>
   `<div class="seg" role="group" aria-label="Change"><button aria-pressed="${!all}">This one</button><button aria-pressed="${all}">All 12</button></div>`;
-const where = `<div class="ctl axes" role="group" aria-label="Position"><span class="n">X</span>${stepper('X', 12, off)}<span class="n">Y</span>${stepper('Y', 7, off)}</div>`;
+const where = `<div class="ctl axes" role="group" aria-label="Position"><span class="axis"><span>X</span>${stepper('X', 12, off)}</span><span class="axis"><span>Y</span>${stepper('Y', 7, off)}</span></div>`;
 const raise = `<div class="ctl"><span class="n">Raise</span>${stepper('Raise', 0, off)}</div>`;
 const facing = `<div class="ctl"><span class="n">Facing</span><div class="seg" role="group" aria-label="Facing">${['N', 'E', 'S', 'W'].map((way) => `<button aria-pressed="${way === 'S'}">${way}</button>`).join('')}</div></div>`;
 const size = slider('Size', '1×', 34);
@@ -70,16 +70,16 @@ const boards = {
 const now = boards[state] ?? boards.one;
 
 /* On the game: rings, a lock, a wave's number. */
-const at = wide ? [[300, 330, 130], [520, 440, 110], [440, 230, 100]] : upright ? [[212, 150, 76], [110, 190, 66], [300, 200, 62]] : [[330, 170, 84], [200, 210, 74], [410, 90, 70]];
+const at = wide ? [[300, 330, 150], [520, 440, 110], [440, 230, 100]] : upright ? [[212, 150, 90], [110, 190, 66], [300, 200, 62]] : [[330, 150, 90], [200, 210, 74], [410, 90, 70]];
 const alone = [{ img: state === 'wave' ? 'goblin-chief.png' : 'goblin-brute.png', at: at[0], ring: locked ? 'locked' : true, badge: locked ? icon('lock', 14, 2.4) : state === 'wave' ? 2 : '', handles: !locked }];
 const people = ['several', 'group'].includes(state) ? at.map((spot) => ({ img: 'goblin-brute.png', at: spot, ring: true })) : alone;
 
 /* On a phone the values take the cards' place; on a wide screen they stand under them. */
-const title = (words) => `<div class="hd"><button class="title" aria-label="Name: ${words}"><span>${words}</span>${/things/.test(words) ? '' : icon('edit', 16)}</button>${round('down', wide ? 'Close' : 'Collapse the panel')}</div>`;
+const title = (words) => `<div class="hd"><button class="title" aria-label="Name: ${words}"><span>${words}</span>${/things/.test(words) ? '' : icon('edit', 16)}</button>${round(wide || upright ? 'down' : 'right', wide ? 'Close' : 'Collapse the panel')}</div>`;
 /* The title becomes the field, and goes back when it is kept or left. */
 const values = (now.naming ? `<div class="set" style="padding-bottom:8px">${now.naming}</div>` : title(now.title)) + list(...now.rows);
 const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles grid3">${goblinCards()}</div></div>`;
-const inside = wide ? cards + `<div class="sect fill">${values}</div>` : values;
+const inside = wide ? cards + `<div class="sect">${values}</div>` : values;
 screen({ tools: !upright, hand: { tool: 'edit' }, over: people.map(placed).join(''), section: panel(inside, { width: 340 }) });
 </script>
 </body>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import type { WorkerFeed } from './useWorkers';
 
 export type FinishedWorker = { ticket: string; title: string };

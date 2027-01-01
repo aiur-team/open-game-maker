@@ -43,7 +43,8 @@ async function setup(
     .run();
   const filed = { aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue };
   const planned = { idempotencyKey: `planner:${ids.running}:trail` };
-  insertJob(deps, { id: job, state, ...{ unfiled: {}, planned, parked: filed, filed }[filing] });
+  const fields = { unfiled: {}, planned, parked: filed, filed: { ...filed, backend: 'github' as const } }[filing];
+  insertJob(deps, { id: job, state, ...fields });
   const runner = {
     message: vi.fn().mockResolvedValue(undefined),
     cancel: vi.fn().mockResolvedValue({ applied: true }),
@@ -212,7 +213,8 @@ it('closes the ticket of a task that was being filed when its owner said stop', 
   await vi.waitFor(() => expect(answer).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 20));
   createWorkEventLog(deps.db).record(ticket, 'ticket.queued', { key: 'intake-42' });
-  deps.db.update(schema.jobs).set({ state: 'filed', aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue }).run();
+  const filedJob = { state: 'filed', backend: 'github', aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue } as const;
+  deps.db.update(schema.jobs).set(filedJob).run();
   filed.resolve();
   await filing;
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Stopping it.']));

@@ -6,12 +6,15 @@ type CreditsListProps = {
   /** The game's own lines, from its manifest. */
   lines?: readonly string[];
   packs?: readonly CreditPack[];
+  /** The credits have arrived, so nothing to list means that there is nothing to credit. */
+  loaded?: boolean;
 };
 
 /** One game's credits, rolled like a film's: its own lines, then each role once over its packs and who made them. */
-export function CreditsList({ lines = [], packs = [] }: CreditsListProps) {
+export function CreditsList({ lines = [], packs = [], loaded }: CreditsListProps) {
   const rows = creditRows(packs);
-  if (lines.length === 0 && rows.length === 0) return null;
+  if (lines.length === 0 && rows.length === 0)
+    return loaded ? <p className="mf-note">No credits for this game</p> : null;
 
   return (
     <ul className="credits-list">

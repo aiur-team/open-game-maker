@@ -9,39 +9,13 @@ import { queryClient } from '../../app/query';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
 import { FrameCover, UnreachableLine } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
-import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
 import type { Round } from './RoundReviews';
-
-export type Preview = {
-  ticket: string;
-  buildId: string;
-  createdAt: string;
-  pendingMessage?: string;
-  title?: string;
-  question?: string;
-};
-const key = (gameId: string) => ['game-previews', gameId] as const;
-
-export function usePreviews(gameId: string, enabled = true) {
-  return useQuery({
-    queryKey: key(gameId),
-    queryFn: ({ signal }) =>
-      withDeadline(
-        signal,
-        (requestSignal) =>
-          api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`, { signal: requestSignal }),
-        REVIEW_LIST_MS,
-      ),
-    refetchInterval: 30_000,
-    retry: false,
-    enabled,
-  });
-}
+import { previewsKey, type Preview } from './previews';
 
 export function PreviewReviews({
   gameId,
@@ -175,12 +149,12 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
       ]);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: key(gameId) }),
+        queryClient.invalidateQueries({ queryKey: previewsKey(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
       onAnswered?.(OUTCOME_CHOICE[variables.outcome]);
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
+    onError: () => queryClient.invalidateQueries({ queryKey: previewsKey(gameId) }),
   });
   const delivery = useQuery({
     queryKey: ['review-round-status', gameId, roundId],

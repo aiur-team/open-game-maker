@@ -1,4 +1,4 @@
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 
 export const GARDEN = 'g_garden';
 export const HARBOUR = 'g_harbour';

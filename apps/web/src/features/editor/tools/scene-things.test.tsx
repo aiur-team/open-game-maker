@@ -318,7 +318,7 @@ it('goes to another cell in steps, but not onto a taken one, and keeps its size'
   /* The same order as in the arena and on a level (properties.test.tsx). */
   const rows = document.querySelectorAll('.ev .set > * .ogm-dev-control-label, .ev .set .axes, .ev .set .two button');
   const names = [...rows].map((row) => row.getAttribute('aria-label') ?? row.textContent);
-  expect(names).toEqual(['Facing', 'Size', 'Position', 'Delete', 'Done', 'Copy', 'Lock']);
+  expect(names).toEqual(['Position', 'Facing', 'Size', 'Copy', 'Lock', 'Delete', 'Done']);
   fireEvent.click(button('X more'));
   fireEvent.click(button('Y less'));
   expect(present().objects.crate!.pose).toMatchObject({ x: 1, y: 2 });

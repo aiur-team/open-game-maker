@@ -107,3 +107,21 @@ test('dark mode follows the device, and the visitor’s own choice wins and stay
   await page.reload({ waitUntil: 'load' });
   await expect(theme).toHaveAttribute('aria-pressed', 'false');
 });
+
+for (const width of [390, 844, 1120, 1180, 1440]) {
+  test(`the bar at the top keeps its logo's shape and one line at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(origin, { waitUntil: 'load' });
+    const [shown, natural] = await page.locator('.ow-nav img').evaluate((img) => {
+      const { naturalWidth, naturalHeight, offsetWidth, offsetHeight } = img as HTMLImageElement;
+      return [offsetWidth / offsetHeight, naturalWidth / naturalHeight];
+    });
+    expect(Math.abs(shown / natural - 1)).toBeLessThan(0.03);
+    // One line of text plus the button's own padding and border.
+    expect((await page.locator('.ow-nav .go').boundingBox())!.height).toBeLessThanOrEqual(41);
+    const bar = (await page.locator('.ow-nav').boundingBox())!;
+    expect(bar.x).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(width);
+    if (width < 1100) expect(bar.width).toBeCloseTo(width - 24, 0);
+  });
+}

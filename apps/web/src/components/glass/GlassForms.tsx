@@ -100,8 +100,7 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   max?: number;
   displayValue?: ReactNode;
   changed?: boolean;
-  /** By `value`, a changed value is itself the way back, with no button beside the track. */
-  reset?: { label: string; onReset(): void; disabled?: boolean; by?: 'value' };
+  reset?: { label: string; onReset(): void; disabled?: boolean };
   /** The UX canvas's plain slider: a 6 px track and a flat 24 px knob. Dark theme only. */
   material?: 'canvas';
 };
@@ -154,7 +153,6 @@ export function GlassSlider({
         inputRef.current?.focus();
       },
     };
-  const byValue = back && reset.by === 'value' && displayValue != null;
   return (
     <span
       className="ogm-slider-field"
@@ -162,18 +160,8 @@ export function GlassSlider({
       style={{ '--ogm-slider-fill': fill } as CSSProperties}
     >
       {input}
-      {displayValue == null ? null : (
-        <output>
-          {byValue ? (
-            <button type="button" aria-label={back.label} disabled={back.disabled} onClick={back.onReset}>
-              {displayValue}
-            </button>
-          ) : (
-            displayValue
-          )}
-        </output>
-      )}
-      {back && !byValue ? <GlassControlReset {...back} /> : null}
+      {displayValue == null ? null : <output>{displayValue}</output>}
+      {back ? <GlassControlReset {...back} /> : null}
     </span>
   );
 }
@@ -236,7 +224,7 @@ export function GlassControlReset({
   return (
     <GlassOrb size="sm" className="ogm-glass-reset" aria-label={label} onClick={onReset} disabled={disabled}>
       <svg
-        viewBox="0 -0.5 24 24"
+        viewBox="0 0 24 24"
         width="16"
         height="16"
         fill="none"

@@ -13,6 +13,7 @@ import {
 } from '../features/commands-inbox/open-decisions.testing';
 import { closeThread, openThread } from '../features/executor-thread/thread';
 import { forgetRefusals } from '../lib/api/poll-access';
+import '../test/all-windows';
 import { GameMenuProvider } from './GameMenu';
 import { queryClient } from './query';
 import { StudioMenu } from './StudioMenu';

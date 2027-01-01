@@ -2,7 +2,7 @@ import { apiResourceUrl } from '../../lib/api/origin';
 import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 
 import { isTerminal } from '../build-chat/jobs';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import {
   commandSource,
   isRoundVerdictCommand,

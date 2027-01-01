@@ -6,20 +6,25 @@
   min-width: 0;
   height: 32px;
   padding-inline: 4px;
-  border-radius: var(--ogm-radius-pill);
+  border-radius: 16px;
   background: color-mix(
     in srgb,
     var(--ogm-role-chat) 18%,
     var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi))
   );
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--ogm-component-shadow-soft);
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
 }
+.ogm-glass-asset-chip::before {
+  inset: -1px;
+}
 .ogm-glass-asset-chip > img {
   flex: none;
   border-radius: 7px;
-  background: var(--ogm-component-orb-fill);
+  background: var(--ogm-ground-night-2);
   object-fit: contain;
 }
 .ogm-glass-asset-chip > span {
@@ -34,13 +39,14 @@
   color: var(--ogm-ink-muted);
   background: transparent;
   box-shadow: none;
+  backdrop-filter: none;
 }
 .ogm-glass-asset-chip > .ogm-glass-orb::after {
   content: none;
 }
-.ogm-glass-asset-chip > .ogm-glass-orb .icon svg {
-  width: 14px;
-  height: 14px;
+/* Without a picture there is room before the words. */
+.ogm-glass-asset-chip:not(:has(> img)) {
+  padding-inline-start: 12px;
 }
 .ogm-asset-drawer-grip {
   display: block;

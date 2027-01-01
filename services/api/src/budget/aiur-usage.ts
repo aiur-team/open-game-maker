@@ -12,7 +12,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppEvents } from '../app/events.js';
 import type { LogLine } from '../app/types.js';
 import { isCapRaiseInProgress, markPaused, type LifecycleDeps } from '../jobs/spend-cap.js';
-import { isWorkBacked, type JobRow } from '../jobs/repo.js';
+import type { JobRow } from '../jobs/repo.js';
 import { getBudgetSettings, type BudgetDefaults } from './settings.js';
 import { recordUsage, releaseReservation } from './ledger.js';
 import { safeMicro, usdToMicro } from './micro.js';
@@ -39,7 +39,6 @@ export type UsageReconcilerDeps = {
 const ACTIVE_STATES = ['filed', 'running', 'paused_budget'] as const;
 const RECONCILE_STATES = [...ACTIVE_STATES, 'done', 'failed', 'cancelled'] as const;
 const TERMINAL_STAGES = new Set<JobStage>(['done', 'failed', 'cancelled', 'out_of_budget']);
-const RETRYABLE_SKIPS = new Set(['daemon_unavailable', 'usage_unavailable', 'usage_ticket_mismatch', 'usage_stale']);
 const UNRESOLVABLE_RETRY_MS = 5 * 60_000;
 
 function nowFor(deps: UsageReconcilerDeps): Date {
@@ -80,8 +79,8 @@ export async function reconcileJob(
 ): Promise<{ usageMicroUsd: number; coverage: string } | { skipped: string }> {
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
   if (!job) return { skipped: 'job_not_found' };
-  if (job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'job_not_filed' };
-  if (isWorkBacked(deps.db, job)) return { skipped: 'work_runner' };
+  // A job on another backend has no usage here: it settled when it ended (#3444).
+  if (job.backend !== 'aiur' || job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'not_aiur' };
   const { aiurRepo, aiurIssueNumber } = job;
   const client = await deps.daemonFor(job.gameId);
   if (client === null) return { skipped: 'daemon_unavailable' };
@@ -272,8 +271,9 @@ export function startUsageReconciler(deps: UsageReconcilerDeps, intervalMs = 60_
         if (terminal === 'out_of_budget' && (retryAfter.get(jobId) ?? 0) > nowFor(deps).getTime()) return;
         retryAfter.delete(jobId);
         const result = await reconcileJob(deps, jobId);
-        if ('skipped' in result && RETRYABLE_SKIPS.has(result.skipped)) return;
         const unresolvable = 'skipped' in result && result.skipped === 'usage_unresolvable';
+        // No usage read, "not found" included, is an unknown cost: keep the reservation and ask again on the next tick.
+        if ('skipped' in result && !unresolvable) return;
         if (unresolvable) {
           retryAfter.set(jobId, nowFor(deps).getTime() + UNRESOLVABLE_RETRY_MS);
         }

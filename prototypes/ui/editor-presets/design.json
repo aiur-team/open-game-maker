@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "75e07db624c0",
+    "date": "2026-12-31",
+    "words": "Approve",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4442#issuecomment-8258470774"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",
@@ -150,8 +155,8 @@
   "title": "Editor: presets, filter and compare",
   "ticket": 4430,
   "source": {
-    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4442#issuecomment-8258470774"
   },
   "date": "2026-12-27",
-  "version": "45ebf651ae12"
+  "version": "75e07db624c0"
 }

@@ -33,11 +33,10 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
     const path = new URL(request.url()).pathname;
     // The app may drop the stand-in game's frame and make a new one.
     if (frame && path.startsWith('/frame-bootstrap/')) return;
-    if (
-      path.startsWith('/api/') &&
-      request.method() === 'GET' &&
-      request.failure()?.errorText.includes('ERR_ABORTED')
-    ) {
+    const dropped = request.failure()?.errorText.includes('ERR_ABORTED');
+    // Changes nothing, though it is a POST: the app drops the questions of a folder that was left.
+    if (dropped && path === '/api/catalog/browser') return;
+    if (path.startsWith('/api/') && request.method() === 'GET' && dropped) {
       const identity = key(request.method(), request.url());
       const started = order.get(request) ?? 0;
       if ((completed.get(identity) ?? 0) < started && (cancelled.get(identity)?.order ?? 0) < started)

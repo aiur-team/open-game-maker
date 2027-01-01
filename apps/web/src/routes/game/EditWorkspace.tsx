@@ -163,9 +163,6 @@ export function EditWorkspace({
     <PanelNavigationContext.Provider
       value={{
         chat: toggleChat,
-        openChat: () => {
-          if (!chatDisabledReason) setOpen(true);
-        },
         chatDisabledReason,
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),

@@ -48,9 +48,11 @@ const knight = () => {
 const swordsman = ([width, height] = [362, 330], ...clips: string[][]) => {
   const [x, y] = [(1 - Math.min(1, width / height)) / 2, (1 - Math.min(1, height / width)) / 2];
   const stage = { left: 0, top: 0, right: width, bottom: height };
-  /* On a narrow stage the camera steps back until the model's width fits. */
+  /* Two side by side: framed closer, but on a narrow stage the camera steps back until the model's width fits. */
   const [up, back] = ANIMATION_VIEW.camera;
-  const view: View = { ...ANIMATION_VIEW, width, height, camera: [up, back * Math.max(1, (0.85 * height) / width)] };
+  const closer = clips.length > 1 ? 0.9 / 1.3 : 1;
+  const away = back * closer * Math.max(1, (0.85 * height) / width);
+  const view: View = { ...ANIMATION_VIEW, width, height, camera: [up, away] };
   return pictureModel(view, stage, { left: x, top: y, right: 1 - x, bottom: 1 - y }, 1, 0, clips);
 };
 /** The heights (%) of the board's bars. */

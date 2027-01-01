@@ -21,6 +21,14 @@
   font-size: calc(15px * var(--ogm-text-scale, 1));
   white-space: nowrap;
 }
+.ev .set > * + .ogm-dev-control-group:not(.only) {
+  margin-top: 6px;
+}
+/* When a change shows, if not at once. */
+.ev .set .ogm-dev-control-label > small {
+  margin-top: 2px;
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1.1 var(--body);
+}
 /* A finger rests on it for as long as it takes: no scrolling, no text menu. */
 .ev .set .hold {
   touch-action: none;

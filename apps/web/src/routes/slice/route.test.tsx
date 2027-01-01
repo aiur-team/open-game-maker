@@ -22,7 +22,7 @@ it('opens a standalone slice in the game shell with its build and scenario intac
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Play slice' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play slice' }));
   expect(
     await screen.findByText('/g/g_goblin?build=b1&scenario=pursuit%2Fdoorway&seed=7&mode=play&slice=1'),
   ).toBeTruthy();
