@@ -44,6 +44,27 @@ It fails a soft-lock (a reachable state that can no longer reach the goal), an u
 behind its own lock, and broken references; it warns on no loop, many dead ends, unseen landmarks and relentless
 pacing, and prints the critical path. Answer every warning in the workpad (fixed, or why not).
 
+### A level made of cells
+
+Draw it as text and ask `@gm/sdk/nav`; never write another search or another list of walls:
+
+```ts
+import { boundary, checkSpace, distances, isNarrow, parseCells } from '@gm/sdk/nav';
+
+const drawn = parseCells(['####o##', 'D####o#', '#######', '  #    ', '  ###D ']);
+const at = (marks: string) => [...marks].flatMap((mark) => drawn.get(mark) ?? []);
+const space = { cells: at('#oD'), blocked: at('o'), openings: at('D') };
+
+const edges = boundary(space.cells); // one wall, hedge or kerb for each, holes too
+const { cutOff, loose } = checkSpace(space); // cells nobody reaches, openings that lead nowhere
+const steps = distances(space, space.openings[0]!); // the goal is the cell with the most; undefined: no way
+const open = new Set(space.cells.map(({ x, y }) => `${x},${y}`));
+const halls = space.cells.filter((cell) => isNarrow((x, y) => open.has(`${x},${y}`), cell)); // put nothing here
+```
+
+`turnCells` turns a drawn piece by quarters before it is set down, and `findPath` gives the way itself. A side nobody
+passes, such as a fence between two cells, goes in `closed`.
+
 ## 2. Blockout and play
 
 Build the layout as a scene document with the set adapter (`gm scene pull <game> <scene> --pack <set>`, edit,

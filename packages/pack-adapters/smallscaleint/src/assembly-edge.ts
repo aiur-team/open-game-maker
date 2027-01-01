@@ -1,14 +1,5 @@
-import {
-  boundary,
-  polylineEdges,
-  verticesForOpenings,
-  type AssemblyPlacement,
-  type BoundaryEdge,
-  type CellEdge,
-  type EdgePolyline,
-  type TileFacing,
-} from '@gm/sdk/iso';
-import type { Cell } from '@gm/sdk/proc';
+import { polylineEdges, type AssemblyPlacement, type EdgePolyline, type TileFacing } from '@gm/sdk/iso';
+import { boundary, verticesForOpenings, type BoundaryEdge, type CellEdge, type Cell } from '@gm/sdk/nav';
 
 import { fenceB1Edges, inspectedGatePost, wallC1Edges, wallF1Edges } from './structural-bounds.js';
 

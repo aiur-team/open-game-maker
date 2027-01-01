@@ -17,9 +17,16 @@ it resolves. Without the capability it resolves false at once: show the game's o
 ## Isometric maps
 
 `@gm/sdk/iso` holds the isometric grid (128x64 diamonds, pieces drawn in four facings): `IsoMap` for Tiled maps,
-`TerrainMap` for ground transitions, `assemblyMap` with `boundary` and `buildingLayout` for runs and buildings, and scene
-documents (`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds
-its measured facts and passes its own id as `packAdapter`.
+`TerrainMap` for ground transitions, `assemblyMap` and `buildingLayout` for runs and buildings, and scene documents
+(`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds its
+measured facts and passes its own id as `packAdapter`.
+
+## Maps made of cells
+
+`@gm/sdk/nav` answers what every map of cells is asked, for a room, a street or a race track alike, with no engine and no
+pack: `parseCells` and `turnCells` to draw one, `boundary` and `verticesForOpenings` for its edge, `regions`,
+`checkSpace` and `distances` for what can be reached, `isNarrow` for halls, and `findPath` for the way from one cell to
+another. Cells are whole numbers. `skills/gm-level-design/SKILL.md` has an example to copy.
 
 ## Editor asset slots
 
