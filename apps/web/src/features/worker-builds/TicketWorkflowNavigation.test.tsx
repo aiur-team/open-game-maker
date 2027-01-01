@@ -108,7 +108,7 @@ it('opens the Task view outside messages with the board header and no Reviews co
   expect(screen.getByText('A chat message')).toBeVisible();
 });
 
-it('shows the task’s model and the default beside its messages on desktop', async () => {
+it('shows the task’s model beside its messages on desktop', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(min-width: 1000px)',
     addEventListener() {},
@@ -131,7 +131,6 @@ it('shows the task’s model and the default beside its messages on desktop', as
         return Response.json({
           value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
           effort: null,
-          default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
           options: [{ backend: 'claude', models: ['opus-5-5'], efforts: ['high'] }],
           editable: true,
         });
@@ -149,7 +148,8 @@ it('shows the task’s model and the default beside its messages on desktop', as
       />
     </QueryClientProvider>,
   );
+  // The Settings default is no longer named here (Settings > Agents, issue 5123).
   expect(await screen.findByText(/Forest road runs on/u)).toHaveTextContent(
-    'Forest road runs on Claude opus-5-5 · high. Your Settings default is Codex gpt-6.1-terra · medium.',
+    'Forest road runs on Claude opus-5-5 · high.',
   );
 });
