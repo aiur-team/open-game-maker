@@ -11,6 +11,23 @@ export function fitCurve(values: readonly number[], length: number): number[] {
   return Array.from({ length }, (_, index) => values[Math.min(index, values.length - 1)]!);
 }
 
+/**
+ * A curve with one of its values changed. Where it has a shape, the values before and after give way only as far as they
+ * must. Give the curve from before the drag, not from its last step, so they come back when the hand does.
+ */
+export function moveCurve(
+  values: readonly number[],
+  index: number,
+  next: number,
+  shape?: 'rising' | 'falling',
+): number[] {
+  return values.map((value, at) => {
+    if (at === index) return next;
+    if (!shape) return value;
+    return at < index === (shape === 'rising') ? Math.min(value, next) : Math.max(value, next);
+  });
+}
+
 const boundsOf = ({ widget }: ControlDecl): Bounded | undefined =>
   widget.kind === 'slider' ? widget : widget.kind === 'count' ? { ...widget, step: 1 } : undefined;
 
