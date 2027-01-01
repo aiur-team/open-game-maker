@@ -77,6 +77,9 @@ calls `applyDesign`. Each figure needs one line where it is made:
   `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
   afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
   `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+- One placed thing's own colour: pass its `tint` (`thingOf(placement).tint` from `@ogm/contracts`) in `who`, for
+  example `bindLookSprite(actor.sprite, { asset, tint })`. It wins over its kind's and group's. Bind again when it
+  changes.
 
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.
@@ -366,6 +369,21 @@ absent, so fall back to the default you declared. Check each one: the declaratio
 The hook is also the game's own check of the scene. Return nothing when the scene may play. Return
 `{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
 reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
+
+Implement `GameInstance.checkScene(doc, fields)` to show the creator, while they draw, where the trouble is. It is asked
+once after a change and answers `{ refused, at, openings }`: the words of `loadScene`, the cells that cause them, and the
+cells where the place is entered or left. All three are optional, and an opening that is also in `at` leads nowhere. It
+only looks: what is shown, the pool and the run stay as they are, and a slow question such as "does it fit anywhere" stays
+in `loadScene`. `checkSpace` of `@gm/sdk/nav` finds what nobody can reach, for a room, a town block or a piece of track:
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
 
 Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
 get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or

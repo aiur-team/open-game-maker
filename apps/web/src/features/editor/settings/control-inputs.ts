@@ -23,7 +23,7 @@ export const isLocked = ({ readOnly, saved, ephemeral }: EditorSessionState) =>
   readOnly || (saved === 'not-saved' && !ephemeral);
 
 /** Where the design keeps the values of a control: one place for each of its targets. */
-const holders = ({ targets }: ControlContext, doc: DesignDoc) =>
+const holders = ({ targets }: Pick<ControlContext, 'targets'>, doc: DesignDoc) =>
   targets === 'global'
     ? [{ path: ['globals'], values: doc.globals }]
     : targets.map((id) => ({ path: ['entities', id, 'props'], values: doc.entities[id]?.props ?? {} }));
@@ -38,7 +38,11 @@ export function heldValues(context: ControlContext, doc: DesignDoc): unknown[] {
  * The design with these values, by control, and the change that brings the running game to it. The game may have another
  * value than the design holds, so the change names every target, also one where the design has this value already.
  */
-export function withValues(context: ControlContext, doc: DesignDoc, changes: Readonly<Record<string, unknown>>) {
+export function withValues(
+  context: Pick<ControlContext, 'targets'>,
+  doc: DesignDoc,
+  changes: Readonly<Record<string, unknown>>,
+) {
   const patches = Object.entries(changes).flatMap(([id, value]) =>
     holders(context, doc).map(({ path, values }): Patch => ({
       op: id in values ? 'replace' : 'add',

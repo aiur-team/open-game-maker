@@ -1,4 +1,4 @@
-import type { CatalogIndex } from '@ogm/asset-cards';
+import type { CatalogAsset, CatalogIndex } from '@ogm/asset-cards';
 
 import { resolveCatalogMediaFile, tileSource } from './media.js';
 import { atlasRowCount, atlasTileId } from './prewarm-thumbnails.js';
@@ -29,7 +29,11 @@ function row(rows: Map<string, CoverageRow>, kind: string): CoverageRow {
 }
 
 /** Count, per kind, which catalogue assets already have their small preview and which would read an original. */
-export async function previewCoverage(root: string, catalogue: CatalogIndex, options: { atlasSample?: number } = {}) {
+export async function previewCoverage(
+  root: string,
+  catalogue: CatalogIndex,
+  options: { atlasSample?: number; onMissing?: (asset: CatalogAsset) => void } = {},
+) {
   const rows = new Map<string, CoverageRow>();
   for (const asset of catalogue.assets) {
     if (asset.cardType === 'collection') continue;
@@ -50,6 +54,7 @@ export async function previewCoverage(root: string, catalogue: CatalogIndex, opt
       status = bytes ? 'ready' : source ? 'onView' : 'missing';
     }
     entry[status]++;
+    if (status === 'missing') options.onMissing?.(asset);
     if (status !== 'ready') entry.gaps[asset.pack.id] = (entry.gaps[asset.pack.id] ?? 0) + 1;
   }
   const sample = options.atlasSample ?? 0;

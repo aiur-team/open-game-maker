@@ -19,6 +19,7 @@ export type FrameControlSource = {
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
   lines?: GameFrame['lines'];
+  checkScene?: GameFrame['checkScene'];
   on?: GameFrame['on'];
 };
 
@@ -47,6 +48,8 @@ export type FrameControls = {
   startAt?: GameFrame['startAt'];
   /** Every text a player can read, or those with these ids. */
   lines?: GameFrame['lines'];
+  /** What the game finds in a scene as it is drawn now. */
+  checkScene?: GameFrame['checkScene'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -68,6 +71,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     mark: frame.mark,
     startAt: frame.startAt,
     lines: frame.lines,
+    checkScene: frame.checkScene,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

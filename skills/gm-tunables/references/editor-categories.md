@@ -16,7 +16,7 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
 | place pieces or scenery in the level | `assets`, category `canvas: 'level'` | `items`, or `catalogue: {}` for approved assets; `screenToWorld`, `worldToScreen`, `pick`, `validatePlacement` |
 | place enemies and fight them | `assets`, `canvas: 'arena'` | the same, `editorArena`, and `fields` for the stats of one |
 | pick a fight | `test` | `items`, `fields`, `editorArena` |
-| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene` |
+| build floors or rooms | `scenes`, `canvas: 'scene'` | `loadScene`, `tryScene`; [`checkScene`](#drawn-scenes) marks what is wrong |
 | change numbers, colours or music | `controls` | ids of `controls` |
 | change light and camera | `look` | the controls of its scene looks |
 
@@ -97,6 +97,27 @@ control for each. The creator picks a column and sees one input for each row:
 - A column is a slider, a toggle, a choice or a text. Up to four stand in one bar, more as chips.
 - The weights of a `share` column are never all 0. The editor stops the last one at one step, and the API refuses it.
 
+## One dial for several settings
+
+"Easier" is not one number. A `dial` beside `controls`, in a chip or a gear, moves several sliders together:
+
+```ts
+settings: {
+  controls: ['hero.hearts', 'hero.damagetaken'],
+  dials: [{ id: 'mercy', label: 'Mercy', targets: [
+    { control: 'hero.hearts', from: 3, to: 9 },
+    { control: 'hero.damagetaken', from: 100, to: 25 }] }],
+}
+// A racing game: everything faster.
+dials: [{ id: 'pace', label: 'Pace', targets: [
+  { control: 'car.speed', from: 0.5, to: 1.5 }, { control: 'belt.speed', from: 10, to: 50 }] }]
+```
+
+- The targets are global sliders or counts. `from` is the left end, `to` the right one, either way round.
+- A dial has no value of its own, and the game never hears of it. Once a target is changed by hand so that no place on the
+  dial fits, its knob is hollow, and nothing moves until the creator drags it.
+- Choose `from` and `to` so that the defaults are on the way, or the dial opens hollow.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
@@ -128,6 +149,20 @@ createLines([{ id: 'hint.rows', text: 'Clear {count} rows.' }]);
 ```
 
 The control and the four things the game does are under "Texts a player reads" in the SDK's README (`@gm/sdk/lines`).
+
+## Drawn scenes
+
+`loadScene` refuses a scene in your words, `checkScene(doc, fields)` shows where, while it is drawn. Ways and closed
+corners are `checkSpace` of `@gm/sdk/nav`, whatever the cells are: a room, a street, a track.
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
 
 ## Music
 

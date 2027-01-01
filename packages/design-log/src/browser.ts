@@ -7,3 +7,4 @@ export * from './validate.js';
 export * from './links.js';
 export * from './lines.js';
 export * from './table.js';
+export * from './dial.js';
