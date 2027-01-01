@@ -11,6 +11,7 @@ test.use({ serviceWorkers: 'block' });
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 type Text = { id: string; text: string; speaker?: string };
+type Thing = { id: string; name: string; x: number; lines: string[] };
 type Changed = Record<string, string | { text: string; speaker: string }>;
 /** People who talk. */
 const people: Text[] = [
@@ -25,7 +26,7 @@ const hints: Text[] = [
 ];
 
 /** The chip with the texts, and what is saved meanwhile. */
-async function open(page: Page, texts: Text[], chip = 'Words') {
+async function open(page: Page, texts: Text[], chip = 'Words', things: Thing[] = []) {
   const saved: unknown[] = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().endsWith('/transactions'))
@@ -59,7 +60,7 @@ async function open(page: Page, texts: Text[], chip = 'Words') {
       await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
         route.fulfill({
           ...file('text/html'),
-          body: `<body><div id="canvas"></div><script>window.__texts=${JSON.stringify(texts)}</script><script type="module" src="./lines-game.js"></script></body>`,
+          body: `<body><div id="canvas"></div><script>window.__texts=${JSON.stringify(texts)};window.__things=${JSON.stringify(things)}</script><script type="module" src="./lines-game.js"></script></body>`,
         }),
       );
       await page.route('**/api/v1/artifacts/bytes/game/**/lines-game.js', (route) =>
@@ -193,3 +194,39 @@ test('a thousand lines open at once', async ({ page }) => {
   test.info().annotations.push({ type: 'ms', description: String(ms) });
   expect(ms).toBeLessThan(1_000);
 });
+
+/* Issue 4465: the same for somebody and for a sign that nobody speaks. */
+for (const [what, texts, thing, other] of [
+  ['somebody', people, { id: 'npc:kit', name: 'Kit', x: 0.3, lines: ['kit.1', 'kit.2'] }, 'The bridge'],
+  ['a sign', hints, { id: 'sign', name: 'Sign', x: 0.3, lines: ['hint.1'] }, 'Well done'],
+] as const)
+  test(`a tap on ${what} shows what it says, and a line can be looked at`, async ({ page, isMobile }) => {
+    const saved = await open(page, [...texts], 'Words', [{ ...thing, lines: [...thing.lines] }]);
+    const tap = async (x: number) => {
+      const { x: left, y, width, height } = (await page.locator('.game-frame').first().boundingBox())!;
+      /* High up: a phone's panel covers the rest. */
+      const at = [left + width * x, y + height * 0.3] as const;
+      await (isMobile ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+    };
+    await tap(0.3);
+    await expect(page.locator('.ev .one')).toHaveCount(thing.lines.length);
+    await expect(page.locator('.ev .who').getByRole('button', { name: thing.name, pressed: true })).toBeVisible();
+    await expect(page.locator('.ev-canvas .selring')).toBeVisible();
+    await expect(field(page)).toBeVisible();
+    await expect(field(page)).not.toBeFocused();
+    await field(page).fill('Now it says this.');
+    await expect.poll(() => said(page)).toBe('Now it says this.');
+
+    await tap(0.55);
+    await expect(page.locator('.ev .one')).toHaveCount(texts.length);
+    const now = 'Now it says this.';
+    const { speaker } = texts[0]!;
+    await expect.poll(saved).toEqual([{ [thing.lines[0]!]: speaker ? { text: now, speaker } : now }]);
+    await line(page, other).getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Show in the game' }).click();
+    await expect.poll(() => said(page)).toContain(other);
+    /* The story has not moved. */
+    await mode(page, 'Play').click();
+    await expect.poll(() => said(page)).toBe('Now it says this.');
+    await expect(page.locator('.ev-canvas [data-tool="words"]')).toHaveCount(0);
+  });
