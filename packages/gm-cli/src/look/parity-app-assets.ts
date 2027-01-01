@@ -226,7 +226,18 @@ export const ASSET_FIXTURES: Record<string, AppFixture> = {
         .fill("Heavy swing for the hero's second combo hit. Try it at 0.8× on the knight rig.", timeout);
       await rest(page);
     },
-    { '/api/v1/games': { games: chosenFrom } },
+    {
+      '/api/v1/games': { games: chosenFrom },
+      /* The Menu button asks each game for its work. */
+      ...Object.fromEntries(
+        chosenFrom.flatMap(({ id }) => [
+          [`/api/v1/games/${id}/workers`, { workers: [] }],
+          [`/api/v1/games/${id}/review-rounds`, { rounds: [] }],
+          [`/api/v1/games/${id}/previews`, { previews: [] }],
+          [`/api/v1/games/${id}/tickets/completed`, { tickets: [] }],
+        ]),
+      ),
+    },
   ),
   'asset-map': {
     head: 'h1',
