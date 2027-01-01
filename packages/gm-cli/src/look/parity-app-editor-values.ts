@@ -25,15 +25,68 @@ const start = {
   ...control('run.start', 'Start floor', slider(1, END, undefined, 1), 1),
   below: { control: 'run.floors' },
 };
+const table = (id: string, name: string, columns: object[], rows: object[]) =>
+  control(id, name, { kind: 'table', rowLabel: 'label', columns }, rows);
+const chest = (name: string, first: string) =>
+  table(
+    'loot.chest',
+    name,
+    [{ key: 'weight', label: 'Weight', widget: slider(0, 10, undefined, 1), share: true }],
+    [
+      { label: first, weight: 2 },
+      { label: 'Fire potion', weight: 4 },
+      { label: 'Food', weight: 4 },
+      { label: 'Coins', weight: 0 },
+    ],
+  );
+const enemies = (...keys: string[]) =>
+  table(
+    'run.enemies',
+    'Enemies',
+    keys.map((key) => ({
+      key,
+      label: key,
+      widget: key === 'Speed' ? slider(0, 2, '×', 0.1) : slider(0, 14, undefined, 1),
+    })),
+    ['Scout', 'Brute', 'Chief', 'Archer', 'Shaman'].map((label, at) => ({
+      ...{ label, Damage: 2, Reach: 1, Coins: 3 },
+      ...{ Health: [2, 8, 12, 3, 4][at], Speed: [1.4, 0.8, 1, 1.1, 0.9][at] },
+    })),
+  );
+const NAMES = ['Warlord', 'Reaver', 'Brute', 'Marksman', 'Blademaster'];
+const bosses = (...who: string[]) => who.map((boss, at) => ({ label: `Boss ${at + 1}`, boss }));
+const boss = table(
+  'run.bosses',
+  'Bosses',
+  [
+    {
+      key: 'boss',
+      label: 'Boss',
+      widget: { kind: 'choice', options: NAMES.map((name) => ({ value: name, label: name })) },
+    },
+  ],
+  bosses('Warlord', 'Brute', 'Reaver', 'Marksman', 'Blademaster'),
+);
 /** The scene of the drawing, from its scene.js. */
 const picture = (width: number, height: number) => ({
   file: `/apps/web/design-parity/editor-courtyard/${width}x${height}.svg`,
   css: `left:0;top:0;width:${width}px;height:${height}px`,
 });
 
-const open = (own: Setting[], globals: object, then: (page: Page) => Promise<void>) => {
+/** The names on the drawing with long words. */
+const LONG: Record<string, string> = {
+  'hero.hearts': 'Lebenspunkte des Helden',
+  'hero.damagetaken': 'Schadensverringerung',
+};
+
+const open = (
+  own: Setting[],
+  globals: object,
+  then: (page: Page) => Promise<void>,
+  names: Record<string, string> = {},
+) => {
   const board = game(globals) as ReturnType<typeof game> & {
-    manifest: { controls: object[]; editorCategories: { settings?: object }[] };
+    manifest: { controls: { id: string }[]; editorCategories: { settings?: object }[] };
   };
   const [arena, ...others] = board.manifest.editorCategories;
   return gameEditor(
@@ -47,7 +100,10 @@ const open = (own: Setting[], globals: object, then: (page: Page) => Promise<voi
       },
       manifest: {
         ...board.manifest,
-        controls: [...board.manifest.controls, ...own],
+        controls: [
+          ...board.manifest.controls.map((one) => ({ ...one, ...(one.id in names && { label: names[one.id] }) })),
+          ...own,
+        ],
         editorCategories: [{ ...arena, settings: { controls: [...own, ...hero].map(({ id }) => id) } }, ...others],
       } as never,
     },
@@ -91,6 +147,24 @@ export const VALUE_FIXTURES: Record<string, AppFixture> = {
     { 'blocks.fall': [48, 43, 38, 33, 28, 24, 12, 12, 12, 11, 9, 7, 6, 5, 4] },
     pick(6, 15),
   ),
+  'editor-table-one': open([chest('Chests', 'Health potion')], {}, async () => {}),
+  'editor-table-long': open(
+    [chest('Inhalt der Schatztruhen', 'Heiltrank der Genesung')],
+    {},
+    (page) => page.evaluate(() => void (document.documentElement.lang = 'de')),
+    LONG,
+  ),
+  'editor-table-two': open(
+    [enemies('Health', 'Speed')],
+    {
+      'run.enemies': (enemies().default as object[]).map((row, at) => (at === 1 ? { ...row, Health: 9 } : row)),
+    },
+    async () => {},
+  ),
+  'editor-table-five': open([enemies('Health', 'Damage', 'Speed', 'Reach', 'Coins')], {}, (page) =>
+    page.locator('.ogm-table-chips').getByRole('button', { name: 'Speed', exact: true }).click(timeout),
+  ),
+  'editor-table-choice': open([boss], { 'run.bosses': bosses(...NAMES) }, async () => {}),
   /* The finger is still down. */
   'editor-linked': open([floors, start], { 'run.floors': 8, 'run.start': 6 }, async (page) => {
     const track = (await page.getByRole('slider', { name: 'Floors', exact: true }).boundingBox(timeout))!;
