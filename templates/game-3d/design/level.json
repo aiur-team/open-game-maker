@@ -3,23 +3,7 @@
   "globals": {
     "player.speed": 4,
     "player.jump": 5,
-    "level.size": 12,
     "sound.music": []
   },
-  "entities": {
-    "spawn_01K8ZTEMP00000000000000001": {
-      "id": "spawn_01K8ZTEMP00000000000000001",
-      "prefab": "spawn",
-      "level": "main",
-      "origin": "build",
-      "props": { "x": -3, "z": 0 }
-    },
-    "spawn_01K8ZTEMP00000000000000002": {
-      "id": "spawn_01K8ZTEMP00000000000000002",
-      "prefab": "spawn",
-      "level": "main",
-      "origin": "build",
-      "props": { "x": 3, "z": 0 }
-    }
-  }
+  "entities": {}
 }
