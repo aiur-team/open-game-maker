@@ -35,7 +35,7 @@ const routesOf = (rules: AgentRules, size: TaskSize) => rules.routing[size].map(
 /** Settings > Agents > New tasks (#5123): which agent a new task gets, and its model for each size of task. */
 export function NewTasks() {
   const queryClient = useQueryClient();
-  const rules = useQuery({ queryKey: KEY, queryFn: () => api<AgentRules>(PATH) });
+  const rules = useQuery({ queryKey: KEY, queryFn: () => api<AgentRules | null>(PATH) });
   const save = useMutation({
     // One after the other: each sends all the rules, so the last change must arrive last.
     scope: { id: PATH },
@@ -47,6 +47,7 @@ export function NewTasks() {
   if (rules.isError) return <p role="alert">Could not load how new tasks run.</p>;
 
   const { data } = rules;
+  if (!data) return null;
   const change = (part: Partial<AgentRules>) => {
     // From the cache, which already has a change made a moment ago.
     const next = { ...queryClient.getQueryData<AgentRules>(KEY)!, ...part };

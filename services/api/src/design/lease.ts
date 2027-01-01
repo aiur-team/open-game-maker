@@ -1,5 +1,7 @@
 import type { Sqlite } from '@ogm/db';
 
+import { HttpError } from '../app/errors.js';
+
 export const DEFAULT_LEASE_TTL_MS = 120_000;
 const RELEASED_AT = '1970-01-01T00:00:00.000Z';
 
@@ -14,11 +16,11 @@ type LeaseRow = {
   expires_at: string;
 };
 
-export class LeaseHeld extends Error {
+export class LeaseHeld extends HttpError {
   readonly holderUserId: string;
 
   constructor(holderUserId: string) {
-    super('the edit lease is held by another user');
+    super(423, 'lease_held', 'the edit lease is held by another user');
     this.name = 'LeaseHeld';
     this.holderUserId = holderUserId;
   }

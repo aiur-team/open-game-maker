@@ -16,7 +16,7 @@ const look = (id: string, label: string, picture: string, packs: number) => ({
   packs: Array.from({ length: packs }, (_, index) => ({
     id: `${id}-${index}`,
     name: `${label} ${index + 1}`,
-    thumbnailId: null,
+    thumbnailUrl: null,
     aiGenerated: false,
   })),
   sets: [],

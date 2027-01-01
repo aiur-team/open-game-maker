@@ -144,7 +144,8 @@ These are look rounds on a time box. The thresholds, tools and the one-operator-
 ## References
 
 [light-and-palette.md](references/light-and-palette.md) (laws 3–8), [motion.md](references/motion.md) (laws 9–10,
-figure sizes), [sources.md](references/sources.md) (pixelcore credit and MIT notice, and what was dropped and why).
+figure sizes), [living-water.md](references/living-water.md) (read when a scene has open water, or needs rain, lamps or
+reflections), [sources.md](references/sources.md) (pixelcore credit and MIT notice, and what was dropped and why).
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).

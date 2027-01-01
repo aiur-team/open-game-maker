@@ -4,6 +4,7 @@ import type {
   EnergyAdminView,
   EnergyCapsUpdate,
   EnergyLimits,
+  EnergyPreference,
   EnergyView,
   EnergyWindowName,
   ResourceAdminContexts,
@@ -55,6 +56,17 @@ export function useResourceAdminContexts() {
     queryFn: () => api<ResourceAdminContexts>('/energy/resources/admin'),
     refetchInterval: REFRESH_MS,
     retry: false,
+  });
+}
+
+export function useSetPreference() {
+  return useMutation({
+    mutationFn: (preference: EnergyPreference) =>
+      api<EnergyView>('/energy/preference', { method: 'PUT', reauthenticate: true, json: { preference } }),
+    onSuccess: (view) => {
+      queryClient.setQueryData(energyKeys.view(), view);
+      return queryClient.invalidateQueries({ queryKey: energyKeys.admin() });
+    },
   });
 }
 

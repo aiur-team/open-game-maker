@@ -21,7 +21,7 @@ const send = <T extends HostToGame['t']>(t: T, payload: Extract<HostToGame, { t:
 const sent = (type: string) =>
   bridge.send.mock.calls.filter(([envelope]) => envelope.t === type).map(([envelope]) => envelope.payload);
 
-type Hooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'checkScene' | 'rollPool'>;
+type Hooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'checkScene' | 'rollPool' | 'sceneTrail'>;
 async function start(hooks: Hooks) {
   bridge.send.mockReset();
   const { module } = createCounterGame();
@@ -139,5 +139,17 @@ it('draws from the pool once, and answers without a picture when the game slips'
   send('editor.pool', { seed: 1 });
   send('editor.pool', { seed: 2 });
   expect(sent('editor.pooled')).toEqual([{ roll: { label: 'Order of levels', scenes: [{ id: 'bridge' }] } }, {}]);
+  runtime.dispose();
+});
+
+it('tells the way of the last try, also while it still plays', async () => {
+  const points: [number, number][] = [
+    [0.5, 1],
+    [2, 1.5],
+  ];
+  const runtime = await start({ loadScene, sceneTrail: () => ({ scene: 'drawn', points }) });
+  send('mode:play', {});
+  send('editor.trail', {});
+  await vi.waitFor(() => expect(sent('editor.trailed')).toEqual([{ trail: { scene: 'drawn', points } }]));
   runtime.dispose();
 });

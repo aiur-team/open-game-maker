@@ -57,6 +57,8 @@ async function startGame(page: Page, system: System) {
     notice,
     puts,
     onScreen,
+    /** The revision the first page left on the server. */
+    stored: () => stored,
     read,
     choice: (name: 'Try again' | 'Start over') =>
       page.locator('.notify-stack').getByRole('button', { name, exact: true }),
@@ -71,27 +73,27 @@ async function startGame(page: Page, system: System) {
       await expect.poll(async () => there(await onScreen()), { timeout: 60_000 }).toBe(true);
       await page.keyboard.up('KeyD');
     },
-    /** The game saves whenever it pauses. */
+    /** The game saves whenever it pauses, so a retried step can save more than once. */
     async pause() {
       // A game that just started may open its own Paused menu a moment later, so the whole step is retried.
       await expect(async () => {
         if (await menu.isVisible())
-          await menu.getByRole('button', { name: 'Resume', exact: true }).click({ timeout: 2_000 });
-        await expect(menu).toBeHidden({ timeout: 2_000 });
-        await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 2_000 });
-        await expect(menu).toBeVisible({ timeout: 2_000 });
-      }).toPass({ timeout: 30_000 });
+          await menu.getByRole('button', { name: 'Resume', exact: true }).click({ timeout: 10_000 });
+        await expect(menu).toBeHidden({ timeout: 10_000 });
+        await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 10_000 });
+        await expect(menu).toBeVisible({ timeout: 10_000 });
+      }).toPass({ timeout: 90_000 });
     },
     async version() {
       const { slots } = (await (await page.request.get(saves)).json()) as { slots: { headRevision: number }[] };
       return slots[0]?.headRevision ?? 0;
     },
-    /** A first save, away from where a fresh game starts. */
+    /** A first save, away from where a fresh game starts, on a page that is closed by then. */
     async saved() {
       await this.open();
       await this.walk((at) => at > 0.5);
       await this.pause();
-      await expect.poll(() => this.version(), { timeout: 30_000 }).toBe(1);
+      stored = await leave(page, () => this.version());
       return (await read()).place;
     },
     /** This device gets these bytes for its save, whatever is stored; `undefined` gives it the stored save again. */
@@ -101,14 +103,62 @@ async function startGame(page: Page, system: System) {
           (url) => url.pathname === `/api/v1/games/${game.gameId}/saves/auto` && url.search === '',
           (route) =>
             route.request().method() === 'GET' && served !== undefined
-              ? route.fulfill({ status: 200, body: served, headers: { 'x-save-revision': '1', 'x-save-schema': '1' } })
+              ? route.fulfill({
+                  status: 200,
+                  body: served,
+                  headers: { 'x-save-revision': String(stored), 'x-save-schema': '1' },
+                })
               : route.fallback(),
         );
       served = body;
     },
   };
   let served: string | undefined;
+  let stored = 0;
   return game_;
+}
+
+/** An empty page of the app's origin: no game runs, and this device's storage can be read. */
+async function blankPage(page: Page) {
+  const blank = '/blank-for-storage';
+  await page.route(`**${blank}`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>blank</p>' }));
+  await page.goto(blank);
+}
+
+/** How many saves wait on this device for the server. */
+const unsent = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done, fail) => {
+        const opened = indexedDB.open('ogm-saves-v2');
+        opened.onerror = () => fail(opened.error);
+        opened.onsuccess = () => {
+          const count = opened.result.transaction('pending').objectStore('pending').count();
+          count.onerror = () => fail(count.error);
+          count.onsuccess = () => {
+            opened.result.close();
+            done(count.result);
+          };
+        };
+      }),
+  );
+
+/**
+ * Leaves the game once its saving is over, and answers with the revision it left on the server. A slow game saves more
+ * than once before that. Nothing of its own waits on this device, so a later revision comes from the next page.
+ */
+async function leave(page: Page, version: () => Promise<number>) {
+  let last = 0;
+  const isSettled = async () => {
+    const before = last;
+    last = await version();
+    return last > 0 && last === before && (await unsent(page)) === 0;
+  };
+  await expect.poll(isSettled, { timeout: 60_000, intervals: [1_000] }).toBe(true);
+  await blankPage(page);
+  // A save left here would go up from the next page and look like an overwrite.
+  expect(await unsent(page)).toBe(0);
+  return version();
 }
 
 /** Nothing pretends to be saved while the player has not chosen: no upload, and no "Saved". */
@@ -117,7 +167,7 @@ async function nothingSaved(page: Page, game: Awaited<ReturnType<typeof startGam
   await game.pause();
   await page.waitForTimeout(3_000);
   expect(game.puts.length).toBe(before);
-  expect(await game.version()).toBe(1);
+  expect(await game.version()).toBe(game.stored());
   await expect(page.locator('.notify-stack').getByText('Saved', { exact: true })).toHaveCount(0);
 }
 
@@ -151,7 +201,7 @@ test('asks at once about a save whose bytes do not decode, and Try again opens i
   await expect(game.notice).toHaveCount(0);
   await game.walk((at) => at > saved + 0.5);
   await game.pause();
-  await expect.poll(() => game.version(), { timeout: 30_000 }).toBe(2);
+  await expect.poll(() => game.version(), { timeout: 30_000 }).toBeGreaterThan(game.stored());
   expect((await game.read()).headers['x-save-migrated-from']).toBeUndefined();
 });
 
@@ -171,7 +221,7 @@ test('starts over from a save the game throws on, and keeps that save for good',
   const before = gameFrame(page);
   // A slow answer, as on CI, must not let the test read the frame that is going away.
   await page.route(
-    (url) => url.pathname.endsWith('/saves/auto/revisions/1/keep'),
+    (url) => url.pathname.endsWith(`/saves/auto/revisions/${game.stored()}/keep`),
     async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       await route.fallback();
@@ -183,11 +233,11 @@ test('starts over from a save the game throws on, and keeps that save for good',
   await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
   await expect.poll(game.onScreen, { timeout: 60_000 }).toBeLessThan(saved - 0.25);
   await game.pause();
-  await expect.poll(() => game.version(), { timeout: 30_000 }).toBe(2);
+  await expect.poll(() => game.version(), { timeout: 30_000 }).toBeGreaterThan(game.stored());
   // The new save names the old one, and the server never prunes a revision that a later one names.
-  const head = await game.read();
-  expect(head.headers['x-save-migrated-from']).toBe('1');
-  expect((await game.read('?revision=1')).place).toBeCloseTo(saved, 3);
+  const first = await game.read(`?revision=${game.stored() + 1}`);
+  expect(first.headers['x-save-migrated-from']).toBe(String(game.stored()));
+  expect((await game.read(`?revision=${game.stored()}`)).place).toBeCloseTo(saved, 3);
 });
 
 // Unchanged behaviour, so this passes before the fix too: a lost line plays this device's copy, as it always did.
@@ -211,9 +261,7 @@ test('a network fault on load is not an unreadable save: it plays the copy on th
 
 /* A device with no copy, on a line that brings the game but not the save (core #4784). */
 async function deviceWithoutCopy(page: Page) {
-  const blank = '/blank-for-storage';
-  await page.route(`**${blank}`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>blank</p>' }));
-  await page.goto(blank);
+  await blankPage(page);
   await page.evaluate(
     () =>
       new Promise<void>((done, fail) => {
@@ -254,7 +302,7 @@ test('asks when the save does not come, and playing without it never replaces th
   // What was played so far goes up at once, is refused, and stays on this device for the player to choose.
   await expect(stack.getByText(/^Device and cloud saves differ/u)).toBeVisible({ timeout: 30_000 });
   expect(game.puts.length).toBeGreaterThan(before);
-  expect(await game.version()).toBe(1);
+  expect(await game.version()).toBe(game.stored());
   expect((await game.read()).place).toBeCloseTo(saved, 3);
 });
 

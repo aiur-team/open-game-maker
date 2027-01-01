@@ -32,7 +32,7 @@ const catalog = [
           {
             id: 'smallscaleint-knight',
             name: 'Knight',
-            thumbnailId: `sha256:${'a'.repeat(64)}`,
+            thumbnailUrl: `/blobs/sha256/${'a'.repeat(64)}`,
             aiGenerated: false,
             compatibleWith: [],
             cameras: ['isometric'],
@@ -395,7 +395,7 @@ describe('NewGameScreen', () => {
         {
           id: 'dice',
           name: 'Dice',
-          thumbnailId: `sha256:${'b'.repeat(64)}`,
+          thumbnailUrl: `/blobs/sha256/${'b'.repeat(64)}`,
           aiGenerated: false,
           tags: ['use:tabletop'],
         },

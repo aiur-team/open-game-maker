@@ -68,7 +68,7 @@ export * from './scene.js';
 export * from './scene-here.js';
 export * from './editor-saves.js';
 export * from './offer-contents.js';
-export type { PoolRoll, SceneFindings, SceneVerdict } from './game-runtime.js';
+export type { PoolRoll, SceneFindings, SceneTrail, SceneVerdict } from './game-runtime.js';
 export * from './game-headers.js';
 export * from './editor-library.js';
 export * from './assets-allowlist.js';

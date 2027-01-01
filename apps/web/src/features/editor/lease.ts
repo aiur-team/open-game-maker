@@ -36,12 +36,12 @@ export class LeaseController {
     if (!this.stopped) await this.stop();
     this.stopped = false;
     const generation = ++this.generation;
-    let result = await this.options.api.acquire();
-    for (let attempt = 0; !result.ok && result.kind === 'retryable' && attempt < INITIAL_ACQUIRE_RETRIES; attempt++) {
+    let result = await this.acquire(generation);
+    /* Somebody else is editing. It is this session's turn once they leave, or once their lease runs out. */
+    while (!result.ok && result.kind === 'lease-lost' && !this.stopped && generation === this.generation) {
       this.report(result);
-      await new Promise((resolve) => setTimeout(resolve, INITIAL_ACQUIRE_RETRY_MS * 2 ** attempt));
-      if (this.stopped || generation !== this.generation) return result;
-      result = await this.options.api.acquire();
+      await this.nextBeat();
+      result = await this.acquire(generation);
     }
     if (this.stopped || generation !== this.generation) {
       if (result.ok) await this.options.api.release(result.lease.token);
@@ -56,6 +56,25 @@ export class LeaseController {
     this.lease = result.lease;
     this.stopTimer = this.startHeartbeats();
     return result;
+  }
+
+  private async acquire(generation: number): Promise<LeaseResult> {
+    let result = await this.options.api.acquire();
+    for (let attempt = 0; !result.ok && result.kind === 'retryable' && attempt < INITIAL_ACQUIRE_RETRIES; attempt++) {
+      this.report(result);
+      await new Promise((resolve) => setTimeout(resolve, INITIAL_ACQUIRE_RETRY_MS * 2 ** attempt));
+      if (this.stopped || generation !== this.generation) return result;
+      result = await this.options.api.acquire();
+    }
+    return result;
+  }
+
+  /** Waits without asking while the tab sleeps. Never ends once this has stopped. */
+  private async nextBeat(): Promise<void> {
+    await new Promise<void>((resolve) => {
+      this.stopTimer = awakeInterval(resolve, this.options.heartbeatMs ?? 15_000);
+    });
+    this.clearHeartbeats();
   }
 
   async stop(): Promise<void> {

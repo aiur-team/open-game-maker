@@ -63,3 +63,33 @@ it('has the HUD away from the start of a game that opens in edit', async () => {
   expect(visibility(hud)).toBe('hidden');
   runtime.dispose();
 });
+
+it('shows the HUD in the room the editor leaves it while edited, never pressed, and puts it back in play (#5174)', async () => {
+  const runtime = await start('play');
+  const hud = element('data-gm-hud');
+  const heart = hud.appendChild(document.createElement('button'));
+  const safe = { top: 72, right: 0, bottom: 0, left: 0 };
+  const view = { w: 390, h: 844, dpr: 3, orientation: 'portrait', safe };
+  receive('viewport', { ...view, hud: { top: 135, right: 0, bottom: 0, left: 64 } });
+  expect(hud.style.translate).toBe('');
+  receive('mode:edit');
+  expect(visibility(hud)).toBe('visible');
+  /* Moved by as far as the bars reach past the safe area, and clipped to the room's top row. */
+  expect(hud.style.translate).toBe('64px 63px');
+  expect(hud.style.clipPath).toBe('inset(72px 0px 0px 0px)');
+  expect(getComputedStyle(heart).pointerEvents).toBe('none');
+  /* The tray closes: the room follows. */
+  receive('viewport', { ...view, hud: { top: 135, right: 0, bottom: 0, left: 0 } });
+  expect(hud.style.translate).toBe('0px 63px');
+  /* No room left: away, as before. */
+  receive('viewport', view);
+  expect(visibility(hud)).toBe('hidden');
+  expect(hud.style.translate).toBe('');
+  receive('viewport', { ...view, hud: { top: 135, right: 0, bottom: 0, left: 64 } });
+  receive('mode:play');
+  expect(visibility(hud)).toBe('visible');
+  expect(hud.style.translate).toBe('');
+  expect(hud.style.clipPath).toBe('');
+  expect(getComputedStyle(heart).pointerEvents).not.toBe('none');
+  runtime.dispose();
+});

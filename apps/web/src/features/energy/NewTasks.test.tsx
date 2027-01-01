@@ -84,3 +84,18 @@ it('shows the stored rules again when a change is refused', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Change could not be saved');
   await waitFor(() => expect(screen.getByRole('button', { name: 'In order' })).toHaveAttribute('aria-pressed', 'true'));
 });
+
+it('offers nothing where the launcher does not follow the rules', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(null)),
+  );
+  const client = new QueryClient();
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <NewTasks />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(container).toBeEmptyDOMElement();
+});

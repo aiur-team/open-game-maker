@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { AgentRules, DEFAULT_AGENT_RULES } from '@ogm/contracts';
 import { expect, it } from 'vitest';
@@ -12,6 +12,8 @@ async function setup() {
   const { app, deps } = await seededApp();
   const file = join(testTempDir('ogm-agent-rules-'), 'made', 'agent-rules.json');
   deps.registry.agentRulesFile = file;
+  mkdirSync(dirname(file));
+  writeFileSync(`${file}.launcher`, '');
   const path = '/api/v1/energy/agent-rules';
   const get = (who = X.admin) => app.request(path, { headers: asUser(who.userId) });
   const put = (body: unknown, who = X.admin) =>
@@ -35,6 +37,14 @@ it('starts with what tasks always ran on, and tells the launcher only once an ad
   expect((await put(rules)).status).toBe(200);
   expect(await (await get()).json()).toEqual(rules);
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(rules);
+});
+
+it('offers no rules while the launcher does not ask for them', async () => {
+  const { file, get, put } = await setup();
+  rmSync(`${file}.launcher`);
+  expect(await (await get()).json()).toBeNull();
+  expect((await put(rules)).status).toBe(503);
+  expect(existsSync(file)).toBe(false);
 });
 
 it('is for admins alone', async () => {
