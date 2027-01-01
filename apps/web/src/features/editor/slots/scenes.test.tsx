@@ -11,9 +11,16 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
-import { record, undo } from '../map/edit';
+import { historyOf, record, undo } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
-import { readScene, setSceneDeleted, setSceneDrawing, sceneWork, watchScene } from '../scenes/scene-work';
+import {
+  readScene,
+  setSceneDeleted,
+  setSceneDrawing,
+  setSceneSettings,
+  sceneWork,
+  watchScene,
+} from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
 import ScenesPanel from './scenes';
 
@@ -293,6 +300,12 @@ describe('a new scene', () => {
     expect(Object.keys(undo(drawing!.history).present.objects)).toEqual([]);
     expect(settings).toEqual({ fields: { type: 'start' } });
     expect(screen.queryByRole('group', { name: 'Start with' })).toBeNull();
+
+    /* The next test has a scene with this id too. */
+    act(() => {
+      setSceneDrawing('game', 'scene-9', { ...drawing!, history: historyOf(drawing!.saved) });
+      setSceneSettings('game', 'scene-9', undefined);
+    });
   });
 
   it('can be a copy of the open one', async () => {
