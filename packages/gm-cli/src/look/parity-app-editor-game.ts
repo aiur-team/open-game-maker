@@ -104,8 +104,7 @@ const frame = ({
     });
   };
   /* Shown in the room the host tells of, and nowhere without it, as the SDK does. */
-  const hud = document.createElement('div');
-  hud.hidden = true;
+  const hud = Object.assign(document.createElement('div'), { hidden: true });
   const placeHud = (room) => {
     hud.hidden = !room;
     if (room) hud.style = 'position:fixed;top:' + room.top + 'px;left:' + room.left + 'px';
@@ -154,8 +153,7 @@ const frame = ({
   addEventListener('DOMContentLoaded', () => {
     document.body.append(...[game, thing, running].filter(Boolean));
     document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(over)}[screen.width] ?? '');
-    hud.innerHTML = ${JSON.stringify(hud)}[screen.width] ?? '';
-    document.body.append(hud);
+    document.body.append(Object.assign(hud, { innerHTML: ${JSON.stringify(hud)}[screen.width] ?? '' }));
     hello();
   });
 </script>`;
