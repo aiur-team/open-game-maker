@@ -115,12 +115,16 @@ export const fixtureFrame = (fixture: string): string | undefined => fixtureOf(f
 
 export const fixtureLocale = (fixture: string): string => fixtureOf(fixture)?.locale ?? 'en-US';
 
-/** A new tab whose session storage is filled before the app starts. */
+/** A new tab whose storage is filled before the app starts (New Game keeps its choices in local storage, #3256). */
 export async function openTab(context: { newPage(): Promise<Page> }, fixture: string): Promise<Page> {
   const page = await context.newPage();
   await page.addInitScript(
     (entries) => {
-      if (window === window.top) for (const [key, value] of entries) sessionStorage.setItem(key, value);
+      if (window === window.top)
+        for (const [key, value] of entries) {
+          sessionStorage.setItem(key, value);
+          localStorage.setItem(key, value);
+        }
     },
     Object.entries(fixtureOf(fixture)?.session ?? {}),
   );
