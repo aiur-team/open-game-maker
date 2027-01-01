@@ -148,7 +148,7 @@ export async function checkPlayArea(
           'max-offset': options === false ? undefined : options.maxOffset,
         },
       );
-      return playAreaResult(code, reportOutput, output);
+      return playAreaResult(code, reportOutput, output, game);
     } finally {
       cleanupBuild?.();
     }

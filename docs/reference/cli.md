@@ -748,6 +748,9 @@ A repository can name a game whose shared places are known, for example a game o
 in the game's folder or any folder above it up to the repository root:
 `{"exceptions": [{"game": "<folder>", "check": "controls.shared-places", "reason": "<why, with a ticket>"}]}`.
 The check still prints each of its shared places, marked `known (<reason>)`, and does not fail on them.
+Place names cannot see every overlap, such as an edge row under a diamond, so the app-shell capture behind `gm check`
+also shows each declared set on every touch viewport and fails two sets whose drawn buttons for different actions cover
+the same spot (`control places:` lines; the same named exception applies).
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,

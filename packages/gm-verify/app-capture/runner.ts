@@ -19,7 +19,7 @@ import { fixedAspectMinimumFill, matchesPlayAreaAspect, measurePlayArea } from '
 import { measureImageDistortion, type ImageDistortion } from './image-distortion';
 import { frameCovered, frameTransform } from './frame-geometry';
 import { trackShadowRoots } from './capture-instrumentation';
-import { inspectHostZones, inspectHudText } from './hud-dom';
+import { inspectHostZones, inspectHudText, measureControlSpots } from './hud-dom';
 import { hudProblems } from '../src/hud';
 
 const [dist, out, tapsJson, editArg, videoArg, softwareArg, testFastArg, limitsJson, scenario, inputArg, pixelArtArg] =
@@ -385,8 +385,8 @@ try {
         } else if (videoArg === '1') {
           await page.waitForTimeout(fast ? 500 : 9_000);
         }
-        const menu = page.getByRole('button', { name: 'Menu', exact: true }).first();
-        await press(menu);
+        await measureControlSpots(page, manifest, out);
+        await press(page.getByRole('button', { name: 'Menu', exact: true }).first());
         await page.waitForTimeout(1_500);
         check();
         await measureImages('menu', 'menu');
