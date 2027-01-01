@@ -1,16 +1,12 @@
-import type {
-  ButtonHTMLAttributes,
-  ComponentPropsWithRef,
-  HTMLAttributes,
-  ReactNode,
-  Ref,
-  TextareaHTMLAttributes,
-} from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode, Ref } from 'react';
 import { Link, type LinkProps } from 'react-router';
 
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
+import './glass-edge.css';
+import '../../glass-edge-tokens.css';
+import './glass-progress.css';
 import './glass-catalogue-button.css';
 import './glass-canvas-button.css';
 import './glass-quiet-orb.css';
@@ -378,7 +374,7 @@ export function GlassInput({ variant = 'glass', className, ...props }: GlassInpu
   return <input {...props} className={classes('ogm-glass-input', variant === 'flat' && 'ogm-input-flat', className)} />;
 }
 
-export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function GlassTextarea({ className, ...props }: ComponentPropsWithRef<'textarea'>) {
   return <textarea {...props} className={classes('ogm-glass-input', className)} />;
 }
 

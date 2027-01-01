@@ -40,51 +40,60 @@ async function copyBeside(
   { editor, sessionStore, size }: EditorShell,
   things: readonly ArenaPlacement[],
   beside: (thing: ArenaPlacement, from: NormalizedPoint, by: PagePoint) => Promise<Position | undefined>,
+  { times = 1, near }: { times?: number; near?: ArenaPlacement } = {},
 ) {
   const { arena, frame } = editor;
   const [first] = things;
   if (!first) return;
   const spots = (entries: readonly ArenaPlacement[]): Position[] => entries.map(({ position }) => position);
+  const anchor = near ?? first;
+  /* Each set of copies has a spot of its own, free of the others and of what stands there. */
+  const sets: ArenaPlacement[][] = [];
   for (const by of around(size)) {
-    const to = await beside(first, place(first.id) ?? { x: 0.5, y: 0.5 }, by);
+    if (sets.length === times) break;
+    const to = await beside(first, place(anchor.id) ?? { x: 0.5, y: 0.5 }, by);
     if (!to) continue;
     const copies = unlockedCopies(things).map((entry) => ({
       ...entry,
       id: crypto.randomUUID(),
       position: movedBy(entry.position, first.position, to),
     }));
-    let isFree = true;
-    const isSent = arena?.edit((now) => {
-      /* What was placed in the meantime counts too. */
-      isFree = !isTaken(spots(copies), spots(now)) && now.length + copies.length <= ARENA_MAX;
-      return isFree ? [...now, ...copies] : now;
-    });
-    if (!isSent) return;
-    if (!isFree) continue;
-    const made = copies.map(({ id }) => id);
-    sessionStore.getState().setSelection(made);
-    frame?.select(made);
-    return;
+    if (!isTaken(spots(copies), [...spots(sets.flat()), ...spots(arena?.layout ?? [])])) sets.push(copies);
   }
-  sayNoRoom();
+  const made = sets.flat();
+  let isFree = made.length > 0;
+  const isSent =
+    isFree &&
+    arena?.edit((now) => {
+      /* What was placed in the meantime counts too. */
+      isFree = !isTaken(spots(made), spots(now)) && now.length + made.length <= ARENA_MAX;
+      return isFree ? [...now, ...made] : now;
+    });
+  if (isSent && isFree) {
+    const ids = made.map(({ id }) => id);
+    sessionStore.getState().setSelection(ids);
+    frame?.select(ids);
+  }
+  if (!isFree || sets.length < times) sayNoRoom();
 }
 
-type ArenaWork = {
-  placed(id: string | undefined): ArenaPlacement | undefined;
-  change(ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement): boolean;
-  beside(thing: ArenaPlacement, from: NormalizedPoint | undefined, by: PagePoint): Promise<Position | undefined>;
+type Change = (ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement) => boolean;
+
+/** The first thing in hand, as the game knows it, and how to put them all down this far from where it stands. */
+type Carried = {
+  lead?: { id: string; prefab: string; asset?: string };
+  land(from: NormalizedPoint, by: PagePoint): Promise<boolean>;
 };
 
 /** Takes things in hand: their rings go along, and the first one is seen where it would land. */
-function carry(
+export function carry(
   shell: EditorShell,
   ids: readonly string[],
   at: PagePoint,
-  { placed, change, beside }: ArenaWork,
+  { lead, land: landAt }: Carried,
 ): Held<PagePoint> {
   const { compareRoot } = shell.editor;
   let by: PagePoint = { x: 0, y: 0 };
-  const [lead] = ids.flatMap((id) => placed(id) ?? []);
   const from = lead && (place(lead.id) ?? framePoint(compareRoot, at));
   const inPicture = () => {
     const spot = from && movedPlace(compareRoot, from, by);
@@ -92,28 +101,26 @@ function carry(
   };
   const showing =
     lead &&
-    showLanding(shell, { prefab: lead.asset ?? lead.enemy, asset: lead.asset }, () => ({ by, at: inPicture() }));
+    showLanding(shell, lead, () => ({
+      by,
+      at: inPicture(),
+    }));
   const letGo = (end: HeldEnd) => {
     showing?.(end);
     useCanvasView.setState({ held: undefined });
   };
   const land = async () => {
-    const thing = placed(ids[0]);
-    const position = thing && (await beside(thing, place(thing.id) ?? framePoint(compareRoot, at), by));
-    if (!position) return false;
-    /* Their rings stay where they were let go until the game says where the things are. */
+    const spot = lead && (place(lead.id) ?? framePoint(compareRoot, at));
+    const before = useCanvasView.getState().places;
+    if (!spot || !(await landAt(spot, by))) return false;
+    /* Their rings stay where they were let go until the game says where the things are. It may have done so already. */
     const places = new Map(useCanvasView.getState().places);
     for (const id of ids) {
-      const old = places.get(id);
-      if (old) places.set(id, movedPlace(compareRoot, old, by));
+      const old = before.get(id);
+      if (old && places.get(id) === old) places.set(id, movedPlace(compareRoot, old, by));
     }
-    /* The others keep their distances from it. */
-    const moved = change(ids, (entry) => ({
-      ...entry,
-      position: movedBy(entry.position, thing.position, position),
-    }));
-    if (moved) useCanvasView.setState({ places });
-    return moved;
+    useCanvasView.setState({ places });
+    return true;
   };
   return {
     to(pixels) {
@@ -130,7 +137,7 @@ function carry(
 }
 
 /** Moves things by steps. The game shows each of them, and the layout is changed once, when they stop. */
-function shift({ editor }: EditorShell, ids: readonly string[], change: ArenaWork['change']): Held<Position> {
+function shift({ editor }: EditorShell, ids: readonly string[], change: Change): Held<Position> {
   const { arena, frame } = editor;
   let by: Position = [0, 0, 0];
   const go = (entry: ArenaPlacement) => ({ ...entry, position: shifted(entry.position, by) });
@@ -197,7 +204,22 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     },
     marked: (is) => layout.filter((entry) => is(thingOf(entry))).map(({ id }) => id),
     remove: (ids) => void arena?.edit((now) => now.filter(({ id }) => !ids.includes(id))),
-    move: (ids, at) => carry(shell, ids, at, { placed, change, beside }),
+    move(ids, at) {
+      const [first] = ids.flatMap((id) => placed(id) ?? []);
+      return carry(shell, ids, at, {
+        lead: first && { id: first.id, prefab: first.asset ?? first.enemy, asset: first.asset },
+        async land(from, by) {
+          const thing = placed(ids[0]);
+          const position = thing && (await beside(thing, from, by));
+          if (!position) return false;
+          /* The others keep their distances from it. */
+          return change(ids, (entry) => ({
+            ...entry,
+            position: movedBy(entry.position, thing.position, position),
+          }));
+        },
+      });
+    },
     turn(id) {
       let clockwise = 0;
       return {
@@ -215,11 +237,12 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         ...(facing === undefined ? {} : { rotationY: Number(facing) }),
         ...(data && { data: dataAfter(data, entry.data) }),
       })),
-    copy: (ids) =>
+    copy: (ids, { times, near } = {}) =>
       void copyBeside(
         shell,
         ids.flatMap((id) => placed(id) ?? []),
         beside,
+        { times, near: placed(near) },
       ),
   };
 }

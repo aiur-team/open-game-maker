@@ -21,11 +21,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Both circles keep the board's deep orb shadow, and the X its 2.4 stroke (:149). */
-.games-screen :is(.games-close, .games-settings) {
-  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
-}
-
+/* The X keeps the board's 2.4 stroke (:149). */
 .games-screen .games-close svg g {
   stroke-width: 2.4;
 }
@@ -124,4 +120,13 @@
   .games-screen .games-spotlight-copy > .mf-tool {
     margin-top: 2px;
   }
+}
+
+/* Core 3256: the new game's setup or running job, above Play and Edit. */
+.games-detail-status {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  color: var(--text-muted);
 }

@@ -23,6 +23,7 @@
 <sc-if value="{{isOver}}" hint-placeholder-val="{{ false }}"><div class="cost-over" role="status"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="">{{overText}}</div></sc-if>
 <div class="crow">
 <button class="{{plusCls}}" aria-label="{{plusLabel}}" onClick="{{plusClick}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<sc-if value="{{point}}" hint-placeholder-val="{{ false }}"><button class="orb sm point" aria-label="Point at something" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.500V7a1.700 1.700 0 0 1 3.400 0v4.500l4.300 1a2.300 2.300 0 0 1 1.700 2.800l-.8 3.400A3 3 0 0 1 15.700 21h-2.600a3.500 3.500 0 0 1-2.800-1.400l-3.600-4.800a1.600 1.600 0 0 1 2.400-2.100z"></path><path d="M7.300 8.500a4.500 4.500 0 1 1 8.800 0"></path></svg></button></sc-if>
 <sc-if value="{{typing}}" hint-placeholder-val="{{ true }}"><sc-if value="{{isLink}}" hint-placeholder-val="{{ false }}"><a class="in" href="{{open}}">{{placeholder}}</a></sc-if><sc-if value="{{isField}}" hint-placeholder-val="{{ true }}"><input class="in" type="text" aria-label="Message" placeholder="{{placeholder}}" value="{{text}}" onChange="{{type}}"></sc-if></sc-if>
 <sc-if value="{{voice}}" hint-placeholder-val="{{ false }}"><span class="live-t"><span class="wave" aria-hidden="true"><i style="height:8px"></i><i style="height:18px"></i><i style="height:12px"></i><i style="height:22px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:7px"></i><i style="height:14px"></i><i style="height:9px"></i></span></span></sc-if>
 <button class="{{micCls}}" aria-label="{{micLabel}}" aria-pressed="{{micPressed}}" onClick="{{micClick}}"><sc-if value="{{micOn}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></sc-if><sc-if value="{{micOff}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.9 2.3M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"></path></svg></sc-if></button>
@@ -34,7 +35,7 @@
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"placeholder":{"editor":"text","default":"Message"},"mode":{"editor":"enum","options":["idle","text","dictate","muted","live"],"default":"idle"},"compact":{"editor":"boolean","default":false},"open":{"editor":null},"text":{"editor":null},"said":{"editor":null},"chips":{"editor":null},"onAttach":{"editor":null},"onRemoveChip":{"editor":null},"onSend":{"editor":null},"silent":{"editor":null},"cost":{"editor":"text","default":""},"left":{"editor":"text","default":""},"$preview":{"width":390,"height":240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"placeholder":{"editor":"text","default":"Message"},"mode":{"editor":"enum","options":["idle","text","dictate","muted","live"],"default":"idle"},"compact":{"editor":"boolean","default":false},"open":{"editor":null},"text":{"editor":null},"said":{"editor":null},"interim":{"editor":null},"quiet":{"editor":null},"chips":{"editor":null},"point":{"editor":"boolean","default":false},"onAttach":{"editor":null},"onRemoveChip":{"editor":null},"onSend":{"editor":null},"silent":{"editor":null},"cost":{"editor":"text","default":""},"left":{"editor":"text","default":""},"$preview":{"width":390,"height":240}}'>
 class Component extends DCLogic {
   renderVals() {
     var s = this.state || {};
@@ -47,8 +48,8 @@ class Component extends DCLogic {
     var voice = mode === 'dictate' || mode === 'live';
     var text = s.text != null ? s.text : (p.text || (mode === 'text' ? 'Make the bend wider' : ''));
     var hasText = text.length > 0;
-    var said = p.silent ? '' : p.said || (mode === 'live' ? 'Can the torches flicker a bit more,' : 'Make the forest road bend wider near the camp and put two more torches by the');
-    var interim = p.silent ? '' : mode === 'live' ? ' like a real flame' : ' gate';
+    var said = p.silent || p.interim ? '' : p.said || (mode === 'live' ? 'Can the torches flicker a bit more,' : 'Make the forest road bend wider near the camp and put two more torches by the');
+    var interim = p.interim ? p.interim : p.silent ? '' : mode === 'live' ? ' like a real flame' : ' gate';
     var chips = (p.chips || []).map(function (c) {
       return { name: c.name, img: c.img, label: 'Remove ' + c.name, remove: function () { if (p.onRemoveChip) p.onRemoveChip(c.id); } };
     });
@@ -58,7 +59,8 @@ class Component extends DCLogic {
     var hasCost = !voice && hasText && !!p.cost;
     var isOver = hasCost && !!p.left;
     return {
-      wrapCls: 'cwrap rim' + (p.compact ? ' compact' : '') + (mode === 'live' ? ' live' : '') + (voice && muted ? ' muted' : ''),
+      point: Boolean(p.point),
+      wrapCls: 'cwrap rim' + (p.compact ? ' compact' : '') + (mode === 'live' ? ' live' : '') + (voice && muted ? ' muted' : '') + (p.quiet ? ' quiet' : ''),
       wrapStyle: alone ? 'box-sizing:border-box;width:390px;height:240px;padding:0 10px 14px;display:flex;flex-direction:column;justify-content:flex-end;background:#0f0e16' : '',
       placeholder: p.placeholder ?? 'Message', open: p.open, isLink: !!p.open, isField: !p.open,
       chips: chips, hasChips: chips.length > 0,

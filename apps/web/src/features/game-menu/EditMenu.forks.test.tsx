@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EditMenu } from './EditMenu';
+import '../../test/all-windows';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }));
 vi.mock('../worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], loading: false, error: false }) }));
@@ -29,7 +30,6 @@ it('keeps focus in the Forks dialog opened from the edit menu', () => {
           decisions={[]}
           inbox={{ workers: [], reviews: [], commands: [], targets: [], error: false, incomplete: false }}
           gamePath="/g/g1"
-          admin={false}
           signedIn
           signingOut={false}
           actions={[]}

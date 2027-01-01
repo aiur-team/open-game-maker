@@ -71,6 +71,19 @@ const openSheet = async () => {
 
 const ssi = ['visual', 'pixel', 'smallscaleint', 'characters'];
 
+it('leaves the style out of a pack name on a phone only inside that style', async () => {
+  serve([asset('sir', 'knights')]);
+  const { unmount } = browse(ssi);
+  const inside = within(await screen.findByRole('button', { name: 'Review sir' }));
+  expect(inside.getByText('Knights')).toHaveAttribute('data-layout', 'sheet');
+  expect(inside.getByText('SSI Knights')).toHaveAttribute('data-layout', 'rail');
+  unmount();
+  browse(['visual', 'pixel']);
+  expect(
+    within(await screen.findByRole('button', { name: 'Review sir' })).getByText('SSI Knights'),
+  ).not.toHaveAttribute('data-layout');
+});
+
 it('narrows the assets and says how many are left', async () => {
   serve([asset('sir', 'knights'), asset('dame', 'knights'), asset('sand', 'tiles')]);
   browse(ssi);
@@ -119,12 +132,14 @@ it('pictures each pack from its own matches in the open category', async () => {
   });
 });
 
-it('shows an album cover once, not stacked on itself', async () => {
+// A pack of two or more is two covers, one picture twice when it has one (Kevin, 2027-01-01, #5174).
+it('stacks an album of two tracks as its cover twice', async () => {
   serve([asset('intro', 'album', 'music', 'cover'), asset('outro', 'album', 'music', 'cover')]);
   browse(['audio', 'music', 'chiptune']);
   const sheet = await openSheet();
   const row = sheet.getByRole('checkbox', { name: 'Chip Album' }).closest('label')!;
-  await waitFor(() => expect(row.querySelectorAll('img')).toHaveLength(1));
+  await waitFor(() => expect(row.querySelectorAll('img')).toHaveLength(2));
+  expect(new Set([...row.querySelectorAll('img')].map((img) => img.getAttribute('src'))).size).toBe(1);
 });
 
 it('applies tabletop assets beside the packs and explains an empty result', async () => {

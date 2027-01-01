@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative } from 'node:path';
 
@@ -7,11 +6,10 @@ import { measureFont } from '@ogm/asset-measure/font';
 
 import { ATLAS_PACK } from './atlas.js';
 import { sourceFileKind, type CatalogKind } from './catalog-kind.js';
-import { catalogMediaUrl, type CatalogMedia } from './catalog-media.js';
 import { isUnclaimedFile, unclaimedDirectories } from './catalog-ownership.js';
+import { fileHash, flat, isImage, mediaOf, UncardedSource, type UncardedPack } from './catalog-uncarded-media.js';
 import { rememberUncardedTaxonomy } from './catalog-uncarded-taxonomy.js';
 import { registerSearchText, type CatalogAsset, type CatalogIndex, type CatalogPackInput } from './catalog.js';
-import type { RecoveredMedia } from './catalog-recover.js';
 import { packOf } from './families.js';
 import type { CardIndex, ResolvedCard, Rights } from './types.js';
 import { NO_USAGE } from './used-in.js';
@@ -24,69 +22,8 @@ const usageSchema = z.object({
 });
 /** Shared by every file-only asset: hundreds of thousands of per-file empty arrays cost tens of MB (#2133). */
 const NONE: never[] = Object.freeze([]) as never[];
-const NO_PREVIEWS: Record<string, never> = Object.freeze({});
-/** One flat string from 2+ parts: template literals and path.join keep a tree of concatenation nodes alive (#2133). */
-const flat = (...parts: string[]) => parts.join('');
 /** A standalone copy: path.relative returns a slice that keeps the whole absolute path alive (#2133). */
 const own = (text: string) => Buffer.from(text, 'utf8').toString('utf8');
-const IMAGES = ['.png', '.webp', '.jpg', '.jpeg', '.gif'];
-const isImage = (local: string) => IMAGES.includes(extname(local).toLowerCase());
-
-/** What one pack version's file-only assets share, so each file holds only its path inside `extracted`. */
-type UncardedPack = { readonly extracted: string; readonly rights: CatalogAsset['rights']; readonly inGame: boolean };
-
-/**
- * A file-only asset's recovered media, derived on read. ~416k files each held a recovered object, a preview object and
- * a full source path before (#2133).
- */
-class UncardedSource implements RecoveredMedia {
-  readonly #pack: UncardedPack;
-  readonly #local: string;
-  constructor(pack: UncardedPack, local: string) {
-    this.#pack = pack;
-    this.#local = local;
-  }
-  get rights(): RecoveredMedia['rights'] {
-    return this.#pack.rights;
-  }
-  get sourcePath(): string {
-    return flat(this.#pack.extracted, this.#local);
-  }
-  get previews(): RecoveredMedia['previews'] {
-    return this.#pack.inGame && isImage(this.#local) ? { thumb: this.sourcePath } : NO_PREVIEWS;
-  }
-}
-
-/** A file-only asset's `source` media reference, built on read rather than stored per file (#2133). */
-class UncardedMedia {
-  readonly #id: string;
-  constructor(id: string) {
-    this.#id = id;
-  }
-  get source(): string {
-    return catalogMediaUrl(this.#id, 'source');
-  }
-  toJSON(): CatalogMedia {
-    return { source: this.source };
-  }
-}
-
-/** An image file's `thumb` and `source` references (a separate class, so `'thumb' in` stays false for other files). */
-class UncardedImageMedia {
-  readonly #id: string;
-  constructor(id: string) {
-    this.#id = id;
-  }
-  get thumb(): string {
-    return catalogMediaUrl(this.#id, 'thumb');
-  }
-  get source(): string {
-    return catalogMediaUrl(this.#id, 'source');
-  }
-  toJSON(): CatalogMedia {
-    return { thumb: this.thumb, source: this.source };
-  }
-}
 
 const generationSchema = z.object({ method: z.string() });
 const manifestSchema = z.object({
@@ -231,6 +168,8 @@ export async function indexUncardedPacks(
           extracted: flat('packs/', input.id, '/', input.version, '/extracted/'),
           rights,
           inGame: rights.uses.includes('in-game'),
+          thumbnails: flat('packs/', input.id, '/thumbnails/'),
+          drawn: new Set(await readdir(join(packRoot, 'thumbnails')).catch(() => [])),
         };
         const discovered: Partial<Record<CatalogKind, number>> = {};
         const packSummary = { id: pack.id, vendor: pack.vendor, title: pack.title, storeUrl: pack.storeUrl };
@@ -276,7 +215,7 @@ export async function indexUncardedPacks(
               continue;
             }
           }
-          const hash = createHash('sha256').update(local).digest('hex').slice(0, 24);
+          const hash = fileHash(local);
           const id = flat('t1:', input.id, '/file-', hash, '@', input.version);
           const title =
             Array.from(basename(local, extname(local)))
@@ -306,11 +245,7 @@ export async function indexUncardedPacks(
             aiGenerated: pack.aiGenerated,
             style: catalogue.collectionStyles.get(`${input.id}\0${input.version}`) ?? null,
             tags: NONE,
-            previews: !shared.inGame
-              ? NO_PREVIEWS
-              : isImage(local)
-                ? new UncardedImageMedia(id)
-                : new UncardedMedia(id),
+            previews: mediaOf(id, shared, isImage(local) || shared.drawn.has(`file-${hash}.png`)),
             usedIn: NO_USAGE,
             clips: NONE,
             ...(font ? { font } : {}),

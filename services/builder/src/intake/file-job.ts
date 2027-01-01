@@ -12,15 +12,15 @@ import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } fro
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
 import { dependencyOrder } from './plan-order.js';
-import { recordPreflightFailure } from './preflight-failure.js';
+import { gateNotLifted, recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
+import { parkedQaChild } from './qa-child.js';
 
 const DEFAULT_SWEEP_MS = 60_000;
 const SPEND_CAP_RETRY_MS = 5_000;
-
 export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -79,7 +79,7 @@ export function createIntake(deps: IntakeDeps) {
       .get();
     if (!found) return { skipped: 'missing' };
     const plannerChild = (found.job.idempotencyKey ?? '').startsWith('planner:');
-    const parkedPlannerChild = plannerChild && found.game.test;
+    const parkedPlannerChild = plannerChild && parkedQaChild(found.game, found.job.plan, deps.qaFirstPlayableFile);
     const queuedPlannerChild =
       plannerChild && (found.job.state === 'queued' || (parkedPlannerChild && found.job.state === 'admitted'));
     const pendingPlanner =
@@ -93,8 +93,6 @@ export function createIntake(deps: IntakeDeps) {
     if (found.job.state !== 'admitted' && !queuedPlannerChild) {
       if (!pendingPlanner || pendingPlanner.todoAt !== null) return { skipped: `state:${found.job.state}` };
     }
-    if (!queuedPlannerChild && !pendingPlanner && found.job.state !== 'admitted')
-      return { skipped: `state:${found.job.state}` };
     if (cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
     const repairTriage = found.job.kind === 'repair' ? triageForRepair(deps.db, jobId) : undefined;
     if (found.job.kind === 'repair' && !repairTriage?.ticket) return { deferred: 'triage' };
@@ -518,7 +516,7 @@ export function createIntake(deps: IntakeDeps) {
           await deps.issues.unblockBy(repo, row.issueNumber, planner.parent);
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
-          return { deferred: 'github' };
+          return gateNotLifted(deps, found.job, now(), message(error));
         }
       }
 
@@ -596,6 +594,8 @@ export function createIntake(deps: IntakeDeps) {
       .set({
         state: 'filed',
         failureReasons: null,
+        // A planner child is queued before it is admitted: the runner that queued it keeps it.
+        backend: found.job.backend ?? deps.backend,
         aiurRepo: repo,
         aiurIssueNumber: issueNumbers[0],
         aiurSpendCapMicroUsd: reservation.amountMicroUsd,
@@ -761,7 +761,6 @@ export function createIntake(deps: IntakeDeps) {
       return { deferred: 'aiur' };
     }
     // Make the planner visible to the lifecycle and chat before its dispatch label can wake a worker.
-    const updatedAt = now().toISOString();
     const reservation = Reservation.parse(JSON.parse(job.reservation));
     const transitioned = deps.db
       .update(schema.jobs)
@@ -770,7 +769,7 @@ export function createIntake(deps: IntakeDeps) {
         aiurRepo: repo,
         aiurIssueNumber: planner.issueNumber,
         aiurSpendCapMicroUsd: reservation.amountMicroUsd,
-        updatedAt,
+        updatedAt: now().toISOString(),
       })
       .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.state, 'admitted')))
       .run();
@@ -782,6 +781,7 @@ export function createIntake(deps: IntakeDeps) {
     deps.onJobChanged?.({ jobId: job.id, gameId: job.gameId, state: 'filed' });
     try {
       if (planner.todoAt === null) {
+        deps.db.update(schema.jobs).set({ backend: deps.backend }).where(eq(schema.jobs.id, job.id)).run();
         const labels = await deps.issues.labels(repo, planner.issueNumber);
         if (!labels.includes(todo)) await deps.issues.addLabel(repo, planner.issueNumber, todo);
         deps.db

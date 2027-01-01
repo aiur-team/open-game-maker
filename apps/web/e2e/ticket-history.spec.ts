@@ -56,7 +56,7 @@ function story(): Line[] {
   return lines;
 }
 
-async function mockTask(page: Page) {
+async function mockTask(page: Page, detail: Record<string, string> = {}) {
   await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
@@ -65,7 +65,7 @@ async function mockTask(page: Page) {
   await mockGamesRoutes(page);
   await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
   await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [] } }),
+    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [], ...detail } }),
   );
   await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
   await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
@@ -158,9 +158,80 @@ async function checkHistory(page: Page, info: TestInfo) {
   expect(await log.evaluate((element) => element.scrollTop)).toBe(top);
 }
 
+/** Scrolls back by wheel and measures one line from the request for each older page until it has arrived. */
+async function keepsPlace(page: Page) {
+  const lines = story();
+  let gate = Promise.resolve();
+  await mockTask(page);
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', async (route) => {
+    const before = new URL(route.request().url()).searchParams.get('before');
+    const end = before ? lines.findIndex(({ id }) => id === before) : lines.length;
+    const start = Math.max(0, end - pageSize);
+    const messages = lines.slice(start, end);
+    const older = start > 0 ? { older: lines[start]!.id } : {};
+    if (before) await gate;
+    await route.fulfill({ json: { messages, ...older, workerUnavailable: false } });
+  });
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const dialog = page.getByRole('dialog').first();
+  const log = dialog.getByRole('log');
+  await expect(dialog.getByText(lines.at(-2)!.text, { exact: true })).toBeInViewport();
+  await log.hover();
+  const first = lines.length - pageSize;
+  for (const [index, start] of [first, first - pageSize, first - 2 * pageSize].entries()) {
+    let release!: () => void;
+    gate = new Promise<void>((resolve) => (release = resolve));
+    const loading = dialog.getByText('Loading earlier messages…');
+    await expect(async () => {
+      await page.mouse.wheel(0, -400);
+      await expect(loading).toHaveCount(1, { timeout: 100 });
+    }).toPass({ timeout: 30_000 });
+    const top = () =>
+      log.evaluate(
+        async (element, held) => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          const row = [...element.querySelectorAll('.ogm-glass-message')].find(
+            ({ textContent }) => textContent === held,
+          );
+          return row!.getBoundingClientRect().top;
+        },
+        lines[start + 1]!.text,
+      );
+    // The wheel's own movement ends first.
+    let before = await top();
+    await expect(async () => {
+      const last = before;
+      before = await top();
+      expect(before).toBe(last);
+    }).toPass();
+    if (index === 1) {
+      const text = 'Picking up the review notes.';
+      lines.push({ id: 'r5-1', at: '2026-12-18T15:00:00.000Z', text });
+      await expect(dialog.getByText(text)).toHaveCount(1, { timeout: 30_000 });
+      expect(Math.abs((await top()) - before), 'a new line below').toBeLessThanOrEqual(1);
+    }
+    release();
+    await expect(dialog.getByText(lines[start - pageSize + 1]!.text, { exact: true })).toHaveCount(1);
+    await expect(loading).toHaveCount(0);
+    expect(Math.abs((await top()) - before), `earlier page ${index + 1}`).toBeLessThanOrEqual(1);
+  }
+}
+
 test('a finished task opens at its newest line and scrolls back to the start', async ({ page }, info) => {
   await checkHistory(page, info);
 });
+
+// #5021: the line that says earlier messages are loading stands below everything the reader sees, and new lines come in
+// there too. Neither may count as added above, or the text jumps by their height at every page.
+for (const viewport of [phoneViewport, { width: 844, height: 390 }, { width: 1440, height: 900 }])
+  test(`at ${viewport.width}x${viewport.height} the line being read stays put while earlier ones load`, async ({
+    page,
+  }, info) => {
+    info.setTimeout(180_000);
+    await page.setViewportSize(viewport);
+    await keepsPlace(page);
+  });
 
 test('on a computer an open task shows only its own message box', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'The wide task window opens on a computer');
@@ -242,4 +313,117 @@ test('WebKit phone: a long task history keeps its place through three older page
   } finally {
     await browser.close();
   }
+});
+
+const numbered = (n: number): Line => ({
+  id: `l${n}`,
+  at: new Date(Date.UTC(2026, 11, 18, 10, 0, n)).toISOString(),
+  text: `Line ${n}. ${'The jump controls were checked on the smaller phone. '.repeat(1 + (n % 3))}`,
+});
+
+/** A task read by Aiur's package. Answers with the lines asked for by exact count, which only the package does. */
+async function mockNumberedTask(page: Page, lines: Line[]) {
+  const again: string[] = [];
+  await mockTask(page, { generation: '1', version: 'v1', issueUrl: 'https://github.com/owner/blobs/issues/1' });
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const before = searchParams.get('before');
+    if (searchParams.has('limit')) again.push(before!);
+    const end = before ? lines.findIndex(({ id }) => id === before) : lines.length;
+    const start = Math.max(0, end - Number(searchParams.get('limit') ?? pageSize));
+    return route.fulfill({
+      json: {
+        messages: lines.slice(start, end),
+        ...(start > 0 ? { older: lines[start]!.id } : {}),
+        workerUnavailable: false,
+        access_generation: 'a',
+      },
+    });
+  });
+  return again;
+}
+
+// The opening and the access value are made up here. CI builds without the switch, so these run where it is set.
+test('with Aiur’s ticket details a reader further up keeps their place through many new lines', async ({
+  page,
+}, info) => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
+  info.setTimeout(240_000);
+  const lines = Array.from({ length: 500 }, (_, index) => numbered(index + 1));
+  const again = await mockNumberedTask(page, lines);
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const log = page.getByRole('dialog').first().getByRole('log');
+  const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+  await expect(shown(500)).toBeInViewport();
+  for (const first of [381, 321, 261]) {
+    await log.evaluate((element) => (element.scrollTop = 0));
+    await expect(shown(first)).toHaveCount(1);
+  }
+  const reading = shown(300);
+  await reading.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const top = () => reading.evaluate((element) => element.getBoundingClientRect().top);
+  const before = await top();
+  for (const next of [501, 502, 503]) {
+    lines.push(numbered(next));
+    await expect(shown(next)).toHaveCount(1, { timeout: 30_000 });
+    expect(Math.abs((await top()) - before), `line ${next} should not move the reader`).toBeLessThan(2);
+    await expect(shown(261)).toHaveCount(1);
+  }
+  // Only the package's reader asks for exact lines again, so it was in charge.
+  expect(again.length).toBeGreaterThan(0);
+  const numbers = (await log.locator('.ogm-glass-message').allTextContents()).map((text) =>
+    Number(/\d+/u.exec(text)![0]),
+  );
+  // Touching the top may have loaded one page more. Nothing is missing, doubled or out of order.
+  expect(numbers[0]).toBeLessThanOrEqual(261);
+  expect(numbers).toEqual(Array.from({ length: 504 - numbers[0]! }, (_, index) => numbers[0]! + index));
+  await page.screenshot({ path: info.outputPath('reader-kept-place.png') });
+});
+
+test('with Aiur’s ticket details nothing on screen moves or goes, except a line that was taken back (#5092, #5144)', async ({
+  page,
+  isMobile,
+}, info) => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(process.env.VITE_AIUR_TICKET_DETAILS !== '1', 'requires a build with the ticket details switch on');
+  test.skip(!isMobile, 'sets its own three sizes');
+  info.setTimeout(300_000);
+  const lines = Array.from({ length: 100 }, (_, index) => numbered(index + 1));
+  const again = await mockNumberedTask(page, lines);
+  const log = page.getByRole('dialog').first().getByRole('log');
+  const shown = (n: number) => log.getByText(new RegExp(`^Line ${n}\\. `));
+  const top = (n: number) => shown(n).evaluate((element) => element.getBoundingClientRect().top);
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/all/activity?game=g_1');
+    await page.getByText('Jump task', { exact: true }).first().click();
+    const newest = lines.length;
+    await expect(shown(newest)).toBeInViewport();
+    // A little further up, where no earlier lines load: the newest 60 are all there is.
+    await shown(newest - 20).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const before = await top(newest - 20);
+    for (const next of [newest + 1, newest + 2]) {
+      lines.push(numbered(next));
+      await expect(shown(next)).toHaveCount(1, { timeout: 30_000 });
+      expect(Math.abs((await top(newest - 20)) - before), `${width}x${height}: line ${next}`).toBeLessThanOrEqual(1);
+      await expect(shown(newest - 59)).toHaveCount(1);
+    }
+    await page.screenshot({ path: info.outputPath(`reading-${width}x${height}.png`) });
+  }
+  expect(again.length).toBeGreaterThan(0);
+
+  // Two lines are older than the newest page. The later one is taken back, and nothing new comes.
+  const withdrawn = lines.length - 60;
+  await expect(shown(withdrawn)).toHaveCount(1);
+  const before = await top(lines.length - 22);
+  lines.splice(withdrawn - 1, 1);
+  await expect(shown(withdrawn)).toHaveCount(0, { timeout: 90_000 });
+  await expect(shown(withdrawn - 1)).toHaveCount(1);
+  expect(Math.abs((await top(lines.length - 21)) - before), 'the withdrawal').toBeLessThanOrEqual(1);
 });

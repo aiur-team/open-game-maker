@@ -11,7 +11,7 @@ import { parseBody } from '../app/validate.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
 import { loadAuthorized } from './authorize.js';
 import { active, messageBody } from './controls.js';
-import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
+import { findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
 import { isTerminal } from './state.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
@@ -36,11 +36,15 @@ async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> 
   const { repo } = ticketHome(game, `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`);
   const issues = deps.registry.issueStateWriter;
   if (!repo || !issues?.findByMarkers) return refs;
-  const planned = JobPlan.parse(JSON.parse(row.plan)).tickets.map(({ key }) => key);
+  // A step that points at a ticket of the game filed none, and stopping the plan leaves that ticket alone.
+  const { tickets } = JobPlan.parse(JSON.parse(row.plan));
+  const planned = tickets.filter(({ issue }) => issue === undefined).map(({ key }) => key);
   const keys =
-    row.kind !== 'new_game'
-      ? planned
-      : [PARENT_TICKET_KEY, ...(row.worker === 'external' ? planned : ['new-game-plan'])];
+    row.worker === 'external'
+      ? [PARENT_TICKET_KEY, ...planned]
+      : row.kind !== 'new_game'
+        ? planned
+        : [PARENT_TICKET_KEY, 'new-game-plan'];
   for (const key of keys) {
     if (recorded.some((t) => t.key === key)) continue;
     const found = await issues.findByMarkers(repo, row.id, key);
@@ -49,8 +53,8 @@ async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> 
   return refs;
 }
 
-const filedAndLive = (deps: AppDeps, row: JobRow) =>
-  ['filed', 'running', 'paused_budget'].includes(row.state) && isWorkBacked(deps.db, row);
+const filedAndLive = (row: JobRow) =>
+  row.backend === 'github' && ['filed', 'running', 'paused_budget'].includes(row.state);
 
 const lifecycle = (deps: AppDeps) => ({
   db: deps.db,
@@ -76,10 +80,10 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
   return withJobDispatchLock(jobId, async () => {
     const current = findJobRow(deps.db, jobId);
     const halfFiled =
-      current.state === 'admitted' && (current.aiurIssueNumber === null || isWorkBacked(deps.db, current));
+      current.state === 'admitted' && (current.aiurIssueNumber === null || current.backend === 'github');
     if (!halfFiled) {
-      if (['queued', 'admitted'].includes(current.state) || !isWorkBacked(deps.db, current)) return undefined;
-      if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+      if (['queued', 'admitted'].includes(current.state) || current.backend !== 'github') return undefined;
+      if (!filedAndLive(current)) throw new HttpError(409, 'job_not_active');
     }
     const tickets = halfFiled
       ? await halfFiledTickets(deps, current).catch((error: unknown) => unconfirmed(deps, jobId, error))
@@ -127,7 +131,7 @@ export function stopFor(deps: AppDeps, row: JobRow): (() => Promise<Job>) | unde
     row.aiurIssueNumber === null &&
     ['queued', 'admitted'].includes(row.state) &&
     !row.idempotencyKey?.startsWith('planner:');
-  if (!unfiled && !(runner && filedAndLive(deps, row))) return undefined;
+  if (!unfiled && !(runner && filedAndLive(row))) return undefined;
   // `row` may be filed by the time the filing lock is free, so what to do is decided there.
   return async () =>
     (runner && (await cancelWork(deps, runner, row.id))) ??
@@ -156,7 +160,7 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.edit');
-      if (!isWorkBacked(deps.db, row)) return next();
+      if (row.backend !== 'github') return next();
       active(row);
       const body = await parseBody(c, messageBody);
       const ref = { repo: row.aiurRepo!, issue: row.aiurIssueNumber! };

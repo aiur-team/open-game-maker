@@ -64,7 +64,7 @@ test("keeps Save settings the size of its board's button", async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAnswers(page);
 
-  await page.goto('/admin/budgets?test');
+  await page.goto('/settings/budget?test');
 
   // Folded on a phone, open on a computer.
   const fold = page.getByRole('button', { name: 'Build allowances' });
@@ -95,11 +95,11 @@ test("keeps every dialog's buttons above the chat bar", async ({ page }) => {
     };
     // The bar itself needs chat access, which this fixture has not; it marks the page with this class.
     const showChatBar = () => page.evaluate(() => document.body.classList.add('has-executor-chat-bar'));
-    await page.goto('/admin');
+    await page.goto('/settings/people');
     await showChatBar();
     await page.getByRole('list', { name: 'Members' }).getByRole('button', { name: /Casey/ }).click();
     await clear('Done');
-    await page.goto('/admin/invites');
+    await page.goto('/settings/tools/invites');
     await showChatBar();
     await page.getByRole('button', { name: 'Revoke' }).first().click();
     await clear('Confirm');

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { VoiceLive } from './VoiceLive';
+import { clearPointing, startPointing } from '../editor/point/point-store';
 
 it('keeps directional focus in VoiceLive and sends Back to the conversation', () => {
   const onChat = vi.fn();
@@ -76,4 +77,14 @@ it('lets people read earlier captions without fading them during a scroll', () =
 
   fireEvent.scroll(transcript, { target: { scrollTop: 200 } });
   expect(transcript).not.toHaveAttribute('data-reviewing');
+});
+
+it('folds to the chat when pointing at the game starts, and never ends the call (#4473)', () => {
+  const controls = { onMute: vi.fn(), onEnd: vi.fn(), onChat: vi.fn() };
+  render(<VoiceLive {...controls} muted={false} status="listening" turns={[]} />);
+  expect(controls.onChat).not.toHaveBeenCalled();
+  act(() => startPointing(undefined));
+  expect(controls.onChat).toHaveBeenCalled();
+  expect(controls.onEnd).not.toHaveBeenCalled();
+  act(() => clearPointing());
 });

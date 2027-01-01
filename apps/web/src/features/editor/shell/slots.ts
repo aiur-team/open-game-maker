@@ -35,6 +35,8 @@ export type EditorSlots = {
   controls: ComponentType<EditorPanelProps<'controls'>>;
   /** A `controls` chip made of music or effects slots. */
   sound: ComponentType<EditorPanelProps<'controls'>>;
+  /** A `controls` chip with the texts of the game. */
+  words: ComponentType<EditorPanelProps<'controls'>>;
   /** The light, camera and filters of the game. */
   look: ComponentType<EditorPanelProps<'look'>>;
   /** The gear: the category's settings. */
@@ -69,17 +71,17 @@ export const editorSlots = collectSlots(
   import.meta.glob(['../slots/*.tsx', '!../slots/*.test.tsx'], { eager: true }) as Record<string, SlotModule>,
 );
 
-/** The slot that draws a chip: its kind, except that a list of music or effects slots is `sound`. */
+/** The slot that draws a chip: its kind, except that a list of music or effects slots is `sound` and one of texts `words`. */
 export function panelSlot(
   subcategory: Exclude<EditorSubcategory, { kind: 'group' }>,
   controls: readonly ControlDecl[],
-): 'assets' | 'scenes' | 'test' | 'controls' | 'sound' | 'look' {
+): 'assets' | 'scenes' | 'test' | 'controls' | 'sound' | 'words' | 'look' {
   if (subcategory.kind !== 'controls') return subcategory.kind;
   const picksSound = ({ widget }: ControlDecl) =>
     widget.kind === 'asset' && (widget.assetKind === 'music' || widget.assetKind === 'sfx');
-  return controls.some((control) => subcategory.controls.includes(control.id) && picksSound(control))
-    ? 'sound'
-    : 'controls';
+  const own = controls.filter(({ id }) => subcategory.controls.includes(id));
+  if (own.some(({ widget }) => widget.kind === 'lines')) return 'words';
+  return own.some(picksSound) ? 'sound' : 'controls';
 }
 
 /**

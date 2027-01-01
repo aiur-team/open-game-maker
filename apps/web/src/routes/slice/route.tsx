@@ -1,6 +1,8 @@
 import type { ScreenRoute } from '../../app/screen';
-import { useLocation, useNavigate, useParams } from 'react-router';
-import { SliceScreen } from './SliceScreen';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { lazyScreen } from '../../app/lazy-screen';
+
+const SliceScreen = lazyScreen(() => import('./SliceScreen'), 'SliceScreen');
 
 // Retain the play tap before opening the same game shell for direct links and embedded cards.
 function SliceEntry() {
@@ -15,7 +17,10 @@ function SliceEntry() {
   }
   params.set('mode', 'play');
   params.set('slice', '1');
+  // `start`: the tap on the review card that holds this page was the play tap.
+  const started = input.has('start') && window.parent !== window;
   const destination = { pathname: `/g/${encodeURIComponent(gameId)}`, search: `?${params}` };
+  if (started) return <Navigate to={destination} replace />;
   return <SliceScreen onPlay={() => navigate(destination, { replace: true })} />;
 }
 

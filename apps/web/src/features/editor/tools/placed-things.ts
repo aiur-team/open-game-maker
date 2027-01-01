@@ -15,8 +15,10 @@ import { pushToast } from '../../../lib/notify/slice';
 import { BOX_PX, useCanvasView, type PagePoint } from '../canvas-view';
 import type { AssetsChip } from '../place/approved-assets';
 import { useEditorShell, type EditorShell, type EditorSize } from '../shell';
+import { usePlace } from '../scenes/scene-here';
 import { createStableId, type EditorIntent } from '../transactions';
 import { arenaThings } from './arena-things';
+import { hereThings } from './here-things';
 import { levelThings } from './level-things';
 import { useScenePieces } from './scene-things';
 
@@ -82,6 +84,9 @@ export type Held<Change> = {
   cancel(): void;
 };
 
+/** How many copies, and the thing they go beside when not beside themselves. */
+export type CopyHow = { times?: number; near?: string };
+
 export type PlacedThings = {
   /** Nothing of a thing can be changed now, and what went wrong. */
   disabled: boolean;
@@ -103,8 +108,8 @@ export type PlacedThings = {
   /** Puts a thing somewhere else, from where it is by then. */
   put(id: string, to: (from: Position) => Position): void;
   set(ids: readonly string[], change: Own): void;
-  /** Copies things beside themselves, as one step, and selects the copies. */
-  copy(ids: readonly string[]): void;
+  /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
+  copy(ids: readonly string[], how?: CopyHow): void;
   /** Shows a change in the running game before it is saved. */
   preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
@@ -119,6 +124,9 @@ export type CanvasThings = PlacedThings & {
     at(point: PagePoint): string | undefined;
     between(from: PagePoint, to: PagePoint): readonly string[];
     box(id: string): CSSProperties | undefined;
+    /** The middle of one on the page, and the map moved by this many page pixels. */
+    middle(id: string): PagePoint | undefined;
+    pan(by: PagePoint): void;
   };
 };
 
@@ -183,17 +191,18 @@ function guarded(things: CanvasThings): CanvasThings {
 }
 
 /**
- * What the tools act on: the pieces of the open map scene, the things in the open arena, which a level's test chip opens
+ * What the tools act on: the pieces of the open map scene or of the place the player stands in, the things in the open arena, which a level's test chip opens
  * too, or the level's own.
  */
 export function usePlacedThings(): CanvasThings {
   const shell = useEditorShell();
   const pieces = useScenePieces();
+  const place = usePlace()?.open;
   const select = useSelect();
   if (pieces) return guarded(pieces);
   const { arena, session } = shell.editor;
   const level = shell.category?.canvas === 'level' ? levelThings(shell) : NOTHING;
-  const things = arena?.active ? arenaThings(shell) : level;
+  const things = place ? hereThings(shell, place) : arena?.active ? arenaThings(shell) : level;
   return guarded({ ...things, select, selection: session.selection, readOnly: session.readOnly });
 }
 

@@ -14,7 +14,6 @@ import {
   type ReapplyReport,
   type SceneHead,
 } from '@ogm/contracts/browser';
-import type { ReplayRecord } from '@gm/host';
 
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
@@ -37,7 +36,8 @@ import {
   type DesignSnapshot,
   type PublishedRelease,
 } from '../../features/editor/api';
-import { GameEditor, usesEditorShell, type EditorBar } from '../../features/editor/GameEditor';
+import { manifestControls } from '../../features/editor/manifest-controls';
+import { GameEditor, usesEditorShell, type EditorBar, type GameEditorProps } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
@@ -85,9 +85,11 @@ import type { SnapPrefs } from '../../features/editor/SnapPrefs';
 import {
   createEntityIntent,
   copyEntity,
-  createIntent,
+  commandName,
+  createIntentFrom,
   createStableId,
   deleteEntityIntent,
+  editRequest,
 } from '../../features/editor/transactions';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
@@ -103,7 +105,7 @@ import { useRoomAddress } from '../../features/room/useRoomAddress';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { useJoinGrant } from '../join/grant-store';
-import { hasOwnerRights, requireAdmin } from '../admin/guard';
+import { hasOwnerRights } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
@@ -166,10 +168,7 @@ type GameTestState = {
 };
 
 type TestHost = OgmHost & {
-  game?: GameTestState & {
-    captureReplay(): Promise<unknown>;
-    verifyReplay(replay: ReplayRecord): Promise<unknown>;
-  };
+  game?: GameTestState & ReturnType<typeof testCaptures>;
 };
 
 function snapshotAccessDenied(error: unknown): boolean {
@@ -220,8 +219,7 @@ export function GameScreen({
   const hasDeclaredEditor =
     !!frameState.manifest?.palette?.items.length ||
     !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
+    !!(frameState.manifest?.tools?.length || declaredControls?.length) ||
     !!frameState.manifest?.editorCategories ||
     declaresPanels;
   const externalEmptyEditor = externalGame && !hasDeclaredEditor;
@@ -2157,6 +2155,7 @@ export function GameScreen({
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
             scene={openScene}
+            categories={frameState.manifest?.editorCategories}
             onOpen={setMapOpen}
             onSceneHead={onSceneHead}
             onSaving={onSceneSaving}
@@ -2263,6 +2262,12 @@ export function GameScreen({
       </div>
     </div>
   );
+  const onCommands: GameEditorProps['onCommands'] = (make, label) => {
+    const state = sessionStore?.getState();
+    if (!state) return;
+    if (requestDesignChange) requestEdit(editRequest(make(state.doc)));
+    else void state.submit(createIntentFrom(state.doc, make, label));
+  };
   const editorBar: EditorBar = {
     disabled: arena.pending > 0 || openingScene || (!arena.recoveryRequired && room.snapshot?.role === 'peer'),
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
@@ -2318,7 +2323,12 @@ export function GameScreen({
         captureLook={captureLook}
         compareRoot={stageElement}
         onPanelRevert={(changes) =>
-          void revertPanel(sessionStore.getState(), changes, saved.liveKeys && saved.defaults)
+          void revertPanel(
+            sessionStore.getState(),
+            changes,
+            saved.liveKeys && saved.defaults,
+            manifestControls(editorManifest),
+          )
         }
         onPanelSave={
           editorBaseline?.released && jobBranch === 'main'
@@ -2327,23 +2337,8 @@ export function GameScreen({
         }
         onSelection={(ids) => frameRef.current?.select(ids)}
         onRequestLight={requestDesignChange && !designRequestDisabledReason ? requestLight : undefined}
-        onCommand={(command) => {
-          if (requestDesignChange) {
-            submitEditRequest(
-              editJobRequest(
-                { gameId, branchId: jobBranch },
-                `Apply this editor change: ${JSON.stringify(command)}.`,
-                'now',
-                `edit:${crypto.randomUUID()}`,
-              ),
-            );
-            return;
-          }
-          const state = sessionStore.getState();
-          void state.submit(
-            createIntent(state.doc, [command], command.op === 'invoke' ? command.command : command.control),
-          );
-        }}
+        onCommand={(command) => onCommands(() => [command], commandName(command))}
+        onCommands={onCommands}
         onTool={(tool) => {
           arena.close();
           setEditorPlaying(false);
@@ -2462,7 +2457,6 @@ export function GameScreen({
       {loadingMenu.shown ? (
         <LoadingMenu
           {...{ ...playMenu, ...loadingMenu, gameId, room: room.snapshot, paused: hudShown && menuPauses }}
-          admin={requireAdmin(me.data ?? null) === 'ok'}
         />
       ) : null}
       {saving?.gameId === gameId ? (

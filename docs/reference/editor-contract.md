@@ -39,13 +39,15 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 | `asset` | a catalogue pick, or a list of them with `list` |
 | `table { columns, rowLabel }` | rows. Their number is fixed; keys that are no column are kept. A `share` column is weights and can't be all 0 |
 | `curve { min, max, shape?, length, axis?, first? }` | a list of numbers. `length` is a number or `{ control }` |
-| `lines { maxLength }` | `{ [lineId]: text }`, changed lines only. One control per game |
+| `lines { maxLength }` | `{ [lineId]: text }` or `{ [lineId]: { text, speaker } }`, changed lines only. One control per game ([texts](../../packages/sdk/README.md)) |
 | `looks { kinds }` | colours by kind and group, control id `look.things` ([recolouring](../../packages/sdk/README.md)) |
 | `hd2d` | `{ [sceneId]: document }`, the light of 2D scenes the creator changed. One control per game ([lighting](../../packages/sdk/README.md)) |
 
 `validateValue` checks a value against its declaration, for the editor, the API and the build. `linkedChanges`
 (`@ogm/design-log`) gives a change together with all it moves: neighbours of `below`, and a curve whose length changed (its
-last value repeats, or it is cut). Pass it the values from before the drag.
+last value repeats, or it is cut). Pass it the values from before the drag. The API refuses a step that leaves two such
+values apart: `value_below`, `value_length`. `moveCurve` gives a curve with one value changed and its `shape` kept.
+`setCell`, `shares` and `isLastShare` do the same for the rows of a `table`, `dialValues` and `dialPosition` for a dial.
 
 ## Lists of controls
 
@@ -90,19 +92,25 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `track` | `worldToScreen` | `editor.track` |
 | `pick` | `pick` | `editor.pick` |
 | `hold` | `drawHeld` | `editor.hold` |
+| `rings` | `drawRings` and `worldToScreen` | `editor.rings` |
 | `arena` | `editorArena` | `editor.arena` |
 | `scene`, `scene.try` | `loadScene`; and `tryScene` | `editor.scene.load` |
+| `scene.check` | `loadScene` and `checkScene` | `editor.scene.check` |
+| `pool` | `loadScene` and `rollPool` | `editor.pool` |
+| `trail` | `loadScene` and `sceneTrail` | `editor.trail` |
 | `scene.from` | `tryScene` and `playFrom` | `from` in `editor.scene.load` |
+| `scene.here` | `sceneHere`, `liveEdit` and the capability `live-edit` | `editor.scene.here`; `here` in `scene.apply` |
 | `action` | `editorAction` | `editor.action` |
 | `test` | `setTest` | `editor.test`; `test` in `editor.arena` |
 | `time` | the SDK's clock, or `setTime` | `editor.time` |
 | `mark` | `rewinds: true` | `editor.mark`, `editor.start { at: 'mark' }` |
 | `from` | `playFrom` and `screenToWorld` | `editor.start { at: { x, y } }` |
 | `lines` | `lines` | `editor.lines` |
+| `line.show` | `lines` and `showLine` | `editor.line.show`, in edit mode only |
 
-`editor.test`, `editor.time`, `editor.mark`, `editor.start` and `editor.lines` need edit access. The first four do nothing
-in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`
-and `lines`. The app shows the values in
+`editor.test`, `editor.time`, `editor.mark`, `editor.start`, `editor.lines`, `editor.line.show` and `editor.scene.check` need edit access. The first four do nothing
+in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`,
+`lines` and `showLine`. The app shows the values in
 the gear of a category that fights, and in play those named in `editor.play`, and sends the whole set with the arena's `play`; it passes the other tools on with the
 first screen that uses them.
 
@@ -110,6 +118,27 @@ first screen that uses them.
   attaches. While one is on there are no saves and no achievements. One set outside the arena keeps them off until a
   reload, also after the person leaves the editor: `save.capture` then answers "a test run is not saved". A screen that
   sets one there, or uses `editor.start`, reloads the game when the person leaves the editor.
+- **The place the player stands in.** `sceneHere` answers in live edit: a key that stays the same until the run ends, the
+  place as a scene document, where its cells lie in the world (`ground`), and the cells that are `taken` by what the
+  document leaves out. Or `{ refused }` in a few plain words. `liveEdit.applyScene(doc, here)` then shows a changed document
+  in that place at once and leaves the player, the camera and the run alone; without `here` it means what it did before.
+  `cellOf(ground, point)` and `pointOf(ground, cell)` from `@ogm/contracts/browser` turn points into cells and back. A
+  changed place is saved as a scene, in the game's pool: `from` names the one it came from. The editor knows the things in
+  it by their scene units, `object:<id>` and `tile:<layer>:<x>,<y>`: `pick`, `worldToScreen`, `setSelection` and `drawRings`
+  use those, and an object keeps its id for as long as the place keeps its key. What the document leaves out is not picked,
+  and `screenToWorld` gives no point on a `taken` cell. With a category whose `canvas` is `scene`, the cards, tools and
+  Undo then work in the place while no scene is open:
+
+  ```ts
+  sceneHere: () => ({
+    key: room.id,
+    doc: room.doc,
+    from: room.savedScene,
+    ground: { origin: room.corner, x: [2, 0, 0], y: [0, 0, 2] },
+    taken: room.stairs,
+  }),
+  liveEdit: { applyScene: (doc, here) => (here === undefined ? nextScene(doc) : showRoom(here, doc)) },
+  ```
 - **Time.** Rates are 0, 0.25, 0.5 and 1; at 0, `step` runs up to 60 fixed steps. It sits beside a pause and the edit hold
   and releases neither. The dt a frame is drawn with
   slows too and is 0 at rate 0; a step draws once. Effects on wall time multiply by `runtime.timeRate`. Every play from the
@@ -125,9 +154,19 @@ first screen that uses them.
   `{ music: { control, pick, missing?, vol?, loop? } | null, effects?: [{ control, pick, missing? }] }`, at most four
   times a second and only when something is new. The SDK fills it from the `slot` of `music`, `musicStems`, `play` and
   `playOneOf` (SDK README, "Editor asset slots"). A build that never sends it shows no marks.
-- **A spot.** The tool Edit offers "Play from here" while nothing is selected, in a category with `canvas: 'level'` and on an
-  open map scene; in the arena `editor.start` is refused. `playFrom` gets the point `screenToWorld` gives there: stand the
-  player on it, still, and refuse with a few words a creator understands. They are shown as they are.
+- **A drawing.** The app asks `checkScene` 400 ms after the last change to the open scene or its settings, one question at
+  a time, in edit only. `{ refused?, at?, openings? }`: the reason, up to 64 cells that cause it, up to 16 where the place
+  is entered or left. Cells are whole and the scene's own. It changes nothing and saving never waits for it; whether the
+  scene may be in the pool is still what `loadScene` answers. A hook that throws says nothing about the drawing.
+- **One draw.** `rollPool(seed)` answers what a new run would pick from the pool: `{ label, rows?, scenes: [{ id, cells? }],
+  gaps? }`. `rows` is its plan, up to 64 x 64: `#` closed, `.` open, `S` start, `E` end, a space nothing. Without rows the
+  app names the scenes. `gaps` are up to 4 things the pool lacks, in the game's words. The run and its random numbers stay.
+- **The last way.** When play ends with a scene open the app asks `sceneTrail()` once: `{ scene, points: [[x, y], …] }`, up to
+  2,000 points in the scene's own cells, fractions too. A game that turned or moved the scene turns them back. The line goes
+  with the first change, the next play or when the scene closes, and one of another scene is not drawn.
+- **A spot.** The app has no button for it: Play in the top bar starts a game. In the arena `editor.start` is refused.
+  `playFrom` gets the point `screenToWorld` gives there: stand the player on it, still, and refuse with a few words a
+  creator understands.
 
 ## What the check says
 
@@ -140,6 +179,7 @@ first screen that uses them.
 | `duplicate` | two entries have one id |
 | `default-invalid`, `preset-invalid` | a value does not fit its widget. A default between two steps only warns |
 | `dial-invalid`, `below-invalid`, `length-invalid` | a relation names the wrong control, or has no room |
+| `start-invalid` | `starts` of a scenes chip: a tile names no item with an asset, a value fits no field, or a shape is empty, over 16 cells, or has a character without a tile |
 | `play-invalid` | a control in `play` is not global and live |
 | `next-missing` | `applies: 'next'` without a word for it |
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |
@@ -150,4 +190,4 @@ first screen that uses them.
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`line.show`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
+`picture`; widget `attack`; `ArenaPlacement.tested`.

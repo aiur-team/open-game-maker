@@ -17,6 +17,8 @@ export type PublishPreview = {
   changelog: { summary: string; items: ChangeNote[] };
   /** Songs picked in the editor, in bytes: new since the live release, all of them, and what one upload can hold. */
   music?: { added: number; total: number; limit: number; estimated: boolean };
+  /** What a merged offer still needs before players can get it. */
+  missing?: 'offer_waiting' | 'offer_clashes' | 'offer_needs_build';
 };
 
 export type RollbackPreview = { affectedSaves: number | null };

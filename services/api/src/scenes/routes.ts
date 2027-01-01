@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 
-import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc, type SceneEntry } from '@ogm/contracts';
+import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc } from '@ogm/contracts';
 import { InvalidSceneError, SceneBaseUnavailableError, sha256Canonical } from '@ogm/design-log';
 
 import { HttpError } from '../app/errors.js';
@@ -15,10 +15,18 @@ import type { GameRow } from '../games/games.js';
 import { listSceneDocs, readGameLock } from '../scenery/source.js';
 import { editorSceneRoutes } from './editor-routes.js';
 import { sceneGameSlugs } from './identity.js';
+import { askedScene, forRequest, poolList, poolScene } from './pool-answers.js';
 import { publishedScenePool } from './published-pool.js';
 import { allSceneSettings, inOwnPool, sentFields } from './settings.js';
 import { assertSceneAbsent, checkoutOf, openableScene, runtimeScene } from './shared.js';
-import { blankScene, creatorAuthor, listSceneHeads, SceneAlreadyExistsError, writeScene } from './store.js';
+import {
+  blankScene,
+  creatorAuthor,
+  listSceneHeads,
+  readSceneHead,
+  SceneAlreadyExistsError,
+  writeScene,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -79,15 +87,12 @@ function usedAssets(doc: SceneDoc): Set<string> {
   ]);
 }
 
-/** Web tabs from before scene settings hand a pool list to the game as it is, and the game drops one with new keys. */
-function forRequest(entries: readonly SceneEntry[], withFields: boolean): SceneEntry[] {
-  return withFields ? [...entries] : entries.map(({ scene, rev, hash }) => ({ scene, rev, hash }));
-}
-
 const SaveSchema = z.strictObject({
   baseRev: z.number().int().nonnegative(),
   doc: SceneDocSchema,
   label: z.string().max(200).optional(),
+  /** The revision that the last refusal named: the creator knows that this save replaces it. */
+  replaces: z.number().int().nonnegative().optional(),
 });
 
 export default new Hono<ApiBindings>()
@@ -129,20 +134,11 @@ export default new Hono<ApiBindings>()
     if (!canReadLiveScenes(c.get('deps'), game, principal)) {
       const build = c.req.query('build');
       const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
-      const grant =
-        build && canPlayBuild(c.get('deps'), game, principal, build)
-          ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
-              () => null,
-            )
-          : null;
-      return c.json({
-        scenes: forRequest(pool.refs, withFields),
-        ...(grant ? { grant } : {}),
-      });
+      return poolList(c, game, principal, pool);
     }
     const stored = listSceneHeads(c.get('deps').db, game.id);
     const known = new Set(stored.map(({ scene }) => scene));
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     if (!target) throw new HttpError(503, 'scene_source_unavailable');
     let files: Awaited<ReturnType<typeof listSceneDocs>>;
     try {
@@ -158,52 +154,33 @@ export default new Hono<ApiBindings>()
       throw new HttpError(503, 'scene_source_unavailable');
     }
     const settingsOf = allSceneSettings(c.get('deps').db, game.id);
-    const scenes = [...stored, ...files.map(({ id, rev, hash }) => ({ scene: id, rev, hash: hash! }))]
-      .filter(({ scene }) => inOwnPool(settingsOf(scene)))
-      .map((ref) => ({ ...ref, ...sentFields(settingsOf(ref.scene).fields) }))
+    const scenes = [
+      ...stored.map((ref) => ({ ref, settings: settingsOf(ref.scene) })),
+      ...files.map(({ id, rev, hash, settings }) => ({
+        ref: { scene: id, rev, hash: hash! },
+        settings: settingsOf(id, settings),
+      })),
+    ]
+      .filter(({ settings }) => inOwnPool(settings))
+      .map(({ ref, settings }) => ({ ...ref, ...sentFields(settings.fields) }))
       .sort((a, b) => a.scene.localeCompare(b.scene));
     return c.json({ scenes: forRequest(scenes, withFields) });
   })
   .get('/games/:gameId/scenes/:scene', async (c) => {
     const game = authorizedGame(c, 'game.play');
     const principal = requirePrincipal(c, ['user']);
-    const scene = SceneIdSchema.safeParse(c.req.param('scene'));
-    const rawRev = c.req.query('rev');
-    const hash = c.req.query('hash');
-    if (
-      !scene.success ||
-      rawRev === undefined ||
-      !/^[1-9][0-9]*$/.test(rawRev) ||
-      !hash ||
-      !/^[0-9a-f]{64}$/.test(hash)
-    )
-      throw new HttpError(400, 'invalid_request');
-    const rev = Number(rawRev);
-    if (!Number.isSafeInteger(rev)) throw new HttpError(400, 'invalid_request');
-    const editor = canReadLiveScenes(c.get('deps'), game, principal);
-    const build = c.req.query('build');
-    const pool = editor
-      ? undefined
-      : await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
-    const index = pool?.refs.findIndex((ref) => ref.scene === scene.data) ?? -1;
-    const head = editor ? await runtimeScene(c, game, scene.data) : pool?.heads[index];
+    const asked = askedScene(c);
+    if (!canReadLiveScenes(c.get('deps'), game, principal)) {
+      const build = c.req.query('build');
+      const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
+      return poolScene(c, game, principal, pool, asked);
+    }
+    const head = await runtimeScene(c, game, asked.scene);
     if (!head) throw new HttpError(404, 'scene_not_found');
-    if (head.rev !== rev || (editor ? sha256Canonical(head.doc) : pool?.refs[index]?.hash) !== hash)
+    if (head.rev !== asked.rev || sha256Canonical(head.doc) !== asked.hash)
       throw new HttpError(409, 'scene_revision_changed');
     c.header('Cache-Control', 'private, no-store');
-    const grant =
-      !editor && build && canPlayBuild(c.get('deps'), game, principal, build)
-        ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
-            () => null,
-          )
-        : null;
-    if (pool) {
-      const suffix = grant ? `,"grant":${JSON.stringify(grant)}` : '';
-      return c.body(`{"head":${pool.jsonHeads[index]}${suffix}}`, 200, {
-        'Content-Type': 'application/json; charset=UTF-8',
-      });
-    }
-    return c.json({ head, ...(grant ? { grant } : {}) });
+    return c.json({ head });
   })
   .post('/games/:gameId/editor/scenes/:scene', async (c) => {
     const game = authorizedGame(c, 'game.edit');
@@ -236,7 +213,7 @@ export default new Hono<ApiBindings>()
     if (!scene.success) throw new HttpError(400, 'invalid_request');
     const store = await openableScene(c, game, scene.data);
     if (!store) throw new HttpError(404, 'scene_not_found');
-    const target = checkoutOf(c, game);
+    const target = await checkoutOf(c, game);
     let sprites: ReturnType<typeof spriteUrls> = {};
     let models: ReturnType<typeof modelUrls> = {};
     if (target) {
@@ -264,7 +241,7 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
-    const { doc, baseRev, label } = body.data;
+    const { doc, baseRev, label, replaces = baseRev } = body.data;
     const existing = await openableScene(c, game, scene.data);
     if (doc.scene !== scene.data || doc.game !== (existing?.head.doc.game ?? game.slug))
       throw new HttpError(400, 'invalid_request');
@@ -280,6 +257,7 @@ export default new Hono<ApiBindings>()
         label: label ?? '',
         now: new Date(),
         createOnly: !existing,
+        replaces,
       });
     } catch (error) {
       if (
@@ -291,8 +269,11 @@ export default new Hono<ApiBindings>()
       }
       throw error;
     }
-    /* A creator's write is never refused (#1207: Kevin's edit wins); a failed result here is a store bug. */
-    if (!result.ok) throw new HttpError(409, 'scene_conflict');
+    /* Somebody else, or another tab, changed the same pieces since. Saving again with this revision replaces them. */
+    if (!result.ok) {
+      const { rev } = readSceneHead(c.get('deps').db, game.id, scene.data)!;
+      throw new HttpError(409, 'scene_changed', undefined, { rev });
+    }
     if (!existing && !result.revision) throw new HttpError(400, 'invalid_request');
     c.header('Cache-Control', 'private, no-store');
     return c.json({

@@ -1,22 +1,26 @@
-import type { ChangedValue } from '@ogm/contracts/browser';
+import { isThingStep, type ChangedThings, type ChangedValue, type OfferedStep } from '@ogm/contracts/browser';
 import type { StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { UNSAVED_EDITS } from '../../lib/unsaved-edits';
-import { applyChange, undoChange } from '../editor/chat-change/apply';
+import { applyChange, undoChange, type ChangeEditor } from '../editor/chat-change/apply';
+import { applyThings } from '../editor/chat-change/apply-things';
 import { changeLine, onlyAsks, spokenLine } from '../editor/chat-change/decide';
 import { changeEditor } from './context-draft';
+import { chosen, whichOne } from './which-one';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { threadPaths } from './game-conversation-paths';
 
 type Thread = {
-  store: StoreApi<{ turns: GameConversationTurn[]; takesChanges?: boolean }>;
+  store: StoreApi<{ turns: GameConversationTurn[]; takesChanges?: boolean; takesThings?: boolean }>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
   /** The chat's own key, under which the open editor offers its settings. */
   settingsKey?: string;
   accept(turn: GameConversationTurn): void;
 };
+
+type Changed = ChangedValue | ChangedThings;
 
 const REPORTS = 3;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,15 +37,21 @@ function unsentReport(viewerId: string, turnId: string) {
     }
   };
   return {
-    keep: (changed: readonly ChangedValue[]) => quietly(() => localStorage.setItem(key, JSON.stringify(changed))),
+    keep: (changed: readonly Changed[]) => quietly(() => localStorage.setItem(key, JSON.stringify(changed))),
     forget: () => quietly(() => localStorage.removeItem(key)),
-    read: () => quietly(() => JSON.parse(localStorage.getItem(key) ?? 'null') as ChangedValue[] | null) ?? undefined,
+    read: () => quietly(() => JSON.parse(localStorage.getItem(key) ?? 'null') as Changed[] | null) ?? undefined,
   };
 }
 
 /** The settings a chat changes in the editor that is open on this page. */
 export function settingsChanges({ store, paths, viewerId, settingsKey, accept }: Thread) {
   const making = new Set<string>();
+  /* How many steps Undo had before a step for placed things: its Undo stays while that step is the last one. */
+  const before = new Map<string, number>();
+  const thingsUndo = (editor: ChangeEditor | undefined, turn: GameConversationTurn) => {
+    const depth = before.get(turn.id);
+    return depth !== undefined && editor?.history?.depth() === depth + 1 ? editor.history : undefined;
+  };
   // A page that closes still sends it.
   const post = (turn: GameConversationTurn, json: object) =>
     api<GameConversationTurn>(paths.change(turn.id), {
@@ -84,7 +94,17 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     if (!editor || !turn.change?.length || turn.changed || making.has(turn.id)) return;
     making.add(turn.id);
     try {
-      const changed = await applyChange(editor, turn.change, pressed).catch(() => undefined);
+      const [first] = turn.change;
+      if (first && isThingStep(first)) {
+        const { things, history } = editor;
+        const depth = history?.depth();
+        const did = things && depth !== undefined ? applyThings(things(), first) : undefined;
+        if (!did) return;
+        before.set(turn.id, depth!);
+        accept({ ...turn, changed: [did] });
+        return void report({ ...turn, changed: [did] });
+      }
+      const changed = await applyChange(editor, turn.change as OfferedStep[], pressed).catch(() => undefined);
       if (!changed) return;
       accept({ ...turn, changed });
       void report({ ...turn, changed });
@@ -96,18 +116,29 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
   return {
     /** Whether a message can say that this page changes settings. */
     canChange: () => Boolean(store.getState().takesChanges && changeEditor(settingsKey)),
+    /** Whether it can also say that this page changes placed things (#4482). */
+    canThings: () => Boolean(store.getState().takesThings && changeEditor(settingsKey)?.things),
+    /** The things "Which one?" offers, and the step made for the one that was tapped. */
+    whichOne: (turn: GameConversationTurn) => whichOne(changeEditor(settingsKey), turn),
+    choose: (turn: GameConversationTurn, id: string) => make(chosen(turn, id), true),
+    /** Whether the top bar's Undo would take back just this turn's step for placed things. */
+    canUndoThings: (turn: GameConversationTurn) => Boolean(thingsUndo(changeEditor(settingsKey), turn)),
     /** Only for the answer to a message this page has just sent. */
     makeNow: (turn: GameConversationTurn) => (onlyAsks(turn.message) ? Promise.resolve() : make(turn, false)),
     press: (turn: GameConversationTurn) => make(turn, true),
-    async undo({ changed }: GameConversationTurn) {
+    async undo({ id, changed }: GameConversationTurn) {
       const editor = changeEditor(settingsKey);
-      if (editor && changed) await undoChange(editor, changed);
+      const [first] = changed ?? [];
+      if (first && 'did' in first) return thingsUndo(editor, { id } as GameConversationTurn)?.undo();
+      if (editor && changed) await undoChange(editor, changed as ChangedValue[]);
     },
     /** Starts work with the words of the message. */
     makeTask: async (turn: GameConversationTurn) => accept(await post(turn, { task: true })),
     /** What a voice says after the reply. */
     spoken({ change, changed }: GameConversationTurn): string | undefined {
-      return change ? spokenLine(changeLine({ change, changed }, open())) : undefined;
+      // A step for placed things has the reply's own words only.
+      if (!change || change.some(isThingStep)) return undefined;
+      return spokenLine(changeLine({ change: change as OfferedStep[], changed: changed as ChangedValue[] }, open()));
     },
   };
 }

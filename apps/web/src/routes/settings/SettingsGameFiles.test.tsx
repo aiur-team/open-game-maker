@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useRoutes } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
@@ -10,7 +10,7 @@ import {
   type OwnedDataStoreDependencies,
 } from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
-import { route } from './route';
+import { SettingsDevices } from './SettingsDevices';
 import { SettingsDeviceActions } from './SettingsDeviceActions';
 
 const local = vi.hoisted(() => ({
@@ -28,13 +28,6 @@ vi.mock('../../lib/api/auth', async (importOriginal) => ({
   signOut: local.signOut,
 }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.account }) }));
-vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
-vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
-vi.mock('../../features/energy/AgentDefaults', () => ({ AgentDefaults: () => null }));
-vi.mock('./SettingsDevices', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./SettingsDevices')>()),
-  SettingsDevicesRow: () => null,
-}));
 vi.mock('../../features/owned-data/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/owned-data/store')>()),
   createOwnedDataStore: (dependencies: OwnedDataStoreDependencies) => ({
@@ -80,17 +73,13 @@ function openSignOut() {
   );
 }
 
-function Routes() {
-  return useRoutes([route]);
-}
-
-/* Kevin 12-18 (#3359 hierarchy): Game files lives on Devices, beside what is paired; Sign out sits on Account. */
-function open(path = '/settings/devices') {
+/* This device's game files are the first row of Devices. */
+function open() {
   const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes />
+      <MemoryRouter>
+        <SettingsDevices />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -98,7 +87,7 @@ function open(path = '/settings/devices') {
 }
 
 async function importForm(): Promise<HTMLElement> {
-  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   fireEvent.click(await screen.findByRole('button', { name: /import rollercoaster tycoon 2/i }));
   return screen.getByRole('dialog');
 }
@@ -116,8 +105,8 @@ function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/g1.dat') {
 it('states that the player needs an owned copy and stores a matching folder on the device', async () => {
   open();
   /* Kevin 12-17: Settings rows are flat like every other row in the list, never the glossy card. */
-  const onDevice = screen.getByRole('region', { name: 'On this device' });
-  expect(within(onDevice).getByRole('button', { name: 'Game files' })).not.toHaveClass('ogm-surface-card');
+  const onDevice = screen.getByRole('region', { name: 'Devices' });
+  expect(within(onDevice).getByRole('button', { name: /^This device/ })).not.toHaveClass('ogm-surface-card');
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   const dialog = await importForm();
   expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
@@ -134,12 +123,6 @@ it('states that the player needs an owned copy and stores a matching folder on t
     }),
   );
   expect(await screen.findByRole('dialog', { name: 'Game files' })).toBeInTheDocument();
-});
-
-it('keeps Game files and Sign out off Settings', () => {
-  open('/settings');
-  expect(screen.queryByRole('button', { name: 'Game files' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
 });
 
 it('rejects a folder with ch.dat but no g1.dat before writing files', async () => {
@@ -166,7 +149,7 @@ it('prevents a form opened under one session from writing under another', async 
 it('lists a damaged pack and deletes it only after confirmation', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   expect(await screen.findByText('Missing or damaged files')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' }));
   expect(local.remove).not.toHaveBeenCalled();
@@ -182,7 +165,7 @@ it('lists cached game files while offline', async () => {
   try {
     local.packs = [{ packId: 'rct2', status: 'damaged' }];
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+    fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
     expect(await screen.findByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' })).toBeInTheDocument();
   } finally {
     onlineManager.setOnline(wasOnline);
@@ -192,7 +175,7 @@ it('lists cached game files while offline', async () => {
 it('does not show a previously read list after refreshing device storage fails', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
   open();
-  const trigger = screen.getByRole('button', { name: 'Game files' });
+  const trigger = screen.getByRole('button', { name: /^This device/ });
   fireEvent.click(trigger);
   const removeName = 'Delete RollerCoaster Tycoon 2 files';
   expect(await screen.findByRole('button', { name: removeName })).toBeInTheDocument();
@@ -207,7 +190,7 @@ it('does not show a previously read list after refreshing device storage fails',
 it('explains how to finish an interrupted sign-out when Game files are fenced', async () => {
   local.list.mockRejectedValueOnce(new OwnedDataSignOutPendingError());
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  fireEvent.click(screen.getByRole('button', { name: /^This device/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Finish signing out, then sign in again');
   expect(screen.getByRole('button', { name: /import rollercoaster tycoon 2/i })).toBeDisabled();
 });

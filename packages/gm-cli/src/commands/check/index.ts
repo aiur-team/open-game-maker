@@ -292,7 +292,7 @@ export const command: GmCommand = {
     let lookCode: number = EXIT.ok;
     let lookReport: unknown;
     let loadingErrors: string[] = [];
-    let controls: { errors: string[]; warnings: string[] } = { errors: [], warnings: [] };
+    let controls: { errors: string[]; warnings: string[]; known?: string[] } = { errors: [], warnings: [] };
     let pixelScaleErrors: string[] = [];
     let imageErrors: string[] = [];
     let descriptionErrors: string[] = [];
@@ -427,7 +427,7 @@ export const command: GmCommand = {
           ok,
           look: lookReport,
           controlErrors: controls.errors,
-          controlWarnings: controls.warnings,
+          controlWarnings: [...(controls.known ?? []), ...controls.warnings],
           pixelScaleErrors,
           pixelScaleWarnings,
           loadingErrors,

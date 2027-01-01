@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
-import { CatalogueSearch } from '../CatalogueSearch';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
@@ -14,21 +13,15 @@ import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
-import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import { hasOwnPage, type AssetBrowserItem, type AssetBrowserReview, type GlassAssetBrowserProps } from './types';
+import { scopeOptions, sortOptions } from './browser-options';
 import { usePathEnd } from './use-path-end';
 import './asset-browser.css';
-const scopeOptions = [
-  { value: 'allowed', label: 'Allowed' },
-  { value: 'all', label: 'All assets' },
-];
-const sortOptions = [
-  { value: 'pack', label: 'Pack' },
-  { value: 'az', label: 'A–Z' },
-  { value: 'za', label: 'Z–A' },
-];
+import './asset-browser-searching.css';
 
 export function GlassAssetBrowser({
   surface = 'catalogue',
+  searching,
   startInBulk = false,
   game,
   scope = 'allowed',
@@ -94,7 +87,7 @@ export function GlassAssetBrowser({
       bulk={bulk}
       selected={selectedIds.has(item.id)}
       onToggle={() => onToggle(item)}
-      onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+      onOpen={onOpenAsset && hasOwnPage(item, surface, !!game) ? () => onOpenAsset(item) : undefined}
       review={itemReview(item)}
       onReview={openReview}
     />
@@ -107,7 +100,7 @@ export function GlassAssetBrowser({
       data-audio-layout={audioLayout || undefined}
       onKeyDown={activateGlassOnEnter}
     >
-      {(game || search) && (
+      {game && (
         <div className="asset-browser-context">
           {game && (
             <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
@@ -115,7 +108,6 @@ export function GlassAssetBrowser({
               <span>{game.name}</span>
             </span>
           )}
-          {search && <CatalogueSearch {...search} />}
           {game && (
             <GlassSegmented
               label="Which assets"
@@ -148,9 +140,9 @@ export function GlassAssetBrowser({
         )}
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
-            <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
+            <AssetBrowserBreadcrumbs {...{ breadcrumbs, pathKey, surface, audioLayout }} navRef={crumbRef} />
             <AssetBrowserTools
-              {...{ packs, siblings, facet, sort, filterRef, showFilter }}
+              {...{ packs, siblings, facet, sort, filterRef, showFilter, search }}
               onFilter={() => setShowFilter(true)}
               bulk={bulk}
               onBulk={() => {
@@ -163,6 +155,7 @@ export function GlassAssetBrowser({
           <div
             className="asset-browser-body"
             ref={bodyRef}
+            aria-busy={searching || undefined}
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
             {view && bulk ? (

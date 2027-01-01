@@ -23,6 +23,7 @@ import type { ApiBindings } from '../app/types.js';
 import type { AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
+import { requireNotStopped } from '../costs/stops.js';
 import { authorizedGameById } from '../games/authorize.js';
 import { findJobRow } from '../jobs/repo.js';
 import { registerVoiceTarget } from './briefing-push.js';
@@ -36,6 +37,7 @@ import { gameDrafts } from '../new-game/drafts.js';
 import { voiceActor } from './access.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { authorizeConversationVoice, rejectConversationCallback } from './game-conversation.js';
+import { noteVoiceFailure } from './refusals.js';
 
 export const prefix = '/';
 
@@ -91,6 +93,7 @@ function isBugReportDictation(c: Context<ApiBindings>, target: VoiceTokenRequest
 
 async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) {
   const principal = requirePrincipal(c, ['user']);
+  requireNotStopped(c.get('deps').db, 'elevenlabs');
   const { target, executor_point, executor_resume } = await parseBody(c, VoiceTokenRequest);
   if (
     ((executor_point || executor_resume) && (coreDictation || target.kind !== 'executor' || !target.session_id)) ||
@@ -222,6 +225,8 @@ routes.post('/api/v1/voice/client-error', async (c) => {
   const principal = requirePrincipal(c, ['user']);
   const report = await parseBody(c, VoiceClientErrorReport);
   if (!limiter(c, 'clientError')(principal.userId)) throw new HttpError(429, 'rate_limited');
+  // A voice call that cannot start sends product questions back to cards until voice works again (#4919).
+  if (report.action === 'voice') noteVoiceFailure(c.get('deps'), report.code);
   c.get('deps').log({
     event: 'voice_client_error',
     user_id: principal.userId,

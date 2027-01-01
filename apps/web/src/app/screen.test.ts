@@ -8,7 +8,8 @@ it('hides the chat bar on a game, settings and the New Game steps with a field o
   // contexts"). Its boards have no other, and the bar's own approved spec (#2490) keeps it off there.
   expect(hidesChatBar('/g/game-1', '?mode=edit')).toBe(true);
   expect(hidesChatBar('/g/game-1/versions', '')).toBe(false);
-  expect(hidesChatBar('/settings/sound', '')).toBe(true);
+  expect(hidesChatBar('/settings/tools', '')).toBe(true);
+  expect(hidesChatBar('/settings/tools/ui', '')).toBe(false);
   // The Logo step is a form with its own description field (Kevin, 2026-12-19), so the chat bar would be a second input.
   expect(hidesChatBar('/new', '?step=logo')).toBe(true);
   // Talk it through is a chat with its own message box at the bottom. NewGameChat.dc.html has no other.

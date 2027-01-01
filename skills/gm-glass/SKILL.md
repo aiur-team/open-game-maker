@@ -32,7 +32,7 @@ suggestions.
 
 For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
 
-Find components in the catalogue at `/admin/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
+Find components in the catalogue at `/settings/tools/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
 your own button, card, modal, form-control or progress CSS on a screen; add a missing variant to the library and its
 catalogue entry (`apps/web/src/routes/admin/ui/catalogue.tsx`). CI's UI library gate (`node apps/web/tools/ui-lint.mjs`)
 fails new raw colours, box-shadow or backdrop-filter recipes and raw controls outside the library, in the app, the site
@@ -43,6 +43,13 @@ A PR that adds or changes a reusable app UI component (a shared control, card, s
 `apps/web/src/components/glass/` and the tokens, adds or updates its row in `components.md` and its screen in
 `screens.md`, and writes `Executor: canvas <component>` in the workpad: workers have no canvas tool, so the Executor
 carries it to the canvas and the export. Building from an exported design is [gm-design-implement](../gm-design-implement/SKILL.md).
+
+## Glass or flat
+
+Read [glass-or-flat.md](references/glass-or-flat.md) before you choose the look of a part. Glass is for what you press
+and what floats: buttons, calls to action, cards that open something, sheets and menus. Flat is for what you read or
+type into: information, lists, rows, labels, input boxes, chat bubbles. Glass never sits on glass, and a flat area
+inside glass stays flat.
 
 ## Creator rules for app UI
 

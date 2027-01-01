@@ -1,17 +1,17 @@
-import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
+import { useEffect, useRef, type ComponentPropsWithoutRef, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
 import { GlassMenuItem, GlassOrb, GlassTag } from '../components/glass';
 import { activateGlassOnEnter } from '../components/glass/activation';
 import { Icon } from '../components/Icon';
 import { ResourceChip } from '../features/energy/ResourceChip';
+import { keepTabInside } from '../features/game-menu/family/menu-focus';
 import { AccountRows, MENU_ITEM_LINK } from './AccountRows';
 
 /** The menu's rows, which are the same wherever it opens. */
 export type LibraryMenuRows = {
   signedIn: boolean;
   canCreate: boolean;
-  admin: boolean;
   signingOut: boolean;
   /** How many builds run. */
   building: number;
@@ -40,7 +40,6 @@ type LibraryMenuProps = LibraryMenuRows &
 export function LibraryMenu({
   signedIn,
   canCreate,
-  admin,
   signingOut,
   building,
   catalogueState,
@@ -56,20 +55,20 @@ export function LibraryMenu({
   children,
   ...sheet
 }: LibraryMenuProps) {
+  const menu = useRef<HTMLDivElement>(null);
+  /* Tab goes round in the menu, not on to the games behind it. A window's shade does this itself. */
+  useEffect(() => (dialog && menu.current ? keepTabInside(menu.current) : undefined), [dialog]);
   const account = (
-    <AccountRows
-      admin={admin}
-      signingOut={signingOut}
-      onBug={() => onDetail('bug')}
-      onSignOut={onSignOut}
-      close={close}
-    />
+    <AccountRows signingOut={signingOut} onBug={() => onDetail('bug')} onSignOut={onSignOut} close={close} />
   );
   return (
     <div
       {...sheet}
+      ref={menu}
       role={dialog ? 'dialog' : undefined}
       aria-label={dialog ? 'Menu' : undefined}
+      /* The d-pad stays in the open menu instead of jumping to the page behind it. */
+      data-controller-focus-scope={dialog || undefined}
       className="studio-menu-sheet studio-library-sheet"
       onKeyDown={activateGlassOnEnter}
     >

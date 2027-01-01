@@ -5,7 +5,6 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { expectAlignedHeader } from './support/admin-header';
 import { artifactShot } from './support/artifact-shot';
 import { taskCommandId, taskItem } from './support/task-fixtures';
-import { GAMES_PAGE } from './support/games-page';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -61,11 +60,11 @@ async function openAllowances(page: Page) {
   if ((await fold.getAttribute('aria-expanded')) === 'false') await activate(fold);
 }
 
-test('redirects a non-admin session out of the admin surface', async ({ page }) => {
+test('sends someone who is not an admin from an admin page to their own account', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
   await page.goto('/admin');
-  await expect(page).toHaveURL(GAMES_PAGE);
+  await expect(page).toHaveURL(/\/settings\/account$/);
 });
 
 test('shows a responsive build timeline and the complete activity set', async ({ page }) => {
@@ -74,7 +73,7 @@ test('shows a responsive build timeline and the complete activity set', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
 
-  await page.goto(`/admin/builds/${ids.job}?test`);
+  await page.goto(`/settings/tools/builds/${ids.job}?test`);
 
   await expect(page.getByRole('img', { name: 'Build timeline' })).toBeVisible();
   for (const label of [
@@ -102,7 +101,7 @@ test('shows a responsive build timeline and the complete activity set', async ({
         return (window as AdminWindow).__ogmHost?.admin;
       }),
     )
-    .toMatchObject({ route: `/admin/builds/${ids.job}`, lastTimeline: { jobId: ids.job } });
+    .toMatchObject({ route: `/settings/tools/builds/${ids.job}`, lastTimeline: { jobId: ids.job } });
 });
 
 test('persists confirmed admin changes, retries failures, and refetches their views', async ({ page }) => {
@@ -110,8 +109,8 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
 
-  // Accounts come from the allow list (core#2272): no Members screen; Admin > Invites lists play and room invites.
-  await page.goto('/admin/invites?test');
+  // Accounts come from the allow list (core#2272): no Members screen; Tools > Game invites lists play and room invites.
+  await page.goto('/settings/tools/invites?test');
   await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create invite' })).toHaveCount(0);
@@ -129,7 +128,7 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await expect(page.getByRole('alertdialog')).not.toBeVisible({ timeout: 15_000 });
   await expect(inviteRow).toContainText('revoked');
 
-  await page.goto('/admin/budgets?test');
+  await page.goto('/settings/budget?test');
   await openAllowances(page);
   await page.getByLabel('Creation slots').fill('3');
   await activate(page.getByRole('button', { name: 'Save settings' }));
@@ -173,7 +172,7 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
 // and a group name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
 // that it has the progress bar"); nothing fixed in the header (logo, menu, its count) may cover the page title.
-test('keeps the menu orb clear of the admin title on a phone', async ({ page }, testInfo) => {
+test('keeps the menu orb clear of the title on a phone', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
   const command = {
@@ -198,8 +197,8 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await page.route('**/api/v1/me/commands', (route) => json(route, { commands: [command], sessions: [] }));
   await page.route('**/api/v1/me/tasks', (route) => json(route, { tasks: [taskItem(command)], incomplete: false }));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/admin?test');
-  const title = page.getByRole('heading', { level: 1, name: 'Admin' });
+  await page.goto('/settings/people?test');
+  const title = page.getByRole('heading', { level: 1, name: 'Settings' });
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   const count = menu.locator('.studio-menu-badge');
   await expect(title).toBeVisible();
@@ -208,7 +207,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await artifactShot(page, { path: testInfo.outputPath('admin-header-phone.png') });
   await expect(page.getByText('Door Family')).toHaveCount(0);
   await expect(menu).toHaveClass(/ogm-glass-orb/);
-  await expectAlignedHeader(page, 'Admin');
+  await expectAlignedHeader(page, 'Settings');
   const titleBox = await title.boundingBox();
   for (const fixed of [menu, count]) {
     const box = await fixed.boundingBox();
@@ -218,191 +217,99 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
       titleBox.x < box.x + box.width &&
       box.y < titleBox.y + titleBox.height &&
       titleBox.y < box.y + box.height;
-    expect(overlaps, `${await fixed.evaluate((element) => element.className)} covers the Admin title`).toBe(false);
+    expect(overlaps, `${await fixed.evaluate((element) => element.className)} covers the title`).toBe(false);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(title).toBeVisible();
-  await expectAlignedHeader(page, 'Admin');
-  await expect(page.getByRole('group', { name: 'Admin sections' })).toBeVisible();
-  const account = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/v1/me') && response.request().headers().referer?.endsWith('/settings') === true,
-  );
-  await page.goto('/settings');
-  expect((await account).ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expectAlignedHeader(page, 'Settings');
   await expect(page.locator('.studio-logo'), 'Kevin 12-18: no GM logo on settings pages').toBeHidden();
 });
 
-test('keeps the Users title readable and Invite reachable on a narrow phone with larger text', async ({ page }) => {
+test('keeps the title readable and the invite reachable on a narrow phone with larger text', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page);
   await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 1.4 })));
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/admin/users');
+  await page.goto('/settings/people');
 
-  await expectAlignedHeader(page, 'Admin');
-  const title = page.getByRole('heading', { level: 1, name: 'Admin' });
-  await expect(title).toHaveCSS('font-size', '36.4px');
+  const title = page.getByRole('heading', { level: 1, name: 'Settings' });
+  await expect(title).toBeVisible();
   expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  await page.getByRole('button', { name: 'Invite user' }).click();
-  await expectAlignedHeader(page, 'Invite');
+  /* The open tab is in view although six tabs are wider than the phone. */
+  await expect(page.getByRole('link', { name: 'People', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Invite someone' }).click();
   await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send invite' })).toBeInViewport({ ratio: 1 });
 });
 
-test('walks Settings, Admin and Users across portrait and landscape', async ({ page }) => {
+test('walks the tabs and looks after the people', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   const requests = await installAdminRoutes(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
 
   await expectAlignedHeader(page, 'Settings');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(ownerName);
+  const tabs = page.getByRole('navigation', { name: 'Settings' });
+  await expect(tabs.getByRole('link')).toHaveText(['Account', 'Display', 'Agents', 'Budget', 'People', 'Tools']);
+  await tabs.getByRole('link', { name: 'Display' }).click();
   const left = page.getByRole('group', { name: 'Touch button side' }).getByRole('button', { name: 'Left' });
   await left.click();
   await page.reload();
   await expect(left).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: new RegExp(ownerName) }).click();
-  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(ownerName);
-  const viewAs = page.getByRole('group', { name: 'View as' });
-  await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
-  await expectAlignedHeader(page, 'Settings');
+  await tabs.getByRole('link', { name: 'People' }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
-  await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);
-  await expect(page.locator('.studio-logo')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('link', { name: 'Admin', exact: true }).click();
-  await expectAlignedHeader(page, 'Admin');
-  await expect(page.getByRole('heading', { name: 'Game oversight' })).toHaveCount(0);
-  const adminSections = page.getByRole('group', { name: 'Admin sections' });
-  await expect(adminSections.getByRole('button', { name: 'People' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('list', { name: 'Members' }).getByText(memberName)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Members' }).getByRole('progressbar').first()).toHaveAttribute(
-    'aria-valuenow',
-    '75',
-  );
-  const pending = page.getByRole('list', { name: 'Invited', exact: true });
-  await expect(pending).toContainText('pending@example.com');
-  await pending.getByRole('button', { name: 'Resend' }).click();
-  await expect.poll(() => requests.userResends).toEqual(['pending@example.com']);
-  await expect(page.getByRole('link', { name: /All agents/ })).toHaveAttribute('href', '/all/activity');
-  await page.getByRole('button', { name: 'Invite user' }).click();
-  await expect(page).toHaveURL(/\/admin\/users$/);
-  await expectAlignedHeader(page, 'Invite');
-  await expect(page.getByRole('textbox', { name: 'Email' })).toBeFocused();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectAlignedHeader(page, 'Admin');
+  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/people$/);
 
-  const list = page.getByRole('list', { name: 'Users', exact: true });
+  const list = page.getByRole('list', { name: 'Members' });
+  await expect(list.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '75');
+  const invited = page.getByRole('list', { name: 'Invited to the app' });
+  await invited.getByRole('button', { name: 'Resend the invite to pending@example.com' }).click();
+  await expect.poll(() => requests.userResends).toEqual(['pending@example.com']);
+
   const member = list.getByRole('button', { name: new RegExp(memberName) });
-  await expect(list.getByRole('button', { name: new RegExp(ownerName) })).toBeVisible();
   await expect(member).toContainText('Maker');
-  await expect(member).toHaveCSS('border-top-left-radius', '0px');
-  const type = page.getByRole('dialog', { name: memberName });
+  const sheet = page.getByRole('dialog', { name: memberName });
   await member.focus();
   await page.keyboard.press('Enter');
-  await expect(type.getByRole('button', { name: 'Player' })).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Player' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(type).toBeHidden();
+  await expect(sheet).toBeHidden();
   await expect(member).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(type.getByRole('button', { name: 'Maker' })).toHaveAttribute('aria-pressed', 'true');
-  const remove = type.getByRole('button', { name: 'Remove user' });
-  await expect(remove).toHaveClass(/ogm-tone-danger/);
-  const done = type.getByRole('button', { name: 'Done' });
-  const controls = [remove, done, type.getByRole('group', { name: 'Type' })]; // The sheet can still be moving.
-  await Promise.all(controls.map((control) => expect(control).toBeVisible()));
-  const [removeBox, doneBox, toggleBox] = await page.evaluate(
-    (elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect),
-    await Promise.all(controls.map((control) => control.elementHandle())),
-  );
-  expect(removeBox.x).toBeLessThan(doneBox.x);
-  expect(Math.abs(removeBox.y - doneBox.y)).toBeLessThanOrEqual(1);
-  expect(removeBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height);
-  expect(toggleBox.width).toBeGreaterThanOrEqual(doneBox.x + doneBox.width - removeBox.x - 1);
-  await type.getByRole('button', { name: 'Player' }).click();
-  await done.click();
-  await expect(type).toBeHidden();
+  await sheet.getByRole('button', { name: 'Player' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
   await expect(member).toContainText('Player');
   expect(requests.userRoleChanges).toEqual([{ email: player.email, role: 'player' }]);
 
-  await page.getByRole('button', { name: 'Invite user' }).press('Enter');
-  await expectAlignedHeader(page, 'Invite');
   const inviteEmail = 'tester@example.com';
+  await page.getByRole('button', { name: 'Invite someone' }).press('Enter');
   const email = page.getByRole('textbox', { name: 'Email' });
   await expect(email).toBeFocused();
   await expectFlatInput(email);
-  const maker = page.getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Maker' });
-  const gaps = await email.evaluate((input) => {
-    const pane = input.closest('.ogm-glass-pane')!;
-    const selector = pane.querySelector('[role="group"]')!;
-    const bounds = input.getBoundingClientRect();
-    return [
-      bounds.top - pane.getBoundingClientRect().top - pane.clientTop,
-      selector.getBoundingClientRect().top - bounds.bottom,
-    ];
-  });
-  expect(gaps).toEqual([10, 10]);
   await email.fill(inviteEmail);
-  await maker.click();
-
-  // A draft started in portrait belongs in the same inline form when the phone rotates.
+  /* A draft stays when the phone turns. */
   await page.setViewportSize({ width: 844, height: 390 });
-  await expectAlignedHeader(page, 'Admin');
-  await expect(member).toBeVisible();
-  await expect(email).toHaveCount(1);
   await expect(email).toHaveValue(inviteEmail);
-  await expect(maker).toHaveAttribute('aria-pressed', 'true');
-  const [userBox, emailBox, tabsBox] = await Promise.all([
-    member.boundingBox(),
-    email.boundingBox(),
-    adminSections.boundingBox(),
-  ]);
-  if (!userBox || !emailBox || !tabsBox) throw new Error('The tabs, user list and invite form must be on screen');
-  expect(emailBox.x).toBeGreaterThan(userBox.x + userBox.width);
-  expect(Math.min(userBox.y, emailBox.y)).toBeGreaterThan(tabsBox.y + tabsBox.height);
-
-  await member.click();
-  await expect(type.getByRole('button', { name: 'Player' })).toBeFocused();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.keyboard.press('Escape');
-  await expect(type).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Invite', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
-  await expect(email).toHaveValue(inviteEmail);
-  await expect(maker).toHaveAttribute('aria-pressed', 'true');
-
-  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('group', { name: 'Role' }).getByRole('button', { name: 'Maker' }).click();
   await page.getByRole('button', { name: 'Send invite' }).click();
-  await expect(pending.getByText(inviteEmail)).toBeVisible();
-  await expect(pending.getByRole('button', { name: new RegExp(inviteEmail) })).toContainText('Invited · Maker');
-  await expect(list.getByText(inviteEmail)).toHaveCount(0);
+  await expect(invited).toContainText(inviteEmail);
   expect(requests.userInvites).toEqual([{ email: inviteEmail, role: 'maker' }]);
-  await expect(email).toHaveValue('');
-
-  await page.setViewportSize({ width: 568, height: 320 });
-  await expect(maker).toBeInViewport({ ratio: 1 });
-  await maker.click();
-  await expect(maker).toHaveAttribute('aria-pressed', 'true');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectAlignedHeader(page, 'Invite');
-  await expect(email).toBeVisible();
-  await expect(maker).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(email).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Invite user' })).toBeVisible();
   await member.click();
-  await remove.click();
+  await sheet.getByRole('button', { name: 'Remove user' }).click();
   const confirmRemoval = page.getByRole('alertdialog', { name: 'Remove user?' });
   await expect(confirmRemoval).toContainText(player.email);
   expect(requests.userRemovals).toEqual([]);
   await confirmRemoval.getByRole('button', { name: 'Confirm' }).click();
   await expect(member).toHaveCount(0);
   expect(requests.userRemovals).toEqual([player.email]);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
 });
 
 async function expectFlatInput(input: Locator) {

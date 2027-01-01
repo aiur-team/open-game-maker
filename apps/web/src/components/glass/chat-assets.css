@@ -6,18 +6,25 @@
   min-width: 0;
   height: 32px;
   padding-inline: 4px;
-  border-radius: var(--ogm-radius-pill);
-  background:
-    var(--ogm-glass-gloss),
-    color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi)));
+  border-radius: 16px;
+  background: color-mix(
+    in srgb,
+    var(--ogm-role-chat) 18%,
+    var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi))
+  );
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--ogm-component-shadow-soft);
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
 }
+.ogm-glass-asset-chip::before {
+  inset: -1px;
+}
 .ogm-glass-asset-chip > img {
   flex: none;
   border-radius: 7px;
-  background: var(--ogm-component-orb-fill);
+  background: var(--ogm-ground-night-2);
   object-fit: contain;
 }
 .ogm-glass-asset-chip > span {
@@ -32,13 +39,14 @@
   color: var(--ogm-ink-muted);
   background: transparent;
   box-shadow: none;
+  backdrop-filter: none;
 }
 .ogm-glass-asset-chip > .ogm-glass-orb::after {
   content: none;
 }
-.ogm-glass-asset-chip > .ogm-glass-orb .icon svg {
-  width: 14px;
-  height: 14px;
+/* Without a picture there is room before the words. */
+.ogm-glass-asset-chip:not(:has(> img)) {
+  padding-inline-start: 12px;
 }
 .ogm-asset-drawer-grip {
   display: block;
@@ -75,4 +83,24 @@
   font-style: italic;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A thing pointed at in the game keeps its number (prototypes/ui/editor-chat-shows, `.chip .no`). */
+.ogm-glass-asset-chip-no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ink-dark);
+  font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body, inherit);
+}
+
+/* The point orb, on: the board's accent (editor-chat-shows `point`). */
+.ogm-glass-orb.ogm-tone-glass.composer-point[aria-pressed='true'] {
+  background: var(--ogm-role-working);
+  color: var(--ogm-ink-dark);
 }

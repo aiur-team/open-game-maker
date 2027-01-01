@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { EditorContext } from '@ogm/contracts';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
-import { creator, middle } from './support/editor-arena';
+import { creator, middle, pointAt } from './support/editor-arena';
 import { openNewScene } from './support/scene-editor';
 
 // #3891, #4429: what the creator attaches in the editor goes out with one message. What is selected goes with every one.
@@ -39,8 +39,7 @@ test('the second of two gravestones goes to the chat and out with the message', 
   for (const spot of [await cell(6, 7), await cell(8, 7)]) {
     await hand.down(await middle(card));
     if (info.project.name === 'phone') await expect(page.locator('.ev .overlay .held')).toBeVisible();
-    /* A finger holds a card by its middle, under the spot it goes to. */
-    await hand.move({ x: spot.x, y: spot.y + (info.project.name === 'phone' ? 39 : 0) });
+    await hand.move(pointAt(spot, info.project.name === 'phone', 'map'));
     await hand.up();
     await expect(button('Attach to the chat')).toBeVisible();
   }
@@ -48,6 +47,11 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await button('Attach to the chat').click();
   const chips = page.getByLabel('Tagged assets', { exact: true });
   await expect(chips).toContainText('Gravestone');
+  /* The bar keeps it for the words, and the game stays in view. */
+  await expect(button('Minimise')).toHaveCount(0);
+  await expect(button('Send tagged assets')).toBeHidden();
+  const box = page.locator('aiur-composer textarea').filter({ visible: true });
+  await box.click();
   /* The page read its history before the answer above was there. */
   await button('Retry history').click();
   await expect(button('Retry history')).toHaveCount(0);
@@ -61,7 +65,6 @@ test('the second of two gravestones goes to the chat and out with the message', 
   await button('Attach to the chat').click();
   await expect(chips).toContainText('Gravestone');
 
-  const box = page.locator('aiur-composer textarea').filter({ visible: true });
   await box.fill('Make this one twice as tall');
   await box.press('Enter');
   await expect(page.locator('#edit-chat').getByText('On it.')).toBeVisible();

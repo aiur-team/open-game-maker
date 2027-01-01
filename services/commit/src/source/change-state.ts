@@ -2,6 +2,7 @@ import type { SourceChangeState } from '@ogm/contracts';
 
 import { mainHead } from '../boundary/inputs.js';
 import { changedPaths, readGameFolder } from '../ops/game-folder.js';
+import { isSavedBesideDesign } from '../ops/metadata-folder.js';
 import { changePull } from '../ops/submit-change.js';
 import type { GameRepository, GitHubRequest } from '../types.js';
 
@@ -64,9 +65,12 @@ export async function changeState(
   ]);
   const base = made.data.parents[0]?.sha;
   if (base === undefined || base === head) return state;
-  const [before, now] = await Promise.all(
-    [base, head].map((sha) => readGameFolder({ request, repository, sha, gamePath: repository.path })),
+  const folderAt = (sha: string) => readGameFolder({ request, repository, sha, gamePath: repository.path });
+  const [before, now, own] = await Promise.all([base, head, commit].map(folderAt));
+  /* The same comparison as when the change was handed in. */
+  const edited = new Set(changedPaths(before!.entries, own!.entries));
+  const changed = changedPaths(before!.entries, now!.entries).filter(
+    (path) => edited.has(path) || !isSavedBesideDesign(path),
   );
-  const changed = changedPaths(before!.entries, now!.entries);
   return changed.length > 0 ? { ...state, moved: { head, changed } } : state;
 }

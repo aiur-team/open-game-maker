@@ -1,4 +1,4 @@
-import { SceneDocSchema } from '@ogm/contracts/browser';
+import { SceneDocSchema, sceneHereSchema } from '@ogm/contracts/browser';
 import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest } from '@ogm/contracts/game';
 import type { SendEnvelope } from './host-api.js';
@@ -6,9 +6,10 @@ import type { RuntimeImpl } from './runtime.js';
 import type { createLiveEditQueue } from './live-edit-queue.js';
 
 type SceneRequest = Extract<HostToGame, { t: 'scene.apply' }>;
+type HereRequest = Extract<HostToGame, { t: 'editor.scene.here' }>;
 type LiveQueue<D, S> = ReturnType<typeof createLiveEditQueue<D, S>>;
 
-export function createLiveSceneApplier<D, S>(options: {
+export function createLiveScenes<D, S>(options: {
   manifest: GameManifest;
   held: () => boolean;
   roomAttached: () => boolean;
@@ -17,19 +18,20 @@ export function createLiveSceneApplier<D, S>(options: {
   stillActive: LiveQueue<D, S>['stillActive'];
   waitForHook: LiveQueue<D, S>['waitForHook'];
 }) {
-  return (active: RuntimeImpl<D, S>, envelope: SceneRequest): void | Promise<void> => {
-    const scene = SceneDocSchema.safeParse(envelope.payload.doc);
+  /** The running game stands still for the editor, and what it shows is its own. */
+  const openFor = (active: RuntimeImpl<D, S>) =>
+    options.manifest.capabilities.includes('live-edit') &&
+    options.held() &&
+    !options.roomAttached() &&
+    !active.net.inRoom &&
+    !options.arena.active &&
+    !options.arena.needsRecovery;
+
+  function applyScene(active: RuntimeImpl<D, S>, envelope: SceneRequest): void | Promise<void> {
+    const { doc, here } = envelope.payload;
+    const scene = SceneDocSchema.safeParse(doc);
     const hook = active.instance.liveEdit;
-    if (
-      !options.manifest.capabilities.includes('live-edit') ||
-      !hook ||
-      !options.held() ||
-      !scene.success ||
-      options.roomAttached() ||
-      active.net.inRoom ||
-      options.arena.active ||
-      options.arena.needsRecovery
-    ) {
+    if (!hook || !scene.success || !openFor(active)) {
       options.send('scene.applied', { ok: false, error: 'scene edit is unavailable or invalid' }, envelope.id);
       return;
     }
@@ -41,11 +43,27 @@ export function createLiveSceneApplier<D, S>(options: {
         options.send('scene.applied', { ok: false, error: 'scene edit failed' }, envelope.id);
     };
     try {
-      const result = hook.applyScene(scene.data);
+      const result = here === undefined ? hook.applyScene(scene.data) : hook.applyScene(scene.data, here);
       if (result) return options.waitForHook(active, Promise.resolve(result), success, failure);
       success();
     } catch {
       failure();
     }
-  };
+  }
+
+  function sceneHere(active: RuntimeImpl<D, S>, { id }: HereRequest): void {
+    const refuse = (reason: string): void =>
+      void options.send('editor.scene.standing', { ok: false, reason: reason.slice(0, 200) }, id);
+    const { instance } = active;
+    if (!instance.sceneHere || !openFor(active)) return refuse('This place cannot be changed now');
+    try {
+      const here = instance.sceneHere();
+      if (here && 'refused' in here) return refuse(here.refused);
+      options.send('editor.scene.standing', { ok: true, here: here && sceneHereSchema.parse(here) }, id);
+    } catch (error) {
+      refuse(String(error));
+    }
+  }
+
+  return { applyScene, sceneHere };
 }

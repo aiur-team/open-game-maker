@@ -89,8 +89,8 @@
     "own-button": 1
   },
   "apps/web/src/features/game-menu/family/menu-family.css": {
-    "backdrop-filter": 4,
-    "box-shadow": 3
+    "backdrop-filter": 2,
+    "box-shadow": 2
   },
   "apps/web/src/features/game-menu/game-menu.css": {
     "box-shadow": 1
@@ -141,10 +141,6 @@
   },
   "apps/web/src/routes/games/Tile.tsx": {
     "own-button": 2
-  },
-  "apps/web/src/routes/games/game-access.css": {
-    "backdrop-filter": 1,
-    "box-shadow": 3
   },
   "apps/web/src/routes/games/games-list.css": {
     "box-shadow": 3

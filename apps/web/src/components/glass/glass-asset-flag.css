@@ -1,8 +1,7 @@
 /* Ported from CatFlag.html and catalogue.css. */
 .ogm-asset-flag-scrim {
   position: fixed;
-  /* The artboard keeps the detail header (Back, title) clear above the scrim. */
-  inset: 72px 0 0;
+  inset: 0;
   z-index: 40;
   background: var(--catalogue-flag-scrim);
   -webkit-backdrop-filter: blur(5px);
@@ -23,17 +22,15 @@
   max-width: 560px;
   margin-inline: auto;
   box-sizing: border-box;
-  border: 1px solid;
-  border-color: var(--catalogue-border-light) var(--catalogue-flag-border-dark);
   border-radius: 28px 28px 0 0;
-  padding: 12px 14px 18px;
+  padding: 13px 15px 19px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   overflow: auto;
   background: var(--catalogue-panel-fill);
   box-shadow: 0 6px 18px var(--catalogue-flag-shadow);
-  backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.3);
   color: var(--ink);
   font-family: Nunito, sans-serif;
 }
@@ -71,7 +68,7 @@
   font:
     600 calc(13px * var(--ogm-text-scale, 1))/1.35 Nunito,
     sans-serif;
-  color: var(--catalogue-flag-pack);
+  color: var(--muted);
 }
 .ogm-asset-flag-button {
   display: inline-flex;
@@ -120,12 +117,11 @@
 .ogm-asset-flag-name {
   position: absolute;
   left: 14px;
-  right: 14px;
+  max-width: calc(100% - 28px);
   bottom: 12px;
   font:
     700 calc(14px * var(--ogm-text-scale, 1))/1.05 Fredoka,
     sans-serif;
-  text-align: left;
   text-shadow: 0 2px 8px var(--catalogue-flag-name-shadow);
 }
 .ogm-asset-flag-check {
@@ -181,7 +177,7 @@
   background: var(--blue-b);
   color: var(--catalogue-on-blue);
 }
-.ogm-asset-flag-send {
+.ogm-asset-flag .ogm-asset-flag-send {
   background: var(--blue-b);
   color: var(--catalogue-on-blue);
 }

@@ -37,6 +37,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Wet Pixels
+
+[living-water.md](living-water.md) and `scripts/living_water.py` build on **Wet Pixels** by Dead Internet Studios,
+<https://github.com/DeadInternetStudios/wet-pixels>, read and run at commit `68471a99ae86a81ebef5d671bae8ee5d6cd2933c`
+(0.2.0 alpha). None of its code is copied here; the script writes files it reads. It is under the MIT License, with the
+same text as above and this notice, which stays with anything taken from it:
+
+```text
+Copyright (c) 2026 Dead Internet Studios
+```
+
+The two-phase current in the game water is Alex Vlachos's method ("Water Flow in Portal 2", SIGGRAPH 2010 course notes,
+<https://advances.realtimerendering.com/s2010/>).
+
 ## What was dropped, and why
 
 | pixelcore | dropped because |

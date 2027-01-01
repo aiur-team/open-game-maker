@@ -1,8 +1,8 @@
 defmodule OgmVoice.DictationSocket do
   @moduledoc """
-  Bounded WebSocket owner for one target-bound Scribe dictation session.
+  Bounded WebSocket owner for one target-bound dictation session.
 
-  The pinned transcriber owns provider protocol, buffering, credentials and the
+  The configured transcriber owns provider protocol, buffering, credentials and the
   commit flush. This module owns only OGM token replay protection and its small
   browser wire.
   """

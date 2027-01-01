@@ -66,17 +66,18 @@ describe('a card on an open scene', () => {
     const finger = pointer(button('Floor'));
     finger.down(60, 700);
     await wait(450);
-    // The spot is above the finger, and here a little beside the middle of the cell.
+    // V2SceneCrypt: the spot is well above the finger, and here a little beside the middle of the cell.
     const [x, y] = middle(1, 2);
-    finger.move(x + 4, y + 39 + 3);
+    finger.move(x + 17 + 4, y + 83 + 3);
     await wait(50);
-    const [wide, high] = [128, 64].map((size) => size * useOpenMap.getState().map!.view.scale) as [number, number];
+    // The mark is a little inside the cell.
+    const [wide, high] = [112, 56].map((size) => size * useOpenMap.getState().map!.view.scale) as [number, number];
     const mark = ghost()!;
     expect(parseFloat(mark.style.left)).toBeCloseTo(x);
     expect(parseFloat(mark.style.top)).toBeCloseTo(y + high / 2 - 44);
     expect(parseFloat(mark.style.width)).toBeCloseTo(wide);
     expect(mark).not.toHaveAttribute('data-refused');
-    finger.up(x + 4, y + 39 + 3);
+    finger.up(x + 17 + 4, y + 83 + 3);
     await wait(50);
     expect(pieces()).toEqual(['floor 1,2']);
     expect(ghost()).toBeNull();
@@ -86,7 +87,6 @@ describe('a card on an open scene', () => {
     ['beside the scene', 'Floor', (): [number, number] => [20, 200]],
     ['under the panel', 'Floor', () => middle(2, 3)],
     ['anywhere when the scene cannot draw it', 'Rug', () => middle(2, 2)],
-    ['anywhere when it looks like nothing', 'Mark', () => middle(2, 2)],
   ])('is refused %s', async (_where, name, spot) => {
     await openScene();
     fireEvent.click(button(name));
@@ -128,6 +128,15 @@ describe('a card on an open scene', () => {
     await press([2, 1]);
     expect(pieces()).toEqual(['crate 2,1', 'floor 2,1', 'floor 3,1']);
   });
+});
+
+it('becomes a plain block when it has no asset yet, and is still that item', async () => {
+  await openScene();
+  fireEvent.click(button('Mark'));
+  await press([1, 2]);
+  expect(Object.values(present().objects)).toEqual([
+    { asset: 'item:mark', layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0, props: { item: 'mark' } },
+  ]);
 });
 
 describe('a card in hand over an open scene', () => {

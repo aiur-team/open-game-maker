@@ -83,9 +83,9 @@ function renderBuild(role: AdminMe['platformRole'], failOnce = false) {
   invalidated.forEach((key) => client.setQueryData(key, paused, { updatedAt: Date.now() }));
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/admin/builds/j_moon']}>
+      <MemoryRouter initialEntries={['/settings/tools/builds/j_moon']}>
         <Routes>
-          <Route path="/admin/builds/:jobId" element={<BuildDetail />} />
+          <Route path="/settings/tools/builds/:jobId" element={<BuildDetail />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

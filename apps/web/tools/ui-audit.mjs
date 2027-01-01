@@ -50,6 +50,8 @@ export const LIBRARY = {
     'AudioBrowserLayout',
     'SoundAlbum',
     'GlassEditorAlbum',
+    'GlassEditorShapes',
+    'GlassEditorPlan',
   ],
   'modal / sheet': ['GlassDialog', 'GlassSheet', 'GlassSaveSheet'],
   input: [

@@ -370,6 +370,28 @@ it('answers with as many lines as fit in one message', async () => {
   runtime.dispose();
 });
 
+/* In play it would talk over what is really said. */
+it('shows a line to the editor alone, and leaves the save as it was', async () => {
+  const showLine = vi.fn((id: string) =>
+    id === 'l1' ? { ok: true as const } : { ok: false as const, reason: 'Gone' },
+  );
+  const { runtime } = await start(() => ({ lines: () => [], showLine }));
+  expect((answers('ready')[0] as { editor: string[] }).editor).toContain('line.show');
+  const before = JSON.stringify(runtime.instance.serialize());
+  send('editor.line.show', { id: 'l1' });
+  send('editor.line.show', { id: 'l2' });
+  expect(JSON.stringify(runtime.instance.serialize())).toBe(before);
+  send('mode.set', { mode: 'play' });
+  send('editor.line.show', { id: 'l1' });
+  expect(answers('editor.line.shown')).toEqual([
+    { ok: true },
+    { ok: false, reason: 'Gone' },
+    { ok: false, reason: 'The game is running' },
+  ]);
+  expect(showLine).toHaveBeenCalledTimes(2);
+  runtime.dispose();
+});
+
 it('plays a build whose editor block is wrong', async () => {
   const { runtime, saved } = await start(undefined, {}, { test: 7, play: 7 });
   expect(runtime.advance(100)).toBe(6);

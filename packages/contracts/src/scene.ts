@@ -8,6 +8,10 @@ export const SCENE_SCHEMA_VERSION = 1;
 /** Generic grid-based adapter for a scene made from locked 3D models. */
 export const SCENE_MODEL_PACK_ADAPTER = 'models-3d';
 
+/** What a piece of a model scene has for an asset when its item has none: the map draws a plain block for it. */
+export const sceneItemAsset = (item: string) => `item:${item}`;
+export const isSceneItemAsset = (asset: string) => asset.startsWith('item:');
+
 /** Readable ids: agents write scene files by hand. */
 export const SceneIdSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 export const SceneCellSchema = z.string().regex(/^-?\d+,-?\d+$/);

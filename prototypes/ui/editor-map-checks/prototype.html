@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Map checks</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .drawer{max-height:506px}
+.ev .laypill.wide{top:96px;left:86px}
+/* Why the room stays out of the pool: once, beside the layers, flat because it is only read. */
+.ev .why{position:absolute;z-index:6;display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 14px 6px 10px;border-radius:18px;background:rgba(15,14,22,.82);color:var(--orange);font:700 14px/1.2 var(--body)}
+.ev .scenes{display:flex;flex-direction:column;gap:8px;padding:0 12px}
+.ev .scenes .mcard{padding:8px 6px 4px;flex:none}
+.ev .pool{display:flex;align-items:center;gap:8px;padding:0 0 6px 4px}
+.ev .pool .grow{flex:1;min-width:0}
+.ev .pool .sub{font-size:13px}
+.ev .pool .gb.round{width:48px;height:48px;flex:none}
+.ev .scn1{display:flex;align-items:center;gap:10px;min-height:60px;padding:4px 0;border-top:1px solid rgba(242,234,214,.07)}
+.ev .scn1 .pic{position:relative;width:52px;height:52px;flex:none;border-radius:12px;background:#1a1824;display:grid;place-items:center}
+.ev .scn1 .ab-tmid{min-height:48px;justify-content:center;border:0;background:none;padding:0;color:var(--ink);text-align:left}
+.ev .scn1.draft .ab-tsub{color:var(--orange)}
+.ev .scn1 .gb.round{width:48px;height:48px;flex:none}
+/* The rolled floor. */
+.ev .roll{border-top:1px solid rgba(242,234,214,.07);padding:10px 0 8px}
+.ev .roll svg.plan{display:block;width:100%;border-radius:12px;background:#0d0c13}
+.ev .roll .under{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 6px 0;font:700 14px/1.2 var(--body)}
+.ev .roll .gap{display:flex;align-items:center;gap:6px;color:var(--orange)}
+.ev .swab{width:14px;height:14px;border-radius:4px;flex:none;margin-right:2px}
+/* Room shapes behind the plus. */
+.ev .shapes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:none}
+.ev .shapes .tile .im{display:grid;place-items:center;background:#1a1824}
+.ev .shapes .tile .nm{text-align:center}
+.ev .dress{padding-right:4px;min-height:48px}
+.ev .dress .again{width:48px;height:48px;flex:none;margin:0;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--ink)}
+.ev .tile .im.drawn{display:grid;place-items:center}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script src="scene.js"></script>
+<script>
+/* ?state=closed|doors|door|starts|roll|roll-none|trail|dress-bare|dress|dress-full; &long is German. */
+LINES.warn = '<path d="M12 4l9.5 16h-19z"/><path d="M12 10v4.5M12 17.4v.1"/>';
+LINES.dice = '<rect x="4" y="4" width="16" height="16" rx="4"/><g fill="currentColor" stroke="none"><circle cx="8.400" cy="8.400" r="1.500"/><circle cx="15.600" cy="8.400" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="8.400" cy="15.600" r="1.500"/><circle cx="15.600" cy="15.600" r="1.500"/></g>';
+LINES.shuffle = '<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.7-1 3.5-2.4M13.5 9.4C14.300 8 15.400 7 17 7h3"/><path d="M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/>';
+LINES.brush = '<path d="M14.500 4.500l5 5-7.500 7.500-5-5zM7 12l-2 2c-1.500 1.500-.5 3-2 5.500 3 .5 5-.5 6.500-2l2.500-2.500"/>';
+LINES.layers = '<path d="M3 16.500l9 5 9-5M3 12l9 5 9-5M3 7.500l9 5 9-5-9-5z"/>';
+Object.assign(PLACE, wide ? { x: 405, y: 250, w: 43 } : { x: 198, y: 222, w: 23 });
+if (!wide && ['closed', 'doors', 'door', 'trail'].includes(state)) PLACE.y = 240;
+
+/* The drawing on the map: 7 x 7 cells of floor, two openings. */
+const SIZE = 7;
+const FLOOR = ['#a7adca', '#9ca2c0'];
+const PILLAR = ['#c9cde3', '#7d82a3', '#9ea3c2'];
+const DOORS = [[0, 3], [3, 6]];
+const key = ([x, y]) => `${x},${y}`;
+const back = (out, closed) => {
+  /* Low walls round the floor, open where a door is. */
+  for (let x = 0; x < SIZE; x++) out += block(x, -1, 0.8, PILLAR, 1.01);
+  for (let y = 0; y < SIZE; y++) if (closed || y !== 3) out += block(-1, y, 0.8, PILLAR, 1.01);
+  return out;
+};
+const markProblem = ([x, y]) => cell(x, y, 'fill="url(#hatch)" stroke="var(--orange)" stroke-width="2.5"', 0.94);
+const markDoor = ([x, y], bad) => {
+  const [cx, cy] = spot(x, y);
+  const s = PLACE.w / 46;
+  const colour = bad ? 'var(--orange)' : 'var(--green)';
+  return `${cell(x, y, `fill="${colour}" fill-opacity=".22" stroke="${colour}" stroke-width="3"`, 0.94)}<g transform="translate(${cx} ${cy}) scale(${Math.max(s, 0.75)})"><path d="M-11 8v-15a11 11 0 0 1 22 0v15z" fill="#15131d" stroke="${colour}" stroke-width="3"></path></g>`;
+};
+const HATCH = '<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="var(--orange)" fill-opacity=".3"></rect><rect width="4" height="9" fill="var(--orange)" fill-opacity=".6"></rect></pattern></defs>';
+
+/* Pieces of a set, drawn of plain shapes: feet at 0,0, a cell is about 46 wide. */
+const PIECES = {
+  cross: '<ellipse rx="17" ry="7" fill="#000" opacity=".25"></ellipse><path d="M-15 2v-9l6-4h18l6 4v9z" fill="#7d82a3"></path><path d="M-5-10v-20h-9v-9h9v-10h10v10h9v9h-9v20z" fill="#c9cde3"></path>',
+  round: '<ellipse rx="17" ry="7" fill="#000" opacity=".25"></ellipse><path d="M-14 2v-24a14 14 0 0 1 28 0v24z" fill="#b3b8d4"></path><path d="M-7-20h14M-7-12h14" stroke="#7d82a3" stroke-width="3"></path>',
+  candle: '<ellipse rx="12" ry="5" fill="#000" opacity=".25"></ellipse><path d="M-10 1v-9h20v9z" fill="#7d5836"></path><path d="M-4-8v-16h8v16z" fill="#f2ead6"></path><path d="M0-38c5 6 5 11 0 12-5-1-5-6 0-12z" fill="#ffbf32"></path>',
+};
+const piece = (kind, x, y) => {
+  const [left, top] = spot(x, y);
+  return `<g transform="translate(${left} ${top + 4}) scale(${(PLACE.w / 46) * 1.05})">${PIECES[kind]}</g>`;
+};
+const picture = (kind) => `<svg viewBox="-26 -54 52 66" width="72%" height="72%" aria-hidden="true">${PIECES[kind]}</svg>`;
+/* What the slider strews, in the order it adds them: mostly along the walls, never beside a door. */
+const STREWN = [['round', 0, 0], ['candle', 6, 1], ['cross', 2, 0], ['round', 0, 5], ['candle', 5, 6], ['cross', 6, 4], ['round', 4, 0], ['candle', 0, 1], ['round', 6, 6], ['cross', 1, 6], ['round', 6, 0], ['candle', 3, 1], ['cross', 5, 3], ['candle', 1, 5], ['round', 5, 5], ['round', 6, 2]];
+const AMOUNT = { 'dress-bare': 0, dress: 40, 'dress-full': 100 }[state];
+const strewn = AMOUNT == null ? [] : STREWN.slice(0, Math.round((STREWN.length * AMOUNT) / 100));
+
+function room() {
+  const closed = state === 'closed';
+  const pillars = closed ? [[4, 0], [4, 1], [5, 2], [6, 2], [4, 2]] : state === 'door' ? [] : [[2, 2], [4, 4]];
+  const shut = closed ? [[5, 0], [6, 0], [5, 1], [6, 1]] : [];
+  let out = back(HATCH);
+  const missing = state === 'door' ? [[1, 2], [1, 3], [1, 4], [0, 2], [0, 4], [1, 1], [1, 5]] : [];
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) if (!missing.some((one) => key(one) === key([x, y]))) out += cell(x, y, `fill="${FLOOR[(x + y) % 2]}"`, 1.01);
+  out += shut.map(markProblem).join('');
+  if (['closed', 'doors', 'door'].includes(state)) out += DOORS.map((one, i) => markDoor(one, state === 'door' && i === 0)).join('');
+  const standing = AMOUNT == null ? pillars.map(([x, y]) => ({ x, y, svg: block(x, y, 1, PILLAR, 0.62) })) : [['cross', 3, 3], ...strewn].map(([kind, x, y]) => ({ x, y, svg: piece(kind, x, y) }));
+  out += standing.sort((a, b) => a.x + a.y - b.x - b.y).map(({ svg }) => svg).join('');
+  if (state === 'trail') {
+    /* The way walked at the last try, through fractions of cells. */
+    const way = [[0, 3], [1.2, 3.1], [2, 3.4], [3, 2.8], [3.6, 1.6], [4.8, 1.1], [5.5, 2], [5.4, 3.6], [5.2, 5], [4, 5.4], [3.1, 5.3], [3, 6]].map(([x, y]) => spot(x, y));
+    const line = way.reduce((path, [x, y], i) => (i ? `${path} Q${way[i - 1].join(' ')} ${(way[i - 1][0] + x) / 2} ${(way[i - 1][1] + y) / 2}` : `M${x} ${y}`), '') + ` L${way.at(-1).join(' ')}`;
+    out += `<path d="${line}" fill="none" stroke="#0f1a22" stroke-opacity=".55" stroke-width="9" stroke-linecap="round"></path><path d="${line}" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"></path><circle cx="${way[0][0]}" cy="${way[0][1]}" r="7" fill="var(--acc)"></circle><circle cx="${way.at(-1)[0]}" cy="${way.at(-1)[1]}" r="8" fill="#15131d" stroke="var(--acc)" stroke-width="4"></circle>`;
+  }
+  return canvas(out, 2);
+}
+
+/* The panel: Map, with its own chips. */
+const crumbs = (open, { set, more = '' } = {}) => {
+  const chips = set ? ['Cave', 'Crypt', 'Mine', 'Decor'] : ['Scenes', LONG ? 'Böden und Wände' : 'Floors & walls', LONG ? 'Ausstattung' : 'Set dressing'];
+  let out = panelHead({ root: 'Map', open, chips });
+  if (set) out = out.replace('aria-current="false">Map</button>', `aria-current="false">Map</button>${icon('crumb', 14, 2.4).replace('<svg', '<svg class="sep"')}<button class="ab-crumb">${set}</button>`);
+  return more ? out.replace(round('gear', 'Settings', 'aria-pressed="false"'), more + round('gear', 'Settings', 'aria-pressed="false"')) : out;
+};
+const drawn = (name, inside, on = false) => `<div class="ab-cell"><button class="tile ab-asset${on ? ' sel' : ''}" aria-pressed="${on}" aria-label="${name}"><span class="im drawn">${inside}</span><span class="nm">${name}</span></button></div>`;
+const mini = (inside) => `<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden="true">${inside}</svg>`;
+const floors = [
+  drawn('Floor', mini('<path d="M30 16 54 30 30 44 6 30z" fill="#a7adca"></path>'), true),
+  drawn('Wall', mini('<path d="M10 22v20l20 11V33z" fill="#7d82a3"></path><path d="M50 22v20L30 53V33z" fill="#9ea3c2"></path><path d="M30 11 50 22 30 33 10 22z" fill="#c9cde3"></path>')),
+  drawn('Doorway', mini('<path d="M12 50V22a18 18 0 0 1 36 0v28h-9V24a9 9 0 0 0-18 0v26z" fill="#9ea3c2"></path>')),
+  drawn('Pillar', mini('<path d="M21 16v28l9 5V21z" fill="#7d82a3"></path><path d="M39 16v28l-9 5V21z" fill="#9ea3c2"></path><path d="M30 11l9 5-9 5-9-5z" fill="#c9cde3"></path>')),
+];
+const tray = (cards) => `<div class="scr"><div class="tiles ${wide ? 'grid3' : 'tray'}">${cards.join('')}</div></div>`;
+const buttons = '<div class="set" style="flex:none;padding-top:8px"><div class="two"><button class="btn ghost sm">History</button><button class="btn sm info">Try it</button></div></div>';
+
+/* Shapes the game declares, as rows of cells. */
+const SHAPES = [['Temple', '.###.|.###.|#####|#####'], ['Hall', '######|######|######'], ['Cross', '..##..|..##..|######|######|..##..|..##..'], ['Ring', '#####|#...#|#...#|#####'], ['Corner', '##...|##...|#####|#####'], ['Passage', '#.....|######|.....#'], [LONG ? 'Säulengang mit Nische' : 'Alcove', '.##..|#####|#####|..##.']];
+const silhouette = (rows, size = 44, colour = '#a7adca') => {
+  const lines = rows.split('|');
+  const one = Math.min(size / lines[0].length, size / lines.length);
+  const cells = lines.flatMap((line, y) => [...line].map((mark, x) => (mark === '#' ? `<rect x="${x * one}" y="${y * one}" width="${one + 0.3}" height="${one + 0.3}"></rect>` : '')));
+  return `<svg width="${lines[0].length * one}" height="${lines.length * one}" fill="${colour}" shape-rendering="crispEdges" aria-hidden="true">${cells.join('')}</svg>`;
+};
+const shape = (name, inside) => `<div class="ab-cell"><button class="tile ab-asset" aria-label="${name}"><span class="im">${inside}</span><span class="nm">${name}</span></button></div>`;
+const shapes = `<div class="shapes" role="group" aria-label="Start with">${shape(LONG ? 'Leer' : 'Empty', '<svg width="40" height="40" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 5" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="6"></rect></svg>')}${SHAPES.map(([name, rows]) => shape(name, silhouette(rows))).join('')}</div>`;
+
+const CRYPT = 'var(--acc)';
+const TORCH = 'var(--purple)';
+const rolled = state === 'roll';
+const scene = (name, where, rows, colour, draft) =>
+  `<div class="scn1${draft ? ' draft' : ''}"><span class="pic">${silhouette(rows, 34, colour || (draft ? '#6b6f8a' : '#a7adca'))}</span><button class="ab-tmid" aria-label="Open ${name}"><span class="ab-tname">${name}</span><span class="ab-tsub"><span>${where}</span></span></button>${round('minus', `Remove ${name}`)}</div>`;
+/* A floor as rows of cells: 1 and 2 are the person's scenes. */
+const PLAN = [
+  '..####..........22222.....',
+  '..####..........22222..###',
+  '..####...#######22222..###',
+  '..####...#.....#22222..###',
+  '..S########....#..#....###',
+  '..####...#.....#..#.....#.',
+  '...#.....#######..#######.',
+  '...#........#.....#.......',
+  '.111111.....#...#####.....',
+  '.111111######...#####.....',
+  '.111111.........####E.....',
+  '.111111.........#####.....',
+];
+const COLOURS = { 1: CRYPT, 2: TORCH, '#': '#5d607f', S: 'var(--ink)', E: 'var(--ink)' };
+const plan = () => {
+  const size = 10;
+  const cells = PLAN.flatMap((line, y) => [...line].map((mark, x) => (mark === '.' ? '' : `<rect x="${x * size}" y="${y * size}" width="${size + 0.3}" height="${size + 0.3}" fill="${!rolled && '12'.includes(mark) ? COLOURS['#'] : COLOURS[mark]}"></rect>`)));
+  return `<svg class="plan" shape-rendering="crispEdges" viewBox="-6 -6 ${PLAN[0].length * size + 12} ${PLAN.length * size + 12}" role="img" aria-label="${rolled ? 'Floor 3 with Crypt hall and Torch hall' : 'Floor 8 with none of your scenes'}">${cells.join('')}</svg>`;
+};
+const rolling = rolled || state === 'roll-none';
+const roll = rolling ? `<div class="roll">${plan()}<div class="under"><span>Floor ${rolled ? 3 : 8}</span><span class="gap">${icon('warn', 18)}No room for floors 7–9</span></div></div>` : '';
+const pool = `<section class="mgrp mcard" aria-label="Dungeon pool"><div class="pool"><div class="grow"><div class="h3">Dungeon pool</div><div class="sub">Floors 1–9</div></div><span class="cnt">2</span>${round('dice', 'Roll a floor')}${round('plus', 'Add a scene', `aria-expanded="${state === 'starts'}"`)}</div>${roll}${scene('Crypt hall', 'Crypt · floors 2–3 · 35%', SHAPES[0][1], rolled ? CRYPT : '')}${scene('Torch hall', 'Cave · floors 1–6 · 70%', SHAPES[1][1], rolled ? TORCH : '')}</section>`;
+const drafts = `<section class="mgrp mcard" aria-label="Draft scenes"><div class="pool"><div class="grow h3">Draft scenes</div></div>${scene('Timber room', 'Draft: part of it is closed off', SHAPES[3][1], '', true)}</section>`;
+const scenes = (...rows) => `<div class="scr"><div class="scenes">${rows.join('')}</div></div>`;
+
+const dressing = `<div class="set" style="flex:none;padding-bottom:10px"><div class="ctl dress">${named(LONG ? 'Ausstattung' : 'Dressing')}<div class="slider"><div class="track" role="slider" aria-label="Dressing" aria-valuenow="${AMOUNT}" tabindex="0"><b style="width:${AMOUNT}%"></b><i style="left:${AMOUNT}%"></i></div></div><span class="v">${AMOUNT}%</span><button class="again" aria-label="Reshuffle" ${AMOUNT ? '' : 'disabled'}>${icon('shuffle', 20)}</button></div></div>`;
+const inside = {
+  starts: () => crumbs('Scenes') + scenes(`<input class="input" type="text" aria-label="Scene name" placeholder="Scene name" style="flex:none">`, shapes, pool, drafts),
+  roll: () => crumbs('Scenes') + scenes(pool, drafts) + buttons,
+  trail: () => crumbs(LONG ? 'Böden und Wände' : 'Floors & walls', { more: round('brush', 'Paint', `aria-pressed="${state !== 'trail'}"`) }) + tray(floors),
+  dress: () => crumbs('Crypt', { set: LONG ? 'Ausstattung' : 'Set dressing' }) + dressing + tray([drawn('Gravestone', picture('cross')), drawn('Round stone', picture('round')), drawn('Candle', picture('candle')), drawn('More', `<span class="more">${icon('more', 28)}</span>`)]),
+}[AMOUNT != null ? 'dress' : rolling ? 'roll' : state === 'starts' ? 'starts' : 'trail']();
+
+const WHY = { closed: LONG ? 'Ein Teil davon ist abgeschlossen' : 'Part of it is closed off', door: LONG ? 'Tür nicht verbunden' : 'Door not connected' }[state];
+const empty = state === 'starts';
+const ground = `<div class="blank"></div><div class="grid-iso" style="${wide ? 'left:90px;right:430px;top:150px;height:560px' : 'left:20px;right:20px;top:150px;height:400px'}"></div>`;
+const layers = `<div class="pane strong laypill${wide ? ' wide' : ''}"><button class="orb" aria-label="Layers">${icon('layers')}</button></div>`;
+const why = WHY ? `<output class="why" style="${wide ? 'top:108px;left:156px' : 'top:145px;left:194px;right:6px;font-size:13px;gap:6px;padding:6px 8px'}">${icon('warn', 18)}${WHY}</output>` : '';
+screen({ category: 'Map', over: ground + (empty ? '' : room()) + layers + why, section: panel(inside, { width: 340 }) });
+document.querySelector('[aria-label="Map"]').setAttribute('aria-pressed', 'true');
+</script>
+</body>
+</html>

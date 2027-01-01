@@ -111,7 +111,7 @@ export const hostToGameSchema = z
     envelope('mode.set', z.looseObject({ mode: playMode })),
     envelope('mode:edit', empty),
     envelope('mode:play', empty),
-    envelope('scene.apply', z.looseObject({ doc: z.unknown() })),
+    envelope('scene.apply', z.looseObject({ doc: z.unknown(), here: z.string().min(1).max(200).optional() })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
     envelope('scenes.result', sceneResultSchema),
@@ -136,7 +136,7 @@ export const hostToGameSchema = z
         dpr: z.number().positive(),
         orientation: z.enum(['landscape', 'portrait']),
         safe: insetsSchema,
-        controlsInset: insetsSchema.optional(),
+        ...{ controlsInset: insetsSchema.optional(), hud: insetsSchema.optional() },
       }),
     ),
     envelope(

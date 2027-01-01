@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CogTools } from './GameTools';
+import '../../../test/all-windows';
 
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'staff' } } }) }));
 

@@ -1,5 +1,7 @@
 import type { ScreenRoute } from '../../app/screen';
-import { ConnectGitHubScreen } from './ConnectGitHubScreen';
+import { lazyScreen } from '../../app/lazy-screen';
+
+const ConnectGitHubScreen = lazyScreen(() => import('./ConnectGitHubScreen'), 'ConnectGitHubScreen');
 
 export const route: ScreenRoute = {
   path: '/connect/github',

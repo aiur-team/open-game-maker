@@ -58,7 +58,7 @@ it('has the requests of every screen tied to its design, and the pictures they a
 
 it('sends a chat once, and nothing again to a reader that comes back', () => {
   const stream = (since: number) =>
-    fixtureStream('new-game-talk', new URL(`http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat?since=${since}`));
+    fixtureStream('new-game-talk-desktop', new URL(`http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat?since=${since}`));
   expect(stream(0)?.match(/^data: /gm)).toHaveLength(3);
   expect(stream(3)).toBe('retry: 60000\n\n');
   expect(fixtureStream('new-game-vibe', new URL('http://127.0.0.1/api/v1/jobs/draft%3Ad1/chat'))).toBeUndefined();

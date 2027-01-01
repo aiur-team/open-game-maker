@@ -7,23 +7,38 @@ import {
   sceneExtent,
   type SceneDrawPiece as SpriteDrawPiece,
 } from '@gm/sdk/iso';
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
+import {
+  isSceneItemAsset,
+  SCENE_MODEL_PACK_ADAPTER,
+  type SceneDoc,
+  type ScenePackAdapter,
+} from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
-import type { Cell, TileRef } from './edit';
+import type { Cell, SceneRules, TileRef } from './edit';
 
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
 export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
+/** The value of a colour token. */
+export type ReadToken = (name: string) => string;
+/** Reads the colours of an element, or of the editor's board, which the map lies outside of. */
+export function colorsOf(element = document.querySelector('.ogm-board')): ReadToken {
+  const style = getComputedStyle(element ?? document.documentElement);
+  return (name) => style.getPropertyValue(name).trim();
+}
+export type PlainPiece = Pick<SceneDrawPiece, 'asset' | 'x' | 'y' | 'center'>;
 
 /**
  * What the map maker needs from a scene's pack (#1209): its placement rules and how to draw and pick its pieces. The
  * editor itself knows no pack; a scene opens only when its `packAdapter` has an entry here.
  */
 export type MapPack = {
-  adapter: ScenePackAdapter;
+  adapter: SceneRules;
   /** Visible pieces back to front, positioned in map pixels. */
   draw(doc: SceneDoc): SceneDrawPiece[];
+  /** Draws a piece without an image in its own way. False when it has none. */
+  drawPlain?(context: CanvasRenderingContext2D, doc: SceneDoc, piece: PlainPiece, token: ReadToken): boolean;
   extent(doc: SceneDoc): { left: number; top: number; width: number; height: number };
   cellAt(doc: SceneDoc, point: Point): Cell | undefined;
   cellCenter(doc: SceneDoc, cell: Cell): Point;
@@ -68,10 +83,20 @@ export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
   return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
 }
 
-/** Whether a scene of this pack can show an asset: one of models needs its model, the others a drawn side. */
-export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefined): boolean =>
-  sprite !== undefined &&
-  (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
+/** Whether a scene of this pack can show an asset: one of models its models and plain blocks, the others a drawn side. */
+export function canDraw({ adapter }: MapPack, sprites: Sprites, asset: string): boolean {
+  const sprite = sprites[asset];
+  if (adapter.id === SCENE_MODEL_PACK_ADAPTER) return isSceneItemAsset(asset) || sprite?.model !== undefined;
+  return sprite !== undefined && Object.keys(sprite.facings).length > 0;
+}
+
+/** The assets a map can draw, by the layer they go to. */
+export function assetsByGroup(pack: MapPack, sprites: Sprites): Record<string, string[]> {
+  const groups: Record<string, string[]> = {};
+  for (const asset of Object.keys(sprites).sort())
+    if (canDraw(pack, sprites, asset)) (groups[pack.layerFor(asset)] ??= []).push(asset);
+  return groups;
+}
 
 /** A cell's corners, from the pack's own cell centres there (a diamond on an iso grid). */
 export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point[] =>
@@ -109,7 +134,7 @@ export function drawPiece(
 
 /** `t1:pack/tiles/environment/chest-a1@2026-11-01` → `Chest a1`, for labels a screen reader reads. */
 export function assetName(asset: string): string {
-  const name = (asset.split('/').at(-1) ?? asset).replace(/@.*$/, '').replace(/[-_]+/g, ' ');
+  const name = (asset.split('/').at(-1) ?? asset).replace(/@.*$|^item:/g, '').replace(/[-_]+/g, ' ');
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

@@ -7,16 +7,16 @@
     "sound.music": []
   },
   "entities": {
-    "spawn_01K8ZTEMP00000000000000001": {
-      "id": "spawn_01K8ZTEMP00000000000000001",
-      "prefab": "spawn",
+    "start_01K8ZTEMP00000000000000001": {
+      "id": "start_01K8ZTEMP00000000000000001",
+      "prefab": "start",
       "level": "main",
       "origin": "build",
       "props": { "x": 96, "y": 400 }
     },
-    "spawn_01K8ZTEMP00000000000000002": {
-      "id": "spawn_01K8ZTEMP00000000000000002",
-      "prefab": "spawn",
+    "start_01K8ZTEMP00000000000000002": {
+      "id": "start_01K8ZTEMP00000000000000002",
+      "prefab": "start",
       "level": "main",
       "origin": "build",
       "props": { "x": 192, "y": 400 }

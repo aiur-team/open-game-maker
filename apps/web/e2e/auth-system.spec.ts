@@ -408,7 +408,7 @@ for (const viewport of [
       system.seedChat();
       system.exhaustWeeklyJobs();
       await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-      await page.getByRole('link', { name: /^Resources/ }).tap();
+      await page.getByRole('link', { name: 'Budget' }).tap();
       await expect(page.getByRole('region', { name: 'Minerals and Gas' })).toBeVisible();
       await expect(page.getByText('0 / 0')).toHaveCount(1);
       await expect(page.getByText(/^Edits/)).toHaveCount(0);

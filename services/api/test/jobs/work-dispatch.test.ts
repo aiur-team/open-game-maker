@@ -36,12 +36,14 @@ it('queues through the work runner by default', () => {
   const { deps, fleet, result } = dispatch();
   expect(deps.registry.workRunner).not.toBeNull();
   expect(result.intake.fleet).not.toBe(fleet);
+  expect(result.intake.backend).toBe('github');
 });
 
 it('keeps aiur dispatch untouched in aiur mode', () => {
   const { deps, fleet, result } = dispatch('aiur');
   expect(deps.registry.workRunner).toBeNull();
   expect(result.intake.fleet).toBe(fleet);
+  expect(result.intake.backend).toBe('aiur');
 });
 
 it('refuses an unknown mode at startup', () => {

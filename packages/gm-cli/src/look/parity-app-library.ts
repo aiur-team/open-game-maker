@@ -172,25 +172,29 @@ const category = (id: string, label: string, count: number, packs: number) => ({
 const level = (trail: object[], categories: object[], assets: object[] = []) => ({
   trail,
   categories,
-  packs: Object.fromEntries((assets as typeof monsters).map(({ pack }) => [pack.id, 1])),
+  packs: (assets as typeof monsters).reduce<Record<string, number>>(
+    (counts, { pack }) => ({ ...counts, [pack.id]: (counts[pack.id] ?? 0) + 1 }),
+    {},
+  ),
   assets,
   nextCursor: null,
 });
-const way = [
+const toThem = [
   ['visual', 'Visual'],
   ['pixel', 'Pixel art'],
   ['ssi', 'SSI'],
   ['monsters', 'Monsters'],
 ] as const;
-const steps = way.map(([id, label]) => ({ id, label }));
+type Way = readonly (readonly [id: string, label: string])[];
 type Browse = { path: string[]; packs?: string[] };
 const browsing =
-  (all: typeof monsters) =>
+  (all: typeof monsters, way: Way = toThem) =>
   ({ path, packs }: Browse) => {
+    const steps = way.map(([id, label]) => ({ id, label }));
     const assets = all.filter(({ pack }) => !packs?.length || packs.includes(pack.id));
     const next = way[path.length];
     if (!next) return level(steps, [], assets);
-    const beside = next[0] === 'monsters' ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
+    const beside = path.length === 3 ? ['Characters', 'Monsters', 'Environment', 'Items'] : [next[1]];
     const categories = beside.map((label) =>
       category(label === next[1] ? next[0] : label.toLowerCase(), label, assets.length, 2),
     );
@@ -258,20 +262,66 @@ const scope = {
     })),
   ),
 };
-const toMonsters = async (page: Page) => {
-  for (const [, label] of way)
-    await page
-      .locator('.allowlist-screen')
-      .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
-      .last()
-      .click(timeout);
-  await showing('Warrior')(page);
+/** Off the last press, so nothing stands in its hover or focus look. */
+const away = async (page: Page) => {
+  await page.mouse.move(195, 700);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 };
+const toMonsters =
+  (screen: string, way: Way = toThem, last = 'Warrior') =>
+  async (page: Page) => {
+    for (const [, label] of way)
+      await page
+        .locator(screen)
+        .getByRole('button', { name: new RegExp(`^${label}`, 'iu') })
+        .last()
+        .click(timeout);
+    await showing(last)(page);
+  };
 const allowed = {
   ...catalogue,
   ...allowing,
   '/api/catalog/packs': { packs: monsters.map(({ pack }) => pack) },
 };
+
+/** ABCatalogueStates.dc.html: a game's monsters, two of them in the game and one with a thumb down. */
+const rated = [
+  asset('ssi-warrior', 'Warrior', '2D HD Undead Pack 1', 'd5643adb720286764f0cf965c93dcf50'),
+  asset('ssi-wizard', 'Wizard', '2D HD Undead Pack 1', '047b41b4be31852cb0c134f1f43c7359'),
+  asset('ssi-berserker', 'Berserker', '2D HD Undead Pack 1', '0eece84f63547ff287568103fd3c67cf'),
+  asset('ssi-enemy1', 'Enemy 1', 'Fantasy Tileset Isometric', '119c33ececd311531eabf0650a0cc0f8'),
+];
+const rating = {
+  ...catalogue,
+  ...allowing,
+  '/api/catalog/packs': { packs: rated.map(({ pack }) => pack) },
+  '/api/v1/games/dusk/assets/allowlist': {
+    assets: [{ id: 'ssi-warrior' }, { id: 'ssi-enemy1' }],
+    dislikes: [{ id: 'ssi-berserker', source: 'catalogue', at: '2026-12-20T10:00:00.000Z' }],
+  },
+};
+
+/** ABCatalogueFilters.dc.html: the characters of one style, from four packs. */
+const characters = [
+  asset('ssi-knight-hd', 'Knight', 'SSI 2D HD Character Knight', '0f39ec62dbeca3a9f7e3dc1a6555ae49'),
+  asset('ssi-player', 'Player', 'SSI Fantasy Tileset Isometric', '5e13d91aba568994ed4a0c4657ed2c51'),
+  asset('ssi-knight2d', 'Knight', 'SSI 2D Character Knight', '62744318cc9e5f96146b4960a68e452a'),
+  asset('ssi-spearman', 'Spearman', 'SSI 2D Character Pack 2', '2f990f2e76e5e08942d756e1a93294e8'),
+  asset('ssi-shaman', 'Shaman', 'SSI 2D Character Pack 2', 'be6decd04f7619f238e27410fe00f9cd'),
+];
+const toCharacters: Way = [...toThem.slice(0, 2), ['smallscaleint', 'SSI'], ['characters', 'Characters']];
+const ofPacks = { ...catalogue, '/api/catalog/packs': { packs: characters.map(({ pack }) => pack) } };
+const filtering = (pack?: string): AppFixture => ({
+  head: 'h1',
+  post: { '/api/catalog/browser': browsing(characters, toCharacters) },
+  get: ofPacks,
+  async arrive(page) {
+    await toMonsters('.catalogue-screen', toCharacters, 'Shaman')(page);
+    await page.getByRole('button', { name: /^Filter/u }).click(timeout);
+    if (pack) await page.getByRole('checkbox', { name: pack }).click(timeout);
+    await away(page);
+  },
+});
 
 /** The resources, the assets and an imported game's source. */
 export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
@@ -307,11 +357,54 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     get: catalogue,
     arrive: showing('19 packs'),
   },
+  'catalogue-rate': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(rated) },
+    get: rating,
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen')(page);
+      await page.getByRole('button', { name: /^Review Wizard/u }).click(timeout);
+      const review = page.getByRole('dialog', { name: 'Wizard' });
+      await review.getByRole('button', { name: /^Thumbs up/u }).click(timeout);
+      await review.getByLabel('Note').fill('Best one so far');
+      await away(page);
+    },
+  },
+  'catalogue-several': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(rated) },
+    get: rating,
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen')(page);
+      await page.getByRole('button', { name: 'Select several' }).click(timeout);
+      for (const name of ['Warrior', 'Enemy 1'])
+        await page.getByRole('checkbox', { name: new RegExp(name, 'u') }).click(timeout);
+      await away(page);
+    },
+  },
+  'catalogue-filter': filtering(),
+  'catalogue-filter-chosen': filtering('2D Character Pack 2'),
+  'catalogue-packs': {
+    head: 'h1',
+    post: { '/api/catalog/browser': browsing(characters, toCharacters) },
+    get: {
+      ...ofPacks,
+      ...allowing,
+      '/api/v1/games/dusk/assets/allowlist': { assets: [{ id: 'ssi-player' }, { id: 'ssi-knight2d' }] },
+    },
+    async arrive(page) {
+      await page.getByRole('button', { name: 'All assets' }).click(timeout);
+      await toMonsters('.catalogue-screen', toCharacters, 'Shaman')(page);
+      await away(page);
+    },
+  },
   'allowed-assets': {
     head: '.allowlist-screen h1',
     post: { '/api/catalog/browser': approved },
     get: allowed,
-    arrive: toMonsters,
+    arrive: toMonsters('.allowlist-screen'),
   },
   /* The sheet opens at its address; behind it, the board's page is at the monsters. */
   'asset-scope': {
@@ -325,7 +418,7 @@ export const LIBRARY_FIXTURES: Record<string, AppFixture> = {
     async arrive(page) {
       await page.getByRole('button', { name: /^Kenney/u }).waitFor(timeout);
       await page.keyboard.press('Escape');
-      await toMonsters(page);
+      await toMonsters('.allowlist-screen')(page);
       await page.getByRole('button', { name: 'Asset scope' }).click(timeout);
       await showing('Kenney')(page);
     },

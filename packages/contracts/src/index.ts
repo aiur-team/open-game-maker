@@ -5,6 +5,7 @@ export * from './validate.js';
 export * from './health.js';
 export * from './api.js';
 export * from './jobs.js';
+export * from './plan-steps.js';
 export * from './budget.js';
 export * from './analytics.js';
 export * from './reports.js';
@@ -18,6 +19,8 @@ export {
   BoundaryVerdict,
   CommitOp,
   CommitResult,
+  PastFinding,
+  PastLeft,
   GAMES_ROOT,
   PACKAGES_ROOT,
   ROOT_GAME_PATH,
@@ -62,7 +65,10 @@ export * from './media-meta.js';
 export * from './decision-inventory.js';
 export * from './image-slots.js';
 export * from './scene.js';
-export type { SceneVerdict } from './game-runtime.js';
+export * from './scene-here.js';
+export * from './editor-saves.js';
+export * from './offer-contents.js';
+export type { PoolRoll, SceneFindings, SceneTrail, SceneVerdict } from './game-runtime.js';
 export * from './game-headers.js';
 export * from './editor-library.js';
 export * from './assets-allowlist.js';
@@ -102,7 +108,9 @@ export * from './short-links.js';
 export * from './frame-stats.js';
 export * from './editor-context.js';
 export * from './editor-change.js';
+export * from './thing-change.js';
 export * from './chat-settings.js';
 export * from './agents.js';
 export * from './source-change.js';
 export * from './build-upload.js';
+export * from './game-plan.js';

@@ -1,4 +1,4 @@
-import { JobPlan, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
+import { JobPlan, MAX_STUDIO_STEPS, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { ChatSetting } from './settings-list.js';
@@ -7,7 +7,7 @@ export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
     complexity: z.number().int().min(1).max(5),
-    plan: JobPlan.omit({ context: true }),
+    plan: JobPlan.omit({ context: true }).extend({ tickets: JobPlan.shape.tickets.max(MAX_STUDIO_STEPS) }),
   })
   .strict();
 
@@ -59,6 +59,8 @@ export interface GameConversationAdapter {
     context?: EditorContext;
     /** The settings the answer may change. Without them every change request is work. */
     settings?: ChatSetting[];
+    /** The page can change placed things: the one the person selected, a kind or a tag (#4482). */
+    things?: true;
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;

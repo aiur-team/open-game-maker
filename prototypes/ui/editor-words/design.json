@@ -1,0 +1,135 @@
+{
+  "approval": {
+    "version": "cd8f1c27afb5",
+    "date": "2026-12-31",
+    "words": "Likes: Every line people say, changed right here; Tap a character: only their lines",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "scene.js",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "list",
+      "shows": "Every line, the one on screen first",
+      "at": "?state=list",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "open",
+      "shows": "A line open for writing; {name} can be put back",
+      "at": "?state=open",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "limit",
+      "shows": "No letters left",
+      "at": "?state=limit",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "changed",
+      "shows": "A changed line with its reset",
+      "at": "?state=changed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "silent",
+      "shows": "Its recording is off, because it says the old words",
+      "at": "?state=silent",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "gone",
+      "shows": "A changed line the game no longer has",
+      "at": "?state=gone",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "narrowed",
+      "shows": "A tap on a character: only their lines, the first one open",
+      "at": "?state=narrowed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "none",
+      "shows": "Nothing found",
+      "at": "?state=none",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "keyboard",
+      "shows": "The keyboard is open; twelve letters left",
+      "at": "?state=keyboard",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "Long German lines and names",
+      "at": "?state=list&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: what characters say",
+  "ticket": 4449,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449"
+  },
+  "date": "2026-12-31",
+  "version": "e57c2e520a32"
+}

@@ -3,7 +3,6 @@ import { Icon } from '../../components/Icon';
 import { GlassPane, GlassProgress, GlassRow, GlassSegmented } from '../../components/glass';
 
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
-import { SettingsPage } from '../../routes/settings/SettingsPage';
 import { useEnergy, useSetPreference } from './api';
 import { useResourceDollars } from './resource-dollars';
 import {
@@ -34,7 +33,7 @@ export function EnergyScreen() {
   const view = energy.data;
 
   return (
-    <SettingsPage title="Resources" back="/settings" alignWithMenu>
+    <div className="settings-columns">
       {energy.isPending ? (
         <p>Loading…</p>
       ) : energy.isError ? (
@@ -88,7 +87,7 @@ export function EnergyScreen() {
           </div>
         </>
       ) : null}
-    </SettingsPage>
+    </div>
   );
 }
 

@@ -11,6 +11,8 @@ export type AssetBrowserItem = {
   id: string;
   name: string;
   pack?: string;
+  /** The pack's name on a phone, where the parent style is already in the breadcrumb. */
+  packShort?: string;
   packId?: string;
   image?: string;
   imageMode?: AssetBrowserImage['mode'];
@@ -18,6 +20,8 @@ export type AssetBrowserItem = {
   license?: LicenceKind;
   ours?: boolean;
   canAllow?: boolean;
+  /** A picture that its own page would only show again. */
+  plain?: boolean;
   /** Set for a whole category or album, which is rated and selected as one thing. */
   categoryPath?: readonly string[];
   /** How many assets a whole category holds. */
@@ -58,6 +62,13 @@ export type AssetBrowserCategory = {
   selection?: { state: boolean | 'mixed'; selecting?: boolean; onToggle(): void };
   onClick(): void;
 };
+
+/**
+ * Whether an asset's page has more than its picture (creator 2026-12-23, #4048): Allowed assets says where the game uses
+ * it, and the Catalogue without a game sends it to one of the creator's games.
+ */
+export const hasOwnPage = (item: AssetBrowserItem, surface: AssetBrowserSurface, inGame: boolean) =>
+  !item.plain || surface === 'allowlist' || (surface === 'catalogue' && !inGame);
 
 export type AssetBrowserGroup = { id: string; label?: string; items: readonly AssetBrowserItem[] };
 
@@ -172,6 +183,8 @@ export type AssetBrowserWaveformLoader = (
 
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
+  /** What is listed still answers the words before the ones just typed. */
+  searching?: boolean;
   /** Selects several assets from the start, where picking them is what the screen is for. Elsewhere a button does. */
   startInBulk?: boolean;
   game?: { name: string; image?: string; comingSoonLogo?: boolean };

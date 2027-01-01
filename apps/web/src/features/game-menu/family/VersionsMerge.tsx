@@ -42,11 +42,12 @@ export function VersionsMerge({
 }) {
   const name = (id: string | undefined) => branches.find((branch) => branch.id === id)?.name;
   const { target, source, plan } = merge;
-  const started = useStartedMerge(step.gameId, { target, source, plan }, (id) =>
-    onStep({ kind: 'merge', target, source, plan: id }),
-  );
+  const onRestarted = (id: string) => onStep({ kind: 'merge', target, source, plan: id });
+  const started = useStartedMerge(step.gameId, { target, source, plan }, onRestarted);
   if (plan !== undefined)
-    return <PlannedMerge key={plan} {...{ ...step, target, name, onLeave }} planId={plan} source={source} />;
+    return (
+      <PlannedMerge key={plan} {...{ ...step, target, name, onLeave, onRestarted }} planId={plan} source={source} />
+    );
   return (
     <MergeWait
       {...step}
@@ -88,6 +89,7 @@ function PlannedMerge({
   source,
   name,
   onLeave,
+  onRestarted,
   ...step
 }: StepProps & {
   planId: string;
@@ -95,6 +97,7 @@ function PlannedMerge({
   source?: string;
   name(id: string | undefined): string | undefined;
   onLeave(): void;
+  onRestarted(id: string): void;
 }) {
   const merge = useMerge(step.gameId, target, planId);
   const [at, setAt] = useState(0);
@@ -123,6 +126,10 @@ function PlannedMerge({
   const land = async () => {
     if (await merge.land()) step.onDone(target);
   };
+  const restart = async () => {
+    const id = await merge.restart();
+    if (id !== undefined) onRestarted(id);
+  };
   return (
     <>
       <div className="mf-versions-step">
@@ -136,7 +143,12 @@ function PlannedMerge({
         )}
         {merge.error ? (
           <p className="versioning-dialog-error" role="alert">
-            {merge.error}
+            {merge.error}{' '}
+            {merge.outdated ? (
+              <GlassButton size="sm" disabled={merge.work !== undefined} onClick={() => void restart()}>
+                Start again
+              </GlassButton>
+            ) : null}
           </p>
         ) : null}
         <div className="mf-version-acts">
@@ -218,7 +230,8 @@ function ConflictSides({
         selected={chosen === resolution}
         aria-disabled={merge.choicesLocked || undefined}
         icon={
-          snapshot ? (
+          /* The design's picture says nothing of a scene, preset or fight. */
+          snapshot && !conflict.saved ? (
             <FramePreview gameId={gameId} entityId={conflict.entityId} snapshot={snapshot} />
           ) : (
             <span className="merge-frame" />

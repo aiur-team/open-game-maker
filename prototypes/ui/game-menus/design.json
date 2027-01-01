@@ -11,9 +11,13 @@
     "url": "https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf"
   },
   "date": "2026-12-08",
-  "version": "dbe192a60110",
+  "version": "4ef054716de9",
   "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved.",
   "changes": [
+    {
+      "words": "Make sure eye icons (and all icons) in circle buttons are always centered, enforced at a UI library level.",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2190"
+    },
     {
       "words": "this is the menu i expect on esc or menu button click",
       "url": "https://github.com/its-everdred/open-game-maker/issues/3774#issuecomment-7963116058"
@@ -29,6 +33,10 @@
     {
       "words": "The top nav should always be pinned elements. And if scrolling through a list like this, we can add a blur so that those elements are a little more clear to see",
       "url": "https://github.com/its-everdred/open-game-maker/issues/2974"
+    },
+    {
+      "words": "close up of the glass circle boarder we want to target for our glass buttons and cards; set it everywhere that has glass",
+      "url": "https://github.com/aiur-team/open-game-maker/issues/5022"
     }
   ],
   "code": [

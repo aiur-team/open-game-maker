@@ -7,7 +7,6 @@ import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import type { ControlDecl } from '@ogm/contracts/browser';
-
 import { ApiError, type ApiInit } from '../../lib/api/client';
 import { designServer } from '../editor/session-test-fixtures';
 import { agentsStartText } from '../energy/LimitReached';
@@ -19,6 +18,7 @@ import { chatWorkQueryKey } from './chat-work';
 import { useDock } from './dock';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
+import '../../test/all-windows';
 
 const fake = vi.hoisted(() => ({
   api: vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>(),

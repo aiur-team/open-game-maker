@@ -5,10 +5,11 @@ import { sceneImageUrl } from '../scene-media';
 import { addsOf, byOf, type Adds, type By } from '../tools/press';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { afterLift, pinchOf, tapSlack, type Gesture, type PressResult } from './gesture';
-import { drawGround } from './ground';
-import { cameBack, mapPoint, useMapOnPage, type View } from './open-map';
+import { cellShape, drawGround, outlineCell } from './ground';
+import { markPen, type Marks } from './marks';
+import { mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
-import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
+import { colorsOf, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { imageBounds, modelKey, pieceSource, type ImagePlace } from './piece-image';
 import { spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
@@ -91,12 +92,6 @@ function previewOf(
   );
 }
 
-function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
-  context.beginPath();
-  for (const { x, y } of cellCorners(pack, doc, cell)) context.lineTo(x, y);
-  context.closePath();
-}
-
 export function MapCanvas({
   doc,
   pack,
@@ -104,6 +99,7 @@ export function MapCanvas({
   selected = NONE,
   ghost,
   hover,
+  marks,
   inset,
   onPress,
   onDrag,
@@ -120,6 +116,7 @@ export function MapCanvas({
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
+  marks?: Marks;
   inset: Inset;
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
@@ -140,8 +137,8 @@ export function MapCanvas({
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture>(undefined);
   const pieces = pack.draw(doc);
-  const fit = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
-  useMapOnPage(canvas, pack, { doc, view, fit }, { pieces, pick: (at) => pick(at, pack.cellAt(doc, at)).pick });
+  const shown = { doc, view, see: setView };
+  useMapOnPage(canvas, pack, shown, { pieces, pick: (at) => pick(at, pack.cellAt(doc, at)).pick });
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -173,8 +170,8 @@ export function MapCanvas({
 
   /* Fit the map between the bars when it opens and whenever the space changes shape, and not when it is drawn on. */
   useLayoutEffect(() => {
-    if (size.width > 0 && size.height > 0) setView(cameBack(fit) ?? openingView(pack, doc, pieces, size, inset));
-  }, [fit]);
+    if (size.width > 0 && size.height > 0) setView(openingView(pack, doc, pieces, size, inset));
+  }, [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -193,8 +190,8 @@ export function MapCanvas({
     context.clearRect(-view.x / view.scale, -view.y / view.scale, size.width / view.scale, size.height / view.scale);
     context.imageSmoothingEnabled = view.scale < 1;
     const reload = () => setLoaded((count) => count + 1);
-    const style = getComputedStyle(element);
-    const color = (name: string) => style.getPropertyValue(name).trim();
+    const color = colorsOf(element);
+    const boardColor = colorsOf();
     const drawPiece = (
       piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'rotation' | 'center' | 'anchorY' | 'x' | 'y'> & {
         scale?: number;
@@ -205,14 +202,16 @@ export function MapCanvas({
       if (img && preview) {
         const { bounds } = imageBounds(piece, img, preview);
         context.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
-      } else {
+      } else if (!pack.drawPlain?.(context, doc, piece, boardColor)) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-empty');
         context.fill();
       }
     };
     drawGround(context, pack, doc, view.scale, color('--map-dots'));
+    const markBefore = markPen(context, pack, doc, marks, view.scale, color);
     for (const piece of pieces) {
+      if (!piece.floor) markBefore(piece.depth);
       drawPiece(piece);
       if (piece.floor && selected.some((ref) => piece.unit === unitOf(ref))) {
         cellShape(context, pack, doc, piece);
@@ -220,14 +219,10 @@ export function MapCanvas({
         context.fill();
       }
     }
-    const outline = (cell: Cell, color: string) => {
-      cellShape(context, pack, doc, cell);
-      context.lineWidth = 3 / view.scale;
-      context.strokeStyle = color;
-      context.stroke();
-    };
-    if (hover) outline(hover, color('--map-hover'));
-    for (const { cell } of selected) outline(parseCell(cell), color('--map-select'));
+    markBefore(Infinity);
+    if (hover) outlineCell(context, pack, doc, hover, view.scale, color('--map-hover'));
+    for (const { cell } of selected)
+      outlineCell(context, pack, doc, parseCell(cell), view.scale, color('--map-select'));
     if (ghost) {
       context.globalAlpha = 0.6;
       const center = pack.cellCenter(doc, ghost.cell);

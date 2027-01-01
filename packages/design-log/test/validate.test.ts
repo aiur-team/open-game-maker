@@ -222,6 +222,57 @@ describe('validateCommands', () => {
   });
 });
 
+describe('values that depend on each other', () => {
+  const number = (id: string, value: number, more: object = {}) =>
+    ({
+      ...{ id, label: id, scope: 'global', path: `/globals/${id}`, default: value },
+      widget: { kind: 'slider', min: 1, max: 60, step: 1 },
+      ...more,
+    }) as ControlDecl;
+  const controls = [
+    number('rules.levels', 5),
+    number('rules.start', 1, { below: { control: 'rules.levels' } }),
+    number('rules.fall', 0, {
+      widget: { kind: 'curve', min: 2, max: 60, step: 1, length: { control: 'rules.levels' } },
+      default: [48, 38, 28, 20, 14],
+    }),
+  ];
+  const set = (control: string, value: unknown) => ({ op: 'set' as const, control, targets: 'global' as const, value });
+  const check = (...commands: Parameters<typeof validateCommands>[2][number][]) =>
+    validateCommands(controls, baseDoc(), commands);
+  const refused = (index: number, code: string) => ({
+    ok: false,
+    errors: [{ path: `commands.${index}.value`, code }],
+  });
+
+  /* Apart, each of these fits its own widget, and the game would refuse the design they make. */
+  it('refuses a length without its curve, and a value above its limit', () => {
+    expect(check(set('rules.levels', 7))).toEqual(refused(0, 'value_length'));
+    expect(check(set('rules.fall', [48, 38]))).toEqual(refused(0, 'value_length'));
+    expect(check(set('rules.start', 6))).toEqual(refused(0, 'value_below'));
+  });
+
+  it('compares the whole step, whatever its order', () => {
+    const longer = set('rules.fall', [48, 38, 28, 20, 14, 14, 14]);
+    expect(check(longer, set('rules.start', 7), set('rules.levels', 7))).toEqual({ ok: true });
+  });
+
+  it('knows from the design after it what a reset goes back to', () => {
+    const doc = { ...baseDoc(), globals: { 'rules.levels': 7, 'rules.fall': [9, 8, 7, 6, 5, 4, 3] } };
+    const reset = [{ op: 'reset' as const, control: 'rules.levels', targets: 'global' as const }];
+    const after = { ...doc, globals: { 'rules.fall': doc.globals['rules.fall'] } };
+    expect(validateCommands(controls, doc, reset, after)).toEqual(refused(0, 'value_length'));
+    expect(validateCommands(controls, doc, reset)).toEqual({ ok: true });
+    const build = { ...after, globals: { ...after.globals, 'rules.levels': 7 } };
+    expect(validateCommands(controls, doc, reset, build)).toEqual({ ok: true });
+  });
+
+  it('leaves a design alone that was apart before, until one of the two is touched', () => {
+    const doc = { ...baseDoc(), globals: { 'rules.start': 9 } };
+    expect(validateCommands([...controls, slider], doc, [set('world.gravity', 9.5)])).toEqual({ ok: true });
+  });
+});
+
 describe('validatePatches', () => {
   it.each([
     [[{ op: 'replace', path: ['entities', 0, 'props'], value: {} }], 'array_entities'],

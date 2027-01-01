@@ -117,7 +117,7 @@ export function BrowserCategoryCard({
   const title = categoryTitle(category.label);
   const selection = bulk ? category.selection : undefined;
   return (
-    <div className="asset-browser-card-wrap" data-opens>
+    <div className="asset-browser-card-wrap" data-opens data-one={category.count === 1 || undefined}>
       <CatalogueTileFrame
         aria-label={`${title}, ${category.count} assets`}
         title={title}
@@ -325,6 +325,16 @@ export function BrowserAssetCircle({
 
 const stateLabels = { allowed: undefined, unallowed: 'Not yet allowed', disliked: 'Disliked' };
 
+const packCaption = ({ pack = '', packShort }: AssetBrowserItem) =>
+  packShort === undefined || packShort === pack ? (
+    pack
+  ) : (
+    <>
+      <span data-layout="sheet">{packShort}</span>
+      <span data-layout="rail">{pack}</span>
+    </>
+  );
+
 export function BrowserAssetCard({
   item,
   bulk,
@@ -347,7 +357,7 @@ export function BrowserAssetCard({
     <div className="asset-browser-card-wrap">
       <CatalogueTileFrame
         title={item.name}
-        subtitle={(item.state && stateLabels[item.state]) ?? item.pack ?? ''}
+        subtitle={(item.state && stateLabels[item.state]) ?? packCaption(item)}
         aria-label={reviewLabel(review)}
         aria-haspopup="dialog"
         className="asset-browser-asset"

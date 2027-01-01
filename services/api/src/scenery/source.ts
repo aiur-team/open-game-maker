@@ -1,21 +1,24 @@
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { promisify } from 'node:util';
 
+import { readGit, readGitBytes, sameAsHead } from '@ogm/config/checkout-git';
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import type { BlobStore } from '@ogm/blob-store';
 import {
   AssetsLockSchema,
   parseScenery,
+  ROOT_GAME_PATH,
   SceneIdSchema,
+  sceneSavePaths,
+  SceneSettingsFile,
   SceneRevisionSchema,
   type AssetsLock,
   type SceneHead,
   type SceneRevision,
   type Scenery,
 } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { migrateScene, sha256Canonical } from '@ogm/design-log';
 import type { Context } from 'hono';
 
@@ -23,10 +26,9 @@ import type { ApiBindings } from '../app/types.js';
 import { libraryOriginal, requireOriginal } from '../asset-originals/policy.js';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
-const runFile = promisify(execFile);
 
 async function branchObject(root: string, ref: string): Promise<string> {
-  const result = await runFile('git', ['-C', root, 'rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], {
+  const result = await readGit(root, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], {
     timeout: 5_000,
   });
   const sha = result.stdout.trim();
@@ -40,7 +42,7 @@ export async function resolveSceneryCommit(checkout: string, gamePath: string, r
 
 async function gitGameRoot(checkout: string, gamePath: string): Promise<string> {
   const base = await realpath(checkout);
-  const top = (await runFile('git', ['-C', base, 'rev-parse', '--show-toplevel'], { timeout: 5_000 })).stdout.trim();
+  const top = (await readGit(base, ['rev-parse', '--show-toplevel'], { timeout: 5_000 })).stdout.trim();
   if ((await realpath(top)) !== base) throw new Error('checkout is not a repository root');
   return contained(base, gamePath);
 }
@@ -48,26 +50,29 @@ async function gitGameRoot(checkout: string, gamePath: string): Promise<string> 
 async function branchFile(root: string, sha: string, path: string): Promise<Buffer> {
   if (isAbsolute(path) || path.split('/').some((part) => part === '..' || part === '.'))
     throw new Error('invalid path');
-  const prefix = (await runFile('git', ['-C', root, 'rev-parse', '--show-prefix'], { timeout: 5_000 })).stdout.trim();
-  const result = await runFile('git', ['-C', root, 'show', `${sha}:${prefix}${path}`], {
+  const prefix = (await readGit(root, ['rev-parse', '--show-prefix'], { timeout: 5_000 })).stdout.trim();
+  const result = await readGitBytes(root, ['show', `${sha}:${prefix}${path}`], {
     timeout: 5_000,
     maxBuffer: MAX_FILE_BYTES,
-    encoding: 'buffer',
   });
   return result.stdout;
 }
 
-async function sceneUpdatedAt(root: string, path: string): Promise<string> {
+async function metadataFolderAt(root: string, sha: string): Promise<string> {
+  const entry = await readGit(root, ['ls-tree', '--name-only', sha, '--', 'ogm/gm.manifest.json'], { timeout: 5_000 });
+  return entry.stdout.trim() ? 'ogm/' : '';
+}
+
+/** When the scene was last changed. No date when `git` is too slow to say: the file's own is the checkout's. */
+async function sceneUpdatedAt(root: string, path: string): Promise<string | undefined> {
   const modified = (await stat(path)).mtime.toISOString();
   try {
-    const args = ['-C', root];
-    const status = await runFile('git', [...args, 'status', '--porcelain', '--', 'scenery.json'], { timeout: 2_000 });
-    if (status.stdout.trim()) return modified;
-    const log = await runFile('git', [...args, 'log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 2_000 });
+    if (!(await sameAsHead(root, 'scenery.json', { timeout: 5_000 }))) return modified;
+    const log = await readGit(root, ['log', '-1', '--format=%cI', '--', 'scenery.json'], { timeout: 5_000 });
     const timestamp = Date.parse(log.stdout.trim());
     return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : modified;
-  } catch {
-    return modified;
+  } catch (error) {
+    return (error as { killed?: boolean }).killed ? undefined : modified;
   }
 }
 
@@ -84,11 +89,16 @@ export async function contained(root: string, path: string): Promise<string> {
 }
 
 /** Read only the registered game's lock and scenery, never arbitrary checkout paths. */
-export async function readGameLock(checkout: string, gamePath: string): Promise<{ root: string; lock: AssetsLock }> {
+export async function readGameLock(
+  checkout: string,
+  gamePath: string,
+): Promise<{ root: string; metadata: string; lock: AssetsLock }> {
   const root = await contained(checkout, gamePath);
-  const lockFile = await contained(root, 'assets.lock.json');
+  /* The lock of an imported game names its files from the repository's root all the same. */
+  const metadata = await metadataRoot(checkout, gamePath);
+  const lockFile = await contained(metadata, 'assets.lock.json');
   const lock = AssetsLockSchema.parse(JSON.parse(await readFile(lockFile, 'utf8')));
-  return { root, lock };
+  return { root, metadata, lock };
 }
 
 export async function readScenerySource(
@@ -100,12 +110,13 @@ export async function readScenerySource(
   if (ref) {
     const root = await gitGameRoot(checkout, gamePath);
     const commit = await branchObject(root, ref);
+    const folder = gamePath === ROOT_GAME_PATH ? await metadataFolderAt(root, commit) : '';
     const lock = AssetsLockSchema.parse(
-      JSON.parse((await branchFile(root, commit, 'assets.lock.json')).toString('utf8')),
+      JSON.parse((await branchFile(root, commit, `${folder}assets.lock.json`)).toString('utf8')),
     );
     let sceneFile: Buffer | undefined;
     try {
-      sceneFile = await branchFile(root, commit, 'scenery.json');
+      sceneFile = await branchFile(root, commit, `${folder}scenery.json`);
     } catch (error) {
       const stderr = (error as { stderr?: Buffer | string }).stderr;
       if (!stderr || !String(stderr).includes('does not exist in')) throw error;
@@ -122,13 +133,13 @@ export async function readScenerySource(
         };
     return { root, lock, scene: parseScenery(data, lock.assets), commit };
   }
-  const { root, lock } = await readGameLock(checkout, gamePath);
+  const { root, metadata, lock } = await readGameLock(checkout, gamePath);
   let data: unknown;
   let updatedAt: string | undefined;
   try {
-    const path = await contained(root, 'scenery.json');
+    const path = await contained(metadata, 'scenery.json');
     data = JSON.parse(await readFile(path, 'utf8'));
-    if (includeUpdatedAt) updatedAt = await sceneUpdatedAt(root, path);
+    if (includeUpdatedAt) updatedAt = await sceneUpdatedAt(metadata, path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     data = {
@@ -155,6 +166,8 @@ export type SceneSummary = {
   /** Content identity for a repository head, used by runtime enumeration. */
   hash?: string;
 };
+/** A scene that only the repository has yet. */
+export type CommittedScene = SceneSummary & { settings?: SceneSettingsFile };
 
 /** A scene's list entry from its committed log (revisions 1..rev in order). */
 export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSummary {
@@ -173,7 +186,46 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
     agents,
   };
 }
-export type SceneFiles = { head: SceneHead; log: SceneRevision[] };
+export type SceneFiles = { head: SceneHead; log: SceneRevision[]; settings?: SceneSettingsFile };
+
+async function readSettingsIn(dir: string, id: string): Promise<string | undefined> {
+  const path = join(dir, '..', sceneSavePaths(id).settings);
+  try {
+    await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  return readFile(await contained(dir, path), 'utf8');
+}
+
+/** The committed files of one scene; undefined for another game's scene and one nobody has saved. */
+export async function parseSceneFiles(
+  id: string,
+  read: { head: () => Promise<string>; log: () => Promise<string>; settings: () => Promise<string | undefined> },
+  game?: string | ReadonlySet<string>,
+): Promise<SceneFiles | undefined> {
+  const head = JSON.parse(await read.head()) as { rev?: unknown; doc?: unknown };
+  const rev = head.rev;
+  if (rev === 0) return undefined;
+  if (typeof rev !== 'number' || !Number.isSafeInteger(rev) || rev < 1) throw new Error('invalid scene revision');
+  const doc = migrateScene(head.doc).doc;
+  if (typeof game === 'string' ? doc.game !== game : game !== undefined && !game.has(doc.game)) return undefined;
+  if (doc.scene !== id) throw new Error('scene document does not match its filename');
+  const lines = (await read.log())
+    .split('\n')
+    .filter((line) => line.trim())
+    .slice(0, rev);
+  const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
+  if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
+    throw new Error('incomplete scene revision history');
+  const settings = await read.settings();
+  return {
+    head: { rev, doc },
+    log,
+    ...(settings === undefined ? {} : { settings: SceneSettingsFile.parse(JSON.parse(settings)) }),
+  };
+}
 
 /** One scene's committed head and log, read the way `gm scene pull` reads them; undefined when pull would refuse it. */
 async function readSceneIn(
@@ -183,33 +235,31 @@ async function readSceneIn(
   strict = false,
 ): Promise<SceneFiles | undefined> {
   if (!SceneIdSchema.safeParse(id).success) return undefined;
+  const text = async (name: string) => readFile(await contained(dir, name), 'utf8');
   try {
-    const head = JSON.parse(await readFile(await contained(dir, `${id}.scene.json`), 'utf8')) as {
-      rev?: unknown;
-      doc?: unknown;
-    };
-    const rev = head.rev;
-    if (rev === 0) return undefined;
-    if (typeof rev !== 'number' || !Number.isSafeInteger(rev) || rev < 1) throw new Error('invalid scene revision');
-    const doc = migrateScene(head.doc).doc;
-    if (typeof game === 'string' ? doc.game !== game : game !== undefined && !game.has(doc.game)) return undefined;
-    if (doc.scene !== id) throw new Error('scene document does not match its filename');
-    const lines = (await readFile(await contained(dir, `${id}.revs.jsonl`), 'utf8'))
-      .split('\n')
-      .filter((line) => line.trim())
-      .slice(0, rev);
-    const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
-    if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
-      throw new Error('incomplete scene revision history');
-    return { head: { rev, doc }, log };
+    return await parseSceneFiles(
+      id,
+      {
+        head: () => text(`${id}.scene.json`),
+        log: () => text(`${id}.revs.jsonl`),
+        settings: () => readSettingsIn(dir, id),
+      },
+      game,
+    );
   } catch (error) {
     if (strict) throw error;
     return undefined;
   }
 }
 
-async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
+/** An imported game keeps them in `ogm/`, with the other files we add to it. */
+async function metadataRoot(checkout: string, gamePath: string): Promise<string> {
   const root = await contained(checkout, gamePath);
+  return (gamePath === ROOT_GAME_PATH && overlayDirectory(root)) || root;
+}
+
+async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
+  const root = await metadataRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {
@@ -235,7 +285,7 @@ export async function readSceneFiles(
 /** Reserve even invalid or incomplete repository scenes; creating over one would hide its history. */
 export async function sceneFilesExist(checkout: string, gamePath: string, id: string): Promise<boolean> {
   if (!SceneIdSchema.safeParse(id).success) throw new Error('invalid scene id');
-  const root = await contained(checkout, gamePath);
+  const root = await metadataRoot(checkout, gamePath);
   try {
     await lstat(join(root, 'scenes'));
   } catch (error) {
@@ -267,17 +317,18 @@ export async function listSceneDocs(
   exclude: ReadonlySet<string> = new Set(),
   withHash = false,
   strict = false,
-): Promise<SceneSummary[]> {
+): Promise<CommittedScene[]> {
   const dir = await scenesDir(checkout, gamePath);
   if (!dir) return [];
-  const scenes: SceneSummary[] = [];
+  const scenes: CommittedScene[] = [];
   for (const name of (await readdir(dir)).sort()) {
     if (!name.endsWith('.scene.json')) continue;
     const id = name.slice(0, -'.scene.json'.length);
     if (exclude.has(id)) continue;
     const files = await readSceneIn(dir, id, game, strict);
     if (!files) continue;
-    const summary = sceneSummary(id, files.log);
+    const { settings } = files;
+    const summary = { ...sceneSummary(id, files.log), ...(settings && { settings }) };
     scenes.push(withHash ? { ...summary, hash: sha256Canonical(files.head.doc) } : summary);
   }
   return scenes;

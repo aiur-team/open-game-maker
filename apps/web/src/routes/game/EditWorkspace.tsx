@@ -8,17 +8,20 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FocusZone } from '../../lib/input';
+import { FocusZone, writes } from '../../lib/input';
 import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
 import type { EditorBar } from '../../features/editor/GameEditor';
+import { ComposerAway } from '../../features/build-chat/stop-composer-voice';
+import { ReviewDrafts } from '../../features/worker-builds/review-drafts';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
+import { EditChange } from './EditChange';
 import { EditConversation } from './EditConversation';
 import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
@@ -45,6 +48,10 @@ type EditWorkspaceProps = {
   barUntilSent?: boolean;
   /** Whether the creator has sent a message in this conversation, now or before. */
   hasSent?: boolean;
+  /** Editor v2: the creator's change, over the message bar while the chat is folded. */
+  change?: ReactNode;
+  /** Its open request has the message bar's place. */
+  reviewOpen?: boolean;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -118,6 +125,8 @@ export function EditWorkspace({
   lastSent = 0,
   barUntilSent = false,
   hasSent = false,
+  change,
+  reviewOpen = false,
 }: EditWorkspaceProps) {
   const firstMessageBar = barUntilSent && !hasSent;
   const [open, setOpen] = useState(false);
@@ -154,9 +163,6 @@ export function EditWorkspace({
     <PanelNavigationContext.Provider
       value={{
         chat: toggleChat,
-        openChat: () => {
-          if (!chatDisabledReason) setOpen(true);
-        },
         chatDisabledReason,
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
@@ -215,7 +221,7 @@ export function EditWorkspace({
               }}
             />
             {shell && chatOpen && !ticketChat ? <ChatHead title={chatTitle} onMinimise={() => setOpen(false)} /> : null}
-            {chat}
+            <ComposerAway value={reviewOpen}>{chat}</ComposerAway>
           </GlassSheet>
         )}
         {editing && !panelChat && !firstMessageBar && !(chatOpen && ticketChat) && (
@@ -233,6 +239,7 @@ export function EditWorkspace({
             <Icon name={chatOpen ? 'close' : 'chat'} />
           </GlassOrb>
         )}
+        {shell && composerOnly && !chatDisabledReason ? change : null}
         {editing && shell ? editor : null}
         {editing && !shell && editor != null && (
           <details className="edit-workspace-editor">
@@ -289,6 +296,10 @@ export function GameEditWorkspace({
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
   const [tasks, setTasks] = useState<readonly string[]>([]);
+  /* A half-made review goes with the request when the chat opens over it, and back. */
+  const [reviewDrafts] = useState(() => new Map());
+  const reviewFolded = useRef(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
@@ -307,45 +318,58 @@ export function GameEditWorkspace({
     [openedAt],
   );
   return (
-    <EditWorkspace
-      game={game}
-      editor={editor}
-      editing={editing}
-      shell={shell}
-      panelChat={shell || panelChat}
-      /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
-      ticketChat={
-        privateGameConversationEnabled()
-          ? tasks.length > 0
-          : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
-      }
-      chatTitle={conversation.title}
-      chatDisabledReason={chatDisabledReason}
-      onPanelMap={onPanelMap}
-      onPanelMapClose={onPanelMapClose}
-      lastReply={lastReply}
-      lastSent={lastSent}
-      barUntilSent={barUntilSent}
-      hasSent={hasSent}
-      chat={
-        chatDisabledReason ? (
-          (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
-        ) : (
-          <EditConversation
-            {...conversation}
-            placeholder={shell ? 'Ask for a change' : undefined}
-            onMessages={noteReplies}
-            onReply={noteReplyAt}
-            onSent={noteSent}
-            onHistory={noteHistory}
-            historyWhileClosed={barUntilSent}
-            tasks={tasks}
-            onTasks={setTasks}
-            suspendEditorPortals={suspendEditorPortals}
-          />
-        )
-      }
-    />
+    <ReviewDrafts value={reviewDrafts}>
+      <EditWorkspace
+        game={game}
+        editor={editor}
+        editing={editing}
+        shell={shell}
+        panelChat={shell || panelChat}
+        /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
+        ticketChat={
+          privateGameConversationEnabled()
+            ? tasks.length > 0
+            : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+        }
+        chatTitle={conversation.title}
+        chatDisabledReason={chatDisabledReason}
+        onPanelMap={onPanelMap}
+        onPanelMapClose={onPanelMapClose}
+        lastReply={lastReply}
+        lastSent={lastSent}
+        barUntilSent={barUntilSent}
+        hasSent={hasSent}
+        change={
+          conversation.job && (
+            <EditChange
+              key={conversation.job.id}
+              job={conversation.job}
+              folded={reviewFolded}
+              onReviewOpen={setReviewOpen}
+            />
+          )
+        }
+        reviewOpen={reviewOpen}
+        chat={
+          chatDisabledReason ? (
+            (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
+          ) : (
+            <EditConversation
+              {...conversation}
+              placeholder={shell ? 'Ask for a change' : undefined}
+              onMessages={noteReplies}
+              onReply={noteReplyAt}
+              onSent={noteSent}
+              onHistory={noteHistory}
+              historyWhileClosed={barUntilSent}
+              tasks={tasks}
+              onTasks={setTasks}
+              suspendEditorPortals={suspendEditorPortals}
+            />
+          )
+        }
+      />
+    </ReviewDrafts>
   );
 }
 
@@ -449,4 +473,10 @@ export function useEditorFrameMode(
     // The arena manages its own hold (#2521).
     if (mode === 'edit') void frame?.switchLiveMode?.(playing && !arenaActive ? 'play' : 'edit');
   }, [frame, mode, playing, arenaActive]);
+  /* The keys and the controller go to the game that plays, not to the button that started it. The arena does so itself.
+     A message that somebody types goes on. */
+  const plays = mode === 'edit' && playing && !arenaActive;
+  useEffect(() => {
+    if (plays && !writes()) frame?.focusGame?.();
+  }, [frame, plays]);
 }

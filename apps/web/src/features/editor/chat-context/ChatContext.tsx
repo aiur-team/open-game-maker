@@ -8,8 +8,18 @@ import { useOpenMap } from '../map/open-map';
 import { useThing } from '../place/attach';
 import { sceneWork, useSceneWork } from '../scenes/scene-work';
 import { useEditorShell } from '../shell';
+import { clearPointing, heardPointing, takeHeard, usePointing } from '../point/point-store';
 import { usePlacedThings } from '../tools/placed-things';
-import { buildContext, changedValues, contextParts, RECENT_MS, type ContextSource, type SceneStep } from './build';
+import type { Heard } from '../point/trail';
+import {
+  buildContext,
+  changedValues,
+  contextParts,
+  kindName,
+  RECENT_MS,
+  type ContextSource,
+  type SceneStep,
+} from './build';
 import { usePlayRecord } from './use-play-record';
 
 const MAX_STEPS = 20;
@@ -68,7 +78,15 @@ function chipsOf(
 ): readonly ContextChip[] {
   const { selected, changed, recent, play } = contextParts(source, Date.now());
   const chips: ContextChip[] = [];
-  const [one] = selected;
+  const { points = [], area } = source.pointing ?? {};
+  const named = (point: (typeof points)[number]) =>
+    'spot' in point ? 'Spot' : (point.name ?? kindName(source.shell, point.kind) ?? point.kind);
+  if (area) chips.push({ part: 'pointed', label: `Area, ${many(points.length, 'thing', 'things')}`, state: 'area' });
+  else
+    points.forEach((point, index) =>
+      chips.push({ part: 'pointed', no: index + 1, label: named(point), state: JSON.stringify(point) }),
+    );
+  const [one] = points.length ? [] : selected;
   if (one) {
     const only = selected.length === 1;
     chips.push({
@@ -108,9 +126,12 @@ export function ChatContext() {
   const { controls, editor, gameId, scene, sessionStore } = shell;
   const { arena, baselineReady = true, chatKey, defaults, frame, overrideKeys, propertyDefaults, session } = editor;
   const map = useOpenMap((open) => open.map !== undefined) ? scene : undefined;
-  const { selection, thing: find } = usePlacedThings();
+  const placed = usePlacedThings();
+  const { selection, thing: find } = placed;
   const sceneSteps = useSceneSteps(gameId, map);
   const play = usePlayRecord(arena, frame);
+  const points = usePointing((pointing) => pointing.points);
+  const area = usePointing((pointing) => pointing.area);
   const [now, expire] = useReducer((times: number) => times + 1, 0);
   const compared = useMemo(
     () =>
@@ -123,7 +144,7 @@ export function ChatContext() {
   const known = useRef<ContextSource['changed']>([]);
   if (compared) known.current = compared;
   const source: ContextSource = {
-    ...{ shell, selection, sceneSteps, changed: known.current, play },
+    ...{ shell, selection, sceneSteps, changed: known.current, play, pointing: { points, area } },
     map: map === undefined ? undefined : sceneWork(gameId, map).drawing?.history.present,
   };
   const latest = useRef(source);
@@ -134,18 +155,40 @@ export function ChatContext() {
   /* What is only tried out in a side version is no setting of the main one. */
   const isTrial = session.ephemeral;
   const next = editor.manifest.editor?.next;
-  const settings = useMemo(
-    () => (isTrial ? undefined : { controls, sessionStore, next }),
-    [isTrial, controls, sessionStore, next],
+  /* The chat reads the things, the steps and Undo as they are when it acts, not as they were at this render. */
+  const live = useRef({ placed, map, undo: editor.onUndo });
+  live.current = { placed, map, undo: editor.onUndo };
+  const settings = useMemo(() => {
+    if (isTrial) return undefined;
+    const depth = () => {
+      const open = live.current.map;
+      return open === undefined
+        ? (sessionStore.getState().steps?.length ?? 0)
+        : (sceneWork(gameId, open).drawing?.history.past.length ?? 0);
+    };
+    const history = { depth, undo: () => live.current.undo() };
+    return { controls, sessionStore, next, things: () => live.current.placed, history };
+  }, [isTrial, controls, sessionStore, next, gameId]);
+  const point = useMemo(
+    () =>
+      frame
+        ? { hold: frame.holdPause, sent: (heard?: Heard) => (heard ? takeHeard(heard) : clearPointing()) }
+        : undefined,
+    [frame],
   );
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {
       chips: JSON.parse(chips) as ContextChip[],
-      read: (without) => buildContext(latest.current, Date.now(), without),
+      read: (without, heard) => {
+        const source = latest.current;
+        const pointing = heard && source.pointing && heardPointing(source.pointing, heard);
+        return buildContext(pointing ? { ...source, pointing } : source, Date.now(), without);
+      },
       editor: settings,
+      point,
     });
-  }, [chatKey, chips, settings]);
+  }, [chatKey, chips, settings, point]);
 
   /* A step stops being recent by itself. */
   const steps = session.steps;

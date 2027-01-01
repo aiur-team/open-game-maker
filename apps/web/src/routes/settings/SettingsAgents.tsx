@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
 
 import type { AgentListResponse, AgentSummary } from '@ogm/contracts/agents';
 
@@ -10,36 +9,6 @@ import { endAgent, useAgents } from '../../lib/api/agents';
 import type { OptionalCapability } from '../../lib/api/client';
 import { AccessKeyDialog } from './AccessKeyDialog';
 import { lastSeen } from './last-seen';
-import { SettingsPage } from './SettingsPage';
-
-/** Shown only where agents can sign in. */
-export function SettingsAgentsRow() {
-  const { agents } = useAgents();
-  const label = useId();
-  const signedIn = agents.data?.available ? agents.data.value.agents : undefined;
-  if (!signedIn) return null;
-  return (
-    <Link
-      className="ogm-glass-row settings-row"
-      to="/settings/agents"
-      aria-labelledby={label}
-      aria-describedby={`${label}-summary`}
-    >
-      <span className="settings-icon" aria-hidden="true">
-        <Icon name="passkey" />
-      </span>
-      <span className="settings-grow">
-        <span id={label}>Agents</span>
-        <small id={`${label}-summary`}>
-          {signedIn.length === 0
-            ? 'None signed in'
-            : `${signedIn.length} signed in · ${lastSeen(signedIn[0]!.lastSeenAt)}`}
-        </small>
-      </span>
-      <Icon name="forward" />
-    </Link>
-  );
-}
 
 const isKey = (agent: AgentSummary) => agent.kind === 'key';
 
@@ -66,14 +35,8 @@ export function SettingsAgents() {
   const signedIn = agents.data?.available ? agents.data.value.agents : undefined;
 
   return (
-    <SettingsPage title="Agents" back="/settings" alignWithMenu>
-      <div
-        className="settings-column settings-device-list"
-        role="region"
-        aria-label="Signed-in agents"
-        ref={listRef}
-        tabIndex={-1}
-      >
+    <>
+      <div className="settings-column" role="region" aria-label="Signed-in agents" ref={listRef} tabIndex={-1}>
         <h2 className="settings-cap">Signed in</h2>
         {agents.isPending && <p role="status">Loading agents…</p>}
         {agents.isError && (
@@ -154,6 +117,6 @@ export function SettingsAgents() {
           </div>
         </GlassDialog>
       )}
-    </SettingsPage>
+    </>
   );
 }

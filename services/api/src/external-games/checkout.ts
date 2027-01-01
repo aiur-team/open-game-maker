@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 
+import { fetchOrigin, readGit } from '@ogm/config/checkout-git';
 import { gameSourcePath, normalizeImportUrl, ROOT_GAME_PATH } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
 
@@ -12,46 +11,19 @@ import { HttpError } from '../app/errors.js';
 import { sceneCheckout } from '../scenes/identity.js';
 import { withCheckoutSlot } from './checkout-limit.js';
 
-const exec = promisify(execFile);
 const shaPattern = /^[a-f0-9]{40}$/u;
-const mainRef = 'refs/ogm/external-source/main';
 const mainFetches = new Map<string, Promise<string>>();
 
-async function git(root: string, ...args: string[]): Promise<string> {
-  const result = await exec('git', ['-C', root, ...args], {
-    timeout: 5_000,
-    maxBuffer: 256 * 1024,
-  });
+async function git(root: string, ...args: Parameters<typeof readGit>[1]): Promise<string> {
+  const result = await readGit(root, args, { timeout: 5_000, maxBuffer: 256 * 1024 });
   return result.stdout.trim();
 }
 
-/** Refresh only our ref. The shared game checkout also serves builds and other Git readers. */
+/** The shared game checkout also serves builds and other Git readers, so its refs stay as they are. */
 async function fetchMainCommit(root: string): Promise<string> {
   const pending = mainFetches.get(root);
   if (pending) return pending;
-  const fetch = exec(
-    'env',
-    [
-      'GIT_TERMINAL_PROMPT=0',
-      'git',
-      '-C',
-      root,
-      '-c',
-      'credential.interactive=never',
-      '-c',
-      'core.hooksPath=/dev/null',
-      'fetch',
-      '--no-tags',
-      '--no-prune',
-      '--no-write-fetch-head',
-      '--no-recurse-submodules',
-      '--no-auto-maintenance',
-      '--refmap=',
-      'origin',
-      `+refs/heads/main:${mainRef}`,
-    ],
-    { timeout: 15_000, maxBuffer: 256 * 1024 },
-  ).then(() => git(root, 'rev-parse', '--verify', '--end-of-options', `${mainRef}^{commit}`));
+  const fetch = fetchOrigin(root, 'main', { timeout: 15_000, maxBuffer: 256 * 1024 }).then(([commit]) => commit ?? '');
   mainFetches.set(root, fetch);
   try {
     return await fetch;

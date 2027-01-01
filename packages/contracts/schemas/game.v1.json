@@ -240,6 +240,25 @@
                             "type": "string",
                             "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
                           },
+                          "block": {
+                            "type": "object",
+                            "properties": {
+                              "color": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "height": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "height"
+                            ],
+                            "additionalProperties": {}
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -289,6 +308,30 @@
                         "room",
                         "test"
                       ]
+                    },
+                    "scatter": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "on": {
+                          "minItems": 1,
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                          }
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "on"
+                      ],
+                      "additionalProperties": {}
                     },
                     "size": {
                       "type": "array",
@@ -708,6 +751,25 @@
                                   "type": "string",
                                   "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
                                 },
+                                "block": {
+                                  "type": "object",
+                                  "properties": {
+                                    "color": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    "height": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 4
+                                    }
+                                  },
+                                  "required": [
+                                    "color",
+                                    "height"
+                                  ],
+                                  "additionalProperties": {}
+                                },
                                 "data": {
                                   "type": "object",
                                   "propertyNames": {
@@ -757,6 +819,30 @@
                               "room",
                               "test"
                             ]
+                          },
+                          "scatter": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "on": {
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                                }
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "on"
+                            ],
+                            "additionalProperties": {}
                           },
                           "size": {
                             "type": "array",
@@ -1145,6 +1231,67 @@
                       ],
                       "additionalProperties": {}
                     },
+                    "starts": {
+                      "type": "object",
+                      "properties": {
+                        "tiles": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[^.\\s]$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                          }
+                        },
+                        "fields": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "shapes": {
+                          "minItems": 1,
+                          "maxItems": 24,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "rows": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "rows"
+                            ],
+                            "additionalProperties": {}
+                          }
+                        }
+                      },
+                      "required": [
+                        "tiles",
+                        "shapes"
+                      ],
+                      "additionalProperties": {}
+                    },
                     "fields": {
                       "minItems": 1,
                       "maxItems": 20,
@@ -1511,6 +1658,25 @@
                           "thumbnail": {
                             "type": "string",
                             "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
+                          },
+                          "block": {
+                            "type": "object",
+                            "properties": {
+                              "color": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "height": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 4
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "height"
+                            ],
+                            "additionalProperties": {}
                           },
                           "data": {
                             "type": "object",
@@ -3124,6 +3290,15 @@
             "right"
           ],
           "additionalProperties": false
+        },
+        "oncePerWait": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
         },
         "mouse": {
           "type": "string",

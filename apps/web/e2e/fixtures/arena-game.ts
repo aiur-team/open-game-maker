@@ -1,6 +1,6 @@
 import type { Hd2dSceneConfig } from '@gm/sdk/hd2d';
 import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, PlacementResult, Vec3 } from '@ogm/contracts';
-import type { HeldThing } from '@ogm/contracts/game';
+import type { EditorRing, HeldThing } from '@ogm/contracts/game';
 import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
 
 /* From the source, for the parts of `createHd2d` that need no renderer. */
@@ -35,12 +35,21 @@ let held: HeldThing | undefined;
 const heldStates: string[] = [];
 const draws = (window as { __drawsHeld?: boolean }).__drawsHeld === true;
 
+/* A game that draws the rings under its things, or says it will not, or fails at it: only where a spec asks. */
+const ringsHow = (window as { __drawsRings?: 'yes' | 'no' | 'fails' }).__drawsRings;
+let rings: readonly EditorRing[] = [];
+let ringLists = 0;
+const drawsRings = {
+  drawRings(list: readonly EditorRing[]) {
+    ringLists += 1;
+    rings = list;
+    if (ringsHow === 'fails') throw new Error('no floor');
+    return ringsHow === 'yes';
+  },
+};
+
 /* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
 const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
-
-/* A build that can put its player somewhere, also only then. */
-const startsAnywhere = (window as { __startsAnywhere?: boolean }).__startsAnywhere === true;
-let startedAt: Vec3 | undefined;
 
 /* A scene with a light, which tints its floor, and every light the editor sent it to look at. */
 const own = (window as { __light?: Hd2dSceneConfig }).__light;
@@ -85,13 +94,7 @@ const game: GameModule<Design, CounterSave> = {
         return held?.position != null;
       },
     };
-    const startsHere = {
-      playFrom(position: Vec3): PlacementResult {
-        startedAt = position;
-        return { ok: true };
-      },
-    };
-    return Object.assign(instance, draws ? drawsHeld : {}, startsAnywhere ? startsHere : {}, {
+    return Object.assign(instance, draws ? drawsHeld : {}, ringsHow ? drawsRings : {}, {
       rewinds,
       applyDesign({ entities = {}, globals: values = {} }: Design) {
         globals = values;
@@ -149,7 +152,8 @@ const state = () => {
     selected,
     held,
     heldStates,
-    startedAt,
+    rings,
+    ringLists,
     light,
     lights,
     weather,
@@ -190,6 +194,23 @@ runtime.onFrame(() => {
     const radius = w / 4 + Math.sin(performance.now() / 200) * (w / 12);
     context.arc((held.position[0] + 0.5) * w, (held.position[2] + 0.5) * h, radius, 0, 2 * Math.PI);
     context.fill();
+  }
+  for (const { id, at, width, height, line, color } of rings) {
+    const spot = at ?? runtime.instance.worldToScreen!(id);
+    if (!spot) continue;
+    context.strokeStyle = color;
+    context.lineWidth = line;
+    context.beginPath();
+    context.ellipse(
+      spot.x * innerWidth,
+      spot.y * innerHeight,
+      (width - line) / 2,
+      (height - line) / 2,
+      0,
+      0,
+      2 * Math.PI,
+    );
+    context.stroke();
   }
   context.fillStyle = 'seagreen';
   for (const { position } of arena) {

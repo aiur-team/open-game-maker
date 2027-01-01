@@ -50,18 +50,21 @@ test('a scene’s row says what is on its canvas, also before it is saved', asyn
   await page.mouse.click(x, y);
   await expect(button(page, 'Save')).toBeEnabled();
   await scenes.click();
-  await expect(row).toContainText('Draft: not checked yet');
+  /* The game looks at the drawing itself (#4458), so the creator need not save to hear what is missing. */
+  await expect(row).toContainText('Draft: no doorway');
+  await expect(button(page, 'Save')).toBeEnabled();
 
   await button(page, 'Undo').click();
   await expect(note).toHaveText('Draft');
   await button(page, 'Redo').click();
   await button(page, 'Save').click();
+  await expect(button(page, 'Saved')).toBeVisible();
   await expect(row).toContainText('Draft: no doorway');
 });
 
 for (const turned of [false, true])
   for (const marked of [true, false])
-    test(`${marked ? 'a marked HUD is away in Edit' : 'a HUD with no mark stays'}, and nothing moves at Play${turned ? ', turned' : ''}`, async ({
+    test(`${marked ? 'a marked HUD is below the bars in Edit' : 'a HUD with no mark stays'}, and the game stays at Play${turned ? ', turned' : ''}`, async ({
       page,
     }) => {
       const { width, height } = page.viewportSize()!;
@@ -78,15 +81,18 @@ for (const turned of [false, true])
           .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().bottom));
         return Math.max(...boxes);
       };
-      const shown = () => expect(hearts).toBeVisible({ visible: !marked });
+      const belowBar = () => expect.poll(async () => (await top()) - (await bar())).toBeGreaterThanOrEqual(0);
       /* Below the top bar already: the host said so before Play. */
       await expect.poll(top).toBeGreaterThanOrEqual(66);
-      await shown();
+      await expect(hearts).toBeVisible();
+      /* The bars have a second row while edited (#5174). */
+      if (marked) await belowBar();
       const edited = { top: await top(), frame: await frame() };
       await button(page, 'Play').click();
       await expect(hearts).toBeVisible();
-      await expect.poll(async () => (await top()) - (await bar())).toBeGreaterThanOrEqual(0);
-      await expect.poll(top).toBe(edited.top);
+      if (marked) await expect.poll(() => hearts.evaluate((element) => element.style.translate)).toBe('');
+      else await expect.poll(top).toBe(edited.top);
+      await belowBar();
       /* The game shows through the message bar in Edit, and in Play ends above it, so that it covers none of the game's
          own buttons (#4271). Its top and its sides stay. */
       const screen = page.viewportSize()!;
@@ -97,6 +103,6 @@ for (const turned of [false, true])
       expect(played.y + played.height).toBeLessThanOrEqual(message.y);
       await button(page, 'Edit').click();
       await expect.poll(frame).toEqual(edited.frame);
-      await shown();
+      await expect(hearts).toBeVisible();
       await expect.poll(top).toBe(edited.top);
     });

@@ -34,31 +34,24 @@
 .ogm-slider-field[data-changed='true'] > output {
   color: var(--ogm-role-create);
 }
-/* The changed value is the way back. It looks like any value, and takes a finger on the whole height of its row. */
-.ogm-slider-field > output > button {
-  position: relative;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.ogm-slider-field > output > button::after {
-  position: absolute;
-  inset: -15px -10px -15px -8px;
-  content: '';
-}
-.ogm-slider-field > output > button:focus-visible {
-  border-radius: 4px;
-  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
-  outline-offset: 4px;
-}
-.ogm-slider-field > output > button:disabled {
-  cursor: default;
-}
 .ogm-glass-slider[data-changed='true'] {
   --ogm-slider-accent: var(--ogm-role-create);
+}
+/* It moves several values, and they are not on its way: a hollow knob and no fill. */
+.ogm-slider-field:has(> [data-off]) {
+  --ogm-slider-accent: var(--ogm-component-progress-track);
+}
+.ogm-glass-slider[data-off]::-webkit-slider-thumb {
+  background: var(--slider-hollow-fill);
+  box-shadow:
+    inset 0 0 0 3px var(--ogm-component-white),
+    var(--ogm-component-slider-shadow);
+}
+.ogm-glass-slider[data-off]::-moz-range-thumb {
+  background: var(--slider-hollow-fill);
+  box-shadow:
+    inset 0 0 0 3px var(--ogm-component-white),
+    var(--ogm-component-slider-shadow);
 }
 .ogm-glass-orb.ogm-glass-reset {
   width: 28px;
@@ -160,4 +153,10 @@
 .ev .set .ogm-glass-range > .ogm-glass-slider {
   width: calc(100% + var(--ogm-component-slider-height));
   margin-inline: calc(var(--ogm-component-slider-height) / -2);
+}
+/* Beside a slider a long word breaks, so every slider starts at the same place. */
+.ev .set .ogm-dev-control-label:has(+ .ogm-slider-field) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }

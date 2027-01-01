@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   packAssets,
@@ -11,7 +11,9 @@ import {
 } from '../../components/asset-browser/new-game-browser.testing';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { scopeTransport } from '../../features/scope-chat/transport';
-import { route } from './route';
+import { NewGameScreen, route } from './route';
+
+beforeAll(() => NewGameScreen.load());
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('../admin/api', () => ({
@@ -43,9 +45,9 @@ function open(entry: string) {
 
 /** A browser drops the page without running React's clean-up, so put back what that clean-up removes. */
 function refresh({ view, address }: ReturnType<typeof open>, entry = address()) {
-  const kept = Object.entries(sessionStorage);
+  const kept = [sessionStorage, localStorage].map((store) => [store, Object.entries(store)] as const);
   view.unmount();
-  for (const [key, value] of kept) sessionStorage.setItem(key, value as string);
+  for (const [store, entries] of kept) for (const [key, value] of entries) store.setItem(key, value as string);
   return open(entry);
 }
 
@@ -53,6 +55,7 @@ const pick = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => Response.json([])),
@@ -89,6 +92,35 @@ it('comes back to the same Talk conversation and picks after a refresh', async (
   expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
 });
 
+it('turns the picks into the finished card once the plan is ready, and keeps the talk open', async () => {
+  vi.mocked(scopeTransport.getSession).mockResolvedValue({
+    sessionId: 'd_1',
+    chatJobId: 'draft:d_1',
+    status: 'agreed',
+    scope: {
+      session_id: 'd_1',
+      revision: 1,
+      title: 'Lantern Isle',
+      tagline: 'Relight the harbour before night falls.',
+      summary: 'A cozy island adventure.',
+      scope: { included: [], excluded: [] },
+      tickets: [{ key: 'a', title: 'Island', skills: [], dependsOn: [], acceptanceCriteria: ['It loads.'] }],
+      complexity: 1,
+      open_questions: [],
+      ideas: [],
+    },
+  });
+  const wizard = open('/new?step=genre');
+  fireEvent.click(pick('Adventure'));
+  await wizard.go('/new?step=talk');
+
+  const card = await screen.findByRole('region', { name: 'Lantern Isle' });
+  expect(within(card).getByText('Relight the harbour before night falls.')).toBeVisible();
+  expect(within(card).getByRole('group', { name: 'Your picks' })).toHaveTextContent('Adventure');
+  expect(screen.getAllByRole('group', { name: 'Your picks' })).toHaveLength(1);
+  expect(screen.getByText('Find a lantern.')).toBeVisible();
+});
+
 it('keeps the first pick through a refresh on the page a New Game link opens', () => {
   const wizard = open('/new');
   fireEvent.click(pick('Adventure'));
@@ -120,22 +152,31 @@ it.each([
   },
 );
 
-it('starts empty when New Game is opened again after leaving it', async () => {
+it('keeps New Game and its conversation when the maker steps out to another page (#3256)', async () => {
   const wizard = open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
   await wizard.go('/new?step=talk');
   await screen.findByText('Find a lantern.');
   await wizard.go('/all');
-  await waitFor(() => expect(scopeTransport.abandonSession).toHaveBeenCalledWith('new-draft', 'd_1'));
-  expect(sessionStorage).toHaveLength(0);
+  expect(scopeTransport.abandonSession).not.toHaveBeenCalled();
 
   await wizard.go('/new');
-  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  expect(wizard.address()).toBe('/new?step=talk');
+  await screen.findByText('Find a lantern.');
+  expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
 });
 
-it('ignores an unfinished wizard when a New Game link is loaded', () => {
+it('offers a wizard closed with the app back from a New Game link, and lets the maker start over (#3256)', async () => {
   const wizard = open('/new?step=genre');
   fireEvent.click(pick('Adventure'));
-  refresh(wizard, '/new');
-  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+  const again = refresh(wizard, '/new');
+  expect(await screen.findByRole('dialog', { name: 'Continue your new game?' })).toBeVisible();
+  expect(again.address()).toBe('/new?step=genre');
+  fireEvent.click(pick('Continue'));
+  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
+  refresh(again, '/new');
+  fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+  await waitFor(() => expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false'));
+  expect(screen.queryByRole('dialog', { name: 'Continue your new game?' })).toBeNull();
 });

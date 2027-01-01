@@ -26,6 +26,33 @@ const art = {
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </>
   ),
+  cloud: (
+    <>
+      <path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z" />
+    </>
+  ),
+  rain: (
+    <>
+      <path d="M7 14a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 5.5 4.3 4.3 0 0 1 17.5 14z" />
+      <path d="M8 17.5l-1 3M12.5 17.5l-1 3M17 17.5l-1 3" />
+    </>
+  ),
+  bulb: (
+    <>
+      <path d="M9 17c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7zM9.5 20.5h5" />
+    </>
+  ),
+  focus: (
+    <>
+      <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  leaf: (
+    <>
+      <path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 14M5 21c1-6 4-9 9-11" />
+    </>
+  ),
   route: (
     <>
       <circle cx="6" cy="18" r="2" />
@@ -40,6 +67,12 @@ const art = {
       <circle cx="15" cy="15" r="1.2" />
       <circle cx="15" cy="9" r="1.2" />
       <circle cx="9" cy="15" r="1.2" />
+    </>
+  ),
+  shuffle: (
+    <>
+      <path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.6 0 2.7-1 3.5-2.4M13.5 9.4C14.3 8 15.4 7 17 7h3" />
+      <path d="M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
     </>
   ),
   split: (
@@ -151,6 +184,9 @@ const art = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  /* A stepper's are shorter (V2PlaceEdit). */
+  'step-more': <path d="M12 6v12M6 12h12" />,
+  'step-less': <path d="M6 12h12" />,
   duplicate: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="2.5" />
@@ -189,6 +225,19 @@ const art = {
     </>
   ),
   still: <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />,
+  /* To look at a line in the game, and a recording that is not heard (prototypes/ui/editor-words). */
+  eye: (
+    <>
+      <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </>
+  ),
+  silent: (
+    <>
+      <path d="M5 9.5v5h3.2L13 18.5v-13L8.2 9.5z" />
+      <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+    </>
+  ),
   unseen: (
     <>
       <path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.3 7.7A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9" />

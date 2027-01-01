@@ -19,7 +19,6 @@ import { fileURLToPath } from 'node:url';
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
 import {
-  browserPathsMeta,
   CLASSIFICATION_PROJECTION_VERSION,
   restrictRows,
   smallAllowedQuery,
@@ -28,6 +27,7 @@ import {
   type SavedBrowserPaths,
 } from './catalog-browser-snapshot.js';
 import { catalogueFtsMatch } from './catalog-fts-query.js';
+import { browserTablesMeta, currentTables, hitsSearch } from './catalog-hits.js';
 import { LEAN_REDUCED, leanOf } from './catalog-snapshot-projection.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
@@ -209,7 +209,7 @@ export async function writeCatalogSnapshot(
         rank: rank && {
           ...rank,
           names: [...rank.names],
-          fields: rank.fields.map(([weight, tokens]) => [weight, tokens.join(' ')]),
+          fields: rank.fields.map(([weight, tokens]) => [weight, tokens.trim()]),
         },
       };
       const lean = leanOf(asset);
@@ -265,7 +265,7 @@ export async function writeCatalogSnapshot(
         audioArt: [...scope.audioArt],
       } satisfies SavedScope),
       browse: JSON.stringify({ all: all.stats, game: game.stats } satisfies SavedBrowse),
-      ...browserPathsMeta(db, catalogue.assets, catalogue.packs),
+      ...browserTablesMeta(db, catalogue.assets, catalogue.packs),
     };
     const put = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
@@ -353,7 +353,7 @@ function restore(row: Row, text: string): CatalogAsset {
     state.rankDocuments.set(asset, {
       ...saved.rank,
       names: new Set(saved.rank.names),
-      fields: saved.rank.fields.map(([weight, tokens]) => [weight, tokens ? tokens.split(' ') : []]),
+      fields: saved.rank.fields.map(([weight, tokens]) => [weight, ` ${tokens} `]),
     });
   return asset;
 }
@@ -415,7 +415,7 @@ function openCatalogPublication(root: string) {
     const paths = currentBrowserPaths(meta) ? (JSON.parse(meta.browserPaths!) as SavedBrowserPaths) : undefined;
     const browse: SavedBrowse = { ...(JSON.parse(meta.browse!) as SavedBrowse), paths };
     const source = catalogShell(root, meta);
-    const connection = db;
+    const [connection, fromHits] = [db, hitsSearch(db, meta, source)];
     const usedIn = (asset: CatalogAsset) => {
       asset.usedIn = source.usedIn?.get(asset.id) ?? [];
       return asset;
@@ -454,21 +454,21 @@ function openCatalogPublication(root: string) {
         },
         scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets), audioArt: new Map(audioArt) },
         async search(query: CatalogQuery, limit: number, cursor?: string, includeFacets = true) {
-          const saved =
-            !cursor && includeFacets
-              ? savedBrowserPage(paths, source, query, limit, (position) => {
-                  const row = byPosition.get(position) as { lean: string; rest: string };
-                  const parsed = JSON.parse(row.lean) as Row;
-                  return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
-                })
-              : undefined;
-          if (saved) return saved;
+          const read = (position: number) => {
+            const row = byPosition.get(position) as { lean: string; rest: string };
+            const parsed = JSON.parse(row.lean) as Row;
+            return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
+          };
+          const known =
+            (!cursor && includeFacets ? savedBrowserPage(paths, source, query, limit, read) : undefined) ??
+            (await fromHits?.(query, limit, cursor, includeFacets, read));
+          if (known) return known;
           const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor, includeFacets);
           return { ...page, assets: page.assets.map(usedIn) };
         },
       },
     });
-    return { db, catalogue, built, cardIdentity: meta.cardIdentity, hasBrowserPaths: currentBrowserPaths(meta) };
+    return { db, catalogue, built, cardIdentity: meta.cardIdentity, hasBrowserPaths: currentTables(meta) };
   } catch {
     db?.close();
     return undefined;
@@ -701,7 +701,7 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     open?.db.close();
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
     // Missing browser summaries are handled by the controlled host index rebuild, not by CLI searches.
-    if (open?.fresh && currentBrowserPaths(open.meta) && Number(open.meta.built) >= requested) return;
+    if (open?.fresh && currentTables(open.meta) && Number(open.meta.built) >= requested) return;
     const { index, catalogue, started } = await loadInputs(root);
     await writeCatalogSnapshot(root, catalogue, index, started);
     rmSync(log, { force: true });

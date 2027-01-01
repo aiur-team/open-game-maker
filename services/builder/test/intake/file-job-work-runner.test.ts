@@ -1,9 +1,14 @@
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { migrate, openDb, schema } from '@ogm/db';
 import { skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import { createIntake } from '../../src/intake/file-job.js';
+import type { IntakeDeps } from '../../src/intake/types.js';
+import { createWorkEventLog } from '../../src/work/events.js';
 import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { workRunnerIntake } from '../../src/work/intake.js';
 import { fakeGitHub } from '../work/fake-github.js';
@@ -58,15 +63,24 @@ function seeded(tickets = [T1]) {
   const steps: string[] = [];
   const unblockBy = vi.fn(async () => void steps.push('unblock'));
   const issues = { ...github.client, hasDesignLoopSkill: vi.fn(async () => true), blockBy, unblockBy };
-  const runner = createGitHubWorkRunner({ issues, request: github.request });
-  const intake = createIntake({
-    db,
-    ...workRunnerIntake(runner, issues, github.request, 'owner/game', async () => void steps.push('wake')),
-    skillPack: skillPack(),
-    failJob: () => undefined,
-    now: () => new Date(NOW),
-  });
-  return { sqlite, db, github, runner, intake, blockBy, steps };
+  const events = createWorkEventLog(db);
+  const runner = createGitHubWorkRunner({ issues, request: github.request, events });
+  const wake = async () => void steps.push('wake');
+  const dispatch = workRunnerIntake(runner, issues, github.request, 'owner/game', wake);
+  // The API restarted on the same database, with `OGM_WORK_RUNNER` set to `backend`.
+  const restart = (backend: IntakeDeps['backend'] = dispatch.backend, extra: Partial<IntakeDeps> = {}) =>
+    createIntake({
+      db,
+      ...dispatch,
+      ...extra,
+      backend,
+      skillPack: skillPack(),
+      failJob: () => undefined,
+      now: () => new Date(NOW),
+    });
+  const job = () => db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  const intake = restart(dispatch.backend);
+  return { sqlite, db, github, events, runner, intake, restart, job, blockBy, steps };
 }
 
 it('files an admitted job as one issue queued for the fleet tick, with no daemon or aiur spend cap', async () => {
@@ -82,6 +96,7 @@ it('files an admitted job as one issue queued for the fleet tick, with no daemon
   expect(github.issues.get(1)!.labels.filter((label) => label.startsWith('qa-game:'))).toEqual([]);
   expect(db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()).toMatchObject({
     state: 'filed',
+    backend: 'github',
     aiurRepo: 'owner/game',
     aiurIssueNumber: 1,
   });
@@ -117,6 +132,25 @@ it('recovers a filing whose create acknowledgment was lost without a second issu
   expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
   expect(github.issues.size).toBe(1);
   expect(github.calls.filter((call) => call === 'POST /repos/{owner}/{repo}/issues')).toHaveLength(1);
+  intake.stop();
+  sqlite.close();
+});
+
+// The API stopped after GitHub took the queue label and before it recorded that. The next pass sees the label and
+// queues nothing, so only the job itself can say who works it, and its reservation settles by that (#3444).
+it.each(['feature', 'new_game'] as const)('stores the runner on a %s job whose queueing was cut off', async (kind) => {
+  const { sqlite, db, github, events, intake, job } = seeded();
+  db.update(schema.jobs).set({ kind }).run();
+  vi.spyOn(events, 'record').mockImplementationOnce(() => {
+    throw new Error('the API stopped');
+  });
+
+  expect(await intake.fileJob('j_1')).toEqual({ deferred: 'github' });
+  const queued = [...github.issues.values()].filter((issue) => issue.labels.includes('agent:queued'));
+  expect(queued).toHaveLength(1);
+  expect(await intake.fileJob('j_1')).toMatchObject({ filed: true });
+  expect(db.select().from(schema.workEvents).all()).toEqual([]);
+  expect(job()).toMatchObject({ state: 'filed', backend: 'github', aiurIssueNumber: queued[0]!.number });
   intake.stop();
   sqlite.close();
 });
@@ -190,5 +224,60 @@ it('files even a lost-ack QA planner child as parked without queueing a build', 
   expect(await intake.fileJob('j_1')).toEqual({ skipped: 'staged' });
   expect(issue.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
   intake.stop();
+  sqlite.close();
+});
+
+it("files the named QA game's first-playable child to be worked, and its other children parked (#3256)", async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  db.update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...JSON.parse(child.plan), _firstPlayable: true }) })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  const qa = restart(undefined, { qaFirstPlayableFile: namingG1() });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  const labels = github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'));
+  expect(labels).toContain('agent:todo');
+  expect(labels).not.toContain('agent:parked');
+  expect(db.select().from(schema.jobTickets).where(eq(schema.jobTickets.jobId, 'j_1')).get()?.todoAt).toBe(NOW);
+  qa.stop();
+  sqlite.close();
+});
+
+it('parks a QA planner child that is not the first playable, even in the named QA game', async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const qa = restart(undefined, { qaFirstPlayableFile: namingG1() });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  qa.stop();
+  sqlite.close();
+});
+
+function namingG1() {
+  const file = join(mkdtempSync(join(tmpdir(), 'qa-first-playable-')), 'game');
+  writeFileSync(file, 'g_1\n');
+  return file;
+}
+
+it('parks every QA planner child when the QA file is missing', async () => {
+  const { sqlite, db, github, intake, restart } = plannerChild();
+  intake.stop();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
+  db.update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...JSON.parse(child.plan), _firstPlayable: true }) })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  const qa = restart(undefined, { qaFirstPlayableFile: join(tmpdir(), 'qa-first-playable-missing', 'game') });
+
+  expect(await qa.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(github.issues.get(1)!.labels.filter((label) => label.startsWith('agent:'))).toEqual(['agent:parked']);
+  qa.stop();
   sqlite.close();
 });

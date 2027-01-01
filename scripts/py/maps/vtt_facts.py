@@ -94,6 +94,8 @@ def zip_images(archive: zipfile.ZipFile):
 def member_look(name: str) -> str:
     """`GL_Archon'sVilla_Second_Floor_Day.jpg` -> `Second Floor Day`."""
     stem = Path(name).stem
+    if Path(stem).suffix.lower() in V.IMAGE_EXT:  # `Interior.png.png`
+        stem = Path(stem).stem
     parsed = V.parse_member(stem)
     return parsed["variant"] if parsed else stem.replace("_", " ")
 

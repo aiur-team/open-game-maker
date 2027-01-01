@@ -6,22 +6,27 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type FocusEvent,
+  type CSSProperties,
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
+import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
-import { FocusZone } from '../../../lib/input';
+// First: the styles of the editor's own parts, which come with the imports below, go on top of the board's.
+import '../../../components/glass/glass-editor-board.css';
+
+import { useHasChips } from '../../build-chat/context-draft';
+import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
+import { FindThings } from '../find/FindThings';
+import { useFinds } from '../find/use-finds';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
 import { PlayPanel } from '../play/PlayPanel';
 import { usePlayMark } from '../play/PlayAnswer';
-import { PlayFromHere } from '../properties/PlayFromHere';
 import { showsTests } from '../test-values';
-import { usePlayFrom } from '../tools/play-from';
+import { showsScenes } from '../scenes/use-waiting-scenes';
 import {
   EditorShellContext,
   SEVERAL,
@@ -31,15 +36,16 @@ import {
   type EditorThing,
 } from './context';
 import { useNavState } from './nav-state';
+import { useHudRoom } from './hud-room';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
+import { useKeyboardRoom } from '../words/keyboard-room';
 import { useEditorSize } from './size';
 import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
-import '../../../components/glass/glass-editor-board.css';
 import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
@@ -50,10 +56,6 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   if (entry.kind !== 'group') return { chip: entry };
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
-
-/** Whether a category shows the game's map scenes: on its canvas, or in a Scenes chip beside the running level. */
-const showsScenes = (category?: EditorCategory) =>
-  category?.canvas === 'scene' || (!!category && editorSubcategories(category).some(({ kind }) => kind === 'scenes'));
 
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
@@ -91,12 +93,6 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
     openSettings,
     openProperties,
   };
-}
-
-/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
-function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
-  if (target.matches('[data-focus-zone]'))
-    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
 }
 
 /**
@@ -173,29 +169,36 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const from = usePlayFrom(shell);
-  /* The gear shows its settings, also in Edit. */
-  const showsFrom = from !== undefined && !thing && !settings;
+  const finds = useFinds(shell);
+  const hasChips = useHasChips(editor.chatKey);
   const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
-  const properties = showsFrom ? <PlayFromHere from={from} /> : picked;
+  const properties = finds ? <FindThings /> : picked;
   const bare = properties !== null && size !== 'desktop';
+  const { room: keyboard, moved } = useKeyboardRoom();
   const places = categories.some(({ canvas }) => canvas);
-  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
-     Select stays in reach while it adds one thing after the other. */
+  /* The boards fold the tools on an upright phone unless there are cards to place, and on any phone while the message
+     bar is taller for what goes along (prototypes/ui/editor-chat-context); a creator's own choice wins. Select stays
+     in reach while it adds one thing after the other. */
   const toolsFolded =
     size === 'portrait' &&
     (dragging ||
       (nav.collapsed.tools ??
-        (showsFrom ||
+        (hasChips ||
+          finds ||
           chip?.kind !== 'assets' ||
           settings !== undefined ||
           (thing !== undefined && thing.id !== SEVERAL))));
-  const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
+  const toolsCollapsed =
+    size === 'portrait'
+      ? toolsFolded
+      : (size === 'landscape' && keyboard > 0) || (nav.collapsed.tools ?? (size === 'landscape' && hasChips));
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
-  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
+  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
+     the tools it has their room as well (V2LokiArena). */
   const { fit, minLogical } = manifest.presentation;
   const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
   const stage = editor.compareRoot;
+  useHudRoom(stage, !framed && !bar.playing);
   useLayoutEffect(() => {
     if (!framed) return;
     stage?.style.setProperty('--stage-ratio', `${minLogical.w} / ${minLogical.h}`);
@@ -209,9 +212,17 @@ export function EditorShell({
           className="ogm-board cat ev"
           data-size={size}
           data-tools={toolsCollapsed ? undefined : 'open'}
+          data-dragging={dragging || undefined}
           data-shows={shows}
-          data-framed={framed || undefined}
+          data-framed={framed ? (places ? 'beside-tools' : 'wide') : undefined}
           data-playing={bar.playing || undefined}
+          data-keyboard={keyboard > 0 || undefined}
+          style={
+            keyboard > 0
+              ? ({ '--keyboard': `${keyboard}px`, '--keyboard-moved': `${moved}px` } as CSSProperties)
+              : undefined
+          }
+          data-safe-area={manifest.capabilities?.includes('safe-area') || undefined}
           onFocus={focusFirstControl}
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
@@ -239,11 +250,13 @@ export function EditorShell({
                 }}
                 group={group?.id}
                 gear={gear}
-                trail={bare && showsFrom ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
+                trail={bare && finds ? [{ label: 'Placed' }] : (slotTrail ?? defaultTrail(shell, group))}
                 toolsRef={setToolsHost}
                 chipsRef={setChipsHost}
                 section={bare ? undefined : properties}
                 bare={bare}
+                finds={finds}
+                headed={shows === 'words'}
               >
                 {bare ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>

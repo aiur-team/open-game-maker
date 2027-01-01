@@ -6,6 +6,8 @@ export const editorLineSchema = z.looseObject({
   id: lineIdSchema,
   /** What is said now. The game's own text is what remains after a reset. */
   text: z.string().max(2_000),
+  /** The game's own text, when `text` is a change of it. Without it what the change left out can't be offered again. */
+  own: z.string().max(2_000).optional(),
   speaker: z.string().max(80).optional(),
   /** It is on screen. */
   shown: z.literal(true).optional(),

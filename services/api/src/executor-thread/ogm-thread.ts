@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, gte, isNotNull, isNull, like, lt, sql } from 'd
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
+import { isStopped } from '../costs/stops.js';
 import { PASSED_ON, type ExecutorAnswer } from './answer.js';
 import { addInboxLine } from './inbox.js';
 import { workNote } from './work-note.js';
@@ -167,7 +168,8 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
   const conversation = deps.executorConversation;
   const cap = deps.config.gameConversationDailyTurns;
   let usage: number | null = null;
-  if (!conversation || (cap !== undefined && answeredToday(deps, row.userId) >= cap))
+  const stopped = isStopped(deps.db, 'agents');
+  if (!conversation || stopped || (cap !== undefined && answeredToday(deps, row.userId) >= cap))
     return { answer: { reply: PASSED_ON, handoff: true }, usage };
   const recent = deps.db
     .select({ role: schema.executorMessages.role, text: schema.executorMessages.text })

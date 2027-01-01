@@ -27,12 +27,12 @@
   max-height: min(560px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* The thing whose values these are stays in sight above the drawer (prototypes/ui/editor-properties), and so does room
-   to pinch: 80px under the map's own buttons, which end at 194px. The rows scroll instead. */
-.ev[data-size='portrait'] .drawer:has(> .hd) {
-  max-height: min(506px, calc(100cqh - var(--safe-t) - 274px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
+   to pinch: 68px under the map's own buttons, which end at 194px. The rows scroll instead. */
+.ev[data-size='portrait']:is([data-shows='properties'], [data-shows='words']) .drawer {
+  max-height: min(506px, calc(100cqh - var(--safe-t) - 262px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
-/* An open tool nav is never under the drawer: the drawer scrolls instead. */
-.ev[data-size='portrait'][data-tools='open'] .drawer {
+/* An open tool nav is never under the drawer, and there is none while the game runs: the drawer scrolls instead. The same for a dragged card. */
+.ev[data-size='portrait']:not([data-playing]):is([data-tools='open'], [data-dragging]) .drawer {
   max-height: calc(100cqh - var(--safe-t) - 374px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
 }
 /* A swipe up or down on these folds the drawer; sideways still scrolls the chips. */
@@ -182,8 +182,10 @@
 .ev[data-size='landscape'] .rp:has(.tiles + .set) {
   width: 360px;
 }
-/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. */
-.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set) {
+/* The desktop boards have no scroll box: a last button's glow reaches the edge. editor-look and -presets have one. */
+.ev[data-size='desktop']:not([data-shows='look'])
+  .rp
+  > .scr:last-child:has(> .set):not(:has(> .beyond:not([data-tucked]))) {
   margin-bottom: -12px;
   padding-bottom: 12px;
 }
@@ -194,12 +196,13 @@
   max-height: var(--panel-height);
   width: 400px;
 }
-/* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
+/* The *Landscape boards: 340px for settings and tracks, 300px for a game's own controls, 360px for what a test tries. */
 .ev[data-size='landscape']:is(
     [data-shows='settings'],
-    [data-shows='controls'],
     [data-shows='properties'],
-    [data-shows='sound']
+    [data-shows='sound'],
+    [data-shows='words'],
+    [data-shows='look']
   )
   .rp {
   width: 340px;
@@ -208,21 +211,21 @@
   width: 360px;
 }
 /*
- * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 377px
- * is that much and the header. On a low screen the settings still get about half the panel.
+ * A picked thing's settings scroll, so that two rows of cards stay whole above them, as on V2CellarArenaDesktop. 389px
+ * is that much, the header and the panel's end. On a low screen the settings still get about half the panel.
  */
 .ev .rp .sect {
   flex: none;
-  max-height: max(var(--panel-height) * 0.48, var(--panel-height) - 377px);
+  max-height: max(min(var(--panel-height) * 0.48 - 1px, 343px), var(--panel-height) - 389px);
   border-top: 1px solid var(--rule);
-  margin: 4px 0 -12px;
+  margin-top: 4px;
   padding-top: 6px;
   display: flex;
   flex-direction: column;
 }
-/* Its padding is the gap to the name and the panel's own edge, and leaves room for rings and glows. */
+/* Its padding is the gap to the name, and leaves room for rings and glows. */
 .ev .rp .sect > .scr {
-  padding: 8px 0 12px;
+  padding: 8px 0 0;
 }
 .ev .rp .hd {
   display: flex;
@@ -356,6 +359,22 @@
 .ev .tiles + .set {
   padding-top: 10px;
 }
+/* What no drawing has ends a list. It is a scroll away, and the panel is as high as its drawing without it. */
+.ev .beyond {
+  display: flow-root;
+  height: 0;
+}
+.ev .beyond > .set:not(:empty) {
+  margin-top: 8px;
+}
+/* Then the list ends in the game's own buttons, whose glow reaches the panel's edge (V2LokiTuning). */
+.ev .drawer .scr:has(> [data-tucked]) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
+}
+.ev .beyond[data-tucked] > .set:first-child {
+  margin-top: 20px;
+}
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);
 }
@@ -364,6 +383,10 @@
   flex: 0 9999 104px;
   max-width: none;
   overflow-wrap: break-word;
+}
+/* A field that is typed in fills what its label leaves (V2SettingsMap). */
+.ev .set .ogm-dev-control-label:has(+ .ogm-glass-input) {
+  flex-shrink: 0;
 }
 .ev .set .ogm-glass-segmented {
   flex: 1 1 auto;

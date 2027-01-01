@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
 import { rawControls } from '../raw-controls.testing';
 import { CogTools, type ToolGame } from './GameTools';
+import '../../../test/all-windows';
 
 vi.mock('../../worker-builds/useWorkers', () => ({
   useWorkers: () => ({
@@ -131,11 +131,13 @@ function renderCog(game: Partial<ToolGame> = {}) {
                         ? { users }
                         : url.endsWith('/branches')
                           ? { branches: branches_ }
-                          : url.endsWith('/builds')
-                            ? { builds: [] }
-                            : url.endsWith('/releases')
-                              ? { releases }
-                              : game_,
+                          : url.endsWith('/offerable')
+                            ? { versions: [{ id: 'main', name: 'main', fromRev: 1, blocked: null }] }
+                            : url.endsWith('/builds')
+                              ? { builds: [] }
+                              : url.endsWith('/releases')
+                                ? { releases }
+                                : game_,
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
@@ -477,20 +479,15 @@ it("lists what was offered back, and reviews an offer in a new version's merge o
 
 it("offers a copy's changed versions back to the original", async () => {
   forks_ = { ...allForks, canOffer: true };
-  branches_ = [
-    { id: 'main', name: 'main', status: 'active', headRev: 2 },
-    { id: 'b2', name: 'Night sky', status: 'active', headRev: 0 },
-  ];
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   const group = await screen.findByRole('group', { name: 'Offer back to Blobs VS Blocks' });
-  expect(within(group).queryByRole('button', { name: /Night sky/ })).toBeNull();
   fireEvent.click(within(group).getByRole('button', { name: /All my changes/ }));
   await waitFor(() =>
     expect(within(group).getByRole('button', { name: /All my changes/ })).toHaveTextContent('Offered'),
   );
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/offers',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify({ branchId: 'main' }) }),
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ branchId: 'main', fromRev: 1 }) }),
   );
 });

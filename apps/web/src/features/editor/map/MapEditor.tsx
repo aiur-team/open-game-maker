@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
+import type { EditorCategory, SceneDoc, SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassPane } from '../../../components/glass';
@@ -33,9 +33,11 @@ import {
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
+import { MapReason } from './MapReason';
 import { layerName, LayersButton, MapLayers } from './MapLayers';
 import { selectPieces, useOpenMap, useSelectedPieces } from './open-map';
-import { assetLabels, canDraw, packFor, type MapPack, type Point, type Sprites } from './pack';
+import { assetLabels, assetsByGroup, type MapPack, type Point, type Sprites } from './pack';
+import { usePack } from './use-pack';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
@@ -45,6 +47,8 @@ const setSelection = (piece?: TileRef) => selectPieces(piece ? [piece] : []);
 type MapEditorProps = {
   gameId: string;
   scene: string;
+  /** The game's own, whose items say how they look without an asset. The map lies outside the editor's shell. */
+  categories?: readonly EditorCategory[];
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
   onOpen?(open: boolean): void;
   /** The persisted head when this scene opens or saves, or null if the scene could not be read. */
@@ -60,7 +64,7 @@ export function MapEditor(props: MapEditorProps) {
   return <MapEditorScene key={`${props.gameId}/${props.scene}`} {...props} />;
 }
 
-function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEditorProps) {
+function MapEditorScene({ gameId, scene, categories, onOpen, onSceneHead, onSaving }: MapEditorProps) {
   const { drawing: draft, saving = false } = useSceneWork(gameId, scene);
   const [reading, setReading] = useState(true);
   const page = useRef({ onSceneHead, onSaving });
@@ -88,10 +92,7 @@ function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEdi
 
   const present = draft?.history.present;
   const sprites = draft?.sprites;
-  const pack = useMemo(
-    () => (present && sprites ? packFor(present, sprites) : undefined),
-    [present?.packAdapter, present?.layers, sprites],
-  );
+  const pack = usePack(present, sprites, categories);
   const open = pack !== undefined;
   useEffect(() => {
     onOpen?.(open);
@@ -119,6 +120,7 @@ function MapEditorReady({
   saving: boolean;
 }) {
   const doc = draft.history.present;
+  const { found, trail } = useSceneWork(gameId, scene);
   const setDraft = (next: SceneDrawing) => setSceneDrawing(gameId, scene, next);
   const [tool, setTool] = useState<Tool>('select');
   const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
@@ -161,12 +163,7 @@ function MapEditorReady({
     return () => observer.disconnect();
   }, []);
 
-  const items = useMemo(() => {
-    const byGroup: Record<string, string[]> = {};
-    for (const asset of Object.keys(draft.sprites).sort())
-      if (canDraw(pack, draft.sprites[asset])) (byGroup[pack.layerFor(asset)] ??= []).push(asset);
-    return byGroup;
-  }, [pack, draft.sprites]);
+  const items = useMemo(() => assetsByGroup(pack, draft.sprites), [pack, draft.sprites]);
 
   const labels = useMemo(() => assetLabels(Object.keys(draft.sprites)), [draft.sprites]);
 
@@ -306,6 +303,7 @@ function MapEditorReady({
         selected={marked}
         {...(ghost ? { ghost } : {})}
         {...(hover && tool !== 'select' ? { hover } : {})}
+        marks={{ problems: found?.at, openings: found?.openings, trail }}
         inset={shellTools?.inset ?? { top: 72, bottom: trayHeight + 16 }}
         onPress={onPress}
         onDrag={applyStroke}
@@ -394,6 +392,7 @@ function MapEditorReady({
             <Icon name="check" />
           </GlassOrb>
         </GlassPane>
+        <MapReason>{found?.refused}</MapReason>
       </div>
 
       <GlassPane strong className="map-tray" ref={tray} hidden={shellTools !== undefined}>

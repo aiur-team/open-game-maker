@@ -12,7 +12,7 @@ export function ReviewThumbnail({ item, single }: { item: ReviewCardItem; single
       ) : (
         <span className="choice-label">{item.label}</span>
       )}
-      {item.video && (
+      {(item.video || (item.playable && item.image)) && (
         <span className="vid">
           <ReviewGlyph name="play" size={single ? 64 : 32} strokeWidth={1.8} />
         </span>
@@ -49,7 +49,7 @@ export function ReviewCardGrid({
   answered?: boolean;
   disabled?: boolean;
   voteDisabled?: boolean;
-  onOpen(index: number): void;
+  onOpen(index: number, choice: HTMLElement): void;
   onPick(id: string): void;
 }) {
   return (
@@ -69,7 +69,7 @@ export function ReviewCardGrid({
             answered={answered}
             disabled={disabled}
             voteDisabled={voteDisabled}
-            onOpen={() => onOpen(indexes[index]!)}
+            onOpen={(choice) => onOpen(indexes[index]!, choice)}
             onPick={() => onPick(item.id)}
           >
             <ReviewThumbnail item={item} single={items.length === 1} />

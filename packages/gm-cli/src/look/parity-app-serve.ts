@@ -21,7 +21,7 @@ const TYPES: Record<string, string> = {
 };
 
 const LOCAL_FILES =
-  /^\/(?:apps\/web\/design-parity\/(?:fonts|new-game-logo)|docs\/design\/ux-canvas\/project\/(?:prod|previews|assets)|_blob)\//;
+  /^\/(?:apps\/web\/design-parity\/(?:fonts|new-game-logo|editor-courtyard)|docs\/design\/ux-canvas\/project\/(?:prod|previews|assets)|prototypes\/ui\/editor-[a-z-]+\/assets|_blob)\/|^\/docs\/design\/ux-canvas\/project\/cellar-ui\.css$/;
 /* The castle town is baked on the host and is not in the repository, so the boards' picture of it stands in. */
 const TOWN_POSTER = /^\/town\/models\/bake\/poster-(?:portrait|landscape)\.webp$/;
 /* So is the paper a game lies on until it draws; the game covers it. */

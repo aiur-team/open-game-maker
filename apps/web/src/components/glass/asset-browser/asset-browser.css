@@ -29,15 +29,6 @@
   gap: 10px;
   padding: 0 14px 10px;
 }
-/* Under the game's name on a phone, beside it where there is room. */
-.asset-browser-context .catalogue-search {
-  order: 1;
-  flex: 1 0 100%;
-}
-/* Inside the field, because the browser's edge would cut off a ring around it. */
-.asset-browser-context .catalogue-search:has(input:focus-visible) {
-  outline-offset: calc(-1 * var(--ogm-component-focus-width));
-}
 .asset-browser-game {
   display: inline-flex;
   align-items: center;
@@ -85,11 +76,12 @@
 }
 
 .asset-browser-nav {
+  --asset-browser-nav-end: 14px;
   display: flex;
-  gap: 6px;
+  gap: 0 6px;
   align-items: center;
   flex: none;
-  padding-inline-end: 14px;
+  padding-inline-end: var(--asset-browser-nav-end);
 }
 .asset-browser-tools {
   display: flex;
@@ -314,7 +306,7 @@
 }
 .asset-browser-asset[data-asset-state='unallowed']:not([data-selected='true']) .catalogue-name,
 .asset-browser-asset[data-asset-state='unallowed']:not([data-selected='true']) .catalogue-pack {
-  color: var(--ogm-ink-muted);
+  opacity: 0.5;
 }
 .asset-browser-asset[data-asset-state='disliked'] .catalogue-image,
 .asset-browser-track[data-asset-state='disliked'] {
@@ -351,7 +343,7 @@
 }
 .glass-asset-browser .asset-browser-album::before {
   inset: calc(-1 * var(--ogm-component-rim-width));
-  background: var(--ogm-component-rim);
+  box-shadow: var(--ogm-component-rim);
 }
 .asset-browser-album-head {
   display: flex;
@@ -453,11 +445,6 @@
   border: 2px solid var(--ogm-ground-night);
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-role-working);
-}
-.glass-asset-browser .asset-browser-review-circle::after {
-  inset: -8px;
-  background: none;
-  pointer-events: auto;
 }
 .asset-browser-review-form {
   display: grid;

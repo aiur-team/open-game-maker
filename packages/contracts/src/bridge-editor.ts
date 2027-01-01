@@ -5,7 +5,15 @@ import { editorLineSchema, lineIdSchema } from './editor-line.js';
 import { arenaPlacementSchema, nowPlayingSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
 import { poseSchema, targetRefSchema } from './game-runtime.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
-import { sceneLoadedSchema } from './scene-bridge.js';
+import { ringsAnswerSchema, ringsMessageSchema } from './rings.js';
+import {
+  pooledSchema,
+  sceneCheckedSchema,
+  sceneCheckSchema,
+  sceneLoadedSchema,
+  sceneStandingSchema,
+  trailedSchema,
+} from './scene-bridge.js';
 import { SceneOpeningSchema } from './scene.js';
 
 const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
@@ -29,6 +37,14 @@ export const editorToGame = [
   envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
   /** Open the selected revision in an editing session. The game owns how it renders the document. */
   envelope('editor.scene.load', SceneOpeningSchema),
+  /** In live edit: the place the player stands in, as a scene. */
+  envelope('editor.scene.here', z.looseObject({})),
+  /** Look at the scene that is being drawn. Nothing in the game changes. */
+  envelope('editor.scene.check', sceneCheckSchema),
+  /** The way through the scene that was tried last. */
+  envelope('editor.trail', z.looseObject({})),
+  /** Draw once from the pool, only to show it. */
+  envelope('editor.pool', z.looseObject({ seed: z.number().int().min(0).max(0x7fffffff) })),
   envelope(
     'editor.arena',
     z.looseObject({
@@ -49,6 +65,8 @@ export const editorToGame = [
   ),
   envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
   envelope('editor.hold', heldMessageSchema),
+  /** The rings under what is selected, whole each time. None, and they are gone. */
+  envelope('editor.rings', ringsMessageSchema),
   envelope('editor.track', screenTrackSchema),
   /**
    * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
@@ -64,20 +82,28 @@ export const editorToGame = [
   envelope('editor.start', z.looseObject({ at: z.union([z.literal('mark'), z.looseObject({ x: share, y: share })]) })),
   /** These lines, or without ids all of them, those on screen first. */
   envelope('editor.lines', z.looseObject({ ids: z.array(lineIdSchema).max(1_000).optional() })),
+  /** Show this line where a player would read it. Only while the game is edited. */
+  envelope('editor.line.show', z.looseObject({ id: lineIdSchema })),
 ] as const;
 
 /** What a game answers its editor. */
 export const gameToEditor = [
   envelope('editor.scene.loaded', sceneLoadedSchema),
+  envelope('editor.scene.standing', sceneStandingSchema),
+  envelope('editor.scene.checked', sceneCheckedSchema),
+  envelope('editor.pooled', pooledSchema),
+  envelope('editor.trailed', trailedSchema),
   envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
   envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
   envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
   envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
   envelope('editor.placement', editorOperationResult),
   envelope('editor.held', heldAnswerSchema),
+  envelope('editor.ringsDrawn', ringsAnswerSchema),
   envelope('editor.screen', screenReportSchema),
   envelope('editor.playing', nowPlayingSchema),
   envelope('editor.marked', editorOperationResult),
   envelope('editor.started', editorOperationResult),
   envelope('editor.linesFound', z.looseObject({ lines: z.array(editorLineSchema).max(1_000) })),
+  envelope('editor.line.shown', editorOperationResult),
 ] as const;

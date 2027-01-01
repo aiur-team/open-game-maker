@@ -69,17 +69,8 @@
 }
 
 .review-screen-step {
-  display: grid;
-  flex: none;
-  place-items: center;
   width: var(--tap-secondary);
   height: var(--tap-secondary);
-  border: 1px solid var(--rule);
-  border-radius: 50%;
-  padding: 0;
-  background: var(--paper-2);
-  color: var(--ink);
-  cursor: pointer;
 }
 
 .review-screen-step .icon,

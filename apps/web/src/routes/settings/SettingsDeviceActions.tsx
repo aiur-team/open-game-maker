@@ -29,7 +29,7 @@ function packSummary(pack: OwnedDataPackListEntry) {
   return { packId: pack.packId, detail: pack.edition ? `${pack.edition} · ${displaySize}` : displaySize };
 }
 
-/** Game files sits on Devices (files kept on this device); Sign out sits on Account. Both share the files dialog. */
+/** Both parts sit on Account and share the files dialog: this device's game files, and Sign out. */
 export function SettingsDeviceActions({ part }: { part: 'files' | 'sign-out' }) {
   const { data } = useSession();
   const userId = data?.user?.id;
@@ -121,7 +121,6 @@ function DeviceActions({
     <>
       {session && part === 'files' && (
         <GlassMenuItem className="settings-row" onClick={showPacks} disabled={busy}>
-          {/* SettingsHierarchy.dc.html (Devices artboard) draws this folder glyph; copied as drawn. */}
           <svg
             viewBox="0 0 24 24"
             width="20"
@@ -130,12 +129,14 @@ function DeviceActions({
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
-            strokeLinejoin="round"
             aria-hidden="true"
           >
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <rect x="6" y="3" width="12" height="18" rx="2" />
+            <path d="M11 18h2" />
           </svg>
-          <span className="settings-grow">Game files</span>
+          <span className="settings-grow">
+            This device <small>Game files</small>
+          </span>
           <svg
             viewBox="0 0 24 24"
             width="18"

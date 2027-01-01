@@ -40,6 +40,10 @@ export function settingsNote(fields: readonly EditorField[] = [], scene: Pick<Li
 /** What a draft's row says: that it is one, and why the game keeps it out of the pool. */
 export const draftNote = (refused?: string) => (refused === undefined ? 'Draft' : `Draft: ${refused}`);
 
+/** Marks a draft an agent made and no creator has changed since: it waits for the creator to put it in the pool. */
+export const agentsOwn = ({ ticket, author }: Pick<ListedScene, 'ticket' | 'author'>) =>
+  ticket !== undefined && author.startsWith('agent:') ? 'from an agent' : undefined;
+
 /** Whether nothing is on a scene: no object, and no tile on any layer. */
 export const isEmptyScene = ({ layers, objects }: Pick<SceneDoc, 'layers' | 'objects'>): boolean =>
   Object.keys(objects).length === 0 && Object.values(layers).every(({ tiles = {} }) => Object.keys(tiles).length === 0);
@@ -49,6 +53,8 @@ export const isEmptyScene = ({ layers, objects }: Pick<SceneDoc, 'layers' | 'obj
  * so once the canvas has gone on since, what it refused may be gone.
  */
 export function refusedNow(refused: string | undefined, { rev }: Pick<ListedScene, 'rev'>, work: SceneWork) {
+  /* The quick look at the drawing says at once what is wrong with it. That it fits is only known once it is saved. */
+  if (work.found?.refused !== undefined && work.found.doc === work.drawing?.history.present) return work.found.refused;
   const current = isDrawingSaved(work) && (work.drawing?.rev ?? 0) <= rev;
   return refused === undefined || current ? refused : 'not checked yet';
 }

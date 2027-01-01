@@ -85,6 +85,22 @@ it('stacks two pictures for a full pack until something is selected in the sheet
   expect(thumb('Full Pack').querySelectorAll('img')).toHaveLength(1);
 });
 
+it('stacks two covers for a pack of two or more, with one picture twice or blank cards, and one for a pack of one', async () => {
+  const fewer = vi.fn(async (id: string) => (id === 'full' ? [{ src: '/full-one.png' }] : []));
+  render(
+    <Harness
+      loadImages={fewer}
+      options={[...options, { id: 'bare', label: 'Bare', count: 3 }].map((option) => ({ ...option, selected: false }))}
+    />,
+  );
+  const thumb = (name: string) => rail().getByText(name).previousElementSibling!;
+  await waitFor(() => expect(thumb('SSI Full Pack').querySelectorAll('img')).toHaveLength(2));
+  expect(thumb('SSI Full Pack')).toHaveAttribute('data-stack', 'true');
+  expect(thumb('Bare')).toHaveAttribute('data-stack', 'true');
+  expect(thumb('Bare').querySelectorAll('.asset-browser-pack-blank')).toHaveLength(2);
+  expect(thumb('SSI Single')).not.toHaveAttribute('data-stack');
+});
+
 it('falls back to the pack icon when its pictures do not load', async () => {
   render(<Harness />);
   const thumb = rail().getByText('SSI Single').previousElementSibling!;

@@ -146,15 +146,17 @@ test('arrow keys and a controller step a slider and reach the buttons', async ({
   await expect(damage(page)).toHaveValue('1.2');
   await expect(button(page, 'Save as default')).toBeEnabled();
 
-  /* V2SettingsArena ends in Revert and Save layout. Under them are the grid, then Compare and Save as default. */
+  /* Snap is a scroll away under Revert, Compare and Save as default. */
   await button(page, 'Revert').focus();
-  for (let row = 0; row < 3; row += 1) await press(page, 'ArrowDown');
-  await expect(button(page, 'Compare')).toBeFocused();
-  await press(page, 'ArrowRight');
-  await expect(button(page, 'Save as default')).toBeFocused();
-  await press(page, 'ArrowLeft');
-  await expect(button(page, 'Compare')).toBeFocused();
-  for (let row = 0; row < 3; row += 1) await press(page, 'ArrowUp');
+  for (const name of ['Compare', 'Save as default']) {
+    await press(page, 'ArrowRight');
+    await expect(button(page, name)).toBeFocused();
+  }
+  await press(page, 'ArrowDown');
+  await expect(page.getByRole('switch', { name: 'Snap' })).toBeFocused();
+  await expect(page.getByRole('switch', { name: 'Snap' })).toBeInViewport({ ratio: 1 });
+  await button(page, 'Save as default').focus();
+  for (let step = 0; step < 2; step += 1) await press(page, 'ArrowLeft');
   await expect(button(page, 'Revert')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(damage(page)).toHaveValue('1');

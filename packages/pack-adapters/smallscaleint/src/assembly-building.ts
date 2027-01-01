@@ -1,5 +1,4 @@
-import type { BoundaryEdge } from '@gm/sdk/iso';
-import type { Cell } from '@gm/sdk/proc';
+import type { BoundaryEdge, Cell } from '@gm/sdk/nav';
 
 import { stoneGable } from './assembly-roof.js';
 import { stoneShell } from './assembly-shell.js';

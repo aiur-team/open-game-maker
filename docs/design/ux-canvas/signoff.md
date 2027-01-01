@@ -100,7 +100,8 @@ A pick of **prod** means the canvas should match prod. Those artboards were chan
 | NgVibe, NgWorld, NgPlayers (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | New Game steps 2, 4 and 5 (#2580) | held |
 | NgLogo, NgLogoLandscape, NgLogoDesktop | changes requested, applied (r7); awaiting his look | "the logo UX should have a separate client chat so user can describe it and have image mock generate it on a transparent bg. player can optionally asset catalogue select fonts they like and dislike and send those in the chat, but all logos should be image generated" | applied: a logo chat; the generated logo on a transparent ground, fonts liked and disliked from the catalogue in a message, generated options in the reply (#2590) | held, r7 |
 | NgLook | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) (#2580) | — | changed in the held pass | held |
-| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat | no verdict yet | — | — | — |
+| NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked | no verdict yet | — | — | — |
+| NewGameChat, NewGameChatLandscape, NewGameChatDesktop | approved 2026-12-31, all three pictures, no note | the finished game card at the end of New Game: picture, name, one line, tags | the card takes the place of the row of picks once the plan is ready | #5032 |
 | Prod* (6) | no verdict yet | — | prod stills | — |
 
 ## New Game: sound
@@ -182,7 +183,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
 | AssetBrowser, ABCatalogue, ABCatalogueDesktop, ABNewGame, ABEditorPicks, ABSound | changes requested, open notes (#2538); wave 3 awaiting his look | approved flows 2, 3, 14, 19, 21, 24, 28 (#2538). Flow 27: "remove “in game” tags. actual first in game asset should have its top right circle filled in with green thumbs up. selection state should be blue with check box in it to select and send to an agent to say what to do with it". Flow 29: "oh i like this, but instead of “allow” button, do green thumb icon, red down thumb to quick approval or remove , or blue message icon to attach it in chat." Consolidation cards: "hybrid approach … see core #2538", details with coordinator | applied: no "In-game" tag, green thumbs-up circle, blue checkbox selection, icon-only selection bar (thumbs up, thumbs down, message); ABSound follows NgSound (pass b) and asset browser round 3. Wave 3: AssetBrowser and `asset-browser.css`. | b, wave 3 |
-| ABCatalogueFilters | approved (#2844, design PR #3155) | 2026-12-17, round 6: sheet open and sheet with a selection approved; the desktop rail was approved on 2026-12-16 | built in the shared asset browser (`apps/web/src/components/glass/asset-browser/AssetBrowserPackFilter.tsx`) | approved, r6 |
+| ABCatalogueFilters | approved (#2844, design PR #3155) | 2026-12-17, round 6: sheet open and sheet with a selection approved; the desktop rail was approved on 2026-12-16 | built in the shared asset browser (`apps/web/src/components/glass/asset-browser/AssetBrowserPackFilter.tsx`); the phone sheet also lists the rail's categories and views, and is called Filter: "make sure the filter and sorting capabilities work the same on mobile as on wide screen" (2026-12-21, #3366) | approved, r6 |
 | ABChat | changes requested, applied | flow 25: "this is the chat UI i want everywhere, just update and use prods glossy glassy borders" | applied: prod's glass rim; ChatComposer | b, C |
 | ABAllowlist | changes requested, applied | Allowlist: Canvas, "see claude", details with coordinator (summary on #2538: Allowed / All assets toggle; allowed, not yet allowed and disliked states; a slide-up pane for a dislike) | applied in AssetBrowser's allowlist mode | — |
 | AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape (new) | changes requested, applied (r9); awaiting his look | #2382 asset scope card: packs (04-scope-packs-390x844) **Approve**; artists and styles, phone and landscape (02-edited-390x844, 03-edited-844x390, 04-scope-styles-390x844, 04-scope-styles-844x390) **Needs changes**: "players will not know these names, they should be cards with thumbnails" | applied (r9, canvas 1797104574-ff92): the asset scope screen (Goblin Cellar) drawn on the canvas, with artists and styles as catalogue tiles: each shows that artist's or style's own assets (one cover or a 2x2 mosaic) with the name under it and the pack count or artist below; tap to include (blue ring and tick), again to exclude (red ring), again to clear; the check saves. Styles get plain names (Low-poly 3D, Chunky low-poly, HD pixel, isometric, Tiny pixel, Toon 3D, Realistic medieval, Pixel bosses, Spell effects). The Packs tab is the approved prod list, not drawn. | r9 |
@@ -275,3 +276,34 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
 decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
 link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.
+
+## The game's own chat in the drawings (#4051, 2026-12-31)
+
+AgentChat, VoiceLive, ComposerCost and ComposerCostOver show the game's own chat that makers have, with the editor's bar of Editor v2 behind it ("replace message button with menu top right", 2026-12-22). VoiceLive has the "Show live voice" button, the way back to the call page; that button has no word from the creator yet. ComposerCost and ComposerCostOver wait for #4992 and are not in the design check until it is built. ForksTree uses the invented names and square screen corners. None of these is a new approval.
+
+## Rating and selecting in the Catalogue (#4051, 2026-12-31)
+
+ABCatalogueStates shows a game's assets with a rating being given and with several selected, on the phone. It follows what the creator said and approved after AssetBrowser was first drawn: both thumbs match until one is chosen and one check applies them (New Game round 3 notes, 2026-12-21; approved 2026-12-22, #3481), a selected list has Select all (round 4, #3366), and the asset's picture stands above its rating (2026-12-25, #4048). The bar and the rating window have the sizes of that approved build. The app takes three things back from the drawing: the coloured ring round a selected and a disliked asset, the dimmed words under an asset that isn't allowed yet, and the heavier check in a corner circle. A picture's rating window has no Details button ("don't need a details button", 2026-12-23, #4048); it stays for an asset whose page plays or turns it, on Allowed assets, whose page says where the game uses it, and in the Catalogue without a game, whose page sends it to one of the creator's games. This is not a new approval.
+
+## A placed thing's values (#4438, 2026-12-31)
+
+V2PlaceEdit and the values on V2CellarArenaDesktop follow `prototypes/ui/editor-properties`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4438#issuecomment-8257864554) on 2026-12-31: the name with its pencil instead of the path, Position and Raise first, tags, Copy, Lock and Delete in one row, the handles while Edit is in the hand, and the list that ends 12 px above the edge of the panel.
+
+## The arena's settings (#4442, 2026-12-31)
+
+V2SettingsArena, its Landscape and V2SettingsMap follow `prototypes/ui/editor-presets`, which the creator [approved](https://github.com/aiur-team/open-game-maker/issues/4442#issuecomment-8258470774) on 2026-12-31: a changed value has its arrow beside it, Reset layout, Clear all, Load layout and Save layout stand in two rows, and Revert, Compare and Save as default in one. In the arena Snap and Grid are a scroll away under them.
+
+## 2027-01-01: the point button in the editor's message box
+
+Kevin's card answer of 2027-01-01 05:25Z gave a thumbs up to "Point at two things, say make 1 like 2" on
+`prototypes/ui/editor-chat-shows` (version 8ce9c826caa3). That board puts a point button ("Point at something") in the
+message box of every editor screen, beside the plus. The older editor drawings predate it, so it is drawn into them
+now; nothing else on them changed (a render before and after differs only in the message box row).
+
+- `ChatComposer` draws the button when an artboard sets `point`, after the plus, or after the close button during a call.
+  The 33 editor boards that import it (Arena, Place, Scene, Sound and Tuning, with their landscape and desktop views,
+  AgentChat and VoiceLive) set it. Chats outside the editor do not.
+- `prototypes/ui/editor-chat-context`, `editor-properties`, `editor-time` and `editor-words` draw it in their own message box. Their
+  version changes; Kevin's approvals stay with the versions he approved.
+- During a call the row reads [x][point], as the call state of editor-chat-shows draws it. That state was not on his
+  card: it goes on his next list card once it is live.

@@ -1,6 +1,6 @@
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import type { GlassTicketTone } from '../../components/glass';
-import type { WorkerBuild } from './BuildTracker';
+import type { WorkerBuild } from './worker-build';
 import type { TicketDetailView } from './TicketDetail';
 import { currentStep, workflowPercent, type WorkflowStage } from './WorkflowProgress';
 
@@ -46,12 +46,12 @@ export function duration(seconds: number) {
 }
 
 /** The runner's remaining time (#2954) while the work itself goes on: not in a review, nor once every stage is done. */
-function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
+export function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
   if (isFinished(detail) || etaSeconds == null || !Number.isFinite(etaSeconds) || etaSeconds < 0) return undefined;
   const counted = stages.filter(({ status }) => status !== 'skipped');
   const waiting = counted.some(({ kind, status }) => kind === 'gate' && status === 'waiting');
   if (waiting || counted.every(({ status }) => status === 'completed')) return undefined;
-  return `About ${duration(Math.ceil(etaSeconds / 60) * 60)} left`;
+  return `About ${duration(Math.ceil(etaSeconds / 60) * 60)}`;
 }
 
 /** A task in review still runs: only its agent waits. */
@@ -71,10 +71,11 @@ function timeSpent({ detail, worker, timeline = [] }: TaskFacts, now: number) {
 /** The facts beside a task's state, those of the approved card: its step, how long it has run and the time left. */
 export function taskFacts({ detail, worker, timeline, stages, etaSeconds }: TaskFacts, now = Date.now()) {
   const done = isFinished(detail);
+  const left = timeLeft({ detail, stages, etaSeconds });
   return [
     done ? currentStep(stages?.filter(({ status }) => status === 'completed')) : currentStep(stages, detail?.phase),
     timeSpent({ detail, worker, timeline }, now),
-    timeLeft({ detail, stages, etaSeconds }),
+    left && `${left} left`,
   ].filter((fact): fact is string => Boolean(fact));
 }
 

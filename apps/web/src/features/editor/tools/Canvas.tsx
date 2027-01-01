@@ -1,21 +1,22 @@
 import { useEffect, useRef } from 'react';
 
 import { selectPieces, useOpenMap } from '../map/open-map';
+import { useFollowPlace, usePlace } from '../scenes/scene-here';
 import { useEditorShell } from '../shell';
 import { useArenaUndo } from './arena-undo';
 import { CanvasTools } from './CanvasTools';
 import { useSelect } from './placed-things';
-import { usePlayFrom, usePlayFromEnds } from './play-from';
 
-/** The four tools' canvas in a game with things to place: over the running game, or over the open map scene. */
+/** The four tools' canvas in a game with things to place: over the running game and the place the player stands in, or over the open map scene. */
 export function Canvas() {
-  const shell = useEditorShell();
-  const { categories, category, editor, playing } = shell;
+  const { categories, category, editor, playing } = useEditorShell();
   const onMap = useOpenMap((open) => open.map !== undefined);
+  const place = usePlace()?.open;
   useArenaUndo();
+  useFollowPlace();
   useSelectionPerCategory();
-  usePlayFromEnds(usePlayFrom(shell));
-  if (!categories.some(({ canvas }) => canvas) || (category?.canvas === 'scene' && !onMap)) return editor.canvas;
+  if (!categories.some(({ canvas }) => canvas) || (category?.canvas === 'scene' && !onMap && !place))
+    return editor.canvas;
   return playing ? null : <CanvasTools key={category?.id} />;
 }
 

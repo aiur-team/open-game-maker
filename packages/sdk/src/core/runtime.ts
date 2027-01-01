@@ -1,6 +1,6 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { hideHudWhileEditing, markMode } from './hud-away.js';
+import { hudWhileEditing, type HudWhileEditing } from './hud-away.js';
 import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
@@ -11,6 +11,7 @@ import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
+import { oncePerWaitActions } from '../menu/host-frames.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
 
 export type BuildKind = 'draft' | 'test' | 'published';
@@ -76,6 +77,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private readonly frameListeners = new Set<FrameListener>();
   private readonly stepListeners = new Set<StepListener>();
   private readonly hostInputListeners = new Set<HostInputListener>();
+  private readonly inputRecorders = new WeakSet<HostInputListener>();
   private readonly injectedInputListeners = new Set<HostInputListener>();
   private readonly rawInputListeners = new Set<(frame: ActionFrame) => void>();
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
@@ -97,6 +99,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private netController: NetController | undefined;
   private sender: SendEnvelope | undefined;
   private disposed = false;
+  private readonly hud: HudWhileEditing;
   readonly send: RuntimeSender = (type: string, payload: unknown) => {
     if (!this.sender) throw new Error('runtime sender is unavailable');
     this.sender(type, payload);
@@ -116,7 +119,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.clock = clock;
     this.rng = rng;
     this.currentMode = mode;
-    this.cleanupCallbacks.add(hideHudWhileEditing(mode));
+    this.hud = hudWhileEditing(mode, host.viewport);
+    this.cleanupCallbacks.add(() => this.hud.dispose());
     this.cleanupCallbacks.add(
       host.settings.onChange((settings) => {
         if (JSON.stringify(this.keyboardBindings) === JSON.stringify(settings.keyboardBindings)) return;
@@ -127,10 +131,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.clock.onStep((_dt, frames) => {
       this.collectInput(frames);
       this.netController?.beforeStep(this.clock.tick, frames);
-      if (this.netController && !this.netController.stepLocally) {
-        this.netController.handleLocalFrames(frames);
-        return;
-      }
+      if (this.netController && !this.netController.stepLocally) return this.netController.handleLocalFrames(frames);
       this.host.dispatchInput(frames);
       for (const listener of this.stepListeners) listener(this.clock.dt, frames);
       this.netController?.afterStep(this.clock.tick);
@@ -159,7 +160,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   setMode(mode: GameMode): void {
     this.currentMode = mode;
-    markMode(mode);
+    this.hud.setMode(mode);
   }
 
   onFrame(callback: FrameListener): () => void {
@@ -181,6 +182,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     };
   }
 
+  /** Like `onHostInputConsumed`, for a listener that only records, such as replay capture. */
+  recordHostInput(listener: HostInputListener): () => void {
+    this.inputRecorders.add(listener);
+    return this.onHostInputConsumed(listener);
+  }
+
   onRawHostInput(listener: (frame: ActionFrame) => void): () => void {
     this.rawInputListeners.add(listener);
     return () => this.rawInputListeners.delete(listener);
@@ -194,6 +201,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   attachInput(options: RuntimeInputOptions): InputMerger {
     this.inputMerger?.dispose();
     const merger = new InputMerger({
+      oncePerWait: oncePerWaitActions(),
       ...options,
       localPlayerIndex: options.localPlayerIndex ?? this.currentLocalPlayerIndex,
       bridge: {
@@ -261,6 +269,9 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     if (injected.length)
       for (const listener of this.injectedInputListeners) listener([...injected], this.clock.tick, true);
     if (this.inputMerger && hostFrames) {
+      // A raw consumer sees presses on arrival, so none may move; a recorder's online replay cannot be played anyway.
+      const online = this.netController?.mode === 'per-seat';
+      this.inputMerger.queuePresses = [...this.hostInputListeners].every((l) => online && this.inputRecorders.has(l));
       for (const frame of hostFrames) this.inputMerger.acceptHostFrame(frame);
       for (const frame of frames.splice(0)) this.inputMerger.inject(frame);
       frames.push(...this.inputMerger.sample(this.clock.tick));

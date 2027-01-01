@@ -83,11 +83,24 @@ it('takes a player’s bug report on the games list', () => {
 it('keeps the creators’ rows, with Admin for an admin', () => {
   api.role = { platformRole: 'admin', capability: 'creator' };
   const { names } = openMenuAt('/all');
-  expect(names.slice(names.indexOf('Catalogue'))).toEqual([
-    'Catalogue',
-    'Report a bug',
-    'Settings',
-    'Admin',
-    'Sign out',
-  ]);
+  expect(names.slice(names.indexOf('Catalogue'))).toEqual(['Catalogue', 'Report a bug', 'Settings', 'Sign out']);
+});
+
+// The d-pad looks for the nearest control inside a focus scope; without one it wandered to the page behind the menu.
+it('keeps controller focus inside the open menu', () => {
+  const { menu } = openMenuAt('/all');
+  expect(menu).toHaveAttribute('data-controller-focus-scope');
+});
+
+it('keeps Tab inside the open menu', () => {
+  const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  const { menu } = openMenuAt('/all');
+  const first = within(menu).getByRole('button', { name: 'Close menu' });
+  const last = within(menu).getByRole('button', { name: 'Sign out' });
+  last.focus();
+  fireEvent.keyDown(last, { key: 'Tab' });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+  expect(last).toHaveFocus();
+  rects.mockRestore();
 });

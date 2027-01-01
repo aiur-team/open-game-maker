@@ -10,8 +10,10 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { vec3Schema } from './input.js';
 import type { EditorLine } from './editor-line.js';
 import type { HeldThing } from './held.js';
+import type { EditorRing } from './rings.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
+import type { SceneHere } from './scene-here.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
@@ -31,12 +33,41 @@ export type TargetRef = z.infer<typeof targetRefSchema>;
 export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
 export type ScenarioStart = { name: string; seed: number };
+/**
+ * One draw from the scenes the game picks from by chance. What it is, is the game's: a floor, a track, the order of the
+ * levels. `rows` is its plan, at most 64 of 64 characters: `#` closed, `.` open, `S` start, `E` end, a space nothing.
+ */
+export type PoolRoll = {
+  /** What was drawn, such as "Floor 3". */
+  label: string;
+  rows?: readonly string[];
+  /** The creator's scenes in it, and the cells of the plan that each of them takes. */
+  scenes: readonly { id: string; cells?: readonly { x: number; y: number }[] }[];
+  /** What the pool lacks, such as "No room for floors 7–9": at most 4, of at most 60 characters. */
+  gaps?: readonly string[];
+};
+/** The way somebody or something took through a scene. */
+export type SceneTrail = {
+  scene: string;
+  /** In the scene's own cells, with fractions, in order: at most 2,000. Also where the game turned or moved the scene. */
+  points: readonly (readonly [x: number, y: number])[];
+};
 export type PlacementResult = { ok: true } | { ok: false; reason: string };
 /**
  * The game's own check of a scene. Nothing means it may play. `refused` keeps it out of the pool and is what the creator
  * reads on it after "Draft: ", so a few plain words, such as "door not connected".
  */
 export type SceneVerdict = { refused: string } | undefined;
+
+/** What `checkScene` finds in a drawing. Cells are whole and the scene's own. */
+export type SceneFindings = {
+  /** Why the game could not use the scene, in a few words the creator understands. */
+  refused?: string;
+  /** The cells that cause it, at most 64. */
+  at?: readonly { x: number; y: number }[];
+  /** Where the game sees a way in or out, at most 16. One that is also in `at` is shown as the problem. */
+  openings?: readonly { x: number; y: number }[];
+};
 
 export interface GameModule<D, S> {
   manifest: GameManifest;
@@ -62,14 +93,36 @@ export interface GameInstance<D, S> {
   /** Keep the running world in place while the host pauses simulation and applies scene edits. */
   liveEdit?: {
     setMode(mode: 'play' | 'edit'): void | Promise<void>;
-    applyScene(doc: SceneDoc): void | Promise<void>;
+    /**
+     * With `here`, the key `sceneHere` gave: show `doc` in that place of the running game now. Everything else stays as
+     * it is: the player, the camera, the run.
+     */
+    applyScene(doc: SceneDoc, here?: string): void | Promise<void>;
   };
+  /**
+   * In live edit: the place the player stands in, as a scene, or in a few plain words why it can't be changed here.
+   * While it is open, `worldToScreen`, `pick` and `HeldThing.id` know its pieces by their scene units: `object:<id>`, or
+   * `tile:<layer>:<x>,<y>`.
+   */
+  sceneHere?(): SceneHere | { refused: string } | undefined;
   /**
    * Open the map maker's saved scene in edit mode, synchronously. Show a scene that is unfinished and say what it lacks
    * (`refused`); throw, before changing the current scene, only for one that can't be shown.
    * The host always sends `fields`; they are optional for callers from before scenes had any.
    */
   loadScene?(head: SceneHead, fields?: SceneFields): SceneVerdict;
+  /**
+   * Look at a scene that is being drawn: after each change, with the values its settings show. Quick, and only a look:
+   * it may not change what is shown, the scenes the game may use or the run. What takes longer stays in `loadScene`.
+   */
+  checkScene?(doc: SceneDoc, fields: SceneFields): SceneFindings | undefined;
+  /**
+   * Draw once from the scenes of the pool, as a new run would with this seed. Only to show it: the run, its random
+   * numbers and what is on the canvas stay as they are.
+   */
+  rollPool?(seed: number): PoolRoll;
+  /** The way taken through the scene that was tried last. Asked once when play ends with a scene open. */
+  sceneTrail?(): SceneTrail | undefined;
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene
@@ -114,6 +167,12 @@ export interface GameInstance<D, S> {
    */
   drawHeld?(thing: HeldThing): boolean;
   /**
+   * Draw these rings on the floor under the selected things, and no others, and say whether they were drawn; where they
+   * were not, the editor lays its own over the picture. A picture only: not in the rules, the save or the design. Needs
+   * `worldToScreen`.
+   */
+  drawRings?(rings: readonly EditorRing[]): boolean;
+  /**
    * Every value of the manifest's `editor.test`, whole each time: before a fight in the arena, when one changes, and with
    * their defaults when the test is over. They are for this run only: keep them out of the save and the design. A value
    * with `applies: 'restart'` starts the game over.
@@ -133,6 +192,12 @@ export interface GameInstance<D, S> {
    * is said now, so with the changes of the `lines` control.
    */
   lines?(ids?: readonly string[]): EditorLine[];
+  /**
+   * Show this line where a player reads it, as it is said now, or say in a few words why not. Called in edit mode. It is a
+   * look at the text and nothing more: no step of the story, no reward, nothing in the save. Put back what was there when
+   * play goes on.
+   */
+  showLine?(id: string): PlacementResult;
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;
@@ -189,9 +254,20 @@ export type Viewport = {
   h: number;
   dpr: number;
   orientation: 'landscape' | 'portrait';
+  /**
+   * Keep everything a player reads or presses inside this, on every screen. A game that does says `safe-area` in the
+   * manifest's `capabilities`: the app may then lay a bar over its bottom edge, which counts here. Any other game's
+   * frame ends at that bar.
+   */
   safe: Insets;
   /** Space covered by the host's visible on-screen controls, when the host reports it. */
   controlsInset?: Insets;
+  /**
+   * While the game is edited: how far in from each edge the editor's own bars reach, so the game's HUD shows in what is
+   * left, moved there by the SDK and never pressed. Absent: there is no room, and the HUD is away while edited. It is the
+   * HUD's alone: the picture keeps `safe`, so nothing else moves (#5174).
+   */
+  hud?: Insets;
 };
 export type PlayerSettings = {
   mute: boolean;

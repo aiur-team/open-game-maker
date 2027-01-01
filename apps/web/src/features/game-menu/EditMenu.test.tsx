@@ -4,11 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CreatorCommand } from '@ogm/contracts/browser';
-
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { EditMenu } from './EditMenu';
 import type { ReviewCard } from './model';
 import { rawControls } from './raw-controls.testing';
+import '../../test/all-windows';
 
 vi.mock('../worker-builds/useWorkers', () => ({
   useWorkers: () => ({ workers: [], loading: false, error: false }),
@@ -45,7 +45,6 @@ function renderMenu(props: Partial<Parameters<typeof EditMenu>[0]> = {}) {
     sessions: [],
     inbox: { workers: [], reviews: [review], commands: [], targets: [], error: false, incomplete: false },
     gamePath: '/g/g1',
-    admin: false,
     signedIn: true,
     signingOut: false,
     actions: [{ id: 'ask-change', label: 'Ask for a change', icon: 'speak', onSelect: ask }],
@@ -265,7 +264,6 @@ it('renders a persistent editor setting as a switch', () => {
 it('puts Share beside Invite in More, then the account with Sign out last', () => {
   const onShare = vi.fn();
   const { onClose } = renderMenu({
-    admin: true,
     onAsk: vi.fn(),
     actions: [
       { id: 'snapshot', label: 'Share this moment', icon: 'send', onSelect: onShare },
@@ -277,7 +275,7 @@ it('puts Share beside Invite in More, then the account with Sign out last', () =
   const more = document.querySelector<HTMLElement>('.mf-more')!;
   expect(
     [...more.querySelectorAll('button, a')].map((row) => row.getAttribute('aria-label') ?? row.textContent),
-  ).toEqual(['Share this moment', 'Invite', 'Export', 'Ask', 'Settings', 'Admin', 'Sign out']);
+  ).toEqual(['Share this moment', 'Invite', 'Export', 'Ask', 'Settings', 'Sign out']);
   const share = within(more).getByRole('button', { name: 'Share this moment' });
   expect(share).toHaveTextContent(/^Share$/); /* The words fit half a row; the name says what it shares. */
   expect(share.parentElement).toContainElement(within(more).getByRole('button', { name: 'Invite' }));

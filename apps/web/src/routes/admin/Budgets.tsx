@@ -5,7 +5,6 @@ import { useMutation } from '@tanstack/react-query';
 import { formatUnits } from '../../features/build-chat/units';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { OriginalsSetting } from './OriginalsSetting';
 import { UserBudgetSettings } from './UserBudgetSettings';
 import type { AdminBudget, AdminBudgetAccount, AdminSettings } from './types';
 import { GlassButton, GlassField, GlassInput, GlassMenuItem, GlassPane, GlassSelect } from '../../components/glass';
@@ -91,7 +90,6 @@ export function Budgets() {
           {allowances}
         </>
       )}
-      <OriginalsSetting />
       <UserBudgetSettings />
       <AccountAllowances budget={budget.data} settings={settings.data} />
     </section>

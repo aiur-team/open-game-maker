@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ArenaPlacement, ControlDecl, EditorCategory, EditorField, Entity } from '@ogm/contracts/browser';
 
+import type { PanelChange } from '../panel-changes';
 import Properties from '../slots/properties';
 import { usePlacedThings } from '../tools/placed-things';
 import { cleanUp, crates, creator, on, openTools, rings, settle, type OpenEditor } from '../tools/tools.testing';
@@ -66,7 +67,8 @@ const rows = () =>
   [...document.querySelectorAll('.ev .set > * .ogm-dev-control-label, .ev .set .axes, .ev .set .two button')].map(
     (row) => row.getAttribute('aria-label') ?? row.textContent,
   );
-const ROWS = [...['Position', 'Raise', 'Facing', 'Size', 'Enemy level', 'Patrol', 'Attack', 'Copy', 'Lock', 'Delete']];
+const VALUES = ['Position', 'Raise', 'Facing', 'Size', 'Enemy level', 'Patrol', 'Attack'];
+const ROWS = [...VALUES, 'Copy', 'Lock', 'Delete'];
 
 it('has the same rows in the same order in the arena and on a level', async () => {
   await select(await arena(), 'one');
@@ -91,14 +93,14 @@ describe('a thing placed in the arena', () => {
   it('moves by typing and in steps, turns and grows', async () => {
     const editor = await arena();
     await select(editor, 'one');
-    type('Position Z', '4.5');
+    type('Position Y', '4.5');
     type('Position X', '');
     type('Position X', '5.0');
     press('X more');
     press('X more');
     press('Raise less');
     expect(placement(editor).position).toEqual([7, -1, 4.5]);
-    slide('Facing', 90);
+    press('E');
     slide('Size', 1.5);
     expect(placement(editor)).toMatchObject({ rotationY: 90, thing: { size: 1.5 } });
     slide('Size', 1);
@@ -108,7 +110,6 @@ describe('a thing placed in the arena', () => {
   it('has no depth in a flat game', async () => {
     await select(await arena({ manifest: { gizmos, dimension: '2d' } as never }), 'one');
     expect(screen.getByLabelText('Position Y')).toBeVisible();
-    expect(screen.queryByLabelText('Position Z')).toBeNull();
     expect(screen.queryByText('Raise')).toBeNull();
   });
 
@@ -188,7 +189,7 @@ describe('a thing in the design', () => {
     press('X more');
     await saved(editor, 2);
     expect(one(editor).pose).toEqual({ position: [7, 0, 10] });
-    slide('Facing', 90);
+    press('E');
     slide('Size', 1.5);
     await saved(editor, 4);
     expect(one(editor)).toEqual({ pose: { position: [7, 0, 10], rotationY: 90 }, thing: { size: 1.5 } });
@@ -224,6 +225,25 @@ describe('a thing in the design', () => {
     expect(screen.queryByText('World')).toBeNull();
     slide('Health', 6);
     expect(onCommand).toHaveBeenLastCalledWith({ op: 'set', control: 'foe.health', targets: ['one'], value: 6 });
+  });
+
+  it('takes a changed setting back, for that thing or for all of its kind', async () => {
+    const manifest = { gizmos, controls: [health] } as never;
+    const defaults = crates({ one: [0.2, 0.5], two: [0.5, 0.5], three: [0.8, 0.5] });
+    const doc = structuredClone(defaults);
+    for (const id of ['one', 'two']) doc.entities[id]!.props['foe.health'] = 8;
+    const onPanelRevert = vi.fn();
+    const editor = await stage({ manifest, doc, defaults, onPanelRevert });
+    const reset = () => {
+      press('Reset Health');
+      return onPanelRevert.mock.lastCall![0].flatMap(({ context }: PanelChange) => context.targets);
+    };
+    await select(editor, 'three');
+    expect(screen.queryByRole('button', { name: 'Reset Health' })).toBeNull();
+    press('All 3');
+    expect(reset()).toEqual(['one', 'two']);
+    await select(editor, 'one');
+    expect(reset()).toEqual(['one']);
   });
 });
 
@@ -297,7 +317,8 @@ describe('a locked thing', () => {
     await saved(editor, 1);
     expect(one(editor).thing).toEqual({ locked: true });
     for (const name of ['X more', 'Raise more', 'Delete']) expect(screen.getByRole('button', { name })).toBeDisabled();
-    for (const name of ['Facing', 'Size']) expect(screen.getByRole('slider', { name })).toBeDisabled();
+    expect(screen.getByRole('slider', { name: 'Size' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'E' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Rotate' })).toBeNull();
     expect(document.querySelector('.selring[data-locked]')).not.toBeNull();
     await mouse.drag(editor, on(0.5, 0.5), on(0.7, 0.7));

@@ -2,7 +2,7 @@ import type { MemberJob } from '@ogm/contracts';
 
 import { GlassButton, GlassMenuItem, GlassProgress, GlassTag } from '../../components/glass';
 
-import { budgetPauseLabel } from './job-status';
+import { budgetPauseLabel, jobWhy } from './job-status';
 import { formatUsage } from './units';
 
 const KIND_LABELS: Record<MemberJob['kind'], string> = {
@@ -19,8 +19,11 @@ export function JobRow({
   onEdit,
   onCancel,
   cancelAvailable = true,
+  jobs,
 }: {
   job: MemberJob;
+  /** The maker's other builds, so a New Game can tell when all of its parts failed. */
+  jobs?: readonly MemberJob[];
   unitLabel: string;
   onOpen(): void;
   onEdit(): void;
@@ -30,9 +33,10 @@ export function JobRow({
   const progress = job.state === 'done' ? 100 : (job.progressPercent ?? 0);
   const queuedAtReset = job.state === 'queued' && job.start === 'at_reset';
   const phase =
-    job.state === 'queued' && job.start === 'now' && job.position !== undefined
+    jobWhy(job, jobs) ??
+    (job.state === 'queued' && job.start === 'now' && job.position !== undefined
       ? `Waiting for a build slot: #${job.position}`
-      : (job.stageText ?? (job.state === 'done' ? 'Ready to try' : 'Waiting to start'));
+      : (job.stageText ?? (job.state === 'done' ? 'Ready to try' : 'Waiting to start')));
 
   return (
     <li className={`build-chat-job ${job.state}`}>

@@ -67,12 +67,10 @@ export function attachScenery(scene: Scene, loader: AssetLoader, size: number) {
       await controller.update(data);
       if (request !== generation) return;
       const entityIds = new Map(
-        Object.values(design.entities)
-          .filter((entity) => entity.prefab !== 'spawn')
-          .map((entity) => [
-            typeof entity.props.sceneryItemId === 'string' ? entity.props.sceneryItemId : entity.id,
-            entity.id,
-          ]),
+        Object.values(design.entities).map((entity) => [
+          typeof entity.props.sceneryItemId === 'string' ? entity.props.sceneryItemId : entity.id,
+          entity.id,
+        ]),
       );
       const root = scene.children.find((child) => child.name === 'scenery');
       for (const child of root?.children ?? []) {

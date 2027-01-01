@@ -52,6 +52,8 @@ const LINES = {
   still: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
   unseen: '<path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.3 7.7A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9"/><path d="M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>',
 };
+/* The point button, drawn as editor-chat-shows draws it (Kevin's thumbs up, 2027-01-01). */
+LINES.point = '<path d="M10 13.500V7a1.700 1.700 0 0 1 3.400 0v4.500l4.300 1a2.300 2.300 0 0 1 1.700 2.800l-.8 3.400A3 3 0 0 1 15.700 21h-2.600a3.500 3.500 0 0 1-2.800-1.400l-3.600-4.800a1.600 1.600 0 0 1 2.400-2.100z"/><path d="M7.300 8.500a4.500 4.500 0 1 1 8.800 0"/>';
 const icon = (name, size = 20, stroke = 2) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINES[name]}</svg>`;
 
@@ -73,7 +75,7 @@ function topBar(playing, category = 'Arena') {
   const steps = `<button class="orb sm" aria-label="Undo">${icon('undo')}</button><button class="orb sm" aria-label="Redo">${icon('redo')}</button>`;
   const gap = '<div class="sp"></div>';
   const start = `<button class="orb${small}" aria-label="Games">${icon('back')}</button><div class="seg mode" role="group" aria-label="Mode"><button aria-pressed="${playing}" aria-label="Play">${icon('play')}</button><button aria-pressed="${!playing}" aria-label="Edit">${icon('editMode')}</button></div>`;
-  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt="">62<span class="sep"></span><img src="assets/gas.svg" alt="">40</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
+  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt=""><img src="assets/gas.svg" alt="">51</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
   const name = wide ? '<span class="nm">Goblin Cellar</span>' : '';
   const inside = upright || playing ? '' : categories;
   const row = `<div class="r">${start}${name}${inside}${gap}${upright || playing ? '' : steps}${end}</div>`;
@@ -87,7 +89,7 @@ function toolNav(open, { tool: held = 'select', several = false } = {}) {
   const names = { select: several ? 'Select several' : 'Select', hand: 'Hand', trash: 'Trash', edit: 'Edit' };
   const drawn = (name) => (name === 'select' && several ? 'several' : name);
   if (!open)
-    return `<button class="orb tools${several ? ' adding' : ''}" style="top:${top}px;left:${left}px" aria-label="${names[held]} tool, show the tools">${icon(drawn(held))}</button>`;
+    return `<button class="orb tools${several ? ' adding' : ''}" style="top:${top}px;left:${left}px" aria-label="${names[held]} tool, show the tools">${icon(drawn(held), 22)}</button>`;
   const tool = (name) =>
     `<button class="pick" aria-label="${names[name]}" aria-pressed="${name === held}">${icon(drawn(name), 22)}</button>`;
   return `<nav class="picks pane tools" style="top:${top}px;left:${left}px" aria-label="Tools">${Object.keys(names).map(tool).join('')}<button class="navx" aria-label="Collapse the tools">${icon('up', 18)}</button></nav>`;
@@ -98,7 +100,7 @@ function messageBox(chips = []) {
   const chip = ({ name, img, picture }) =>
     `<span class="chip${img ? '' : ' words'}">${img ? `<img src="assets/${img}" alt=""${picture ? ' class="view"' : ''}>` : ''}<span>${name}</span><button aria-label="Remove ${name}">${icon('close', 14)}</button></span>`;
   const row = chips.length ? `<div class="chips">${chips.map(chip).join('')}</div>` : '';
-  return `<div class="cwrap rim"><div class="cin"><div class="cbox pane">${row}<div class="crow"><button class="orb sm plus" aria-label="Attach">${icon('plus', 18, 2.2)}</button><input class="in" type="text" aria-label="Message" placeholder="Ask for a change"><button class="orb sm mic" aria-label="Voice" aria-pressed="false">${icon('mic', 18)}</button></div></div></div></div>`;
+  return `<div class="cwrap rim"><div class="cin"><div class="cbox pane">${row}<div class="crow"><button class="orb sm plus" aria-label="Attach">${icon('plus', 18, 2.2)}</button><button class="orb sm point" aria-label="Point at something" aria-pressed="false">${icon('point', 20)}</button><input class="in" type="text" aria-label="Message" placeholder="Ask for a change"><button class="orb sm mic" aria-label="Voice" aria-pressed="false">${icon('mic', 18)}</button></div></div></div></div>`;
 }
 
 const CHIPS = ['Monsters', 'Items', 'Environment', 'Mechanics'];
@@ -143,7 +145,7 @@ function screen({ playing = false, tools = !upright, section = '', chips = [], o
 const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
   const middle = size / 2 - 10;
   const hold = handles
-    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-18px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
+    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl turn" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
     : '';
   return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px">${ring ? `<span class="selring ${ring === true ? '' : ring}"></span>` : ''}<img src="assets/${img}" alt=""${fade ? ' style="opacity:.45"' : ''}>${badge ? `<span class="mark">${badge}</span>` : ''}${hold}</div>`;
 };
@@ -151,9 +153,9 @@ const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
 const card = (name, img) =>
   `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im"><img src="assets/${img}" class="mdl" alt=""></span><span class="nm">${name}</span></button></div>`;
 const goblinCards = () => card('Goblin Scout', 'goblin-scout.png') + card('Goblin Brute', 'goblin-brute.png') + card('Goblin Chief', 'goblin-chief.png');
-/** − value + , each 44 px. */
+/** − value + , each 44 px, as V2PlaceEdit draws them. */
 const stepper = (label, value, off = '') =>
-  `<span class="stepper"><button aria-label="${label} less" ${off}>${icon('minus', 16, 2.4)}</button><b>${value}</b><button aria-label="${label} more" ${off}>${icon('plus', 16, 2.4)}</button></span>`;
+  `<span class="stepper"><button aria-label="${label} less" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg></button><b>${value}</b><button aria-label="${label} more" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"></path></svg></button></span>`;
 
 /** On a phone on its side the panel is low, so a still scrolls to what it is about. */
 function reveal(what) {

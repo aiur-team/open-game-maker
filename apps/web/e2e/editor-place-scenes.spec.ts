@@ -2,8 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SceneDoc } from '@ogm/contracts';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
-import { arenaGame, card, cell as levelCell, creator, middle, openArena, type Point } from './support/editor-arena';
-import { model, openNewScene } from './support/scene-editor';
+import {
+  arenaGame,
+  card,
+  cell as levelCell,
+  creator,
+  middle,
+  openArena,
+  pointAt,
+  type Point,
+} from './support/editor-arena';
+import { cardsOf, model, openNewScene } from './support/scene-editor';
 
 /*
  * Cards go from the drawer onto an open map scene and onto the level a game is showing (#3016). The app, the scene
@@ -18,12 +27,13 @@ const ghost = (page: Page) => page.locator('.ev-canvas .gst');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 test('a card is carried onto a cell of the open scene, which keeps it', async ({ page }, { project }) => {
-  const { call, cell, saved, unchanged } = await openNewScene(page, ['floor']);
+  const { call, cell, saved, unchanged } = await openNewScene(page, ['floor'], {
+    editorCategories: cardsOf(['floor', 'doorway']),
+  });
   const touch = project.name === 'phone';
   const hand = await creator(page, touch);
   const held = page.locator('.ev .overlay .held');
-  /** Where the creator points with a card: a finger holds it by its middle, 39 pixels under the spot. */
-  const carry = ({ x, y }: Point) => hand.move({ x, y: touch ? y + 39 : y });
+  const carry = (spot: Point) => hand.move(pointAt(spot, touch, 'map'));
 
   await hand.down(await middle(card(page, 'Floor')));
   if (touch) await expect(held).toBeVisible();
@@ -32,13 +42,13 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
   const [spot, next] = [await cell(8, 7), await cell(9, 6)];
   await carry(spot);
-  /* The mark is the cell itself, once it has followed the card there: a slow machine still shows a cell on the way. */
+  /* The mark is a little inside the cell (V2SceneCrypt), once it has followed the card there: a slow machine still shows a cell on the way. */
   const mark = ghost(page).locator('> svg').first();
   await expect(async () => {
     const centre = await middle(mark);
     expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
     expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
-    expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+    expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x) * (7 / 8))).toBeLessThan(1);
   }).toPass({ timeout: 10_000 });
   await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
   await hand.up();
@@ -57,7 +67,7 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
     [model('floor'), 8, 7, 0],
   ]);
 
-  /* The game's checkout has no doorway, so the scene could not show it. */
+  /* The doorway names a model that the game's checkout lacks, so the scene could not show it. */
   await button(page, 'Floors & walls').click();
   await card(page, 'Doorway').click();
   await hand.tap(await cell(7, 8));

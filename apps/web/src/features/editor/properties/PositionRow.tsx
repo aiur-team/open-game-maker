@@ -4,7 +4,8 @@ import { GlassBoardButton, GlassDevControl, GlassInput } from '../../../componen
 import { EditorIcon } from '../shell';
 import type { PlacedThing, Position } from '../tools/placed-things';
 
-const names = ['X', 'Y', 'Z'] as const;
+/** Up has a row of its own, so the two ways over the ground are X and Y in every game. */
+const names = ['X', 'Y', 'Y'] as const;
 
 /** Where a thing stands: a box between − and + for each way it can go, and how high in a row of its own. */
 export function PositionRow({
@@ -68,18 +69,18 @@ function Stepper({
     setTyped(undefined);
     if (typed && Number(typed) !== Number(shown)) onChange(() => Number(typed));
   };
-  const button = (icon: 'minus' | 'plus', by: number) => (
+  const button = (way: 'less' | 'more', by: number) => (
     <GlassBoardButton
-      aria-label={`${name} ${icon === 'plus' ? 'more' : 'less'}`}
+      aria-label={`${name} ${way}`}
       disabled={disabled}
       onClick={() => onChange((now) => rounded(now + by))}
     >
-      <EditorIcon name={icon} size={16} stroke={2.4} />
+      <EditorIcon name={`step-${way}`} size={16} stroke={2.4} />
     </GlassBoardButton>
   );
   return (
     <span className="stepper">
-      {button('minus', -step)}
+      {button('less', -step)}
       <GlassInput
         type="number"
         step="any"
@@ -92,7 +93,7 @@ function Stepper({
           if (event.key === 'Enter') settle();
         }}
       />
-      {button('plus', step)}
+      {button('more', step)}
     </span>
   );
 }

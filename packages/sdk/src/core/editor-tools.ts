@@ -3,22 +3,36 @@ import type { EditorLine, GameManifest } from '@ogm/contracts/game';
 
 import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
+import { clearRings } from './editor-pointing.js';
 import type { SendEnvelope } from './host-api.js';
 import { neutralActions } from './neutral-actions.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createTestValues } from './test-values.js';
 
-type ToolEnvelope = Extract<
-  HostToGame,
-  { t: 'editor.action' | 'editor.test' | 'editor.time' | 'editor.mark' | 'editor.start' | 'editor.lines' }
->;
+const TOOLS = [
+  'editor.action',
+  'editor.test',
+  'editor.time',
+  'editor.mark',
+  'editor.start',
+  'editor.lines',
+  'editor.line.show',
+] as const;
+type ToolEnvelope = Extract<HostToGame, { t: (typeof TOOLS)[number] }>;
+export const isTool = (envelope: HostToGame): envelope is ToolEnvelope =>
+  (TOOLS as readonly string[]).includes(envelope.t);
+
 /** The bridge takes 262,144 characters a message, and a list that is dropped would leave the editor waiting. */
 const MAX_LINES_CHARS = 200_000;
 
-function fitting(lines: readonly EditorLine[]): EditorLine[] {
+function fitting(lines: readonly EditorLine[] = []): EditorLine[] {
   let size = 0;
   return lines.slice(0, 1_000).filter((line) => (size += JSON.stringify(line).length + 1) <= MAX_LINES_CHARS);
 }
+
+/** In play a shown line would talk over what is really said. */
+const showLine = <D, S>({ mode, instance }: RuntimeImpl<D, S>, id: string) =>
+  mode === 'edit' ? instance.showLine!(id) : { ok: false as const, reason: 'The game is running' };
 
 /** What a person does to the running game while making it. None of it is part of the design. */
 export function createEditorTools<D, S>(options: {
@@ -83,9 +97,7 @@ export function createEditorTools<D, S>(options: {
     }) as SendEnvelope,
     /** Play that begins is a moment to come back to. */
     setMode(active: RuntimeImpl<D, S>, mode: GameMode): void {
-      const starts = active.mode === 'edit' && mode === 'play';
-      active.setMode(mode);
-      if (!starts) return;
+      if (!startsPlay(active, mode)) return;
       moments.forget();
       moments.mark(active);
     },
@@ -111,13 +123,22 @@ export function createEditorTools<D, S>(options: {
           return void send('editor.marked', moments.mark(active), envelope.id);
         case 'editor.start':
           return void send('editor.started', moments.start(active, envelope.payload.at), envelope.id);
-        case 'editor.lines':
-          return void send(
-            'editor.linesFound',
-            { lines: fitting(instance.lines?.(envelope.payload.ids) ?? []) },
-            envelope.id,
-          );
+        case 'editor.lines': {
+          const lines = fitting(instance.lines?.(envelope.payload.ids));
+          return void send('editor.linesFound', { lines }, envelope.id);
+        }
+        case 'editor.line.show':
+          if (!instance.showLine) return unsupported('showing a line is unavailable');
+          return void send('editor.line.shown', showLine(active, envelope.payload.id), envelope.id);
       }
     },
   };
+}
+
+/** Switches the mode. Whether that begins play, which has no rings under the things. */
+function startsPlay<D, S>(active: RuntimeImpl<D, S>, mode: GameMode): boolean {
+  const starts = active.mode === 'edit' && mode === 'play';
+  if (starts) clearRings(active);
+  active.setMode(mode);
+  return starts;
 }

@@ -17,7 +17,7 @@ import {
 import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPrivatePresence } from '@ogm/room-protocol';
 
 import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
-import { clientGrant, rejection } from './room-errors.js';
+import { clientGrant, rejection, sendDesign } from './room-errors.js';
 import { canStart, matchNews, mintEpoch, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { AwayVote } from './away-vote.js';
@@ -418,7 +418,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         const result = validateDesignTx(message.tx, this.state.pin);
         if (!result.ok) return this.drop(client, message.t);
         this.state.lastRev = Math.max(this.state.lastRev, result.tx.rev);
-        this.broadcast(message.t, { tx: result.tx }, { except: client });
+        sendDesign(this.clients, client, message.t, result.tx);
         for (const peer of this.clients) this.lastSeenRev.set(clientGrant(peer).sub, result.tx.rev);
         return;
       }

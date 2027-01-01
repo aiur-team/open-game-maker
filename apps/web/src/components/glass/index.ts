@@ -24,10 +24,12 @@ export {
   GlassMenu,
   GlassMenuItem,
   GlassResourceChip,
+  resourceWarning,
   GlassResourceMeter,
   GlassTag,
   GlassToast,
 } from './GlassChrome';
+export { GlassTabs, type GlassTab } from './GlassTabs';
 export { GlassBoardButton, GlassBoardInput } from './GlassBoard';
 export { GlassDialog } from './GlassDialog';
 export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
@@ -67,6 +69,7 @@ export {
 export { CatalogueScopePacks, CatalogueScopeTiles, type CatalogueScopeState } from './asset-browser/AssetBrowserScope';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
+export { AssetPicture } from './catalogue/AssetPicture';
 export { AudioPreview } from './catalogue/AudioPreview';
 export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
@@ -91,7 +94,12 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassColumns } from './GlassColumns';
+export { curvePoint, GlassCurve } from './GlassCurve';
+export { GlassWaitingDot } from './GlassWaitingDot';
 export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
+export { GlassEditorPlan, planColour } from './GlassEditorPlan';
+export { GlassEditorShapes } from './GlassEditorShapes';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {
   AssetBrowserCategory,

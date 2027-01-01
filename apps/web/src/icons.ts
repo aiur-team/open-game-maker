@@ -334,17 +334,10 @@ const artwork: Record<string, string> = {
     '<g stroke-linecap="butt"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></g>',
   ),
   resources: newGame('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-  /* The map maker's lighting tool (#1211): sun, clouds, rain, light, focus and particles. */
+  /* The map maker's lighting tool (#1211). */
   sun: line(
     '<circle cx="128" cy="128" r="44"/><path d="M128 24v20M128 212v20M24 128h20M212 128h20M54 54l14 14M188 188l14 14M54 202l14-14M188 68l14-14"/>',
   ),
-  cloud: line('<path d="M80 192a48 48 0 1 1 12-94 64 64 0 0 1 124 22 36 36 0 0 1-8 72Z"/>'),
-  rain: line(
-    '<path d="M80 152a44 44 0 1 1 12-86 60 60 0 0 1 116 20 34 34 0 0 1-8 66Z"/><path d="M96 184l-12 32M136 184l-12 32M176 184l-12 32"/>',
-  ),
-  bulb: line('<path d="M96 184v-12a72 72 0 1 1 64 0v12Z"/><path d="M100 216h56M128 184v-48M108 140l20-20 20 20"/>'),
-  focus: line('<circle cx="128" cy="128" r="32"/><path d="M40 88V40h48M168 40h48v48M216 168v48h-48M88 216H40v-48"/>'),
-  leaf: line('<path d="M56 200C56 104 104 48 216 40c-8 112-64 160-160 160Z"/><path d="M56 200l96-96"/>'),
   /* The map maker library's chips: the approved mock's 24-unit line icons (prototypes/map-maker-mocks/icons.js). */
   search: mock('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
   ground: mock('<path d="m12 4 9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/>'),
@@ -366,6 +359,10 @@ const artwork: Record<string, string> = {
     '<path d="M216 56H40M104 104v64M152 104v64M200 56v152a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V56M168 56V40a16 16 0 0 0-16-16h-48a16 16 0 0 0-16 16v16"/>',
   ),
   pointer: line('<path d="M56 40 104 216l28-84 84-28Z"/>'),
+  /* The board's own (prototypes/ui/editor-chat-shows): a finger that taps, for pointing at the running game. */
+  point: line(
+    '<g transform="scale(10.6667)" stroke-width="2"><path d="M10 13.5V7a1.7 1.7 0 0 1 3.4 0v4.5l4.3 1a2.3 2.3 0 0 1 1.7 2.8l-.8 3.4A3 3 0 0 1 15.7 21h-2.6a3.5 3.5 0 0 1-2.8-1.4l-3.6-4.8a1.6 1.6 0 0 1 2.4-2.1z"/><path d="M7.3 8.5a4.5 4.5 0 1 1 8.8 0"/></g>',
+  ),
   brush: line(
     '<path d="M224 32c-48 8-96 56-120 96l24 24c40-24 88-72 96-120Z"/><path d="M104 128c-32 0-48 24-48 48s-16 40-24 40h64a56 56 0 0 0 56-56"/>',
   ),
@@ -451,9 +448,6 @@ const CENTRE: Record<string, [number, number]> = {
   thumbsDown: [0, 12],
   link: [-3, 7],
   agent: [0, -4],
-  cloud: [11, -4],
-  rain: [5, -6],
-  leaf: [8, -8],
   search: [5, 5],
   ground: [0, -5],
   fence: [0, 5],

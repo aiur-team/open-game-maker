@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { useWindowMenu } from '../worker-builds/window-menu';
 import { NeedsYou } from './NeedsYou';
+import '../../test/all-windows';
 
 vi.mock('../worker-builds/ReviewInbox', () => ({
   ReviewInbox: ({ commands }: { commands: CreatorCommand[] }) => (

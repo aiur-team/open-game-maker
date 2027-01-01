@@ -34,7 +34,7 @@ export async function checkAppRoute(
       ready: '.activity-content :is(.activity-work-item, .activity-table-ticket, .ogm-glass-empty-state)',
     },
     energy: {
-      path: '/settings/energy',
+      path: '/settings/budget?for=me',
       reads: ['/api/v1/energy'],
       ready: '[role="region"][aria-label^="Minerals"]',
     },

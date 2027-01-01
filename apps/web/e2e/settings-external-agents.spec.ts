@@ -66,7 +66,7 @@ test('a maker copies the sentence for an agent of their own', async ({ page, isM
   for (const size of sizes) {
     const name = `${size.width}x${size.height}`;
     await page.setViewportSize(size);
-    await page.goto('/settings');
+    await page.goto('/settings/agents');
     await row.scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await artifactShot(page, { path: testInfo.outputPath(`row-${name}.png`) });
@@ -128,7 +128,7 @@ test('a maker makes an access key, copied and shown once', async ({ page, isMobi
     const shot = (name: string) =>
       artifactShot(page, { path: testInfo.outputPath(`${name}-${size.width}x${size.height}.png`) });
     await page.setViewportSize(size);
-    await page.goto('/settings');
+    await page.goto('/settings/agents');
     await page.getByRole('button', { name: NAME }).click();
     await expect(page.getByRole('button', { name: 'Copy with key' })).toBeInViewport({ ratio: 1 });
     await shot('prompt');

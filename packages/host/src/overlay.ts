@@ -8,7 +8,6 @@ import type {
   PointerControls,
   RigInputMapping,
 } from '@ogm/contracts/input';
-
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { ControlAreas } from './control-areas.js';
@@ -155,18 +154,19 @@ export class TouchOverlay {
     this.refreshVisibility();
   }
 
-  /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. */
-  setLayout(layout: ControlsLayout): void {
-    if (layout === this.layout) return;
+  /** The game's choice for its current screen; `menu` keeps only what a menu reads, in the same places. Returns the set it replaces. */
+  setLayout(layout: ControlsLayout): ControlsLayout {
+    const was = this.layout;
+    if (layout === was) return was;
     this.deactivate(true);
-    const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     style.placeLayer(this.options.layer, (this.layout = layout));
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
-    if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
+    if (this.inputs.controls || this.inputs.touchGroups || was === 'menu' || layout === 'menu') this.render();
     else {
       style.applyLayout(this.outsideMenu, this.layout);
       this.refreshVisibility();
     }
+    return was;
   }
 
   /** Replace the count and availability of the named touch buttons together. */
@@ -261,14 +261,12 @@ export class TouchOverlay {
     const sided =
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
-      const left = sided?.filter((button) => button.side === 'left').length ?? 0;
-      const size = sided && style.rowSize(left, sided.length - left);
+      const row = (side: string) => sided?.filter((button) => style.rowSide(button) === side).length ?? 0;
+      const size = sided && style.rowSize(row('left'), row('right'));
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
-            ? sided
-                .filter((button) => (button.side ?? 'right') === side)
-                .map((button) => [button.action, button] as const)
+            ? sided.filter((button) => style.rowSide(button) === side).map((button) => [button.action, button] as const)
             : (touchGroups?.[side] ?? []).map((action) => [action, undefined] as const)
         ).filter(([action]) => this.inputs.actions[action] === 'button');
         group.forEach(([action, declaration], index) => {
@@ -278,7 +276,7 @@ export class TouchOverlay {
           layer.append(button);
         });
       }
-      return this.refreshVisibility();
+      if (!sided?.some((button) => !style.rowSide(button))) return this.refreshVisibility();
     }
     const sticks = selected
       ? [selected.stick, ...(selected.layout === 'two-stick' ? [selected.secondStick] : [])].filter(
@@ -310,7 +308,7 @@ export class TouchOverlay {
       });
     const buttons = selected
       ? selected.buttons
-          .filter((button) => this.inputs.actions[button.action] === 'button')
+          .filter((button) => this.inputs.actions[button.action] === 'button' && !(sided && style.rowSide(button)))
           .map((button) => [button.action, button] as const)
       : entries
           .filter(([, kind]) => kind === 'button')

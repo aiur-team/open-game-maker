@@ -5,7 +5,6 @@ import { Link } from 'react-router';
 import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { formatUnits } from '../../../features/build-chat/units';
 import { useAdminBuilds, useAdminSettings } from '../api';
-import { AdminMoreLinks } from '../AdminSections';
 import { Rollups } from './Rollups';
 import { GlassPane } from '../../../components/glass';
 import { GlassSelect } from '../../../components/glass/GlassForms';
@@ -80,7 +79,6 @@ export function BuildsList() {
         </table>
       </GlassPane>
       <Rollups games={data.data.games} members={data.data.accounts} />
-      <AdminMoreLinks />
     </section>
   );
 }

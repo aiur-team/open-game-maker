@@ -88,7 +88,7 @@ function serve(role: 'admin' | 'none', view: EnergyView = baseView) {
 }
 
 describe('EnergyScreen', () => {
-  it('keeps Back available while resources load or fail', async () => {
+  it('says that it loads, and when it cannot', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new Error('offline'))),
@@ -101,9 +101,7 @@ describe('EnergyScreen', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText('Loading…')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
     expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('Unavailable');
-    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
 
   it('offers sign-in instead of navigating when fresh proof is required', async () => {

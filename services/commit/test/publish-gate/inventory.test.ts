@@ -305,3 +305,39 @@ it('checks the files of a rollback once, and those of any other release anew', a
   files = { ...files, 'src/new.ts': 'export {};' };
   expect(await check('release')).toBe(false);
 });
+
+it('compares the files of a copied game with the host library, as for a release, when it has no inventory', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'copy-inventory-'));
+  addKitPack(root, 'pack file');
+  const evaluate = (contents: string) => {
+    const lock: AssetsLock = {
+      version: 1,
+      family: 'any',
+      pov: 'iso',
+      assets: [
+        {
+          id: 't3:lantern/art/lamp',
+          path: 'art/lamp.txt',
+          sha256: createHash('sha256').update(contents).digest('hex'),
+          source: 'vendored',
+          license: 'CC0-1.0',
+          rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+          added: '2027-01-01',
+        },
+      ],
+    };
+    return new RealBoundaryGate({
+      app: contextWith(treeRequest(lock, { 'art/lamp.txt': contents })).app,
+      api: { activeRepositories: async () => [], piiTerms: async () => [] },
+      blocklist: { load: async () => new Set<string>() },
+      assetsRoot: root,
+    }).evaluate({
+      kind: 'create_game',
+      gameId: 'game-2',
+      repository: { owner: 'alice', name: 'game', visibility: 'private' },
+      sha: 'copy-sha',
+    });
+  };
+  expect(await evaluate('drawn for this game')).toEqual({ allowed: true, reasons: [] });
+  expect(await evaluate('pack file')).toMatchObject({ allowed: false });
+});

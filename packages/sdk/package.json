@@ -76,9 +76,17 @@
       "types": "./dist/mini/index.d.ts",
       "import": "./dist/mini/index.js"
     },
+    "./motion": {
+      "types": "./dist/motion/index.d.ts",
+      "import": "./dist/motion/index.js"
+    },
     "./menu": {
       "types": "./dist/menu/index.d.ts",
       "import": "./dist/menu/index.js"
+    },
+    "./lines": {
+      "types": "./dist/lines/index.d.ts",
+      "import": "./dist/lines/index.js"
     },
     "./looks": {
       "types": "./dist/looks/index.d.ts",

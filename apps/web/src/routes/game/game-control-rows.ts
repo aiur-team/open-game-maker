@@ -182,6 +182,16 @@ function keyGlyphs(inputs: Inputs, bindings: Record<string, string> | undefined,
     .map(([code]) => ({ label: code, key: keyName(code) }));
 }
 
+/** The app's own controller buttons (#5005): the shoulders jump between areas (`cycleZone` in lib/input/focus.tsx). */
+export function appControlRows(): ControlRow[] {
+  return [
+    { action: 'app.zone', label: 'Next area / previous area', glyphs: [padGlyph('shoulders')] },
+    { action: 'app.move', label: 'Move', glyphs: [padGlyph('leftStick')] },
+    { action: 'app.choose', label: 'Choose', glyphs: [padGlyph('south')] },
+    { action: 'app.back', label: 'Back', glyphs: [padGlyph('east')] },
+  ];
+}
+
 export function gameControlRows({
   inputs,
   modality,

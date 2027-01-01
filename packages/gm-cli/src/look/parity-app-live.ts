@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import {
   annotateParts,
   designParts,
@@ -6,8 +5,9 @@ import {
   failedFonts,
   freezeAnimations,
   unsupportedFonts,
-  unsupportedGoogleFonts,
 } from './parity-design.js';
+import { unsupportedGoogleFonts } from './parity-fonts.js';
+import { checkAppImage } from './parity-app-images.js';
 import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';
 import { appMocks, arriveAt, fixtureFrame, fixtureHead, fixtureLocale, openTab } from './parity-app-fixtures.js';
@@ -33,11 +33,10 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
     const path = new URL(request.url()).pathname;
     // The app may drop the stand-in game's frame and make a new one.
     if (frame && path.startsWith('/frame-bootstrap/')) return;
-    if (
-      path.startsWith('/api/') &&
-      request.method() === 'GET' &&
-      request.failure()?.errorText.includes('ERR_ABORTED')
-    ) {
+    const dropped = request.failure()?.errorText.includes('ERR_ABORTED');
+    // Changes nothing, though it is a POST: the app drops the questions of a folder that was left.
+    if (dropped && path === '/api/catalog/browser') return;
+    if (path.startsWith('/api/') && request.method() === 'GET' && dropped) {
       const identity = key(request.method(), request.url());
       const started = order.get(request) ?? 0;
       if ((completed.get(identity) ?? 0) < started && (cancelled.get(identity)?.order ?? 0) < started)
@@ -106,23 +105,8 @@ export async function captureApp(
     page.on('response', (response) => {
       if (response.status() >= 400)
         errors.add(`app resource returned HTTP ${response.status()}: ${new URL(response.url()).pathname}`);
-      if (response.ok() && response.request().resourceType() === 'image') {
-        const pathname = new URL(response.url()).pathname;
-        pending.push(
-          response
-            .body()
-            .then(async (body) => {
-              try {
-                await sharp(body, { limitInputPixels: 16_777_216 }).raw().toBuffer();
-              } catch {
-                errors.add(`app image failed to decode: ${pathname}`);
-              }
-            })
-            .catch(() => {
-              errors.add(`could not read app image: ${pathname}`);
-            }),
-        );
-      }
+      if (response.ok() && response.request().resourceType() === 'image')
+        pending.push(checkAppImage(page, response, errors));
     });
     await context.clock.setFixedTime(time); // Keep timers and animation frames running for React's scheduler.
     try {

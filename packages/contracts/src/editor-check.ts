@@ -225,6 +225,61 @@ function checkFields({ categories, report }: Declared): void {
   );
 }
 
+/** The most cells a start has each way: a new scene is that large. */
+const START_MAX = 16;
+
+function checkStarts({ categories, report }: Declared): void {
+  categories.forEach((category, index) =>
+    category.subcategories.forEach((chip, at) => {
+      if (chip.kind !== 'scenes' || !chip.starts) return;
+      const { tiles, fields = {}, shapes } = chip.starts;
+      const path = `editorCategories.${index}.subcategories.${at}.starts`;
+      const wrong = (place: string, message: string) => report(`${path}.${place}`, 'start-invalid', message);
+      const items = new Set(editorItems(category).map(({ id }) => id));
+      for (const [mark, item] of Object.entries(tiles))
+        if (!items.has(item)) wrong(`tiles.${mark}`, `${item} is no item of this category`);
+      for (const [id, value] of Object.entries(fields)) {
+        const field = chip.fields?.find((one) => one.id === id);
+        if (!field || !validateValue(fieldValue(field), value).ok)
+          wrong(`fields.${id}`, `The scenes have no field ${id} that takes this value`);
+      }
+      shapes.forEach(({ label, rows }, place) => {
+        const marks = new Set(rows.join('').replaceAll(/[.\s]/gu, ''));
+        const unknown = [...marks].find((mark) => tiles[mark] === undefined);
+        if (rows.length > START_MAX || rows.some((row) => row.length > START_MAX))
+          wrong(`shapes.${place}.rows`, `${label} is more than ${START_MAX} cells wide or long`);
+        else if (!marks.size) wrong(`shapes.${place}.rows`, `${label} is empty`);
+        else if (unknown !== undefined) wrong(`shapes.${place}.rows`, `${label} has a ${unknown} that no tile names`);
+      });
+    }),
+  );
+}
+
+/** What a chip strews, and what that stands on. */
+function checkScatter({ categories, report }: Declared): void {
+  categories.forEach((category, index) => {
+    const known = new Set(editorItems(category).map(({ id }) => id));
+    category.subcategories.forEach((entry, at) => {
+      const path = `editorCategories.${index}.subcategories.${at}`;
+      const chips = entry.kind === 'group' ? entry.subcategories : [entry];
+      chips.forEach((chip, place) => {
+        if (chip.kind !== 'assets' || !chip.scatter) return;
+        const { on } = chip.scatter;
+        const wrong = (message: string) =>
+          report(
+            `${path}${entry.kind === 'group' ? `.subcategories.${place}` : ''}.scatter`,
+            'scatter-invalid',
+            message,
+          );
+        const unknown = on.find((item) => !known.has(item));
+        if (category.canvas !== 'scene') wrong('Only a map scene can be strewn');
+        else if (unknown !== undefined) wrong(`${unknown} is no item of this category`);
+        else if (!chip.items?.some(({ id }) => !on.includes(id))) wrong(`${chip.label} has no item to strew`);
+      });
+    });
+  });
+}
+
 function checkTests({ editor, byId, report }: Declared): void {
   editor.test?.forEach((value, index) => {
     const path = `editor.test.${index}`;
@@ -310,6 +365,8 @@ export function editorProblems(manifest: unknown, controls: unknown): EditorProb
   checkControls(declared);
   checkPanels(declared, panels);
   checkFields(declared);
+  checkStarts(declared);
+  checkScatter(declared);
   checkTests(declared);
   checkPlay(declared, new Set(panels.flatMap(({ actions }) => actions?.map(({ id }) => id) ?? [])));
   checkTags(declared, source);

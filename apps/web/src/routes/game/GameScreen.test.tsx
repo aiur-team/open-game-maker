@@ -3104,7 +3104,7 @@ describe('GameScreen', () => {
       }),
     );
     const game = (window.__ogmHost as OgmHost & { game?: { captureReplay?: () => Promise<unknown> } }).game;
-    expect(game?.captureReplay).toBeTypeOf('function');
+    expect(game).toMatchObject({ captureReplay: expect.any(Function), captureState: expect.any(Function) });
     expect(await game?.captureReplay?.()).toBeUndefined();
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     act(() =>

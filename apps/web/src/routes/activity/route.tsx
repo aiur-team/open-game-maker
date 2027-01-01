@@ -1,5 +1,7 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
-import { ActivityScreen } from './ActivityScreen';
+
+const ActivityScreen = lazyScreen(() => import('./ActivityScreen'), 'ActivityScreen');
 
 export const route: ScreenRoute = {
   path: '/all/activity',

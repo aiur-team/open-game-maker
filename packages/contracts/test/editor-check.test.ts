@@ -126,6 +126,97 @@ it('has no warning about a setting of one thing, which is among the properties o
   expect(check({ ...example, controls: [example.controls[0]!, ofOneThing] })).toEqual([]);
 });
 
+describe('the shapes a new scene starts from', () => {
+  /* Rooms and a bend of a track: the shapes are the game's, so nothing here may know which they are. */
+  const scenes = (starts: object) => [
+    {
+      ...{ id: 'map', label: 'Map', icon: 'map-folded', canvas: 'scene' },
+      subcategories: [
+        {
+          ...{ id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Pool' }, starts },
+          fields: [{ id: 'chance', label: 'How often', kind: 'slider', min: 0, max: 100, default: 35 }],
+        },
+        {
+          ...{ id: 'pieces', label: 'Pieces', kind: 'assets' },
+          items: [
+            { id: 'floor', label: 'Floor', asset: 't3:pack/floor' },
+            { id: 'asphalt', label: 'Asphalt', asset: 't3:pack/asphalt' },
+            { id: 'kerb', label: 'Kerb', asset: 't3:pack/kerb' },
+            { id: 'hole', label: 'Hole' },
+          ],
+        },
+      ],
+    },
+  ];
+  const temple = {
+    tiles: { '#': 'floor' },
+    fields: { chance: 50 },
+    shapes: [{ id: 'temple', label: 'Temple', rows: ['.###.', '#####'] }],
+  };
+  const bend = {
+    tiles: { '#': 'asphalt', k: 'kerb' },
+    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#'] }],
+  };
+  const wrongStarts = (starts: object) =>
+    check({ controls: [], editorCategories: scenes(starts) }).map(({ code, path }) => `${code} ${path}`);
+  const at = 'start-invalid editorCategories.0.subcategories.0.starts';
+
+  it('takes any shapes made of the items of their category', () => {
+    expect(wrongStarts(temple)).toEqual([]);
+    expect(wrongStarts(bend)).toEqual([]);
+    /* A new game has no art on day one. */
+    expect(wrongStarts({ ...temple, tiles: { '#': 'hole' } })).toEqual([]);
+  });
+
+  it.each([
+    ['an item nobody declared', { ...temple, tiles: { '#': 'lava' } }, 'tiles.#'],
+    ['a value its field does not take', { ...temple, fields: { chance: 101 } }, 'fields.chance'],
+    ['a field the scenes lack', { ...temple, fields: { theme: 'cave' } }, 'fields.theme'],
+    ['17 rows', { ...temple, shapes: [{ ...temple.shapes[0], rows: Array(17).fill('#') }] }, 'shapes.0.rows'],
+    ['17 cells in a row', { ...temple, shapes: [{ ...temple.shapes[0], rows: ['#'.repeat(17)] }] }, 'shapes.0.rows'],
+    ['a shape of dots', { ...temple, shapes: [{ ...temple.shapes[0], rows: ['...', '.'] }] }, 'shapes.0.rows'],
+    ['a character without a tile', { ...temple, shapes: [{ ...temple.shapes[0], rows: ['#x#'] }] }, 'shapes.0.rows'],
+  ])('stops a build whose starts have %s', (_, starts, place) => {
+    expect(wrongStarts(starts)).toEqual([`${at}.${place}`]);
+  });
+});
+
+describe('what a chip strews over a scene', () => {
+  /* Furniture in a room, and trees and stones beside a street. */
+  const chips = (scatter: object, more: object = {}) => [
+    {
+      ...{ id: 'map', label: 'Map', icon: 'map-folded', canvas: 'scene', ...more },
+      subcategories: [
+        {
+          ...{ id: 'ground', label: 'Ground', kind: 'assets' },
+          items: [
+            { id: 'floor', label: 'Floor', asset: 't3:pack/floor' },
+            { id: 'verge', label: 'Verge', asset: 't3:pack/verge' },
+            { id: 'hole', label: 'Hole' },
+          ],
+        },
+        {
+          ...{ id: 'things', label: 'Things', kind: 'assets', scatter },
+          items: [{ id: 'tree', label: 'Tree', asset: 't3:pack/tree' }],
+        },
+      ],
+    },
+  ];
+  const wrong = (scatter: object, more?: object) =>
+    found(check({ controls: [], editorCategories: chips(scatter, more) }));
+  const at = 'scatter-invalid editorCategories.0.subcategories.1.scatter';
+
+  it('stands on items of its category, in a map scene', () => {
+    expect(wrong({ label: 'Dressing', on: ['floor'] })).toEqual([]);
+    expect(wrong({ label: 'Greenery', on: ['verge', 'floor'] })).toEqual([]);
+    /* One without an asset is a block on the map. */
+    expect(wrong({ label: 'Dressing', on: ['hole'] })).toEqual([]);
+    expect(wrong({ label: 'Dressing', on: ['lava'] })).toEqual([at]);
+    expect(wrong({ label: 'Dressing', on: ['tree'] })).toEqual([at]);
+    expect(wrong({ label: 'Dressing', on: ['floor'] }, { canvas: 'arena' })).toEqual([at]);
+  });
+});
+
 describe('the light of 2D scenes', () => {
   const light = (id: string) => ({
     id,

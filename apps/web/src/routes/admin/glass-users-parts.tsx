@@ -13,50 +13,13 @@ function landscapeSnapshot() {
   return window.matchMedia?.(landscapeQuery).matches ?? false;
 }
 
-/** The boards' plus (Admin.dc.html, Users.dc.html `.acts`). */
-export function PlusIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-export function MailIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 7l9 6 9-6" />
-    </svg>
-  );
-}
-
 const sentDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
 /** When the invite went out: adding a user sends it at once, and Resend sends it again. */
 export function sentText(user: AdminAllowedUser, resent: boolean): string {
   const added = new Date(user.addedAt);
-  if (resent || added.toDateString() === new Date().toDateString()) return 'Sent today';
-  return Number.isNaN(added.getTime()) ? 'Invited' : `Sent ${sentDate.format(added)}`;
+  if (resent || added.toDateString() === new Date().toDateString()) return 'sent today';
+  return Number.isNaN(added.getTime()) ? 'invited' : `sent ${sentDate.format(added)}`;
 }
 
 /** Over the whole page, the Menu button included, as on UserType.dc.html. */

@@ -22,10 +22,13 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
-import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { usePoolRoll } from './PoolRoll';
+import { SceneStarts } from './SceneStarts';
+import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
 import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
+import { startScene, type Start } from './start-scene';
 import { TryScene } from './TryScene';
 import { useBlank } from './use-blank';
 
@@ -44,9 +47,11 @@ function useSceneActions(gameId: string) {
     onError: () => pushToast('Not saved'),
   });
   const start = useMutation({
-    mutationFn: async (copy?: ListedScene) => {
+    mutationFn: async ({ copy, from }: { copy?: ListedScene; from?: Start } = {}) => {
       if (copy && !(await saveScene(gameId, copy.id))) return undefined;
-      const { doc } = await newEditorScene(gameId, copy && { from: copy.id, name: `${sceneName(copy)} copy` });
+      const { doc } = await (from
+        ? startScene(gameId, from)
+        : newEditorScene(gameId, copy && { from: copy.id, name: `${sceneName(copy)} copy` }));
       await client.invalidateQueries({ queryKey: sceneList(gameId).queryKey, exact: true });
       return doc.scene;
     },
@@ -75,6 +80,7 @@ export function SceneList({
   const deleted = useDeletedScenes(gameId);
   const { decision, start } = useSceneActions(gameId);
   const [created, setCreated] = useState<string>();
+  const [choosing, setChoosing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const go = useGoTo();
 
@@ -90,6 +96,8 @@ export function SceneList({
     canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
 
+  const roll = usePoolRoll(frame, inPool, (id) => go({ scene: id }));
+
   const open = ({ id }: ListedScene) => {
     if (id !== opened?.id) return go({ scene: id });
     /* Once more for the open one: it may not have opened, or an agent may have changed it since. */
@@ -98,10 +106,11 @@ export function SceneList({
       () => pushToast('Could not read scene'),
     );
   };
-  const create = (copy?: ListedScene) =>
-    start.mutate(copy, {
+  const create = (what: { copy?: ListedScene; from?: Start } = {}) =>
+    start.mutate(what, {
       onSuccess: (scene) => {
         if (scene === undefined) return;
+        setChoosing(false);
         setCreated(scene);
         go({ scene });
       },
@@ -132,6 +141,7 @@ export function SceneList({
       /* V2SceneNew marks the open draft, V2ScenePool no scene of the pool. */
       current={scene === opened && (inPool.includes(scene) ? 'plain' : true)}
       picture={picture}
+      colour={roll.colours.get(scene.id)}
       action={action}
       onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
     />
@@ -145,7 +155,14 @@ export function SceneList({
   return (
     <div ref={root}>
       <SearchAssets path={[]} />
-      {opened?.name === '' ? (
+      {choosing && subcategory.starts ? (
+        <SceneStarts
+          category={category}
+          starts={subcategory.starts}
+          disabled={!canStart}
+          onStart={(from) => create({ from })}
+        />
+      ) : opened?.name === '' ? (
         <NewSceneName
           key={opened.id}
           autoFocus={opened.id === created}
@@ -160,18 +177,23 @@ export function SceneList({
           note={subcategory.pool.note}
           count={list.data && inPool.length}
           action={
-            canCreate ? (
-              <GlassBoardButton
-                className="gb round"
-                aria-label="New scene"
-                disabled={!canStart}
-                onClick={() => create()}
-              >
-                <EditorIcon name="plus" size={18} stroke={2.4} />
-              </GlassBoardButton>
-            ) : null
+            <>
+              {roll.button}
+              {canCreate ? (
+                <GlassBoardButton
+                  className="gb round"
+                  aria-label="New scene"
+                  aria-expanded={subcategory.starts && choosing}
+                  disabled={!canStart}
+                  onClick={() => (subcategory.starts ? setChoosing(!choosing) : create())}
+                >
+                  <EditorIcon name="plus" size={18} stroke={2.4} />
+                </GlassBoardButton>
+              ) : null}
+            </>
           }
         >
+          {roll.picture}
           {inPool.map((scene) =>
             row(
               scene,
@@ -218,7 +240,7 @@ export function SceneList({
                 className="gb round"
                 aria-label={`Duplicate ${sceneName(opened)}`}
                 disabled={!canStart}
-                onClick={() => create(opened)}
+                onClick={() => create({ copy: opened })}
               >
                 <Icon name="copy" size={18} />
               </GlassBoardButton>
@@ -251,6 +273,7 @@ function SceneRow({
   scene,
   note,
   picture,
+  colour,
   onOpen,
   ...track
 }: {
@@ -258,6 +281,8 @@ function SceneRow({
   note?: string;
   current: boolean | 'plain';
   picture: ReactNode;
+  /** Its colour on the plan of the last roll. */
+  colour?: string;
   action: ReactNode;
   onOpen?(): void;
 }) {
@@ -265,8 +290,8 @@ function SceneRow({
   const work = useSceneWork(gameId, scene.id);
   const blank = useBlank(gameId, scene, work, onOpen !== undefined);
   /* One only just started is a plain draft (V2SceneNew.dc.html). It needs a reason once it should be in the pool. */
-  const why = blank && !scene.inPool ? undefined : refusedNow(scene.refused, scene, work);
-  const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
+  const why = note !== undefined || (blank && !scene.inPool) ? undefined : refusedNow(scene.refused, scene, work);
+  const refused = why !== undefined && (why === scene.refused || why === work.found?.refused);
   const art = blank ? null : <ScenePicture gameId={gameId} scene={scene} fallback={refused ? null : picture} />;
   return (
     <GlassEditorTrack
@@ -274,7 +299,7 @@ function SceneRow({
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
       art={
-        <span className="ab-art">
+        <span className="ab-art" style={colour === undefined ? undefined : { outline: `3px solid ${colour}` }}>
           {art}
           {refused ? <Refused /> : null}
         </span>
@@ -282,7 +307,7 @@ function SceneRow({
       onOpen={onOpen}
     >
       <span className="ab-tsub">
-        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why)}</span>
+        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why ?? agentsOwn(scene))}</span>
       </span>
     </GlassEditorTrack>
   );

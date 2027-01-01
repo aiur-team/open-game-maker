@@ -1,10 +1,12 @@
 import { Navigate, Outlet, useLocation, useMatch, useParams } from 'react-router';
 
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
 import { GameLoading } from '../game/GameLoading';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial, playTarget, useBuildLink, usePlayLink } from '../play/api';
-import { ShortReviewScreen } from '../review/ReviewScreen';
+
+const ShortReviewScreen = lazyScreen(() => import('../review/ReviewScreen'), 'ShortReviewScreen');
 
 // A game's short links on its hosted instance (#591): `/<slug>` opens the game's page in the library, `/<slug>/play`
 // plays it, `/<slug>/edit` opens its editor (`gm scene push` links `/<slug>/edit?scene=<scene>&rev=<n>`, #1212) and

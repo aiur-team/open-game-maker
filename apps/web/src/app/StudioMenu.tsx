@@ -32,11 +32,10 @@ import { openConversation } from '../features/build-chat/conversation';
 import { ownerAnswerScope } from '../features/worker-builds/useAnsweredReviews';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
-import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
 import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import { useCreatorCommands } from '../features/commands-inbox/commands';
-import { QuestionSession } from '../features/commands-inbox/QuestionSession';
-import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
+/* Before ChatBar: this order is the order of their styles. */
+import { BuildPanel, DecisionDeck, ExecutorThread, QuestionSession, useCreatorWindows } from './menu-windows';
 import { ChatBar } from '../features/chat-bar/ChatBar';
 import { useDock } from '../features/build-chat/dock';
 import {
@@ -60,7 +59,6 @@ import { hidesChatBar } from './screen';
 import { useSignOut } from './useSignOut';
 import { VolumeCircle } from './VolumeCircle';
 import { WindowMenu } from './WindowMenu';
-import { BuildPanel } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import { commandSource, readOnlyGameIds } from '../features/worker-builds/review-command';
@@ -112,8 +110,10 @@ export function StudioMenu() {
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const [openPath, setOpenPath] = useState<string>();
   // Over a game the button opens the pause menu (ticket 2155), so this menu never lies on top of it.
-  const open = openPath === pathname && !hostsPlayMenu;
-  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
+  // Settings goes on to a tab by itself once the role is known; a menu opened before that stays open.
+  const menuPath = pathname.startsWith('/settings/') ? '/settings' : pathname;
+  const open = openPath === menuPath && !hostsPlayMenu;
+  const setOpen = useCallback((next: boolean) => setOpenPath(next ? menuPath : undefined), [menuPath]);
   useEffect(() => {
     if (!open) setOpenPath(undefined);
   }, [open]);
@@ -135,7 +135,7 @@ export function StudioMenu() {
   const reviewViewKey = `${creatorId ?? 'signed-out'}:${session?.session?.id ?? 'no-session'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}:${admin.data?.commandOwner ?? 'unknown'}`;
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
-  const canCreate = reviewPrincipal !== undefined;
+  const canCreate = useCreatorWindows(open, reviewPrincipal);
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);
@@ -494,9 +494,6 @@ export function StudioMenu() {
         close={close}
       />,
     );
-    if (requireAdmin(admin.data ?? null) === 'ok') {
-      circles.push(<MenuLink key="admin" label="Admin" icon="admin" to="/admin" close={close} />);
-    }
     circles.push(
       <GlassOrb
         key="sign-out"
@@ -512,14 +509,14 @@ export function StudioMenu() {
   }
 
   /** What the menu over a task's window shows too. */
-  const detail = (name: Sheet | undefined, onBugClose: () => void, gameSelect = libraryMenu) => {
+  const detail = (name: Sheet | undefined, onBugClose: () => void) => {
     if (name === 'bug')
       return controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={onBugClose} />
       ) : (
         <BugSheet draft={bugDraft} close={onBugClose} />
       );
-    return name === 'energy' && session ? <EnergyDetail close={close} gameSelect={gameSelect} /> : null;
+    return name === 'energy' && session ? <EnergyDetail close={close} /> : null;
   };
   // A report that finishes after another circle was tapped must not close that circle's sheet.
   let sheetContent = detail(sheet, () => setSheet((current) => (current === 'bug' ? undefined : current)));
@@ -682,7 +679,6 @@ export function StudioMenu() {
   const menuRows: LibraryMenuRows = {
     signedIn: Boolean(session),
     canCreate,
-    admin: requireAdmin(admin.data ?? null) === 'ok',
     signingOut,
     building: buildingJobs.length,
     catalogueState,
@@ -844,7 +840,6 @@ export function StudioMenu() {
           canCreate={
             canCreate && (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
           }
-          admin={requireAdmin(admin.data ?? null) === 'ok'}
           signedIn={Boolean(session)}
           signingOut={signingOut}
           actions={controls?.actions ?? []}
@@ -866,7 +861,7 @@ export function StudioMenu() {
       {createPortal(
         <WindowMenu
           {...menuRows}
-          detail={(name, onBugClose) => detail(name, onBugClose, true)}
+          detail={detail}
           onRequests={() => {
             leaveWindow();
             void navigate('/all?menu=reviews', { replace: pathname === '/all' });

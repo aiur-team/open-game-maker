@@ -9,39 +9,13 @@ import { queryClient } from '../../app/query';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
 import { FrameCover, UnreachableLine } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
-import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
 import type { Round } from './RoundReviews';
-
-export type Preview = {
-  ticket: string;
-  buildId: string;
-  createdAt: string;
-  pendingMessage?: string;
-  title?: string;
-  question?: string;
-};
-const key = (gameId: string) => ['game-previews', gameId] as const;
-
-export function usePreviews(gameId: string, enabled = true) {
-  return useQuery({
-    queryKey: key(gameId),
-    queryFn: ({ signal }) =>
-      withDeadline(
-        signal,
-        (requestSignal) =>
-          api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`, { signal: requestSignal }),
-        REVIEW_LIST_MS,
-      ),
-    refetchInterval: 30_000,
-    retry: false,
-    enabled,
-  });
-}
+import { previewsKey, type Preview } from './previews';
 
 export function PreviewReviews({
   gameId,
@@ -119,7 +93,7 @@ export function PreviewCard({
   disabled?: boolean;
 }) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const playing = container !== null;
   const [saved, setSaved] = useState<ReviewCardDraft>();
   const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
@@ -175,12 +149,12 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
       ]);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: key(gameId) }),
+        queryClient.invalidateQueries({ queryKey: previewsKey(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
       onAnswered?.(OUTCOME_CHOICE[variables.outcome]);
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
+    onError: () => queryClient.invalidateQueries({ queryKey: previewsKey(gameId) }),
   });
   const delivery = useQuery({
     queryKey: ['review-round-status', gameId, roundId],
@@ -224,11 +198,6 @@ export function PreviewCard({
           : playing
             ? 'ready'
             : 'playable';
-  // The game stands under the card's options, which can be past the edge of the chat. The effect must return nothing:
-  // Chromium answers a scroll with a promise, which React would call as the cleanup when the card goes away.
-  useEffect(() => {
-    container?.scrollIntoView?.({ block: 'nearest' });
-  }, [container]);
   const playable = (
     <div className="review-deck-playable">
       <div className="review-deck-playable-frame" ref={setContainer} />
@@ -236,12 +205,18 @@ export function PreviewCard({
         gameId={gameId}
         state={design.isError ? 'error' : frame}
         words={design.isError ? undefined : gate.words}
+        shown={frameReady}
       />
     </div>
   );
   const items = roundCardItems(media);
   if (!items.some((item) => !item.original))
-    items.push({ id: 'preview', label: 'Playable build', group: items[0]?.group });
+    items.push({
+      id: 'preview',
+      label: 'Playable build',
+      group: items[0]?.group,
+      playable: gate.checked ? playable : undefined,
+    });
   const pendingDraft: ReviewCardDraft | undefined = pending
     ? {
         note: actualNote,
@@ -291,10 +266,9 @@ export function PreviewCard({
         draftLocked={Boolean(pending)}
         onDraftChange={onDraftChange}
         dictationTarget={dictationTarget}
-        onPlay={gate.checked ? () => setPlaying(true) : undefined}
+        playable={gate.checked ? playable : undefined}
         version={pending ? 2 : 1}
         initialDraft={pendingDraft ?? initialDraft}
-        playing={playing && playable}
       >
         {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine gameId={gameId} />}
       </ReviewCard>

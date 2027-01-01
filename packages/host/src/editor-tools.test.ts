@@ -1,4 +1,5 @@
-import type { Envelope } from '@ogm/contracts/bridge';
+import { gameToHostSchema, type Envelope } from '@ogm/contracts/bridge';
+import type { SceneDoc } from '@ogm/contracts/browser';
 import { expect, it, vi } from 'vitest';
 
 import type { ReadyPayload, Role } from './bridge.js';
@@ -79,4 +80,56 @@ it('plays a build whose editor it cannot read and keeps what was wrong with it',
   expect(broken.editor).toBeUndefined();
   expect(broken.editorProblem).toMatch(/^editor\.play: /u);
   expect(read({ editor: { waves: true }, editorProblem: 'from the game' })).not.toHaveProperty('editorProblem');
+});
+
+const drawn: SceneDoc = {
+  ...{ schemaVersion: 1, game: 'game', scene: 'hall', packAdapter: 'models-3d' },
+  ...{ layers: {}, objects: {}, hd2d: {} },
+};
+
+it('has the game look at a drawing, and knows nothing where it could not', async () => {
+  const older = await open({ editor: ['scene'], sceneLoading: true });
+  expect(older.tools.checkScene(drawn, {})).toBeUndefined();
+
+  const { tools, bridge } = await open({ editor: ['scene', 'scene.check'] });
+  const ask = vi.spyOn(bridge, 'ask');
+  ask.mockResolvedValueOnce({ ok: true, refused: 'no doorway', at: [{ x: 1, y: 2 }] } as never);
+  await expect(tools.checkScene(drawn, { type: 'room' })).resolves.toMatchObject({ refused: 'no doorway' });
+  const question = { doc: drawn, fields: { type: 'room' } };
+  expect(ask).toHaveBeenCalledWith('editor.scene.check', question, 'editor.scene.checked', 3_000);
+  ask.mockResolvedValueOnce({ ok: false } as never);
+  await expect(tools.checkScene(drawn, {})).resolves.toBeUndefined();
+});
+
+it('takes no answer with more cells than a map can mark', () => {
+  const cells = (many: number) => Array.from({ length: many }, (_, x) => ({ x, y: 0 }));
+  const takes = (payload: object) =>
+    gameToHostSchema.safeParse({ v: 1, id: 'g-1', t: 'editor.scene.checked', replyTo: 'h-1', payload }).success;
+  expect(takes({ ok: true, at: cells(64), openings: cells(16) })).toBe(true);
+  expect(takes({ ok: true, at: cells(65) })).toBe(false);
+  expect(takes({ ok: true, openings: cells(17) })).toBe(false);
+  expect(takes({ ok: true, at: [{ x: 0.5, y: 0 }] })).toBe(false);
+});
+
+/* A floor with a plan, and an order of levels without one: both are a draw. */
+it('takes one draw from a pool, with a plan or without, and no plan it could not show', () => {
+  const takes = (roll: object) =>
+    gameToHostSchema.safeParse({ v: 1, id: 'g-1', t: 'editor.pooled', replyTo: 'h-1', payload: { roll } }).success;
+  const floor = { label: 'Floor 3', rows: ['S..#', '#..E'], scenes: [{ id: 'hall', cells: [{ x: 1, y: 0 }] }] };
+  expect(takes(floor)).toBe(true);
+  expect(takes({ label: 'Order of levels', scenes: [{ id: 'bridge' }, { id: 'hall' }], gaps: ['One short'] })).toBe(
+    true,
+  );
+  expect(takes({ ...floor, rows: ['S.x'] })).toBe(false);
+  expect(takes({ ...floor, rows: Array(65).fill('.') })).toBe(false);
+});
+
+it('takes a way through a scene of at most 2,000 points', () => {
+  const takes = (many: number) =>
+    gameToHostSchema.safeParse({
+      ...{ v: 1, id: 'g-1', t: 'editor.trailed', replyTo: 'h-1' },
+      payload: { trail: { scene: 'hall', points: Array.from({ length: many }, (_, at) => [at / 10, 0.5]) } },
+    }).success;
+  expect(takes(2_000)).toBe(true);
+  expect(takes(2_001)).toBe(false);
 });

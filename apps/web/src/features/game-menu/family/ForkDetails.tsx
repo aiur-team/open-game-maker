@@ -7,7 +7,8 @@ import { GlassButton, GlassComposerCost, GlassMenuItem, GlassOrb, GlassStatus } 
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { estimateQuote } from '../../build-chat/useEditComposerEstimate';
-import { STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
+import { OfferedChanges } from './OfferedChanges';
+import { leftOutText, STATUS, type ForkHistory, type ForkNode, type ForkOffer } from './forks-types';
 
 export function ForkDetails({
   gameId,
@@ -65,6 +66,7 @@ export function ForkDetails({
   const live = history.find((release) => release.live)?.version;
   const mergedInto = history.find((release) => release.id === fork.mergedIntoReleaseId)?.version;
   const features = canManage && offer ? (offer.features ?? []) : fork.features;
+  const leftOut = canManage ? leftOutText(offer?.leftOut) : undefined;
   const currentEstimate = estimate.isFetching || estimate.isError ? undefined : estimate.data;
   if (deciding)
     return (
@@ -142,9 +144,11 @@ export function ForkDetails({
               <p>{feature.description ?? 'No further details recorded.'}</p>
             </details>
           ))
-        ) : (
+        ) : canManage && offer?.contents ? null : (
           <p className="sub">No feature summaries available.</p>
         )}
+        {canManage && offer?.contents ? <OfferedChanges contents={offer.contents} from={fork.creatorName} /> : null}
+        {leftOut ? <p className="sub">{leftOut}</p> : null}
       </section>
       <div className="fd-actions">
         <GlassButton
@@ -178,18 +182,18 @@ export function ForkDetails({
                 <span className="sub">Estimated merge cost</span>
                 <span className="cost-pills">
                   {estimate.isFetching ? (
-                    <span className="cost">Estimating…</span>
+                    <span className="glass-composer-cost">Estimating…</span>
                   ) : currentEstimate ? (
                     <GlassComposerCost quote={currentEstimate.quote} />
                   ) : (
-                    <span className="cost">Estimate unavailable</span>
+                    <span className="glass-composer-cost">Estimate unavailable</span>
                   )}
                 </span>
               </div>
               {currentEstimate && !currentEstimate.fits && (
                 <span className="fd-cost-note">
                   {currentEstimate.overBalance
-                    ? 'Not enough budget is available for this merge.'
+                    ? 'Not enough Minerals for this merge.'
                     : 'Your current edit limit does not allow this merge.'}
                 </span>
               )}
@@ -204,7 +208,18 @@ export function ForkDetails({
               <GlassButton tone="go" className="btn" block disabled aria-describedby={stagingId}>
                 Merge into main
               </GlassButton>
-              <GlassButton className="btn" block disabled={declining} onClick={() => onReview(offer.id)}>
+              {offer.senderLostAccess ? (
+                <p className="sub">
+                  {fork.creatorName} no longer has access to this copy. You can read and decline the offer, but not take
+                  it.
+                </p>
+              ) : null}
+              <GlassButton
+                className="btn"
+                block
+                disabled={declining || offer.senderLostAccess}
+                onClick={() => onReview(offer.id)}
+              >
                 Review offer
               </GlassButton>
               <GlassOrb

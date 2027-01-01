@@ -1,4 +1,5 @@
-import { scatterFootprints, type Cell, type ScatterRules } from '@gm/sdk/proc';
+import { scatterFootprints, type ScatterRules } from '@gm/sdk/proc';
+import type { Cell } from '@gm/sdk/nav';
 
 import type { Turns } from './kit-placer.js';
 import type { KitPlacement } from './map.js';

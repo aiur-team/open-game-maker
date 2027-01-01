@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { currentBuild, watchForNewDeploy } from './app-version';
+import { currentBuild, reloadForMissingScript, watchForNewDeploy } from './app-version';
 
 const page = (build: string) => `<script type="module" crossorigin src="/assets/index-${build}.js"></script>`;
 
@@ -100,5 +100,30 @@ describe('watchForNewDeploy', () => {
     vi.advanceTimersByTime(5_000);
     expect(reload).toHaveBeenCalledOnce();
     stop();
+  });
+});
+
+describe('reloadForMissingScript', () => {
+  const serving = (build: string) => vi.fn(async () => new Response(page(build))) as unknown as typeof fetch;
+  beforeEach(() => {
+    document.head.innerHTML = page('old111');
+    sessionStorage.clear();
+  });
+
+  it('opens the page again when the site serves another version, once per version', async () => {
+    const reload = vi.fn();
+    expect(await reloadForMissingScript(reload, serving('new222'))).toBe(true);
+    expect(await reloadForMissingScript(reload, serving('new222'))).toBe(false);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(await reloadForMissingScript(reload, serving('newer3'))).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays on the page when the version is the same or the site cannot be reached', async () => {
+    const reload = vi.fn();
+    const offline = vi.fn(() => Promise.reject(new TypeError('offline'))) as unknown as typeof fetch;
+    expect(await reloadForMissingScript(reload, serving('old111'))).toBe(false);
+    expect(await reloadForMissingScript(reload, offline)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

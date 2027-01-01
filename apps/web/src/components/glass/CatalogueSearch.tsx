@@ -7,20 +7,28 @@ export function CatalogueSearch({
   value,
   onChange,
   searchLabel = 'Search the catalogue',
+  placeholder = 'Search',
   dictateLabel = 'Dictate',
+  dictates = true,
   clearLabel,
   className = 'catalogue-search',
   buttonClassName = 'catalogue-dictate',
   icon = <CatalogueIcon name="search" size={20} asDrawn />,
+  onClose,
 }: {
   value: string;
   onChange(value: string): void;
   searchLabel?: string;
+  placeholder?: string;
   dictateLabel?: string;
+  /** Without words there is a microphone, unless the design has none. */
+  dictates?: boolean;
   clearLabel?: string;
   className?: string;
   buttonClassName?: string;
   icon?: ReactNode;
+  /** An X at the end that empties the field and closes it; the microphone stays (#5174). */
+  onClose?(): void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -68,7 +76,7 @@ export function CatalogueSearch({
       <input
         ref={input}
         aria-label={searchLabel}
-        placeholder="Search"
+        placeholder={placeholder}
         value={value}
         maxLength={200}
         onChange={(event) => changeValue(event.target.value)}
@@ -86,7 +94,7 @@ export function CatalogueSearch({
         >
           <CatalogueIcon name="close" size={18} />
         </button>
-      ) : (
+      ) : !dictates ? null : (
         <button
           key="dictate"
           type="button"
@@ -131,6 +139,19 @@ export function CatalogueSearch({
             <rect x="9" y="3" width="6" height="11" rx="3" />
             <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
+        </button>
+      )}
+      {onClose && (
+        <button
+          type="button"
+          className={buttonClassName}
+          aria-label="Close the search"
+          onClick={() => {
+            changeValue('');
+            onClose();
+          }}
+        >
+          <CatalogueIcon name="close" size={18} />
         </button>
       )}
     </div>

@@ -428,19 +428,20 @@ steps:
         command: |-
           # Set OGM_ALLOWED_EMAILS=<email>,<email> in api.env before the first start: those become maker rows.
           # OGM_MAINTAINER_EMAILS seeds admin rows and stays a break-glass role. After the first start,
-          # add, re-role and remove users at <app-origin>/admin/users; the env lists no longer decide.
+          # add, re-role and remove users at <app-origin>/settings/people; the env lists no longer decide.
           # Optional Google redirect: https://<api-host>/auth/callback/google
           # Set SMTP_URL, SMTP_FROM, GOOGLE_CLIENT_ID, and GOOGLE_CLIENT_SECRET only for the options you enable.
         writes: [~/.config/ogm/env/api.env]
         check: complete the iPhone check in docs/ops/netlify-proxy.md, including Start → email → magic link with no birth-date step
         cites: [docs/ops/netlify-proxy.md, .env.example]
       - kind: hand
-        text: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values.
+        text: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs or OpenAI charges and configure live dictation, conversation, and cleanup values.
         command: |-
           # No-spend default: keep OGM_VOICE_PROVIDER=fake in voice-host.env.
           # Live only after accepting provider charges: set OGM_VOICE_PROVIDER=elevenlabs_agents,
           # ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, OGM_VOICE_LLM, and an absolute
           # durable OGM_VOICE_CLEANUP_ROOT in voice-host.env, then restart ogm-voice-host.
+          # For OpenAI set OGM_VOICE_PROVIDER=openai_realtime and OPENAI_API_KEY instead of the ElevenLabs names.
         writes: [~/.config/ogm/env/voice-host.env, <voice-cleanup-root>]
         check: curl --fail --silent http://127.0.0.1:40401/healthz
         cites: [services/voice-host/README.md, .env.example]
@@ -450,7 +451,7 @@ steps:
           # Set OGM_RESET_ZONE_DEFAULT in api.env. Optionally set OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD to enforce a daily cap.
           systemctl --user restart ogm-api
         writes: [~/.config/ogm/env/api.env]
-        check: /admin/users shows weekly new-game limits after sign-in
+        check: /settings/people lists the invited people after sign-in
         cites: [.env.example, docs/ops/runbook.md]
       - kind: hand
         text: Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof.
@@ -485,7 +486,7 @@ steps:
         text: On a phone, sign in at <app-origin>, agree a game scope, and confirm the aiur unit, build chat, and game appear.
         command: '# Open <app-origin>/new on a phone and create a game in the instance repository.'
         writes: ['<github-owner>/<instance-repo>/games/<gameId>', ~/.config/ogm/env/ogm-aiur@<slug>.env]
-        check: /admin/builds, the game's folder in the instance repository, systemctl --user status ogm-aiur@<slug>, and /g/<gameId> all show the build
+        check: /settings/tools/builds, the game's folder in the instance repository, systemctl --user status ogm-aiur@<slug>, and /g/<gameId> all show the build
         cites: [services/builder/src/provision.ts, services/builder/src/fleet, apps/web/src]
       - kind: hand
         text: Edit the game while playing, publish a release, open its games-host URL, and invite a friend.

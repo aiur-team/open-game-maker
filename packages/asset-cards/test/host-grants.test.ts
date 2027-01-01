@@ -10,6 +10,7 @@ import {
   hostFileGrants,
   mayUseFileGrants,
   reliesOnFileGrants,
+  reviewedHistory,
   standaloneBlobGrants,
   standalonePublishGrants,
 } from '../src/host-grants.js';
@@ -194,5 +195,30 @@ describe('host file grants', () => {
     expect(relies(1, clean, null)).toBe(true);
     writeHostGrants(home, identity, [file]);
     expect(relies(0, clean)).toBe(true);
+  });
+});
+
+describe('the reviewed files of a game’s history', () => {
+  const directory = (home: string) => join(home, '.config/ogm/reviewed-history');
+  const list = { version: 1, gameId: 'g_demo', files: [{ path: 'old/a.patch', sha256: hash, basis: 'public author' }] };
+  function host(document: object, mode = 0o600) {
+    const home = tempDir('reviewed-history-');
+    mkdirSync(directory(home), { recursive: true, mode: 0o700 });
+    writeFileSync(join(directory(home), 'g_demo.json'), JSON.stringify(document), { mode });
+    return home;
+  }
+
+  it('lists files for one game only, and makes no grant of them', () => {
+    const home = host(list);
+    expect(reviewedHistory(home, 'g_demo')).toMatchObject([{ path: 'old/a.patch', sha256: hash }]);
+    expect(reviewedHistory(home, 'g_other')).toEqual([]);
+    expect(anyFileGrants(home)).toBe(false);
+  });
+
+  it('refuses a list that others can change, of another game or without a reason', () => {
+    expect(() => reviewedHistory(host(list, 0o644), 'g_demo')).toThrow(HostGrantError);
+    expect(() => reviewedHistory(host({ ...list, gameId: 'g_other' }), 'g_demo')).toThrow(HostGrantError);
+    const files = [{ path: 'old/a.patch', sha256: hash }];
+    expect(() => reviewedHistory(host({ ...list, files }), 'g_demo')).toThrow(HostGrantError);
   });
 });

@@ -45,7 +45,7 @@ describe('UI library gate', () => {
       'packages/host/src/overlay.ts': "const css = '.orb { backdrop-filter: blur(4px); }';\n",
       'apps/web/src/routes/Ok.css': '.y {\n  box-shadow: none;\n  color: var(--text);\n  display: grid;\n}\n',
       'apps/web/src/routes/Notes.tsx':
-        '/* moved in core #2423 */\n// see #1592\nexport const N = () => <a href="/admin/ui#buttons">x</a>; // #fff\n',
+        '/* moved in core #2423 */\n// see #1592\nexport const N = () => <a href="/settings/tools/ui#buttons">x</a>; // #fff\n',
     });
     expect(tally(scan(root))).toEqual({
       'apps/web/src/routes/Screen.css': { 'backdrop-filter': 1, 'box-shadow': 1, 'raw-colour': 2 },

@@ -22,7 +22,8 @@ const play = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const load = {
-  ts: '2026-12-24T09:00:00.000Z',
+  /* Load times older than a week are dropped before the limits count them. */
+  ts: new Date().toISOString(),
   gameId: ids.game,
   actor: 'human',
   activity: 'playtesting',

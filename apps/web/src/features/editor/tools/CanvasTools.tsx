@@ -21,10 +21,10 @@ import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
-import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
-import { usePlayFrom } from './play-from';
+import { sayLocked, usePlacedThings, type CanvasThings, type PlacedThing } from './placed-things';
 import { groupOf, tapped } from './thing-names';
 import { usePress, type By, type Drag, type Press } from './press';
+import { useGameRings } from './rings';
 
 const overTrash = ({ x, y }: PagePoint) =>
   document.elementFromPoint?.(x, y)?.closest('[data-editor-tool="trash"]') != null;
@@ -51,9 +51,15 @@ function useProperties({ selection, thing: find }: CanvasThings) {
   };
   const latest = useRef(show);
   latest.current = show;
-  useEffect(() => latest.current(selection), [selected, count, several]);
+  const listed = useCanvasView((view) => view.listed);
+  useEffect(() => {
+    if (listed === undefined || listed !== selected) latest.current(selection);
+  }, [selected, count, several, listed]);
   return show;
 }
+
+/** A map marks what is selected itself. */
+const NO_RINGS: readonly PlacedThing[] = [];
 
 /** The four tools' work on the canvas, over the running game or an open map scene and under the navs. */
 export function CanvasTools() {
@@ -65,8 +71,9 @@ export function CanvasTools() {
   const selected = things.selection.flatMap((id) => things.thing(id) ?? []);
   /* A card in hand has the canvas. A test's has no surface of its own. */
   const card = usePlaceTarget()?.card !== undefined;
-  const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
+  const only = selected.length === 1 && (tool === 'select' || tool === 'edit') && !card ? selected[0] : undefined;
   const carry = useCarry(things);
+  const inGame = useGameRings(things.map ? NO_RINGS : selected);
   useAddingEnds(card);
   const focusable = !card && !arena?.focusSuspended;
   const handles = only && (
@@ -91,7 +98,7 @@ export function CanvasTools() {
             </div>
           )
         : selected.map(({ id, thing }) => (
-            <Ring key={id} id={id} locked={thing.locked}>
+            <Ring key={id} id={id} locked={thing.locked} inGame={inGame.has(id)}>
               {handles}
             </Ring>
           ))}
@@ -105,12 +112,15 @@ const LockMark = () => (
   </span>
 );
 
-function Ring({ id, locked, children }: { id: string; locked?: boolean; children: ReactNode }) {
+type RingProps = { id: string; locked?: boolean; inGame: boolean; children: ReactNode };
+
+/** What goes with a selected thing. The ring itself only where the game has not drawn it. */
+function Ring({ id, locked, inGame, children }: RingProps) {
   const box = useThingBox(id);
   const refused = useCanvasView((view) => view.refused) && !locked;
   return box ? (
     <div className="ent" style={box}>
-      <div className="selring" data-locked={locked} data-refused={refused || undefined} />
+      {inGame ? null : <div className="selring" data-locked={locked} data-refused={refused || undefined} />}
       {locked ? <LockMark /> : null}
       {children}
     </div>
@@ -151,10 +161,8 @@ function Surface({
   carry: ReturnType<typeof useCarry>;
   focusable: boolean;
 }) {
-  const shell = useEditorShell();
-  const { category, editor, size, tool } = shell;
+  const { category, editor, size, tool } = useEditorShell();
   const { arena, compareRoot, frame } = editor;
-  const from = usePlayFrom(shell);
   const { map, readOnly, select, selection } = things;
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
@@ -201,7 +209,6 @@ function Surface({
     if (tool === 'hand') return map ? {} : hand.press(at);
     /* Moves the view. An open map moves itself where a press has no drag. */
     const look = map ? undefined : hand.press(at).drag;
-    if (from?.picking) return { tap: () => from.at(at), drag: look };
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
       return { tap: () => void (spot && arena.place(spot)), drag: by === 'finger' ? look : undefined };
@@ -275,7 +282,7 @@ function Surface({
   );
 }
 
-function boxStyle({ from, to }: { from: PagePoint; to: PagePoint }, stage: HTMLElement | null | undefined) {
+export function boxStyle({ from, to }: { from: PagePoint; to: PagePoint }, stage: HTMLElement | null | undefined) {
   const { left = 0, top = 0 } = stage?.getBoundingClientRect() ?? {};
   return {
     left: Math.min(from.x, to.x) - left,

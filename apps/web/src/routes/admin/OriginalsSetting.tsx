@@ -1,13 +1,14 @@
+import { useId } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
-import { GlassPane } from '../../components/glass/Glass';
-import { GlassCheckbox } from '../../components/glass/GlassForms';
+import { GlassRow, GlassSwitch } from '../../components/glass';
 import { adminKeys, adminRequest, invalidateAdmin } from './api';
 
 type AssetSettings = { originals: 'licence' | 'members' };
 
 // Instance-wide; off is `licence`, the default. Only an instance admin can read or change it.
 export function OriginalsSetting() {
+  const label = useId();
   const settings = useQuery({
     queryKey: adminKeys.assets(),
     queryFn: () => adminRequest<AssetSettings>('/admin/assets'),
@@ -20,18 +21,19 @@ export function OriginalsSetting() {
   });
   if (!settings.data) return null;
   return (
-    <GlassPane className="admin-card admin-switch">
-      <GlassCheckbox
-        label="Let every maker and their agents download all original asset files"
-        checked={settings.data.originals === 'members'}
-        disabled={save.isPending}
-        onChange={(event) => save.mutate(event.target.checked ? 'members' : 'licence')}
-      />
-      <p>
-        When off, agents and downloads get only files whose licence lets them be passed on. The editor and the catalogue
-        still show makers the others.
-      </p>
+    <>
+      <GlassRow className="settings-row">
+        <span className="settings-grow" id={label}>
+          Makers can download original files
+        </span>
+        <GlassSwitch
+          aria-labelledby={label}
+          checked={settings.data.originals === 'members'}
+          disabled={save.isPending}
+          onCheckedChange={(on) => save.mutate(on ? 'members' : 'licence')}
+        />
+      </GlassRow>
       {save.isError && <p role="alert">Change could not be saved. Try again.</p>}
-    </GlassPane>
+    </>
   );
 }

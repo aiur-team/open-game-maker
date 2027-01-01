@@ -1,4 +1,3 @@
-import type { AiurClient, Decision } from '@ogm/aiur-client';
 import { CREATOR_AUDIENCE_MARKER, CREATOR_TEXT_ONLY_MARKER } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
@@ -6,110 +5,29 @@ import { describe, expect, it } from 'vitest';
 import type { AppDeps } from '../../src/app/types.js';
 import { createInboxWriter } from '../../src/job-commands/inbox.js';
 import { createCommandPoller } from '../../src/job-commands/poller.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, makeApp } from '../helpers.js';
+import {
+  aMinuteAfterAsking,
+  AT,
+  decision,
+  ids,
+  QUESTION,
+  questions,
+  read,
+  seed,
+  serveAiur,
+} from './product-questions.fixture.js';
 
 // Kevin (2026-11-08): a words-only question is never shown to the creator one by one. Product questions queue per game,
-// and once five (configurable) are waiting the inbox gets one entry offering a quick two-way voice chat instead.
+// and the inbox gets one entry offering a quick two-way voice chat instead: from the first one by default (#4919), or
+// once a configured number are waiting. A question shows as a card anyway where voice cannot happen or it waited long.
 
-const ids = {
-  user: 'u_71000000-0000-4000-8000-000000000001',
-  blobs: 'g_71000000-0000-4000-8000-000000000001',
-  castle: 'g_71000000-0000-4000-8000-000000000002',
-  job: 'j_71000000-0000-4000-8000-000000000001',
-};
-const AT = '2026-11-09T10:00:00.000Z';
-const QUESTION = `${CREATOR_AUDIENCE_MARKER}\n${CREATOR_TEXT_ONLY_MARKER}\n<!-- gm-choice-kind:media -->`;
-
-function seed() {
-  const deps = makeDeps();
-  deps.config.instanceOwnerId = ids.user;
-  // Product questions queue only where they can be asked: the voice host is configured.
-  Object.assign(deps.config, { voiceTokenSecret: 'v'.repeat(32), voiceWsUrl: 'wss://voice.example.test' });
-  for (const [id, title] of [
-    [ids.blobs, 'Blobs'],
-    [ids.castle, 'Castle'],
-  ] as const) {
-    deps.db
-      .insert(schema.games)
-      .values({
-        id,
-        ownerId: ids.user,
-        title,
-        slug: title.toLowerCase(),
-        githubOwner: 'fixture',
-        githubRepo: title.toLowerCase(),
-        visibility: 'private',
-        repoVisibility: 'private',
-        createdAt: AT,
-      })
-      .run();
-  }
-  installUsers(deps, [
-    {
-      kind: 'user' as const,
-      userId: ids.user,
-      platformRole: 'none' as const,
-      capability: 'creator' as const,
-      email: 'creator@example.test',
-    },
-  ]);
-  deps.registry.trackerTickets = async (repo) => ({
-    stale: false,
-    tickets: [
-      {
-        ticket: '12',
-        title: 'Ticket',
-        labels: [`game:${repo.name}`],
-        closedAt: null,
-        updatedAt: AT,
-        outcome: 'Closed',
-        url: 'https://example.test/issue',
-      },
-    ],
-  });
-  return deps;
-}
-
-const decision = (id: string, markdown: string, overrides: Partial<Decision> = {}): Decision => ({
-  decision_id: id,
-  version: 1,
-  ticket: { identifier: '12' },
-  kind: 'command',
-  authority: 'human_required',
-  blocking: true,
-  reversibility: 'reversible',
-  question: `Question ${id}?`,
-  options: [
-    { id: 'a', label: 'A' },
-    { id: 'b', label: 'B' },
-  ],
-  recommendation: { option_id: 'a' },
-  context: { short_summary: `Topic ${id}`, long_context_markdown: markdown },
-  answer: null,
-  active_answer: null,
-  created_at: AT,
-  decision_status: 'open',
-  ...overrides,
-});
-
-const questions = (prefix: string, count: number) =>
-  Array.from({ length: count }, (_, index) => decision(`${prefix}${index}`, QUESTION));
-
-function serveAiur(deps: ReturnType<typeof makeDeps>, byGame: Record<string, Decision[]>) {
-  deps.aiurClientForGame = async (gameId: string) =>
-    ({ decisions: async () => byGame[gameId] ?? [] }) as unknown as AiurClient;
-}
-
-type Page = { commands: Array<{ decision_id: string }>; question_sessions?: unknown[] };
-
-async function read(deps: ReturnType<typeof makeDeps>, path: string): Promise<Page> {
-  const { app } = await makeApp(deps);
-  return (await (await app.request(`/api/v1${path}`, { headers: asUser(ids.user) })).json()) as Page;
-}
+aMinuteAfterAsking();
 
 describe('the product-question queue', () => {
   it('keeps product questions out of the decisions and offers a voice chat once five are queued', async () => {
     const deps = seed();
+    deps.config.voiceQuestionsAt = 5;
     serveAiur(deps, {
       [ids.blobs]: [decision('d_look', CREATOR_AUDIENCE_MARKER), ...questions('q_blobs_', 5)],
       [ids.castle]: questions('q_castle_', 4),
@@ -142,22 +60,6 @@ describe('the product-question queue', () => {
     const menu = await read(deps, '/me/commands');
     expect(menu.commands).toHaveLength(5);
     expect(menu.question_sessions).toEqual([]);
-  });
-
-  it('takes the threshold from configuration', async () => {
-    const deps = seed();
-    deps.config.voiceQuestionsAt = 2;
-    serveAiur(deps, { [ids.castle]: questions('q_castle_', 2) });
-
-    expect((await read(deps, '/me/commands')).question_sessions).toEqual([
-      expect.objectContaining({
-        game_id: ids.castle,
-        game_title: 'Castle',
-        count: 2,
-        opened_at: expect.any(String),
-        snapshot: expect.stringMatching(/^[a-f0-9]{64}$/),
-      }),
-    ]);
   });
 
   it('ignores the text-only mark on a decision that is not the creator’s', async () => {

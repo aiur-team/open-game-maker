@@ -6,7 +6,7 @@ import type { MemberJob } from '@ogm/contracts/browser';
 import { conversationJobQueryKey, useConversation } from '../build-chat/conversation';
 import { taskChatJob } from './taskChatJob';
 import { useDock } from '../build-chat/dock';
-import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { WorkerBuild } from '../worker-builds/worker-build';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { gameRounds } from '../worker-builds/ticket-rounds';
 import { usePastTickets } from '../worker-builds/usePastTickets';

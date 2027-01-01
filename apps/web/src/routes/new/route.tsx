@@ -1,31 +1,59 @@
+import { lazyScreen } from '../../app/lazy-screen';
 import type { ScreenRoute } from '../../app/screen';
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
-import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
+import { scopeTransport } from '../../features/scope-chat/transport';
+import { keptStep, wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
+import { GlassButton, GlassDialog } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
 import { LastNewGameSheet } from './LastNewGameSheet';
-import { NewGameScreen } from './NewGameScreen';
+
+export const NewGameScreen = lazyScreen(() => import('./NewGameScreen'), 'NewGameScreen');
+
+/** A wizard closed with the app comes back at its step; the maker can still begin a different game (#3256). */
+function ContinueSheet({ onContinue, onStartOver }: { onContinue: () => void; onStartOver: () => void }) {
+  return (
+    <GlassDialog
+      title="Continue your new game?"
+      onClose={onContinue}
+      className="limit-reached"
+      backdropClassName="limit-reached-scrim"
+    >
+      <div className="limit-reached-actions">
+        <GlassButton onClick={onStartOver}>Start over</GlassButton>
+        <GlassButton tone="go" onClick={onContinue}>
+          Continue
+        </GlassButton>
+      </div>
+    </GlassDialog>
+  );
+}
 
 function MakerWizard({
   userId,
   waiting,
   canAnswerCommands,
+  onStartOver,
 }: {
   userId: string;
   waiting: boolean;
   canAnswerCommands: boolean;
+  onStartOver: () => void;
 }) {
   const [search, setSearch] = useSearchParams();
-  // New Game links carry no step, so only a wizard that was under way picks up where it was. Opening one names the
-  // first step, so a refresh there keeps its picks too.
-  const underWay = search.has('step');
+  // New Game links carry no step, so only a wizard that was under way picks up where it was: one named in the link
+  // (a refresh) or one closed with the app. Opening one names the first step, so a refresh there keeps its picks too.
+  const [closed] = useState(() => (search.has('step') ? undefined : keptStep(userId)));
+  const underWay = search.has('step') || closed !== undefined;
   const [fresh] = useState(!underWay);
+  const [asking, setAsking] = useState(closed !== undefined);
   const [memory] = useState(() => wizardMemory(userId, underWay));
-  useEffect(() => memory.forget, [memory]);
+  const step = search.get('step');
   useEffect(() => {
-    if (!underWay) setSearch((link) => new URLSearchParams([...link, ['step', 'genre']]), { replace: true });
-  }, [underWay, setSearch]);
+    if (!step) setSearch((link) => new URLSearchParams([...link, ['step', closed ?? 'genre']]), { replace: true });
+    else memory.write('step', step);
+  }, [step, closed, memory, setSearch]);
   const [opened, setOpened] = useState(!waiting);
   if (!waiting && !opened) setOpened(true);
   if (!opened) return null;
@@ -35,6 +63,18 @@ function MakerWizard({
       <WizardMemoryContext.Provider value={memory}>
         <NewGameScreen visible={!waiting} canAnswerCommands={canAnswerCommands} />
         {fresh && !waiting && <LastNewGameSheet />}
+        {asking && !waiting && (
+          <ContinueSheet
+            onContinue={() => setAsking(false)}
+            onStartOver={() => {
+              const draft = memory.read<{ id: string }>('draft');
+              if (draft) void scopeTransport.abandonSession('new-draft', draft.id).catch(() => undefined);
+              memory.forget();
+              setSearch(new URLSearchParams([['step', 'genre']]), { replace: true });
+              onStartOver();
+            }}
+          />
+        )}
       </WizardMemoryContext.Provider>
     </div>
   );
@@ -44,13 +84,20 @@ function MakerScreen() {
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
+  const [round, setRound] = useState(0);
   const waiting = me.isPending || me.isError || me.attested === false;
   /* Do not expose creation controls until the account's capability is known. */
   if (!userId) return null;
   if (!waiting && (me.data?.user?.id !== userId || me.data?.capability !== 'creator'))
     return <Navigate to="/all" replace />;
   return (
-    <MakerWizard key={userId} userId={userId} waiting={waiting} canAnswerCommands={me.data?.commandOwner === true} />
+    <MakerWizard
+      key={`${userId}:${round}`}
+      userId={userId}
+      waiting={waiting}
+      canAnswerCommands={me.data?.commandOwner === true}
+      onStartOver={() => setRound((count) => count + 1)}
+    />
   );
 }
 

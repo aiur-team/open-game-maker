@@ -1,0 +1,102 @@
+/* Settings tabs (the OGM Settings canvas, settings.css `.nav`, `.strip`, `.rail`). The strip is as wide as the screen, so a
+   tab that does not fit at a large text size is visibly cut at the edge. */
+.ogm-glass-tabs {
+  position: relative;
+  box-sizing: border-box;
+  overflow: auto hidden;
+  padding-inline: max(14px, var(--safe-l, 0px)) max(14px, var(--safe-r, 0px));
+  scrollbar-width: none;
+}
+.ogm-glass-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ogm-glass-tabs > div {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: var(--ogm-component-segment-fill);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.ogm-glass-tabs > div::before {
+  position: absolute;
+  inset: calc(-1 * var(--ogm-component-rim-width));
+  content: '';
+  border-radius: inherit;
+  box-shadow: var(--ogm-component-rim);
+  pointer-events: none;
+}
+.ogm-glass-tabs > div > a {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 54px;
+  padding: 8px 4px;
+  border-radius: 20px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.ogm-glass-tabs > div > a[aria-current='page'] {
+  color: var(--ogm-ground-night);
+  background: var(--ogm-ink-ink);
+}
+.ogm-glass-tabs a:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
+}
+.ogm-glass-tabs svg {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+@media (width >= 700px), (orientation: landscape) and (height <= 600px) {
+  .ogm-glass-tabs {
+    flex: none;
+    overflow: visible;
+    padding-inline: 0;
+  }
+  .ogm-glass-tabs > div {
+    flex-direction: column;
+    min-width: 212px;
+    border-radius: 26px;
+  }
+  .ogm-glass-tabs > div > a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 50px;
+    padding: 0 14px;
+    border-radius: 22px;
+    font-size: calc(16px * var(--ogm-text-scale, 1));
+  }
+}
+@media (orientation: landscape) and (height <= 600px) {
+  .ogm-glass-tabs > div {
+    gap: 0;
+    min-width: 132px;
+    padding: 3px;
+    border-radius: 22px;
+  }
+  .ogm-glass-tabs > div > a {
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 19px;
+    font-size: calc(14px * var(--ogm-text-scale, 1));
+  }
+}

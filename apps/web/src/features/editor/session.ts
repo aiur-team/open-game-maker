@@ -14,7 +14,7 @@ import { lines, moved, playOf, withoutLost, withStep, type EditSteps, type Histo
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
-import { coalesceIntents, madeOn, toTransactionBody, type EditorIntent } from './transactions';
+import { buildAfter, coalesceIntents, madeOn, toTransactionBody, type EditorIntent } from './transactions';
 
 /** While `retrying`, the server gives no answer. The edits on the screen wait and are sent when it is back. */
 export type SavedState = 'saved' | 'saving' | 'retrying' | 'not-saved' | 'read-only';
@@ -235,7 +235,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         return;
       }
       const doc = apply(state.doc, transaction.patches);
-      set({ doc, headRev: transaction.rev });
+      set({ doc, headRev: transaction.rev, buildId: buildAfter(transaction, state.buildId) });
       options.applyDesign?.(doc, transaction.patches, transaction.rev);
     },
     loseLease: async (holder) => becomeReadOnly(holder),
@@ -562,7 +562,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     forgetSteps();
     const isLost = queued > 0 || (pending !== undefined && pending.logged === undefined);
     pending = undefined;
-    unsent.drop(isLost, true);
+    unsent.drop(isLost, holder ?? true);
     const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
     const readOnly = {
       saved: 'read-only',

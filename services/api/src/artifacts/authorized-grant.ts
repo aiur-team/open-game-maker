@@ -1,8 +1,9 @@
-import { and, eq } from 'drizzle-orm';
-import { schema } from '@ogm/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { schema, type Db } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import type { Principal } from '@ogm/contracts';
+import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
@@ -21,12 +22,22 @@ export function findGrantableBuild(deps: AppDeps, gameId: string, buildId: strin
   return build?.status === 'tested' ? build : undefined;
 }
 
-function presentBuild(deps: AppDeps, gameId: string, buildId: string) {
-  return deps.db
+const presentBuildQuery = prepared((db: Db) =>
+  db
     .select()
     .from(schema.builds)
-    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, gameId), eq(schema.builds.artifact, 'present')))
-    .get();
+    .where(
+      and(
+        eq(schema.builds.id, sql.placeholder('buildId')),
+        eq(schema.builds.gameId, sql.placeholder('gameId')),
+        eq(schema.builds.artifact, 'present'),
+      ),
+    )
+    .prepare(),
+);
+
+function presentBuild(deps: AppDeps, gameId: string, buildId: string) {
+  return presentBuildQuery(deps.db).get({ gameId, buildId });
 }
 
 export async function authorizedGrant(

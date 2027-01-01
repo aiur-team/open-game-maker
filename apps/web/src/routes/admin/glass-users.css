@@ -1,63 +1,3 @@
-.game-access.glass-users {
-  bottom: var(--executor-chat-clearance, 0px);
-}
-.glass-users {
-  display: flex;
-  flex-direction: column;
-}
-.glass-users-layout {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  padding: 20px max(14px, var(--safe-r)) max(24px, var(--safe-b)) max(14px, var(--safe-l));
-}
-.glass-users-directory {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  overflow: auto;
-}
-.glass-users-directory .game-access-caption {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  padding: 0 6px;
-  font: var(--ogm-type-cap);
-}
-.glass-users-directory .glass-users-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  margin-left: 0;
-  border-radius: var(--ogm-radius-pill);
-  color: var(--ogm-ink-ink);
-  background: var(--ogm-component-count-fill);
-  font: var(--ogm-component-status-font);
-  letter-spacing: 0;
-}
-.glass-users-agents {
-  flex-shrink: 0;
-  text-decoration: none;
-}
-.glass-users-agents .icon {
-  flex: none;
-  color: var(--ogm-role-agents);
-}
-.glass-users-agents .icon,
-.glass-users-agents .icon svg {
-  width: 20px;
-  height: 20px;
-}
-.glass-users-agents > strong {
-  flex: 1;
-}
 .glass-users-energy {
   display: inline-flex;
   align-items: center;
@@ -66,44 +6,6 @@
 .glass-users-energy .glass-users-meter {
   width: 42px;
   height: 5px;
-}
-.glass-users-form:not([hidden]) {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow: auto;
-}
-@media (min-height: 550px) {
-  .glass-users-form:not([hidden]) {
-    overflow: visible;
-  }
-}
-.glass-users-form > .glass-users-invite-pane {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 10px;
-  padding: 10px;
-}
-.glass-users-input {
-  position: relative;
-  display: block;
-}
-.glass-users-input > svg {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.glass-users-input .ogm-glass-input {
-  height: 52px;
-  padding-inline-start: 44px;
-}
-.glass-users-form > .glass-users-primary {
-  margin-top: auto;
 }
 .glass-users-overlay {
   position: fixed;
@@ -126,7 +28,7 @@
   left: max(10px, var(--safe-l));
   z-index: 7;
   max-height: calc(100% - 10px - var(--safe-t) - var(--users-sheet-bottom));
-  padding: 24px 16px 16px;
+  padding: 25px 17px 17px;
   align-items: center;
   gap: 16px;
 }
@@ -142,7 +44,6 @@
 .glass-users-large {
   width: 64px;
   height: 64px;
-  background: var(--access-art-40), var(--access-art-52);
   font-size: calc(28px * var(--ogm-text-scale, 1));
 }
 .glass-users-sheet-actions {
@@ -154,48 +55,18 @@
 .glass-users-done {
   grid-column: 2;
 }
-.glass-users[data-landscape] .glass-users-layout {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto minmax(0, 1fr);
-  row-gap: 8px;
-  padding-top: 10px;
-  padding-bottom: max(10px, var(--safe-b));
-}
-.glass-users[data-landscape] .admin-sections {
-  grid-column: 1 / -1;
-}
-.glass-users[data-landscape] .glass-users-active-heading {
-  display: none;
-}
-.glass-users[data-landscape] .glass-users-form {
-  gap: 12px;
-}
-.glass-users[data-landscape] .glass-users-invite-pane {
-  gap: 4px;
-  background: var(--access-art-50);
-}
-.glass-users-form .game-access-caption {
-  padding: 0 6px;
-  margin-bottom: 0;
-}
-.glass-users[data-landscape] .glass-users-form > .glass-users-primary {
-  margin-top: 0;
-}
 .glass-users[data-landscape] .glass-users-sheet {
   left: 25%;
   right: 25%;
 }
-/* A computer (AdminMailDesktop.dc.html): the bar 38 px down and 40 px in, one column of 640 px in the middle. */
+/* A computer: as wide as the boards' dialogs. */
 @media (width >= 900px) and (height > 600px) {
-  .app-chrome:has(.game-access.glass-users) {
-    --studio-orb-top: calc(var(--safe-t) + 38px);
-    --studio-orb-left: max(40px, var(--safe-l));
-    --studio-orb-right: max(40px, var(--safe-r));
+  .glass-users-overlay .glass-users-sheet {
+    max-width: 460px;
   }
-  .glass-users-layout {
-    width: min(100%, 668px);
-    margin-inline: auto;
-    padding-top: 30px;
-  }
+}
+.glass-users-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }

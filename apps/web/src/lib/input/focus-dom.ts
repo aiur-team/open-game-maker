@@ -17,6 +17,12 @@ const FIELD =
 /** A page-wide shortcut leaves its key to a field. The chat's message box is one, in a shadow root. */
 export const isTyping = (event: KeyboardEvent): boolean => Boolean(keyTarget(event)?.closest(FIELD));
 
+const TEXT =
+  'input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"]), textarea, [contenteditable]:not([contenteditable="false"])';
+
+/** Somebody writes, so nothing may take the focus from there. A slider or a list writes nothing. */
+export const writes = (): boolean => Boolean(activeControl(document)?.closest(TEXT));
+
 /** The dialogs on screen, the top one last. The page also holds closed ones. */
 export function openModals(selector = '[aria-modal="true"], dialog[open]'): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(selector)].filter(

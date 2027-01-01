@@ -9,7 +9,6 @@ import type { EnergyView } from '@ogm/contracts/browser';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { enterReportText } from '../features/game-menu/bug-report.testing';
-
 import { useDeckDraft, useReviewDraft } from '../features/commands-inbox/drafts';
 import { GameMenuProvider, useGameMenu, useGameMenuControls, type GameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
@@ -17,6 +16,7 @@ import { BLOBS, CASTLE, FOREIGN, VERDICT_OPTIONS, roundFixture, taskFixture } fr
 import { foreignReview } from './task-fixtures.testing';
 import { queryClient } from './query';
 import { notifyState, pushUpdate, scopedUpdates, setUpdateOwner } from '../lib/notify/slice';
+import '../test/all-windows';
 
 function TestStudioMenu() {
   return (
@@ -732,7 +732,7 @@ describe('StudioMenu', () => {
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-menu-danger');
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
     view.unmount();
@@ -1067,7 +1067,7 @@ describe('StudioMenu', () => {
   });
 
   // #854 Ask and Notify: the instance owner reaches the Executor from the menu; a reply only raises the count (#878).
-  it.each(['/all', '/games', '/admin/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
+  it.each(['/all', '/games', '/settings/tools/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
     'shows the pinned chat for the owner on %s',
     (path) => {
       state.session = { data: { user: { id: 'user-1' } } };

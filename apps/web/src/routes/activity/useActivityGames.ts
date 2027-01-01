@@ -3,7 +3,7 @@ import { useQueries, useQuery, type Query } from '@tanstack/react-query';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { useAdminReviewGames } from '../../features/worker-builds/useAdminReviewGames';
-import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
+import type { WorkerBuild } from '../../features/worker-builds/worker-build';
 import { useSession } from '../../lib/api/session';
 import { hasOwnerRights } from '../admin/guard';
 import { useAdminMe } from '../admin/api';

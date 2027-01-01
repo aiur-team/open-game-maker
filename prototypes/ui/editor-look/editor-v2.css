@@ -7,7 +7,7 @@
 .ev .ctop .nm{font:600 18px/1 var(--display);color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.5);margin:0 6px}
 .ev .mode{flex:none;padding:3px;gap:2px;background:rgba(24,22,32,.6)}
 .ev .mode a,.ev .mode button{flex:none;width:42px;height:42px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:transparent}
-.ev .mode [aria-pressed="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.ev .mode [aria-pressed="true"]{background:var(--ink);color:var(--dark)}
 .ev .res.top48{height:48px;border-radius:24px;padding:0 12px 0 8px;font-size:17px;gap:4px}
 .ev .res.top48 img{width:26px;height:26px}
 .ev .res.top48 .sep{margin:0 3px}
@@ -16,7 +16,7 @@
 .ev .ctile img{width:100%;height:100%;object-fit:cover;display:block}
 .ev .ctile.shot{box-shadow:inset 0 0 0 1px rgba(242,234,214,.25)}
 .ev .ctile.shot img{opacity:.72}
-.ev .ctile[aria-pressed="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.ev .ctile[aria-pressed="true"]{background:var(--ink);color:var(--dark)}
 .ev .ctile.shot[aria-pressed="true"]{background:none;box-shadow:inset 0 0 0 3px var(--ink)}
 .ev .ctile.shot[aria-pressed="true"] img{opacity:1}
 .ev .navx{width:36px;height:44px;flex:none;border:0;padding:0;border-radius:14px;display:grid;place-items:center;background:transparent;color:var(--muted)}
@@ -29,7 +29,7 @@
 .ev .ab-navrow{padding-right:10px}
 .ev .ab-facets{padding:2px 12px 10px;gap:6px}
 .ev .ab-facets .gb.round{width:36px;min-width:36px;padding:0}
-.ev .ab-facets .gb.brush[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.ev .ab-facets .gb.brush[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(57,54,67,.5));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
 .ev .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 12px}
 .ev .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 12px}
 .ev .tile .im img.mdl{transform:scale(1.1)}
@@ -63,6 +63,10 @@
 .ev .ent .selring{position:absolute;left:8%;right:8%;bottom:0;height:34%;border-radius:50%;border:3px solid var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 60%,transparent)}
 .ev .hdl{position:absolute;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:0;padding:0;background:var(--acc);color:var(--acc-ink);box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .ev .hdl.msg{background:rgba(15,14,22,.75);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc),0 4px 12px rgba(0,0,0,.4)}
+/* The ring lies on the ground: its back half is behind the thing, and the turn handle stands on its front (creator 2027-01-01, issue 5174). */
+.ev .ent .selring{clip-path:inset(50% -24px -24px -24px)}
+.ev .hdl.turn{left:86.4%;top:91.5%;translate:-50% -50%;width:28px;height:28px}
+.ev .hdl.turn svg{width:16px;height:16px}
 .ev .paint{position:absolute;z-index:2;pointer-events:none}
 .ev .blank{position:absolute;z-index:1;inset:0;background:radial-gradient(ellipse at 50% 38%,#2a2738,#15131d 70%)}
 .ev .grid-iso{position:absolute;z-index:1;opacity:.35;background-image:linear-gradient(30deg,rgba(242,234,214,.25) 1px,transparent 1px),linear-gradient(150deg,rgba(242,234,214,.25) 1px,transparent 1px);background-size:56px 32px}
@@ -70,12 +74,19 @@
 .ev .chiprow .ab-facets{flex:1;min-width:0;padding-bottom:0;padding-right:4px}
 .ev .tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 12px}
 .ev .tray .tile .nm{white-space:normal;line-height:1.15;min-height:30px}
-.ev .chiprow>.gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.ev .chiprow>.gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(57,54,67,.5));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
 .ev .ctop .r+.r .catnav{gap:4px}
 .ev .ctop .r+.r .ctile{width:40px;height:40px;border-radius:14px}
 .ev .ctop .r+.r .navx{width:30px}
 .ev .scr{flex:1;min-height:0;overflow-y:auto}
+.ev .scr:has(.tray .tile:is(.lift,[aria-pressed="true"])){margin-top:-3px;padding-top:3px}
 .ev .scr.fade{padding-bottom:44px;-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
 .ev .drawer{max-height:560px}
 .ev .strip .pick{width:40px;height:38px}
 .ev .strip .navx{height:30px}
+.ev .set .num{width:44px;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums;text-align:center}
+.ev .set .axes{flex-wrap:wrap;justify-content:space-between;gap:0}.ev .set .axis{display:flex;align-items:center;font:700 14px/1 var(--body)}
+.ev .set .ctl:has(.stepper){padding-top:0;padding-bottom:0;padding-right:4px}
+.ev .set .stepper{display:flex;flex:none;align-items:center;margin-left:auto}
+.ev .set .stepper>button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;color:var(--ink);background:transparent}
+.ev .laypill.pane{position:absolute;z-index:6;top:133px;left:129px;padding:6px;border-radius:999px}

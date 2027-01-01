@@ -1,0 +1,62 @@
+/* A build that plays from its review card: the card's picture grows over the stage and lifts when the game shows. */
+.review-play-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.review-play-game {
+  position: absolute;
+  inset: 0;
+}
+.review-play-game.waits {
+  opacity: 0;
+}
+.review-play-picture {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  background: var(--night);
+  pointer-events: none;
+}
+.review-play-picture.lifted {
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+}
+.vw-m .review-play-picture > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+.review-play-picture > .ogm-spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+/* The viewer covers the whole screen by itself, and its ground grows in with the picture: nothing dims first. */
+.ogm-glass-scrim.review-play-scrim {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+@media (max-width: 699px) {
+  .review-viewer-root .vw-m:has(> .review-play-stage) {
+    width: calc(100% + 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-play-picture.lifted {
+    transition: none;
+  }
+}
+/* The closed message box floats over every overlay, so a game that plays from its card ends above it. */
+body:has(.executor-chat-bar:not([hidden])):not(:has(.ticket-chat aiur-composer))
+  .review-viewer-root.ogm-fullscreen:has(.review-play-stage) {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+/* Only names the button's place on its card. */
+.review-card-play {
+  display: contents;
+}

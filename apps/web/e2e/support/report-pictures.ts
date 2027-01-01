@@ -5,6 +5,9 @@ import { promisify } from 'node:util';
 
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import sharp from 'sharp';
+
+import type { DesignDoc } from '@ogm/contracts/browser';
 
 import {
   FRAME_OBSERVER,
@@ -20,7 +23,7 @@ import { bridgeState, gameFrame } from './visibility';
 const run = promisify(execFile);
 
 /** Builds a game template as a game is published, with relative addresses. */
-async function buildTemplate(template: string, dist: string): Promise<void> {
+export async function buildTemplate(template: string, dist: string): Promise<void> {
   const cwd = fileURLToPath(new URL(`../../../../templates/${template}/`, import.meta.url));
   await run(
     process.execPath,
@@ -46,9 +49,9 @@ async function buildOwnEngineGame(dist: string): Promise<void> {
 }
 
 /** Serves a built game as the games host serves it: its page gets the host's observer. */
-async function installBuiltGame(page: Page, dist: string): Promise<void> {
+export async function installBuiltGame(page: Page, dist: string, design?: DesignDoc): Promise<void> {
   await installAuthRoutes(page, { signedIn: true });
-  await installGameApi(page);
+  await installGameApi(page, design);
   await page.route('**/api/v1/artifacts/bytes/game/**', (route) => {
     const name = /\/bytes\/game\/[^/]+\/(.+)$/u.exec(new URL(route.request().url()).pathname)![1]!;
     const file = captureUrlFile(dist, name);
@@ -91,15 +94,16 @@ export function reportPictureTests(): void {
       await expect(report.getByText('Preparing recent screenshots…')).toBeHidden({ timeout: 60_000 });
       const now = report.getByRole('button', { name: 'Screenshot now' }).getByRole('img');
       await expect(now).toBeVisible();
-      const colours = await now.evaluate(async (image: HTMLImageElement) => {
+      const src = await now.evaluate(async (image: HTMLImageElement) => {
         await image.decode();
-        const canvas = document.createElement('canvas');
-        [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
-        const context = canvas.getContext('2d')!;
-        context.drawImage(image, 0, 0);
-        const pixels = new Uint32Array(context.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
-        return new Set(pixels).size;
+        return image.src;
       });
+      /* The file that the report sends: WebKit now and then draws the image on the page to a canvas as nothing (#5105). */
+      const { data } = await sharp(Buffer.from(src.split(',')[1]!, 'base64'))
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const colours = new Set(new Uint32Array(data.buffer, data.byteOffset, data.length / 4)).size;
       /* An empty canvas is one colour. */
       expect(colours).toBeGreaterThan(2);
     });

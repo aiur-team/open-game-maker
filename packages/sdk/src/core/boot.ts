@@ -8,7 +8,7 @@ import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
 import { editorSupport, olderFlags } from './editor-support.js';
-import { createEditorTools } from './editor-tools.js';
+import { createEditorTools, isTool } from './editor-tools.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
@@ -21,8 +21,8 @@ import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
-import { loadEditorScene } from './scene-load.js';
-import { createEditorPointing } from './editor-pointing.js';
+import { answerAboutScenes, loadEditorScene } from './scene-load.js';
+import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -333,7 +333,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.attachSender(send);
     if (replayEnabled && !replayMode)
       runtime.addCleanup(
-        runtime.onHostInputConsumed((frames, tick, applied) => {
+        runtime.recordHostInput((frames, tick, applied) => {
           for (const frame of frames) send('replay.input', { tick, frame: { ...frame, tick }, applied });
         }),
       );
@@ -572,6 +572,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       if (dispatchTest(envelope, host.registeredHooks() ?? active.hooks, send)) return;
     }
     try {
+      if (isTool(envelope)) return tools.handle(active, envelope);
       switch (envelope.t) {
         case 'hello':
           return;
@@ -607,11 +608,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'navigation.back':
-          host.dispatchBack();
-          return;
+          return host.dispatchBack();
         case 'run.options.closed':
-          host.closeRunOptions(envelope.payload.play);
-          return;
+          return host.closeRunOptions(envelope.payload.play);
         case 'navigation.menuResume':
           if (host.textEntryActive) return;
           menuResumePending = true;
@@ -660,18 +659,11 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'mode:edit':
         case 'mode:play':
-          return liveEdit.changeMode(active, envelope);
         case 'scene.apply':
-          return liveEdit.applyScene(active, envelope);
+        case 'editor.scene.here':
+          return liveEdit.handle(active, envelope);
         case 'design.apply':
           return applyDesign(active, envelope);
-        case 'editor.action':
-        case 'editor.test':
-        case 'editor.time':
-        case 'editor.mark':
-        case 'editor.start':
-        case 'editor.lines':
-          return tools.handle(active, envelope);
         case 'editor.arena': {
           const { phase, operationId } = envelope.payload;
           // Arena rollback is synchronous and must be isolated from native save work.
@@ -688,10 +680,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const restored = arena.apply(active, envelope, roomAttached);
+          if (phase === 'play' && !arena.inputHeld) clearRings(active);
           liveEdit.syncArenaHold(active);
-          if (restored) {
-            for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
-          }
+          for (const pending of restored ? deferredRoomMessages.splice(0) : []) dispatchRuntime(pending);
           return;
         }
         case 'editor.select':
@@ -700,6 +691,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'editor.scene.load':
           return loadEditorScene(active, envelope, send);
+        case 'editor.scene.check':
+        case 'editor.pool':
+        case 'editor.trail':
+          return answerAboutScenes(active, envelope, send);
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
@@ -725,6 +720,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'editor.project':
         case 'editor.hold':
+        case 'editor.rings':
         case 'editor.track':
           return pointing(active, envelope);
         case 'input.frame': {
@@ -747,11 +743,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'viewport':
-          host.updateViewport(envelope.payload as Viewport);
-          return;
+          return host.updateViewport(envelope.payload as Viewport);
         case 'settings':
-          host.updateSettings(envelope.payload as PlayerSettings);
-          return;
+          return host.updateSettings(envelope.payload as PlayerSettings);
         case 'report.capture':
           send('report.captured', { screenshot: reportScreenshot?.() }, envelope.id);
           return;

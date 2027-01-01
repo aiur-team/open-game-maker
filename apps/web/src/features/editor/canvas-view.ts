@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { create } from 'zustand';
 
 import type { ArenaControls } from './arena';
@@ -20,11 +20,8 @@ type CanvasView = {
   held?: { ids: readonly string[]; x: number; y: number };
   /** Each tap of Select adds a thing to what is selected, or takes it away. */
   adding?: boolean;
-  /** The next tap is where play starts, and the game was asked to start there. */
-  picking?: boolean;
-  starting?: boolean;
-  /** Hand's view as it was before a play from a spot, for when Edit is back. */
-  back?: { x: number; y: number; zoom: number };
+  /** The one thing that was picked in the list of what is placed: its values wait until it is pressed again. */
+  listed?: string;
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
   /** What is in hand cannot stand here. */
@@ -54,12 +51,22 @@ export function movedPlace(stage: HTMLElement | null | undefined, place: Normali
   return width && height ? { x: place.x + by.x / width, y: place.y + by.y / height } : place;
 }
 
+const keepPlaces = (ids: readonly string[]) => {
+  const { places } = useCanvasView.getState();
+  useCanvasView.setState({ places: new Map([...places].filter(([id]) => ids.includes(id))) });
+};
+
+/* The game follows one list. The canvas and another layer may each want things in it. */
+const wanted = new Map<object, readonly string[]>();
+const followedIds = () => [...new Set([...wanted.values()].flat())];
+
 /** Keeps the places of these things as the game reports them; `watch` is the arena's while they are its things. */
 export function useFollowed(
   frame: GameFrameController | undefined,
   ids: readonly string[],
   watch?: ArenaControls['watch'],
 ): void {
+  const own = useRef({}).current;
   useEffect(() => {
     const stop = frame?.onThings?.((things) => {
       const places = new Map(useCanvasView.getState().places);
@@ -71,22 +78,23 @@ export function useFollowed(
     });
     return () => {
       stop?.();
-      frame?.trackThings?.([]);
-      useCanvasView.setState({ places: new Map() });
+      wanted.delete(own);
+      const others = followedIds();
+      frame?.trackThings?.(others);
+      keepPlaces(others);
     };
-  }, [frame]);
+  }, [frame, own]);
   const list = JSON.stringify(ids);
   useEffect(() => {
-    const followed = JSON.parse(list) as string[];
-    const ask = () => void frame?.trackThings?.(followed);
+    wanted.set(own, JSON.parse(list) as string[]);
+    const ask = () => void frame?.trackThings?.(followedIds());
     ask();
-    const { places } = useCanvasView.getState();
-    useCanvasView.setState({ places: new Map([...places].filter(([id]) => followed.includes(id))) });
+    keepPlaces(followedIds());
     /* What the game refused to move stands where it was, and the game only reports what moves. */
     return watch?.((_layout, before) => {
       if (!before) ask();
     });
-  }, [frame, list, watch]);
+  }, [frame, list, watch, own]);
 }
 
 /** The style of the boards' `.ent` around a thing, inside a layer that fills the stage. Nothing while it is out of view. */
@@ -140,6 +148,15 @@ export function thingNear(stage: HTMLElement, { x, y }: PagePoint, size: EditorS
     if (far <= reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
   }
   return nearest?.id;
+}
+
+/** The middle of a thing in view, on the page. */
+export function middleOf(stage: HTMLElement | null | undefined, id: string): PagePoint | undefined {
+  const place = useCanvasView.getState().places.get(id);
+  const picture = pictureOf(stage);
+  return place && picture
+    ? { x: picture.left + place.x * picture.width, y: picture.top + place.y * picture.height }
+    : undefined;
 }
 
 /** Whether a point is in the rectangle between two others. */

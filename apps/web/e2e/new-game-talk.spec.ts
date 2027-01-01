@@ -55,3 +55,48 @@ test('Talk has one message box, at the bottom, for someone who also has the Exec
     await expect.poll(() => box.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
   }
 });
+
+test('The finished card leaves the talk, its message box and Make the plan on every screen', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.addInitScript(() => {
+    const thread = (name: string) => ({
+      key: JSON.stringify(['New game', null, null]),
+      requests: [{ id: 1, requestKey: name, text: name, messages: [name] }],
+    });
+    const values = { logo: thread('logo'), background: thread('background') };
+    localStorage.setItem('ogm.newGame.1', JSON.stringify({ userId: 'u1', at: Date.now(), values }));
+  });
+  await page.goto('/new?step=talk');
+  const composer = page.locator('aiur-composer');
+  await composer.getByRole('textbox', { name: 'Type or talk' }).fill('Keep it small.');
+  await composer.getByRole('button', { name: 'Send', exact: true }).press('Enter');
+  const card = page.getByRole('region', { name: 'Adventure', exact: true });
+  await expect(card.getByText('Deliver bread between three floating islands.')).toBeVisible();
+  await expect(card.locator('.finished-card-logo')).toHaveCount(1);
+  const plan = page.getByRole('button', { name: 'Make the plan' });
+  const log = page.getByRole('region', { name: 'Scope conversation' }).getByRole('log');
+  for (const [width, height, beside] of [
+    [390, 844, false],
+    [320, 568, false],
+    [768, 1024, false],
+    [844, 390, true],
+    [667, 375, true],
+    [1024, 600, true],
+    [1280, 800, true],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () => {
+        const boxes = await Promise.all([card, log, composer, plan].map((part) => part.boundingBox()));
+        const [picture, talk] = boxes;
+        return {
+          inside: boxes.every((box) => box!.x >= 0 && box!.x + box!.width <= width && box!.y + box!.height <= height),
+          talk: talk!.height >= 60,
+          beside: talk!.x >= picture!.x + picture!.width,
+          apart: talk!.x >= picture!.x + picture!.width || talk!.y >= picture!.y + picture!.height,
+        };
+      }, `${width}x${height}`)
+      .toEqual({ inside: true, talk: true, beside, apart: true });
+  }
+});

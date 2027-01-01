@@ -15,19 +15,24 @@ const MINI: Size = { width: 96, height: 110 };
  * A `picture` is the same stage for any one image: it shows whole at 100% and has no summary card.
  */
 export function MapPreview({
-  source,
+  source: small,
+  original,
   title,
   pack,
   license,
   picture,
 }: {
   source: string;
+  /** The same picture in full, when it is big: zooming in loads it. */
+  original?: string;
   title: string;
   pack?: string;
   license?: LicenceKind;
   picture?: { pixelated?: boolean };
 }) {
   const [zoom, setZoom] = useState(1);
+  const [full, setFull] = useState<string>();
+  const source = full && full === original ? full : small;
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [natural, setNatural] = useState<Size>();
   const [stage, setStage] = useState<Size>({ width: 0, height: 0 });
@@ -62,6 +67,10 @@ export function MapPreview({
   const changeZoom = (value: number) => {
     const next = Math.max(1, Math.min(3, value));
     setZoom(next);
+    if (next > 1 && original && full !== original) {
+      const image = Object.assign(new Image(), apiMediaProps(original));
+      image.onload = () => setFull(original);
+    }
     setOffset((current) => bounded(current, next));
   };
   const distance = () => {
@@ -140,7 +149,7 @@ export function MapPreview({
       {!picture && (
         <div className="gf ogm-map-summary">
           <div className="ogm-map-mini">
-            <img src={source} alt="" />
+            <img src={small} alt="" />
             <span
               aria-hidden="true"
               style={{

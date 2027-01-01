@@ -36,10 +36,12 @@ export type BrowseParams = {
   names?: Readonly<Record<string, string>>;
 };
 export type BrowserNode = { id: string; label: string };
-export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number };
+export type BrowserCategory = BrowserNode & { count: number; samples: Asset[]; packs: number; ours?: true };
 export type BrowserPage = {
   trail: BrowserNode[];
   categories: BrowserCategory[];
+  /** The categories below this one in which a search found something. */
+  found?: (BrowserNode & { count: number })[];
   packs: Record<string, number>;
   tags?: Record<string, number>;
   assets: Asset[];
@@ -121,11 +123,18 @@ async function readPage(input: BrowseParams, cursor?: string, signal?: AbortSign
 }
 
 const audioKinds = new Set(['music', 'sfx', 'voice']);
+/** Kinds whose own page plays or turns them; any other plain picture is seen in full from its rating window. */
+const pageKinds = new Set([...audioKinds, 'model', 'animation', 'map']);
+
+/** Inside the SSI style its packs drop the style's own name, which the breadcrumb already gives. */
+export const packShortLabel = (title: string) => title.replace(/^SSI\s+/i, '').replace(/\s*\(smallscale\s?int\)$/i, '');
+export const inSsi = (path: readonly string[]) => path.includes('smallscaleint');
 
 export function asBrowserItem(
   asset: Asset,
   approved?: BrowserAllowed,
   dislikes?: ReadonlyMap<string, AssetDislike>,
+  path: readonly string[] = [],
 ): AssetBrowserItem {
   const dislike = approved?.ids.includes(asset.id) ? undefined : dislikes?.get(asset.id);
   const allowed = isAllowed(approved, { id: asset.id, packId: asset.pack.id });
@@ -136,12 +145,14 @@ export function asBrowserItem(
     name: asset.title,
     kind: asset.kind ?? undefined,
     pack: asset.pack.title,
+    packShort: inSsi(path) ? packShortLabel(asset.pack.title) : undefined,
     packId: asset.pack.id,
     image: previewUrl(asset),
     imageMode: audio ? 'cover' : ['sprite', 'sheet', 'tile'].includes(asset.kind ?? '') ? 'pixel' : 'contain',
     license: license === 'In-game' ? undefined : license,
     ours: asset.id.startsWith('t3:') || asset.pack.id.endsWith('-generated'),
     canAllow: asset.rights.uses.includes('in-game'),
+    plain: !pageKinds.has(asset.kind ?? '') && !asset.previews.sheet,
     state: dislike ? 'disliked' : allowed ? 'allowed' : approved ? 'unallowed' : undefined,
     ...(audio
       ? {

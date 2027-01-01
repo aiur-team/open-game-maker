@@ -25,7 +25,7 @@ it('coalesces a fast brush stroke and waits for the last snapshot before Play', 
     await vi.advanceTimersByTimeAsync(1);
     await Promise.all([...updates, wait]);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ packAdapter: 'test-7' }));
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ packAdapter: 'test-7' }), undefined);
   } finally {
     vi.useRealTimers();
   }

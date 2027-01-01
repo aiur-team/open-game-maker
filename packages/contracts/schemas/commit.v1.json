@@ -305,6 +305,10 @@
         },
         "includeScope": {
           "type": "boolean"
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -312,6 +316,333 @@
         "gameId",
         "additions",
         "removals"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_editor_files"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:scenes\\/[a-z0-9][a-z0-9_-]{0,63}\\.(?:scene\\.json|revs\\.jsonl|settings\\.json)|editor\\/(?:presets|fights)\\/[a-z0-9][a-z0-9_-]{0,63}\\.json)$"
+          }
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "files",
+        "removed"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "save_version"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^branch\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "unreleased": {
+          "type": "boolean",
+          "const": true
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "taken": {
+          "type": "object",
+          "properties": {
+            "sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "keep": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "sha",
+            "keep"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "branch",
+        "from",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "bring_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "waiting": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "read_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "string"
+        },
+        "taken": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "design"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "compare_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer",
+        "sha",
+        "digest",
+        "from"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "land_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "boolean",
+          "const": true
+        },
+        "check": {
+          "type": "boolean",
+          "const": true
+        },
+        "take": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "seen": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "seen"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "sha"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "drop_offer"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "copyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offer": {
+          "type": "string",
+          "pattern": "^offer\\/[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "gameId",
+        "copyId",
+        "offer"
       ],
       "additionalProperties": false
     },
@@ -2339,6 +2670,14 @@
               "content"
             ],
             "additionalProperties": false
+          }
+        },
+        "merged": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "promotion": {

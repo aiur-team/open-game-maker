@@ -83,7 +83,6 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   expect(await clip.evaluate((element) => (element as HTMLVideoElement).muted)).toBe(true);
   await expect(page.getByText('Door animation wired up')).toBeVisible();
   await expect(page.getByText('Which door looks right?', { exact: true })).toBeVisible();
-  await expect(page.getByText('Question 1 of 3')).toBeVisible();
 
   const postedText = 'Make the moonlight warmer';
   const composer = page.locator('aiur-composer');

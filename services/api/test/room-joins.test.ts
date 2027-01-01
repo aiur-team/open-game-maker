@@ -53,7 +53,10 @@ async function setup() {
     .run();
   const { app } = await makeApp(deps);
   const answer = (reference: string, address = home, who = friend) =>
-    app.request(`/api/v1/join/${reference}`, { headers: { ...asUser(who.userId), 'x-forwarded-for': address } });
+    app.request(`/api/v1/join/${reference}`, {
+      // Its own id: a random one in the log can hold the digits of a code by chance.
+      headers: { ...asUser(who.userId), 'x-forwarded-for': address, 'x-request-id': 'join' },
+    });
   const join = async (...request: Parameters<typeof answer>) => (await answer(...request)).status;
   return { deps, answer, join, link, code: code!, wrong: '00bb00' };
 }

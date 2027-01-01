@@ -8,6 +8,7 @@ import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { NeedsYou } from './NeedsYou';
 import { reviewCards } from './model';
 import { taskCardMatches, taskFeedRows } from './taskFeedRows';
+import '../../test/all-windows';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', async (original) => ({

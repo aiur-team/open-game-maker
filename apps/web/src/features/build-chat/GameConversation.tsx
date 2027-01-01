@@ -30,6 +30,7 @@ import { attachmentType } from './attachments';
 import { useChatConfirmation } from './useChatConfirmation';
 import { firstSendRefused, refusedAssets } from './game-conversation-refusals';
 import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
+import type { Heard } from '../editor/point/trail';
 
 type GameConversationProps = {
   gameId: string;
@@ -121,10 +122,11 @@ export function GameConversation({
   /* What is open and selected there goes with the message, and its chips are where that is taken off. */
   const contextKey = takesContext ? assetDraftKey : undefined;
   useEffect(() => (contextKey === undefined ? undefined : sendsContext(contextKey)), [contextKey]);
-  const sendVoice = async (words: string, requestId: string) => {
+  /* A spoken sentence takes what was pointed at while it was said (#4473). */
+  const sendVoice = async (words: string, requestId: string, heard?: Heard) => {
     onSent?.();
     showLatest();
-    const { assets, context, goes, putBack } = takeDraft(assetDraftKey, contextKey);
+    const { assets, context, goes, putBack } = takeDraft(assetDraftKey, contextKey, heard);
     goes();
     try {
       await send(withChatAssetIds(words, assets), requestId, context);

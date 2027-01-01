@@ -8,8 +8,15 @@ import { createFirstPlayableNotifier } from '../builds/first-playable-notificati
 import { finishRun, startBuildSweep } from '../builds/publish.js';
 import { warmStyleFamilies } from '../catalog/routes.js';
 import { reconcileAdvances } from '../commands/advance.js';
+import { hostCostReaders } from '../costs/readers.js';
+import { connectCostStops } from '../costs/connect.js';
+import { checkLimits } from '../costs/limits.js';
+import { startCostReadings } from '../costs/schedule.js';
+import { isStopped } from '../costs/stops.js';
+import { syncStops } from '../costs/sync.js';
 import { createDecisionWaitPoller } from '../decision-waits/poller.js';
 import { createWaitTickets } from '../decision-waits/tickets.js';
+import { startEditorCommits } from '../editor-commits/worker.js';
 import { queueEnergyReminders } from '../energy/reminders.js';
 import { readEnergySnapshot } from '../energy/source.js';
 import { sendResourceThresholdMail } from '../energy/threshold-mail.js';
@@ -91,6 +98,8 @@ function studioIntake(studio: Studio, seams: ReturnType<typeof createWorkDispatc
     ...seams,
     skillPack: workerSkillPack(),
     plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
+    qaFirstPlayableFile: env.OGM_QA_FIRST_PLAYABLE_FILE || undefined,
+    stopped: () => isStopped(db, 'agents'),
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
     failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
     cancelJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'cancelled'),
@@ -186,11 +195,16 @@ async function startBeforeRoutes(studio: Studio) {
   await plannerTerminals.reconcile();
   const stopWork = workDispatch.start(intake, env.OGM_AIUR_ENABLED);
   const stopDraftCleanup = startDraftCleanup(deps);
-  const stopScheduler = startScheduler({ ...lifecycleDeps, log });
+  const stopScheduler = startScheduler({
+    ...lifecycleDeps,
+    log,
+    qaFirstPlayableFile: env.OGM_QA_FIRST_PLAYABLE_FILE || undefined,
+  });
   const stopPlannerTerminals = plannerTerminals.start();
   const stopEstimateRefinement = startEstimateRefinement({ db, events: deps.events, log });
   const stopAppCheckQueue = startAppCheckQueue(deps);
   const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
+  const stopEditorCommits = startEditorCommits(deps);
   const stopTaskRetirements = startTaskRetirementSweep(deps);
   const inputChecks = startInputChecks(deps);
   const prodFeed = startProdFeed(deps);
@@ -205,6 +219,7 @@ async function startBeforeRoutes(studio: Studio) {
     stopEstimateRefinement,
     stopAppCheckQueue,
     stopBuildSweep,
+    stopEditorCommits,
     stopTaskRetirements,
     inputChecks,
     prodFeed,
@@ -294,6 +309,10 @@ async function startAfterRoutes(
   const { decisionWaits } = early;
   const qaReportDelivery = startQaReportDelivery(deps);
   const resourceMail = startResourceMail(deps, maintainers);
+  const costReadings = startCostReadings(deps, hostCostReaders(env), async (now) => {
+    await checkLimits(deps, now, maintainers);
+    await syncStops(deps);
+  });
   const reviewNotifications = startReadyReviewNotifier(
     createReadyReviewNotifier(deps, {
       deliver: (notification) => getNotifyRuntime(deps).deliverStored(notification, { retryFailures: true }),
@@ -329,6 +348,7 @@ async function startAfterRoutes(
   return {
     stop: () => {
       resourceMail.stop();
+      costReadings.stop();
       early.prodFeed.stop();
       early.inputChecks.stop();
       stopTracker();
@@ -339,6 +359,7 @@ async function startAfterRoutes(
       early.stopPlannerTerminals();
       early.stopEstimateRefinement();
       early.stopBuildSweep();
+      early.stopEditorCommits();
       early.stopTaskRetirements();
       qaReportDelivery.stop();
       aiur.decisionWaits?.stop();
@@ -358,6 +379,7 @@ async function startAfterRoutes(
       firstPlayableNotifications: firstPlayableNotifications.idle(),
       appCheckQueue: early.stopAppCheckQueue(),
       resourceMail: resourceMail.idle(),
+      costReadings: costReadings.idle(),
       qaReviewDaemon: endQaReviewDaemon(deps),
     }),
   };
@@ -369,11 +391,13 @@ async function startAfterRoutes(
  * route needs in both roles starts in main.ts; test/role-workers.test.ts lists what each role starts.
  */
 export async function startStudio(deps: AppDeps, env: StudioEnv, maintainers: ReadonlySet<string>) {
-  warmStyleFamilies(deps.blobStore);
+  warmStyleFamilies();
   const clients = connectStudio(deps, env);
   const stopTracker = startTracker(deps, env.OGM_INTAKE_GITHUB_TOKEN);
   startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));
   const studio: Studio = { deps, env, ...clients, ...jobLifecycle(deps) };
+  // Before the workers: a stop from before the restart holds the first job already.
+  connectCostStops(deps, env, studio.lifecycleDeps);
   const early = await startBeforeRoutes(studio);
   deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
   deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);

@@ -148,7 +148,7 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   const { sent } = await installExecutorRoutes(page);
   const point = page.getByRole('button', { name: 'Point at something' });
   const dialog = page.getByRole('dialog', { name: 'Executor' });
-  await page.goto('/admin/ui', { waitUntil: 'domcontentloaded' });
+  await page.goto('/settings/tools/ui', { waitUntil: 'domcontentloaded' });
   await expect(point).toBeVisible();
   const target = page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Off', exact: true });
   await target.evaluate((node) => node.scrollIntoView({ block: 'center' }));
@@ -174,7 +174,7 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   await dialog.getByRole('button', { name: 'Send' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({
-    context: { screen: '/admin/ui', element: { component: 'GlassButton' } },
+    context: { screen: '/settings/tools/ui', element: { component: 'GlassButton' } },
     attachments: [{ upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/webp' }],
   });
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -209,7 +209,7 @@ test('keeps the pinned chat off the game route and, per Kevin 12-18, every setti
   const point = page.getByRole('button', { name: 'Point at something' });
   await page.goto('/all');
   await expect(point).toBeVisible();
-  for (const path of ['/g/g_1', '/settings', '/settings/account', '/settings/devices', '/settings/energy'])
+  for (const path of ['/g/g_1', '/settings/account', '/settings/display', '/settings/agents', '/settings/budget'])
     await page.goto(path).then(() => expect(point, path).toHaveCount(0));
 });
 

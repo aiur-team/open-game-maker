@@ -522,7 +522,7 @@ export type CatalogQuery = {
   gameFamily?: string;
   gameSets?: string[];
   gamePacks?: string[];
-  /** A game's resolved asset scope (`docs/<slug>/assets.scope.json`, #2382). */
+  /** A game's resolved asset scope (`assets.scope.json` in its folder, #2382). */
   scope?: ResolvedAssetScope;
   /** Alternative discovery scope for tool cards; non-tool assets still use `scope`. */
   toolScope?: ResolvedAssetScope;
@@ -586,7 +586,7 @@ function anyOf<T>(one: T | undefined, many: readonly T[] | undefined): readonly 
   return many?.length ? many : one ? [one] : undefined;
 }
 
-function kindMatches(wanted: CatalogKind, actual: CatalogKind | null): boolean {
+export function kindMatches(wanted: CatalogKind, actual: CatalogKind | null): boolean {
   return wanted === actual || (wanted === 'sprite' && (actual === 'tile' || actual === 'sheet'));
 }
 

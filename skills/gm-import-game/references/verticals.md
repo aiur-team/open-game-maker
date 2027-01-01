@@ -91,6 +91,8 @@ source is our house rule: miss it only with a reason in the hand-back.
   - Every sign the game writes exists in a font that ships with it. List all characters outside ASCII in the source (hearts,
     arrows, letters with accents) and look at each on the screen. A computer lends its own fonts, a browser frame does not.
   - Pictures made smaller for the web: compare at the closest distance the player can get, side by side.
+- **Card:** make the logo and thumbnail with [gm-game-card](../../gm-game-card/SKILL.md): existing logo, map or clean
+  gameplay pictures from the pinned source first; private game art stays out of public repositories.
 - **Hand back** the pieces side by side, and the list of signs.
 
 ## Online play (`online`)

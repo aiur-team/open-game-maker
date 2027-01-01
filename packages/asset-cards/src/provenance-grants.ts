@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { mkdir, open, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { z } from 'zod';
@@ -61,4 +61,27 @@ export async function readProvenanceGrants(assetsRoot: string, game: string): Pr
   } finally {
     await file.close();
   }
+}
+
+/**
+ * Gives a copy's new folder the grants its original has now, and nothing wider: each keeps its file, record, operations
+ * and audience, and `evidence` names the game and commit it came from. The folder is new, so a grants file found under
+ * its name belongs to no game and is set aside. Returns how to take the grants back when the copy fails.
+ */
+export async function inheritProvenanceGrants(
+  assetsRoot: string,
+  { from, to, sha }: { from: string; to: string; sha: string },
+): Promise<() => Promise<void>> {
+  const grants = (await readProvenanceGrants(assetsRoot, from))
+    .filter(({ game }) => game === from)
+    .map((grant) => ({ ...grant, game: to, evidence: `copy:${from}.${sha.slice(0, 12)}` }));
+  const path = provenanceGrantsPath(assetsRoot, to);
+  await rename(path, `${path}.replaced-${Date.now()}`).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (grants.length === 0) return async () => undefined;
+  const document = grantsFileSchema.parse({ schema: PROVENANCE_GRANTS_SCHEMA, grants });
+  await mkdir(join(assetsRoot, PROVENANCE_GRANTS_DIR), { recursive: true });
+  await writeFile(path, `${JSON.stringify(document, null, 2)}\n`, { flag: 'wx' });
+  return () => rm(path, { force: true });
 }

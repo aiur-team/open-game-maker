@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { Id, IsoTime, MicroUsd } from './api.js';
+import { GameId, Id, IsoTime, MicroUsd } from './api.js';
 import { EditorContext } from './editor-context.js';
+import { MAX_PLAN_STEPS, TOO_MANY_STEPS } from './plan-steps.js';
 
 export const JobKind = z.enum(['new_game', 'feature', 'repair', 'scope']);
 export const JobState = z.enum([
@@ -32,10 +33,12 @@ export const JobPlan = z.object({
         skills: z.array(z.string()),
         dependsOn: z.array(z.string()),
         acceptanceCriteria: z.array(z.string()),
+        /** The ticket of the game that this step points at (#5036), instead of one filed for it. */
+        issue: z.number().int().positive().optional(),
       }),
     )
     .min(1)
-    .max(12),
+    .max(MAX_PLAN_STEPS, TOO_MANY_STEPS),
   /** What the creator had open in the editor when asking. The server adds it; a model never writes it. */
   context: EditorContext.optional(),
 });
@@ -60,7 +63,7 @@ export const JobStage = z.enum([
   'cancelled',
 ]); // R27 creator words; OGM-032 maps
 export const CreateJobRequest = z.object({
-  gameId: Id,
+  gameId: GameId,
   branchId: z.string().default('main'),
   kind: JobKind,
   complexity: z.number().int().min(1).max(5),
@@ -95,7 +98,7 @@ export const MemberAllowanceExceeded = AllowanceExceeded.omit({ remainingMicroUs
 });
 export const Job = z.object({
   id: Id,
-  gameId: Id,
+  gameId: GameId,
   branchId: z.string(),
   creatorId: Id,
   kind: JobKind,
@@ -162,7 +165,7 @@ export const JOB_STAGE_WORDS = {
   cancelled: 'Stopped',
 } as const satisfies Record<z.infer<typeof JobStage>, string>;
 export const JOB_WAITING_FOR_ANSWER = 'Waiting for your answer';
-export const JobTokenClaims = z.object({ jobId: Id, gameId: Id, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
+export const JobTokenClaims = z.object({ jobId: Id, gameId: GameId, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
 
 export type JobKind = z.infer<typeof JobKind>;
 export type JobState = z.infer<typeof JobState>;

@@ -1,7 +1,8 @@
 import type { Viewport } from '@ogm/contracts/game';
 import type { Insets } from '@ogm/contracts/input';
 
-type SafeStyle = Pick<CSSStyleDeclaration, 'paddingTop' | 'paddingRight' | 'paddingBottom' | 'paddingLeft'>;
+type SafeStyle = Pick<CSSStyleDeclaration, 'paddingTop' | 'paddingRight' | 'paddingBottom' | 'paddingLeft'> &
+  Partial<Pick<CSSStyleDeclaration, 'getPropertyValue'>>;
 
 export interface ViewportTrackerOptions {
   container: HTMLElement;
@@ -16,6 +17,8 @@ export interface ViewportTrackerOptions {
 
 export class ViewportTracker {
   private readonly probe: HTMLDivElement;
+  /** The room the editor leaves the game's HUD: `--game-hud-top`, `-right` and `-left` on the container, when set. */
+  private readonly hudProbe: HTMLDivElement;
   private readonly raf: (callback: FrameRequestCallback) => number;
   private readonly cancelRaf: (handle: number) => void;
   private readonly readStyle: (element: Element) => SafeStyle;
@@ -34,17 +37,27 @@ export class ViewportTracker {
     this.dpr = options.dpr ?? (() => devicePixelRatio);
     this.visualViewport = options.visualViewport === undefined ? window.visualViewport : options.visualViewport;
     this.probe = document.createElement('div');
-    /* The page can lay its own bar over the game: `--game-cover-top` on the container is how far down that reaches. */
+    /* The page can lay its own bars over the game: `--game-cover-top` and `--game-cover-bottom` on the container are how
+       far they reach in from the safe area. */
     Object.assign(this.probe.style, {
       position: 'fixed',
       visibility: 'hidden',
       pointerEvents: 'none',
       paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--game-cover-top, 0px))',
       paddingRight: 'env(safe-area-inset-right)',
-      paddingBottom: 'env(safe-area-inset-bottom)',
+      paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + var(--game-cover-bottom, 0px))',
       paddingLeft: 'env(safe-area-inset-left)',
     });
-    options.container.append(this.probe);
+    this.hudProbe = document.createElement('div');
+    Object.assign(this.hudProbe.style, {
+      position: 'fixed',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+      paddingTop: 'var(--game-hud-top, 0px)',
+      paddingRight: 'var(--game-hud-right, 0px)',
+      paddingLeft: 'var(--game-hud-left, 0px)',
+    });
+    options.container.append(this.probe, this.hudProbe);
     const observe = options.observe ?? this.defaultObserver;
     this.unobserve = observe(options.container, () => this.schedule());
     this.visualViewport?.addEventListener('resize', this.scheduleVisual);
@@ -73,12 +86,14 @@ export class ViewportTracker {
       visual?.height && bounds.height - visual.height > this.shortfall(safe)
         ? Math.min(bounds.height, visual.height)
         : bounds.height;
+    const hud = this.hud();
     this.options.send({
       w: Math.max(0, Math.round(width)),
       h: Math.max(0, Math.round(height)),
       dpr: Math.max(0.01, this.dpr()),
       orientation: width >= height ? 'landscape' : 'portrait',
       safe,
+      ...(hud ? { hud } : {}),
     });
   }
 
@@ -88,6 +103,7 @@ export class ViewportTracker {
     this.visualViewport?.removeEventListener('resize', this.scheduleVisual);
     this.visualViewport?.removeEventListener('scroll', this.scheduleVisual);
     this.probe.remove();
+    this.hudProbe.remove();
   }
 
   private readonly schedule = (): void => {
@@ -127,12 +143,22 @@ export class ViewportTracker {
     };
   }
 
+  private hud(): Insets | undefined {
+    const style = this.readStyle(this.hudProbe);
+    if (!style.getPropertyValue?.('--game-hud-top')) return undefined;
+    const [top, right, left] = [style.paddingTop, style.paddingRight, style.paddingLeft].map((value) =>
+      this.pixels(value),
+    );
+    return { top: top!, right: right!, bottom: 0, left: left! };
+  }
+
   private readonly defaultObserver = (element: Element, callback: () => void): (() => void) => {
     if (typeof ResizeObserver === 'undefined') return () => undefined;
     const observer = new ResizeObserver(callback);
     observer.observe(element);
     /* Its padding is the insets, which can change while the container stays as it is. */
     observer.observe(this.probe, { box: 'border-box' });
+    observer.observe(this.hudProbe, { box: 'border-box' });
     return () => observer.disconnect();
   };
 

@@ -1,3 +1,4 @@
+import { fall } from '@gm/sdk/motion';
 import type { ActionFrame } from '@ogm/contracts';
 
 import type { PlatformDesign } from './game.js';
@@ -40,10 +41,11 @@ export interface SerializedSimulation {
   players: PlayerState[];
 }
 
-function spawns(design: PlatformDesign): { x: number; y: number }[] {
+/** Where players begin: the first player at the first of them, and so on. */
+export function startsOf(design: PlatformDesign): { id: string; x: number; y: number }[] {
   return Object.values(design.entities)
-    .filter((entity) => entity.prefab === 'spawn')
-    .map((entity) => position(entity.props));
+    .filter((entity) => entity.prefab === 'start')
+    .map((entity) => ({ id: entity.id, ...position(entity.props) }));
 }
 
 function position(props: PlatformDesign['entities'][string]['props']): { x: number; y: number } {
@@ -53,7 +55,7 @@ function position(props: PlatformDesign['entities'][string]['props']): { x: numb
 export function platformsFromDesign(design: PlatformDesign): Platform[] {
   return Object.values(design.entities)
     .filter(
-      (entity): entity is Extract<PlatformDesign['entities'][string], { prefab: 'spawn' | 'platform' }> =>
+      (entity): entity is Extract<PlatformDesign['entities'][string], { prefab: 'start' | 'platform' }> =>
         entity.prefab === 'platform',
     )
     .map((entity) => ({
@@ -65,14 +67,14 @@ export function platformsFromDesign(design: PlatformDesign): Platform[] {
 }
 
 export function addPlayer(state: SimulationState, design: PlatformDesign, playerIndex: number, id: string): void {
-  const availableSpawns = spawns(design);
-  const spawn = availableSpawns[playerIndex % availableSpawns.length] ?? { x: 96, y: GROUND_Y - PLAYER_HEIGHT };
+  const starts = startsOf(design);
+  const start = starts[playerIndex % starts.length] ?? { x: 96, y: GROUND_Y - PLAYER_HEIGHT };
   state.players.set(playerIndex, {
     id,
     playerIndex,
-    pos: { x: spawn.x, y: spawn.y },
+    pos: { x: start.x, y: start.y },
     vel: { x: 0, y: 0 },
-    onGround: spawn.y + PLAYER_HEIGHT === GROUND_Y,
+    onGround: start.y + PLAYER_HEIGHT === GROUND_Y,
   });
   state.inputs.set(playerIndex, { move: 0, jumpQueued: false });
 }
@@ -97,22 +99,6 @@ export function applyInput(state: SimulationState, frame: ActionFrame): void {
   state.inputs.set(frame.playerIndex, input);
 }
 
-function landingY(player: PlayerState, state: SimulationState, nextY: number): number | undefined {
-  const previousBottom = player.pos.y + PLAYER_HEIGHT;
-  const nextBottom = nextY + PLAYER_HEIGHT;
-  let surface = nextBottom >= GROUND_Y ? GROUND_Y : undefined;
-
-  for (const platform of state.platforms) {
-    const withinX =
-      player.pos.x + PLAYER_WIDTH / 2 > platform.x - platform.width / 2 &&
-      player.pos.x - PLAYER_WIDTH / 2 < platform.x + platform.width / 2;
-    if (withinX && previousBottom <= platform.y && nextBottom >= platform.y) {
-      surface = surface === undefined ? platform.y : Math.min(surface, platform.y);
-    }
-  }
-  return surface;
-}
-
 export function stepSimulation(state: SimulationState, design: PlatformDesign, dt: number): void {
   const speed = design.globals['player.speed'];
   const levelWidth = design.globals['level.width'];
@@ -130,17 +116,11 @@ export function stepSimulation(state: SimulationState, design: PlatformDesign, d
       player.onGround = false;
     }
     input.jumpQueued = false;
-    player.vel.y += GRAVITY * dt;
-    const nextY = player.pos.y + player.vel.y * dt;
-    const surface = player.vel.y >= 0 ? landingY(player, state, nextY) : undefined;
-    if (surface === undefined) {
-      player.pos.y = nextY;
-      player.onGround = false;
-    } else {
-      player.pos.y = surface - PLAYER_HEIGHT;
-      player.vel.y = 0;
-      player.onGround = true;
-    }
+    const feet = { x: player.pos.x, y: player.pos.y + PLAYER_HEIGHT, width: PLAYER_WIDTH, vy: player.vel.y };
+    const next = fall(feet, dt, { gravity: GRAVITY, ground: GROUND_Y, platforms: state.platforms });
+    player.pos.y = next.y - PLAYER_HEIGHT;
+    player.vel.y = next.vy;
+    player.onGround = next.grounded;
   }
   state.tick += 1;
 }

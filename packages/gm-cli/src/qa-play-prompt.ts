@@ -7,8 +7,11 @@ import { changedCells, CELL_PX, HELPS, pressAction, pressCounts, pressOn, type t
 import sharp from 'sharp';
 
 import { judgePlay, type FrameRect, type PlayObservation } from './qa-play-check.js';
+import { followsStick, reportsFields } from './qa-play-input.js';
+import { cancelName } from './qa-play-screens.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
+type Locator = ReturnType<Page['locator']>;
 type Grid = Parameters<typeof changedCells>[0][number];
 
 const BUTTONS = 'button[data-action]:visible:not([aria-disabled="true"])';
@@ -16,6 +19,10 @@ const STAY_MS = 1_000;
 /** About as long as a press and the wait after it take. */
 const PRESS_MS = 600;
 const TAP_MS = 5_000;
+/** What pushing the stick right and left takes. */
+const FOLLOW_MS = 6_000;
+/** Presses until the stick is followed: a hero who dies meanwhile gets a new life a few cards later. */
+const LIVES = 10;
 /** So often the check presses on and tries the stick again: a story has more pages than one round turns. */
 const ROUNDS = 4;
 
@@ -51,10 +58,10 @@ type Game = {
   shot(): Promise<Buffer>;
   /** OGM's own controls in the shot (see `ownControls`). */
   exclude(): Promise<readonly FrameRect[]>;
-  /** The move stick is still on the screen. */
-  inPlay(): Promise<boolean>;
+  /** On the screen while the game is in play. */
+  moveStick: Locator;
   /** Time is left to press on and to try the stick again. */
-  hasTime(): boolean;
+  hasTime(spareMs?: number): boolean;
   progress(line: string): void;
   /** The files a try of the stick writes. */
   stills: string[];
@@ -79,14 +86,14 @@ const buttonsOf = async (page: Page): Promise<string[]> => {
   return [...new Set(shown)].filter((name) => !HELPS.test(name));
 };
 
-async function press({ page, inPlay }: Game, name: string): Promise<boolean> {
+async function press({ page, moveStick }: Game, name: string): Promise<boolean> {
   try {
     await pressAction(page, name, TAP_MS);
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') return false;
     throw error;
   }
-  return inPlay();
+  return moveStick.isVisible();
 }
 
 type Pressed = { name: string; idle: Grid[]; first: Grid[] };
@@ -102,7 +109,7 @@ async function goOn(game: Game): Promise<Pressed | undefined> {
   for (const name of await buttonsOf(page)) {
     if (!game.hasTime()) return undefined;
     if (!(await press(game, name))) {
-      if (await game.inPlay()) continue;
+      if (await game.moveStick.isVisible()) continue;
       return undefined;
     }
     await page.waitForTimeout(300);
@@ -113,7 +120,7 @@ async function goOn(game: Game): Promise<Pressed | undefined> {
       press: () => press(game, name),
       wait: (ms: number) => page.waitForTimeout(ms),
       watch: (ms: number) => watch(game, ms),
-      inPlay: game.inPlay,
+      inPlay: () => game.moveStick.isVisible(),
       pressMs: PRESS_MS,
     };
     const what = await pressOn(button, idle, first, STAY_MS);
@@ -121,6 +128,30 @@ async function goOn(game: Game): Promise<Pressed | undefined> {
     if (what === 'closed') continue;
     /* The game stands still behind a screen that is still open. */
     return what && what !== 'froze' ? { name, idle, first } : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Presses on and pushes the stick at once. `goOn` looks at the game for many seconds first, and in some games a hero
+ * who stands still that long is dead (#4988).
+ */
+async function followedAtOnce(game: Game): Promise<string | undefined> {
+  if (!(await reportsFields(game.page))) return undefined;
+  for (let round = 0; round < LIVES && game.hasTime(FOLLOW_MS); round += 1) {
+    await cancelName(game.page, TAP_MS);
+    const idle = await watch(game, 0);
+    let answered: string | undefined;
+    for (const name of await buttonsOf(game.page)) {
+      if (!(await press(game, name))) continue;
+      await game.page.waitForTimeout(300);
+      if (!pressCounts(changedCells(idle, await watch(game, 0)), 0)) continue;
+      answered = name;
+      break;
+    }
+    if (answered && (await followsStick(game))) return answered;
+    /* Between two lives the screen fades and takes no button. */
+    if (!answered) await game.page.waitForTimeout(STAY_MS);
   }
   return undefined;
 }
@@ -161,6 +192,12 @@ export async function pressOnBeforeVerdict(
   const dead = { ...observation, steps: [...steps] };
   const stills = game.stills.map((path) => ({ path, png: readFileSync(path) }));
   try {
+    const followed = await followedAtOnce(game);
+    if (followed) {
+      steps.push(`press "${followed}" in the game's prompt`, 'stick right and left');
+      observation.followed = true;
+      return;
+    }
     let opened: Pressed | undefined;
     for (let round = 0; round < ROUNDS && game.hasTime(); round += 1) {
       const pressed = await goOn(game);

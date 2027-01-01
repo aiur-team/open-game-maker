@@ -38,7 +38,8 @@ const arena = (props: Props = {}) => open({ placed: SPOTS, ...props });
 const select = (editor: OpenEditor, ...ids: string[]) => act(async () => editor.session().setSelection(ids));
 const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.click(button(name));
-const title = () => document.querySelector('.hd .title')?.textContent;
+const named = () => screen.queryByRole('button', { name: /^Name: / });
+const title = () => named()?.textContent;
 const things = (editor: OpenEditor) =>
   Object.fromEntries(Object.values(editor.session().doc.entities).map(({ id, props }) => [id, props.thing]));
 const saved = async (editor: OpenEditor, times: number) => {
@@ -46,7 +47,7 @@ const saved = async (editor: OpenEditor, times: number) => {
   await settle();
 };
 const rename = (name: string) => {
-  fireEvent.click(document.querySelector('.hd .title')!);
+  fireEvent.click(named()!);
   const field = screen.getByRole('textbox', { name: 'Name' });
   fireEvent.change(field, { target: { value: name } });
   fireEvent.submit(field.closest('form')!);
@@ -74,7 +75,7 @@ describe('a name', () => {
     await saved(level, 1);
     expect(things(level)).toEqual({ one: undefined, two: { name: 'Gatekeeper <b>x</b>' }, three: undefined });
     expect(title()).toBe('Gatekeeper <b>x</b>');
-    expect(document.querySelector('.hd .title')).toHaveFocus();
+    expect(named()).toHaveFocus();
     await select(level, 'three');
     expect(title()).toBe('Chest 3');
     await level.press('Undo');
@@ -115,7 +116,7 @@ describe('a name', () => {
     rename('Boss');
     expect(fight.arena().layout.map(({ thing }) => thing)).toEqual([undefined, { name: 'Boss' }, undefined]);
     expect(title()).toBe('Boss');
-    press('Collapse the panel');
+    press('Done');
     expect(title()).toBeUndefined();
   });
 });

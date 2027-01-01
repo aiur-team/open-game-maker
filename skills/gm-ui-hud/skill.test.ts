@@ -19,7 +19,10 @@ const SKILL = fileURLToPath(new URL('./SKILL.md', import.meta.url));
 const sdkExports = {
   HudModel: hudModelSchema,
   SpokenText,
-  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1, controlsInset: 1 } satisfies Record<keyof Viewport, 1>,
+  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1, controlsInset: 1, hud: 1 } satisfies Record<
+    keyof Viewport,
+    1
+  >,
   PlayerSettings: {
     mute: 1,
     volume: 1,
@@ -83,18 +86,24 @@ const sdkExports = {
     setCamera: 1,
     editorAction: 1,
     loadScene: 1,
+    checkScene: 1,
+    rollPool: 1,
+    sceneTrail: 1,
     tryScene: 1,
+    sceneHere: 1,
     editorArena: 1,
     net: 1,
     qa: 1,
     canSaveNow: 1,
     canRestoreNow: 1,
     drawHeld: 1,
+    drawRings: 1,
     setTest: 1,
     setTime: 1,
     rewinds: 1,
     playFrom: 1,
     lines: 1,
+    showLine: 1,
   } satisfies Record<keyof GameInstance<unknown, unknown>, 1>,
 };
 

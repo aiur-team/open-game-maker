@@ -171,7 +171,7 @@ export function AdminMail() {
   const unopenedMessages = unopened.data?.mail.filter((row) => !confirmedOpened.has(row.id));
   const count = unopenedMessages?.length;
   const filter = unopenedOnly ? '?unopened=1' : '';
-  const backToList = `/admin/mail${filter}`;
+  const backToList = `/settings/tools/mail${filter}`;
   const cameFromList = (location.state as { mailList?: string } | null)?.mailList === backToList;
   const returnToList = useCallback(
     () => (cameFromList ? navigate(-1) : navigate(backToList, { replace: true })),
@@ -221,7 +221,9 @@ export function AdminMail() {
             message={row}
             opened={Boolean(row.openedAt) || confirmedOpened.has(row.id)}
             onOpen={() =>
-              navigate(`/admin/mail/${encodeURIComponent(row.id)}${filter}`, { state: { mailList: backToList } })
+              navigate(`/settings/tools/mail/${encodeURIComponent(row.id)}${filter}`, {
+                state: { mailList: backToList },
+              })
             }
           />
         ))}
@@ -232,7 +234,7 @@ export function AdminMail() {
   }
 
   return (
-    <AdminToolPage title="Mail" back={messageId ? returnToList : '/admin'}>
+    <AdminToolPage title="Mail" back={messageId ? returnToList : '/settings/tools'}>
       {!messageId && (
         <GlassSegmented
           label="Show"

@@ -50,7 +50,7 @@ export function createWorkDispatch(
   env: { OGM_INTAKE_GITHUB_TOKEN: string },
   input: DispatchDeps,
 ): {
-  intake: Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'>;
+  intake: Pick<IntakeDeps, 'backend' | 'fleet' | 'aiurForGame' | 'issues'>;
   start: (intake: Loop, aiurOn: boolean) => () => void;
 } {
   const { OGM_WORK_RUNNER: mode, OGM_RUN_LOGS_DIR: runLogs } = loadEnv('api', workEnvSpec);
@@ -59,6 +59,7 @@ export function createWorkDispatch(
   if (mode === 'aiur') {
     return {
       intake: {
+        backend: 'aiur',
         fleet: input.fleet,
         issues: input.issues,
         async aiurForGame(daemonSlug) {

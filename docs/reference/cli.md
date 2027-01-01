@@ -72,12 +72,48 @@ gm new submit <plan.json> [--choices <choices.json>] [--json]
 After `gm login`, it hands in the plan that an agent agreed with its owner. The plan is `scope.agreed.v1` and the choices are
 `scope.choices.v1`, the same as in New Game ([examples](../../skills/gm-new-game/references/hand-in.md)). The app then makes
 the game as it does for any other: it decides the quota, the name, the rights and the repository, and files the request and
-one ticket for each ticket of the plan. The command writes the draft's `session_id` into the plan file. To revise the plan,
+one ticket for each ticket of the plan. A plan holds up to 200 of them, and one may also wait for a ticket outside the plan
+(`#12`, `owner/name#12`). The command writes the draft's `session_id` into the plan file. To revise the plan,
 edit that file, add one to `revision` and run the command again; it needs no choices then. Running it again unchanged goes
 on where a lost connection stopped it.
 
 The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
 they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
+
+## Plan more work on a game that exists
+
+```text
+gm plan submit <game> <plan.json> [--json]
+```
+
+After `gm login`, for the game's owner or an administrator. The steps then stand in the game's Build order.
+
+```json
+{
+  "title": "The pond",
+  "summary": "A pond with a boat.",
+  "scope": { "included": ["one pond"], "excluded": ["fishing"] },
+  "complexity": 2,
+  "tickets": [
+    { "key": "light", "issue": 12, "dependsOn": [] },
+    {
+      "key": "boat",
+      "title": "Add a boat",
+      "skills": ["gm-core"],
+      "dependsOn": ["light"],
+      "acceptanceCriteria": ["The player can cross the pond."]
+    }
+  ]
+}
+```
+
+- A step with `issue` points at a ticket that the game has already, open or closed. It gives only its key, that number and
+  what it waits for. No ticket is filed for it, and its own is not changed.
+- Every other step gets a ticket, and the plan gets a parent ticket. All of them carry `worker:external`: handing in a plan
+  starts nothing, and nobody can put one of these tickets into the studio's queue.
+- A plan never changes. Handing in the same one again changes nothing and lists the number of each step's ticket. A changed
+  one is a new plan beside it, so point its steps at the tickets they have by then, or they get second ones.
+- The tickets can be read by others: write no names, addresses or private words in the plan.
 
 ## Change a game that exists, from outside
 
@@ -388,7 +424,7 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
 `gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
-publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
+publishing. Findings, including asset-rights findings, fail the check; unavailable host policy causes a retry.
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
@@ -741,6 +777,15 @@ markup and lettered prompts. `gm check` runs it for games with a manifest. Sourc
 canvas drawing contains no controller; inspect the game as part of visual review.
 It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
 between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
+It fails when two sets give one place to different actions (a menu's Back where play had Rotate): a player tapping in a
+hurry as the set changes would press the other button. A set may leave a place empty.
+A repository can name a game whose shared places are known, for example a game on hold, in `gm-check-exceptions.json`
+in the game's folder or any folder above it up to the repository root:
+`{"exceptions": [{"game": "<folder>", "check": "controls.shared-places", "reason": "<why, with a ticket>"}]}`.
+The check still prints each of its shared places, marked `known (<reason>)`, and does not fail on them.
+Place names cannot see every overlap, such as an edge row under a diamond, so the app-shell capture behind `gm check`
+also shows each declared set on every touch viewport and fails two sets whose drawn buttons for different actions cover
+the same spot (`control places:` lines; the same named exception applies).
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
@@ -1139,7 +1184,8 @@ Gameplay, rules, feel and controls choices require `--play-link` with an HTTPS p
 `gm chat post` copies media into `.gm/outbox/media/` and prints the chat message id. `gm command request` requires
 an image, audio, or video attachment for each option, then prints
 the Command id and the `decision.requested` `emit_event` call the agent must make. `gm command wait` prints
-the selected option id (or, when the creator picked none, a sentence saying so with their reasons), exits 3 on timeout, and exits 4 when the Command becomes moot.
+the selected option id (or, when the creator picked none, a sentence saying so with their reasons), then any words of the creator's review, exits 3 on timeout, and exits 4 when the Command becomes moot.
+It exits 1 with the app's reason when the app refused the question (for example a gameplay question without a play link), and exits 1 when a question that went through the outbox has no "stored" receipt after 30 seconds (or the timeout, if shorter): then no server reads this workspace's outbox.
 `gm command request` raises every creator Command with `blocking: true`. `gm decide` raises picks non-blocking
 (gm-design-review); pass `--blocking` only when the ticket cannot proceed without the answer. Boolean flags also
 accept `--no-<flag>`.
@@ -1539,10 +1585,10 @@ gm assets allow --remove <id...>
 gm assets allow --list [--json]
 ```
 
-Run these from a game workspace. The commands read or update `docs/<slug>/assets.allow.json`, the same versioned list
+Run these from a game workspace. The commands read or update the game's `assets.allow.json`, the same versioned list
 used by the app. Additions must exist in the catalogue. The
 allowlist records permitted choices; `assets.lock.json` separately records assets actually used by the game.
-When the app admits a whole pack, its rules live separately in `docs/<slug>/assets.pack-rules.json` and `--list` shows
+When the app admits a whole pack, its rules live separately in `assets.pack-rules.json` beside it and `--list` shows
 a `pack:` entry. Removing one of its assets records an `excluded:`
 exception; adding that asset again clears the exception. `assets search --allowed` respects both.
 Because those choices were explicitly approved, `--allowed` searches them even when they sit outside the game's initial
@@ -1555,7 +1601,7 @@ gm assets scope [--game <slug>] [--json]
 gm assets scope <include|exclude|drop> <artist|style|pack|subpack> <id...> [--game <slug>]
 ```
 
-A game's asset scope, `docs/<slug>/assets.scope.json` (the app's asset scope screen edits the same file), names the
+A game's asset scope, `assets.scope.json` in its folder (the app's asset scope screen edits the same file), names the
 artists, style sets, packs and sub-packs it draws from. A pack is in scope when it is included by id, has an included
 sub-pack (then only that sub-pack), or matches every non-empty one of the included artists and styles; with nothing
 included every pack is. Excludes always win. A pack's artist, styles and sub-packs come from `catalog.json`

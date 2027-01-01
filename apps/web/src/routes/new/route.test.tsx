@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { cloneElement, useEffect, type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const access = vi.hoisted(() => ({ capability: 'player' as 'player' | 'creator', failed: false, attested: true }));
 const abandonDraft = vi.hoisted(() => vi.fn());
@@ -25,11 +25,15 @@ vi.mock('./NewGameScreen', () => ({
   },
 }));
 
-import { route } from './route';
+import { NewGameScreen, route } from './route';
+
+beforeAll(() => NewGameScreen.load());
 
 let client: QueryClient;
 let newGames: { limit: number | null; remaining: number | null };
 beforeEach(() => {
+  // A wizard that was under way stays kept on the device (#3256); each case starts from none.
+  localStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   newGames = { limit: 2, remaining: 2 };
   vi.stubGlobal(
@@ -180,6 +184,7 @@ describe('the last new game of the week', () => {
     expect(sheet()).toBeNull();
     underWay.unmount();
     client.clear();
+    localStorage.clear();
 
     newGames = { limit: 2, remaining: 2 };
     renderNew();

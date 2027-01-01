@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArenaPlacement } from '@ogm/contracts/browser';
-import { FocusZone, useFocusable } from '../../lib/input';
+import { FocusZone, useFocusable, writes } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
 import type { ArenaControls, ArenaListener, Enemy } from './arena-controls';
@@ -456,7 +456,7 @@ export function useArena(
       setArenaPlaying(true);
       setPlaying(true);
       state.frame.setMode('play');
-      state.frame.focusGame?.();
+      if (!writes()) state.frame.focusGame?.();
     },
     test(layout) {
       if (current.current.pending || !enter()) return;

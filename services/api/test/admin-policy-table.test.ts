@@ -80,6 +80,10 @@ const ROUTES: Row[] = [
   { method: 'DELETE', path: `/games/${X.game}/early-access/${X.player.userId}`, expect: ok(204, 204) },
   { method: 'GET', path: '/builds', expect: ok(200) },
   { method: 'GET', path: '/gameplay', expect: ok(200) },
+  { method: 'GET', path: '/costs', expect: ok(200) },
+  { method: 'PATCH', path: '/costs/netlify', body: { limitUsd: 5, autoStop: false }, expect: ok(200) },
+  { method: 'POST', path: '/costs/netlify/stop', body: {}, expect: ok(200) },
+  { method: 'POST', path: '/costs/netlify/resume', body: {}, expect: ok(200) },
   { method: 'PATCH', path: '/gameplay', body: { paidApisDuringGameplay: false }, expect: ok(200) },
   { method: 'GET', path: '/assets', expect: ok(200) },
   { method: 'PATCH', path: '/assets', body: { originals: 'licence' }, expect: ok(200) },
@@ -138,6 +142,7 @@ describe('admin policy table', () => {
     const template = (path: string) =>
       path
         .split('?')[0]
+        .replace('/costs/netlify', '/costs/:id')
         .replace(/\/users\/[^/]+/, '/users/:email')
         .replace(`/game-imports/${missingImport}`, '/game-imports/:id')
         .replace(/\/(u|g|i|m)-[a-z0-9]+/g, (_, kind: string) => `/${PARAM[kind]}`);

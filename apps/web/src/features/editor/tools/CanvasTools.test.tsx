@@ -168,7 +168,7 @@ describe.each(KINDS)('Edit by %s', (kind) => {
     await tap(editor, ...on(0.25, 0.25));
     expect(properties()).toBe('Brute here');
     expect(rings()).toBe(1);
-    expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move' })).toBeVisible();
     await tap(editor, ...on(0.5, 0.75));
     expect(properties()).toBeUndefined();
   });

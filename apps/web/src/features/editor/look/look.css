@@ -1,5 +1,9 @@
 /* The Look panel (issue 4455), from prototypes/ui/editor-look (prototype.html): the looks as pictures, the light's tabs
    with the split button, rows of chips, and the split's line and words. */
+/* A look can only be judged with the game in sight (prototypes/ui/editor-look). */
+.ev[data-size='portrait'][data-shows='look'] .drawer {
+  max-height: min(480px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
+}
 .ev .presets.looks {
   gap: 8px;
   padding: 0;
@@ -50,10 +54,6 @@
   font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1.2 var(--body);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ev .looks > .fb.ic {
-  border-radius: 22px;
-  background: var(--catalogue-control-fill);
 }
 .ev .light-tabs {
   display: flex;
@@ -111,8 +111,33 @@
   font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
 }
 .ev .light-chips button[aria-pressed='true'] {
-  background: var(--gloss), var(--ink);
+  background: var(--ink);
   color: var(--dark);
+}
+/* The game's own choices, drawn as the same chips beside their name. */
+.ev[data-shows='look'] .set .ogm-dev-control:has(> .ogm-glass-segmented) {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 6px 0 14px;
+}
+.ev[data-shows='look'] .set .ogm-dev-control > .ogm-glass-segmented {
+  flex: 0 1 auto;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.ev[data-shows='look'] .set .ogm-glass-segmented > button {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 22px;
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
 }
 .dev-compare.is-board .dev-compare-line {
   bottom: var(--split-end);

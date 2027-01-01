@@ -67,7 +67,7 @@ const lifecycleDeps = (deps: ReturnType<typeof makeDeps>) => ({
 describe('job spend cap and lifecycle', () => {
   it('records completion when a budget-paused worker finishes', () => {
     const { deps, changed } = seed('paused_budget');
-    markTerminal(lifecycleDeps(deps), 'j_1', 'done', { deferRelease: true });
+    markTerminal(lifecycleDeps(deps), 'j_1', 'done');
     expect(deps.db.select().from(schema.jobs).get()?.state).toBe('done');
     expect(changed).toEqual(['done']);
   });

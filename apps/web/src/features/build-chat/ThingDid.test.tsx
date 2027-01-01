@@ -1,0 +1,112 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { DesignDoc, EditorContext } from '@ogm/contracts/browser';
+
+import type { ApiInit } from '../../lib/api/client';
+import type { ThingsTools } from '../editor/chat-change/apply-things';
+import { designServer } from '../editor/session-test-fixtures';
+import type { PlacedThing } from '../editor/tools/placed-things';
+import { editorAssetDraftKey } from './asset-draft';
+import { enterComposerText } from './composer.testing';
+import { offerContext } from './context-draft';
+import { GameConversation } from './GameConversation';
+import type { GameConversationTurn } from './useGameConversation';
+
+const api = vi.hoisted(() => vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>());
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api,
+}));
+
+const at = '2027-01-01T12:00:00.000Z';
+const context: EditorContext = { v: 1, rev: 4, build: 'b_1', mode: 'edit' };
+const shipped: DesignDoc = { schemaVersion: 1, globals: {}, entities: {} };
+let leave = () => {};
+afterEach(() => {
+  leave();
+  cleanup();
+});
+
+/** The chat beside an editor with two imps, whose answer to any message is this step (#4482). */
+async function openChat(step: object, labels = { a: 'Big imp', b: 'Small imp' }) {
+  let depth = 0;
+  const undo = vi.fn(() => void (depth -= 1));
+  const one = (id: string) => ({ id, label: labels[id as 'a'], kind: 'imp', thing: {}, data: {} }) as PlacedThing;
+  const tools: ThingsTools = {
+    all: () => ['a', 'b'],
+    thing: (id) => (id ? one(id) : undefined),
+    marked: () => [],
+    remove: vi.fn(() => void (depth += 1)),
+    set: vi.fn(() => void (depth += 1)),
+    copy: vi.fn(),
+    selection: [],
+  };
+  leave = offerContext(editorAssetDraftKey('g_1', 'main'), {
+    chips: [],
+    read: () => context,
+    editor: {
+      ...{ controls: [], sessionStore: designServer(shipped).store },
+      ...{ things: () => tools, history: { depth: () => depth, undo } },
+    },
+  });
+  const sent: Record<string, unknown>[] = [];
+  const reports: unknown[] = [];
+  const turn = (over: object) =>
+    ({
+      ...{ seq: 1, id: 't_1', requestId: 'r_1', message: 'that one', sentAt: at, reply: 'Done.', change: [step] },
+      ...{ repliedAt: at, proposal: null, jobId: null, admissionError: null, stopJobId: null, attachments: [] },
+      ...over,
+    }) as GameConversationTurn;
+  api.mockImplementation(async (path, init) => {
+    if (init?.method !== 'POST') return { messages: [], nextAfter: 0, takes: ['context', 'changes', 'things'] };
+    const body = init.json as Record<string, unknown>;
+    if (path.includes('/change')) return (reports.push(body), turn(body));
+    sent.push(body);
+    return turn({ requestId: body.requestId, changed: null });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <GameConversation gameId="g_1" branchId="main" viewerId="owner" title="Forest" onOpenJob={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.queryByText('Loading conversation…')).toBeNull());
+  fireEvent.click(enterComposerText('that one'));
+  return { tools, undo, sent, reports };
+}
+const did = () => document.querySelector('.build-chat-did')?.textContent;
+
+it('colours only the marked thing at once, says it, and takes it back with the top bar’s Undo', async () => {
+  const step = { who: { marks: [1] }, look: { tint: '#2f6bff' }, label: 'Imp', ids: ['b'] };
+  const { tools, undo, sent, reports } = await openChat(step);
+  await waitFor(() => expect(did()).toBe('Imp: Undo'));
+  expect(sent).toMatchObject([{ changes: true, things: true }]);
+  expect(tools.set).toHaveBeenCalledExactlyOnceWith(['b'], { thing: { tint: '#2f6bff' } });
+  const changed = { did: 'look', ids: ['b'], field: 'tint', to: '#2f6bff' };
+  await waitFor(() => expect(reports).toEqual([{ changed: [changed] }]));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(did()).toBe('Undone'));
+  expect(undo).toHaveBeenCalledOnce();
+});
+
+it('asks "Which one?" instead of guessing, finishes on a tap, and drops it on Escape', async () => {
+  const step = { who: { ask: true, kind: 'imp' }, remove: true, label: 'Imp' };
+  const { tools, reports } = await openChat(step);
+  expect(await screen.findByText('Which one?')).toBeVisible();
+  expect(tools.remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /Small imp/u }));
+  await waitFor(() => expect(did()).toBe('Removed ImpUndo'));
+  expect(tools.remove).toHaveBeenCalledExactlyOnceWith(['b']);
+  await waitFor(() => expect(reports).toEqual([{ changed: [{ did: 'remove', ids: ['b'] }] }]));
+  cleanup();
+  leave();
+
+  // Two with the same name: only the words, and the tap on the canvas says which.
+  const same = await openChat(step, { a: 'Imp', b: 'Imp' });
+  expect(await screen.findByText('Which one? Tap it.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Imp/u })).toBeNull();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(await screen.findByText('Not changed')).toBeVisible();
+  expect(same.tools.remove).not.toHaveBeenCalled();
+});

@@ -14,7 +14,7 @@ export type { Collection, Entry, Status } from './collections/shared';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
- * to (/admin/ui#<collection>). Order is opinion: the preferred component of a collection comes first. A new export of
+ * to (/settings/tools/ui#<collection>). Order is opinion: the preferred component of a collection comes first. A new export of
  * components/glass must be listed in its collection (UiLibrary.test.tsx fails otherwise).
  */
 export const COLLECTIONS: Collection[] = [

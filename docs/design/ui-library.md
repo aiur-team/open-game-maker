@@ -15,14 +15,14 @@ design's CSS into the library to the library (component, CSS, a row in
 
 ## Find a component
 
-Open the catalogue at **`/admin/ui`** (admin and maintainer accounts). Each collection has a stable link to paste into a
-ticket or chat: `/admin/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
+Open the catalogue at **`/settings/tools/ui`** (admin and maintainer accounts). Each collection has a stable link to paste into a
+ticket or chat: `/settings/tools/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
 `#new-game`, and `#editor`.
 Each entry shows the component live over a colourful, a flat dark and a flat light backdrop, at phone or desktop width,
 with its import line. Register new exports in the matching collection under `apps/web/src/routes/admin/ui/`.
 `catalogue.tsx` lists all collection modules in display order. The catalogue tests check export coverage.
 
-Try an animation slot of the editor in the shared asset browser at `/admin/ui#asset-browser-slot`. Changes apply to the
+Try an animation slot of the editor in the shared asset browser at `/settings/tools/ui#asset-browser-slot`. Changes apply to the
 example only.
 
 ## Rules (the catalogue repeats them per collection)
@@ -32,20 +32,21 @@ example only.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.
 - Fields: `GlassField` + `GlassInput`/`GlassTextarea`; 2–4 choices `GlassSegmented`, more `GlassSelect`; a live setting
-  `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
+  `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`; one number for each level, lap or wave
+  `GlassCurve`; the columns of a table `GlassColumns`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
-- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/admin/ui#edit-icon`.
+- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/settings/tools/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
   Every input box is flat too, the composer included.
-- One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom
-  (`component.rim`), soft gloss. Inactive controls are glass; the active one is solid (accent fill).
+- One glass recipe for every shape (circle, pill, panel): frosted fill, a 1 px edge, light at the top and bottom with
+  dark thin sides (`component.rim`, #5022), and no wide shine. Inactive controls are glass; the active one is solid (accent fill).
 
 ## Deprecated
 
 - `components/Pill` → `GlassTag`.
-- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its dark rim already reads `component.rim`.
+- `.glass-control` (`components/glass-controls.css`) → `GlassOrb`. Its edge already reads `component.rim`.
 - A raw `<button>`, `<input>`, `<select>` or `role="progressbar"` styled by a screen stylesheet.
 
 ## The gate

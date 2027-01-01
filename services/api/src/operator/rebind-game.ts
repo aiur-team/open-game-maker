@@ -1,5 +1,5 @@
+import { readGitSync } from '@ogm/config/checkout-git';
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -26,6 +26,7 @@ import { daemonRowForGame } from '../jobs/daemons.js';
 import { uploadKey } from '../uploads/store.js';
 import { hasPendingOperatorRelease } from './publish.js';
 import { checkRebindAccess } from './repo-access.js';
+import { requireUnreleasedNamed } from './unreleased-work.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -39,12 +40,7 @@ function validateCheckout(target: Plan['target']): Plan['target'] {
   try {
     if (!isAbsolute(checkoutPath)) throw new Error('Relative checkout path');
     root = realpathSync(checkoutPath);
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        timeout: 5000,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim();
+    const git = (...args: Parameters<typeof readGitSync>[1]) => readGitSync(root, args, { timeout: 5000 }).trim();
     const gameDirectory = join(root, repo.path);
     if (
       git('rev-parse', '--show-toplevel') !== root ||
@@ -209,6 +205,9 @@ function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Requ
         .all();
       if (neighbours.some(({ path }) => path === '' || target.repo.path === '' || path === target.repo.path))
         throw new HttpError(409, 'game_repo_already_registered');
+      /* `gm games register` is where the owners' answer goes in. */
+      if (target.repoVisibility === 'public' && game.repoVisibility === 'private')
+        requireUnreleasedNamed(tx, target.repo);
       const { daemon, exists } = targetDaemon(tx, slug, target);
       if (currentRepo !== repo && currentDaemon.port === daemon.port) throw new HttpError(409, 'daemon_port_taken');
       if (exists && daemonRowForGame(tx, gameId, repo)?.slug !== daemon.slug)

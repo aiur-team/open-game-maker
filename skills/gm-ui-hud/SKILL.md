@@ -21,7 +21,7 @@ On-screen controller buttons are the host's too (preference `controller-layer`):
 
 Derive the HUD from game state as a `HudModel` per player: a flat record of strings, numbers, and booleans. Every game implements `MultiplayerHooks.hud`; a single-player game returns player 0's model, and in multiplayer each model
 leaves out every other player's private fields. Render the HUD from that model each frame, not from scattered
-gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. The editor takes the HUD away: mark its DOM root `data-gm-hud`; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
+gameplay calls, so the same model drives the screen, tests, and spectators. Keep HUD text in the design doc's strings. While edited, the HUD shows only in the room the editor's bars leave (`viewport.hud`), or not at all: mark its DOM root `data-gm-hud` and the SDK moves it there; a canvas HUD draws nothing while `runtime.mode` is `edit` (`packages/sdk/README.md`, "HUD in the editor").
 
 ## Layout
 
@@ -32,7 +32,7 @@ Read the `Viewport` from `HostApi.viewport.current()` on the `host` that `mount`
 `HostApi.viewport.onChange`; it carries size, `dpr`, orientation, and `safe` insets. Keep every HUD element inside the
 safe insets. Lay out against the manifest's `presentation.minLogical` reference size and scale uniformly from it;
 anchor elements to corners and edges, never to absolute pixels of one device; set each element's origin to its anchor
-so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation.
+so a longer string or a bigger `textScale` grows inward. Re-layout on every viewport change, including rotation. A game that does all this says so: [`safe-area`](references/menus-and-motion.md#under-the-editors-message-bar).
 
 Budget the HUD to at most 25% of the screen and keep the centre clear for play. Play view has no host bar (core #688):
 the host draws a glass Menu orb (50 px, 12 px inside the top safe inset) that opens pause, and Back top left on every

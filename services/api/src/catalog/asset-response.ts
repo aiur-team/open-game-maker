@@ -1,8 +1,18 @@
-import { catalogStyleFamily, type CatalogAsset, type CatalogIndex } from '@ogm/asset-cards';
+import { extname } from 'node:path';
+
+import {
+  cardById,
+  catalogStyleFamily,
+  loadFamilies,
+  toCatalogAsset,
+  type CatalogAsset,
+  type CatalogIndex,
+} from '@ogm/asset-cards';
 import { canonicalStyleFamily } from '@ogm/contracts';
 
 import { tileImage } from './browse-media.js';
 import type { CatalogSource } from './cache.js';
+import { resolveCatalogMediaFile } from './media.js';
 import { audioRole } from './waveforms.js';
 
 /** The API exposes the curated look while retaining historical tags in the index for saved locks. */
@@ -18,6 +28,10 @@ export function assetResponse(asset: CatalogAsset): CatalogAsset {
 export function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string {
   return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
 }
+
+/** Where a search found something, so that it can be narrowed without leaving the results. */
+export const foundIn = (browser?: { categories: readonly { id: string; label: string; count: number }[] }) =>
+  (browser?.categories ?? []).map(({ id, label, count }) => ({ id, label, count }));
 
 /** A contact sheet is no cover: an audio pack's holds only waveforms, and the app draws its own art instead (#1693). */
 export function audioCover(asset?: CatalogAsset): string | undefined {
@@ -72,4 +86,30 @@ export function editorTileAsset(asset: CatalogAsset) {
     ...(asset.clips.length ? { clips: asset.clips.slice(0, 1) } : {}),
     previews: { ...tile.previews, ...(asset.previews.source ? { source: asset.previews.source } : {}) },
   };
+}
+
+/** What an asset's page shows at once, and what it says about the original before it loads it. */
+export async function originalOf(assetsRoot: string | undefined, source: CatalogSource, asset: CatalogAsset) {
+  const file =
+    assetsRoot && asset.previews.source
+      ? await resolveCatalogMediaFile(assetsRoot, source, asset.id, 'source')
+      : undefined;
+  return {
+    ...(tileImage(asset) ? { tile: tileThumbnail(asset) } : {}),
+    ...(file ? { original: { format: extname(file.path).slice(1).toLowerCase(), bytes: file.bytes } } : {}),
+  };
+}
+
+export function catalogAssetDetail(source: CatalogSource, id: string): CatalogAsset | undefined {
+  loadFamilies();
+  const asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
+  if (asset || !source.atlas) return asset;
+  const card = cardById(source.atlas.root, source.atlas.cards, id);
+  const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');
+  return card && pack
+    ? {
+        ...toCatalogAsset(card, 'sprite', pack, source.atlas.cards.collections[card.collection ?? '']),
+        usedIn: source.usedIn?.get(card.id) ?? [],
+      }
+    : undefined;
 }

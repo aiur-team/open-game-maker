@@ -11,6 +11,8 @@ export type SettingRowProps = {
   disabled?: boolean;
   /** It differs from the game's own value. */
   changed?: boolean;
+  /** The value of the version players have, or of the build without one. */
+  shipped?: unknown;
   /** Goes back to the game's own value. */
   onReset?(): void;
   resetDisabled?: boolean;
@@ -20,13 +22,7 @@ export type SettingRowProps = {
 
 type Reset = NonNullable<ComponentProps<typeof GlassDevControl>['reset']>;
 
-export type SliderState = Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
-/** As V2SettingsArena draws it: a changed value is yellow, with nothing beside it, so the value takes the change back. */
-export const sliderState = (changed?: boolean, reset?: Reset): SliderState => ({
-  changed,
-  reset: reset && { ...reset, by: 'value' },
-});
-
+export type SliderState = Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset' | 'was'>;
 /** The name of a setting, its input and, once it is changed, the way back. */
 export function SettingFrame({
   context: { control },
@@ -34,12 +30,15 @@ export function SettingFrame({
   onReset,
   resetDisabled,
   compared,
+  wide,
   children,
   ...handlers
-}: Omit<SettingRowProps, 'disabled' | 'context'> &
+}: Omit<SettingRowProps, 'disabled' | 'context' | 'shipped'> &
   Omit<HTMLAttributes<HTMLDivElement>, 'onReset' | 'children'> & {
     context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> };
-    /** A function draws the way back itself: a slider's changed value is its reset. */
+    /** See `GlassDevControl`. */
+    wide?: ComponentProps<typeof GlassDevControl>['wide'];
+    /** A function draws the way back itself: a slider has it beside its value. */
     children: ReactNode | ((reset: Reset | undefined) => ReactNode);
   }) {
   const { manifest } = useEditorShell().editor;
@@ -62,6 +61,7 @@ export function SettingFrame({
         note={note}
         changed={changed}
         compared={compared && true}
+        wide={wide}
         reset={typeof children === 'function' ? undefined : reset}
       >
         {typeof children === 'function' ? children(compared ? undefined : reset) : children}

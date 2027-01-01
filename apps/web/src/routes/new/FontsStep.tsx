@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
@@ -24,6 +24,7 @@ import {
   type FontGroup,
   type FontSelection,
 } from './font-catalog';
+import { fontFaceStyle, fontStyle, fontWeightRange } from './font-style';
 import { useFontPreview } from './useFontPreview';
 import { useFontWindow } from './useFontWindow';
 import { useNearViewport } from '../../lib/useNearViewport';
@@ -96,7 +97,10 @@ export function FontsStep({
       onSkip={onSkip}
       onNext={onNext}
       preview={
-        <FontsBoardPreview sample={sample} image={background} sampleStyle={fontStyle(textFamily, value.gameText)} />
+        // Without fonts the sample has nothing to show, and its empty frame read as broken (#3256).
+        fonts.isError && !assets?.length ? null : (
+          <FontsBoardPreview sample={sample} image={background} sampleStyle={fontStyle(textFamily, value.gameText)} />
+        )
       }
     >
       {fonts.isPending && !assets?.length ? (
@@ -260,23 +264,4 @@ function FontRow({
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function fontWeightRange(face: FontAsset | undefined): string {
-  return face?.font.weight_range?.join(' ') ?? String(face?.font.weight ?? 400);
-}
-
-function fontFaceStyle(face: FontAsset | undefined): string {
-  return face?.font.italic ? 'italic' : 'normal';
-}
-
-function fontStyle(family: string | null | undefined, selection?: FontSelection): CSSProperties | undefined {
-  return family
-    ? {
-        fontFamily: `"${family}"`,
-        fontWeight: selection?.bold ? 700 : 400,
-        fontStyle: selection?.italic ? 'italic' : 'normal',
-        fontSynthesis: 'none',
-      }
-    : undefined;
 }

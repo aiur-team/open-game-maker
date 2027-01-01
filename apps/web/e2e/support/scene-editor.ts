@@ -34,7 +34,7 @@ const gameScript = () =>
 export const model = (name: string) => `t3:dusk-helm/models/${name}`;
 
 /** Goblin Cellar's categories, where the cards of the checkout's models name them. */
-const cardsOf = (models: readonly string[]) =>
+export const cardsOf = (models: readonly string[]) =>
   JSON.parse(JSON.stringify(outlines['Goblin Cellar'].categories), (key, value: unknown) =>
     key === 'items'
       ? (value as { id: string }[]).map((item) =>
@@ -85,6 +85,24 @@ async function sceneRoutes(models: readonly string[]) {
   };
 }
 
+/** Answers the page's scene requests from those routes, and hands them over for a spec to ask itself. */
+export async function routeScenes(page: Page, models: readonly string[]) {
+  const request = await sceneRoutes(models);
+  await page.route(
+    ({ pathname }) => /^\/api\/v1\/games\/game\/(?:editor\/)?scenes(?:\/|$)/u.test(pathname),
+    async (route) => {
+      const sent = route.request();
+      const { pathname, search } = new URL(sent.url());
+      const path = `${pathname.slice('/api/v1/games/game'.length)}${search}`;
+      await route.fulfill({
+        ...(await request(sent.method(), path, sent.postData())),
+        contentType: 'application/json',
+      });
+    },
+  );
+  return request;
+}
+
 /**
  * Editor v2 with a small SDK game that opens, checks and tries map scenes (fixtures/scene-game.ts), at its Map
  * category. Only the scene routes are the API's own; `call` sends them a request as the game's creator.
@@ -95,7 +113,8 @@ export async function openSceneEditor(
   /** What the game declares other than Goblin Cellar's outline does. */
   manifest: Record<string, unknown> = {},
 ) {
-  const [script, request] = await Promise.all([gameScript(), sceneRoutes(models)]);
+  const script = await gameScript();
+  let request!: Awaited<ReturnType<typeof sceneRoutes>>;
   const base = '/api/v1/games/game';
   const asset = (type: string, body: string | Buffer) => ({
     contentType: 'application/octet-stream',
@@ -114,15 +133,7 @@ export async function openSceneEditor(
       await page.route(`**${base}/scenery/assets/**`, (route) =>
         route.fulfill({ contentType: 'model/gltf-binary', body: cube }),
       );
-      await page.route(
-        ({ pathname }) => /^\/api\/v1\/games\/game\/(?:editor\/)?scenes(?:\/|$)/u.test(pathname),
-        async (route) => {
-          const sent = route.request();
-          const { pathname, search } = new URL(sent.url());
-          const answer = await request(sent.method(), `${pathname.slice(base.length)}${search}`, sent.postData());
-          await route.fulfill({ ...answer, contentType: 'application/json' });
-        },
-      );
+      request = await routeScenes(page, models);
     },
   });
   await page.getByRole('button', { name: 'Map', exact: true }).click();
@@ -145,7 +156,7 @@ export async function openSceneEditor(
 
 /** A new scene of 16 by 16 cells in that editor, with the cards of Floors & walls beside it. */
 export async function openNewScene(page: Page, models: readonly string[], manifest?: Record<string, unknown>) {
-  const { call, game } = await openSceneEditor(page, models, manifest);
+  const { call } = await openSceneEditor(page, models, manifest);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('New scene').click();
   await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
@@ -155,7 +166,6 @@ export async function openNewScene(page: Page, models: readonly string[], manife
   await button('Floors & walls').click();
   return {
     call,
-    game,
     /** The middle of a cell on the page, of 128 by 64 pixels of the map. A phone shows those around 8, 8. */
     async cell(x: number, y: number): Promise<Point> {
       const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);

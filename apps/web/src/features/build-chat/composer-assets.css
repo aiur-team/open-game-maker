@@ -57,7 +57,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 126px;
+  /* The room under the last row is for its edge and shadow, which the box would cut. */
+  max-height: 136px;
+  margin-bottom: -10px;
   overflow-y: auto;
-  padding: 4px 4px 0;
+  padding: 4px 4px 10px;
 }

@@ -17,9 +17,16 @@ it resolves. Without the capability it resolves false at once: show the game's o
 ## Isometric maps
 
 `@gm/sdk/iso` holds the isometric grid (128x64 diamonds, pieces drawn in four facings): `IsoMap` for Tiled maps,
-`TerrainMap` for ground transitions, `assemblyMap` with `boundary` and `buildingLayout` for runs and buildings, and scene
-documents (`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds
-its measured facts and passes its own id as `packAdapter`.
+`TerrainMap` for ground transitions, `assemblyMap` and `buildingLayout` for runs and buildings, and scene documents
+(`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds its
+measured facts and passes its own id as `packAdapter`.
+
+## Maps made of cells
+
+`@gm/sdk/nav` answers what every map of cells is asked, for a room, a street or a race track alike, with no engine and no
+pack: `parseCells` and `turnCells` to draw one, `boundary` and `verticesForOpenings` for its edge, `regions`,
+`checkSpace` and `distances` for what can be reached, `isNarrow` for halls, and `findPath` for the way from one cell to
+another. Cells are whole numbers. `skills/gm-level-design/SKILL.md` has an example to copy.
 
 ## Editor asset slots
 
@@ -77,9 +84,57 @@ calls `applyDesign`. Each figure needs one line where it is made:
   `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
   afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
   `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+- One placed thing's own colour: pass its `tint` (`thingOf(placement).tint` from `@ogm/contracts`) in `who`, for
+  example `bindLookSprite(actor.sprite, { asset, tint })`. It wins over its kind's and group's. Bind again when it
+  changes.
 
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.
+
+## Texts a player reads
+
+A game that declares one `lines` control lets its creator change every text in place: what people say, hints, an
+announcer, signs. It does four things: give each text an id that never changes, read each text through `say` when it is
+drawn, take the changes in `mount` and in `applyDesign`, and answer `lines`.
+
+```ts
+import { createLines } from '@gm/sdk/lines';
+
+const lines = createLines([
+  { id: 'town.baker.1', text: 'Fresh bread, {name}!', speaker: 'Baker', voiced: true },
+  { id: 'hint.rows', text: 'Clear {count} rows.' }, // nobody says a hint: no speaker
+]);
+
+// controls: { id: 'words.lines', label: 'Lines', scope: 'global', path: '/globals/lines',
+//             widget: { kind: 'lines', maxLength: 90 }, default: {} }
+// the value is at the control's `path`; do this in mount and in applyDesign, then draw the open text again
+lines.change(design.globals.lines);
+box.textContent = lines.say('town.baker.1', { name: player.name });
+if (!lines.isChanged('town.baker.1')) playRecording('town.baker.1');
+
+// on the game's instance; the second argument is what is on screen now
+lines: (ids) => lines.list(ids, dialog.openIds());
+```
+
+Two more hooks are optional. With `pick`, a tap on a person, a sign or a radio shows what it says; with `showLine`, a
+button shows any line without playing up to it.
+
+```ts
+// what stands at this point of the frame, with the ids of its lines; `worldToScreen('npc:baker')` puts the ring under it
+pick: (x, y) => [{ id: 'npc:baker', kind: 'entity', prefab: 'baker', name: 'Baker', lines: ['town.baker.1'] }],
+// edit mode only: a look at the text, no step of the story and nothing in the save; gone again when play goes on
+showLine(id) {
+  dialog.look(lines.say(id));
+  return { ok: true }; // or { ok: false, reason: 'Not on this map' }
+},
+```
+
+A three.js game adds them to the shared answer of `editorProjection` (`@gm/sdk/three`):
+`pick: (x, y) => view.pick(x, y).map((thing) => ({ ...thing, name: nameOf(thing.id), lines: linesOf(thing.id) }))`.
+
+`maxLength` is the longest text the smallest box holds. A text is never HTML: draw it as text. Keep the ids when the
+words or the code move, or a creator's change no longer finds its line; the editor then lists it under "Not in the game
+now". Where `{name}` has no value it stays as written. Undo, limits, the search and the keyboard are the editor's.
 
 ## UI sprite measurements
 
@@ -275,6 +330,10 @@ placed with `editor.track`, and the SDK reports the things that moved with `edit
 To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
 [the held thing](../../skills/gm-tunables/references/held-thing.md).
 
+To draw the ring under a selected thing on the game's own floor, behind the thing, implement `drawRings(rings)` beside
+`worldToScreen`; see [the rings](../../skills/gm-tunables/references/rings.md). Without it the editor lays its ring over the
+picture.
+
 ### Tests, time and moments
 
 What a game can declare for its editor, and every hook, is in
@@ -333,6 +392,21 @@ absent, so fall back to the default you declared. Check each one: the declaratio
 The hook is also the game's own check of the scene. Return nothing when the scene may play. Return
 `{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
 reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
+
+Implement `GameInstance.checkScene(doc, fields)` to show the creator, while they draw, where the trouble is. It is asked
+once after a change and answers `{ refused, at, openings }`: the words of `loadScene`, the cells that cause them, and the
+cells where the place is entered or left. All three are optional, and an opening that is also in `at` leads nowhere. It
+only looks: what is shown, the pool and the run stay as they are, and a slow question such as "does it fit anywhere" stays
+in `loadScene`. `checkSpace` of `@gm/sdk/nav` finds what nobody can reach, for a room, a town block or a piece of track:
+
+```ts
+checkScene(doc) {
+  const { cells, blocked, openings } = readDrawing(doc); // yours: which pieces are ground, stand on it, or lead out
+  const { cutOff, loose } = checkSpace({ cells, blocked, openings });
+  if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
+  return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
 
 Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
 get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or
@@ -591,13 +665,32 @@ Call `host.haptics.pulse('light' | 'medium' | 'heavy')` for a short response, or
 
 ## HUD in the editor
 
-Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play.
+Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>`. While the game is edited the editor reports the room its bars leave free in `viewport.hud`; the SDK moves each marked element into that room (by `viewport.hud` minus `viewport.safe`), clips it to its top 64 pixels, makes it unpressable and slides it back at Play. With no room (`viewport.hud` absent) it hides marked elements while edited. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`, or draws its top row inside `viewport.hud`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play. `viewport.safe.bottom` includes the editor's message bar the same way, but only for a game whose manifest `capabilities` hold `safe-area`; any other game's frame ends above the bar at Play.
 
 ## Play-area measurement
 
 Mark the visible board element with `data-gm-play-area`. For reserved control bands inside the game viewport, set `data-gm-control-top` and `data-gm-control-bottom` to their heights in CSS pixels. Fixed-aspect play areas can set `data-gm-play-area-aspect` to their width divided by height; the minimum fill then tracks the largest rectangle of that aspect that fits. The verification shell measures the board on each captured screen; see the `gm-verify` skill for thresholds and configuration.
 
 Canvas-rendered HUD elements can participate in the play-area gate by calling `reportUiSprites(() => sprites)` from `@gm/sdk`. Return current visible sprite bounds as `{ name, left, top, width, height }` in game-frame CSS pixels; set `overlayAllowed: true` for intentional overlays. Call the returned cleanup function when the reporter is no longer active. Mark the game rendering canvas and intentional DOM overlays with `data-gm-overlay-allowed`. If the rendering canvas is fully opaque, also mark it `data-gm-opaque` so the gate can ignore elements entirely behind it.
+
+## Movement and physics
+
+`@gm/sdk/motion` moves one body against what is solid: `slide` seen from above, `fall` seen from the side. Examples:
+`skills/gm-game-feel/references/solids.md`.
+
+Bodies that push each other, stack or tumble need Rapier. It adds about 2 MB to a game, so start it only for those:
+
+```ts
+import { createPhysics } from '@gm/sdk/three';
+
+const physics = await createPhysics(runtime); // steps on the game's clock
+const { rapier, world } = physics;
+world.createCollider(rapier.ColliderDesc.cuboid(10, 0.1, 10));
+const crate = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setTranslation(0, 5, 0));
+world.createCollider(rapier.ColliderDesc.cuboid(0.5, 0.5, 0.5), crate);
+```
+
+`physics.snapshot()` belongs in the save and `physics.restore(bytes)` brings it back. Call `physics.dispose()` at the end.
 
 ## Effects (Effekseer)
 
