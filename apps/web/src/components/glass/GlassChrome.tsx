@@ -195,8 +195,11 @@ export function GlassAssetChip({
   review,
   note,
   onRemove,
+  no,
 }: {
   label: string;
+  /** The number a thing pointed at has in the words (#4467). */
+  no?: number;
   image?: string;
   review?: 'want' | 'avoid';
   note?: string;
@@ -204,6 +207,7 @@ export function GlassAssetChip({
 }) {
   return (
     <GlassPane className="ogm-glass-asset-chip" data-vote={review}>
+      {no !== undefined && <span className="ogm-glass-asset-chip-no">{no}</span>}
       {image && <img src={image} alt="" width={24} height={24} />}
       {review && (
         <span
