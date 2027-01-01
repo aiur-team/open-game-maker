@@ -4,7 +4,7 @@ import { cleanLine, withLine, type ChangedLines } from '@ogm/design-log/browser'
 
 import { CatalogueSearch, GlassDevPanelActions } from '../../../components/glass';
 import type { ControlContext } from '../Inspector';
-import { heldValues, isLocked, isSame, withValues } from '../settings/control-inputs';
+import { hasInput, heldValues, isLocked, isSame, withValues } from '../settings/control-inputs';
 import { ListProblems, SettingsList } from '../settings/SettingsList';
 import { useDraft } from '../settings/use-draft';
 import { EditorIcon, useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';
@@ -68,6 +68,7 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
   const groups = lineGroups(rows, words, narrowed);
   /* A chip may have settings and buttons beside its texts. Their list takes back and saves the texts as well. */
   const { actions, presets } = subcategory;
+  const hasSettings = declared.some(hasInput);
   const hasOthers = declared.length > 1 || Boolean(actions?.length || presets?.length);
   return (
     <>
@@ -116,9 +117,9 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
           </LineList>
           {words && !groups.length ? <div className="nothing">Nothing found</div> : null}
         </div>
-        {/* No board has these, so they come after the list, once there is something to take back or save. */}
-        {list.changedIds.size && !hasOthers ? (
-          <div className="beyond">
+        {/* Where every list has them. One of settings below brings its own, for the texts as well. */}
+        {list.changedIds.size && !hasSettings ? (
+          <div className="set">
             <GlassDevPanelActions {...list.actions} />
           </div>
         ) : null}

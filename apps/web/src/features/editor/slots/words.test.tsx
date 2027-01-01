@@ -107,6 +107,8 @@ it('resets one line, and with the last one the whole setting', async () => {
   const both = await open(people, { 'kit.1': 'Warm rolls!', 'ari.1': 'Mine.' });
   const reset = () => screen.getAllByRole('button', { name: 'Reset this line' });
   expect(reset()).toHaveLength(2);
+  /* As in every panel. */
+  expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
   fireEvent.click(reset()[0]!);
   expect(both.kept()).toEqual([{ 'ari.1': 'Mine.' }]);
   cleanup();
