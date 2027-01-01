@@ -29,6 +29,10 @@
   border: 2px solid var(--asset-browser-stack-edge);
   box-shadow: var(--asset-browser-stack);
 }
+/* A category that holds one thing is one card (Kevin, 2027-01-01, issue 5174). */
+.glass-asset-browser [data-opens][data-one] {
+  --asset-browser-stack: 0 0 transparent;
+}
 .glass-asset-browser [data-opens] .asset-browser-category[data-selected='true'] .catalogue-image {
   box-shadow:
     0 0 0 3px var(--asset-browser-accent),

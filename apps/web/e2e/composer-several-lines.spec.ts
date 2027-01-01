@@ -24,7 +24,8 @@ for (const [width, height] of [
     const composer = page.locator('#edit-chat aiur-composer');
     await composer.locator('textarea').click();
 
-    const one = await type(composer, 'Make the goblins faster');
+    // One line beside the point button at 390 wide (editor-chat-shows).
+    const one = await type(composer, 'Faster goblins');
     for (const part of ['attach', 'mic', 'send'] as const)
       expect(one[part], `${part} is level with one line`).toMatchObject({ top: one.text.top, bottom: one.text.bottom });
 

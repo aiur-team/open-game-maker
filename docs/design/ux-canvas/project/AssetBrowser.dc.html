@@ -25,6 +25,8 @@
 </div>
 </div>
 </sc-if>
+<!-- search opens above the row, with the microphone and an X that closes it (creator 2027-01-01, issue 5174) -->
+<sc-if value="{{findOpen}}" hint-placeholder-val="{{ false }}"><div class="ab-find"><div class="gf search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg><input aria-label="Search" placeholder="Search"><button class="fb ic" aria-label="Dictate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button><button class="fb ic" aria-label="Close the search" onClick="{{closeFind}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div></sc-if>
 <div class="ab-navrow">
 <nav class="ab-crumbs" aria-label="Breadcrumbs" ref="{{crumbRef}}">
 <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="3">
@@ -39,7 +41,7 @@
 <button class="gb round" aria-label="{{filterLabel}}" aria-pressed="{{filterOn}}" ref="{{filterTriggerRef}}" onClick="{{toggleFilter}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"></path></svg><sc-if value="{{packOn}}" hint-placeholder-val="{{ false }}"><span class="ab-dot" aria-hidden="true"></span></sc-if></button>
 <button class="gb round {{sortCls}}" aria-label="{{sortLabel}}" aria-pressed="{{sortOn}}" onClick="{{cycleSort}}"><sc-if value="{{sortIcon}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"></path></svg></sc-if>{{sortText}}</button>
 </sc-if>
-<button class="gb round" aria-label="Select several" aria-pressed="{{bulk}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"></path></svg></button>
+<sc-if value="{{canFind}}" hint-placeholder-val="{{ true }}"><button class="gb round" aria-label="Search" aria-pressed="{{findPressed}}" onClick="{{toggleFind}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></button></sc-if><button class="gb round" aria-label="Select several" aria-pressed="{{bulk}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"></path></svg></button>
 </div>
 </div>
 <div class="ab-split">
@@ -84,7 +86,7 @@
 <div class="tiles ab-grid">
 <sc-for list="{{cats}}" as="k" hint-placeholder-count="6">
 <div class="ab-cell">
-<button class="tile ab-cat" onClick="{{k.open}}" aria-label="{{k.label}}">
+<button class="tile ab-cat {{k.oneCls}}" onClick="{{k.open}}" aria-label="{{k.label}}">
 <span class="im"><sc-if value="{{k.single}}" hint-placeholder-val="{{ true }}"><img src="{{k.img}}" class="{{k.cls}}" alt=""></sc-if>
 <sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ false }}"><span class="ab-mosaic {{k.qCls}}"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
 <sc-if value="{{k.audio}}" hint-placeholder-val="{{ false }}"><span class="ab-cwave" aria-hidden="true"><svg class="ab-wv" viewBox="0 0 100 50" preserveAspectRatio="none"><path d="{{k.d}}"></path></svg></span></sc-if>
@@ -395,7 +397,7 @@ class Component extends DCLogic {
           return {
             name: k.name, label: k.name + ', ' + vis.length, img, cls: cls === 'cover' ? 'cover' : cls,
             icon, single: !mosaic && !icon, mosaic, quad, qCls: 'q' + quad.length,
-            audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length),
+            audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length), oneCls: vis.length === 1 ? 'one' : '',
             sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? packLabel(d.assets[vis[0]].pack) : '1 pack') : nPacks + ' packs'),
             hidden: vis.length === 0,
             open: () => this.set({ path: path.concat(k.id), playing: '' }),
@@ -543,11 +545,15 @@ class Component extends DCLogic {
       image.addEventListener('load', classify);
       if (image.complete && image.naturalWidth) classify();
     };
-    const packPreview = (pk, selected) => {
+    // A pack of two or more is two covers: a second picture, or the first twice. A pack of one is one (creator 2027-01-01,
+    // issue 5174).
+    const packPreview = (pk, selected, count) => {
       const images = scopedPackImages[pk] || packImages[pk] || [];
-      const extraImages = selected ? [] : (scopedPackImages[pk] || []).slice(1);
+      const stack = !selected && count > 1 && images.length > 0;
+      const second = (scopedPackImages[pk] || []).slice(1, 2);
+      const extraImages = stack ? (second.length ? second : images.slice(0, 1)) : [];
       return { img: images[0]?.img, imgCls: images[0]?.cls || '', imageRef: packImageRef,
-        extraImages, thumbCls: extraImages.length ? 'stack' : '' };
+        extraImages, thumbCls: stack ? 'stack' : '' };
     };
     const packOn = Object.keys(s.packs).length > 0;
     const draftPackOn = Object.keys(s.draftPacks).length > 0;
@@ -598,6 +604,9 @@ class Component extends DCLogic {
       rootCls: (p.wide ? 'wide' : '') + (showRail ? ' rail' : '') + (showFilterSheet ? ' filter-open' : ''),
       crumbRef: (el) => { if (!el) return; const end = () => { if (el.isConnected) el.scrollLeft = el.scrollWidth; }; queueMicrotask(() => { end(); if (el.crumbEnd || !el.lastElementChild) return; /* fonts load after the first scroll and widen the names */ el.crumbEnd = new ResizeObserver(end); el.crumbEnd.observe(el.lastElementChild); }); },
       hasGame: !!p.game, gameName: d.game.name, gameImg: d.game.img,
+      canFind: p.surface === 'drawer' || p.surface === 'picks' || (p.surface === 'allowlist' && s.scope === 'all'),
+      findOpen: !!s.finding, findPressed: s.finding ? 'true' : 'false',
+      toggleFind: () => this.set({ finding: !s.finding }), closeFind: () => this.set({ finding: false }),
       scopeAllowed: s.scope === 'allowed' ? 'true' : 'false', scopeAll: s.scope === 'all' ? 'true' : 'false',
       showAllowed: () => this.set({ scope: 'allowed' }), showAll: () => this.set({ scope: 'all' }),
       crumbs,
@@ -653,14 +662,14 @@ class Component extends DCLogic {
       emptyMessage: showRail ? 'No assets match these packs. Reset the pack filter.' : 'No assets match these packs. Open the filter to reset it.',
       draftPacks: packNames.map((pk) => ({
         name: packLabel(pk), on: s.draftPacks[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
-        ...packPreview(pk, draftPackOn),
+        ...packPreview(pk, draftPackOn, scoped.filter((id) => d.assets[id].pack === pk).length),
         imageRef: phonePackImageRef,
         focus: (el) => { if (el && s.filterFocus === 'pack:' + pk) el.focus(); },
         pick: () => { const draftPacks = Object.assign({}, s.draftPacks); if (draftPacks[pk]) delete draftPacks[pk]; else draftPacks[pk] = true; this.set({ draftPacks, filterFocus: 'pack:' + pk }); }
       })),
       packs: packNames.map((pk) => ({
         name: pk, on: s.packs[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
-        ...packPreview(pk, !!s.packs[pk]),
+        ...packPreview(pk, !!s.packs[pk], scoped.filter((id) => d.assets[id].pack === pk).length),
         pick: () => { const packs = Object.assign({}, s.packs); if (packs[pk]) delete packs[pk]; else packs[pk] = true; this.set({ packs }); }
       })),
       sortOn: s.sort ? 'true' : 'false', sortLabel: sortNames[s.sort], sortIcon: !s.sort,
