@@ -80,6 +80,41 @@ on where a lost connection stopped it.
 The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
 they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
 
+## Plan more work on a game that exists
+
+```text
+gm plan submit <game> <plan.json> [--json]
+```
+
+After `gm login`, for the game's owner or an administrator. The steps then stand in the game's Build order.
+
+```json
+{
+  "title": "The pond",
+  "summary": "A pond with a boat.",
+  "scope": { "included": ["one pond"], "excluded": ["fishing"] },
+  "complexity": 2,
+  "tickets": [
+    { "key": "light", "issue": 12, "dependsOn": [] },
+    {
+      "key": "boat",
+      "title": "Add a boat",
+      "skills": ["gm-core"],
+      "dependsOn": ["light"],
+      "acceptanceCriteria": ["The player can cross the pond."]
+    }
+  ]
+}
+```
+
+- A step with `issue` points at a ticket that the game has already, open or closed. It gives only its key, that number and
+  what it waits for. No ticket is filed for it, and its own is not changed.
+- Every other step gets a ticket, and the plan gets a parent ticket. All of them carry `worker:external`: handing in a plan
+  starts nothing, and nobody can put one of these tickets into the studio's queue.
+- A plan never changes. Handing in the same one again changes nothing and lists the number of each step's ticket. A changed
+  one is a new plan beside it, so point its steps at the tickets they have by then, or they get second ones.
+- The tickets can be read by others: write no names, addresses or private words in the plan.
+
 ## Change a game that exists, from outside
 
 ```text
