@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { GameTool } from './GameTools';
+import { GameTool } from './GameTool';
 
 afterEach(() => {
   cleanup();

@@ -1,5 +1,5 @@
 import { targetSource, type ReviewCommand, type ReviewTarget } from './review-command';
-import { commandKey, keyOf } from './ReviewInboxAnswers';
+import { commandKey, keyOf } from './answer-rows';
 import type { WorkerReview } from './useWorkerReviews';
 
 /** The queue key of what the review dialog shows. */

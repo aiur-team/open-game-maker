@@ -5,16 +5,15 @@ import { useMatch } from 'react-router';
 import type { MemberJob } from '@ogm/contracts';
 
 import { registerTestApi } from '../../app/testHook';
+import { Chat, GameConversation } from '../../app/windows';
 import { GlassButton, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { AIUR_CONVERSATION_TAG, AiurConversation, aiurElementRegistered, jobScope } from '../aiur/embed';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { Bar } from './Bar';
-import { Chat } from './Chat';
 import { ChatHead } from './ChatHead';
 import { ChatSignIn } from './ChatSignIn';
-import { GameConversation } from './GameConversation';
 import { answerJobCommand } from './commands';
 import { conversationJobQueryKey } from './conversation';
 import { useDock } from './dock';

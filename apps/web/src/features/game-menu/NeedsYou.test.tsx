@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { NeedsYou } from './NeedsYou';
 import { rawControls } from './raw-controls.testing';
+import '../../test/all-windows';
 
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),

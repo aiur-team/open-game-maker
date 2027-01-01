@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '../../../components/glass/glass-board.css';
 import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import './menu-family.css';
 import './access-tool.css';
 
 /** Who may play or edit one game, on a page of its own (docs/design/ux-canvas/project/Access.dc.html). */
