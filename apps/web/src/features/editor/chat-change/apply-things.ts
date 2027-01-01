@@ -6,10 +6,11 @@ import {
   type Thing,
 } from '@ogm/contracts/browser';
 
-import type { PlacedThings } from '../tools/placed-things';
+import type { CanvasThings } from '../tools/placed-things';
 
 /** The editor's tools for placed things, whichever canvas is open: the chat never asks which one it is (#4482). */
-export type ThingsTools = Pick<PlacedThings, 'all' | 'thing' | 'marked' | 'remove' | 'set' | 'copy'>;
+export type ThingsTools = Pick<CanvasThings, 'all' | 'thing' | 'marked' | 'remove' | 'set' | 'copy'> &
+  Partial<Pick<CanvasThings, 'selection'>>;
 
 /**
  * The things a step is for. None when it waits for a tap, or when one of its marked things is gone: a part of "these"

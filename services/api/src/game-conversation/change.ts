@@ -93,7 +93,8 @@ export function fitThings(context: EditorContext, wanted: unknown): OfferedThing
       marked.length === 1 ? (names[ids[0]!] ?? names[marked[0]!.kind] ?? marked[0]!.kind) : `${ids.length} things`;
     return [{ ...step, label, ids, ...near }];
   }
-  const label = 'kind' in who ? (names[who.kind] ?? who.kind) : 'tag' in who ? who.tag : 'one thing';
+  const kind = 'kind' in who ? who.kind : undefined;
+  const label = kind !== undefined ? (names[kind] ?? kind) : 'tag' in who ? who.tag : 'one thing';
   return [{ ...step, label, ...near }];
 }
 
