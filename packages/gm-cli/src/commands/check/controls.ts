@@ -15,9 +15,9 @@ export const command: GmCommand = {
     if (args.length) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help check controls');
     const { game, standalone } = checkGameLocation(ctx.cwd);
     const controlsGame = standalone ? game : (findControlsGame(ctx.cwd) ?? game);
-    const { errors, warnings, sets } = reportControls(ctx, controlsGame);
+    const { errors, warnings, known, sets } = reportControls(ctx, controlsGame);
     if (ctx.json)
-      ctx.out(JSON.stringify({ ok: errors.length === 0, errors, warnings, ...(flags.explain ? { sets } : {}) }));
+      ctx.out(JSON.stringify({ ok: errors.length === 0, errors, known, warnings, ...(flags.explain ? { sets } : {}) }));
     else if (flags.explain) planTable(sets).forEach(ctx.out);
     return errors.length ? EXIT.failed : EXIT.ok;
   },

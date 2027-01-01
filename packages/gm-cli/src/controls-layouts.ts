@@ -4,6 +4,7 @@ import { gameManifestSchema } from '@ogm/contracts/game';
 
 import type { GmContext } from './command.js';
 import { checkControls } from './controls-check.js';
+import { knownSharedPlaces } from './controls-known.js';
 import { readControlInputs } from './controls-manifest.js';
 
 type Button = ControlSet['buttons'][number];
@@ -272,7 +273,7 @@ export function planControls(controls: Record<string, ControlSet>): ControlsPlan
 export function reportControls(
   ctx: Pick<GmContext, 'json' | 'err'>,
   game: string,
-): ControlsPlan & { errors: string[] } {
+): ControlsPlan & { errors: string[]; known: string[] } {
   const errors = checkControls(game);
   let plan: ControlsPlan = { sets: [], warnings: [], shared: [] };
   try {
@@ -280,9 +281,17 @@ export function reportControls(
   } catch {
     /* checkControls has reported the manifest. */
   }
-  errors.push(...plan.shared);
-  if (!ctx.json) [...errors, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
-  return { errors, ...plan };
+  let reason: string | undefined;
+  try {
+    reason = plan.shared.length ? knownSharedPlaces(game) : undefined;
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  /* A named exception keeps the shared places in the report, marked known, without failing the check. */
+  const known = reason ? plan.shared.map((place) => `known (${reason}): ${place}`) : [];
+  if (!reason) errors.push(...plan.shared);
+  if (!ctx.json) [...errors, ...known, ...plan.warnings.map((warning) => `warning: ${warning}`)].forEach(ctx.err);
+  return { errors, known, ...plan };
 }
 
 /** The plan as aligned rows: set, the layout it shows, left side, buttons, what differs from the home layout. */

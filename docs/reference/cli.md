@@ -744,6 +744,10 @@ It also warns, without failing, about more than two different layouts, a confirm
 between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 It fails when two sets give one place to different actions (a menu's Back where play had Rotate): a player tapping in a
 hurry as the set changes would press the other button. A set may leave a place empty.
+A repository can name a game whose shared places are known, for example a game on hold, in `gm-check-exceptions.json`
+in the game's folder or any folder above it up to the repository root:
+`{"exceptions": [{"game": "<folder>", "check": "controls.shared-places", "reason": "<why, with a ticket>"}]}`.
+The check still prints each of its shared places, marked `known (<reason>)`, and does not fail on them.
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
