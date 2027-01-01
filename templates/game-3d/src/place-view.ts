@@ -62,4 +62,5 @@ export function frameAll(camera: OrthographicCamera, { width, height }: HTMLCanv
   camera.top = half;
   camera.bottom = -half;
   camera.updateProjectionMatrix();
+  return camera;
 }
