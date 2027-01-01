@@ -16,7 +16,7 @@ import {
   type Principal,
   type Transaction,
 } from '@ogm/contracts';
-import { apply, canonical, fold, PatchTooLargeError, reduce, validateCommands, validatePatches } from '@ogm/design-log';
+import { apply, canonical, fold, PatchTooLargeError, reduce, validatePatches } from '@ogm/design-log';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
@@ -27,6 +27,7 @@ import { canAccessDraft } from '../artifacts/grants.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { HttpCommitClient } from '../releases/commit-client.js';
+import { checkTransaction } from './check-commands.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
@@ -330,16 +331,7 @@ async function validateTransaction(
   const manifest = await runtime.source.manifest(branch.gameId, branch.latestBuildId);
   const controlsResult = z.array(controlDeclSchema).safeParse((manifest as Record<string, unknown>).controls ?? []);
   if (!controlsResult.success) throw new HttpError(422, 'invalid_transaction', undefined, controlsResult.error.issues);
-  let after: DesignDoc | undefined;
-  if (body.commands.some(({ op }) => op === 'reset')) {
-    try {
-      after = apply(doc, body.patches);
-    } catch {
-      throw new HttpError(422, 'invalid_transaction');
-    }
-  }
-  const commands = validateCommands(controlsResult.data, doc, body.commands, after);
-  if (!commands.ok) throw new HttpError(422, 'invalid_transaction', undefined, commands.errors);
+  checkTransaction(controlsResult.data, doc, body);
   return { controls: controlsResult.data, doc };
 }
 
