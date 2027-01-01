@@ -81,16 +81,20 @@ export function fitThings(context: EditorContext, wanted: unknown): OfferedThing
   const step = parsed.data;
   const { names = {}, selected = [] } = context;
   const who = step.who ?? { kind: step.place!.item };
+  const nearMark = step.near?.marks[0];
+  const nearId = selected.find((each) => each.mark === nearMark)?.id;
+  if (nearMark !== undefined && nearId === undefined) return undefined;
+  const near = nearId === undefined ? {} : { nearId };
   if ('marks' in who) {
     const marked = who.marks.map((mark) => selected.find((each) => each.mark === mark));
     if (marked.some((each) => !each)) return undefined;
     const ids = marked.map((each) => each!.id);
     const label =
       marked.length === 1 ? (names[ids[0]!] ?? names[marked[0]!.kind] ?? marked[0]!.kind) : `${ids.length} things`;
-    return [{ ...step, label, ids }];
+    return [{ ...step, label, ids, ...near }];
   }
   const label = 'kind' in who ? (names[who.kind] ?? who.kind) : 'tag' in who ? who.tag : 'one thing';
-  return [{ ...step, label }];
+  return [{ ...step, label, ...near }];
 }
 
 /**

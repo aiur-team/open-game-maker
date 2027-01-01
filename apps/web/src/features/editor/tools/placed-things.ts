@@ -82,6 +82,9 @@ export type Held<Change> = {
   cancel(): void;
 };
 
+/** How many copies, and the thing they go beside when not beside themselves. */
+export type CopyHow = { times?: number; near?: string };
+
 export type PlacedThings = {
   /** Nothing of a thing can be changed now, and what went wrong. */
   disabled: boolean;
@@ -103,8 +106,8 @@ export type PlacedThings = {
   /** Puts a thing somewhere else, from where it is by then. */
   put(id: string, to: (from: Position) => Position): void;
   set(ids: readonly string[], change: Own): void;
-  /** Copies things beside themselves, as one step, and selects the copies. */
-  copy(ids: readonly string[]): void;
+  /** Copies things beside themselves, or beside another, as one step, and selects the copies. */
+  copy(ids: readonly string[], how?: CopyHow): void;
   /** Shows a change in the running game before it is saved. */
   preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };

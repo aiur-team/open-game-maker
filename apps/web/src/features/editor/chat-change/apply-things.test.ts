@@ -56,6 +56,14 @@ describe('chat changes of placed things (#4482)', () => {
     expect(things.remove).toHaveBeenCalledOnce();
   });
 
+  it('makes two more beside another marked thing in one action, and none beside a mark that is gone', () => {
+    const things = tools(two);
+    const more = { copy: { times: 2 }, who: { marks: [1] }, near: { marks: [2] } };
+    expect(applyThings(things, step(more, { ids: ['g1'], nearId: 't1' }))).toEqual({ did: 'copy', ids: ['g1'] });
+    expect(things.copy).toHaveBeenCalledExactlyOnceWith(['g1'], { times: 2, near: 't1' });
+    expect(applyThings(things, step(more, { ids: ['g1'], nearId: 'gone' }))).toBeUndefined();
+  });
+
   it('keeps a locked thing and a thing without the field, and says which', () => {
     const things = tools({
       a: { kind: 'goblin', data: { health: 4 } },

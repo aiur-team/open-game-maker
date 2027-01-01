@@ -74,10 +74,12 @@ export function applyThings(things: ThingsTools, step: OfferedThingStep): Change
       ...(kept.length && { kept }),
     };
   }
-  // ponytail: more than one copy, and new things, need a spot beside a mark; they come with `near` (#4482 part 3).
-  if (did === 'copy' && step.copy!.times === 1) {
-    things.copy(ids);
+  if (did === 'copy') {
+    // A spot beside a mark that is gone since would be a guess.
+    if (step.near && !(step.nearId && things.thing(step.nearId))) return undefined;
+    things.copy(ids, { times: step.copy!.times, near: step.nearId });
     return { did, ids };
   }
+  // ponytail: a new thing of a kind needs the editor's adding for each canvas; it comes with #5151's offered pieces.
   return undefined;
 }

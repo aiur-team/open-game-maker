@@ -55,6 +55,12 @@ it('keeps one step for the marked thing, with the id it had, only for a page tha
   expect(older.run.mock.calls[0]![0]).not.toContain('Placed things');
 });
 
+it('puts copies beside another selected thing by its id', async () => {
+  const two = { ...context, selected: [...context.selected, { mark: 2, canvas: 'arena', id: 'door', kind: 'gate' }] };
+  const { send } = await setup([{ copy: { times: 2 }, who: { marks: [1] }, near: { marks: [2] } }]);
+  expect((await send({ things: true, context: two })).change).toMatchObject([{ ids: ['p2'], nearId: 'door' }]);
+});
+
 it('keeps nothing for a mark that was not selected, or for a step beside another', async () => {
   expect((await (await setup([{ who: { marks: [2] }, remove: true }])).send({ things: true })).change).toEqual([]);
   expect(

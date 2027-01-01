@@ -58,7 +58,7 @@ export const thingAction = (step: ThingStep): ThingAction => ACTIONS.find((actio
 export const isThingStep = (step: object): step is ThingStep => !('control' in step);
 
 /** A step as the chat keeps it: with a word for what it is for and, for marks, the ids they had when it was sent. */
-export type OfferedThingStep = ThingStep & { label: string; ids?: string[] };
+export type OfferedThingStep = ThingStep & { label: string; ids?: string[]; nearId?: string };
 
 /** What became of placed things: the ones changed, with the value they have now, and the ones left as they were. */
 export const ChangedThings = z.strictObject({

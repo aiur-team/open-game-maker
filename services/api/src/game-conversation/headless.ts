@@ -106,7 +106,8 @@ const THINGS_RULE =
   '"mark" ("that one", "it", "these"), {"kind": "..."} for every one of a kind, or {"tag": "..."}; if they mean one ' +
   'thing and none is selected, it is {"ask": true}, never a guess. Then exactly one of "look": {"tint": "#rrggbb"} ' +
   '(null for the game\'s own colour), "value": {"field": "...", and one of "to", "times", "add"} (a field in its ' +
-  '"values", or "size"), "remove": true, or "copy": {"times": 1}. A step for things is the only step of its "change".';
+  '"values", or "size"), "remove": true, or "copy": {"times": 2} (how many more; add "near": {"marks": [2]} to put ' +
+  'them beside another selected thing). A step for things is the only step of its "change".';
 
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {

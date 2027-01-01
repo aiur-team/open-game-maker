@@ -40,33 +40,41 @@ async function copyBeside(
   { editor, sessionStore, size }: EditorShell,
   things: readonly ArenaPlacement[],
   beside: (thing: ArenaPlacement, from: NormalizedPoint, by: PagePoint) => Promise<Position | undefined>,
+  { times = 1, near }: { times?: number; near?: ArenaPlacement } = {},
 ) {
   const { arena, frame } = editor;
   const [first] = things;
   if (!first) return;
   const spots = (entries: readonly ArenaPlacement[]): Position[] => entries.map(({ position }) => position);
+  const anchor = near ?? first;
+  /* Each set of copies has a spot of its own, free of the others and of what stands there. */
+  const sets: ArenaPlacement[][] = [];
   for (const by of around(size)) {
-    const to = await beside(first, place(first.id) ?? { x: 0.5, y: 0.5 }, by);
+    if (sets.length === times) break;
+    const to = await beside(first, place(anchor.id) ?? { x: 0.5, y: 0.5 }, by);
     if (!to) continue;
     const copies = unlockedCopies(things).map((entry) => ({
       ...entry,
       id: crypto.randomUUID(),
       position: movedBy(entry.position, first.position, to),
     }));
-    let isFree = true;
-    const isSent = arena?.edit((now) => {
-      /* What was placed in the meantime counts too. */
-      isFree = !isTaken(spots(copies), spots(now)) && now.length + copies.length <= ARENA_MAX;
-      return isFree ? [...now, ...copies] : now;
-    });
-    if (!isSent) return;
-    if (!isFree) continue;
-    const made = copies.map(({ id }) => id);
-    sessionStore.getState().setSelection(made);
-    frame?.select(made);
-    return;
+    if (!isTaken(spots(copies), [...spots(sets.flat()), ...spots(arena?.layout ?? [])])) sets.push(copies);
   }
-  sayNoRoom();
+  const made = sets.flat();
+  let isFree = made.length > 0;
+  const isSent =
+    isFree &&
+    arena?.edit((now) => {
+      /* What was placed in the meantime counts too. */
+      isFree = !isTaken(spots(made), spots(now)) && now.length + made.length <= ARENA_MAX;
+      return isFree ? [...now, ...made] : now;
+    });
+  if (isSent && isFree) {
+    const ids = made.map(({ id }) => id);
+    sessionStore.getState().setSelection(ids);
+    frame?.select(ids);
+  }
+  if (!isFree || sets.length < times) sayNoRoom();
 }
 
 type ArenaWork = {
@@ -218,11 +226,12 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         ...(facing === undefined ? {} : { rotationY: Number(facing) }),
         ...(data && { data: dataAfter(data, entry.data) }),
       })),
-    copy: (ids) =>
+    copy: (ids, { times, near } = {}) =>
       void copyBeside(
         shell,
         ids.flatMap((id) => placed(id) ?? []),
         beside,
+        { times, near: placed(near) },
       ),
   };
 }

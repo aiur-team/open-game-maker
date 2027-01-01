@@ -258,10 +258,16 @@ export function turnBy(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, c
 }
 
 /** Copy a piece to the nearest free cell of its layer; returns where it went, or nothing when the layer is full. */
-export function duplicate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): { doc: SceneDoc; ref?: TileRef } {
+export function duplicate(
+  doc: SceneDoc,
+  adapter: ScenePackAdapter,
+  ref: TileRef,
+  /** The piece the copy goes beside, when not its own. */
+  near: TileRef = ref,
+): { doc: SceneDoc; ref?: TileRef } {
   const tile = tileAt(doc, ref);
   if (!tile) return { doc };
-  const from = parseCell(ref.cell);
+  const from = parseCell(near.cell);
   const reach = Math.max(doc.bounds?.width ?? 8, doc.bounds?.height ?? 8);
   for (let ring = 1; ring <= reach; ring++) {
     for (let dy = -ring; dy <= ring; dy++) {
