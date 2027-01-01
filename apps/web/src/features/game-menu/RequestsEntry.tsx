@@ -9,7 +9,12 @@ export function RequestsEntry({
   ...props
 }: { count: number } & Pick<ComponentProps<typeof GlassMenuItem>, 'ref' | 'onClick'>) {
   return (
-    <GlassMenuItem {...props} className="studio-reviews-entry" aria-label={`Requests, ${count} open`}>
+    <GlassMenuItem
+      {...props}
+      className="studio-reviews-entry"
+      aria-label={`Requests, ${count} open`}
+      data-none={count === 0 || undefined}
+    >
       <span className="studio-reviews-entry-icon">
         <Icon name="request" />
       </span>
