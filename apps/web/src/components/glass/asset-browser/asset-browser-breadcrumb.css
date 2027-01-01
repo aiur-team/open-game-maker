@@ -110,8 +110,8 @@
     font-size: calc(14px * var(--ogm-text-scale, 1));
   }
   .glass-asset-browser .asset-browser-nav {
+    --asset-browser-nav-end: 8px;
     gap: 0;
-    padding-inline-end: 8px;
   }
   .asset-browser-crumbs {
     padding-inline: 2px 0;
@@ -129,4 +129,16 @@
   .asset-browser-deep-home {
     display: inline;
   }
+}
+
+/* The open search stands above the row of breadcrumbs and tools, the width of the column. */
+.asset-browser-find {
+  flex: 1 0 100%;
+  order: -1;
+  margin-inline-end: calc(-1 * var(--asset-browser-nav-end));
+  padding: 0 14px 10px;
+}
+/* Inside the field, because the browser's edge would cut off a ring around it. */
+.asset-browser-find .catalogue-search:has(input:focus-visible) {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }
