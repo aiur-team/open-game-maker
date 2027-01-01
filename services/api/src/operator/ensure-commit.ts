@@ -1,5 +1,6 @@
+import { fetchOrigin, readGit } from '@ogm/config/checkout-git';
+
 import { HttpError } from '../app/errors.js';
-import { fetchOrigin, readGit } from '../app/workspace-git.js';
 
 async function hasCommit(checkout: string, sha: string): Promise<boolean> {
   try {

@@ -1,9 +1,9 @@
+import { readGit } from '@ogm/config/checkout-git';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { PUBLISH_ACTOR } from '../app/internal-auth.js';
-import { readGit } from '../app/workspace-git.js';
 import { ensureCommit } from '../operator/ensure-commit.js';
 import { reviewDaemonForGame } from '../review-rounds/daemon.js';
 import { reviewCheckout } from '../review-rounds/tracks.js';

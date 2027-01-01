@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { lstat, realpath, stat } from 'node:fs/promises';
 
+import { readGit } from '@ogm/config/checkout-git';
 import { ROOT_GAME_PATH, ReviewTrack, gameSourcePrefix } from '@ogm/contracts';
-import { readGit } from '../app/workspace-git.js';
 import { ensureCommit } from '../operator/ensure-commit.js';
 
 // A folder path of plain segments, or `''` for a standalone game whose tracks sit at the repository root.

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
+import { readGit, readGitBytes, sameAsHead } from '@ogm/config/checkout-git';
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import type { BlobStore } from '@ogm/blob-store';
 import {
@@ -22,7 +23,6 @@ import { migrateScene, sha256Canonical } from '@ogm/design-log';
 import type { Context } from 'hono';
 
 import type { ApiBindings } from '../app/types.js';
-import { readGit, readGitBytes, sameAsHead } from '../app/workspace-git.js';
 import { libraryOriginal, requireOriginal } from '../asset-originals/policy.js';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;

@@ -4,8 +4,9 @@ import { dirname, join } from 'node:path';
 
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { sameAsHead } from '@ogm/config/checkout-git';
+
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
-import { sameAsHead } from '../src/app/workspace-git.js';
 import { ensureCommit } from '../src/operator/ensure-commit.js';
 import { plannerBaseVerifier } from '../src/previews/planner-base.js';
 import { listTracks, readTrack, reviewCheckout } from '../src/review-rounds/tracks.js';

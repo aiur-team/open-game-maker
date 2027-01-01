@@ -5,12 +5,12 @@ import { homedir } from 'node:os';
 import { join, sep } from 'node:path';
 import { Readable } from 'node:stream';
 
+import { readGit } from '@ogm/config/checkout-git';
 import { schema } from '@ogm/db';
 import { ReviewSubmission } from '@ogm/contracts';
 import { liveWorkspaceReady } from './live-workspace.js';
 
 import type { AppDeps } from '../app/types.js';
-import { readGit } from '../app/workspace-git.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { mintPreviewToken, verifyPreviewToken } from '../builds/preview-token.js';
 import { findGameBySlugOrId } from '../games/slug.js';

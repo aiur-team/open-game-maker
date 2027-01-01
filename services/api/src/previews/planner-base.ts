@@ -1,9 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { readGit, sameAsHead } from '@ogm/config/checkout-git';
 import { DecisionInventory, duplicateDecisionQuestions } from '@ogm/contracts';
-
-import { readGit, sameAsHead } from '../app/workspace-git.js';
 
 const exec = promisify(execFile);
 const SHA = /^[a-f0-9]{40}$/u;

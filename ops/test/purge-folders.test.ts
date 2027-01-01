@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 import { names } from '../purge/in-use.ts';
 import { mounts, refuse } from '../purge/library-guard.ts';
+import { namePrograms } from './purge-programs.ts';
 
 const cli = fileURLToPath(new URL('../purge/folders.ts', import.meta.url));
 const purge = fileURLToPath(new URL('../bin/ogm-purge', import.meta.url));
@@ -193,6 +194,31 @@ test('commits and edits only a checkout has are saved as a bundle and files, the
   assert.equal(text('files/staged.md'), 'and changed again');
   assert.match(text('checkout.staged.patch'), /\+staged text/u);
   assert.match(text('checkout.status.txt'), /branch lane\n.*\ncommits not on the remote 1/u);
+});
+
+test('worktrees are judged, saved and removed without a program that their settings name', () => {
+  for (const n of ['clean', 'lane']) git(repo, 'worktree', 'add', '-q', '-b', n, join(cache, `ogm-${n}`));
+  put(join(cache, 'ogm-lane', 'a.md'), 'committed work');
+  git(join(cache, 'ogm-lane'), 'add', '.');
+  git(join(cache, 'ogm-lane'), 'commit', '-qm', 'work');
+  put(join(cache, 'ogm-lane', 'a.md'), 'edited after');
+  const ran = namePrograms(repo, join(tmp, 'programs'));
+  const log = clean('run');
+  assert.match(verdict(log, 'ogm-clean'), /^DEL /u);
+  assert.match(verdict(log, 'ogm-lane'), /^DEL .* saved work 1/u);
+  assert.deepEqual(ran(), []);
+  assert.doesNotMatch(git(repo, 'worktree', 'list'), /ogm-(?:clean|lane)/u);
+});
+
+test('a checkout with a filled submodule stays', () => {
+  const at = join(cache, 'ogm-sub');
+  git(repo, 'worktree', 'add', '-q', '-b', 'sub', at);
+  git(at, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', origin, 'part');
+  git(at, 'commit', '-qm', 'submodule');
+  git(at, 'push', '-q', 'origin', 'sub');
+  put(join(at, 'part', 'pushed.png'), 'edited in the submodule');
+  assert.match(verdict(clean('run'), 'ogm-sub'), /^KEEP /u);
+  assert.ok(existsSync(join(at, 'part', 'pushed.png')));
 });
 
 test('a folder with something like a key in it is never copied', () => {

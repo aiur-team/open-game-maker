@@ -2,12 +2,12 @@ import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { fetchOrigin, readGit } from '@ogm/config/checkout-git';
 import { gameSourcePath, normalizeImportUrl, ROOT_GAME_PATH } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
 
 import type { GameRow } from '../games/games.js';
 import { HttpError } from '../app/errors.js';
-import { fetchOrigin, readGit } from '../app/workspace-git.js';
 import { sceneCheckout } from '../scenes/identity.js';
 import { withCheckoutSlot } from './checkout-limit.js';
 

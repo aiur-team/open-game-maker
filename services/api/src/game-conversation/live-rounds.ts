@@ -3,11 +3,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { and, desc, eq, like } from 'drizzle-orm';
+import { readGit } from '@ogm/config/checkout-git';
 import { liveGeneration } from '@ogm/games-host/live-files';
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
-import { readGit } from '../app/workspace-git.js';
 import { currentLiveVersion } from '../previews/live.js';
 import { grantedLiveWorkspace, liveWorkspaceReady } from '../previews/live-workspace.js';
 import { createGmRunner, gmBin } from '../releases/rights.js';

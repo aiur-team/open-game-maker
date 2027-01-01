@@ -1,3 +1,4 @@
+import { readGitSync } from '@ogm/config/checkout-git';
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -17,7 +18,6 @@ import type { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { readGitSync } from '../app/workspace-git.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
