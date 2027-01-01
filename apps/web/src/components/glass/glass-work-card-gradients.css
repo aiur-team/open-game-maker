@@ -256,7 +256,7 @@
 }
 /* The minerals bar runs from cyan to indigo. */
 :is(.ogm-work-card, tr):has(.ogm-progress-minerals) .ogm-work-card-media[data-fallback],
-.wk:has(.rs-share) > .wk-img[data-fallback] {
+.settings-row:has(.ogm-progress-minerals) .wk-img[data-fallback] {
   --ph-bar: 243;
   --ph-gap: 65;
 }

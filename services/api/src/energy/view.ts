@@ -165,10 +165,9 @@ export function playerView(snapshot: EnergySnapshot, preference: EnergyPreferenc
       const share = exactUsedPercent(snapshot.usage[window], snapshot.limits[window]);
       return { window, usedPercent: share === null ? null : Math.round(share), resetsAt: snapshot.resetsAt[window] };
     }),
-    // Both the service cap and provider allowance must fit; unknown or stale readings cannot supply a share.
+    // Unknown or stale readings cannot supply a share.
     services: SERVICES.map((service) => {
       const known = [
-        exactUsedPercent(snapshot.usage[service], snapshot.limits[service]),
         ...snapshot.readings
           .filter(
             (reading) =>

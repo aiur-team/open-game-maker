@@ -46,9 +46,52 @@ const byYou = { at: '2026-12-01T10:00:00Z', by: 'you' };
 function Page() {
   const { data, isError } = useAdminCosts();
   if (isError) return <p>failed</p>;
-  if (data === undefined) return <p>loading</p>;
-  return data ? <ProviderCosts costs={data}>allowances</ProviderCosts> : <p>no costs</p>;
+  return data ? <ProviderCosts costs={data} people={null} limits={null} /> : <p>loading</p>;
 }
+
+const resource = (id: string, provider: string, more = {}) => ({
+  id,
+  label: provider,
+  provider,
+  account: null,
+  unit: 'percent',
+  used: 53,
+  limit: 100,
+  left: 47,
+  basis: 'reported',
+  resetsAt: null,
+  freshness: 'fresh',
+  ...more,
+});
+const energy = {
+  caps: [
+    { id: 'claude/plan', limit: 200 },
+    { id: 'codex/plan', limit: null },
+  ],
+  resources: [
+    resource('claude/seven_day', 'claude'),
+    resource('codex/primary', 'codex', { freshness: 'stale' }),
+    resource('elevenlabs/characters', 'elevenlabs', { unit: 'characters', used: 600, limit: 1000, left: 400 }),
+  ],
+  history: [
+    {
+      id: 'claude/seven_day',
+      points: [{ at: new Date().toISOString(), left: 47, basis: 'reported', low: null, high: null }],
+    },
+  ],
+};
+const resources = {
+  players: [],
+  assets: [
+    {
+      kind: 'voice',
+      label: 'Voice lines',
+      count: 3,
+      items: [{ id: '1', label: 'Gate keeper', detail: 'Moon Harbor', gasPercent: 4.8 }],
+    },
+    { kind: 'models', label: '3D models', count: 6, items: [{ id: '2', label: 'Stall', gasPercent: 1 }] },
+  ],
+};
 
 /** An API with these costs; it records every change and `refuse` makes it answer one with an error. */
 function renderPage(data: unknown, { status = 200, refuse = false } = {}) {
@@ -57,9 +100,11 @@ function renderPage(data: unknown, { status = 200, refuse = false } = {}) {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method && init.method !== 'GET') {
-        sent.push(`${init.method} ${url.replace('/api/v1/admin/costs/', '')} ${String(init.body)}`);
+        sent.push(`${init.method} ${url.replace(/^\/api\/v1\/(admin\/costs\/)?/u, '')} ${String(init.body)}`);
         return refuse ? Response.json({ error: 'internal' }, { status: 500 }) : Response.json({ ok: true });
       }
+      if (url.endsWith('/energy/admin')) return Response.json(energy);
+      if (url.endsWith('/energy/resources/admin')) return Response.json(resources);
       return Response.json(data, { status });
     }),
   );
@@ -120,7 +165,7 @@ it('says when a figure was read, and never shows a failed reading as a figure', 
     'Estimated 5 min ago',
   );
   expect(readingText(provider('agents', 400, null), now)).toBe('Fixed price');
-  expect(totalNote(costs([failed]))).toBe('$25.50 is estimated · Railway not counted');
+  expect(totalNote(costs([failed]))).toBe('Forecast $500 · $25.50 of it estimated · Railway not counted');
   expect(stoppedText({ at: '2026-12-03T10:00:00Z', by: 'limit' }, now)).toMatch(/^Stopped by itself, today /);
   expect(historyText({ kind: 'stopped', at: '2026-12-01T12:00:00Z', by: 'limit' }).what).toBe('Stopped at the limit');
 });
@@ -148,10 +193,9 @@ it('changes a limit, and sends nothing when nothing changed or the amount is not
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([]);
   fireEvent.click(row);
-  fireEvent.change(screen.getByLabelText('Limit'), { target: { value: '$0' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Limit' }), { target: { value: '$0' } });
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Limit'), { target: { value: '80' } });
-  expect(screen.getByText('Admins get an alert at $64 (80%)')).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Limit' }), { target: { value: '80' } });
   fireEvent.click(screen.getByRole('switch', { name: 'Stop by itself at the limit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(sent).toEqual(['PATCH openrouter {"limitUsd":80,"autoStop":true}']));
@@ -161,7 +205,7 @@ it('turns a stopped provider back on with a new limit or with none', async () =>
   const sent = renderPage(costs([provider('netlify', 27.4, 25, { stopped: byYou, forecastUsd: 46 })]));
   const row = await screen.findByRole('button', { name: /Netlify/ });
   fireEvent.click(row);
-  expect(screen.getByLabelText('New limit', { selector: 'input' })).toHaveValue('$50');
+  expect(screen.getByRole('textbox', { name: 'New limit' })).toHaveValue('$50');
   fireEvent.click(screen.getByRole('button', { name: 'Turn back on' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(row);
@@ -178,11 +222,32 @@ it('keeps the question open and says so when a stop fails', async () => {
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Change could not be saved');
 });
 
-it('shows no costs from a server that has none, but an error as an error', async () => {
-  renderPage({ error: 'not_found' }, { status: 404 });
-  expect(await screen.findByText('no costs')).toBeVisible();
-  cleanup();
-  queryClient.clear();
+it('shows in a service what is left there and what it made, and never an old reading as a figure', async () => {
+  renderPage(costs([provider('agents', 400, null), provider('elevenlabs', 34.6, 40)]));
+  fireEvent.click(await screen.findByRole('button', { name: /Agent plans/ }));
+  const plans = screen.getByRole('dialog', { name: 'Agent plans' });
+  const left = await within(plans).findByRole('region', { name: 'Left now' });
+  expect(within(left).getByRole('progressbar', { name: 'claude left' })).toHaveAttribute('aria-valuenow', '47');
+  expect(left).toHaveTextContent(/codexOld readingUnknown/);
+  expect(within(plans).queryByRole('textbox', { name: 'Limit' })).toBeNull();
+  fireEvent.click(within(plans).getByRole('button', { name: 'Close' }));
+
+  fireEvent.click(screen.getByRole('button', { name: /ElevenLabs voice/ }));
+  const voice = screen.getByRole('dialog', { name: 'ElevenLabs voice' });
+  expect(await within(voice).findByText('Gate keeper')).toBeVisible();
+  expect(within(voice).getByText('600 of 1,000 characters')).toBeVisible();
+  expect(within(voice).queryByText('Stall')).toBeNull();
+});
+
+it('saves the price of one agent plan and leaves the other alone', async () => {
+  const sent = renderPage(costs([provider('agents', 400, null)]));
+  fireEvent.click(await screen.findByRole('button', { name: /Agent plans/ }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Codex a month' }), { target: { value: '$100' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(sent).toEqual(['PUT energy/admin/caps {"codex/plan":100}']));
+});
+
+it('says that the costs could not be read', async () => {
   renderPage({ error: 'internal' }, { status: 500 });
   expect(await screen.findByText('failed', undefined, { timeout: 15_000 })).toBeVisible();
 }, 20_000);

@@ -165,9 +165,8 @@ for (const theme of ['dark', 'light', 'prism']) {
         {
           ...progress('minerals'),
           name: 'game share',
-          card: 'row wk pic',
+          card: 'settings-row wk pic',
           still: 'wk-img wk-ph',
-          before: '<div class="rs-share" style="opacity:0"></div>',
         },
         /* A row there has an edge over its light. */
       ],
