@@ -47,7 +47,7 @@ export async function forkGame(
 ): Promise<ForkResult> {
   const sourceGame = requireForkSource(deps, input.sourceGameId, input.actor);
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
-  const rights = await runtime.checkRights(source.build.artifactPath, input.visibility);
+  const rights = await runtime.checkRights(source.build.artifactPath, input.visibility, sourceGame.githubPath);
   if (rights.length) throw new ForkError('rights', 422, { rights });
 
   const createdAt = runtime.now().toISOString();
@@ -76,18 +76,23 @@ export async function forkGame(
   };
   // The registry row has to exist first: the commit service reads the new game's folder from it.
   deps.db.insert(schema.games).values(game).run();
-  const { sha, repository, saves } = await copySource(deps, runtime, {
-    kind: 'create_game',
-    gameId,
-    slug,
-    templateRef: deps.config.gameTemplateRef,
-    visibility: input.visibility,
-    from: {
-      gameId: sourceGame.id,
-      sha: source.foldSha,
-      ...(sourceGame.copyTerms?.copies === 'allowed' ? { copyAllowed: true } : {}),
+  const { sha, repository, saves } = await copySource(
+    deps,
+    runtime,
+    {
+      kind: 'create_game',
+      gameId,
+      slug,
+      templateRef: deps.config.gameTemplateRef,
+      visibility: input.visibility,
+      from: {
+        gameId: sourceGame.id,
+        sha: source.foldSha,
+        ...(sourceGame.copyTerms?.copies === 'allowed' ? { copyAllowed: true } : {}),
+      },
     },
-  });
+    sourceGame.githubPath,
+  );
   const build: typeof schema.builds.$inferInsert = {
     id: buildId,
     gameId,

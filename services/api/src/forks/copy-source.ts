@@ -1,3 +1,4 @@
+import { inheritProvenanceGrants } from '@ogm/asset-cards';
 import { ROOT_GAME_PATH, type CommitOp, type CommitResult, type PastLeft } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
@@ -46,14 +47,30 @@ async function reportPast(deps: AppDeps, { gameId, from }: CreateOp, { why, foun
   await noteAttention(deps, [text, ...places].join('; '));
 }
 
-/** Copies the source of a fork whose row exists. Without a copy the row goes away again. */
-export async function copySource(deps: AppDeps, runtime: ReleaseRuntime, operation: CreateOp) {
+/** An instance with a private audience shares its games' assets with its makers, so a copy may use what its original may. */
+async function inheritGrants(deps: AppDeps, { slug, from }: CreateOp, sourcePath: string | null) {
+  const folder = /^games\/([a-z0-9][a-z0-9-]*)$/u.exec(sourcePath ?? '')?.[1];
+  const { assetsRoot, instanceAudience } = deps.config;
+  if (!folder || !assetsRoot || instanceAudience !== 'private') return undefined;
+  return inheritProvenanceGrants(assetsRoot, { from: folder, to: slug, sha: from!.sha });
+}
+
+/** Copies the source of a fork whose row exists. Without a copy the row and its grants go away again. */
+export async function copySource(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  operation: CreateOp,
+  sourcePath: string | null,
+) {
   const row = eq(schema.games.id, operation.gameId);
   let result: Awaited<ReturnType<typeof executeFork>>;
+  let removeGrants: (() => Promise<void>) | undefined;
   try {
+    removeGrants = await inheritGrants(deps, operation, sourcePath);
     result = await executeFork(runtime, operation);
   } catch (error) {
     deps.db.delete(schema.games).where(row).run();
+    await removeGrants?.();
     throw error;
   }
   const { repository, pastLeft } = result;

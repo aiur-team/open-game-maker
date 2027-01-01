@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, it } from 'vitest';
 
-import { readProvenanceGrants } from '../src/provenance-grants.js';
+import { inheritProvenanceGrants, readProvenanceGrants } from '../src/provenance-grants.js';
 
 const grant = {
   game: 'blobs',
@@ -44,4 +44,27 @@ it('refuses a symlinked, oversized or malformed grants file rather than trusting
   writeFileSync(loose.file, JSON.stringify({ schema: 'ogm.asset-rights-grants/1', grants: [{ ...grant, extra: 1 }] }));
   await expect(readProvenanceGrants(loose.root, 'blobs')).rejects.toThrow();
   await expect(readProvenanceGrants(loose.root, '../blobs')).rejects.toThrow('invalid game id');
+});
+
+it("gives a copy its original's grants as they are now, and nothing that lay under its name", async () => {
+  const { root } = host();
+  const save = (game: string, grants: object[]) =>
+    writeFileSync(
+      join(root, 'provenance-grants', `${game}.json`),
+      JSON.stringify({ schema: 'ogm.asset-rights-grants/1', grants }),
+    );
+  const original = { ...grant, game: 'lantern' };
+  save('lantern', [original, { ...grant, game: 'other', asset: 't3:other/art/map' }]);
+  save('lantern-copy', [{ ...grant, game: 'lantern-copy', audience: 'public' }]);
+
+  const remove = await inheritProvenanceGrants(root, { from: 'lantern', to: 'lantern-copy', sha: 'c'.repeat(40) });
+  expect(await readProvenanceGrants(root, 'lantern-copy')).toEqual([
+    { ...original, game: 'lantern-copy', evidence: `copy:lantern.${'c'.repeat(12)}` },
+  ]);
+  expect(readdirSync(join(root, 'provenance-grants')).filter((name) => name.includes('.replaced-'))).toHaveLength(1);
+
+  await remove();
+  expect(await readProvenanceGrants(root, 'lantern-copy')).toEqual([]);
+  await inheritProvenanceGrants(root, { from: 'plain', to: 'plain-copy', sha: 'c'.repeat(40) });
+  expect(await readProvenanceGrants(root, 'plain-copy')).toEqual([]);
 });
