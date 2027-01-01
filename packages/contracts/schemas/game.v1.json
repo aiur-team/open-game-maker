@@ -309,6 +309,30 @@
                         "test"
                       ]
                     },
+                    "scatter": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "on": {
+                          "minItems": 1,
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                          }
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "on"
+                      ],
+                      "additionalProperties": {}
+                    },
                     "size": {
                       "type": "array",
                       "prefixItems": [
@@ -795,6 +819,30 @@
                               "room",
                               "test"
                             ]
+                          },
+                          "scatter": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "on": {
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                                }
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "on"
+                            ],
+                            "additionalProperties": {}
                           },
                           "size": {
                             "type": "array",

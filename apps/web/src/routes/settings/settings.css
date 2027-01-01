@@ -308,6 +308,10 @@
   .settings-glass:has(> .studio-page-header) {
     --settings-body-top: calc(var(--safe-t) + 96px);
   }
+  /* Back is 4 px narrower than Menu, and both stand 40 px in: the title makes up for it, and is in the middle. */
+  .settings-glass > .studio-page-header.studio-page-header-top h1 {
+    margin-left: 4px;
+  }
 }
 /* Kevin 12-18: the Back orb and title stay at the top, and the dark ground reaches every edge, even when the page is
    dragged past its top or bottom. Fixed layers do not move with the overscroll; the page itself does not bounce. */

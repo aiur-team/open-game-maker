@@ -99,6 +99,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/energy/admin/caps': 'PUT',
   '/api/v1/energy/admin/limits': 'PUT',
   '/api/v1/energy/agent-rules': 'GET PUT',
+  '/api/v1/energy/preference': 'PUT',
   '/api/v1/energy/reminders': 'POST',
   '/api/v1/energy/resources': 'GET',
   '/api/v1/energy/resources/admin': 'GET',

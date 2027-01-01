@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import { AgentRules, DEFAULT_AGENT_RULES } from '@ogm/contracts';
@@ -15,6 +15,9 @@ export function readAgentRules(db: Db): AgentRules {
   const text = stored(db);
   return text === undefined ? DEFAULT_AGENT_RULES : AgentRules.parse(JSON.parse(text));
 }
+
+/** Whether this host's launcher asks for the rules: it leaves this mark when it does. Without it they would change nothing. */
+export const launcherAsks = (file: string | null): file is string => file !== null && existsSync(`${file}.launcher`);
 
 /**
  * The rules for this host's worker launcher (ops/bin/agent-pick.py), which does not ask the API. Nothing is written

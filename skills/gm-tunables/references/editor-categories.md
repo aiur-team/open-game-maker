@@ -182,6 +182,18 @@ No art yet? A piece whose item has no `asset` is a block on the map, `block: { c
 and a grey one with its name without that. Read a drawing by `props.item`, never by `asset`: then a model can come later
 and the drawings stay. `src/plan.ts` of the 3D template is such a reading, for the picture, the walls and the check.
 
+`scatter` on an `assets` chip adds a slider from bare to full that strews the chip's own items over the open scene, and a
+button for another arrangement. They stand on the items named in `on`, mostly along the edge; ways, narrow passages and the
+cells at `openings` of `checkScene` stay free. Each is an ordinary piece of the scene with `props.scattered`, until the
+creator moves, turns or changes it: then it is theirs. Only scenes of models have it.
+
+```ts
+{ id: 'crypt', label: 'Crypt', kind: 'assets', items: crypt, scatter: { label: 'Dressing', on: ['floor'] } }
+{ id: 'green', label: 'Trees and stones', kind: 'assets', items: trees, scatter: { label: 'Greenery', on: ['verge'] } }
+```
+
+A game can do the same at run time: `scatterOpen({ cells, blocked, openings }, palette, amount, seed)` of `@gm/sdk/proc`.
+
 `rollPool(seed)` lets the creator see where the scenes of the pool turn up, without playing. It draws once as a new run
 would and answers what came out; a game without a plan leaves `rows` out:
 
@@ -191,6 +203,14 @@ rollPool(seed) {
   return { label: 'Order of levels', scenes: order.map((id) => ({ id })), gaps: order.length < 5 ? ['Two levels short'] : [] };
 }
 // With a plan: { label: 'Floor 3', rows: ['S..#', '#...'], scenes: [{ id: 'crypt-hall', cells: [{ x: 1, y: 0 }] }] }
+```
+
+`sceneTrail()` draws the way of the last try over the map: who walked or drove it is yours. Note a point every few ticks
+in the scene's own cells, and turn it back if the run turned the scene:
+
+```ts
+update() { if (tick % 6 === 0 && trail.length < 2000) trail.push(toSceneCell(hero.position)); } // [3.4, 1.9]
+sceneTrail() { return trail.length ? { scene: triedScene, points: trail } : undefined; }
 ```
 
 ## Music

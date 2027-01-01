@@ -1,6 +1,6 @@
 --- a/codex-launch.sh
 +++ b/codex-launch.sh
-@@ -49,12 +49,26 @@
+@@ -49,12 +49,27 @@
    else echo "refuse: held ($held); --force overrides"; done_ 3 held; fi
  fi
  
@@ -11,6 +11,7 @@
 +  was=$(cat "$SD/backend" 2>/dev/null); { [ "$was" = claude ] || { [ "$was" = codex ] && [ -s "$SD/thread" ]; }; } && be=$was
 +fi
 +if [ -x "$PICK" ]; then
++  rules=${OGM_AGENT_RULES_FILE:-$HOME/.local/share/ogm/agent-rules.json}; [ $dry = 1 ] || { mkdir -p "${rules%/*}" && touch "$rules.launcher"; }   # the app shows the rules only once this launcher asks for them
 +  only=(); [ $resume = 1 ] && only=(--backend "$be")
 +  read -ra labels <<<"${info#* }"
 +  picked=$("$PICK" "$CD" "${only[@]}" "${labels[@]}"); prc=$?
@@ -28,7 +29,7 @@
    login=""; slogin=$(cat "$SD/claude-login" 2>/dev/null)
    if [ $resume = 1 ] && [ -s "$SD/claude-session" ] && [ -n "$slogin" ] && usable "$slogin"; then login=$slogin   # a session resumes on its own login
    else for l in $first $other; do usable "$l" && { login=$l; break; }; done; fi
-@@ -104,7 +118,11 @@
+@@ -104,7 +119,11 @@
  common=(-c 'approval_policy="never"' -c 'sandbox_workspace_write.network_access=true' --json -o "$SD/last-message.md")
  [ -n "$eff" ] && common+=(-c "model_reasoning_effort=\"$eff\"")
  # Kevin 2026-12-11: implementing finished Claude Design work = Codex Sol at ultra, cloning the design exactly (role:ui/role:design tickets, or CODEX_MODEL/CODEX_EFFORT)
@@ -41,7 +42,7 @@
  codex=$(command -v codex) || done_ 7 "codex not on PATH"
  if [ $be = claude ]; then
    # Isolation as in claude-headless/stable-shim and mock-broker look(): project settings only, no user MCP or hooks
-@@ -114,7 +132,8 @@
+@@ -114,7 +133,8 @@
    for r in "${ex[@]}"; do cmd+=(--add-dir "$r"); done
    # 12-21 evening: both logins run out before Dec 23 at max everywhere, so max is for Kevin's priorities and design work, high for the rest
    ceff=high; grep -qE "(^| )(mvp-12-24|role:(ui|design))( |$)" <<<"$info" && ceff=max
@@ -51,7 +52,7 @@
  elif [ $resume = 1 ]; then
    toml=$(printf '"%s",' "${ex[@]}"); toml="[${toml%,}]"
    cmd=("$codex" exec resume "$(cat "$SD/thread")" -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=$toml" "${common[@]}" -)
-@@ -136,7 +155,7 @@
+@@ -136,7 +156,7 @@
  
  # 7. Start, label, and wait for the thread id.
  mkdir -p "$W/.aiur-runtime/tmp"

@@ -79,3 +79,10 @@ export const pooledSchema = z.looseObject({
     })
     .optional(),
 });
+
+/** The game's answer to `editor.trail`. Without a `trail` there is none to show. */
+export const trailedSchema = z.looseObject({
+  trail: z
+    .looseObject({ scene: SceneIdSchema, points: z.array(z.tuple([z.number(), z.number()])).max(2_000) })
+    .optional(),
+});

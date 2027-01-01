@@ -392,7 +392,7 @@ async function startAfterRoutes(
  * route needs in both roles starts in main.ts; test/role-workers.test.ts lists what each role starts.
  */
 export async function startStudio(deps: AppDeps, env: StudioEnv, maintainers: ReadonlySet<string>) {
-  warmStyleFamilies(deps.blobStore);
+  warmStyleFamilies();
   const clients = connectStudio(deps, env);
   const stopTracker = startTracker(deps, env.OGM_INTAKE_GITHUB_TOKEN);
   startPreviewRelay(deps, previewTicketVerifier(env.OGM_INTAKE_GITHUB_TOKEN));

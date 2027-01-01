@@ -1,0 +1,24 @@
+/* A slider with a button for another arrangement, from prototypes/ui/editor-map-checks/ (the boards "dress"). */
+.ev .strewing {
+  flex: none;
+  padding-bottom: 10px;
+}
+.ev .strewing .ogm-dev-control {
+  padding-right: 4px;
+}
+.ev .strewing .again {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  place-items: center;
+  background: none;
+  color: var(--ink);
+}
+.ev .strewing .again:disabled {
+  opacity: 0.4;
+}
