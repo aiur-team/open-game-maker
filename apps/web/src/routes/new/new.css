@@ -150,12 +150,6 @@
   color: var(--ink);
   cursor: pointer;
 }
-/* The chosen pack wears the selected look tile's ring (look-tile.css `.look.on .im`), issue 5181. */
-.new-style-set[aria-pressed='true'] {
-  box-shadow:
-    0 0 0 3px var(--acc),
-    0 4px 12px color-mix(in srgb, black 25%, transparent);
-}
 .new-style-set img {
   width: 100%;
   height: 100%;
