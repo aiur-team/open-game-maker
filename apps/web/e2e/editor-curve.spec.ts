@@ -62,10 +62,13 @@ async function point(page: Page, at: number, of: number) {
   const box = (await plot(page).boundingBox())!;
   return { x: box.x + 10 + ((box.width - 20) / of) * (at + 0.5), y: box.y + box.height / 2 };
 }
-/** The designs the running game got. Each one starts its level over. */
+/** How often the running game was told of a change. Each time its level starts over. The saved design comes once more, without one. */
 const applied = (page: Page) =>
   gameFrame(page)!.evaluate(
-    () => (window as unknown as { __fixture: { applies: unknown[] } }).__fixture.applies.length,
+    () =>
+      (window as unknown as { __fixture: { applies: { patches: unknown[] }[] } }).__fixture.applies.filter(
+        ({ patches }) => patches.length,
+      ).length,
   );
 /** A controller's D-pad, as the app sends it. */
 const press = (page: Page, key: string) =>

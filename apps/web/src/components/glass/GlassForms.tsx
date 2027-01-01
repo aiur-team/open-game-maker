@@ -163,6 +163,8 @@ export function GlassSlider({
       style={{ '--ogm-slider-fill': fill } as CSSProperties}
     >
       {input}
+      {displayValue == null ? null : <output>{displayValue}</output>}
+      {back ? <GlassControlReset {...back} /> : null}
       {was === undefined ? null : (
         <i
           className="ogm-slider-was"
@@ -170,8 +172,6 @@ export function GlassSlider({
           style={{ '--ogm-slider-from': (was - low) / (high - low) } as CSSProperties}
         />
       )}
-      {displayValue == null ? null : <output>{displayValue}</output>}
-      {back ? <GlassControlReset {...back} /> : null}
     </span>
   );
 }

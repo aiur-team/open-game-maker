@@ -9,12 +9,13 @@ import {
   type Patch,
   type OverrideKey,
 } from '@ogm/contracts';
-import { apply, canonical, fold, makeTransaction, reduce, validateCommands, validatePatches } from '@ogm/design-log';
+import { apply, canonical, fold, makeTransaction, reduce, validatePatches } from '@ogm/design-log';
 import { authorizedGame } from '../games/authorize.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
+import { checkCommands } from '../design/check-commands.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { effectiveTransactions } from '../design/reapply.js';
 import { snapshotAt } from '../design/snapshot.js';
@@ -242,10 +243,8 @@ const routes = new Hono<ApiBindings>()
         if (gone.length) removedResets.push({ ...item, targets: gone });
       }
     }
-    const removedChecked = validateCommands(controls, head.doc, removedResets);
-    if (!removedChecked.ok) throw new HttpError(422, 'invalid_transaction', undefined, removedChecked.errors);
-    const checked = validateCommands(controls, interim, activeResets);
-    if (!checked.ok) throw new HttpError(422, 'invalid_transaction', undefined, checked.errors);
+    checkCommands(controls, head.doc, removedResets);
+    checkCommands(controls, interim, activeResets);
     const baseValues: Record<string, unknown> = {};
     const resetKeys = new Set<string>();
     for (const item of activeResets)
@@ -284,8 +283,7 @@ const routes = new Hono<ApiBindings>()
         );
       }
     const valueDraft = makeTransaction(interim, activeResets, { baseValues });
-    const together = validateCommands(controls, interim, activeResets, valueDraft.doc);
-    if (!together.ok) throw new HttpError(422, 'invalid_transaction', undefined, together.errors);
+    checkCommands(controls, interim, activeResets, valueDraft.doc);
     patches.push(...valueDraft.patches);
     inverse.unshift(...valueDraft.inverse);
     try {
