@@ -132,3 +132,11 @@ def is_blank(path: Path) -> bool:
     with Image.open(path) as image:
         pixels = np.asarray(image.convert("RGB")).astype(int)
     return int((np.abs(pixels - pixels[0, 0]).max(axis=2) > 12).sum()) < 60
+
+
+def is_dark(path: Path, limit: float = 35) -> bool:
+    """Whether a model came out so dark that its shape is lost."""
+    with Image.open(path) as image:
+        pixels = np.asarray(image.convert("RGB")).astype(int)
+    drawn = pixels[np.abs(pixels - pixels[0, 0]).max(axis=2) > 12]
+    return len(drawn) > 0 and float((drawn @ [0.2126, 0.7152, 0.0722]).mean()) < limit
