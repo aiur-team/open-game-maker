@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ControlWidget, controlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
 import { countAsSlider } from './control-inputs';
-import { SettingFrame, sliderState, type SettingRowProps } from './SettingFrame';
+import { SettingFrame, type SettingRowProps } from './SettingFrame';
 import { useDraft } from './use-draft';
 
 /** How many of a thing the design holds. They are added and removed one by one, so the row counts to where it is set. */
@@ -47,7 +47,7 @@ export function InstanceCountRow({ context, disabled, ...frame }: SettingRowProp
         {(reset) => (
           <ControlWidget
             context={countAsSlider({ ...context, value: draft?.value ?? goal ?? count })}
-            sliderState={sliderState(frame.changed, reset)}
+            sliderState={{ changed: frame.changed, reset }}
             disabled={disabled || goal !== undefined}
             onCommand={(command) => command.op === 'set' && move(command.value)}
           />

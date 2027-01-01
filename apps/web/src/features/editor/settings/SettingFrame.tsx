@@ -21,12 +21,6 @@ export type SettingRowProps = {
 type Reset = NonNullable<ComponentProps<typeof GlassDevControl>['reset']>;
 
 export type SliderState = Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
-/** As V2SettingsArena draws it: a changed value is yellow, with nothing beside it, so the value takes the change back. */
-export const sliderState = (changed?: boolean, reset?: Reset): SliderState => ({
-  changed,
-  reset: reset && { ...reset, by: 'value' },
-});
-
 /** The name of a setting, its input and, once it is changed, the way back. */
 export function SettingFrame({
   context: { control },
@@ -39,7 +33,7 @@ export function SettingFrame({
 }: Omit<SettingRowProps, 'disabled' | 'context'> &
   Omit<HTMLAttributes<HTMLDivElement>, 'onReset' | 'children'> & {
     context: { control: Pick<ControlDecl, 'label' | 'applies' | 'next'> };
-    /** A function draws the way back itself: a slider's changed value is its reset. */
+    /** A function draws the way back itself: a slider has it beside its value. */
     children: ReactNode | ((reset: Reset | undefined) => ReactNode);
   }) {
   const { manifest } = useEditorShell().editor;

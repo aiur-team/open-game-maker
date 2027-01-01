@@ -67,10 +67,9 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
 
   await edit(3);
   if (isPhone) {
-    /* Copy is under what V2PlaceEdit draws, so it comes up on the way down to it. */
-    await expect(button(page, 'Copy')).not.toBeInViewport();
-    await button(page, 'Done').focus();
-    for (let row = 0; row < 2; row += 1) await press(page, 'ArrowDown');
+    /* Done is under the panel's edge, and a controller's way down goes past Copy. */
+    await button(page, 'New tag').focus();
+    await press(page, 'ArrowDown');
     await expect(button(page, 'Copy')).toBeFocused();
     await expect(button(page, 'Copy')).toBeInViewport({ ratio: 1 });
   }
@@ -114,26 +113,4 @@ test('all of a kind get one size and one health, and Undo takes each back at onc
     [undefined, undefined],
     [undefined, undefined],
   ]);
-});
-
-test("the glow of Done reaches the panel's edge, and the last row ends above it", async ({ page }, { project }) => {
-  test.skip(project.name !== 'phone', 'On a computer the properties have no Done.');
-  const hand = await creator(page, true);
-  await openArena(page, monsters);
-  await card(page, 'Goblin Brute').click();
-  await hand.tap(await cell(page, 2, 4));
-  await choose(page, 'Edit');
-  await hand.tap(await cell(page, 2, 4));
-  await expect(button(page, 'Done')).toBeVisible();
-  const ends = () =>
-    page.locator('.drawer > .scr').evaluate((scroll) => {
-      const bottom = (element: Element) => element.getBoundingClientRect().bottom;
-      const rows = [...scroll.querySelectorAll('.set > *')].map(bottom);
-      const drawer = scroll.parentElement!;
-      const edge = drawer.getBoundingClientRect().top + drawer.clientTop + drawer.clientHeight;
-      return { box: Math.round(edge - bottom(scroll)), last: Math.round(edge - Math.max(...rows)) };
-    });
-  expect((await ends()).box).toBe(0);
-  await page.locator('.drawer > .scr').evaluate((scroll) => scroll.scrollTo(0, scroll.scrollHeight));
-  await expect.poll(ends).toEqual({ box: 0, last: 12 });
 });

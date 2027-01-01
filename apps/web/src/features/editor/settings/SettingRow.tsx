@@ -6,7 +6,7 @@ import { ControlWidget, type ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
 import { countAsSlider, heldValues, withValue } from './control-inputs';
 import { InstanceCountRow } from './InstanceCountRow';
-import { SettingFrame, sliderState, type SettingRowProps, type SliderState } from './SettingFrame';
+import { SettingFrame, type SettingRowProps, type SliderState } from './SettingFrame';
 import { useDraft } from './use-draft';
 
 /** One of the game's declared settings. */
@@ -43,7 +43,7 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
   const { changed } = frame;
   return (
     <SettingFrame context={context} {...frame} {...row}>
-      {kind === 'slider' || kind === 'count' ? (reset) => input(sliderState(changed, reset)) : input({ changed })}
+      {kind === 'slider' || kind === 'count' ? (reset) => input({ changed, reset }) : input({ changed })}
     </SettingFrame>
   );
 }

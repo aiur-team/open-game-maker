@@ -394,6 +394,10 @@
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
+/* What is attached waits in it for words. The open conversation sends it without any too. */
+.edit-workspace:has(> .ogm-board.ev) > .library-composer [slot='asset-send'] {
+  display: none;
+}
 /* While it shows, the game's touch controls end above it (packages/host overlay-style.ts). They keep the safe area. */
 .edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
   --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));

@@ -90,6 +90,8 @@ const frame = ({
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
+    /* Every press on it is on free ground. */
+    if (t === 'editor.pick') send('editor.picked', { targets: [] }, id);
     if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...place })) });
     if (t === 'editor.rings') {
       drawRings(payload.rings);
@@ -198,6 +200,8 @@ export function gameEditor(game: BoardGame, arrive: AppFixture['arrive']): AppFi
     },
     streams: { [`${own}/branches/main/transactions`]: [] },
     async arrive(page) {
+      /* The editor starts again once the app knows that this build is the released one (issue 5067). */
+      await page.waitForLoadState('networkidle', timeout);
       await page.locator('.ogm-board.ev').getByRole('navigation', { name: 'Categories' }).waitFor(timeout);
       await arrive(page);
     },

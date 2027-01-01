@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { readChatAssets, removeChatAssets, stageChatAssets } from '../../build-chat/asset-draft';
 import { useEditorShell } from './context';
 import { PanelTools } from './panel-parts';
 import { renderEditor, testCategories } from './shell.testing';
@@ -24,6 +25,23 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const tiles = () => within(screen.getByRole('navigation', { name: 'Categories' }));
 const chips = () => within(screen.getByRole('group', { name: 'Subcategories' }));
 const crumbs = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
+
+it.each<[EditorSize, boolean]>([
+  ['portrait', false],
+  ['landscape', false],
+  ['desktop', true],
+])('makes room in %s for what waits in the message bar, unless the creator opens the tools', (size, open) => {
+  const brute = [{ id: 'arena/monsters/brute', name: 'Goblin Brute' }];
+  const tools = () => screen.queryByRole('navigation', { name: 'Tools' }) !== null;
+  renderEditor({ size, chatKey: 'chat' });
+  expect(tools()).toBe(true);
+  act(() => stageChatAssets('chat', brute));
+  expect(tools()).toBe(open);
+  if (!open) press('Select tool, show the tools');
+  expect(tools()).toBe(true);
+  act(() => removeChatAssets('chat', readChatAssets('chat')));
+  expect(tools()).toBe(true);
+});
 
 describe('the navs', () => {
   it.each<[EditorSize, string[]]>([

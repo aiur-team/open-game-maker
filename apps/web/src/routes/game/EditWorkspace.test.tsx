@@ -226,7 +226,6 @@ it('opens chat and the map chooser from the panel navigation', () => {
     return (
       <>
         <button onClick={navigation.chat}>Panel chat</button>
-        <button onClick={navigation.openChat}>Open asset draft</button>
         <button onClick={navigation.map}>Panel map</button>
         <output>{navigation.chatDisabledReason}</output>
       </>
@@ -247,14 +246,12 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(screen.getByLabelText('Game editor')).not.toBeVisible();
   fireEvent.click(screen.getByText('Panel chat'));
   expect(screen.getByText('Conversation')).toBeVisible();
-  fireEvent.click(screen.getByText('Open asset draft'));
-  expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.click(screen.getByText('Panel map'));
   expect(map).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByText('Panel chat'));
   rerender(workspace('Agent edits are only available on the main version.'));
   expect(screen.getByRole('status')).toHaveTextContent('Agent edits are only available on the main version.');
-  fireEvent.click(screen.getByText('Open asset draft'));
+  fireEvent.click(screen.getByText('Panel chat'));
   expect(screen.getByText('Conversation')).not.toBeVisible();
   rerender(workspace());
   /* Closed, the panel editor keeps only the conversation's composer on the page. */
@@ -280,7 +277,7 @@ it('keeps the panel editor composer on the page and opens the chat once the crea
 it('closes a filed-ticket chat from its own Back, not the bubble', () => {
   function Rail() {
     const navigation = usePanelNavigation();
-    return <button onClick={navigation.openChat}>Open panel chat</button>;
+    return <button onClick={navigation.chat}>Open panel chat</button>;
   }
   function TicketChat() {
     const navigation = usePanelNavigation();

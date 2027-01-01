@@ -113,18 +113,10 @@ describe('a name', () => {
     const { choose, ...fight } = await arena({ size: 'portrait' });
     choose('Edit');
     await creator('touch').tap(fight as OpenEditor, ...on(0.5, 0.5));
-    /* The end of the path, as V2PlaceEdit draws it, and a step up from there to the cards. */
-    const path = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
-    expect(
-      path()
-        .getAllByRole('button')
-        .map(({ textContent }) => textContent),
-    ).toEqual(['Arena', title()]);
-    expect(named()).toHaveAttribute('aria-current', 'page');
     rename('Boss');
     expect(fight.arena().layout.map(({ thing }) => thing)).toEqual([undefined, { name: 'Boss' }, undefined]);
     expect(title()).toBe('Boss');
-    fireEvent.click(path().getByRole('button', { name: 'Arena' }));
+    press('Done');
     expect(title()).toBeUndefined();
   });
 });

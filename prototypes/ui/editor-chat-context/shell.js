@@ -56,7 +56,7 @@ function topBar(playing) {
   const steps = `<button class="orb sm" aria-label="Undo">${icon('undo')}</button><button class="orb sm" aria-label="Redo">${icon('redo')}</button>`;
   const gap = '<div class="sp"></div>';
   const start = `<button class="orb${small}" aria-label="Games">${icon('back')}</button><div class="seg mode" role="group" aria-label="Mode"><button aria-pressed="${playing}" aria-label="Play">${icon('play')}</button><button aria-pressed="${!playing}" aria-label="Edit">${icon('editMode')}</button></div>`;
-  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt="">62<span class="sep"></span><img src="assets/gas.svg" alt="">40</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
+  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt=""><img src="assets/gas.svg" alt="">51</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
   const name = wide ? '<span class="nm">Goblin Cellar</span>' : '';
   const inside = upright || playing ? '' : categories;
   const row = `<div class="r">${start}${name}${inside}${gap}${upright || playing ? '' : steps}${end}</div>`;
@@ -67,7 +67,7 @@ function topBar(playing) {
 function toolNav(open) {
   const [top, left] = wide ? [96, 16] : upright ? [132, 10] : [60, 8];
   if (!open)
-    return `<button class="orb tools" style="top:${top}px;left:${left}px" aria-label="Select tool, show the tools">${icon('select')}</button>`;
+    return `<button class="orb tools" style="top:${top}px;left:${left}px" aria-label="Select tool, show the tools">${icon('select', 22)}</button>`;
   const tool = (name, label, on = false) =>
     `<button class="pick" aria-label="${label}" aria-pressed="${on}">${icon(name, 22)}</button>`;
   return `<nav class="picks pane tools" style="top:${top}px;left:${left}px" aria-label="Tools">${tool('select', 'Select', true)}${tool('hand', 'Hand')}${tool('trash', 'Trash')}${tool('edit', 'Edit')}<button class="navx" aria-label="Collapse the tools">${icon('up', 18)}</button></nav>`;

@@ -149,9 +149,7 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    refresh: vi.fn(async () => {
-      calls.push('refresh');
-    }),
+    refresh: vi.fn(async () => void calls.push('refresh')),
   };
   const alerts: unknown[] = [];
   const failJob = vi.fn((jobId: string) => {
@@ -177,6 +175,7 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
   };
   const intake = createIntake({
     db,
+    backend: 'aiur',
     fleet,
     issues,
     aiurForGame: async () => aiur,

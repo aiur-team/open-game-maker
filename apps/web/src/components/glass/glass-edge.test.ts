@@ -76,25 +76,51 @@ it('puts the edge on the listed glass parts and on nothing else', () => {
   expect([...new Set(edged(rules))]).toEqual(surfaces);
 });
 
-/* Safari's engine blurs every shadow of every glass part anew each time it draws; without a graphics card that made one
-   picture of the editor take about twice as long, most of it for the thin lines. At density 2 hard lines give the same
-   picture. At density 3 the engine drops some hard lines, and Chrome's engine shows steps, so there the blur stays. */
-it("draws only the thin lines of the edge without blur, only in Safari's engine at density 2, in every theme", () => {
+/* Safari's engine blurs every shadow of every glass part anew each time it draws; without a graphics card the thin lines
+   made one picture of a chat take twice as long at density 3, that of most iPhones. Hard lines give the same picture. At
+   density 3 the engine drops some lines without any blur, so there each has 0.01px. Chrome's engine keeps the blur. */
+it("draws the thin lines of the edge without blur in Safari's engine at density 2 and 3, in every theme", () => {
   const read = (file: string) => readFileSync(resolve(root, `apps/web/src/${file}.css`), 'utf8');
   const blurs = (css: string) =>
     [...css.matchAll(/--ogm-component-rim:\s*([^;]+);/g)].map(([, edge]) =>
       [...edge!.matchAll(/inset \S+ \S+ (\S+) \S+ rgba/g)].map(([, blur]) => Number.parseFloat(blur!)),
     );
-  const safari = read('glass-edge-tokens');
-  expect(safari.match(/@\w+ .*(?= \{)/g)).toEqual([
-    '@supports (background: -webkit-named-image(i))',
-    '@media (resolution: 2dppx)',
-  ]);
   const everywhere = blurs(read('glass-tokens'));
   expect(everywhere).toHaveLength(3);
-  for (const edge of everywhere) expect(Math.min(...edge)).toBeGreaterThan(0);
-  const soft = blurs(safari).map((edge) => edge.filter((blur) => blur > 0));
-  expect(soft).toEqual(everywhere.map((edge) => edge.filter((blur) => blur > 1)));
+  const soft = everywhere.map((edge) => edge.filter((blur) => blur > 1));
+  const [engine, ...densities] = read('glass-edge-tokens').split('@media ');
+  expect(engine).toContain('@supports (background: -webkit-named-image(i))');
+  expect(densities.map((css) => css.split(' {')[0])).toEqual(['(resolution: 2dppx)', '(resolution: 3dppx)']);
+  for (const [index, hard] of [0, 0.01].entries()) {
+    const edges = blurs(densities[index]!);
+    expect(edges.map((edge) => edge.filter((blur) => blur !== hard))).toEqual(soft);
+    for (const edge of edges) expect(edge).toContain(hard);
+  }
+});
+
+/* The games' cards draw the edge in parts, since the engine's work grows with the surface under each line. The parts must
+   stay the same edge: every line of it is in a part, and the painted sides are as dark as the lines they stand for. */
+it("gives a big card the same edge in parts in Safari's engine", () => {
+  const css = readFileSync(resolve(root, 'apps/web/src/glass-edge-tokens.css'), 'utf8').replace(/\s+/g, ' ');
+  const read = (name: string) =>
+    [...css.matchAll(new RegExp(`--ogm-component-${name}: ([^;]+);`, 'g'))].map(([, v]) => v!);
+  const lines = (edge: string) => edge.split(/, ?(?=inset)/);
+  const [whole, top, bottom, sides] = ['rim', 'rim-top', 'rim-bottom', 'rim-sides'].map(read);
+  expect(whole).toHaveLength(6);
+  for (const [index, edge] of whole!.entries()) {
+    const [above, below] = [lines(top![index]!), lines(bottom![index]!)];
+    expect(new Set([...above, ...below])).toEqual(new Set(lines(edge)));
+    const both = above.filter((line) => below.includes(line));
+    const clear = both
+      .filter((line) => line.startsWith('inset 3px 0'))
+      .reduce((rest, line) => rest * (1 - Number(/([\d.]+)\)$/.exec(line)![1])), 1);
+    /* The outermost column has every line of its side over it; each side starts with it. */
+    const darkest = [...sides![index]!.matchAll(/to (?:left|right), rgba\([^)]*, ([\d.]+)\) 0 /g)].map(([, v]) =>
+      Number(v),
+    );
+    expect(darkest).toHaveLength(2);
+    for (const dark of darkest) expect(dark).toBeCloseTo(1 - clear, 2);
+  }
 });
 
 it('notices an own copy and a flat part that turned to glass', () => {

@@ -32,8 +32,8 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
         ('g2', 'f1', 'u1', 'Two', NULL, 'private', 'public', 't', 'd');
       INSERT INTO jobs
         (id, game_id, branch_id, family_id, creator_id, kind, complexity, state, start, slot, plan, reservation,
-         hard_cap_micro_usd, usage_micro_usd, idempotency_key, created_at, updated_at) VALUES
-        ('j1', 'g1', 'main', 'f1', 'u1', 'feature', 3, 'done', 'now', 'edit', '{"title":"x"}', '{}', 9000000, 12, 'k1', 't', 't');
+         hard_cap_micro_usd, usage_micro_usd, idempotency_key, created_at, updated_at, released_at) VALUES
+        ('j1', 'g1', 'main', 'f1', 'u1', 'feature', 3, 'done', 'now', 'edit', '{"title":"x"}', '{}', 9000000, 12, 'k1', 't', 't', 't');
       INSERT INTO game_drafts (id, family_id, creator_id, choices, status, game_id, created_at, updated_at, expires_at) VALUES
         ('d1', 'f1', 'u1', '{}', 'open', 'g1', 't', 't', 'x');
       INSERT INTO game_abuse_flags (id, game_id, family_id, flagged_by, reason, created_at) VALUES
@@ -79,7 +79,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
         copy_terms: null,
         unreleased_in_git: 0,
       })),
-      jobs: before.jobs!.map((row) => ({ ...row, worker: 'studio' })),
+      jobs: before.jobs!.map((row) => ({ ...row, worker: 'studio', backend: null })),
       game_drafts: before.game_drafts!.map((row) => ({ ...row, worker: 'studio' })),
     });
     // Rebuilding games drops its triggers; fork provenance must stay immutable, and child rows must not cascade away.

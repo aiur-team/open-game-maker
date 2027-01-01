@@ -30,7 +30,24 @@ const LINES = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   sliders: '<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 4v4m8 2v4m-7 2v4"/>',
+  duplicate: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  cloud: '<path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z"/>',
+  rain: '<path d="M7 14a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 5.5 4.3 4.3 0 0 1 17.5 14z"/><path d="M8 17.5l-1 3M12.5 17.5l-1 3M17 17.5l-1 3"/>',
+  bulb: '<path d="M9 17c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7zM9.5 20.5h5"/>',
+  focus: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/>',
+  leaf: '<path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 14M5 21c1-6 4-9 9-11"/>',
+  split: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 3v18"/><path d="M15 9h2.5M15 12h2.5M15 15h2.5"/>',
+  drag: '<path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/>',
   /* new in these drawings */
+  several: '<path d="M4 3l11.5 6.5-5 1.7-1.7 5z"/><path d="M18 14v7M14.5 17.5h7"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  step: '<path d="M6 5.5v13l9-6.5zM18.5 5.5v13"/>',
+  again: '<path d="M4 12a8 8 0 1 1 2.3 5.7"/><path d="M4 20v-5h5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  bars: '<path d="M5 10v4M9.7 6v12M14.3 8.5v7M19 5v14"/>',
   safe: '<path d="M12 3l7.5 2.6V11c0 4.7-3 8.1-7.5 10-4.5-1.9-7.5-5.3-7.5-10V5.6z"/><path d="M12 15.3l-2.9-2.8a1.85 1.85 0 0 1 2.9-2.3 1.85 1.85 0 0 1 2.9 2.3z"/>',
   still: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
   unseen: '<path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.3 7.7A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-.9"/><path d="M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>',
@@ -48,15 +65,15 @@ const state = query.get('state');
 
 const round = (name, label, more = '') => `<button class="gb round" aria-label="${label}" ${more}>${icon(name, 18)}</button>`;
 
-function topBar(playing) {
+function topBar(playing, category = 'Arena') {
   const small = wide || upright ? '' : ' sm';
   const tile = (src, label, on) =>
     `<button class="ctile shot" aria-pressed="${on}" aria-label="${label}"><img src="assets/${src}" alt=""></button>`;
-  const categories = `<nav class="catnav pane" aria-label="Categories">${tile('cat-gc-arena.jpg', 'Arena', true)}${tile('cat-gc-map.jpg', 'Map', false)}<button class="ctile" aria-label="Sound">${icon('sound', 22)}</button><button class="navx" aria-label="Collapse the categories">${icon('left', 18)}</button></nav>`;
+  const categories = `<nav class="catnav pane" aria-label="Categories">${tile('cat-gc-arena.jpg', 'Arena', category === 'Arena')}${tile('cat-gc-map.jpg', 'Map', false)}<button class="ctile" aria-pressed="${category === 'Sound'}" aria-label="Sound">${icon('sound', 22)}</button><button class="navx" aria-label="Collapse the categories">${icon('left', 18)}</button></nav>`;
   const steps = `<button class="orb sm" aria-label="Undo">${icon('undo')}</button><button class="orb sm" aria-label="Redo">${icon('redo')}</button>`;
   const gap = '<div class="sp"></div>';
   const start = `<button class="orb${small}" aria-label="Games">${icon('back')}</button><div class="seg mode" role="group" aria-label="Mode"><button aria-pressed="${playing}" aria-label="Play">${icon('play')}</button><button aria-pressed="${!playing}" aria-label="Edit">${icon('editMode')}</button></div>`;
-  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt="">62<span class="sep"></span><img src="assets/gas.svg" alt="">40</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
+  const end = `<a class="res top48" href="#" aria-label="Minerals 62 percent, Gas 40 percent"><img src="assets/minerals.svg" alt=""><img src="assets/gas.svg" alt="">51</a><button class="orb" aria-label="Menu, 1 needs you">${icon('menu', 22)}<span class="dot">1</span></button>`;
   const name = wide ? '<span class="nm">Goblin Cellar</span>' : '';
   const inside = upright || playing ? '' : categories;
   const row = `<div class="r">${start}${name}${inside}${gap}${upright || playing ? '' : steps}${end}</div>`;
@@ -64,13 +81,16 @@ function topBar(playing) {
   return `<div class="ctop"${wide || upright ? '' : ' style="padding:8px 10px 0"'}>${row}${second}</div>`;
 }
 
-function toolNav(open) {
+/** `tool` is the one in the hand; `several` is Select pressed twice: each tap adds or takes away. */
+function toolNav(open, { tool: held = 'select', several = false } = {}) {
   const [top, left] = wide ? [96, 16] : upright ? [132, 10] : [60, 8];
+  const names = { select: several ? 'Select several' : 'Select', hand: 'Hand', trash: 'Trash', edit: 'Edit' };
+  const drawn = (name) => (name === 'select' && several ? 'several' : name);
   if (!open)
-    return `<button class="orb tools" style="top:${top}px;left:${left}px" aria-label="Select tool, show the tools">${icon('select')}</button>`;
-  const tool = (name, label, on = false) =>
-    `<button class="pick" aria-label="${label}" aria-pressed="${on}">${icon(name, 22)}</button>`;
-  return `<nav class="picks pane tools" style="top:${top}px;left:${left}px" aria-label="Tools">${tool('select', 'Select', true)}${tool('hand', 'Hand')}${tool('trash', 'Trash')}${tool('edit', 'Edit')}<button class="navx" aria-label="Collapse the tools">${icon('up', 18)}</button></nav>`;
+    return `<button class="orb tools${several ? ' adding' : ''}" style="top:${top}px;left:${left}px" aria-label="${names[held]} tool, show the tools">${icon(drawn(held), 22)}</button>`;
+  const tool = (name) =>
+    `<button class="pick" aria-label="${names[name]}" aria-pressed="${name === held}">${icon(drawn(name), 22)}</button>`;
+  return `<nav class="picks pane tools" style="top:${top}px;left:${left}px" aria-label="Tools">${Object.keys(names).map(tool).join('')}<button class="navx" aria-label="Collapse the tools">${icon('up', 18)}</button></nav>`;
 }
 
 /** The one message box. `chips`: [{ name, img?, picture? }], in the box's own row above the words. */
@@ -84,12 +104,12 @@ function messageBox(chips = []) {
 const CHIPS = ['Monsters', 'Items', 'Environment', 'Mechanics'];
 
 /** The panel's head: where you are, search and fold, then the chips with the gear. `open` is a chip's name or Settings. */
-function panelHead({ open, chips = CHIPS }) {
+function panelHead({ open, chips = CHIPS, root = 'Arena', bare = false }) {
   const crumb = (label, here) =>
     `<button class="ab-crumb" aria-current="${here ? 'page' : 'false'}">${label}</button>`;
   const sep = icon('crumb', 14, 2.4).replace('<svg', '<svg class="sep"');
   const facets = chips.map((name) => `<button class="gb" aria-pressed="${name === open}">${name}</button>`).join('');
-  return `<div class="ab-navrow"><nav class="ab-crumbs" aria-label="Breadcrumbs">${crumb('Arena', false)}${sep}${crumb(open, true)}</nav><div class="ab-tools">${round('search', 'Search assets')}${round(upright ? 'down' : 'right', 'Collapse the panel')}</div></div><div class="chiprow" role="group" aria-label="Subcategories"><div class="ab-facets">${facets}</div>${round('gear', 'Settings', `aria-pressed="${open === 'Settings'}"`)}</div>`;
+  return `<div class="ab-navrow"><nav class="ab-crumbs" aria-label="Breadcrumbs">${crumb(root, false)}${sep}${crumb(open, true)}</nav><div class="ab-tools">${bare ? '' : round('search', 'Search assets')}${round(upright ? 'down' : 'right', 'Collapse the panel')}</div></div>${bare ? '' : `<div class="chiprow" role="group" aria-label="Subcategories"><div class="ab-facets">${facets}</div>${round('gear', 'Settings', `aria-pressed="${open === 'Settings'}"`)}</div>`}`;
 }
 
 /** The approved panel frame: the drawer on an upright phone, else the right panel. `width` is a sideways phone's. */
@@ -104,19 +124,41 @@ function panel(inside, { chips = 0, width = 340, playing = false, label = 'Catal
 }
 
 /** One screen. `section` is a panel() or nothing; `over` is what stands on the game. */
-function screen({ playing = false, tools = !upright, section = '', chips = [], over = '' }) {
+function screen({ playing = false, tools = !upright, section = '', chips = [], over = '', category, hand, look = '' }) {
   const picture = wide
-    ? '<img class="bg" src="assets/gc-desktop.jpg" alt="">'
+    ? `<img class="bg" src="assets/gc-desktop.jpg" alt="" style="${look}">`
     : upright
-      ? '<img class="bg" src="assets/scene-390x844.jpg" alt="">'
-      : '<img class="bg" src="assets/scene-844x390.jpg" alt="" style="width:1044px;left:-200px">';
+      ? `<img class="bg" src="assets/scene-390x844.jpg" alt="" style="${look}">`
+      : `<img class="bg" src="assets/scene-844x390.jpg" alt="" style="width:1044px;left:-200px;${look}">`;
   const box = messageBox(chips);
   const edge = wide ? 16 : 8;
   const bottom = upright
     ? `<div class="stack">${section}${box}</div>`
     : `${section}<div class="chat" style="left:${edge}px;right:${edge}px;bottom:${wide ? 16 : 10}px">${box}</div>`;
-  document.body.innerHTML = `<div class="g ev cat" style="width:${WIDTH}px;height:${HEIGHT}px;font-family:var(--body)">${picture}${over}${topBar(playing)}${playing ? '' : toolNav(tools)}${bottom}</div>`;
+  document.body.innerHTML = `<div class="g ev cat" style="width:${WIDTH}px;height:${HEIGHT}px;font-family:var(--body)">${picture}${over}${topBar(playing, category)}${playing ? '' : toolNav(tools, hand)}${bottom}</div>`;
   if (query.has('end')) document.querySelector('.scr').scrollTop = 9999;
+}
+
+/** Things on the game, as V2PlaceDrop draws them: { img, at: [left, top, size], ring, badge, handles, fade }. */
+const placed = ({ img, at: [left, top, size], ring, badge, handles, fade }) => {
+  const middle = size / 2 - 10;
+  const hold = handles
+    ? `<button class="hdl" style="left:-30px;top:${middle}px" aria-label="Move">${icon('move', 18)}</button><button class="hdl" style="right:-30px;top:${middle}px" aria-label="Rotate">${icon('turn', 18)}</button><button class="hdl msg" style="right:-30px;top:-6px" aria-label="Attach to the chat">${icon('message', 18)}</button>`
+    : '';
+  return `<div class="ent" style="left:${left}px;top:${top}px;width:${size}px;height:${size}px">${ring ? `<span class="selring ${ring === true ? '' : ring}"></span>` : ''}<img src="assets/${img}" alt=""${fade ? ' style="opacity:.45"' : ''}>${badge ? `<span class="mark">${badge}</span>` : ''}${hold}</div>`;
+};
+/** Cards of the panel, in the approved grid. */
+const card = (name, img) =>
+  `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im"><img src="assets/${img}" class="mdl" alt=""></span><span class="nm">${name}</span></button></div>`;
+const goblinCards = () => card('Goblin Scout', 'goblin-scout.png') + card('Goblin Brute', 'goblin-brute.png') + card('Goblin Chief', 'goblin-chief.png');
+/** − value + , each 44 px, as V2PlaceEdit draws them. */
+const stepper = (label, value, off = '') =>
+  `<span class="stepper"><button aria-label="${label} less" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg></button><b>${value}</b><button aria-label="${label} more" ${off}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"></path></svg></button></span>`;
+
+/** On a phone on its side the panel is low, so a still scrolls to what it is about. */
+function reveal(what) {
+  const box = document.querySelector('.scr');
+  if (!wide && !upright && box) box.scrollTop += document.querySelector(what).getBoundingClientRect().top - box.getBoundingClientRect().top;
 }
 
 /* The rows of a list of settings (V2SettingsArena), as the app's GlassDevControl draws them: a changed one has its reset. */

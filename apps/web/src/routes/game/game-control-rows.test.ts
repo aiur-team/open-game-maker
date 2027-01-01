@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
-import { gameControlRows } from './game-control-rows';
+import { appControlRows, gameControlRows } from './game-control-rows';
 
 type Inputs = GameManifest['inputs'];
 const glyphLabels = (inputs: Inputs, modality: 'touch' | 'gamepad' | 'keyboard') =>
@@ -83,6 +83,18 @@ describe('gameControlRows', () => {
     expect(rows.map(({ label, glyphs }) => [label, glyphs.map((g) => g.key)])).toEqual([
       ['Move', ['W']],
       ['Jump', ['Space']],
+    ]);
+  });
+});
+
+describe('appControlRows', () => {
+  /* #5005: the app's own controller buttons, with the same glyphs the game rows use. */
+  it('names the shoulders, the stick or D-pad, A and B', () => {
+    expect(appControlRows().map((row) => [row.label, row.glyphs.map((glyph) => glyph.label)])).toEqual([
+      ['Next area / previous area', ['L1 R1']],
+      ['Move', ['Left stick or D-pad']],
+      ['Choose', ['Bottom button']],
+      ['Back', ['Right button']],
     ]);
   });
 });

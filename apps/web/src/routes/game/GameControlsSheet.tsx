@@ -8,7 +8,7 @@ import { GameControlList } from '../../features/game-menu/family/GameControlList
 import { ControlsPage } from '../../features/game-menu/family/SettingsPages';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 import { OnScreenControls } from '../../features/settings/OnScreenControls';
-import { gameControlRows } from './game-control-rows';
+import { appControlRows, gameControlRows } from './game-control-rows';
 import { useControlInput } from './useControlInput';
 import './game-controls-sheet.css';
 
@@ -122,6 +122,7 @@ export function GameControlsSheet({
             groupClassName="game-controls-group grp"
           />
           <GameControlList rows={rows} />
+          {modality === 'gamepad' && <GameControlList rows={appControlRows()} label="Open Game Maker controls" />}
           <ControlsPage
             actions={actions}
             defaults={defaults}

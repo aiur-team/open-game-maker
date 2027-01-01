@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
+import { useHasChips } from '../../build-chat/context-draft';
 import { focusFirstControl, FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { FindThings } from '../find/FindThings';
@@ -157,18 +158,25 @@ export function EditorShell({
   const Canvas = slot('canvas');
   const Properties = slot('properties');
   const finds = useFinds(shell);
+  const hasChips = useHasChips(editor.chatKey);
   const picked = category && thing ? <Properties category={category} thing={thing} /> : null;
   const properties = finds ? <FindThings /> : picked;
   const bare = properties !== null && size !== 'desktop';
   const places = categories.some(({ canvas }) => canvas);
-  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
-     Select stays in reach while it adds one thing after the other. */
+  /* The boards fold the tools on an upright phone unless there are cards to place, and on any phone while the message
+     bar is taller for what goes along (prototypes/ui/editor-chat-context); a creator's own choice wins. Select stays
+     in reach while it adds one thing after the other. */
   const toolsFolded =
     size === 'portrait' &&
     (dragging ||
       (nav.collapsed.tools ??
-        (finds || chip?.kind !== 'assets' || settings !== undefined || (thing !== undefined && thing.id !== SEVERAL))));
-  const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
+        (hasChips ||
+          finds ||
+          chip?.kind !== 'assets' ||
+          settings !== undefined ||
+          (thing !== undefined && thing.id !== SEVERAL))));
+  const toolsCollapsed =
+    size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? (size === 'landscape' && hasChips));
   const shows = settings ? 'settings' : bare ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). Without
      the tools it has their room as well (V2LokiArena). */
