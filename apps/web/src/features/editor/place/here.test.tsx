@@ -203,3 +203,12 @@ it('takes back what the game refuses, and says why', async () => {
   await room.place('Rug', 2, 2);
   expect(room.game.pieces()).toEqual(['2,2']);
 });
+
+it('places a card without a picture, as the map does', async () => {
+  const room = await openRoom(ROOMS[0]![1], 'block');
+  await room.place('Mark', 1, 2);
+  expect(room.game.pieces()).toEqual(['1,2']);
+  expect(Object.values(room.game.applyHere.mock.lastCall![0].objects)).toMatchObject([
+    { asset: 'item:mark', props: { item: 'mark' } },
+  ]);
+});

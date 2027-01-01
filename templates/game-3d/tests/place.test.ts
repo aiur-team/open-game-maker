@@ -1,6 +1,10 @@
 import type { SceneDoc } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
+import { pointOf } from '@ogm/contracts/browser';
+
+import { DEFAULT_PLAN, DEFAULT_ROOM } from '../src/plan.js';
+import { createScene } from '../src/scene.js';
 import { drawn } from './drawn.js';
 import { running } from './running.js';
 
@@ -62,4 +66,72 @@ it('plays in its own room when no place can be had', async () => {
   const broken = { list: async () => [{ scene: 'gone', rev: 1, hash: '0'.repeat(64) }], read: () => Promise.reject() };
   for (const scenes of [undefined, pool(), pool(drawn(['##'])), broken])
     expect((await running(undefined, { scenes })).controller.position()).toEqual([-3, 1, 0]);
+});
+
+/** What the editor is told about the place the player stands in. */
+const standing = (instance: Awaited<ReturnType<typeof running>>['instance']) => {
+  const here = instance.sceneHere!();
+  if (!here || 'refused' in here) throw new Error(here?.refused);
+  return here;
+};
+const withWall = (doc: SceneDoc, x: number, y: number): SceneDoc => {
+  const wall = { asset: 'item:wall', layer: 'objects', pose: { x, y }, props: { item: 'wall' } };
+  return { ...doc, objects: { ...doc.objects, wall } };
+};
+
+it('takes a wall into the room the player stands in, and everybody stays where they are', async () => {
+  const { controller, instance, run } = await running();
+  run(20);
+  const before = instance.serialize();
+  const { key, doc, from, ground } = standing(instance);
+  expect(from, 'nobody saved this room').toBeUndefined();
+  const scene = createScene(DEFAULT_PLAN);
+  controller.onPlace(scene.setPlan);
+
+  instance.liveEdit!.applyScene(withWall(doc, 9, 9), key);
+  expect(instance.serialize()).toEqual(before);
+  expect(scene.worldToScreen('object:wall')).not.toBeNull();
+  const { x, y } = scene.worldToScreen('object:wall')!;
+  expect(scene.pick(x, y)).toEqual([{ kind: 'entity', id: 'object:wall' }]);
+  const [wallX, , wallZ] = pointOf(ground, { x: 9, y: 9 });
+  expect(instance.playFrom!([wallX, 0, wallZ]), 'it is solid').toMatchObject({ ok: false });
+
+  // In play it is a wall like the others, and pointing finds the player again.
+  instance.liveEdit!.setMode('play');
+  expect(scene.worldToScreen('object:wall')).toBeNull();
+  expect(standing(instance)).toMatchObject({ key, doc: { objects: { wall: {} } } });
+  scene.dispose();
+});
+
+it('moves only a player who would stand in the new wall', async () => {
+  const { controller, instance } = await running();
+  instance.net!.spawn(1, 'player_1');
+  const { doc, key } = standing(instance);
+  instance.playFrom!([0, 0, 0]);
+  instance.liveEdit!.applyScene(withWall(doc, 6, 6), key);
+  expect(controller.position()).toEqual([-3, 1, 0]);
+  expect(controller.position('player_1')).toEqual([3, 1, 0]);
+});
+
+it('goes on in the changed room after a reload, once the editor has saved it', async () => {
+  const { instance } = await running();
+  const { doc, key } = standing(instance);
+  const saved = { ...withWall(doc, 9, 9), scene: 'scene-1' };
+  instance.liveEdit!.applyScene(saved, key);
+  expect(standing(instance).key, 'it is still the same place').toBe(key);
+
+  const again = await running(undefined, { scenes: pool(saved), save: instance.serialize() });
+  expect(standing(again.instance)).toMatchObject({ doc: saved, from: { scene: 'scene-1', rev: 1 } });
+  // A save from before the change is still in the room every new game has.
+  const old = await running(undefined, {
+    scenes: pool(saved),
+    save: { saveSchemaVersion: 1, data: { tick: 1, players: {} } },
+  });
+  expect(standing(old.instance).doc).toEqual(DEFAULT_ROOM);
+});
+
+it('leaves a drawing that was only opened from the map to the map', async () => {
+  const { instance } = await running();
+  instance.loadScene!(head(drawn(['s#'])));
+  expect(instance.sceneHere!()).toMatchObject({ refused: expect.any(String) });
 });

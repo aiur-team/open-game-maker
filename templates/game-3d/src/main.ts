@@ -126,10 +126,11 @@ async function start() {
     sceneHandle = createScene(DEFAULT_PLAN);
     let plan = DEFAULT_PLAN;
     const frameEditorCamera = () => editorCamera && frameAll(editorCamera.camera as OrthographicCamera, canvas, plan);
-    const offPlace = controller.onPlace((next) => {
+    const offPlace = controller.onPlace((next, drawing) => {
       plan = next;
-      sceneHandle?.setPlan(plan);
-      frameEditorCamera();
+      sceneHandle?.setPlan(plan, drawing);
+      /* The picture stands still while the creator changes what is in it. */
+      if (!drawing) frameEditorCamera();
     });
     loader.attachRenderer(rendererHandle.renderer);
     const syncWalkers = drawWalkers(sceneHandle.scene);

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { sceneItemAsset, type SceneDoc } from '@ogm/contracts/browser';
+import type { SceneDoc } from '@ogm/contracts/browser';
 
 import type { PagePoint } from '../canvas-view';
 import { put, record, type Cell } from '../map/edit';
@@ -10,7 +10,7 @@ import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
 import { useEditorShell } from '../shell';
 import type { Drag } from '../tools/press';
-import type { PlaceCard } from './cards';
+import { sceneAsset, type PlaceCard } from './cards';
 import { usePlacing, type CardCanvas } from './placing';
 
 /** The cells on the line from one to another, with both. */
@@ -44,10 +44,10 @@ export function useSceneCanvas(): CardCanvas {
     return open.map.pack.cellAt(open.doc, mapPoint(open.map.canvas, open.map.view, point));
   };
   /** The scene with a card on a cell. */
-  const withCard = ({ art: look, asset, item }: PlaceCard, cell: Cell) => {
+  const withCard = (card: PlaceCard, cell: Cell) => {
+    const { asset, item } = card;
     const open = now();
-    /* One whose asset is gone is not one without an asset. */
-    const art = look ?? (asset === undefined ? sceneItemAsset(item.id) : undefined);
+    const art = sceneAsset(card);
     if (!open || art === undefined || !canDraw(open.map.pack, open.drawing.sprites, art)) return undefined;
     const next = put(open.doc, open.map.pack, cell, art, asset === undefined ? item.id : undefined);
     return next && { ...open, next, changes: next.doc !== open.doc };

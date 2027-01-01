@@ -6,8 +6,8 @@ import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
-import { createPlaces, spawnPlayer } from './places.js';
-import { isOver, type Plan } from './plan.js';
+import { createPlaces, spawnPlayer, type PlaceListener } from './places.js';
+import { isOver } from './plan.js';
 import { putPlayer } from './play-from.js';
 
 export interface LevelDesign {
@@ -95,7 +95,7 @@ export function createGame(): {
   attachScene(adapter: SceneAdapter): void;
   onDesignChange(listener: (design: LevelDesign) => void): () => void;
   /** The place now, and every other one from then on. */
-  onPlace(listener: (plan: Plan) => void): () => void;
+  onPlace(listener: PlaceListener): () => void;
   setSceneryAssetValidator(validate: (id: string) => boolean): void;
   setSceneryImageValidator(validate: (id: string) => boolean): void;
   /** The last bridge `editor.camera`; `undefined` keeps the manifest rig. */
@@ -177,6 +177,10 @@ export function createGame(): {
 
       const instance: GameInstance<LevelDesign, GameSave> = {
         ...arena.hooks,
+        editorArena(update) {
+          places.close();
+          arena!.hooks.editorArena(update);
+        },
         pause() {},
         resume() {},
         dispose() {

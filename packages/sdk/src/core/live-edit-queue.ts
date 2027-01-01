@@ -55,7 +55,12 @@ export function createLiveEditQueue<D, S>(current: () => RuntimeImpl<D, S> | und
       if (pending === queued) pending = undefined;
     });
   }
-  function waitForHook(active: RuntimeImpl<D, S>, result: Promise<void>, success: () => void, failure: () => void) {
+  function waitForHook(
+    active: RuntimeImpl<D, S>,
+    result: Promise<void>,
+    success: () => void,
+    failure: (error: unknown) => void,
+  ) {
     return new Promise<void>((resolve) => {
       let settled = false;
       const timer = setTimeout(() => {
@@ -83,7 +88,7 @@ export function createLiveEditQueue<D, S>(current: () => RuntimeImpl<D, S> | und
       };
       void result.then(
         () => finish(success),
-        () => finish(failure),
+        (error: unknown) => finish(() => failure(error)),
       );
     });
   }

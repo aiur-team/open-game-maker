@@ -120,6 +120,7 @@ first screen that uses them.
   place as a scene document, where its cells lie in the world (`ground`), and the cells that are `taken` by what the
   document leaves out. Or `{ refused }` in a few plain words. `liveEdit.applyScene(doc, here)` then shows a changed document
   in that place at once and leaves the player, the camera and the run alone; without `here` it means what it did before.
+  A change it cannot take is an `Error` with a few plain words: the editor takes the change back and shows them.
   `cellOf(ground, point)` and `pointOf(ground, cell)` from `@ogm/contracts/browser` turn points into cells and back. A
   changed place is saved as a scene, in the game's pool: `from` names the one it came from. The editor knows the things in
   it by their scene units, `object:<id>` and `tile:<layer>:<x>,<y>`: `pick`, `worldToScreen`, `setSelection` and `drawRings`

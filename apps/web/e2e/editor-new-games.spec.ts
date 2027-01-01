@@ -186,6 +186,45 @@ test('a new 3D game has a place to walk in from a shape and a name, and its open
   await expect(map).toBeVisible();
 });
 
+test('a wall goes into the room the player stands in, and Play goes on in it (#5148)', async ({ page }, {
+  project,
+}) => {
+  await openTemplate(page, 'game-3d');
+  await routeScenes(page, []);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const game = () =>
+    gameFrame(page)!.evaluate(() => {
+      const text = (window as Window & { render_game_to_text?(): string }).render_game_to_text?.();
+      const { state } = JSON.parse(text!) as { state: { players: Record<string, { position: number[] }> } };
+      return { started: performance.timeOrigin, at: state.players.player_0!.position };
+    });
+
+  await category(page, 'Map').click();
+  await expect(card(page, 'Wall')).toBeVisible();
+  const before = await game();
+  const hand = await creator(page, project.name === 'phone');
+  const ring = page.locator('.ev-canvas .selring');
+  await card(page, 'Wall').click();
+  await hand.tap(await stage(page, 0.56, 0.36));
+  await expect(ring).toHaveCount(1);
+
+  const from = await middle(ring);
+  const to = { x: from.x - 60, y: from.y + 10 };
+  await choose(page, 'Select');
+  await hand.drag(from, to);
+  await expect.poll(async () => Math.abs((await middle(ring)).x - to.x)).toBeLessThan(30);
+  await button('Undo').click();
+  await expect(button('Redo')).toBeEnabled();
+  await button('Redo').click();
+
+  await mode(page, 'Play').click();
+  await expect(button('Pause')).toBeVisible();
+  expect(await game()).toEqual(before);
+  await mode(page, 'Edit').click();
+  await button('Places').click();
+  await expect(page.getByRole('button', { name: /from the pool$/u })).toHaveCount(1);
+});
+
 for (const name of ['game-2d', 'game-3d'])
   test(`a finger works a new ${name} on a phone, and the play buttons stay free`, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'a touch screen');

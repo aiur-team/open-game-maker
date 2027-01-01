@@ -107,6 +107,16 @@ it('hands over the place the player stands in and shows a change there, and the 
   expect(applyScene.mock.calls).toEqual([[doc, here.key]]);
   expect(runtime.instance).toBe(before);
   expect(setMode.mock.calls).toEqual([['edit']]);
+  /* The creator reads why a change is not taken, also from a game that finds out later. */
+  const door = new Error('The door has to stay free');
+  applyScene.mockImplementationOnce(() => {
+    throw door;
+  });
+  send('scene.apply', { doc, here: here.key });
+  applyScene.mockRejectedValueOnce(door);
+  send('scene.apply', { doc, here: here.key });
+  const no = { ok: false, error: door.message };
+  await vi.waitFor(() => expect(sent('scene.applied')).toEqual([{ ok: true }, no, no]));
   answer = { refused: 'The boss is here' };
   send('editor.scene.here', {});
   answer = { ...here, key: '' };
