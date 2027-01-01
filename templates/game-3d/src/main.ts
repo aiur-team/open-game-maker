@@ -166,9 +166,12 @@ async function start() {
         return (cameraRigs!.active as ThreeCameraRig).camera;
       }
       if (!editorCamera) {
-        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-        frameAll(camera, canvas, plan);
-        editorCamera = new EditorCamera({ camera, canvas, view: 'iso' });
+        editorCamera = new EditorCamera({
+          camera: new OrthographicCamera(-1, 1, 1, -1, 0.1, 200),
+          canvas,
+          view: 'iso',
+        });
+        frameEditorCamera();
       }
       const key = `${command.mode}:${command.target ?? ''}`;
       if (key !== appliedCamera) {

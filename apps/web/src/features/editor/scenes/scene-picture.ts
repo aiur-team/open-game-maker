@@ -86,7 +86,8 @@ export async function drawScenePicture(
   canvas.width = canvas.height = SIZE;
   const view = openingView(pack, doc, pieces, { width: SIZE, height: SIZE }, { top: 0, bottom: 0, cell: CELL });
   context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-  const style = getComputedStyle(document.documentElement);
+  /* The editor's board has the colours of its parts. */
+  const style = getComputedStyle(document.querySelector('.ogm-board') ?? document.documentElement);
   const token = (name: string) => style.getPropertyValue(name).trim();
   for (const piece of pieces) {
     const drawn = images.get(keyOf(piece));

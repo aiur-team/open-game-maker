@@ -6,8 +6,8 @@ import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
-import { createPlaces, refusal, spawnPlayer } from './places.js';
-import { findings, isOver, planOf, type Plan } from './plan.js';
+import { createPlaces, spawnPlayer } from './places.js';
+import { isOver, type Plan } from './plan.js';
 import { putPlayer } from './play-from.js';
 
 export interface LevelDesign {
@@ -187,19 +187,7 @@ export function createGame(): {
           for (const listener of designListeners) listener(structuredClone(design));
           return 'live';
         },
-        checkScene: (doc) => findings(planOf(doc)),
-        loadScene({ doc }) {
-          places.startIn(doc, state);
-          return refusal(places.plan());
-        },
-        tryScene({ doc }, _fields, from) {
-          const tried = planOf(doc);
-          const refused = refusal(tried);
-          if (refused) return refused;
-          places.startIn(doc, state);
-          if (from) putPlayer(state.players.player_0, tried, [from.x - tried.middle.x, 0, from.y - tried.middle.y]);
-          return undefined;
-        },
+        ...places.hooks(() => state),
         rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
         serialize: () => ({ saveSchemaVersion: 1, data: cloneSave(state) }),
         restore: (saved: SaveData<GameSave>) => goOn(saved.data),

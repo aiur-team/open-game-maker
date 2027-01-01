@@ -1,8 +1,9 @@
 import { isFree } from '@gm/sdk/motion';
-import type { HostApi, SceneDoc } from '@ogm/contracts';
+import type { GameInstance, HostApi, SceneDoc } from '@ogm/contracts';
 
-import { PLAYER_GROUND_Y, PLAYER_RADIUS, type GameSave, type PlayerState } from './game.js';
+import { PLAYER_GROUND_Y, PLAYER_RADIUS, type GameSave, type LevelDesign, type PlayerState } from './game.js';
 import { DEFAULT_PLAN, findings, planOf, solidBoxes, type Plan } from './plan.js';
+import { putPlayer } from './play-from.js';
 
 /** A player on a start of the place, or in a drawing that has none yet on its first cell. */
 export function spawnPlayer({ starts, cells }: Plan, playerIndex: number, playerId: string): PlayerState {
@@ -11,7 +12,7 @@ export function spawnPlayer({ starts, cells }: Plan, playerIndex: number, player
 }
 
 /** Why a place can't be played, as the editor asks for it. */
-export const refusal = (plan: Plan) => {
+const refusal = (plan: Plan) => {
   const { refused } = findings(plan);
   return refused === undefined ? undefined : { refused };
 };
@@ -34,6 +35,15 @@ export function createPlaces() {
       if (!stays(player)) players[player.id] = spawnPlayer(plan, player.playerIndex, player.id);
   };
 
+  /** The players on the starts of a drawing. Nothing of the last place goes along. */
+  const startIn = (doc: SceneDoc, run: GameSave) => {
+    const next = planOf(doc);
+    known.set(doc.scene, next);
+    show(next);
+    run.place = doc.scene;
+    toStarts(run, () => false);
+  };
+
   return {
     plan: () => plan,
     boxes: () => boxes,
@@ -43,14 +53,23 @@ export function createPlaces() {
       listener(plan);
       return () => void listeners.delete(listener);
     },
-    /** The players on the starts of a drawing. Nothing of the last place goes along. */
-    startIn(doc: SceneDoc, run: GameSave): void {
-      const next = planOf(doc);
-      known.set(doc.scene, next);
-      show(next);
-      run.place = doc.scene;
-      toStarts(run, () => false);
-    },
+    /** What the editor asks a game about a drawing: check it, play it, try it from a point. */
+    hooks: (
+      run: () => GameSave,
+    ): Pick<GameInstance<LevelDesign, GameSave>, 'checkScene' | 'loadScene' | 'tryScene'> => ({
+      checkScene: (doc) => findings(planOf(doc)),
+      loadScene({ doc }) {
+        startIn(doc, run());
+        return refusal(plan);
+      },
+      tryScene({ doc }, _fields, from) {
+        const refused = refusal(planOf(doc));
+        if (refused) return refused;
+        startIn(doc, run());
+        if (from) putPlayer(run().players.player_0, plan, [from.x - plan.middle.x, 0, from.y - plan.middle.y]);
+        return undefined;
+      },
+    }),
     /** Goes on where a saved run was. In a place that is gone, or where a wall stands now, a player starts again. */
     goOn(saved: GameSave, now: string | undefined): GameSave {
       const there = known.get(saved.place);

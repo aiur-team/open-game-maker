@@ -60,7 +60,7 @@ function drawBlock(
   token: ReadToken,
 ) {
   const { label, look } = blocks[asset] ?? { label: assetName(asset) };
-  const color = look?.color ?? token('--map-plain');
+  const color = look?.color ?? token('--editor-shape');
   const height = look?.height ?? PLAIN_HEIGHT;
   const ink = token('--map-ink');
   const lift = pack.cellCenter(doc, { x, y }).y - center.y;
