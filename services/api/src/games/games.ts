@@ -82,8 +82,18 @@ function liveVersion(db: Db, gameId: string) {
   return live ? { liveVersion: promotionResponse(live) } : {};
 }
 
+const gameQuery = prepared((db: Db) =>
+  db
+    .select()
+    .from(schema.games)
+    .where(eq(schema.games.id, sql.placeholder('gameId')))
+    .prepare(),
+);
+
+export const gameRow = (db: Db, gameId: string): GameRow | undefined => gameQuery(db).get({ gameId });
+
 export function findGame(db: Db, id: string): GameRow {
-  const game = db.select().from(schema.games).where(eq(schema.games.id, id)).get();
+  const game = gameRow(db, id);
   if (!game) throw new HttpError(404, 'game_not_found');
   return game;
 }
