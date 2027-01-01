@@ -1,9 +1,10 @@
 import { access, open } from 'node:fs/promises';
 import { join } from 'node:path';
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { ImageSlots, uiLibraryPathSchema, type Principal, type SlotId, type ViewportId } from '@ogm/contracts';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import { mapImagePaths, socialImageEntry, type DisplayImage } from '../builds/display-images.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
@@ -183,6 +184,14 @@ export function gameMediaBuilds(deps: Pick<AppDeps, 'db'>, gameIds: string[]) {
     .all();
 }
 
+const gameQuery = prepared((db: Db) =>
+  db
+    .select()
+    .from(schema.games)
+    .where(eq(schema.games.id, sql.placeholder('gameId')))
+    .prepare(),
+);
+
 /** Media belongs to the current main build; display variants have their own content address. */
 export async function gameMedia(
   deps: AppDeps,
@@ -201,10 +210,9 @@ export async function gameMedia(
     entries.push(
       ...(await Promise.all(
         branches.slice(index, index + 8).map(async ({ gameId, buildId: visibleBuildId, draftBuildId }) => {
-          const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-          const releaseBuildId = currentPublishedBuild(deps, gameId);
+          const game = gameQuery(deps.db).get({ gameId });
           const owner = !!viewer && !!game && canAccessDraft(deps, game, viewer.principal);
-          const buildId = viewer ? (owner ? draftBuildId : releaseBuildId) : visibleBuildId;
+          const buildId = viewer ? (owner ? draftBuildId : currentPublishedBuild(deps, gameId)) : visibleBuildId;
           if (!buildId) return [gameId, {}] as const;
           let directory: string;
           try {

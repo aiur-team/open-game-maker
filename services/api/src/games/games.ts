@@ -5,6 +5,7 @@ import type { Db } from '@ogm/db';
 import { schema } from '@ogm/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
@@ -200,13 +201,17 @@ export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {
   );
 }
 
-export function getGameAccess(db: Db, gameId: string, userId: string): 'hide' | 'play' | 'edit' | undefined {
-  return db
+const accessQuery = prepared((db: Db) =>
+  db
     .select({ access: schema.gameAccess.access })
     .from(schema.gameAccess)
     .innerJoin(schema.user, sql`lower(${schema.user.email}) = ${schema.gameAccess.email}`)
-    .where(and(eq(schema.gameAccess.gameId, gameId), eq(schema.user.id, userId)))
-    .get()?.access;
+    .where(and(eq(schema.gameAccess.gameId, sql.placeholder('gameId')), eq(schema.user.id, sql.placeholder('userId'))))
+    .prepare(),
+);
+
+export function getGameAccess(db: Db, gameId: string, userId: string): 'hide' | 'play' | 'edit' | undefined {
+  return accessQuery(db).get({ gameId, userId })?.access;
 }
 
 export function createGameRow(

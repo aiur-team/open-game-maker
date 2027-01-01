@@ -6,6 +6,36 @@ import { schema, type Db } from '@ogm/db';
 import { asc, eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
+import { prepared } from '../app/prepared.js';
+
+const repositoryQuery = prepared((db: Db) =>
+  db
+    .select({ slug: schema.games.slug, owner: schema.games.githubOwner, repo: schema.games.githubRepo })
+    .from(schema.games)
+    .where(eq(schema.games.id, sql.placeholder('gameId')))
+    .prepare(),
+);
+const daemonQuery = prepared((db: Db) =>
+  db
+    .select()
+    .from(schema.gameDaemons)
+    .where(eq(schema.gameDaemons.slug, sql.placeholder('slug')))
+    .prepare(),
+);
+const oldSlugsQuery = prepared((db: Db) =>
+  db
+    .select({ slug: schema.gameSlugs.slug })
+    .from(schema.gameSlugs)
+    .where(eq(schema.gameSlugs.gameId, sql.placeholder('gameId')))
+    .prepare(),
+);
+const repositoryDaemonsQuery = prepared((db: Db) =>
+  db
+    .select()
+    .from(schema.gameDaemons)
+    .where(sql`lower(${schema.gameDaemons.repo}) = ${sql.placeholder('repo')}`)
+    .prepare(),
+);
 
 // A daemon is keyed by the game's slug, so a game id resolves to its row through the game's own slug. Two games in
 // one instance repository therefore reach their own daemon and never each other's. A game registered into a
@@ -16,35 +46,23 @@ export function daemonRowForGame(
   gameId: string,
   repository?: string,
 ): typeof schema.gameDaemons.$inferSelect | undefined {
-  const game = db
-    .select({ slug: schema.games.slug, owner: schema.games.githubOwner, repo: schema.games.githubRepo })
-    .from(schema.games)
-    .where(eq(schema.games.id, gameId))
-    .get();
+  const game = repositoryQuery(db).get({ gameId });
   if (!game?.slug) return undefined;
   const repo =
     repository?.toLowerCase() ?? (game.owner && game.repo ? `${game.owner}/${game.repo}`.toLowerCase() : undefined);
   const matching = (slug: string) => {
-    const row = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, slug)).get();
+    const row = daemonQuery(db).get({ slug });
     return row && (!repo || row.repo.toLowerCase() === repo) ? row : undefined;
   };
   const current = matching(game.slug);
   if (current) return current;
-  const previous = db
-    .select({ slug: schema.gameSlugs.slug })
-    .from(schema.gameSlugs)
-    .where(eq(schema.gameSlugs.gameId, gameId))
-    .all();
+  const previous = oldSlugsQuery(db).all({ gameId });
   for (const { slug: oldSlug } of previous) {
     const daemon = matching(oldSlug);
     if (daemon) return daemon;
   }
   if (!repo) return undefined;
-  const shared = db
-    .select()
-    .from(schema.gameDaemons)
-    .where(sql`lower(${schema.gameDaemons.repo}) = ${repo}`)
-    .all();
+  const shared = repositoryDaemonsQuery(db).all({ repo });
   const registered = shared.filter((row) => isRegisteredDaemon(homedir(), row));
   return registered.length === 1 ? registered[0] : undefined;
 }

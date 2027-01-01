@@ -1,7 +1,8 @@
 import { schema, type Db } from '@ogm/db';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
+import { prepared } from '../app/prepared.js';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { draftTurnPending } from '../new-game/draft-turns.js';
@@ -38,13 +39,17 @@ export function wizardStillFinishing(game: GameRow, now = Date.now()): boolean {
   return now - Date.parse(game.createdAt) < WIZARD_FINISH_MS;
 }
 
-export function attachedDraft(db: Db, gameId: string): GameDraft | undefined {
-  return db
+const draftQuery = prepared((db: Db) =>
+  db
     .select()
     .from(schema.gameDrafts)
-    .where(eq(schema.gameDrafts.gameId, gameId))
+    .where(eq(schema.gameDrafts.gameId, sql.placeholder('gameId')))
     .orderBy(desc(schema.gameDrafts.updatedAt))
-    .get();
+    .prepare(),
+);
+
+export function attachedDraft(db: Db, gameId: string): GameDraft | undefined {
+  return draftQuery(db).get({ gameId });
 }
 
 export function hasNewGameJob(db: Db, gameId: string): boolean {
