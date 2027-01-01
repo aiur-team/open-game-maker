@@ -156,6 +156,10 @@ export function rowSize(left: number, right: number): string | undefined {
   return left > 0 && right > 0 && left + right === 5 ? ROW_OF_FIVE_SIZE : undefined;
 }
 
+/** The edge row a button of a sided tap set lines up in; one with a slot or position takes that place instead (#4927). */
+export const rowSide = (button: { side?: 'left' | 'right'; slot?: unknown; position?: unknown }) =>
+  button.side ?? (button.slot || button.position ? undefined : 'right');
+
 /** Line a tap button up at its side, `index` places from the left in a row of `count`; `size` when it is not the usual. */
 export function placeInRow(
   button: HTMLElement,

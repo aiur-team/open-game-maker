@@ -38,7 +38,8 @@ describe('marketing-site redirects', () => {
       '/auth/*  https://app.example/auth/:splat  302!',
       '/api/*  https://app.example/api/:splat  302!',
       '/docs  /docs/index.html  200',
-      '/agent  https://app.example/agent.md  200!',
+      '/agent  https://app.example/agent.md  302!',
+      '/agent.md  https://app.example/agent.md  302!',
       '/:slug  https://app.example/play/:slug  302',
     ]);
   });

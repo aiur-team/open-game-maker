@@ -244,7 +244,10 @@ const controlButtonShape = {
   icon: touchIconSchema,
   label: z.string().min(1).max(80),
   behavior: z.enum(['tap', 'hold']),
-  /** The screen edge for this button in a `tap` set; sided buttons line up at their edge in display order. */
+  /**
+   * The screen edge for this button in a `tap` set; sided buttons line up at their edge in display order. In such a set,
+   * a button without a side that has a `slot` or `position` takes that place instead, clear of the edge rows.
+   */
   side: z.enum(['left', 'right']).optional(),
   /**
    * `bottom-center` pins the button at the bottom middle of the screen instead of the button cluster; `mid-left` and
@@ -309,10 +312,16 @@ function validatePointerSet(
 }
 
 function validateDiamond(
-  set: { buttonLayout?: string; buttons: { slot?: string; primary?: boolean; position?: string }[] },
+  set: {
+    layout?: string;
+    buttonLayout?: string;
+    buttons: { side?: string; slot?: string; primary?: boolean; position?: string }[];
+  },
   ctx: z.RefinementCtx,
 ): void {
-  const placed = set.buttons.filter((button) => !button.position);
+  /* In a sided tap set only the buttons with a slot form the diamond; the rest line up at their edge. */
+  const sided = set.layout === 'tap' && set.buttons.some((button) => button.side);
+  const placed = set.buttons.filter((button) => !button.position && !(sided && (button.side || !button.slot)));
   const slots = placed.flatMap((button) => (button.slot ? [button.slot] : []));
   if (set.buttonLayout !== 'diamond') {
     if (slots.length || set.buttons.some((button) => button.primary))

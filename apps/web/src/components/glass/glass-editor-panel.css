@@ -183,9 +183,10 @@
 .ev[data-size='landscape'] .rp:has(.tiles + .set) {
   width: 360px;
 }
-/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. A list that goes on
-   under it ends above the edge (prototypes/ui/editor-presets). */
-.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set):not(:has(> .beyond:not([data-tucked]))) {
+/* The desktop boards have no scroll box: a last button's glow reaches the edge. editor-look and -presets have one. */
+.ev[data-size='desktop']:not([data-shows='look'])
+  .rp
+  > .scr:last-child:has(> .set):not(:has(> .beyond:not([data-tucked]))) {
   margin-bottom: -12px;
   padding-bottom: 12px;
 }
@@ -197,7 +198,13 @@
   width: 400px;
 }
 /* The *Landscape boards: 340px for settings and tracks, 300px for a game's own controls, 360px for what a test tries. */
-.ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
+.ev[data-size='landscape']:is(
+    [data-shows='settings'],
+    [data-shows='properties'],
+    [data-shows='sound'],
+    [data-shows='look']
+  )
+  .rp {
   width: 340px;
 }
 .ev[data-size='landscape'][data-shows='test'] .rp {
