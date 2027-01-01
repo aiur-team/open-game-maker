@@ -138,6 +138,7 @@ it('shows the key with a button to copy it when the clipboard refused', async ()
   writeText.mockRejectedValueOnce(new Error('denied'));
   const dialog = await open();
   create(dialog);
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Copy' }));
+  await within(dialog).findByText(KEY);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(copied).toEqual([KEY]));
 });
