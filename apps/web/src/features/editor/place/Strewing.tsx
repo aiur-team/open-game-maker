@@ -85,16 +85,16 @@ function Amount({
             displayValue={`${amount}%`}
             onChange={(event) => move(event.currentTarget.valueAsNumber)}
           />
+          <GlassBoardButton
+            className="again"
+            aria-label="Reshuffle"
+            disabled={!amount}
+            onClick={() => save({ amount, seed: newSeed() })}
+          >
+            <EditorIcon name="shuffle" size={20} />
+          </GlassBoardButton>
         </GlassDevControl>
       </div>
-      <GlassBoardButton
-        className="again"
-        aria-label="Reshuffle"
-        disabled={!amount}
-        onClick={() => save({ amount, seed: newSeed() })}
-      >
-        <EditorIcon name="shuffle" size={20} />
-      </GlassBoardButton>
     </div>
   );
 }
