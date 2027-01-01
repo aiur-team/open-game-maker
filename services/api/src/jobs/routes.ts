@@ -29,6 +29,7 @@ import { prepareOwnerCaptures, reportLog } from '../reports/owner-captures.js';
 import { scheduleReportCaptures } from '../reports/capture-delivery.js';
 import { listSince } from '../build-chat/store.js';
 import { allowsMeteredDispatch } from '../gameplay/policy.js';
+import { requireUsableAssets } from '../game-conversation/attached-assets.js';
 import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 
 export const prefix = '/api/v1';
@@ -69,6 +70,7 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, CreateJobRequest);
     if (body.kind === 'scope') throw new HttpError(403, 'scope_job_not_allowed');
     const deps = c.get('deps');
+    requireUsableAssets(deps.db, body.plan.summary, { gameId: body.gameId, userId: principal.userId });
     if (body.idempotencyKey?.startsWith('chat:')) {
       const turn = deps.config.gameConversationEnabled
         ? true
