@@ -69,6 +69,12 @@
   z-index: 2;
 }
 
+/* The app's Menu button ends the Builds header as it ends the chat's (TicketChat.dc.html): Close stands left of it,
+   so both can be pressed. The room is the orb less the panel's 12px padding, plus an 8px gap. */
+.app-chrome:has(> .studio-menu-control) .build-chat-panel-head {
+  padding-right: calc(var(--studio-orb-size, 50px) - 4px);
+}
+
 .build-chat-panel-head h3 {
   margin: 0;
   font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--display);
@@ -198,7 +204,8 @@
 }
 
 @media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
-  .app-chrome:has(.build-chat-dock[data-state='chat']) .studio-logo {
+  /* The open dock takes the logo's corner on a phone, the Builds list as much as the chat. */
+  .app-chrome:has(.build-chat-dock) .studio-logo {
     display: none;
   }
 
