@@ -47,7 +47,11 @@ export function newGameFonts(styles: { id: string }[]): Record<string, AppFixtur
       ),
     },
     session: {
-      'ogm.newGame.1': JSON.stringify({ userId: 'u1', values: { choices: { family: { picks: ['isometric-2d'] } } } }),
+      'ogm.newGame.1': JSON.stringify({
+        userId: 'u1',
+        at: Date.now(),
+        values: { choices: { family: { picks: ['isometric-2d'] } } },
+      }),
     },
     async arrive(page) {
       await page.getByRole('button', { name: 'Alegreya', pressed: true }).waitFor(timeout);
