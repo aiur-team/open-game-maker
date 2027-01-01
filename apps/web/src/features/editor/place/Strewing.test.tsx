@@ -116,3 +116,20 @@ it('is not there without the ground it stands on', async () => {
   await openScene({ categories: [category] });
   expect(screen.queryByRole('slider', { name: 'Dressing' })).toBeNull();
 });
+
+it('strews the blocks of a game that has no art yet', async () => {
+  await openScene({ categories: [category] });
+  const { pack } = useOpenMap.getState().map!;
+  const ground = Object.values(room.objects!).filter(({ props }) => props?.item === 'floor');
+  const plain = {
+    ...present(),
+    objects: Object.fromEntries(ground.map((object, at) => [`floor-${at}`, { ...object, asset: 'item:floor' }])),
+  };
+  const next = strew(
+    plain,
+    { pack, sprites: {}, items: [{ id: 'bush' }], on: [{ id: 'floor' }] },
+    { amount: 60, seed: 5 },
+  );
+  expect(strewn(next).length).toBeGreaterThan(5);
+  expect(new Set(strewn(next).map(([, { asset }]) => asset))).toEqual(new Set(['item:bush']));
+});

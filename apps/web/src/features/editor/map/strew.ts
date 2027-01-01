@@ -1,5 +1,5 @@
 import { scatterOpen } from '@gm/sdk/proc';
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneObject } from '@ogm/contracts/browser';
+import { SCENE_MODEL_PACK_ADAPTER, sceneItemAsset, type SceneDoc, type SceneObject } from '@ogm/contracts/browser';
 
 import { cellKey, type Cell } from './edit';
 import { canDraw, type MapPack, type Sprites } from './pack';
@@ -24,15 +24,17 @@ const isStrewn = ({ props }: SceneObject) => props?.scattered !== undefined;
 export const strewnOf = (doc: SceneDoc): Strewn | undefined =>
   Object.values(doc.objects).find(isStrewn)?.props?.scattered as Strewn | undefined;
 
+/** What a piece of this item looks like: its asset, or its block. */
+const artOf = ({ id, asset }: Item) => asset ?? sceneItemAsset(id);
+
 const ground = (doc: SceneDoc, on: readonly Item[]) => {
   const items = new Set(on.map(({ id }) => id));
-  const assets = new Set(on.map(({ asset }) => asset));
+  const assets = new Set(on.map(artOf));
   return Object.values(doc.objects).filter(({ asset, props }) =>
     typeof props?.item === 'string' ? items.has(props.item) : assets.has(asset),
   );
 };
-const drawable = ({ pack, sprites, items }: Around) =>
-  items.filter((item): item is Required<Item> => item.asset !== undefined && canDraw(pack, sprites[item.asset]));
+const drawable = ({ pack, sprites, items }: Around) => items.filter((item) => canDraw(pack, sprites, artOf(item)));
 
 /** Whether anything can be strewn here: on a scene of models that has the ground for it. */
 export const canStrew = (doc: SceneDoc, around: Around): boolean =>
@@ -61,7 +63,7 @@ export function strew(doc: SceneDoc, around: Around, { amount, seed }: Strewn): 
     let id = `strewn-${cellKey(cell).replace(',', '_')}`;
     while (objects[id]) id += '_';
     const props = { item: item.id, scattered: { amount, seed } };
-    objects[id] = { asset: item.asset, layer, pose: { ...cell }, rotation: 0, props };
+    objects[id] = { asset: artOf(item), layer, pose: { ...cell }, rotation: 0, props };
   }
   return {
     ...doc,
