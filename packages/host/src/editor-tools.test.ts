@@ -110,3 +110,16 @@ it('takes no answer with more cells than a map can mark', () => {
   expect(takes({ ok: true, openings: cells(17) })).toBe(false);
   expect(takes({ ok: true, at: [{ x: 0.5, y: 0 }] })).toBe(false);
 });
+
+/* A floor with a plan, and an order of levels without one: both are a draw. */
+it('takes one draw from a pool, with a plan or without, and no plan it could not show', () => {
+  const takes = (roll: object) =>
+    gameToHostSchema.safeParse({ v: 1, id: 'g-1', t: 'editor.pooled', replyTo: 'h-1', payload: { roll } }).success;
+  const floor = { label: 'Floor 3', rows: ['S..#', '#..E'], scenes: [{ id: 'hall', cells: [{ x: 1, y: 0 }] }] };
+  expect(takes(floor)).toBe(true);
+  expect(takes({ label: 'Order of levels', scenes: [{ id: 'bridge' }, { id: 'hall' }], gaps: ['One short'] })).toBe(
+    true,
+  );
+  expect(takes({ ...floor, rows: ['S.x'] })).toBe(false);
+  expect(takes({ ...floor, rows: Array(65).fill('.') })).toBe(false);
+});
