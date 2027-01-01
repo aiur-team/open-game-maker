@@ -13,6 +13,8 @@ export default defineConfig({
     ],
     // Every `makeApp()` scans the auth context, whose setup reads these names; values are test-only.
     env: {
+      // Fixture remotes are folders, which the API itself never fetches from.
+      GIT_ALLOW_PROTOCOL: 'file:https:ssh',
       OGM_APP_ORIGIN: 'https://makeopen.games',
       OGM_SESSION_SECRET: 'session-secret-for-tests-0123456789abcdef',
       OGM_WS_TOKEN_SECRET: 'ws-token-secret-for-tests-0123456789',

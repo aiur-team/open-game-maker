@@ -17,7 +17,8 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import { hashFile, type Candidate } from './scan.ts';
+import { tryReadGit, type ReadArgs } from '../../packages/config/src/checkout-git.ts';
+import { GIT_LIMIT, hashFile, type Candidate } from './scan.ts';
 
 const MANIFEST_HEAD = 'sha256\tbytes\tverified\toriginal\tcopy\n';
 
@@ -67,12 +68,12 @@ export class SaveRun {
 
   /** Save one commit as a full binary patch and verify it; throws with the reason on any failure. */
   savePatch(ws: string, label: string, commit: string): void {
-    const args = ['-C', ws, 'show', '--binary', '--full-index', '-m', '--first-parent', '--format=raw', commit];
-    const r = spawnSync('git', args, { maxBuffer: 1 << 30, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
-    if (r.status !== 0) throw new Error(`git cannot show ${commit}: ${String(r.stderr).split('\n')[0]}`);
+    const args: ReadArgs = ['show', '--binary', '--full-index', '-m', '--first-parent', '--format=raw', commit];
+    const r = tryReadGit(ws, args, GIT_LIMIT);
+    if (!r.ok) throw new Error(`git cannot show ${commit}: ${r.err.split('\n')[0]}`);
     const dest = join(this.root, label, 'commits', `${commit}.patch`);
     mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
-    const body = r.stdout;
+    const body = r.out;
     writeFileSync(dest, body, { mode: 0o600 });
     fsyncFile(dest);
     const sha256 = createHash('sha256').update(body).digest('hex');
@@ -109,14 +110,19 @@ export class SaveRun {
       if (r.status !== 0) throw new Error(`git ${args[0]}: ${String(r.stderr).split('\n')[0]}`);
       return String(r.stdout);
     };
+    const read = (args: ReadArgs, input: string): string => {
+      const r = tryReadGit(ws, args, { ...GIT_LIMIT, input });
+      if (!r.ok) throw new Error(`git ${args[0]}: ${r.err.split('\n')[0]}`);
+      return r.out.toString();
+    };
     const not = tips.map((t) => `^${t}`).join('\n');
-    const want = run(ws, ['rev-list', '--objects', '--no-object-names', '--stdin', ...refs], not);
-    run(ws, ['bundle', 'create', '-q', dest, '--stdin', ...refs], not);
+    const want = read(['rev-list', '--objects', '--no-object-names', '--stdin', ...refs], not);
+    read(['bundle', 'create', '-q', dest, '--stdin', ...refs], not);
     fsyncFile(dest);
     const proof = mkdtempSync(join(dirname(dest), '.proof-'));
     try {
       run(proof, ['init', '-q', '--bare'], '');
-      const objects = run(ws, ['rev-parse', '--path-format=absolute', '--git-path', 'objects'], '').trim();
+      const objects = read(['rev-parse', '--path-format=absolute', '--git-path', 'objects'], '').trim();
       // The new history rests on commits the remote has; they come from the checkout, the rest must be in the bundle.
       run(proof, ['bundle', 'unbundle', dest], '', { GIT_ALTERNATE_OBJECT_DIRECTORIES: objects });
       const have = new Set(

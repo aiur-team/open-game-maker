@@ -4,9 +4,10 @@ import { schema, type Db } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 
-/** The ids in the lines that a message box puts beside the words when something is attached. */
-function attachedIds(message: string): string[] {
-  return [...message.matchAll(/^Asset IDs: (\[.*\])\r?$/gmu)].flatMap(([, list]) => {
+/** The ids a message box puts in lines of their own for what is attached, and the games' files named anywhere else. */
+function namedIds(message: string): string[] {
+  const inWords = message.match(/(?<![A-Za-z0-9])t3:[A-Za-z0-9][A-Za-z0-9_-]*\//gu) ?? [];
+  const attached = [...message.matchAll(/^Asset IDs: (\[.*\])\r?$/gmu)].flatMap(([, list]) => {
     try {
       const ids: unknown = JSON.parse(list!);
       return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
@@ -15,6 +16,7 @@ function attachedIds(message: string): string[] {
       return [];
     }
   });
+  return [...inWords, ...attached];
 }
 
 /**
@@ -22,7 +24,7 @@ function attachedIds(message: string): string[] {
  * message only from the game the message is about, or from another game its sender has the owner's rights to.
  */
 export function requireUsableAssets(db: Db, message: string, sender: { gameId: string; userId: string }): void {
-  for (const id of attachedIds(message)) {
+  for (const id of namedIds(message)) {
     const slug = /^t3:([^/]+)\//u.exec(id)?.[1];
     if (!slug) continue;
     const games = db

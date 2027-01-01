@@ -33,6 +33,8 @@ export const JobPlan = z.object({
         skills: z.array(z.string()),
         dependsOn: z.array(z.string()),
         acceptanceCriteria: z.array(z.string()),
+        /** The ticket of the game that this step points at (#5036), instead of one filed for it. */
+        issue: z.number().int().positive().optional(),
       }),
     )
     .min(1)

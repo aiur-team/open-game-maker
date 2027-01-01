@@ -1,5 +1,10 @@
 {
-  "approval": null,
+  "approval": {
+    "version": "8ce9c826caa3",
+    "date": "2026-12-31",
+    "words": "Likes: Chat answers with buttons that open or change things; Blue marks show what the chat suggests; Point at two things, say “make 1 like 2”",
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449#issuecomment-8273953976"
+  },
   "code": [
     "prototype.html",
     "asset-browser.css",

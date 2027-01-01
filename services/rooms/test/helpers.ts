@@ -65,7 +65,14 @@ export async function joinOptions(
   room: GameRoom,
   userId: string,
   role: Role,
-  overrides: { buildId?: string; protocol?: number; secret?: string; nowMs?: number; ttlSec?: number } = {},
+  overrides: {
+    buildId?: string;
+    protocol?: number;
+    secret?: string;
+    nowMs?: number;
+    ttlSec?: number;
+    edits?: true;
+  } = {},
 ) {
   const nowMs = overrides.nowMs ?? Date.now();
   return {
@@ -76,6 +83,7 @@ export async function joinOptions(
         gameId: room.state.pin.gameId,
         role,
         name: userId,
+        ...(overrides.edits ? { edits: true } : {}),
         ...(overrides.ttlSec === undefined ? {} : { ttlSec: overrides.ttlSec }),
       },
       overrides.secret ?? GRANT_SECRET,
