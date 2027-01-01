@@ -250,7 +250,8 @@ export class RealBoundaryGate implements BoundaryGate {
         ...(publishes && input.privateInstance === true ? { privateInstance: true } : {}),
         ...(publishes ? { reportAllFindings: true } : {}),
       };
-      if (!publishes) return await this.#evaluate(checked);
+      // A copy brings its original's files along; like a release, they are compared with the host library (#5163).
+      if (!publishes) return await this.#evaluate(checked, input.kind === 'create_game');
       return await this.#evaluatePublish(input, checked);
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
