@@ -36,11 +36,15 @@ async function halfFiledTickets(deps: AppDeps, row: JobRow): Promise<WorkRef[]> 
   const { repo } = ticketHome(game, `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`);
   const issues = deps.registry.issueStateWriter;
   if (!repo || !issues?.findByMarkers) return refs;
-  const planned = JobPlan.parse(JSON.parse(row.plan)).tickets.map(({ key }) => key);
+  // A step that points at a ticket of the game filed none, and stopping the plan leaves that ticket alone.
+  const { tickets } = JobPlan.parse(JSON.parse(row.plan));
+  const planned = tickets.filter(({ issue }) => issue === undefined).map(({ key }) => key);
   const keys =
-    row.kind !== 'new_game'
-      ? planned
-      : [PARENT_TICKET_KEY, ...(row.worker === 'external' ? planned : ['new-game-plan'])];
+    row.worker === 'external'
+      ? [PARENT_TICKET_KEY, ...planned]
+      : row.kind !== 'new_game'
+        ? planned
+        : [PARENT_TICKET_KEY, 'new-game-plan'];
   for (const key of keys) {
     if (recorded.some((t) => t.key === key)) continue;
     const found = await issues.findByMarkers(repo, row.id, key);

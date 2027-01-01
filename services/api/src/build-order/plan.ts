@@ -23,12 +23,39 @@ import { liveCommits } from './live.js';
 export const PLAN_FEATURE = 'plan';
 
 /**
+ * The steps of handed-in plans that point at a ticket the game had already (#5036), the newest plan last. The ticket is
+ * not the plan's own, so no row says this; a plan that was stopped no longer claims it.
+ */
+function pointedSteps(db: Db, gameId: string, repository: string) {
+  const { jobs } = schema;
+  return db
+    .select({ jobId: jobs.id, plan: jobs.plan })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.gameId, gameId),
+        eq(jobs.worker, 'external'),
+        ne(jobs.state, 'cancelled'),
+        sql`lower(${jobs.aiurRepo}) = ${repository.toLowerCase()}`,
+      ),
+    )
+    .orderBy(asc(jobs.createdAt))
+    .all()
+    .flatMap(({ jobId, plan }) =>
+      (JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? []).flatMap(({ key, issue }) =>
+        issue === undefined ? [] : [{ jobId, plan, key, issue, listed: 1 }],
+      ),
+    );
+}
+
+/**
  * The issues of a planned game's steps, oldest first: the tickets its planner filed, or those of a plan that an outside
  * agent handed in. Later requests are not steps of that
  * plan; Activity's other views list them.
  */
 export function plannedIssues(db: Db, game: GameRow): number[] {
-  return db
+  const repository = `${game.githubOwner}/${game.githubRepo}`;
+  const filed = db
     .select({ issue: schema.jobTickets.issueNumber })
     .from(schema.jobTickets)
     .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
@@ -39,12 +66,12 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
           sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
           and(eq(schema.jobs.worker, 'external'), ne(schema.jobTickets.key, PARENT_TICKET_KEY)),
         ),
-        sql`lower(${schema.jobTickets.repo}) = ${`${game.githubOwner}/${game.githubRepo}`.toLowerCase()}`,
+        sql`lower(${schema.jobTickets.repo}) = ${repository.toLowerCase()}`,
       ),
     )
-    .orderBy(asc(schema.jobTickets.issueNumber))
-    .all()
-    .map(({ issue }) => issue);
+    .all();
+  const issues = [...filed, ...pointedSteps(db, game.id, repository)].map(({ issue }) => issue);
+  return [...new Set(issues)].sort((a, b) => a - b);
 }
 
 /** Where the ticket is that a plan names as `#12` or `owner/name#12`: its number here, or `elsewhere`. */
@@ -68,14 +95,19 @@ type Beyond = { title: string; closed?: boolean; landed?: true };
  * which also blocks a planner's step on GitHub, is not a step. `others` holds the numbers of tickets of this repository
  * that are not steps: they may be another game's, so `withBeyond` checks each before anything is said of it.
  */
-function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, StepNeeds & { others: number[] }> {
+function stepNeeds(
+  db: Db,
+  gameId: string,
+  repository: string,
+  issues: number[],
+): Map<number, StepNeeds & { others: number[] }> {
   const { jobs, jobTickets } = schema;
   const isStep = and(
     inArray(jobTickets.issueNumber, issues),
     sql`lower(${jobTickets.repo}) = ${repository.toLowerCase()}`,
   );
   const plans = db.select({ id: jobTickets.jobId }).from(jobTickets).where(isStep);
-  const rows = db
+  const filed = db
     .select({
       jobId: jobs.id,
       plan: jobs.plan,
@@ -87,6 +119,8 @@ function stepNeeds(db: Db, repository: string, issues: number[]): Map<number, St
     .innerJoin(jobs, eq(jobs.id, jobTickets.jobId))
     .where(inArray(jobTickets.jobId, plans))
     .all();
+  // Last, so a plan that points at a ticket says what it waits for, not the request that once filed it.
+  const rows = [...filed, ...pointedSteps(db, gameId, repository)];
   const needs = new Map<number, StepNeeds & { others: number[] }>();
   for (const { jobId, plan, key, issue } of rows.filter(({ listed }) => listed)) {
     const steps = JobPlan.safeParse(JSON.parse(plan)).data?.tickets ?? [];
@@ -185,7 +219,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     return { title: row.title, closed: facts && facts.state === 'closed', landed: facts?.landed && true };
   };
   const [needs, rows, reads] = await Promise.all([
-    withBeyond(stepNeeds(deps.db, repository, issues), ticketOf),
+    withBeyond(stepNeeds(deps.db, game.id, repository, issues), ticketOf),
     settled(issues, (issue) => trackerRow(deps, repo, String(issue))),
     settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
   ]);

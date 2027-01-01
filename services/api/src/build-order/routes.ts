@@ -1,13 +1,20 @@
 import { Hono } from 'hono';
 import { AiurHttpError, type AiurBuildOrderClient } from '@ogm/aiur-client';
+import { GamePlan } from '@ogm/contracts';
+import { authorize } from '@ogm/policy';
 
 import type { ApiBindings } from '../app/types.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
+import { parseBody } from '../app/validate.js';
+import { createBodyLimit } from '../game-drafts/body-limit.js';
 import { accessGeneration } from '../games/access-generation.js';
 import { authorizedReviewGame } from '../games/authorize.js';
+import { findVisibleGame } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { handInPlan } from './hand-in.js';
 import { PLAN_FEATURE, plannedBuildOrder, plannedIssues } from './plan.js';
 import { gameBuildOrderTickets, requireGameBuildOrder, settleDiscoveryBatch, withDiscoveryLease } from './scope.js';
 
@@ -110,6 +117,17 @@ routes.get('/games/:gameId/build-order/:feature', async (c) => {
   requireGameBuildOrder(document, feature, (ticket) => allowed.has(ticket), repository);
   c.header('Cache-Control', 'no-store');
   return c.json({ ...(document as object), ...access });
+});
+
+// Whoever may start a game's work may plan it: its owner, an administrator, or an agent of either.
+routes.post('/games/:gameId/plan', createBodyLimit, async (c) => {
+  const principal = requirePrincipal(c, ['user']);
+  const actor = actorFromPrincipal(principal);
+  const deps = c.get('deps');
+  const game = findVisibleGame(deps.db, c.req.param('gameId'), actor);
+  requireAuthorization(authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId }));
+  const held = await handInPlan(deps, game, principal.userId, await parseBody(c, GamePlan));
+  return c.json(held, held.created ? 201 : 200);
 });
 
 export default routes;
