@@ -8,6 +8,12 @@ export const OGM_QA_ENV_NAMES: readonly EnvName[] = [
     doc: 'development Aiur release used only by the isolated review-daemon check',
   },
   {
+    name: 'OGM_QA_FIRST_PLAYABLE_FILE',
+    unit: 'api',
+    kind: 'path',
+    doc: 'host file holding one QA test game id whose first-playable planner child is built for real (#3256); off when missing or empty',
+  },
+  {
     name: 'OGM_QA_ACCOUNT_DOMAIN',
     unit: 'gm',
     kind: 'string',

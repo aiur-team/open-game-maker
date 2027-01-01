@@ -98,6 +98,7 @@ function studioIntake(studio: Studio, seams: ReturnType<typeof createWorkDispatc
     ...seams,
     skillPack: workerSkillPack(),
     plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
+    qaFirstPlayableFile: env.OGM_QA_FIRST_PLAYABLE_FILE || undefined,
     stopped: () => isStopped(db, 'agents'),
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
     failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
@@ -194,7 +195,11 @@ async function startBeforeRoutes(studio: Studio) {
   await plannerTerminals.reconcile();
   const stopWork = workDispatch.start(intake, env.OGM_AIUR_ENABLED);
   const stopDraftCleanup = startDraftCleanup(deps);
-  const stopScheduler = startScheduler({ ...lifecycleDeps, log });
+  const stopScheduler = startScheduler({
+    ...lifecycleDeps,
+    log,
+    qaFirstPlayableFile: env.OGM_QA_FIRST_PLAYABLE_FILE || undefined,
+  });
   const stopPlannerTerminals = plannerTerminals.start();
   const stopEstimateRefinement = startEstimateRefinement({ db, events: deps.events, log });
   const stopAppCheckQueue = startAppCheckQueue(deps);

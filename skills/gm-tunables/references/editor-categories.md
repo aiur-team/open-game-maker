@@ -27,6 +27,52 @@ categories are plenty. `[]` gives play and chat alone. Without the key the game 
   `editor.moments` the scenarios worth jumping to. With `rewinds: true` the creator can play the same again.
 - Transient actions stand in a chip's `actions`; implement `GameInstance.editorAction`.
 
+## Point at things
+
+A three.js game gets `pick`, `screenToWorld` and `worldToScreen` for a flat ground from one shared function. Hand the
+three to the `GameInstance`; `templates/game-3d/src/scene.ts` shows it in place.
+
+```ts
+import { editorProjection } from '@gm/sdk/three';
+
+const { pick, screenToWorld, worldToScreen } = editorProjection({
+  camera: () => camera, // asked each time, so changing cameras is fine
+  things: () => things, // Map<entity or arena id, Object3D>
+  ground: 0, // height of the ground
+});
+```
+
+Hidden things, and things out of the picture, answer `null`. Hills, and a 2D game, answer with their own code.
+
+## A number for each level, and limits that belong together
+
+Where a number changes from level to level, lap to lap or wave to wave, declare one `curve`, not a control for each. The
+creator drags its points. Each part is optional and works alone:
+
+```ts
+// A puzzle game: how many seconds a piece takes to fall, as many numbers as there are levels.
+{ id: 'rules.levels', label: 'Levels', scope: 'global', path: '/globals/rules.levels', applies: 'restart',
+  widget: { kind: 'slider', min: 1, max: 15, step: 1 }, default: 5 },
+{ id: 'rules.fall', label: 'Fall time', scope: 'global', path: '/globals/rules.fall', applies: 'restart',
+  widget: { kind: 'curve', min: 2, max: 60, step: 1, axis: 'Level', shape: 'falling', length: { control: 'rules.levels' } },
+  default: [48, 38, 28, 20, 14] },
+// Never above the number of levels: moving one takes the other along.
+{ id: 'rules.start', label: 'Start level', scope: 'global', path: '/globals/rules.start', applies: 'restart',
+  widget: { kind: 'slider', min: 1, max: 15, step: 1 }, default: 1, below: { control: 'rules.levels' } },
+
+// An adventure with nine floors: a fixed length, and no other control.
+{ id: 'run.goblins', label: 'Goblins', scope: 'global', path: '/globals/run.goblins', applies: 'next',
+  widget: { kind: 'curve', min: 1, max: 14, step: 1, axis: 'Floor', shape: 'rising', length: 9 },
+  default: [2, 4, 5, 6, 7, 8, 9, 10, 11] },
+```
+
+- `shape` keeps the curve rising or falling: the other points give way only as far as they must. Leave it out where any
+  order is fine.
+- The first point is 1, or `first`. `unit` stands behind the number.
+- `length: { control }` needs as many numbers in `default` as that control's default says.
+- The game reads the list as saved (`fall[level - 1]`) and never has to repair it: the editor and the API keep the length,
+  the shape's limits and `below` right.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
