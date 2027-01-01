@@ -48,4 +48,23 @@ describe('stranded planner children', () => {
     const child = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_child')).get()!;
     expect(child).toMatchObject({ state: 'failed', failureReasons: '["planner_base_missing"]' });
   });
+
+  it('says why a child waits while its planner still works (#5137)', () => {
+    const { deps } = setup();
+    queued(deps, 'j_parent', BEFORE.toISOString());
+    deps.db
+      .update(schema.jobs)
+      .set({ kind: 'new_game', slot: 'new_game', state: 'running' })
+      .where(eq(schema.jobs.id, 'j_parent'))
+      .run();
+    queued(deps, 'j_child', BEFORE.toISOString());
+    deps.db
+      .update(schema.jobs)
+      .set({ idempotencyKey: 'planner:j_parent:starter' })
+      .where(eq(schema.jobs.id, 'j_child'))
+      .run();
+    expect(tick({ db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults }, RESET)).toEqual([]);
+    const child = () => deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_child')).get()!;
+    expect(child()).toMatchObject({ state: 'queued', failureReasons: '["waiting_plan"]' });
+  });
 });
