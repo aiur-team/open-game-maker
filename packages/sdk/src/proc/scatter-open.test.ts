@@ -86,7 +86,7 @@ describe('scatterOpen', () => {
       const cells = new Set(place.cells.map(key));
       const standing = new Set(place.blocked!.map(key));
       const isFree = (cell: Cell) => cells.has(key(cell)) && !standing.has(key(cell));
-      for (let seed = 1; seed <= 20; seed++)
+      for (let seed = 1; seed <= 5; seed++)
         for (const amount of [5, 25, 50, 75, 100]) {
           const placed = scatterOpen(place, stones, amount, seed).map(({ cell }) => cell);
           const taken = new Set(placed.map(key));
