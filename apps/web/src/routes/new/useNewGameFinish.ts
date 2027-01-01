@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AgreedScope } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
+import { WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { admissionRefusal, admitNewGame, type AdmissionResult } from '../../features/scope-chat/admit';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { saveSoundDislikes } from './sound-review';
@@ -26,6 +27,7 @@ export function useNewGameFinish(
   logo: NewGameImages,
 ) {
   const navigate = useNavigate();
+  const memory = useContext(WizardMemoryContext);
   const ensureGame = useCreateGame();
   const settledDislikes = useRef(new Set<string>());
   const adjustSaveState = useRef(emptyAdjustSaveState());
@@ -58,7 +60,10 @@ export function useNewGameFinish(
       { gameId, sessionId, scope, attempt, start },
       { request: api, navigate: () => undefined },
     );
-    if (result.kind === 'accepted') navigate(`/games?spotlight=${encodeURIComponent(gameId)}`);
+    if (result.kind === 'accepted') {
+      memory.forget();
+      navigate(`/games?spotlight=${encodeURIComponent(gameId)}`);
+    }
     return result;
   };
   const finish: FinishNewGame = (input) => {
