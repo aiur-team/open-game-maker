@@ -51,10 +51,6 @@
     "agentId": {
       "type": "string",
       "minLength": 1
-    },
-    "edits": {
-      "type": "boolean",
-      "const": true
     }
   },
   "required": [

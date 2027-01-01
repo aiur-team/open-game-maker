@@ -39,7 +39,7 @@ export * from './energy.js';
 export * from './resource-contexts.js';
 export * from './review-drafts.js';
 export * from './scene.js';
-export type { SceneFindings } from './game-runtime.js';
+export type { PoolRoll, SceneFindings } from './game-runtime.js';
 export * from './editor-library.js';
 export * from './image-slots.js';
 export * from './asset-scope.js';

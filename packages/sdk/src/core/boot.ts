@@ -21,7 +21,7 @@ import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
-import { checkEditorScene, loadEditorScene } from './scene-load.js';
+import { checkEditorScene, loadEditorScene, rollEditorPool } from './scene-load.js';
 import { clearRings, createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
@@ -607,11 +607,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'navigation.back':
-          host.dispatchBack();
-          return;
+          return host.dispatchBack();
         case 'run.options.closed':
-          host.closeRunOptions(envelope.payload.play);
-          return;
+          return host.closeRunOptions(envelope.payload.play);
         case 'navigation.menuResume':
           if (host.textEntryActive) return;
           menuResumePending = true;
@@ -701,6 +699,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return loadEditorScene(active, envelope, send);
         case 'editor.scene.check':
           return checkEditorScene(active, envelope, send);
+        case 'editor.pool':
+          return rollEditorPool(active, envelope, send);
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);

@@ -12,6 +12,7 @@ import {
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
+import { EDITOR_PLAN_ENTRY } from '../editor-plan-entry';
 import { EDITOR_SHAPES_ENTRY } from '../editor-shapes-entry';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { SlotBrowserDemo } from '../SlotBrowserDemo';
@@ -224,6 +225,7 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => <CatalogueSearchDemo />,
     },
     EDITOR_ALBUM_ENTRY,
+    EDITOR_PLAN_ENTRY,
     EDITOR_SHAPES_ENTRY,
     {
       id: 'asset-previews',

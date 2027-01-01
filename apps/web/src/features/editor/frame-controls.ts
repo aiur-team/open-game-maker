@@ -19,6 +19,7 @@ export type FrameControlSource = {
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
   checkScene?: GameFrame['checkScene'];
+  rollPool?: GameFrame['rollPool'];
   on?: GameFrame['on'];
 };
 
@@ -47,6 +48,8 @@ export type FrameControls = {
   startAt?: GameFrame['startAt'];
   /** What the game finds in a scene as it is drawn now. */
   checkScene?: GameFrame['checkScene'];
+  /** One draw from the scenes the game picks from by chance. */
+  rollPool?: GameFrame['rollPool'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -68,6 +71,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     mark: frame.mark,
     startAt: frame.startAt,
     checkScene: frame.checkScene,
+    rollPool: frame.rollPool,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

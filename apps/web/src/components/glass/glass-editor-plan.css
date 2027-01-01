@@ -1,0 +1,42 @@
+/* One draw from the pool, as prototypes/ui/editor-map-checks/ draws it (#4460). */
+.ev .roll {
+  border-top: 1px solid rgb(242 234 214 / 0.07);
+  padding: 10px 0 8px;
+}
+.ev .roll .plan {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  border-radius: 12px;
+  background: #0d0c13;
+}
+.ev .roll .open {
+  fill: #5d607f;
+}
+.ev .roll .end {
+  fill: var(--ink);
+}
+.ev .roll .part {
+  cursor: pointer;
+}
+.ev .roll .under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 6px 0;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--body);
+}
+.ev .roll .gaps {
+  display: grid;
+  gap: 4px;
+}
+.ev .roll .gap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--orange);
+}
+.ev .roll .gap svg {
+  flex: none;
+}

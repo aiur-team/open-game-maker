@@ -94,6 +94,7 @@ export {
 } from './GlassDevPanel';
 export { GlassWaitingDot } from './GlassWaitingDot';
 export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
+export { GlassEditorPlan, planColour } from './GlassEditorPlan';
 export { GlassEditorShapes } from './GlassEditorShapes';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {

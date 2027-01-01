@@ -1,4 +1,10 @@
-import { arenaDeclares, type SceneDoc, type SceneFields, type SceneFindings } from '@ogm/contracts/browser';
+import {
+  arenaDeclares,
+  type PoolRoll,
+  type SceneDoc,
+  type SceneFields,
+  type SceneFindings,
+} from '@ogm/contracts/browser';
 import type { EditorLine, PlacementResult } from '@ogm/contracts/game';
 
 import type { HostBridge, ReadyPayload } from './bridge.js';
@@ -40,6 +46,8 @@ export interface EditorTools {
   lines(ids?: readonly string[]): Promise<EditorLine[]> | undefined;
   /** What the game finds in a drawing; undefined where it could not look. */
   checkScene(doc: SceneDoc, fields: SceneFields): Promise<SceneFindings | undefined> | undefined;
+  /** One draw from the game's pool of scenes; undefined where it could not make one. */
+  rollPool(seed: number): Promise<PoolRoll | undefined> | undefined;
 }
 
 /** `changed` hears of what makes a replay of this run impossible. */
@@ -76,6 +84,10 @@ export function editorTools(bridge: HostBridge, changed: () => void): EditorTool
         ? bridge
             .ask('editor.scene.check', { doc, fields }, 'editor.scene.checked', 3_000)
             .then((answer) => (answer.ok ? (answer as SceneFindings) : undefined))
+        : undefined,
+    rollPool: (seed) =>
+      supports('pool')
+        ? bridge.ask('editor.pool', { seed }, 'editor.pooled', 3_000).then(({ roll }) => roll as PoolRoll | undefined)
         : undefined,
   };
 }

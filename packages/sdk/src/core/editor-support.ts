@@ -29,6 +29,7 @@ export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>
     arena: instance.editorArena,
     scene: instance.loadScene,
     'scene.check': instance.loadScene && instance.checkScene,
+    pool: instance.loadScene && instance.rollPool,
     'scene.try': instance.loadScene && tryScene,
     'scene.from': instance.loadScene && tryScene && playFrom,
     action: instance.editorAction,
