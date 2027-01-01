@@ -10,22 +10,21 @@ test.describe.configure({ timeout: 180_000 });
 test.afterAll(cleanupSceneRoots);
 
 type Hue = 'orange' | 'green' | 'none';
-/** What colour a cell is marked with, on its left corner: no piece of this game reaches there. */
-const markAt = (page: Page, at: { x: number; y: number }) =>
-  page.locator('canvas[aria-label="Map"]').evaluate((canvas: HTMLCanvasElement, { x, y }): Hue => {
+/** What colour a cell is marked with, on a line through its middle: its edge is also where a selected piece has one. */
+const markAt = (page: Page, at: { x: number; y: number; reach: number }) =>
+  page.locator('canvas[aria-label="Map"]').evaluate((canvas: HTMLCanvasElement, { x, y, reach }): Hue => {
     const box = canvas.getBoundingClientRect();
     const ratio = canvas.width / box.width;
-    const size = Math.round(6 * ratio);
-    const left = Math.round((x - box.x) * ratio - size / 2);
-    const top = Math.round((y - box.y) * ratio - size / 2);
-    const { data } = canvas.getContext('2d')!.getImageData(left, top, size, size);
-    const has = (hit: (r: number, g: number, b: number) => boolean) => {
-      for (let at = 0; at < data.length; at += 4)
-        if (data[at + 3]! > 200 && hit(data[at]!, data[at + 1]!, data[at + 2]!)) return true;
-      return false;
-    };
-    if (has((r, g, b) => r > 220 && g > 110 && g < 180 && b < 90)) return 'orange';
-    return has((r, g, b) => r < 180 && g > 190 && b < 110) ? 'green' : 'none';
+    const left = Math.round((x - box.x - reach) * ratio);
+    const top = Math.round((y - box.y) * ratio);
+    const { data } = canvas.getContext('2d')!.getImageData(left, top, Math.round(2 * reach * ratio), 2);
+    /* The pieces are grey. */
+    for (let at = 0; at < data.length; at += 4) {
+      const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
+      if (r > g + 20 && g > b + 20) return 'orange';
+      if (g > r + 20 && g > b + 20) return 'green';
+    }
+    return 'none';
   }, at);
 
 test('the cells that keep a scene out are marked while it is drawn', async ({ page }, { project }) => {
@@ -40,10 +39,9 @@ test('the cells that keep a scene out are marked while it is drawn', async ({ pa
       await page.mouse.move(2, 2);
     }
   };
-  /** The corner of a cell's mark that is left on the page. */
   const mark = async (x: number, y: number) => {
     const [middle, next] = [await cell(x, y), await cell(x + 1, y)];
-    return markAt(page, { x: middle.x - (next.x - middle.x) * 0.94, y: middle.y });
+    return markAt(page, { ...middle, reach: (next.x - middle.x) * 0.8 });
   };
   const reason = page.locator('.map-reason');
 
