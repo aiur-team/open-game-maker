@@ -148,7 +148,12 @@ export function GlassAssetBrowser({
         )}
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
-            <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
+            <AssetBrowserBreadcrumbs
+              breadcrumbs={breadcrumbs}
+              navRef={crumbRef}
+              pathKey={pathKey}
+              homeIcon={surface !== 'newgame'}
+            />
             <AssetBrowserTools
               {...{ packs, siblings, facet, sort, filterRef, showFilter }}
               onFilter={() => setShowFilter(true)}

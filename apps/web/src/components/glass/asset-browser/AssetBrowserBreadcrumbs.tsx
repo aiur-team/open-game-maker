@@ -29,10 +29,13 @@ export function AssetBrowserBreadcrumbs({
   breadcrumbs,
   navRef,
   pathKey,
+  homeIcon = true,
 }: {
   breadcrumbs: GlassAssetBrowserProps['breadcrumbs'];
   navRef: Ref<HTMLElement>;
   pathKey: string;
+  /** The Catalogue's board draws a grid before Assets; New Game's (ABNewGame) does not. */
+  homeIcon?: boolean;
 }) {
   const middleCrumb = breadcrumbs.length > 3 ? breadcrumbs.length - 3 : 0;
   return (
@@ -55,7 +58,7 @@ export function AssetBrowserBreadcrumbs({
             onFocus={revealFocusedBreadcrumb}
             onKeyDown={scrollLongBreadcrumb}
           >
-            {index === 0 && <CatalogueIcon name="grid" size={16} />}
+            {index === 0 && homeIcon && <CatalogueIcon name="grid" size={16} />}
             {index > 0 && index === middleCrumb && (
               <span className="asset-browser-crumb-short" aria-hidden="true">
                 <CatalogueIcon name="more" size={16} />
