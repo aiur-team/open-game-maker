@@ -24,6 +24,8 @@ export type BoardGame = {
   editor?: readonly string[];
   /** What the game itself writes over its picture. */
   over?: Readonly<Record<number, string>>;
+  /** What it answers for a press on `placed`, which is then drawn over its ring. */
+  picks?: object;
   /** Its texts, as it answers them. */
   lines?: readonly object[];
   /** The light of the scene that runs, as the game reports it. */
@@ -61,6 +63,7 @@ const frame = ({
   editor,
   lines = [],
   over = {},
+  picks,
   hd2d,
 }: BoardGame) => `<!doctype html><meta charset="utf-8">
 <title>Game</title>
@@ -73,6 +76,7 @@ const frame = ({
     picture && Object.assign(new Image(), { src: '/frame-bootstrap' + (picture.file[0] === '/' ? '' : '${BOARDS}/') + picture.file, style: picture.css });
   const [game, thing, running] = [picture, placed, played].map(show);
   for (const image of [thing, running]) if (image) image.hidden = true;
+  const picks = ${JSON.stringify(picks ?? null)};
   let layout = [];
   const draw = (isPlaying) => {
     if (thing) thing.hidden = isPlaying || !layout.length;
@@ -99,8 +103,8 @@ const frame = ({
   const answer = ({ t, id, payload }) => {
     if (t === 'design.apply') send('design.applied', { rev: payload.rev, result: 'live' }, id);
     if (t === 'editor.project') send('editor.projected', { position: [payload.x, 0, payload.y] }, id);
-    /* Every press on it is on free ground. */
-    if (t === 'editor.pick') send('editor.picked', { targets: [] }, id);
+    /* Without a thing to pick every press on it is on free ground. */
+    if (t === 'editor.pick') send('editor.picked', { targets: picks ? [picks] : [] }, id);
     if (t === 'editor.lines') {
       const all = ${JSON.stringify(lines)};
       send('editor.linesFound', { lines: payload.ids ? all.filter(({ id }) => payload.ids.includes(id)) : all }, id);
@@ -108,6 +112,7 @@ const frame = ({
     if (t === 'editor.track') send('editor.screen', { things: payload.ids.map((id) => ({ id, ...place })) });
     if (t === 'editor.rings') {
       drawRings(payload.rings);
+      if (picks) thing.hidden = !payload.rings.length;
       send('editor.ringsDrawn', { drawn: true }, id);
     }
     if (t === 'save.capture') send('save.captured', { save: { saveSchemaVersion: 1, data: {} } }, id);

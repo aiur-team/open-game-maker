@@ -120,6 +120,7 @@ export function LineField({
   onText,
   onDone,
   onReset,
+  onShow,
 }: {
   text: string;
   max: number;
@@ -134,6 +135,8 @@ export function LineField({
   onText(text: string): void;
   onDone(): void;
   onReset?(): void;
+  /** Shows it in the game. */
+  onShow?(): void;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
@@ -179,7 +182,7 @@ export function LineField({
       <div className="foot" onPointerDown={keepFocus}>
         {slots.map((slot) => (
           <GlassBoardButton
-            className="back"
+            className="put-in"
             key={slot}
             aria-label={`Put ${slot} in`}
             disabled={disabled}
@@ -196,6 +199,11 @@ export function LineField({
           <span className="sp" />
         )}
         {onReset ? <GlassControlReset label="Reset this line" disabled={disabled} onReset={onReset} /> : null}
+        {onShow ? (
+          <GlassBoardButton className="show" aria-label="Show in the game" onClick={onShow}>
+            <EditorIcon name="eye" size={22} />
+          </GlassBoardButton>
+        ) : null}
       </div>
     </>
   );
