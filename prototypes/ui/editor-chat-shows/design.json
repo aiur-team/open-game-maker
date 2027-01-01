@@ -1,0 +1,195 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "scene.js",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "one",
+      "shows": "The reply has a button that opens the setting",
+      "at": "?state=one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "three",
+      "shows": "Three buttons; one with a value also sets it",
+      "at": "?state=three",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "gone",
+      "shows": "What it meant is gone: the button is off",
+      "at": "?state=gone",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "suggested",
+      "shows": "What the chat suggests, on a slider, a choice and a color",
+      "at": "?state=suggested",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "row",
+      "shows": "The setting it opened pulses",
+      "at": "?state=row",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "thing",
+      "shows": "The thing it means pulses",
+      "at": "?state=thing",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "point-off",
+      "shows": "The point button, off",
+      "at": "?state=point-off",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "point",
+      "shows": "The point button, on",
+      "at": "?state=point",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "numbered",
+      "shows": "Two things pointed at, with their numbers",
+      "at": "?state=numbered",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "area",
+      "shows": "An area with four things",
+      "at": "?state=area",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "playing",
+      "shows": "Pointing while playing; the game stands still",
+      "at": "?state=playing",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "call",
+      "shows": "Pointing during a call",
+      "at": "?state=call",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "three-long",
+      "shows": "Long German buttons",
+      "at": "?state=three&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "numbered-long",
+      "shows": "Long German names",
+      "at": "?state=numbered&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "row-long",
+      "shows": "A long German setting",
+      "at": "?state=row&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Editor: what the chat points at",
+  "ticket": 4449,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4449"
+  },
+  "date": "2026-12-31",
+  "version": "8ce9c826caa3"
+}

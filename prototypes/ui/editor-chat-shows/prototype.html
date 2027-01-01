@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · What the chat points at</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .drawer{max-height:506px}
+/* The open chat, as in "What the chat did". */
+.ev .talk{position:absolute;z-index:8;border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
+.ev .talk.sheet{border-radius:28px 28px 0 0}
+/* Buttons under a reply: what it means, to open or to set. */
+.ev .shows{display:flex;flex-wrap:wrap;gap:8px;align-self:stretch;align-items:center}
+.ev .shows .btn{min-height:48px;height:auto;max-width:100%;padding:6px 18px;font-size:15px;line-height:1.2;gap:8px}
+.ev .shows .btn b{font-variant-numeric:tabular-nums;color:var(--acc)}
+.ev .shows .btn:disabled{opacity:.65;border-style:dashed}
+.ev .shows .off{color:var(--muted);font:700 14px/1.2 var(--body)}
+/* What a button opened: a pulse, and with less motion a still outline. */
+.ev .set .ctl.hail{position:relative;z-index:1;border-radius:12px;box-shadow:0 0 0 2px var(--acc),0 0 0 7px color-mix(in srgb,var(--acc) 28%,transparent)}
+.ev .selring.hail{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 30%,transparent),0 0 26px var(--acc)}
+@media (prefers-reduced-motion:no-preference){.ev .hail{animation:look 1s ease-in-out 3}}
+@keyframes look{50%{box-shadow:0 0 0 2px var(--acc),0 0 0 2px transparent}}
+/* What the chat suggests, before anybody took it. */
+.ev .track .tip{position:absolute;top:50%;width:4px;height:24px;margin:-12px 0 0 -2px;border-radius:2px;background:var(--acc)}
+.ev .track .tip::before{content:attr(data-v);position:absolute;bottom:100%;left:50%;translate:-50% 0;color:var(--acc);font:800 12px/1 var(--body)}
+.ev .seg button.tipped{outline:2px dashed var(--acc);outline-offset:-2px}
+.ev .colours{display:flex;flex:1;justify-content:space-between}
+.ev .colours button{width:48px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
+.ev .colours .swatch[data-on]{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--ink)}
+.ev .colours .tipped .swatch{outline:2px dashed var(--acc);outline-offset:4px}
+.ev .ctl.tall{min-height:56px}
+/* Pointing. */
+.ev .cwrap .orb.point{width:48px;height:48px;margin:-4px -4px -4px -6px;flex:none}
+.ev .cwrap .orb.point[aria-pressed="true"]{background:var(--acc);color:var(--dark)}
+.ev .chip .no{flex:none;min-width:24px;height:24px;padding:0 6px;border-radius:12px;display:grid;place-items:center;background:var(--acc);color:var(--dark);font:800 13px/1 var(--body)}
+.ev .chips{flex-wrap:wrap}
+.ev .chip.words:not(.num){padding-left:12px}
+.ev .cwrap.live .chips+.ctext{min-height:28px}
+.ev .framed{position:absolute;z-index:3;border:3px dashed var(--acc);border-radius:16px;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ev .cwrap .orb.send{width:48px;height:48px;margin:-4px;flex:none}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script src="scene.js"></script>
+<script>
+/* ?state=one|three|gone|suggested|row|thing|point-off|point|numbered|area|playing|call; &long is German. */
+LINES.point = '<path d="M10 13.500V7a1.700 1.700 0 0 1 3.400 0v4.500l4.300 1a2.300 2.300 0 0 1 1.700 2.800l-.8 3.400A3 3 0 0 1 15.700 21h-2.600a3.500 3.500 0 0 1-2.800-1.400l-3.600-4.800a1.600 1.600 0 0 1 2.400-2.100z"/><path d="M7.300 8.500a4.500 4.500 0 1 1 8.800 0"/>';
+LINES.sendup = '<path d="M12 19V5M6 11l6-6 6 6"/>';
+const chatting = ['one', 'three', 'gone'].includes(state) || !state;
+const pointing = ['point', 'numbered', 'area', 'playing', 'call'].includes(state);
+const low = !wide && !upright;
+const playing = state === 'playing';
+if (chatting && WIDTH >= 1200) Object.assign(PLACE, { x: 320, w: 34 });
+if (!chatting && state !== 'row' && state !== 'suggested') Object.assign(PLACE, wide ? { x: WIDTH / 2, y: 260, w: 54 } : upright ? { x: 195, y: 290, w: 25 } : { x: 422, y: 118, w: 27 });
+
+/* Who stands where. */
+const STAND = [['brute', 4, 2], ['chief', 1, 4], ['scout', 2, 1], ['scout', 5, 1], ['hero', 5, 6]];
+const tall = PLACE.w * (wide ? 1.9 : 2);
+const ringRound = (i, { mark = '', look = false } = {}) => {
+  const [left, top, width, height] = boxOf(STAND[i][1], STAND[i][2], tall);
+  return `<div class="ent" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"><span class="selring${look ? ' hail' : ''}"></span>${mark ? `<span class="mark">${mark}</span>` : ''}</div>`;
+};
+const again = (...who) => canvas(who.map((i) => figure(STAND[i][0], STAND[i][1], STAND[i][2], tall)).join(''), 3);
+const marks = {
+  thing: () => ringRound(0, { look: true }) + again(0),
+  numbered: () => ringRound(0) + ringRound(1) + again(0, 1) + [0, 1].map((i) => ringRound(i, { mark: i + 1 }).replace(/<span class="selring">.*?<\/span>/, '')).join(''),
+  area: () => {
+    const boxes = [0, 1, 2, 3].map((i) => boxOf(STAND[i][1], STAND[i][2], tall));
+    const left = Math.min(...boxes.map((b) => b[0])) - 10;
+    const top = Math.min(...boxes.map((b) => b[1])) - 10;
+    const right = Math.max(...boxes.map((b) => b[0] + b[2])) + 10;
+    const bottom = Math.max(...boxes.map((b) => b[1] + b[3])) + 8;
+    return `<div class="framed" style="left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px"></div>${[0, 1, 2, 3].map((i) => ringRound(i)).join('')}${again(2, 1, 3, 0)}`;
+  },
+};
+const drawn = (marks[{ playing: 'numbered', call: 'numbered' }[state] ?? state] ?? (() => ''))();
+
+/* The chat's own parts. */
+const me = (words) => `<div class="msg me">${words}</div>`;
+const reply = (words) => `<div class="msg a">${words}</div>`;
+const to = (name, value, off) => `<button class="btn ghost sm"${off ? ' disabled' : ''}><span>${name}</span>${value ? `<b>${value}</b>` : ''}</button>`;
+const shows = (...all) => `<div class="shows">${all.join('')}</div>`;
+const SAID = {
+  one: LONG
+    ? me('Wo ändere ich, wie schnell ich bin?') + reply('Bei den Einstellungen der Arena.') + shows(to('Geschwindigkeit des Helden'))
+    : me('Where do I change the speed?') + reply('In the settings of the arena.') + shows(to('Speed')),
+  three: LONG
+    ? me('Das ist zu schwer') + reply('Der Häuptling hat dich zweimal besiegt. Du könntest mehr Treffer aushalten, oder er trifft schwächer.') + shows(to('Lebenspunkte des Helden', '7'), to('Schadensverringerung', '75%'), to('Goblinhäuptling'))
+    : me('It’s too hard') + reply('The Chief beat you twice. You could take more hits, or make his hits smaller.') + shows(to('Hearts', '7'), to('Damage taken', '75%'), to('Goblin Chief')),
+  gone: me('Where is the lava?') + reply('By the north gate.') + shows(to('Lava pool', '', true), '<span class="off">Not there any more</span>'),
+};
+
+/* The message box with its new button. A chip carries the number of its ring. */
+const chip = (name, no) => `<span class="chip words${no ? ' num' : ''}">${no ? `<span class="no">${no}</span>` : ''}<span>${name}</span><button aria-label="Remove ${name}">${icon('close', 14)}</button></span>`;
+const TWO = LONG ? ['Goblinschläger mit Helm', 'Goblinhäuptling'] : ['Goblin Brute', 'Goblin Chief'];
+const numbered = TWO.map((name, i) => chip(name, i + 1));
+const CHIP = { numbered, playing: numbered, call: numbered, area: [chip(LONG ? 'Bereich, 4 Dinge' : 'Area, 4 things')] }[state] ?? [];
+const talkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 12h1M8 8v8M12 5v14M16 8v8M20 12h-1"/></svg>';
+const wave = `<span class="live-t"><span class="wave" aria-hidden="true">${[8, 18, 12, 22, 10, 16, 7, 14, 9].map((h) => `<i style="height:${h}px"></i>`).join('')}</span></span>`;
+const point = `<button class="orb sm point" aria-label="Point at something" aria-pressed="${pointing}">${icon('point', 20)}</button>`;
+const words = { numbered: LONG ? 'Mach 1 wie 2' : 'Make 1 like 2', area: LONG ? 'Mach die schneller' : 'Make these faster' }[state] ?? '';
+const plus = `<button class="orb sm plus" aria-label="Attach">${icon('plus', 18, 2.2)}</button>`;
+const mic = `<button class="orb sm mic" aria-label="Voice" aria-pressed="false">${icon('mic', 18)}</button>`;
+const box =
+  state === 'call'
+    ? `<div class="cwrap rim live"><div class="cin"><div class="cbox pane"><div class="chips">${CHIP.join('')}</div><div class="ctext" aria-live="polite"><div>Make this one<span class="im"> like that one</span><i class="caret" aria-hidden="true"></i></div></div><div class="crow">${plus.replace('plus"', 'plus x"').replace('Attach', 'Close voice')}${point}${wave}<button class="orb sm mic on" aria-label="Mute" aria-pressed="false">${icon('mic', 18)}</button><button class="orb sm live vx on" aria-label="Talk live" aria-pressed="true">${talkIcon}</button></div></div></div></div>`
+    : `<div class="cwrap rim"><div class="cin"><div class="cbox pane">${CHIP.length ? `<div class="chips">${CHIP.join('')}</div>` : ''}<div class="crow">${plus}${point}<input class="in" type="text" aria-label="Message" placeholder="Ask for a change" value="${words}">${words ? `<button class="orb sm send" aria-label="Send">${icon('sendup', 20, 2.4)}</button>` : mic}</div></div></div></div>`;
+
+/* The settings a button opens. */
+const tipAt = (row, value, at) => row.replace('<i style', `<span class="tip" data-v="${value}" style="left:${at}%"></span><i style`);
+const lit = (row) => row.replace('class="ctl', 'class="ctl hail');
+const speed = slider(LONG ? 'Geschwindigkeit' : 'Speed', '3', 40);
+const LEVELS = LONG ? ['Leicht', 'Normal', 'Schwer'] : ['Easy', 'Normal', 'Hard'];
+const choice = `<div class="ctl tall">${named(LONG ? 'Schwierigkeit' : 'Difficulty')}<div class="seg" role="group" aria-label="Difficulty">${LEVELS.map((name, i) => `<button aria-pressed="${name === 'Normal'}"${i === 0 && state === 'suggested' ? ' class="tipped" aria-description="Suggested"' : ''}>${name}</button>`).join('')}</div></div>`;
+const colours = `<div class="ctl tall">${named(LONG ? 'Umhang' : 'Cape')}<div class="colours" role="group" aria-label="Cape">${[['Red', '#d03030'], ['Blue', '#2f6bff'], ['Green', '#3fa34d'], ['Gold', '#e0b030']].map(([name, colour]) => `<button aria-label="${name}" aria-pressed="${name === 'Red'}"${name === 'Blue' ? ' class="tipped" aria-description="Suggested"' : ''}><span class="swatch" ${name === 'Red' ? 'data-on' : ''} style="background:${colour}"></span></button>`).join('')}</div></div>`;
+const rows = state === 'suggested' ? [tipAt(speed, '5', 72), choice, colours, ...hero()] : [hero()[0], hero()[1], lit(speed), choice, hero()[2], hero()[3]];
+const settings = () => panel(panelHead({ open: 'Settings' }) + list(...rows), { width: 340 });
+const tiles = () => panel(panelHead({ open: 'Monsters' }) + `<div class="scr"><div class="tiles grid3">${[['scout', 'Goblin Scout'], ['brute', 'Goblin Brute'], ['chief', 'Goblin Chief']].map(([kind, name]) => `<div class="ab-cell"><button class="tile ab-asset" aria-pressed="false" aria-label="${name}"><span class="im">${portrait(kind)}</span><span class="nm">${name}</span></button></div>`).join('')}</div></div>`).replace('right:16px', 'right:448px');
+
+screen({
+  playing,
+  tools: wide || (low && !CHIP.length),
+  over: courtyard([...STAND].sort((a, b) => a[1] + a[2] - b[1] - b[2]).map(([kind, x, y]) => figure(kind, x, y, tall)).join('')) + drawn,
+  section: state === 'row' || state === 'suggested' ? settings() : chatting && WIDTH >= 1200 ? tiles() : '',
+});
+const old = document.querySelector('.stack .cwrap, .chat .cwrap');
+if (chatting) {
+  const place = wide ? 'top:84px;right:16px;bottom:16px;width:420px' : upright ? 'top:250px;left:0;right:0;bottom:0' : 'top:62px;right:8px;bottom:10px;width:420px';
+  old.remove();
+  if (upright) document.querySelector('.tools')?.remove();
+  document.querySelector('.g').insertAdjacentHTML('beforeend', `<section class="pane strong talk chat-sheet${upright ? ' sheet' : ''}" style="left:auto;${place}" aria-label="Chat">${upright ? '<div class="chat-grab" aria-hidden="true"></div>' : ''}<div class="chat-head"><div class="tt"><div class="h3">Goblin Cellar</div></div><button class="orb sm" aria-label="Minimise">${icon('down')}</button></div><div class="thread chat-thread" role="log" aria-label="Conversation">${SAID[state] ?? SAID.one}</div><div class="chat-foot">${box}</div></section>`);
+  const thread = document.querySelector('.thread');
+  thread.scrollTop = thread.scrollHeight;
+} else {
+  old.outerHTML = box;
+  if (state === 'row') { reveal('.hail'); if (low) document.querySelector('.scr').scrollTop -= 10; };
+  if (state === 'suggested' && low) {
+    /* All three stand in the low panel once the chips scroll with them. */
+    document.querySelector('.scr').prepend(document.querySelector('.chiprow'));
+    reveal('.set');
+  }
+}
+</script>
+</body>
+</html>
