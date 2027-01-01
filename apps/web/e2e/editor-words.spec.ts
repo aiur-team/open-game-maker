@@ -219,7 +219,9 @@ for (const [what, texts, thing, other] of [
 
     await tap(0.55);
     await expect(page.locator('.ev .one')).toHaveCount(texts.length);
-    await expect.poll(saved).toEqual([{ [thing.lines[0]!]: 'Now it says this.' }]);
+    const now = 'Now it says this.';
+    const { speaker } = texts[0]!;
+    await expect.poll(saved).toEqual([{ [thing.lines[0]!]: speaker ? { text: now, speaker } : now }]);
     await line(page, other).getByRole('button').first().click();
     await page.getByRole('button', { name: 'Show in the game' }).click();
     await expect.poll(() => said(page)).toContain(other);
