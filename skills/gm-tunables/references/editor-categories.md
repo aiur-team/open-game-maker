@@ -112,7 +112,7 @@ as silhouettes, and the picked one is the scene's first step. Rooms or a bend of
   starts: {
     tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category, each with an `asset`; '.' is an empty cell
     fields: { type: 'bend' }, // what the scene's own fields start with
-    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 16 x 16
+    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 24 shapes of up to 16 x 16 cells
   },
 }
 ```
