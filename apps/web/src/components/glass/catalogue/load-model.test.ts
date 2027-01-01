@@ -1,0 +1,14 @@
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { withoutMissingPictures } from './load-model';
+
+it('shows a part whose picture is missing in a neutral finish, and leaves the others alone', () => {
+  const bare = new THREE.MeshPhongMaterial({ color: 0x000000, map: new THREE.Texture() });
+  const picture = new THREE.Texture({ width: 1, height: 1 } as HTMLImageElement);
+  const painted = new THREE.MeshPhongMaterial({ color: 0xff0000, map: picture });
+  withoutMissingPictures(new THREE.Mesh(new THREE.BoxGeometry(), [bare, painted]));
+  expect(bare.map).toBeNull();
+  expect(bare.color.r).toBeGreaterThan(0.5);
+  expect(painted.map).toBe(picture);
+  expect(painted.color.getHex()).toBe(0xff0000);
+});

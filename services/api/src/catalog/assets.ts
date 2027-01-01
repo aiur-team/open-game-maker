@@ -4,11 +4,8 @@ import {
   CATALOG_KINDS,
   CatalogCursorExpired,
   catalogStyleFamily,
-  cardById,
   decodeCatalogCursor,
-  loadFamilies,
   searchCatalogPage,
-  toCatalogAsset,
   type CatalogIndex,
   type CatalogQuery,
   type CatalogAsset,
@@ -23,7 +20,16 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
-import { assetResponse, audioCover, editorTileAsset, foundIn, packCover, tileAsset } from './asset-response.js';
+import {
+  assetResponse,
+  catalogAssetDetail,
+  audioCover,
+  editorTileAsset,
+  foundIn,
+  originalOf,
+  packCover,
+  tileAsset,
+} from './asset-response.js';
 import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount, listedUsage, type ListedUsage } from './usage.js';
 import { audioRole, waveformNow, type waveformCache } from './waveforms.js';
@@ -56,23 +62,10 @@ const browserRequest = z.strictObject({
     .optional(),
 });
 
-function catalogAssetDetail(source: CatalogSource, id: string): CatalogAsset | undefined {
-  loadFamilies();
-  const asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
-  if (asset || !source.atlas) return asset;
-  const card = cardById(source.atlas.root, source.atlas.cards, id);
-  const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');
-  return card && pack
-    ? {
-        ...toCatalogAsset(card, 'sprite', pack, source.atlas.cards.collections[card.collection ?? '']),
-        usedIn: source.usedIn?.get(card.id) ?? [],
-      }
-    : undefined;
-}
-
 export function catalogAssetRoutes(
   index: () => Promise<CatalogSource | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
+  assetsRoot?: string,
 ): Hono<ApiBindings> {
   const withWaveform = async (
     asset: CatalogAsset,
@@ -277,7 +270,8 @@ export function catalogAssetRoutes(
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
       const asset = catalogAssetDetail(source, c.req.param('id'));
-      return asset ? c.json(listed(await withWaveform(asset, source))) : c.json({ error: 'not_found' }, 404);
+      if (!asset) return c.json({ error: 'not_found' }, 404);
+      return c.json({ ...listed(await withWaveform(asset, source)), ...(await originalOf(assetsRoot, source, asset)) });
     })
     .get('/packs', async (c) => {
       requirePrincipal(c, ['user']);

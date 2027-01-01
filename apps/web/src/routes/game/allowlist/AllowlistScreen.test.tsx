@@ -28,7 +28,7 @@ afterEach(() => {
 
 const Editor = () => <p data-address={useLocation().search}>Editor</p>;
 
-function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ownerId?: string) {
+function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ownerId?: string, allowed = ['knight']) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -45,9 +45,16 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ow
           { game: 'other', file: 'src/other.ts', line: 11 },
         ],
       };
-      if (url.endsWith('/assets/allowlist')) return Response.json({ assets: [{ id: 'knight' }] });
+      if (url.endsWith('/assets/allowlist')) return Response.json({ assets: allowed.map((id) => ({ id })) });
       if (url === '/api/catalog/browser')
-        return Response.json({ trail: [], categories: [], packs: {}, assets: [tile], nextCursor: null });
+        return Response.json({
+          trail: [],
+          categories: [],
+          packs: {},
+          assets: allowed.length ? [tile] : [],
+          nextCursor: null,
+        });
+      if (url.startsWith('/api/catalog/assets/')) return Response.json(tile);
       if (url === '/api/catalog/style-families') return Response.json([]);
       return Response.json({ id: 'game', title: 'Sample', slug: 'sample', canEdit: true, ownerId });
     }),
@@ -70,7 +77,7 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ow
   );
 }
 
-it('opens the shared browser in Allowed scope and keeps the usage detail scoped to the game', async () => {
+it('opens the shared browser in Allowed scope and opens an asset with where this game uses it', async () => {
   visit();
   expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Allowed', pressed: true })).toBeVisible();
@@ -80,9 +87,16 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
   expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Knight' })).getByRole('button', { name: 'Details' }));
-  expect(screen.getByRole('dialog', { name: 'Knight' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Knight' })).toBeVisible();
   expect(screen.getByText('src/level.ts')).toBeVisible();
   expect(screen.queryByText('src/other.ts')).toBeNull();
+});
+
+it('leads to all assets when the game allows none yet', async () => {
+  visit('/g/game/assets', false, undefined, undefined, []);
+  const empty = await screen.findByText('No assets found.', {}, { timeout: 15_000 });
+  fireEvent.click(within(empty).getByRole('button', { name: 'All assets' }));
+  expect(screen.getByRole('button', { name: 'All assets', pressed: true })).toBeVisible();
 });
 
 it('does not load the assets behind the scope sheet for a visitor, who goes back to the game', () => {
