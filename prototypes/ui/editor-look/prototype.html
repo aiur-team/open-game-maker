@@ -16,7 +16,7 @@
 .ev .looks{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
 .ev .looks button{flex:0 0 92px;padding:0;border:0;background:none;color:var(--ink);text-align:left}
 .ev .looks .im{display:block;height:58px;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(242,234,214,.2)}
-.ev .looks img{display:block;width:100%;height:100%;object-fit:cover;scale:2.6;transform-origin:62% 24%}
+.ev .looks img{display:block;width:100%;height:100%;object-fit:cover}
 .ev .looks .nm{display:block;margin-top:5px;font:700 13px/1.2 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .looks [aria-pressed="true"] .im{box-shadow:0 0 0 3px var(--acc)}
 .ev .tabrow{display:flex;gap:8px;align-items:center;flex:none}
@@ -26,7 +26,7 @@
 .ev .kinds{flex-wrap:wrap;gap:6px;padding:0 6px 0 14px}
 .ev .kinds .n{min-height:44px;display:flex;align-items:center;width:auto;margin-right:auto}
 .ev .kinds button{height:44px;min-width:44px;padding:0 10px;border-radius:22px;border:0;background:transparent;color:var(--muted);font:700 13px/1 var(--body)}
-.ev .kinds button[aria-pressed="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.ev .kinds button[aria-pressed="true"]{background:var(--ink);color:var(--dark)}
 .ev .kinds.many{padding:8px 4px 0}
 .ev .kinds.many .n{width:100%;min-height:0;padding-left:10px}
 /* The game stays in sight above the drawer, or a look cannot be judged. */
@@ -43,10 +43,10 @@
 <script>
 /* ?state=shafts|clouds|weather|light|focus|particles|presets|split|plain. One chip for how the game looks. */
 const GOLD = 'filter:sepia(.35) saturate(1.5) hue-rotate(-12deg) brightness(.92);';
-const LOOKS = [['Noon', 'filter:brightness(1.12) saturate(.8);'], ['Golden hour', GOLD], ['Night', 'filter:brightness(.45) saturate(.8) hue-rotate(25deg);'], ['Fog', 'filter:saturate(.45) brightness(1.15) contrast(.75);']];
+const LOOKS = [['Noon', 'look-noon.jpg'], ['Golden hour', 'look-golden-hour.jpg'], ['Night', 'look-night.jpg'], ['Fog', 'look-fog.jpg']];
 const tuned = !['presets', 'plain'].includes(state);
 /* The pictures scroll; + stays in place, and the pencil of board editor-presets joins it once there is an own look. */
-const presets = (lit) => `<div class="lookrow"><div class="looks" role="group" aria-label="Looks">${LOOKS.map(([name, filter]) => `<button aria-pressed="${name === lit}"><span class="im"><img src="assets/gc-desktop.jpg" alt="" style="${filter}"></span><span class="nm">${LONG && name === 'Fog' ? 'Dichter Morgennebel' : name}</span></button>`).join('')}</div>${round('plus', 'Keep this look')}</div>`;
+const presets = (lit) => `<div class="lookrow"><div class="looks" role="group" aria-label="Looks">${LOOKS.map(([name, file]) => `<button aria-pressed="${name === lit}"><span class="im"><img src="assets/${file}" alt=""></span><span class="nm">${LONG && name === 'Fog' ? 'Dichter Morgennebel' : name}</span></button>`).join('')}</div>${round('plus', 'Keep this look')}</div>`;
 
 const TABS = [['shafts', 'sun', 'Sun shafts'], ['clouds', 'cloud', 'Clouds'], ['weather', 'rain', 'Weather'], ['light', 'bulb', 'Light'], ['focus', 'focus', 'Focus'], ['particles', 'leaf', 'Particles']];
 const tab = TABS.some(([id]) => id === state) ? state : 'light';
