@@ -103,6 +103,26 @@ it('takes a wall into the room the player stands in, and everybody stays where t
   scene.dispose();
 });
 
+it('takes one cell out of the joined floor and puts it back', async () => {
+  const { controller, instance } = await running();
+  const { doc, key } = standing(instance);
+  const scene = createScene(DEFAULT_PLAN);
+  controller.onPlace(scene.setPlan);
+  const at = scene.worldToScreen('object:floor-9-9')!;
+  const [found] = scene.pick(at.x, at.y);
+  expect(found).toEqual({ kind: 'entity', id: 'object:floor-9-9' });
+
+  const without = structuredClone(doc);
+  delete without.objects['floor-9-9'];
+  instance.liveEdit!.applyScene(without, key);
+  expect(scene.pick(at.x, at.y)).toEqual([]);
+  expect(instance.playFrom!([3, 0, 3]), 'there is no floor').toMatchObject({ ok: false });
+  instance.liveEdit!.applyScene(doc, key);
+  expect(scene.pick(at.x, at.y)).toEqual([found]);
+  expect(instance.playFrom!([3, 0, 3])).toMatchObject({ ok: true });
+  scene.dispose();
+});
+
 it('moves only a player who would stand in the new wall', async () => {
   const { controller, instance } = await running();
   instance.net!.spawn(1, 'player_1');

@@ -57,3 +57,18 @@ export function checkEditorScene<D, S>(
     answer({ ok: false });
   }
 }
+
+/** Has the game draw once from its pool. A slip in it costs the picture and nothing else. */
+export function rollEditorPool<D, S>(
+  { instance, mode }: RuntimeImpl<D, S>,
+  { id, payload: { seed } }: Extract<HostToGame, { t: 'editor.pool' }>,
+  send: SendEnvelope,
+): void {
+  try {
+    const roll = mode === 'edit' ? instance.rollPool?.(seed) : undefined;
+    send('editor.pooled', roll ? { roll } : {}, id);
+  } catch (error) {
+    console.error('rollPool failed', error);
+    send('editor.pooled', {}, id);
+  }
+}

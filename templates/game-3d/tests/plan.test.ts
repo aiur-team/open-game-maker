@@ -2,6 +2,7 @@ import { isFree, slide } from '@gm/sdk/motion';
 import { parseCells } from '@gm/sdk/nav';
 import { describe, expect, it } from 'vitest';
 
+import { joined } from '../src/place-view.js';
 import { DEFAULT_PLAN, findings, planOf, solidBoxes } from '../src/plan.js';
 import { drawn } from './drawn.js';
 import { manifest } from '../src/manifest.js';
@@ -66,4 +67,22 @@ it('offers only places to start from that can be played', () => {
       expect(parseCells(rows).filter(({ mark }) => mark !== '.' && !tiles[mark])).toEqual([]);
       expect(findings(planOf(drawn(rows))).refused, label).toBeUndefined();
     }
+});
+
+describe('the floor that is drawn', () => {
+  it('is one box for the room of a new game, so that a frame is quick without a graphics card', () => {
+    expect(joined(DEFAULT_PLAN.cells)).toEqual([{ x: 0, y: 0, width: 13, height: 13 }]);
+  });
+
+  it('covers every cell of a drawing once and nothing else', () => {
+    const { cells } = planOf(drawn(['##.##', '##.##', '#####', '.....', '#.s.#', '.###.']));
+    const covered = joined(cells).flatMap(({ x, y, width, height }) =>
+      Array.from({ length: width * height }, (_, index) => ({
+        x: x - (width - 1) / 2 + (index % width),
+        y: y - (height - 1) / 2 + Math.floor(index / width),
+      })),
+    );
+    const inOrder = (list: { x: number; y: number }[]) => list.map(({ x, y }) => `${x},${y}`).sort();
+    expect(inOrder(covered)).toEqual(inOrder(cells));
+  });
 });

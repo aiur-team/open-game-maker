@@ -1,3 +1,5 @@
+import type { Box } from '@gm/sdk/motion';
+import type { Cell } from '@gm/sdk/nav';
 import {
   BoxGeometry,
   Group,
@@ -22,18 +24,46 @@ const blocks = new Map(
   editorItems(manifest.editorCategories!.find(({ id }) => id === 'map')!).map(({ id, block }) => [id, block]),
 );
 
-/** The floor and walls of a place as grey boxes, and the ground that a player who goes out stands on. */
+/** Cells joined into as few boxes as they lie in: every edge between two boxes costs a slow device time to draw. */
+export function joined(cells: readonly Cell[]): Box[] {
+  const rows = new Map<number, number[]>();
+  for (const { x, y } of cells) rows.set(y, [...(rows.get(y) ?? []), x]);
+  const boxes: Box[] = [];
+  let above = new Map<string, Box>();
+  for (const y of [...rows.keys()].sort((a, b) => a - b)) {
+    const xs = rows.get(y)!.sort((a, b) => a - b);
+    const row = new Map<string, Box>();
+    for (let first = 0, last = 0; first < xs.length; first = last) {
+      while (last < xs.length && xs[last] === xs[first]! + last - first) last += 1;
+      const run = `${xs[first]},${last - first}`;
+      const box = above.get(run);
+      if (box && box.y + box.height / 2 === y - 0.5) {
+        box.y += 0.5;
+        box.height += 1;
+        row.set(run, box);
+        continue;
+      }
+      const made = { x: (xs[first]! + xs[last - 1]!) / 2, y, width: last - first, height: 1 };
+      boxes.push(made);
+      row.set(run, made);
+    }
+    above = row;
+  }
+  return boxes;
+}
+
+/**
+ * The floor and walls of a place as grey boxes. The ground round it is the background colour of the scene: the camera
+ * looks down, so nothing but ground is ever behind a place, and a lit ground over the whole screen made a frame take
+ * four times as long without a graphics card.
+ */
 export function drawPlace(scene: Scene, plan: Plan) {
   const floorMaterial = new MeshStandardMaterial({ color: 0x717b74, roughness: 0.9 });
   const wallMaterial = new MeshStandardMaterial({ color: 0x89929a, roughness: 0.85 });
-  const groundMaterial = new MeshStandardMaterial({ color: 0x9aa49d, roughness: 1 });
   const box = new BoxGeometry(1, 1, 1);
-  const ground = new Mesh(box, groundMaterial);
-  ground.scale.set(200, 0.2, 200);
-  ground.position.y = -0.15;
   const place = new Group();
   const pieces = new Group();
-  scene.add(ground, place, pieces);
+  scene.add(place, pieces);
   const unseen = new MeshStandardMaterial({ visible: false });
   const marks = new Map(MARKS.map((id) => [id, new MeshStandardMaterial({ color: blocks.get(id)?.color })]));
 
@@ -60,9 +90,12 @@ export function drawPlace(scene: Scene, plan: Plan) {
   const setPlan = (next: Plan, drawing?: SceneDoc) => {
     clear();
     setDrawing(drawing, next);
-    const floor = new InstancedMesh(box, floorMaterial, next.cells.length);
-    const at = new Matrix4().makeScale(1, 0.2, 1);
-    next.cells.forEach(({ x, y: z }, index) => floor.setMatrixAt(index, at.setPosition(x, -0.1, z)));
+    const floors = joined(next.cells);
+    const floor = new InstancedMesh(box, floorMaterial, floors.length);
+    const at = new Matrix4();
+    floors.forEach(({ x, y: z, width, height: depth }, index) =>
+      floor.setMatrixAt(index, at.makeScale(width, 0.2, depth).setPosition(x, -0.1, z)),
+    );
     place.add(floor);
     for (const { x, y: z, width, height: depth } of solidBoxes(next)) {
       const wall = new Mesh(box, wallMaterial);
@@ -79,7 +112,7 @@ export function drawPlace(scene: Scene, plan: Plan) {
     pieces: () => (pieces.children.length ? pieces : undefined),
     dispose() {
       clear();
-      for (const made of [box, floorMaterial, wallMaterial, groundMaterial, unseen, ...marks.values()]) made.dispose();
+      for (const made of [box, floorMaterial, wallMaterial, unseen, ...marks.values()]) made.dispose();
     },
   };
 }

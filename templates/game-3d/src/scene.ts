@@ -29,7 +29,7 @@ export interface SceneHandle extends SceneAdapter {
 
 export function createScene(plan: Plan): SceneHandle {
   const scene = new Scene();
-  scene.background = new Color(0xb8c0c8);
+  scene.background = new Color(0xb0bbb3); // also the ground round a place, see place-view.ts
   const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 200);
   const size = 2 * reach(plan);
   camera.position.set(size * 0.75, size * 0.7, size * 0.75);
