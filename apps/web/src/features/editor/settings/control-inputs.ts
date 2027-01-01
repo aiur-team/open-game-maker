@@ -5,11 +5,11 @@ import type { ControlContext } from '../Inspector';
 import type { EditorSessionState } from '../session';
 
 /** The kinds with an input. The others are placed or drawn on the canvas. */
-const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset', 'curve']);
+const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset', 'curve', 'table']);
 export const hasInput = ({ widget }: ControlDecl) => inputs.has(widget.kind);
 
 /** Its input stands under its name, and is too high to share a low panel with the chips. */
-export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve';
+export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve' || widget.kind === 'table';
 
 const isList = (value: unknown) => typeof value === 'object' && value !== null;
 /* A property that is taken away is `undefined` until it is saved, which is no JSON. */
