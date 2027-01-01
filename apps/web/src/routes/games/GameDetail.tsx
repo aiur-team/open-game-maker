@@ -2,7 +2,19 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
-import { closeFullscreenTrailer, GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import {
+  closeFullscreenTrailer,
+  GlassEditButton,
+  GlassOrb,
+  GlassPlayButton,
+  GlassProgress,
+  GlassTag,
+} from '../../components/glass';
+import { RetryLine } from './RetryLine';
+import { jobLabel } from './Tile';
+import type { JobView } from './types';
+import { useResumeCreation } from './useResumeCreation';
+import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -90,6 +102,46 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
           : formatCount(game.stats.plays),
     },
   };
+}
+
+/**
+ * What the maker's new game is doing, right after New Game lands here (#3256): its setup, then the running job in the
+ * job's own words. The bar shows only a percent the server gave.
+ */
+function GameProgress({ game, owned }: { game: GameSummary; owned: boolean }) {
+  const { resuming, resume } = useResumeCreation(game.id);
+  // The games list already polls the maker's active jobs; this reads the same cache.
+  const job: JobView | undefined = indexActiveJobs(useActiveJobs().data ?? []).get(game.id);
+  if (game.creationStatus === 'failed' && !resuming)
+    return owned ? (
+      <RetryLine message="Setup failed." onRetry={resume} />
+    ) : (
+      <p className="games-detail-status" role="status">
+        Setup failed
+      </p>
+    );
+  if (game.creationStatus === 'creating' || resuming)
+    return (
+      <p className="games-detail-status" role="status">
+        Creating…
+      </p>
+    );
+  if (!job) {
+    // The approved card keeps Play and Edit as they are; a maker's brand-new game says it is there (#3256).
+    const fresh = owned && !game.lastPlayedAt && Date.now() - Date.parse(game.createdAt) < 24 * 60 * 60 * 1000;
+    return fresh ? (
+      <p className="games-detail-status" role="status">
+        Ready
+      </p>
+    ) : null;
+  }
+  const percent = job.progressPercent;
+  return (
+    <div className="games-detail-status" role="status">
+      <span>{jobLabel(job)}</span>
+      {percent != null && <GlassProgress value={percent} label={jobLabel(job)} />}
+    </div>
+  );
 }
 
 export function GameDetail({
@@ -240,6 +292,7 @@ export function GameDetail({
             ))}
           </ul>
         )}
+        <GameProgress game={game} owned={Boolean(game.canEdit)} />
         <div className="games-spotlight-actions">
           {game.canFork ? (
             <ForkGameButton key={game.id} gameId={game.id} disabled={editLoading} />

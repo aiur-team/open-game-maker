@@ -121,3 +121,12 @@
     margin-top: 2px;
   }
 }
+
+/* #3256: the new game's setup or running job, above Play and Edit. */
+.games-detail-status {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
