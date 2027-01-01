@@ -182,6 +182,16 @@
   color: var(--ink-2);
   font: 700 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
 }
+.ev .foot .show {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
 .ev .foot .left {
   margin-left: auto;
   padding: 0 8px;

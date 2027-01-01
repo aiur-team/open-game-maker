@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cleanLine, withLine, type ChangedLines } from '@ogm/design-log/browser';
 
 import { CatalogueSearch, GlassDevPanelActions } from '../../../components/glass';
+import { pushToast } from '../../../lib/notify/slice';
 import type { ControlContext } from '../Inspector';
 import { hasInput, heldValues, isLocked, isSame, withValues } from '../settings/control-inputs';
 import { ListProblems, SettingsList } from '../settings/SettingsList';
@@ -10,7 +11,8 @@ import { useDraft } from '../settings/use-draft';
 import { EditorIcon, useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';
 import { useKeyboardRoom, useMeasuredKeyboard } from '../words/keyboard-room';
 import { LineField, LineList, Speakers } from '../words/LineList';
-import { lineGroups, lineRows, narrowedName, slotsOf, speakersOf, type LineRow, type Narrowed } from '../words/lines';
+import { lineGroups, lineRows, narrowedName, slotsOf, speakersOf, type LineRow } from '../words/lines';
+import { narrow, useNarrowed } from '../words/narrowed';
 import { useLines } from '../words/use-lines';
 
 /** Somebody who stops to think still has one Undo for a line, and a closed page loses no more than this. */
@@ -25,11 +27,11 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
   const context = list.contexts[0]!;
   const changed = context.value as ChangedLines;
   const shipped = list.shipped.get(control.id) as ChangedLines;
-  const { lines } = useLines(Object.keys(changed));
+  const lines = useLines(Object.keys(changed));
   const rows = lineRows(lines, changed, shipped);
 
   const [words, setWords] = useState('');
-  const [narrowed, setNarrowed] = useState<Narrowed>();
+  const narrowed = useNarrowed(rows);
   const [open, setOpen] = useState<{ id: string; focus: boolean }>();
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<string>(undefined);
@@ -59,13 +61,13 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
     if (isSame(value, shipped) && !list.disabled) return list.reset(control.id);
     editor.onCommand({ op: 'set', control: control.id, targets: context.targets, value });
   };
-  const narrow = (speaker: string | undefined) => {
-    setNarrowed(speaker === undefined ? undefined : { speaker });
-    const first = speaker === undefined ? undefined : lineGroups(rows, words, { speaker })[0]?.rows[0];
-    setOpen(first && { id: first.id, focus: false });
-  };
-
   const groups = lineGroups(rows, words, narrowed);
+  /* Their first line opens, without the keyboard: it would cover who was tapped. */
+  const first = useRef<string>(undefined);
+  first.current = narrowed && groups[0]?.rows[0]?.id;
+  useEffect(() => {
+    setOpen(first.current === undefined ? undefined : { id: first.current, focus: false });
+  }, [narrowed]);
   /* A chip may have settings and buttons beside its texts. Their list takes back and saves the texts as well. */
   const { actions, presets } = subcategory;
   const hasSettings = declared.some(hasInput);
@@ -85,7 +87,11 @@ export default function Words({ category, subcategory }: EditorPanelProps<'contr
           icon={<EditorIcon name="search" size={18} />}
         />
       </div>
-      <Speakers names={speakersOf(rows)} picked={narrowedName(rows, narrowed)} onPick={narrow} />
+      <Speakers
+        names={speakersOf(rows)}
+        picked={narrowedName(rows, narrowed)}
+        onPick={(speaker) => narrow(speaker === undefined ? undefined : { speaker })}
+      />
       {/* On a low phone all of the panel scrolls, and this with it. */}
       <div className={size === 'landscape' ? 'host' : 'scr'}>
         <div
@@ -171,6 +177,12 @@ function OpenLine({
     restMs: REST_MS,
   });
   const text = draft.draft ? String(draft.draft.value) : row.text;
+  const show = () =>
+    void editor.frame?.showLine?.(row.id)?.then(
+      (shown) => shown.ok || pushToast(shown.reason),
+      /* A game that is starting again shows nothing. */
+      () => undefined,
+    );
   const isChanged = row.changed || (draft.draft !== undefined && clean(text) !== row.text);
   return (
     <div
@@ -193,6 +205,7 @@ function OpenLine({
           onDone();
         }}
         onReset={isChanged ? () => draft.pick(row.before) : undefined}
+        onShow={!row.gone && editor.frame?.supports?.('line.show') ? show : undefined}
       />
     </div>
   );

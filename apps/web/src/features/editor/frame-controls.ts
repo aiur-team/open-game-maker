@@ -19,6 +19,7 @@ export type FrameControlSource = {
   mark?: GameFrame['mark'];
   startAt?: GameFrame['startAt'];
   lines?: GameFrame['lines'];
+  showLine?: GameFrame['showLine'];
   on?: GameFrame['on'];
 };
 
@@ -47,6 +48,8 @@ export type FrameControls = {
   startAt?: GameFrame['startAt'];
   /** Every text a player can read, or those with these ids. */
   lines?: GameFrame['lines'];
+  /** Shows one of them where a player reads it. Only in edit mode. */
+  showLine?: GameFrame['showLine'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -68,6 +71,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     mark: frame.mark,
     startAt: frame.startAt,
     lines: frame.lines,
+    showLine: frame.showLine,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

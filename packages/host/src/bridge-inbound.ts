@@ -84,6 +84,7 @@ export const editorMessages = new Set<HostToGame['t']>([
   'editor.mark',
   'editor.start',
   'editor.lines',
+  'editor.line.show',
   'mode:edit',
   'mode:play',
   'scene.apply',

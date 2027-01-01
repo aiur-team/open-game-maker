@@ -6,6 +6,7 @@ import type { ControlDecl, EditorCategory, EditorLine } from '@ogm/contracts/bro
 import type { GameFrameController } from '../frame';
 import { renderEditor } from '../shell/shell.testing';
 import { panelSlot } from '../shell/slots';
+import WordsOnCanvas from './canvas.words';
 import Words from './words';
 
 const controls = [
@@ -39,17 +40,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(lines: EditorLine[] = people, saved: Record<string, string> = {}, label = 'Words') {
+async function open(
+  lines: EditorLine[] = people,
+  saved: Record<string, string> = {},
+  label = 'Words',
+  more: Record<string, unknown> = {},
+) {
   const doc = { schemaVersion: 1, globals: { 'words.lines': saved }, entities: {} };
   const frame = {
-    supports: (name: string) => name === 'lines',
+    supports: (name: string) => name === 'lines' || name in more,
     lines: vi.fn(async (ids?: readonly string[]) => lines.filter(({ id }) => !ids || ids.includes(id))),
     applyDesign: vi.fn(),
     state: () => ({}),
+    ...more,
   };
+  const stage = document.createElement('div');
+  document.body.append(stage);
+  vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
   const view = renderEditor({
+    compareRoot: stage,
     categories: [category(label)],
-    slots: { words: Words },
+    slots: { words: Words, layers: [WordsOnCanvas] },
     session: { doc },
     defaults: { schemaVersion: 1, globals: {}, entities: {} },
     manifest: { controls } as never,
@@ -202,4 +213,43 @@ describe('the keyboard of the device', () => {
     fireEvent.blur(field());
     expect(shell).not.toHaveAttribute('data-keyboard');
   });
+});
+
+/* Two kinds of thing, with no change in the shared part: somebody, and a sign that nobody speaks. */
+describe.each([
+  ['somebody', people, { id: 'npc:kit', kind: 'entity', name: 'Kit', lines: ['kit.1', 'kit.2'] }, 'Kit'],
+  ['a sign', hints, { id: 'sign', kind: 'entity', prefab: 'sign', name: 'Sign', lines: ['hint.1'] }, 'Sign'],
+] as const)('a tap on %s', (_kind, lines, thing, name) => {
+  const tap = (x: number) => {
+    const surface = document.querySelector('[data-tool="words"]')!;
+    const at = { clientX: x, clientY: 400, button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true };
+    fireEvent.pointerDown(surface, at);
+    fireEvent.pointerUp(surface, at);
+  };
+
+  it('shows its lines, without the keyboard, and beside it all of them again', async () => {
+    const pickAt = vi.fn(async (x: number) => (x < 0.5 ? [thing] : []));
+    const view = await open([...lines], {}, 'Words', { pick: true, pickAt });
+    tap(100);
+    await waitFor(() => expect(view.container.querySelectorAll('.one')).toHaveLength(thing.lines.length));
+    expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
+    expect(view.container.querySelector('.one textarea')).not.toHaveFocus();
+    expect(view.container.querySelector('.one textarea')).toHaveValue(lines[0]!.text);
+    tap(300);
+    await waitFor(() => expect(view.container.querySelectorAll('.one')).toHaveLength(lines.length));
+    expect(view.container.querySelector('.one textarea')).toBeNull();
+  });
+});
+
+it('leaves the taps alone in a build that cannot say what is at a point', async () => {
+  await open();
+  expect(document.querySelector('[data-tool="words"]')).toBeNull();
+});
+
+it('shows a line in the game, where the build can', async () => {
+  const showLine = vi.fn(async () => ({ ok: true }));
+  await open(people, {}, 'Words', { 'line.show': true, showLine });
+  fireEvent.click(line(/The bridge/));
+  fireEvent.click(screen.getByRole('button', { name: 'Show in the game' }));
+  expect(showLine).toHaveBeenCalledExactlyOnceWith('ari.1');
 });

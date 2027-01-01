@@ -11,7 +11,16 @@ import { createTestValues } from './test-values.js';
 
 type ToolEnvelope = Extract<
   HostToGame,
-  { t: 'editor.action' | 'editor.test' | 'editor.time' | 'editor.mark' | 'editor.start' | 'editor.lines' }
+  {
+    t:
+      | 'editor.action'
+      | 'editor.test'
+      | 'editor.time'
+      | 'editor.mark'
+      | 'editor.start'
+      | 'editor.lines'
+      | 'editor.line.show';
+  }
 >;
 /** The bridge takes 262,144 characters a message, and a list that is dropped would leave the editor waiting. */
 const MAX_LINES_CHARS = 200_000;
@@ -116,6 +125,15 @@ export function createEditorTools<D, S>(options: {
             { lines: fitting(instance.lines?.(envelope.payload.ids) ?? []) },
             envelope.id,
           );
+        case 'editor.line.show': {
+          if (!instance.showLine) return unsupported('showing a line is unavailable');
+          /* In play it would talk over what is really said. */
+          const shown =
+            active.mode === 'edit'
+              ? instance.showLine(envelope.payload.id)
+              : { ok: false as const, reason: 'The game is running' };
+          return void send('editor.line.shown', shown, envelope.id);
+        }
       }
     },
   };

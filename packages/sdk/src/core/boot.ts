@@ -671,6 +671,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'editor.mark':
         case 'editor.start':
         case 'editor.lines':
+        case 'editor.line.show':
           return tools.handle(active, envelope);
         case 'editor.arena': {
           const { phase, operationId } = envelope.payload;
