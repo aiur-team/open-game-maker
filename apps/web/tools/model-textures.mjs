@@ -12,7 +12,7 @@ const WHITE = await sharp({ create: { width: 1, height: 1, channels: 3, backgrou
   .toBuffer();
 
 /**
- * Synty paints most of a pack from one palette picture. Its exports name a working copy of that palette
+ * Some makers paint most of a pack from one palette picture. Its exports name a working copy of that palette
  * (PolygonVikings2_Texture_01 for PolygonVikingRealm_Texture_01_A) or no picture at all.
  */
 const PALETTE = /^(?:polygon(?!.*building)[a-z0-9_]+_texture_01(?:_a)?|generic_01_a|simpleitems|simpleicons_texture)$/;

@@ -1,7 +1,7 @@
 """Draw the catalogue preview of every asset that has none, at intake or for the whole library (#3455).
 
 usage: node services/api/dist/catalog/preview-coverage-report.js <assets-root> --missing [--pack ID] > missing.jsonl
-       gm py -- -I scripts/assets/catalogue_previews.py missing.jsonl [--root DIR] [--workers N] [--no-cards]
+       gm py -- -I scripts/assets/catalogue_previews.py missing.jsonl [--root DIR] [--workers N] [--no-cards] [--guard CMD]
 writes packs/<id>/thumbnails/*.png and, unless --no-cards, previews.thumb (previews.specimen for a font) in each card.
 
 The list is the coverage report's own, so what counts as missing here is what counts as missing there. Models are drawn
@@ -88,6 +88,29 @@ def plan(assets: list[Asset]) -> list[Drawing]:
     return list(drawings.values())
 
 
+def pack_order(root: Path, packs: set[str]) -> list[str]:
+    """Packs that our games already use first, then those a maker may put in a game, then the rest."""
+    try:
+        games = json.loads((root / "index/used-in.json").read_text(encoding="utf-8"))["games"].values()
+    except FileNotFoundError:
+        games = []
+    used = {asset.split(":", 1)[1].split("/", 1)[0] for game in games for asset in game["assets"]}
+
+    def allowed(pack: str) -> bool:
+        for name in ("collection.card.json", "pack.json"):
+            path = root / "packs" / pack / name
+            if not path.is_file():
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rights = [data.get("rights"), *(v.get("usage_rights") for v in (data.get("versions") or {}).values())]
+            uses = [r["uses"] for r in rights if r and "uses" in r]
+            if uses:
+                return any("in-game" in use for use in uses)
+        return False
+
+    return sorted(packs, key=lambda pack: (pack not in used, not allowed(pack), pack))
+
+
 def render_batch(root: Path, batch: list[tuple[Drawing, Asset]]) -> dict[str, str]:
     """Draw one pack's models in one browser. Returns the error of each output that failed."""
     from catalogue_stills import is_blank
@@ -109,18 +132,29 @@ def render_batch(root: Path, batch: list[tuple[Drawing, Asset]]) -> dict[str, st
     return errors
 
 
-def draw_models(root: Path, drawings: list[Drawing], workers: int) -> dict[str, str]:
+class Stopped(Exception):
+    """The guard said stop. What is drawn is kept, and the same command goes on from there."""
+
+
+def draw_models(root: Path, drawings: list[Drawing], workers: int, guard: str | None = None) -> dict[str, str]:
     failed: dict[str, str] = {}
+    order = pack_order(root, {d.assets[0].pack for d in drawings})
+
+    def draw(batch):
+        if guard and subprocess.run(guard, shell=True).returncode:
+            raise Stopped
+        return render_batch(root, batch)
+
     pending = [d for d in drawings if not (root / d.output).is_file()]
     for attempt in range(max((len(d.models) for d in pending), default=0)):
         packs = defaultdict(list)
         for drawing in pending:
             if attempt < len(drawing.models):
                 packs[drawing.assets[0].pack].append((drawing, drawing.models[attempt]))
-        batches = [jobs[at:at + BATCH] for jobs in packs.values() for at in range(0, len(jobs), BATCH)]
+        batches = [jobs[at:at + BATCH] for jobs in (packs[pack] for pack in order if pack in packs) for at in range(0, len(jobs), BATCH)]
         with ThreadPoolExecutor(workers) as pool:
             started = time.monotonic()
-            running = {pool.submit(render_batch, root, batch): batch for batch in batches}
+            running = {pool.submit(draw, batch): batch for batch in batches}
             for done, future in enumerate(as_completed(running), 1):
                 errors = future.result()
                 failed.update(errors)
@@ -192,12 +226,18 @@ def main(argv=None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--no-cards", action="store_true", help="draw only: a card edit makes the published index stale")
+    parser.add_argument("--guard", help="a command asked before every batch; when it fails the run stops, to go on later")
     args = parser.parse_args(argv)
     root = args.root.resolve(strict=True)
     assets = [Asset(**json.loads(line)) for line in args.missing.read_text(encoding="utf-8").splitlines()]
     drawings = plan(assets)
     models = [d for d in drawings if d.models]
-    failed = draw_stills(root, [d for d in drawings if not d.models], args.workers) | draw_models(root, models, args.workers)
+    failed = draw_stills(root, [d for d in drawings if not d.models], args.workers)
+    try:
+        failed |= draw_models(root, models, args.workers, args.guard)
+    except Stopped:
+        print("stopped by the guard; run the same command to go on", file=sys.stderr)
+        return 75
     edits, settled = [], 0
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     for drawing in (d for d in drawings if d.output not in failed):

@@ -43,6 +43,20 @@ class Planning(Library):
             previews.plan([asset("file-1", "Rock.fbx"), asset("rock", "Fonts/Rock.ttf", "font")])
 
 
+class Order(Library):
+    def test_packs_our_games_use_come_first_and_those_no_game_may_use_last(self):
+        for pack, uses in {"a-closed": ["vision-input"], "b-open": ["in-game"], "c-ours": ["in-game"]}.items():
+            self.write(f"packs/{pack}/collection.card.json", json.dumps({"rights": {"uses": uses}}))
+        self.write("index/used-in.json", json.dumps({"games": {"demo": {"assets": {"t1:c-ours/rock@1": []}}}}))
+        self.assertEqual(previews.pack_order(self.root, {"a-closed", "b-open", "c-ours"}), ["c-ours", "b-open", "a-closed"])
+
+    def test_the_guard_stops_the_run_before_a_batch_starts(self):
+        drawings = previews.plan([asset("file-1", "Rock.fbx")])
+        with mock.patch.object(previews, "render_batch") as render, self.assertRaises(previews.Stopped):
+            previews.draw_models(self.root, drawings, 1, "exit 1")
+        render.assert_not_called()
+
+
 class Drawing(Library):
     def draw(self, broken=()):
         """Draw a rock that comes as glb and fbx; `broken` formats fail. Returns (failures, formats tried)."""
