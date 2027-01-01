@@ -71,7 +71,7 @@ function LookChoice({
   return (
     <LookTile
       data-style-family={family.id}
-      label={pack ? `${family.label} · ${pack}` : family.label}
+      label={family.label}
       aria-label={family.label}
       aria-description={pack ? `${pack}, ${packCountLabel}` : packCountLabel}
       art={

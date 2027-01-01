@@ -143,7 +143,9 @@ for (const viewport of [
     await page.getByRole('button', { name: 'SmallScaleInt', exact: true }).click();
     await page.getByRole('button', { name: 'Select SmallScaleInt' }).click();
     await expect(iso).toHaveAttribute('aria-pressed', 'true');
-    await expect(iso.locator('.nm')).toHaveText('Isometric · SmallScaleInt');
+    // The board keeps the style's name on the tile; the chosen pack is in its description (issue 5181).
+    await expect(iso.locator('.nm')).toHaveText('Isometric');
+    await expect(iso).toHaveAccessibleDescription('SmallScaleInt, 53 packs');
     await info.attach(`look-selected-${viewport.width}x${viewport.height}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
