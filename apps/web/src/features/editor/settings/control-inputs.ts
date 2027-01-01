@@ -12,9 +12,11 @@ export const hasInput = ({ widget }: ControlDecl) => inputs.has(widget.kind);
 export const isWide = ({ widget }: ControlDecl) => widget.kind === 'curve';
 
 const isList = (value: unknown) => typeof value === 'object' && value !== null;
+/* A property that is taken away is `undefined` until it is saved, which is no JSON. */
+const written = (value: unknown) => canonical(JSON.parse(JSON.stringify(value)));
 /** Whether two values are the same. A list is a new one at every step. */
 export const isSame = (one: unknown, other: unknown) =>
-  Object.is(one, other) || (isList(one) && isList(other) && canonical(one) === canonical(other));
+  Object.is(one, other) || (isList(one) && isList(other) && written(one) === written(other));
 
 /** A change that is still saving locks nothing, or a second drag could not start. One that could not be saved does. */
 export const isLocked = ({ readOnly, saved, ephemeral }: EditorSessionState) =>
