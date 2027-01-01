@@ -10,7 +10,7 @@ import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
-import { observedInput, textEntryOptions, wireInput } from './frame-input.js';
+import { observedInput, textEntryOptions, touchLayer, wireInput } from './frame-input.js';
 import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
 import { frameCloser } from './frame-close.js';
 import { readGameState, type GameStateSample } from './frame-state.js';
@@ -280,7 +280,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const audioOutput = options.audioOutput
     ? hostAudioOutput(iframe, { ...options.audioOutput, held: !!options.gateEntryAudio })
     : undefined;
-  const layer = document.createElement('div');
+  const layer = touchLayer();
   wrapper.append(iframe, layer);
   options.container.append(wrapper);
   let sdkSignalsFrame: boolean | undefined;
