@@ -225,6 +225,36 @@ function checkFields({ categories, report }: Declared): void {
   );
 }
 
+/** The most cells a start has each way: a new scene is that large. */
+const START_MAX = 16;
+
+function checkStarts({ categories, report }: Declared): void {
+  categories.forEach((category, index) =>
+    category.subcategories.forEach((chip, at) => {
+      if (chip.kind !== 'scenes' || !chip.starts) return;
+      const { tiles, fields = {}, shapes } = chip.starts;
+      const path = `editorCategories.${index}.subcategories.${at}.starts`;
+      const wrong = (place: string, message: string) => report(`${path}.${place}`, 'start-invalid', message);
+      const drawn = new Set(editorItems(category).flatMap(({ id, asset }) => (asset === undefined ? [] : [id])));
+      for (const [mark, item] of Object.entries(tiles))
+        if (!drawn.has(item)) wrong(`tiles.${mark}`, `${item} is no item of this category with an asset`);
+      for (const [id, value] of Object.entries(fields)) {
+        const field = chip.fields?.find((one) => one.id === id);
+        if (!field || !validateValue(fieldValue(field), value).ok)
+          wrong(`fields.${id}`, `The scenes have no field ${id} that takes this value`);
+      }
+      shapes.forEach(({ label, rows }, place) => {
+        const marks = new Set(rows.join('').replaceAll(/[.\s]/gu, ''));
+        const unknown = [...marks].find((mark) => tiles[mark] === undefined);
+        if (rows.length > START_MAX || rows.some((row) => row.length > START_MAX))
+          wrong(`shapes.${place}.rows`, `${label} is more than ${START_MAX} cells wide or long`);
+        else if (!marks.size) wrong(`shapes.${place}.rows`, `${label} is empty`);
+        else if (unknown !== undefined) wrong(`shapes.${place}.rows`, `${label} has a ${unknown} that no tile names`);
+      });
+    }),
+  );
+}
+
 function checkTests({ editor, byId, report }: Declared): void {
   editor.test?.forEach((value, index) => {
     const path = `editor.test.${index}`;
@@ -310,6 +340,7 @@ export function editorProblems(manifest: unknown, controls: unknown): EditorProb
   checkControls(declared);
   checkPanels(declared, panels);
   checkFields(declared);
+  checkStarts(declared);
   checkTests(declared);
   checkPlay(declared, new Set(panels.flatMap(({ actions }) => actions?.map(({ id }) => id) ?? [])));
   checkTags(declared, source);

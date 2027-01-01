@@ -47,7 +47,7 @@ A control and a test value have the same shape: `label`, `help?`, `icon?`, `grou
 (`@ogm/design-log`) gives a change together with all it moves: neighbours of `below`, and a curve whose length changed (its
 last value repeats, or it is cut). Pass it the values from before the drag. The API refuses a step that leaves two such
 values apart: `value_below`, `value_length`. `moveCurve` gives a curve with one value changed and its `shape` kept.
-`setCell`, `shares` and `isLastShare` do the same for the rows of a `table`.
+`setCell`, `shares` and `isLastShare` do the same for the rows of a `table`, `dialValues` and `dialPosition` for a dial.
 
 ## Lists of controls
 
@@ -148,6 +148,7 @@ first screen that uses them.
 | `duplicate` | two entries have one id |
 | `default-invalid`, `preset-invalid` | a value does not fit its widget. A default between two steps only warns |
 | `dial-invalid`, `below-invalid`, `length-invalid` | a relation names the wrong control, or has no room |
+| `start-invalid` | `starts` of a scenes chip: a tile names no item with an asset, a value fits no field, or a shape is empty, over 16 cells, or has a character without a tile |
 | `play-invalid` | a control in `play` is not global and live |
 | `next-missing` | `applies: 'next'` without a word for it |
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |

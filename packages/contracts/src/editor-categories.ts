@@ -158,12 +158,27 @@ const assetsSchema = z
 
 const groupSchema = z.looseObject({ ...chip, kind: z.literal('group'), subcategories: listOf(assetsSchema, 12) });
 
+/**
+ * Drawings a new scene can start from, made of the category's own items. A row is a line of cells and a character one of
+ * `tiles`; '.' is an empty cell. What they show is the game's: rooms, a street corner, a bend of a track.
+ */
+const startsSchema = z.looseObject({
+  /** The item each character lays down, by its id. */
+  tiles: z.record(z.string().regex(/^[^.\s]$/u), id),
+  /** What the new scene's fields start with. */
+  fields: z.record(z.string(), z.unknown()).optional(),
+  shapes: listOf(z.looseObject({ id, label, rows: z.array(z.string().min(1)).min(1) }), 24),
+});
+export type EditorStarts = z.infer<typeof startsSchema>;
+
 /** The creator's map scenes. Their names, drafts, history and Try it are the host's. */
 const scenesSchema = z.looseObject({
   ...chip,
   kind: z.literal('scenes'),
   /** What the game calls its random pool, such as "Dungeon pool", and where the pool plays, such as "Floors 1–9". */
   pool: z.looseObject({ label, note: label.optional() }),
+  /** Without them a new scene is empty. */
+  starts: startsSchema.optional(),
   /** The settings of the open scene. The host adds its name and whether it is in the pool. */
   fields,
 });

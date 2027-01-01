@@ -22,10 +22,12 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
+import { SceneStarts } from './SceneStarts';
 import { agentsOwn, draftNote, refusedNow, settingsNote } from './scene-note';
 import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
+import { startScene, type Start } from './start-scene';
 import { TryScene } from './TryScene';
 import { useBlank } from './use-blank';
 
@@ -44,9 +46,11 @@ function useSceneActions(gameId: string) {
     onError: () => pushToast('Not saved'),
   });
   const start = useMutation({
-    mutationFn: async (copy?: ListedScene) => {
+    mutationFn: async ({ copy, from }: { copy?: ListedScene; from?: Start } = {}) => {
       if (copy && !(await saveScene(gameId, copy.id))) return undefined;
-      const { doc } = await newEditorScene(gameId, copy && { from: copy.id, name: `${sceneName(copy)} copy` });
+      const { doc } = await (from
+        ? startScene(gameId, from)
+        : newEditorScene(gameId, copy && { from: copy.id, name: `${sceneName(copy)} copy` }));
       await client.invalidateQueries({ queryKey: sceneList(gameId).queryKey, exact: true });
       return doc.scene;
     },
@@ -75,6 +79,7 @@ export function SceneList({
   const deleted = useDeletedScenes(gameId);
   const { decision, start } = useSceneActions(gameId);
   const [created, setCreated] = useState<string>();
+  const [choosing, setChoosing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const go = useGoTo();
 
@@ -98,10 +103,11 @@ export function SceneList({
       () => pushToast('Could not read scene'),
     );
   };
-  const create = (copy?: ListedScene) =>
-    start.mutate(copy, {
+  const create = (what: { copy?: ListedScene; from?: Start } = {}) =>
+    start.mutate(what, {
       onSuccess: (scene) => {
         if (scene === undefined) return;
+        setChoosing(false);
         setCreated(scene);
         go({ scene });
       },
@@ -145,7 +151,14 @@ export function SceneList({
   return (
     <div ref={root}>
       <SearchAssets path={[]} />
-      {opened?.name === '' ? (
+      {choosing && subcategory.starts ? (
+        <SceneStarts
+          category={category}
+          starts={subcategory.starts}
+          disabled={!canStart}
+          onStart={(from) => create({ from })}
+        />
+      ) : opened?.name === '' ? (
         <NewSceneName
           key={opened.id}
           autoFocus={opened.id === created}
@@ -164,8 +177,9 @@ export function SceneList({
               <GlassBoardButton
                 className="gb round"
                 aria-label="New scene"
+                aria-expanded={subcategory.starts && choosing}
                 disabled={!canStart}
-                onClick={() => create()}
+                onClick={() => (subcategory.starts ? setChoosing(!choosing) : create())}
               >
                 <EditorIcon name="plus" size={18} stroke={2.4} />
               </GlassBoardButton>
@@ -218,7 +232,7 @@ export function SceneList({
                 className="gb round"
                 aria-label={`Duplicate ${sceneName(opened)}`}
                 disabled={!canStart}
-                onClick={() => create(opened)}
+                onClick={() => create({ copy: opened })}
               >
                 <Icon name="copy" size={18} />
               </GlassBoardButton>

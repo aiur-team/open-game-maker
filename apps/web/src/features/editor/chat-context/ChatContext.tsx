@@ -108,7 +108,8 @@ export function ChatContext() {
   const { controls, editor, gameId, scene, sessionStore } = shell;
   const { arena, baselineReady = true, chatKey, defaults, frame, overrideKeys, propertyDefaults, session } = editor;
   const map = useOpenMap((open) => open.map !== undefined) ? scene : undefined;
-  const { selection, thing: find } = usePlacedThings();
+  const placed = usePlacedThings();
+  const { selection, thing: find } = placed;
   const sceneSteps = useSceneSteps(gameId, map);
   const play = usePlayRecord(arena, frame);
   const [now, expire] = useReducer((times: number) => times + 1, 0);
@@ -134,10 +135,20 @@ export function ChatContext() {
   /* What is only tried out in a side version is no setting of the main one. */
   const isTrial = session.ephemeral;
   const next = editor.manifest.editor?.next;
-  const settings = useMemo(
-    () => (isTrial ? undefined : { controls, sessionStore, next }),
-    [isTrial, controls, sessionStore, next],
-  );
+  /* The chat reads the things, the steps and Undo as they are when it acts, not as they were at this render. */
+  const live = useRef({ placed, map, undo: editor.onUndo });
+  live.current = { placed, map, undo: editor.onUndo };
+  const settings = useMemo(() => {
+    if (isTrial) return undefined;
+    const depth = () => {
+      const open = live.current.map;
+      return open === undefined
+        ? (sessionStore.getState().steps?.length ?? 0)
+        : (sceneWork(gameId, open).drawing?.history.past.length ?? 0);
+    };
+    const history = { depth, undo: () => live.current.undo() };
+    return { controls, sessionStore, next, things: () => live.current.placed, history };
+  }, [isTrial, controls, sessionStore, next, gameId]);
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {

@@ -34,7 +34,7 @@ const gameScript = () =>
 export const model = (name: string) => `t3:dusk-helm/models/${name}`;
 
 /** Goblin Cellar's categories, where the cards of the checkout's models name them. */
-const cardsOf = (models: readonly string[]) =>
+export const cardsOf = (models: readonly string[]) =>
   JSON.parse(JSON.stringify(outlines['Goblin Cellar'].categories), (key, value: unknown) =>
     key === 'items'
       ? (value as { id: string }[]).map((item) =>

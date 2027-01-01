@@ -97,6 +97,27 @@ control for each. The creator picks a column and sees one input for each row:
 - A column is a slider, a toggle, a choice or a text. Up to four stand in one bar, more as chips.
 - The weights of a `share` column are never all 0. The editor stops the last one at one step, and the API refuses it.
 
+## One dial for several settings
+
+"Easier" is not one number. A `dial` beside `controls`, in a chip or a gear, moves several sliders together:
+
+```ts
+settings: {
+  controls: ['hero.hearts', 'hero.damagetaken'],
+  dials: [{ id: 'mercy', label: 'Mercy', targets: [
+    { control: 'hero.hearts', from: 3, to: 9 },
+    { control: 'hero.damagetaken', from: 100, to: 25 }] }],
+}
+// A racing game: everything faster.
+dials: [{ id: 'pace', label: 'Pace', targets: [
+  { control: 'car.speed', from: 0.5, to: 1.5 }, { control: 'belt.speed', from: 10, to: 50 }] }]
+```
+
+- The targets are global sliders or counts. `from` is the left end, `to` the right one, either way round.
+- A dial has no value of its own, and the game never hears of it. Once a target is changed by hand so that no place on the
+  dial fits, its knob is hollow, and nothing moves until the creator drags it.
+- Choose `from` and `to` so that the defaults are on the way, or the dial opens hollow.
+
 ## The arena
 
 The host keeps the layout, the SDK the player's own run. `editorArena({ phase, layout })` is synchronous, so load ahead.
@@ -124,6 +145,20 @@ checkScene(doc) {
   const { cutOff, loose } = checkSpace({ cells, blocked, openings });
   if (loose.length) return { refused: 'the finish is not on the track', at: loose, openings };
   return cutOff.length ? { refused: 'part of it is closed off', at: cutOff, openings } : { openings };
+}
+```
+
+A new scene can start from a shape the game declares, made of its own items. The plus then offers "Empty" and the shapes
+as silhouettes, and the picked one is the scene's first step. Rooms or a bend of a track, it is the same key:
+
+```ts
+{
+  id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Track pieces' },
+  starts: {
+    tiles: { '#': 'asphalt', k: 'kerb' }, // items of this category, each with an `asset`; '.' is an empty cell
+    fields: { type: 'bend' }, // what the scene's own fields start with
+    shapes: [{ id: 'bend', label: 'Bend', rows: ['k###', 'k#..', 'k#..'] }], // up to 24 shapes of up to 16 x 16 cells
+  },
 }
 ```
 

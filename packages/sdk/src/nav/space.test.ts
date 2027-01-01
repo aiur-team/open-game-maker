@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { Cell } from './cell.js';
-import { checkSpace, regions, type Space } from './space.js';
+import { checkSpace, parseCells, regions, type Space } from './space.js';
 
 /** Drawn as rows: `#` a cell, `o` something on it, `D` an opening, a space nothing. */
 function drawn(...rows: string[]): Required<Omit<Space, 'closed'>> {
@@ -50,4 +50,12 @@ it('knows a blocked opening, and an empty space', () => {
 
 it('puts the largest part first and never joins over a corner', () => {
   expect(regions(drawn('# ', ' ##')).map((part) => part.length)).toEqual([2, 1]);
+});
+
+it('reads cells from rows, and leaves a space out', () => {
+  expect(parseCells(['#. ', ' D'])).toEqual([
+    { x: 0, y: 0, mark: '#' },
+    { x: 1, y: 0, mark: '.' },
+    { x: 1, y: 1, mark: 'D' },
+  ]);
 });
