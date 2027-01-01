@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type { EditorSessionState } from '../session';
 import { useEditorShell } from '../shell';
@@ -57,7 +57,8 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
   const latest = useRef({ step, sent, isSaved, save });
   latest.current = { step, sent, isSaved, save };
   const show = useShow(preview, own);
-  const held = useRef(false);
+  /** The finger that holds it. Another one on the screen does not let go of it. */
+  const held = useRef<{ pointer: number }>(undefined);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const settle = (last = latest.current.step) => {
@@ -73,9 +74,9 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
   };
 
   useEffect(() => {
-    const letGo = () => {
-      if (!held.current) return;
-      held.current = false;
+    const letGo = ({ pointerId }: PointerEvent) => {
+      if (held.current?.pointer !== pointerId) return;
+      held.current = undefined;
       settle();
     };
     window.addEventListener('pointerup', letGo, true);
@@ -121,12 +122,12 @@ export function useDraft({ isSaved, isShown = () => true, save, preview, show: o
     settle: () => settle(),
     /** For the element around the input. */
     row: {
-      onPointerDown() {
-        held.current = true;
+      onPointerDown({ pointerId }: ReactPointerEvent) {
+        held.current ??= { pointer: pointerId };
         clearTimeout(rest.current);
       },
       onBlur() {
-        held.current = false;
+        held.current = undefined;
         settle();
       },
       onKeyDown({ key }: KeyboardEvent) {

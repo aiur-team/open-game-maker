@@ -29,6 +29,8 @@ export type EditorIntent = {
   strictBuildId?: string;
   /** The play it was made in. */
   play?: number;
+  /** The same edit on another design, for one whose commands depend on what the design holds. */
+  remake?(doc: DesignDoc): EditorIntent;
   commands: EditorCommand[];
   patches: Patch[];
   inverse: Patch[];
@@ -86,6 +88,19 @@ export function createIntent(
     patches: draft.patches,
     inverse: draft.inverse,
     doc: draft.doc,
+  };
+}
+
+/** An edit that works out its commands from the design, and does so again when the design has moved on before it is saved. */
+export function createIntentFrom(
+  doc: DesignDoc,
+  make: (doc: DesignDoc) => readonly EditorCommand[],
+  label: string,
+  meta: TransactionMeta = {},
+): EditorIntent {
+  return {
+    ...createIntent(doc, make(doc), label, meta),
+    remake: (next) => createIntentFrom(next, make, label, meta),
   };
 }
 
@@ -270,6 +285,7 @@ export function replayIntent(intent: EditorIntent, doc: DesignDoc): EditorIntent
       throw new InvalidEditorIntentError('The design changed. Review the reset and try again.');
     return { ...intent, doc: apply(doc, intent.patches) };
   }
+  if (intent.remake) return intent.remake(doc);
   const replayed: EditorIntent[] = [];
   let current = doc;
   for (const command of intent.commands) {

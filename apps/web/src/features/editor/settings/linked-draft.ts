@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
+import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
 import { linkedChanges } from '@ogm/design-log/browser';
 
 import type { ControlContext } from '../Inspector';
@@ -28,29 +29,27 @@ export function useLinkedDraft(context: ControlContext, restMs?: number) {
   const { doc } = editor.session;
   const { control, targets } = context;
   const { taken, setTaken } = useContext(LinkedDrafts);
-  const along = (value: unknown): Values =>
+  const along = (value: unknown, design = doc): Values =>
     targets === 'global'
-      ? linkedChanges(controls, (id) => doc.globals[id], { [control.id]: value })
+      ? linkedChanges(controls, (id) => design.globals[id], { [control.id]: value })
       : { [control.id]: value };
   const other = (id: string) => controls.find((one) => one.id === id);
-  const isHeld = ([id, value]: [string, unknown]) =>
+  const isHeld = ([id, value]: [string, unknown], design = doc) =>
     id === control.id
-      ? heldValues(context, doc).every((held) => isSame(held, value))
-      : isSame(doc.globals[id] ?? other(id)?.default, value);
+      ? heldValues(context, design).every((held) => isSame(held, value))
+      : isSame(design.globals[id] ?? other(id)?.default, value);
+  const commands = (design: DesignDoc, value: unknown) =>
+    Object.entries(along(value, design))
+      .filter((change) => change[0] === control.id || !isHeld(change, design))
+      .map(([id, next]): EditorCommand => ({ op: 'set', control: id, targets, value: next }));
   /* A value that counts from the next round or a restart is not shown on the way: a game that starts over at every step
      of a drag can't be judged. */
   const isLive = (id: string) => ((id === control.id ? control : other(id))?.applies ?? 'live') === 'live';
 
   const { draft, move, pick, settle, row } = useDraft({
-    isSaved: (value) => Object.entries(along(value)).every(isHeld),
+    isSaved: (value) => Object.entries(along(value)).every((change) => isHeld(change)),
     isShown: (value) => isSame(context.value, value),
-    save: (value) =>
-      editor.onCommands(
-        Object.entries(along(value))
-          .filter((change) => change[0] === control.id || !isHeld(change))
-          .map(([id, next]) => ({ op: 'set', control: id, targets, value: next })),
-        control.label,
-      ),
+    save: (value) => editor.onCommands((design) => commands(design, value), control.label),
     preview: (value) => {
       const changes = along(value);
       return Object.keys(changes).every(isLive) ? withValues(context, doc, changes) : undefined;
