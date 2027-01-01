@@ -28,7 +28,7 @@ export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: str
   const { turn } = props;
   /* A message that no setting could do and that a press made a task has only the task's line. */
   if (!turn.change || turn.changing || (!turn.change.length && turn.changed)) return null;
-  if (turn.change.some(isThingStep)) return <ThingDid turn={turn} changes={props.changes} />;
+  if (turn.change.some(isThingStep)) return <ThingDid turn={turn} changes={props.changes} editor={editor} />;
   return editor ? <LiveDid {...props} editor={editor} /> : <Did {...props} />;
 }
 

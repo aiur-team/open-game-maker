@@ -127,3 +127,25 @@
 .edit-workspace:has(> .ogm-board.ev[data-size='landscape']:not([data-framed])) .game-frame {
   --game-cover-top: 66px;
 }
+
+/* Pointing from the chat (issue 4467), from prototypes/ui/editor-chat-shows: numbered rings, a dashed area, a spot. */
+.ogm-board.ev-point {
+  z-index: 5;
+}
+.ev-point .ent .mark.point-mark {
+  font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--body);
+}
+.ev-point .framed {
+  position: absolute;
+  z-index: 3;
+  border: 3px dashed var(--acc);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
+}
+.ev-point .point-spot {
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--acc);
+}
