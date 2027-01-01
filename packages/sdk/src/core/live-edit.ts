@@ -3,10 +3,11 @@ import type { GameManifest } from '@ogm/contracts/game';
 import type { SendEnvelope } from './host-api.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createLiveEditQueue } from './live-edit-queue.js';
-import { createLiveSceneApplier } from './live-scene.js';
+import { createLiveScenes } from './live-scene.js';
 import { neutralActions } from './neutral-actions.js';
 
 type ModeRequest = Extract<HostToGame, { t: 'mode:edit' | 'mode:play' }>;
+type SceneMessage = Extract<HostToGame, { t: 'scene.apply' | 'editor.scene.here' }>;
 
 /** Serializes live changes so Play cannot overtake a scene or entity edit. */
 export function createLiveEditSession<D, S>(options: {
@@ -21,7 +22,7 @@ export function createLiveEditSession<D, S>(options: {
   let editHeld = false;
   let entering = false;
   const { stillActive, failClosed, enqueue, waitForHook } = createLiveEditQueue(options.current, options.send);
-  const applyScene = createLiveSceneApplier({ ...options, held: () => editHeld, stillActive, waitForHook });
+  const scenes = createLiveScenes({ ...options, held: () => editHeld, stillActive, waitForHook });
 
   function setHeld(active: RuntimeImpl<D, S>, held: boolean) {
     active.setEditHeld(held);
@@ -89,5 +90,11 @@ export function createLiveEditSession<D, S>(options: {
     return true;
   }
 
-  return { enqueue, syncArenaHold, changeMode, applyScene, rejectRoomAttach };
+  function handle(active: RuntimeImpl<D, S>, envelope: ModeRequest | SceneMessage): void | Promise<void> {
+    if (envelope.t === 'scene.apply') return scenes.applyScene(active, envelope);
+    if (envelope.t === 'editor.scene.here') return scenes.sceneHere(active, envelope);
+    return changeMode(active, envelope);
+  }
+
+  return { enqueue, syncArenaHold, handle, rejectRoomAttach };
 }

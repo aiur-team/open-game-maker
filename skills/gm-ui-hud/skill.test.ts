@@ -85,6 +85,7 @@ const sdkExports = {
     loadScene: 1,
     checkScene: 1,
     tryScene: 1,
+    sceneHere: 1,
     editorArena: 1,
     net: 1,
     qa: 1,

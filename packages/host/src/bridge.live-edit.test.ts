@@ -3,7 +3,7 @@ import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
 import { expect, it, vi } from 'vitest';
 import type { ReadyPayload } from './bridge.js';
 import { harness, ready } from './bridge.fixture.js';
-import { createLiveEditBridge } from './live-edit.js';
+import { createLiveEditBridge, liveEditFrameControls } from './live-edit.js';
 
 const scene = {
   schemaVersion: 1 as const,
@@ -242,4 +242,32 @@ it('closes the frame when a mode request times out and ignores a late acknowledg
   expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'live_edit_unconfirmed' }));
   test.inbound({ v: 1, id: 'late', t: 'mode.changed', payload: { mode: 'edit', ok: true } });
   expect(changed).not.toHaveBeenCalled();
+});
+
+/* A build from before would take the room for the next scene of its pool, and a player must not reach it at all. */
+it('asks for the place and changes it only where the build has it and the person may edit', async () => {
+  const open = async (role: 'owner' | 'watcher', editor: string[]) => {
+    const test = harness(() => role);
+    const frame = liveEditFrameControls(test.bridge, vi.fn(), vi.fn());
+    const message = liveReady();
+    (message.payload as { editor: string[] }).editor = editor;
+    test.inbound(message);
+    await test.bridge.whenReady;
+    return { ...test, frame };
+  };
+  const older = await open('owner', ['live']);
+  await older.frame.changeLiveMode('edit');
+  expect(older.frame.sceneHere()).toBeUndefined();
+  await expect(older.frame.applyScene(scene, 'room-1')).rejects.toThrow('no place');
+  expect(older.requests.map(({ t }) => t)).toEqual(['mode:edit']);
+
+  const watcher = await open('watcher', ['live', 'scene.here']);
+  await expect(watcher.frame.sceneHere()).rejects.toThrow('forbidden');
+  expect(watcher.requests).toEqual([]);
+
+  const owner = await open('owner', ['live', 'scene.here']);
+  await owner.frame.changeLiveMode('edit');
+  await owner.frame.applyScene(scene, 'room-1');
+  expect(owner.requests.at(-1)).toMatchObject({ t: 'scene.apply', payload: { doc: scene, here: 'room-1' } });
+  for (const { bridge } of [older, watcher, owner]) bridge.close();
 });

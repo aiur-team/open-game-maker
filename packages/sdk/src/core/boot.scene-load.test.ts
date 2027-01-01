@@ -1,4 +1,4 @@
-import type { Envelope, GameInstance, HostToGame, SceneFields } from '@ogm/contracts';
+import type { Envelope, GameInstance, HostToGame, SceneFields, SceneHere } from '@ogm/contracts';
 import { expect, it, vi } from 'vitest';
 import { boot } from './boot.js';
 import { createCounterGame, type CounterDesign, type CounterSave } from '../test/fixtures/counter-game.js';
@@ -19,10 +19,11 @@ const send = <T extends HostToGame['t']>(t: T, payload: Extract<HostToGame, { t:
 const sent = (type: string) =>
   bridge.send.mock.calls.filter(([envelope]) => envelope.t === type).map(([envelope]) => envelope.payload);
 
-type SceneHooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'tryScene'>;
+type SceneHooks = Pick<GameInstance<CounterDesign, CounterSave>, 'loadScene' | 'tryScene' | 'sceneHere' | 'liveEdit'>;
 async function start(hooks: SceneHooks) {
   bridge.send.mockReset();
   const { module } = createCounterGame();
+  if (hooks.liveEdit) module.manifest = { ...module.manifest, capabilities: ['live-edit'] };
   const { mount } = module;
   module.mount = async (...args) => Object.assign(await mount(...args), hooks);
   const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
@@ -86,5 +87,47 @@ it('starts a run that holds the scene, from edit mode only', async () => {
   send('editor.scene.load', { ...head, try: true });
   expect(tryScene).toHaveBeenCalledOnce();
   expect(sent('editor.scene.loaded')).toEqual([{ ok: true }, { ok: false, reason: 'Scene loading is unavailable' }]);
+  runtime.dispose();
+});
+
+const here = { key: 'floor-2/3', doc, ground: { origin: [4, 0, 4], x: [1, 0, 0], y: [0, 0, 1] } } satisfies SceneHere;
+
+/* The room is changed around the player: whatever starts the game again would throw him out of it. */
+it('hands over the place the player stands in and shows a change there, and the run goes on', async () => {
+  const applyScene = vi.fn();
+  const setMode = vi.fn();
+  let answer: ReturnType<NonNullable<SceneHooks['sceneHere']>> = here;
+  const runtime = await start({ liveEdit: { setMode, applyScene }, sceneHere: () => answer });
+  expect((sent('ready')[0] as { editor: string[] }).editor).toContain('scene.here');
+  send('editor.scene.here', {});
+  send('mode:edit', {});
+  send('editor.scene.here', {});
+  const before = runtime.instance;
+  send('scene.apply', { doc, here: here.key });
+  expect(applyScene.mock.calls).toEqual([[doc, here.key]]);
+  expect(runtime.instance).toBe(before);
+  expect(setMode.mock.calls).toEqual([['edit']]);
+  answer = { refused: 'The boss is here' };
+  send('editor.scene.here', {});
+  answer = { ...here, key: '' };
+  send('editor.scene.here', {});
+  answer = undefined;
+  send('editor.scene.here', {});
+  expect(sent('editor.scene.standing')).toEqual([
+    { ok: false, reason: 'This place cannot be changed now' },
+    { ok: true, here },
+    { ok: false, reason: 'The boss is here' },
+    { ok: false, reason: expect.any(String) },
+    { ok: true },
+  ]);
+  runtime.dispose();
+});
+
+it('does not offer it in a game without the hook', async () => {
+  const runtime = await start({ liveEdit: { setMode() {}, applyScene() {} } });
+  expect((sent('ready')[0] as { editor: string[] }).editor).not.toContain('scene.here');
+  send('mode:edit', {});
+  send('editor.scene.here', {});
+  expect(sent('editor.scene.standing')).toEqual([{ ok: false, reason: 'This place cannot be changed now' }]);
   runtime.dispose();
 });
